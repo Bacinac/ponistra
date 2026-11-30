@@ -1,5 +1,9 @@
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVectorField
 from django.db import models
+
+from apps.search.text import MemoryWords
 
 
 class Proposal(models.Model):
@@ -122,6 +126,15 @@ class Scope(models.Model):
     title = models.CharField(max_length=200, blank=True)
     folder = models.CharField(max_length=500, blank=True)
     archived = models.BooleanField(default=False)
+    host = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="projects"
+    )
+    plan = models.ForeignKey(
+        "documents.Node", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    # Its instruction files are written from the records (MB3); until then the files are the
+    # memory and the records only their import.
+    published = models.BooleanField(default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["owner", "key"], name="memory_scope_once")]
@@ -167,12 +180,18 @@ class Record(models.Model):
         "self", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="replaces"
     )
     session = models.CharField(max_length=64, blank=True)
+    step = models.CharField(max_length=100, blank=True)
     sensitivity = models.CharField(
         max_length=8, choices=Sensitivity.choices, default=Sensitivity.INTERNAL
     )
     agents = models.ManyToManyField("agents.Client", through="Reader", blank=True, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     changed_at = models.DateTimeField(auto_now=True)
+    words = models.GeneratedField(
+        expression=MemoryWords("name", "hook", "body"),
+        output_field=SearchVectorField(),
+        db_persist=True,
+    )
 
     class Meta:
         constraints = [
@@ -180,7 +199,10 @@ class Record(models.Model):
                 fields=["owner", "scope", "name"], name="memory_record_once", nulls_distinct=False
             )
         ]
-        indexes = [models.Index(fields=["owner", "scope", "grade"], name="memory_record_layer")]
+        indexes = [
+            models.Index(fields=["owner", "scope", "grade"], name="memory_record_layer"),
+            GinIndex(fields=["words"], name="memory_record_words"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.scope or 'general'}/{self.name}"

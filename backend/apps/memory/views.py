@@ -14,7 +14,7 @@ from apps.core.asyncdb import database
 from apps.workspace.views import owns
 from apps.workspace.views import shown as shown_command
 
-from . import ledger
+from . import ledger, recall
 from .models import Nightly
 
 ANSWERS = {"yes": True, "no": False}
@@ -99,6 +99,24 @@ def nightly(request):
         raise Refused(400, "invalid_on")
     Nightly.objects.update_or_create(pk=1, defaults={"on": on})
     return JsonResponse({"nightly": on})
+
+
+@api("GET")
+def published(request):
+    _owner(request)
+    return JsonResponse(recall.previewed(request.user, request.GET.get("scope")))
+
+
+@api("GET")
+def prompt(request):
+    _owner(request)
+    try:
+        budget = int(request.GET.get("budget") or 0)
+        agent = int(request.GET["agent"]) if request.GET.get("agent") else None
+    except ValueError:
+        raise Refused(400, "invalid_number") from None
+    scope, tool = request.GET.get("scope", ""), request.GET.get("tool", "claude")
+    return JsonResponse(recall.prompted(request.user, agent, scope, tool, budget))
 
 
 @csrf_exempt

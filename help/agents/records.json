@@ -1,0 +1,29 @@
+{
+  "order": 37,
+  "audience": "everyone",
+  "covers": [
+    "tool:memory_search",
+    "tool:memory_read",
+    "tool:memory_write",
+    "tool:memory_prompt"
+  ],
+  "quiet": [],
+  "describes": {
+    "backend/apps/agents/tools.py#memory_search": "86ee26717434",
+    "backend/apps/agents/tools.py#memory_read": "210ba70d76a1",
+    "backend/apps/agents/tools.py#memory_write": "3ec29080190b",
+    "backend/apps/agents/tools.py#memory_prompt": "980120389ef5",
+    "backend/apps/memory/recall.py#found": "16a1735f1af0",
+    "backend/apps/memory/recall.py#read": "13ce4d5ec920",
+    "backend/apps/memory/recall.py#written": "3b9a833b7fed",
+    "backend/apps/memory/recall.py#prompted": "379cc3ac86c2",
+    "backend/apps/memory/recall.py#previewed": "fb4fa0c67cc8",
+    "backend/apps/memory/published.py#targets": "22f753d6bec7",
+    "backend/apps/memory/published.py#folded": "11db5e16051b",
+    "backend/apps/memory/published.py#index": "786ca33d60a4",
+    "backend/apps/memory/published.py#plan": "6c183a42f679",
+    "backend/apps/memory/published.py#published": "b0b13e1c4afc",
+    "backend/apps/memory/views.py#published": "bb072fe3a59e",
+    "backend/apps/memory/views.py#prompt": "3216daaa0a1d"
+  }
+}

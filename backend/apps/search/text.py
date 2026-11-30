@@ -67,6 +67,15 @@ class TaskWords(Func):
     output_field = SearchVectorField()
 
 
+class MemoryWords(Func):
+    """A record of memory's lexemes under the hr configuration: its name and hook weighed above
+    its body."""
+
+    arity = 3
+    function = "memory_words"
+    output_field = SearchVectorField()
+
+
 PEOPLE = "strpos(search_fold(concat_ws(' ', {name}, {address})), search_fold(%s)) > 0"
 UNDER = """{column} IN (
     WITH RECURSIVE under AS (

@@ -1,0 +1,301 @@
+import hashlib
+from datetime import timedelta
+from functools import partial
+from urllib.parse import parse_qs, urlsplit
+
+import httpx2
+import pytest
+from django.utils import timezone
+
+from apps.core.api import Refused
+from apps.documents.models import BoardEntry
+from apps.documents.tests.test_boards import board
+from apps.memory import published, recall
+from apps.memory.models import Record, Revision, Scope
+
+pytestmark = pytest.mark.django_db
+
+FOLDER = "/mnt/docker/ponistra"
+IGNORED = "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n"
+
+
+def hash_of(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+class Files:
+    """The workspace's files as the publisher reads and writes them."""
+
+    def __init__(self):
+        self.files: dict[tuple[str, str], str] = {(FOLDER, ".gitignore"): IGNORED}
+        self.writes: list[str] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        path = urlsplit(str(request.url)).path.removeprefix("/ponistra/")
+        asked = {key: values[0] for key, values in parse_qs(request.url.query.decode()).items()}
+        if path == "files/read":
+            text = self.files.get((asked["folder"], asked["path"]))
+            if text is None:
+                return httpx2.Response(404, json={"error": "not_found"})
+            return httpx2.Response(200, json={"kind": "text", "text": text, "hash": hash_of(text)})
+        if path == "files/put":
+            self.files[(asked["folder"], asked["name"])] = request.content.decode()
+            self.writes.append(asked["name"])
+            return httpx2.Response(200, json={})
+        if path == "files/write":
+            sent = httpx2.Response(200, content=request.content).json()
+            where = (sent["folder"], sent["path"])
+            assert sent["hash"] == hash_of(self.files[where])
+            self.files[where] = sent["text"]
+            self.writes.append(sent["path"])
+            return httpx2.Response(200, json={})
+        return httpx2.Response(404, json={"error": "not_found"})
+
+
+@pytest.fixture
+def files(settings, monkeypatch):
+    settings.WORKSPACE_TOKEN = "token"
+    held = Files()
+    monkeypatch.setattr(
+        "apps.workspace.remote.httpx2.AsyncClient",
+        partial(httpx2.AsyncClient, transport=httpx2.MockTransport(held)),
+    )
+    return held
+
+
+@pytest.fixture
+def owner(api, settings):
+    settings.WORKSPACE = api.user.email
+    return api.user
+
+
+@pytest.fixture
+def scopes(owner):
+    host = Scope.objects.create(owner=owner, key="docker", kind="host", folder="/mnt/docker")
+    project = Scope.objects.create(
+        owner=owner, key="ponistra", kind="project", folder=FOLDER, host=host, published=True
+    )
+    return host, project
+
+
+def _rule(owner, scope, name, body, **fields) -> Record:
+    return Record.objects.create(
+        owner=owner, scope=scope, name=name, grade="rule", hook=name, body=body, **fields
+    )
+
+
+def _fact(owner, scope, name, hook, **fields) -> Record:
+    return Record.objects.create(
+        owner=owner, scope=scope, name=name, grade="fact", hook=hook, body=hook, **fields
+    )
+
+
+def _texts(owner, scope) -> dict[str, str]:
+    return {target.path: target.text for target in published.targets(owner, scope)}
+
+
+def test_a_project_keeps_its_public_rules_in_git_and_the_rest_beside_them(owner, scopes):
+    host, project = scopes
+    _rule(owner, project, "licences", "Permisivne licence; pitaj {{ask}}.", sensitivity="public")
+    _rule(owner, project, "deploy", "Izdanje kroz release.sh.", priority=5)
+    _rule(owner, project, "keys", "Ključ je u sefu.", sensitivity="secret")
+    _rule(owner, None, "instructions", "# Global\n\nHrvatski.\n", kind="instructions")
+    _rule(owner, host, "zfs", "Snimke svakih 30 min.")
+    _fact(owner, project, "project-gate", "vrata noću")
+    old = _fact(owner, project, "project-old", "staro")
+    old.replaced_by = _fact(owner, project, "project-new", "novo", priority=3)
+    old.save()
+    _fact(
+        owner,
+        project,
+        "project-expired",
+        "isteklo",
+        valid_until=timezone.localdate() - timedelta(1),
+    )
+    _fact(owner, project, "memory-index", "kazalo", kind="index")
+
+    texts = _texts(owner, project)
+
+    assert set(texts) == {"CLAUDE.md", "AGENTS.md", "CLAUDE.local.md", "AGENTS.override.md"}
+    assert "pitaj `AskUserQuestion`." in texts["CLAUDE.md"]
+    assert "pitaj a question at the end of the reply." in texts["AGENTS.md"]
+    for text in texts.values():
+        assert text.startswith("<!-- Published from the memory in Ponistra")
+        assert "Ključ je u sefu" not in text
+        for gone in ("project-old", "project-expired", "memory-index"):
+            assert gone not in text
+    assert "release.sh" not in texts["CLAUDE.md"] + texts["AGENTS.md"]
+    local = texts["CLAUDE.local.md"]
+    assert "release.sh" in local and "Permisivne" not in local
+    assert local.index("`ponistra/project-new`") < local.index("`ponistra/project-gate`")
+    folded = texts["AGENTS.override.md"]
+    assert [
+        folded.index(part) for part in ("Hrvatski", "Snimke", "release.sh", "Permisivne")
+    ] == sorted(folded.index(part) for part in ("Hrvatski", "Snimke", "release.sh", "Permisivne"))
+    assert _texts(owner, project) == texts
+
+
+def test_rules_over_their_budget_are_refused_and_never_cut(owner, scopes):
+    _, project = scopes
+    _rule(owner, project, "long", "riječ " * 7000)
+
+    with pytest.raises(published.OverBudget) as over:
+        published.targets(owner, project)
+
+    assert over.value.layer == "project" and over.value.tokens > over.value.most
+
+
+def test_the_index_takes_what_its_budget_holds_and_counts_the_rest(owner, scopes):
+    _, project = scopes
+    for number in range(40):
+        _fact(owner, project, f"fact-{number:02}", f"činjenica broj {number} " + "x" * 60)
+
+    shown = published.index(published.ranked(project.records.all()), "claude", 300)
+
+    assert published.tokens_of(shown) <= 320
+    assert "more, found with the `memory_search` tool" in shown
+
+
+def test_the_plan_is_read_from_its_board_and_never_copied(api, upload, owner, scopes):
+    _, project = scopes
+    node = board(api, upload)
+    project.plan_id = node
+    project.save()
+    for key, data in {
+        "MB-3": {"ref": "MB3", "title": "Izdavanje", "stage": "wip", "order": 3},
+        "MB-4": {"ref": "MB4", "title": "Prijedlozi", "stage": "todo", "order": 4},
+        "MB-1": {"ref": "MB1", "title": "Shema", "stage": "prod", "order": 1},
+    }.items():
+        BoardEntry.objects.create(node_id=node, collection="steps", key=key, data=data)
+    BoardEntry.objects.create(
+        node_id=node, collection="decisions", key="mb4", data={"open": True, "title": "Pravila?"}
+    )
+
+    shown = published.plan(owner, project, 800)
+
+    assert "Under way:\n- MB3 Izdavanje (wip)" in shown
+    assert "Next:\n- MB4 Prijedlozi" in shown
+    assert "Waiting for the owner:\n- Pravila?" in shown
+    assert "Shema" not in shown
+
+
+def test_files_are_written_only_where_git_ignores_the_local_ones_and_only_when_changed(
+    owner, scopes, files
+):
+    _, project = scopes
+    _rule(owner, project, "licences", "Permisivne licence.", sensitivity="public")
+
+    assert published.published(owner, project) == [
+        f"{FOLDER}/{name}"
+        for name in ("CLAUDE.md", "AGENTS.md", "CLAUDE.local.md", "AGENTS.override.md")
+    ]
+    assert "Permisivne" in files.files[(FOLDER, "CLAUDE.md")]
+    assert published.published(owner, project) == []
+
+    _rule(owner, project, "deploy", "Izdanje kroz release.sh.")
+    assert published.published(owner, project) == [
+        f"{FOLDER}/CLAUDE.local.md",
+        f"{FOLDER}/AGENTS.override.md",
+    ]
+
+    files.files[(FOLDER, ".gitignore")] = "CLAUDE.local.md\n"
+    with pytest.raises(Refused, match="not_ignored: AGENTS.override.md"):
+        published.published(owner, project)
+    project.published = False
+    with pytest.raises(Refused, match="not_published"):
+        published.published(owner, project)
+
+
+def test_an_agent_writes_facts_where_the_records_publish_and_nowhere_else(owner, scopes, files):
+    host, project = scopes
+
+    for scope, grade, error in (
+        ("ponistra", "rule", "rules_need_approval"),
+        ("docker", "fact", "kept_in_files"),
+        ("general", "fact", "kept_in_files"),
+        ("nema", "fact", "no_scope"),
+    ):
+        with pytest.raises(Refused, match=error):
+            recall.written(owner, "Claude", scope, "x", "tijelo", "kuka", grade)
+
+    done = recall.written(
+        owner, "Claude", "ponistra", "project-mb", "MB u bazi", "MB memorija u bazi", step="MB-3"
+    )
+    assert done["name"] == "project-mb" and f"{FOLDER}/CLAUDE.local.md" in done["published"]
+    record = Record.objects.get(name="project-mb")
+    assert (record.grade, record.step, record.scope) == ("fact", "MB-3", project)
+    with pytest.raises(Refused, match="alike: project-mb"):
+        recall.written(owner, "Claude", "ponistra", "project-mb2", "x", "MB memorija u bazi")
+
+    recall.written(
+        owner,
+        "Claude",
+        "ponistra",
+        "project-mb2",
+        "MB3 izdavač",
+        "MB memorija u bazi, izdavač",
+        new=True,
+        replaces="project-mb",
+    )
+    record.refresh_from_db()
+    assert record.replaced_by.name == "project-mb2"
+    assert list(Revision.objects.filter(record=record).values_list("by", "reason")) == [
+        ("Claude", ""),
+        ("Claude", "replaced by project-mb2"),
+    ]
+    assert "project-mb`" not in files.files[(FOLDER, "CLAUDE.local.md")]
+
+
+def test_an_agent_finds_records_by_their_words_and_reads_one_whole(owner, scopes):
+    _, project = scopes
+    gate = _fact(owner, project, "project-gate", "vrata prije pusha")
+    gate.body = "Push čeka statiku i odabrane testove; preglednik ide u pozadini. [[project-mb]]"
+    gate.save()
+    _fact(owner, project, "project-mb", "memorija u bazi")
+    _fact(owner, project, "project-secret", "tajna vrata", sensitivity="secret")
+    gate.refresh_from_db()
+    recall.linked(owner.pk, [gate])
+
+    found = recall.found(owner, None, "testovi preglednik", "ponistra", 10)
+
+    assert [hit["name"] for hit in found] == ["project-gate"]
+    assert "<b>" in found[0]["passage"]
+    assert [hit["name"] for hit in recall.found(owner, None, "vrata", None, 10)] == ["project-gate"]
+    read = recall.read(owner, None, "ponistra", "project-gate")
+    assert read["links"] == [{"name": "project-mb", "to": "ponistra/project-mb"}]
+    with pytest.raises(Refused, match="no_record"):
+        recall.read(owner, None, "ponistra", "project-secret")
+
+
+def test_the_prompt_holds_every_layer_within_its_budget(owner, scopes):
+    host, project = scopes
+    _rule(owner, None, "instructions", "Hrvatski.", kind="instructions")
+    _rule(owner, host, "zfs", "Snimke.")
+    _rule(owner, project, "deploy", "release.sh")
+    for number in range(30):
+        _fact(owner, project, f"fact-{number:02}", "x" * 80)
+
+    done = recall.prompted(owner, None, "ponistra", "claude", 400)
+
+    assert done["tokens"] <= 400
+    assert all(part in done["prompt"] for part in ("Hrvatski", "Snimke", "release.sh", "more"))
+    with pytest.raises(Refused, match="over_budget"):
+        recall.prompted(owner, None, "ponistra", "claude", 20)
+    with pytest.raises(Refused, match="invalid_tool"):
+        recall.prompted(owner, None, "ponistra", "gemini", 400)
+
+
+def test_the_owner_previews_what_a_scope_would_publish(api, owner, scopes, client):
+    _, project = scopes
+    _rule(owner, project, "licences", "Permisivne licence.", sensitivity="public")
+
+    shown = api.get("/api/memory/published?scope=ponistra").json()
+    assert (shown["scope"], shown["published"]) == ("ponistra", True)
+    assert [file["path"] for file in shown["files"]][:2] == ["CLAUDE.md", "AGENTS.md"]
+    assert all(file["tokens"] == published.tokens_of(file["text"]) for file in shown["files"])
+    prompt = api.get("/api/memory/prompt?scope=ponistra&tool=codex&budget=500").json()
+    assert "Permisivne" in prompt["prompt"]
+    assert api.get("/api/memory/prompt?scope=ponistra&budget=x").status_code == 400
+    owner.email = "drugi@example.com"
+    owner.save()
+    assert api.get("/api/memory/published?scope=ponistra").status_code == 403

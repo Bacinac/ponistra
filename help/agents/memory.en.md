@@ -86,6 +86,7 @@ The mechanical findings do not understand the content: a name that is old on pur
 
 ## Related
 
+- [Memory in the database](help:agents/records)
 - [Projects](help:agents/projects)
 - [Connecting an outside agent](help:agents/connecting)
 - [Notifications](help:account/notifications)

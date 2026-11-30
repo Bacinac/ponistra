@@ -261,8 +261,8 @@ def test_an_import_whose_records_differ_from_the_files_leaves_nothing(
 ):
     real = importing.compared
 
-    def wrong(owner_id, sources):
-        rows = real(owner_id, sources)
+    def wrong(owner_id, sources, skipped):
+        rows = real(owner_id, sources, skipped)
         rows[0]["differ"] = ["CLAUDE.md"]
         return rows
 

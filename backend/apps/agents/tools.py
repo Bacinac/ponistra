@@ -70,6 +70,7 @@ from apps.mail.views import (
     quoted_text,
 )
 from apps.memory import ledger as memory
+from apps.memory import recall
 from apps.search import extraction
 from apps.search.agenda import found_events, found_tasks
 from apps.search.models import PdfOcr
@@ -1028,6 +1029,81 @@ async def advise_memory(groups: list[dict[str, Any]]) -> dict[str, Any]:
     at most."""
     grant = await _signed()
     return await call(_memory_advised, grant.user, groups)
+
+
+@server.tool()
+async def memory_search(query: str, scope: str | None = None, limit: int = 10) -> dict[str, Any]:
+    """Searches the user's memory of records: rules, facts and history kept for everything, a
+    host or a project. `query` takes web-search syntax ("quoted words", -left out, or); `scope`
+    narrows it to one project or host by its key (`dida`) or `general`. Each hit gives its scope,
+    name, grade, kind, the line it stands under in the index and the passage that matched; read
+    one whole with memory_read."""
+    grant = await _signed()
+    return {"records": await call(recall.found, grant.user, grant.client_id, query, scope, limit)}
+
+
+@server.tool()
+async def memory_read(scope: str, name: str) -> dict[str, Any]:
+    """One record of the user's memory whole, by its scope (a project's or host's key, or
+    `general`) and name: its body, why and how to apply it, its grade, priority, sensitivity, the
+    day it was last found true, what replaced it, and the records it links to."""
+    grant = await _signed()
+    return await call(recall.read, grant.user, grant.client_id, scope, name)
+
+
+@server.tool()
+async def memory_write(
+    scope: str,
+    name: str,
+    hook: str,
+    body: str,
+    grade: str = "fact",
+    kind: str = "",
+    why: str = "",
+    how: str = "",
+    replaces: str | None = None,
+    new: bool = False,
+    step: str = "",
+) -> dict[str, Any]:
+    """Writes one record of the user's memory in a project or host (its key) whose instructions
+    are published from the records; elsewhere the files still keep the memory and this is
+    refused. A record of that name is changed, kept as a revision. `grade` is `fact` (stands in
+    the index) or `history` (found only by search); a rule waits for the user's approval. `hook`
+    is the one line it stands under in the index, `body` the rest, `why` and `how` why it holds
+    and how to apply it, `replaces` the name of a record it makes obsolete, `step` the key of the
+    step of the project's plan it belongs to. A new record like one already there is refused
+    with their names: change that one instead, or pass `new` true. The scope's instruction files
+    are written again at once."""
+    grant = await _signed()
+    return await call(
+        recall.written,
+        grant.user,
+        str(grant.client)[:100],
+        scope,
+        name,
+        body,
+        hook,
+        grade,
+        kind,
+        why,
+        how,
+        replaces,
+        new,
+        step,
+    )
+
+
+@server.tool()
+async def memory_prompt(
+    scope: str, tool: str = "claude", budget: int | None = None
+) -> dict[str, Any]:
+    """The instructions an agent working in a project (its key) starts from, as the user's
+    memory gives them to this agent: the rules for everything, the project's host and the
+    project, then its plan and the index of facts, within `budget` tokens (8192 by default), in
+    the words of `tool` (`claude` or `codex`). The rules are never cut: over the budget, it is
+    refused."""
+    grant = await _signed()
+    return await call(recall.prompted, grant.user, grant.client_id, scope, tool, budget)
 
 
 @server.tool()

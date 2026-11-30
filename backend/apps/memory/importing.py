@@ -11,14 +11,18 @@ from datetime import date, datetime
 
 from asgiref.sync import async_to_sync
 from django.db import transaction
+from django.db.models.functions import Lower
 from django.utils import timezone
 
+from apps.blobs.store import HTML
 from apps.core.api import Refused
+from apps.documents.boards import NAMES
+from apps.documents.models import Node
 from apps.workspace.remote import FILES_PASSED, asked
 
 from . import ledger
-from .models import Imported, Link, Record, Scope
-from .records import fields_of, removed, revised
+from .models import Imported, Record, Scope
+from .records import fields_of, linked, removed, revised
 
 BY = "import"
 INDEX = "MEMORY.md"
@@ -26,7 +30,6 @@ INSTRUCTIONS = "CLAUDE.md"
 GLOBAL = "global"
 FRONT = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n", re.S)
 FIELD = re.compile(r"^([ \t]*)([A-Za-z_][\w-]*):(.*)$")
-LINK = re.compile(r"\[\[([^\[\]\n|]+?)\]\]")
 KIND = re.compile(r"^(user|feedback|project|reference)[_-]")
 # Stores of a group folder (`_proxmox-dev`) hold for a host or a tool, never a retired project.
 GROUPS = {"_proxmox": Scope.Kind.HOST, "_tools": Scope.Kind.PROJECT, "_infra": Scope.Kind.PROJECT}
@@ -108,12 +111,51 @@ def scope_of(owner_id: int, store: str, root: str, folder: str | None) -> Scope:
             key, kind, archived = named, GROUPS[group], False
         else:
             key, kind, archived = rest, Scope.Kind.PROJECT, folder is None
-    scope, _ = Scope.objects.get_or_create(
+    scope, made = Scope.objects.get_or_create(
         owner_id=owner_id,
         key=key,
         defaults={"kind": kind, "folder": folder or "", "archived": archived},
     )
+    if made:
+        scope.plan_id = plan_for(Node.objects, owner_id, key)
+        scope.save(update_fields=["plan"])
     return scope
+
+
+def hosted(owner_id: int) -> None:
+    """Each project without a host belongs to the host whose folder holds its own."""
+    scopes = list(Scope.objects.filter(owner_id=owner_id))
+    hosts = [scope for scope in scopes if scope.kind == Scope.Kind.HOST and scope.folder]
+    for scope in scopes:
+        if scope.host_id or scope.kind != Scope.Kind.PROJECT:
+            continue
+        holding = [host for host in hosts if scope.folder.startswith(host.folder.rstrip("/") + "/")]
+        if holding:
+            scope.host = max(holding, key=lambda host: len(host.folder))
+            scope.save(update_fields=["host"])
+
+
+def plan_for(nodes, owner_id: int, key: str):
+    """The board of the owner's titled as the plan of the project the key names, or of the
+    family whose name begins it (`opus-player` → „Plan OPUS”)."""
+    titles = [f"plan {key.replace('-', ' ')}", f"plan {key.split('-')[0]}"]
+    for title in titles:
+        found = (
+            nodes.annotate(named=Lower("extension"))
+            .filter(
+                kind="file",
+                created_by_id=owner_id,
+                trashed_at__isnull=True,
+                title__iexact=title,
+                blob__media_type=HTML,
+                named__in=NAMES,
+            )
+            .values_list("pk", flat=True)
+            .first()
+        )
+        if found:
+            return found
+    return None
 
 
 async def _fetched(wanted: list[tuple[str, str]]) -> dict:
@@ -203,41 +245,7 @@ class Run:
                 self.gone += 1
 
     def link(self) -> None:
-        """Each changed record's links as its body names them, then every link without a target
-        found where it can be: in the record's own scope, among those for everything, by a name
-        no other record has, or by the stem of the file a record of that scope came from."""
-        Link.objects.filter(source__in=[record.pk for record in self.touched]).delete()
-        Link.objects.bulk_create(
-            Link(source=record, name=name)
-            for record in self.touched
-            for name in dict.fromkeys(found.strip() for found in LINK.findall(record.body))
-        )
-        records = list(Record.objects.filter(owner_id=self.owner_id).values("pk", "scope", "name"))
-        by_place = {(each["scope"], each["name"]): each["pk"] for each in records}
-        by_name: dict[str, list[int]] = {}
-        for each in records:
-            by_name.setdefault(each["name"], []).append(each["pk"])
-        by_stem = {
-            (scope, file.removesuffix(".md")): pk
-            for pk, scope, file in Imported.objects.filter(owner_id=self.owner_id).values_list(
-                "record", "record__scope", "file"
-            )
-        }
-        unresolved = Link.objects.filter(source__owner_id=self.owner_id, target__isnull=True)
-        found = []
-        for link in unresolved.select_related("source"):
-            scope = link.source.scope_id
-            named = by_name.get(link.name, [])
-            target = (
-                by_place.get((scope, link.name))
-                or by_place.get((None, link.name))
-                or (named[0] if len(named) == 1 else None)
-                or by_stem.get((scope, link.name))
-            )
-            if target and target != link.source_id:
-                link.target_id = target
-                found.append(link)
-        Link.objects.bulk_update(found, ["target"])
+        linked(self.owner_id, self.touched)
 
 
 def imported(owner_id: int) -> dict:
@@ -256,11 +264,16 @@ def imported(owner_id: int) -> dict:
     folders = sorted({store["folder"] for store in stores if store.get("folder")})
     instructions = async_to_sync(_instructions)(folders)
     run = Run(owner_id)
+    skipped: set[str] = set()
     with transaction.atomic():
         run.drop_missing(GLOBAL, {INSTRUCTIONS})
         run.place(None, GLOBAL, INSTRUCTIONS, texts[(GLOBAL, INSTRUCTIONS)], **_layer())
         for store in stores:
             scope = scope_of(owner_id, store["store"], root, store.get("folder"))
+            if scope.published:
+                skipped.add(store["store"])
+                skipped.add(store.get("folder") or store["store"])
+                continue
             present = {file for file, digest in store["hashes"].items() if digest}
             run.drop_missing(store["store"], present)
             for file in sorted(present):
@@ -270,8 +283,16 @@ def imported(owner_id: int) -> dict:
             if folder:
                 run.drop_missing(folder, {INSTRUCTIONS} if instructions[folder] else set())
                 if instructions[folder] is not None:
-                    run.place(scope, folder, INSTRUCTIONS, instructions[folder], **_layer())
-        kept = {store for store, _file in texts} | set(folders)
+                    run.place(
+                        scope,
+                        folder,
+                        INSTRUCTIONS,
+                        instructions[folder],
+                        **_layer(),
+                        sensitivity=Record.Sensitivity.PUBLIC,
+                    )
+        hosted(owner_id)
+        kept = {store for store, _file in texts} | set(folders) | skipped
         for store in (
             Imported.objects.filter(owner_id=owner_id)
             .exclude(store__in=kept)
@@ -280,11 +301,15 @@ def imported(owner_id: int) -> dict:
         ):
             run.drop_missing(store, set())
         run.link()
-        sources = dict(texts)
+        sources = {where: text for where, text in texts.items() if where[0] not in skipped}
         sources.update(
-            {(folder, INSTRUCTIONS): text for folder, text in instructions.items() if text}
+            {
+                (folder, INSTRUCTIONS): text
+                for folder, text in instructions.items()
+                if text and folder not in skipped
+            }
         )
-        stores = compared(owner_id, sources)
+        stores = compared(owner_id, sources, skipped)
         if any(not same(row) for row in stores):
             raise Differs(stores)
     return {
@@ -304,7 +329,7 @@ def _layer() -> dict:
     return {"grade": Record.Grade.RULE, "kind": "instructions", "name": "instructions"}
 
 
-def compared(owner_id: int, sources: dict) -> list[dict]:
+def compared(owner_id: int, sources: dict, skipped: set[str] = frozenset()) -> list[dict]:
     """For each store, its files and bytes against the records and the bytes they give back,
     and the files whose record does not give back their text exactly."""
     by_store: dict[str, dict] = {}
@@ -314,7 +339,11 @@ def compared(owner_id: int, sources: dict) -> list[dict]:
         )
         row["files"] += 1
         row["bytes"] += len(text.encode())
-    for held in Imported.objects.select_related("record").filter(owner_id=owner_id):
+    for held in (
+        Imported.objects.select_related("record")
+        .filter(owner_id=owner_id)
+        .exclude(store__in=skipped)
+    ):
         row = by_store.setdefault(
             held.store,
             {"store": held.store, "files": 0, "bytes": 0, "records": 0, "kept": 0, "differ": []},

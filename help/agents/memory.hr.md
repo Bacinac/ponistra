@@ -86,6 +86,7 @@ Mehanički nalazi ne razumiju sadržaj: ime koje je namjerno staro, primjerice u
 
 ## Povezano
 
+- [Memorija u bazi](help:agents/records)
 - [Projekti](help:agents/projects)
 - [Povezivanje vanjskog agenta](help:agents/connecting)
 - [Obavijesti](help:account/notifications)

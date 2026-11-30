@@ -30,6 +30,7 @@ from apps.mail.models import Account, Attachment, Draft, Folder, Message, Unsent
 from apps.mail.models import Grant as MailGrant
 from apps.mail.tests.mox import letter
 from apps.mail.tests.test_views import kept
+from apps.memory.models import Reader, Record, Scope
 from apps.search.models import BlobText, PdfOcr
 from apps.search.tests.test_search import extract_all, pdf_bytes
 from apps.users.models import User
@@ -454,6 +455,51 @@ async def test_an_agent_takes_messages_into_a_collection_it_lists(doors):
     assert "not_found" in await doors.refused(
         "mail_gather", messages=[message.pk], parameters={"collection": other.pk}
     )
+
+
+async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its_prompt(
+    doors, monkeypatch
+):
+    monkeypatch.setattr("apps.memory.recall.published", lambda owner, scope: [])
+    user, browser = await signed_in()
+    await doors.register()
+    verifier = secrets.token_urlsafe(48)
+    await doors.exchange((await let_in(doors, browser, verifier))["code"], verifier)
+    scope = await Scope.objects.acreate(
+        owner=user, key="ponistra", kind="project", folder="/p", published=True
+    )
+    await Record.objects.acreate(
+        owner=user, scope=scope, name="deploy", grade="rule", hook="izdanje", body="release.sh"
+    )
+    ana = await sync_to_async(User.objects.create_user)("ana@example.com", "Kamen-Most-Rijeka-71")
+    await Record.objects.acreate(owner=ana, name="tuđe", grade="fact", hook="vrata", body="vrata")
+    other = await sync_to_async(Client.objects.create)(
+        client_id="drugi", name="Codex", registered={}
+    )
+    hidden = await Record.objects.acreate(
+        owner=user, scope=scope, name="samo-codex", grade="fact", hook="vrata codexa", body="x"
+    )
+    await Reader.objects.acreate(record=hidden, agent=other)
+
+    written = await doors.call(
+        "memory_write",
+        scope="ponistra",
+        name="project-gate",
+        hook="vrata",
+        body="Push čeka testove.",
+    )
+    assert written == {"scope": "ponistra", "name": "project-gate", "published": []}
+    assert "rules_need_approval" in await doors.refused(
+        "memory_write", scope="ponistra", name="r", hook="r", body="r", grade="rule"
+    )
+    found = await doors.call("memory_search", query="vrata")
+    assert [record["name"] for record in found["records"]] == ["project-gate"]
+    read = await doors.call("memory_read", scope="ponistra", name="project-gate")
+    assert (read["body"], read["grade"]) == ("Push čeka testove.", "fact")
+    prompt = await doors.call("memory_prompt", scope="ponistra", budget=2000)
+    assert "release.sh" in prompt["prompt"] and "ponistra/project-gate" in prompt["prompt"]
+    assert "samo-codex" not in prompt["prompt"]
+    assert "over_budget" in await doors.refused("memory_prompt", scope="ponistra", budget=5)
 
 
 def _carrying(message: Message, part: str, name: str, content: bytes, inline: bool = False) -> None:

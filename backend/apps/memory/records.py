@@ -1,9 +1,12 @@
 """The agent's memory as records in the database (MB1): a record's fields as one revision keeps
 them, each change kept as a revision, and where a record stands among the others of its layer."""
 
+import re
 from datetime import date
 
-from .models import Record, Revision
+from .models import Imported, Link, Record, Revision
+
+LINK = re.compile(r"\[\[([^\[\]\n|]+?)\]\]")
 
 FIELDS = (
     "grade",
@@ -18,6 +21,7 @@ FIELDS = (
     "valid_until",
     "verified_on",
     "session",
+    "step",
     "sensitivity",
 )
 GRADES = {Record.Grade.RULE: 2, Record.Grade.FACT: 1, Record.Grade.HISTORY: 0}
@@ -76,3 +80,43 @@ def ranked(records) -> list[Record]:
 
 def _descending(day: str) -> tuple:
     return tuple(-int(part) for part in day.split("-"))
+
+
+def linked(owner_id: int, records: list[Record]) -> None:
+    """Each of these records' links as its body names them, then every link of the owner's
+    without a target found where it can be: in the record's own scope, among those for
+    everything, by a name no other record has, or by the stem of the file a record of that scope
+    came from."""
+    Link.objects.filter(source__in=[record.pk for record in records]).delete()
+    Link.objects.bulk_create(
+        Link(source=record, name=name)
+        for record in records
+        for name in dict.fromkeys(found.strip() for found in LINK.findall(record.body))
+    )
+    rows = list(Record.objects.filter(owner_id=owner_id).values("pk", "scope", "name"))
+    by_place = {(each["scope"], each["name"]): each["pk"] for each in rows}
+    by_name: dict[str, list[int]] = {}
+    for each in rows:
+        by_name.setdefault(each["name"], []).append(each["pk"])
+    by_stem = {
+        (scope, file.removesuffix(".md")): pk
+        for pk, scope, file in Imported.objects.filter(owner_id=owner_id).values_list(
+            "record", "record__scope", "file"
+        )
+    }
+    found = []
+    for link in Link.objects.filter(source__owner_id=owner_id, target__isnull=True).select_related(
+        "source"
+    ):
+        scope = link.source.scope_id
+        named = by_name.get(link.name, [])
+        target = (
+            by_place.get((scope, link.name))
+            or by_place.get((None, link.name))
+            or (named[0] if len(named) == 1 else None)
+            or by_stem.get((scope, link.name))
+        )
+        if target and target != link.source_id:
+            link.target_id = target
+            found.append(link)
+    Link.objects.bulk_update(found, ["target"])
