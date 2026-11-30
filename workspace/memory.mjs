@@ -21,6 +21,7 @@ import {
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { Refusal } from './chats.mjs';
+import { projectFolders as folders } from './folders.mjs';
 
 const ROOT = process.env.PONISTRA_ROOT;
 const TOKEN = process.env.PONISTRA_WORKSPACE_TOKEN;
@@ -92,14 +93,8 @@ const storeNames = () => {
 };
 
 // A store belongs to the project whose folder its name spells, `/` written as `-`.
-const projectFolders = () => {
-  if (!ROOT || !existsSync(ROOT)) return [];
-  const found = [ROOT];
-  for (const each of readdirSync(ROOT, { withFileTypes: true }))
-    if (each.isDirectory() && !each.name.startsWith('.') && existsSync(join(ROOT, each.name, '.git')))
-      found.push(join(ROOT, each.name));
-  return found;
-};
+const projectFolders = () =>
+  !ROOT || !existsSync(ROOT) ? [] : [ROOT, ...folders(ROOT).map(({ path }) => path)];
 
 const folderOf = (store, folders) => folders.find((path) => path.replaceAll('/', '-') === store) ?? null;
 

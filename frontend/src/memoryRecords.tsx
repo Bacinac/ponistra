@@ -10,7 +10,7 @@ import type { MessageKey } from './i18n/hr';
 import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 
-type Grade = 'rule' | 'fact' | 'history';
+type Grade = 'rule' | 'fact';
 type Load = 'always' | 'topic' | 'demand';
 type Sensitivity = 'public' | 'internal' | 'secret';
 type Origin = 'owner' | 'agent' | 'import';
@@ -46,7 +46,6 @@ interface MemoryRecord {
 const GRADES: Record<Grade, MessageKey> = {
   rule: 'memory.grade.rule',
   fact: 'memory.grade.fact',
-  history: 'memory.grade.history',
 };
 const LOADS: Record<Load, MessageKey> = {
   always: 'memory.load.always',

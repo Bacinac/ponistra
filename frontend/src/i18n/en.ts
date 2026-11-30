@@ -900,7 +900,6 @@ export const en: Record<MessageKey, string> = {
   'memory.records.removeHeading': 'Delete the record?',
   'memory.grade.rule': 'Rule',
   'memory.grade.fact': 'Fact',
-  'memory.grade.history': 'History',
   'memory.load.always': 'Always',
   'memory.load.topic': 'By topic',
   'memory.load.demand': 'On demand',

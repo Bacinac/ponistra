@@ -174,7 +174,6 @@ class Record(models.Model):
     class Grade(models.TextChoices):
         RULE = "rule"
         FACT = "fact"
-        HISTORY = "history"
 
     class Load(models.TextChoices):
         ALWAYS = "always"

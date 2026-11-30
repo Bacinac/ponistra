@@ -27,7 +27,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 Obrazac ima polja:
 
 - {t:memory.records.name}: mala slova, brojke i crtice; ne mijenja se nakon upisa.
-- {t:memory.records.grade}: {t:memory.grade.rule}, {t:memory.grade.fact} ili {t:memory.grade.history}.
+- {t:memory.records.grade}: {t:memory.grade.rule} ili {t:memory.grade.fact}.
 - {t:memory.records.load}, samo za pravilo: {t:memory.load.always}, {t:memory.load.topic} ili {t:memory.load.demand}.
 - {t:memory.records.sensitivity}: {t:memory.sensitivity.public} (ulazi u `CLAUDE.md` u gitu), {t:memory.sensitivity.internal} ili {t:memory.sensitivity.secret} (nikad u datotekama).
 - {t:memory.records.hook}: jedan redak od najviše 300 znakova.
@@ -37,7 +37,7 @@ Obrazac ima polja:
 
 ### Upis zapisa
 
-1. Agent alatom `memory_write` upisuje činjenicu ili zapis povijesti u opće upute, domaćina ili projekt, s imenom, retkom za kazalo i tekstom, a porijeklo u poljima `origin` (`owner` kad je odlučio korisnik, `agent` kad je agent sam našao), `said_on` i `cause`.
+1. Agent alatom `memory_write` upisuje činjenicu u opće upute, domaćina ili projekt, s imenom, retkom za kazalo i tekstom, a porijeklo u poljima `origin` (`owner` kad je odlučio korisnik, `agent` kad je agent sam našao), `said_on` i `cause`.
 2. Zapis istog imena se mijenja, a prethodno stanje ostaje kao revizija.
 3. Datoteke uputa tog projekta odmah se pišu ponovno.
 4. Pravilo agent upisuje istim alatom, s razlogom i načinom učitavanja, ali ono se ne upisuje odmah: postaje prijedlog na kartici [Memorija agenta](help:agents/memory), a vlasnik dobiva obavijest s gumbima za prihvaćanje i odbijanje.
@@ -45,7 +45,7 @@ Obrazac ima polja:
 ### Uklanjanje zapisa
 
 1. Agent alatom `memory_remove` uklanja zapis po projektu i imenu, s razlogom.
-2. Činjenica ili zapis povijesti uklanja se odmah, a revizija ostaje.
+2. Činjenica se uklanja odmah, a revizija ostaje.
 3. Pravilo se uklanja tek kad vlasnik prihvati prijedlog.
 
 ### Rastavljanje uputa
@@ -58,7 +58,7 @@ Vlasnik radnog prostora vidi što bi zapisi dali projektu na adresi `/api/memory
 
 ## Kako radi
 
-Zapis ima razred. Činjenica stoji kao jedan redak u kazalu, a povijest se nalazi samo pretragom. Pravilo ima sažetak, puni tekst i način učitavanja:
+Zapis ima razred. Činjenica stoji kao jedan redak u kazalu. Tijek sesije ne upisuje se u memoriju: stanje ide u korak plana, ono što je napravljeno u poruku commita, odluka u prijedlog pravila, a u memoriju samo činjenica ili zamka koju kod ne pokazuje. Pravilo ima sažetak, puni tekst i način učitavanja:
 
 - Uvijek: agent u svakoj sesiji dobiva sažetak, a uz njega u uglatim zagradama ime po kojem čita puni tekst.
 - Na temu: pravilo se izdaje kao skill. Agent na početku vidi samo sažetak, koji kaže kad pravilo vrijedi, a puni tekst učitava kad zadatak dođe na tu temu.

@@ -897,7 +897,6 @@ export const hr = {
   'memory.records.removeHeading': 'Obrisati zapis?',
   'memory.grade.rule': 'Pravilo',
   'memory.grade.fact': 'Činjenica',
-  'memory.grade.history': 'Povijest',
   'memory.load.always': 'Uvijek',
   'memory.load.topic': 'Po temi',
   'memory.load.demand': 'Na upit',

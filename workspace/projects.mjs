@@ -81,6 +81,7 @@ import {
   takenOver,
   usageOf,
 } from './chats.mjs';
+import { projectFolders } from './folders.mjs';
 import { hostOf } from './host.mjs';
 import { FILES, filesAnswered } from './files.mjs';
 import { followMemory, MEMORY, memoryAnswered } from './memory.mjs';
@@ -821,10 +822,7 @@ const gateOf = (path) => {
   };
 };
 
-const folders = () =>
-  readdirSync(ROOT, { withFileTypes: true })
-    .filter((each) => each.isDirectory() && !each.name.startsWith('.') && existsSync(join(ROOT, each.name, '.git')))
-    .map((each) => ({ name: each.name, path: join(ROOT, each.name) }));
+const folders = () => projectFolders(ROOT);
 
 const projects = () => {
   const live = running();
@@ -1120,11 +1118,11 @@ const imagesGiven = (images) => {
 const retitled = (transcript, id, title) =>
   appendFileSync(transcript, `${JSON.stringify({ type: 'custom-title', customTitle: title, sessionId: id })}\n`);
 
-const projectFolders = () => [ROOT, ...folders().map(({ path }) => path)];
+const knownFolders = () => [ROOT, ...folders().map(({ path }) => path)];
 
 // Where a chat runs, or else the project whose folder keeps its transcript.
 const folderOf = (session, live) => {
-  const folder = live.get(session)?.cwd ?? projectFolders().find((path) => existsSync(transcriptOf(path, session)));
+  const folder = live.get(session)?.cwd ?? knownFolders().find((path) => existsSync(transcriptOf(path, session)));
   if (!folder) throw new Refusal(404, 'no_chat');
   return folder;
 };
@@ -1282,7 +1280,7 @@ const awaited = () => {
   }
   for (const command of commandFiles()) {
     if (command.kind !== 'chat' || command.state !== 'waiting' || !command.when) continue;
-    if (!projectFolders().includes(command.folder)) {
+    if (!knownFolders().includes(command.folder)) {
       settle(command, 'failed', 'no_project');
       moved = true;
       continue;
@@ -1334,7 +1332,7 @@ const ordered = async (given) => {
   };
   const live = running();
   if (kind === 'chat') {
-    if (!projectFolders().includes(given.folder)) throw new Refusal(404, 'no_project');
+    if (!knownFolders().includes(given.folder)) throw new Refusal(404, 'no_project');
     if (!text) throw new Refusal(400, 'invalid_text');
     const images = imagesGiven(given.images);
     const model = modelGiven(given.model);
@@ -1776,7 +1774,7 @@ createServer(async (request, response) => {
       return answer(200, chatAt(chat[1], placeOf(address)));
     }
     if (FILES.test(path)) {
-      const found = await filesAnswered(request, path, address, bodyOf, projectFolders, response);
+      const found = await filesAnswered(request, path, address, bodyOf, knownFolders, response);
       return found === null ? undefined : answer(200, found);
     }
     if (MEMORY.test(path)) {
@@ -1809,6 +1807,6 @@ createServer(async (request, response) => {
   .on('upgrade', (request, socket, head) => {
     const address = new URL(request.url, 'http://workspace');
     if (address.pathname !== TERMINAL) return socket.destroy();
-    upgraded(request, socket, head, address, allowed, projectFolders);
+    upgraded(request, socket, head, address, allowed, knownFolders);
   })
   .listen(8081, '0.0.0.0');

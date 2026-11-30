@@ -27,7 +27,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 The form has the fields:
 
 - {t:memory.records.name}: lower-case letters, digits and hyphens; it does not change once written.
-- {t:memory.records.grade}: {t:memory.grade.rule}, {t:memory.grade.fact} or {t:memory.grade.history}.
+- {t:memory.records.grade}: {t:memory.grade.rule} or {t:memory.grade.fact}.
 - {t:memory.records.load}, for a rule only: {t:memory.load.always}, {t:memory.load.topic} or {t:memory.load.demand}.
 - {t:memory.records.sensitivity}: {t:memory.sensitivity.public} (reaches `CLAUDE.md` in git), {t:memory.sensitivity.internal} or {t:memory.sensitivity.secret} (never in the files).
 - {t:memory.records.hook}: one line of at most 300 characters.
@@ -37,7 +37,7 @@ The form has the fields:
 
 ### Writing a record
 
-1. The agent writes a fact or a record of history into the general instructions, a host or a project with the `memory_write` tool, with a name, a line for the index and the text, and its origin in the fields `origin` (`owner` when the user decided it, `agent` when the agent found it), `said_on` and `cause`.
+1. The agent writes a fact into the general instructions, a host or a project with the `memory_write` tool, with a name, a line for the index and the text, and its origin in the fields `origin` (`owner` when the user decided it, `agent` when the agent found it), `said_on` and `cause`.
 2. A record of the same name is changed, and its state before stays as a revision.
 3. That project's instruction files are written again at once.
 4. The agent writes a rule with the same tool, with a reason and a way it is loaded, but it is not written at once: it becomes a proposal on the [Agent's memory](help:agents/memory) tab, and the owner gets a notification with buttons to accept or reject it.
@@ -45,7 +45,7 @@ The form has the fields:
 ### Removing a record
 
 1. The agent removes a record with the `memory_remove` tool, by project and name, with a reason.
-2. A fact or a record of history is removed at once, and its revision stays.
+2. A fact is removed at once, and its revision stays.
 3. A rule is removed only once the owner accepts the proposal.
 
 ### Taking instructions apart
@@ -58,7 +58,7 @@ The owner of the code workspace sees what the records would give a project at `/
 
 ## How it works
 
-A record has a grade. A fact stands as one line in the index, and history is found only by search. A rule has a hook, a whole text and a way it is loaded:
+A record has a grade. A fact stands as one line in the index. The course of a session is not written into the memory: its state goes to the plan's step, what was built to the commit message, a decision to a rule's proposal, and into the memory only a fact or trap the code does not show. A rule has a hook, a whole text and a way it is loaded:
 
 - Always: the agent gets the hook in every session, with the name in square brackets by which it reads the whole text.
 - By topic: the rule is published as a skill. The agent sees only the hook at the start, which says when the rule holds, and loads the whole text when a task comes to that topic.

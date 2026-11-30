@@ -50,7 +50,7 @@
     "frontend/src/WorkspacePage.tsx#Measures": "560e40ed59c4",
     "frontend/src/WorkspacePage.tsx#RestartButton": "34a05cac92de",
     "backend/apps/workspace/views.py#_plans": "c153401f6120",
-    "workspace/projects.mjs": "f6467bb1bb96",
+    "workspace/projects.mjs": "aad51fee8bdc",
     "workspace/webview.mjs": "5f66c5adc391",
     "frontend/src/WorkspacePage.tsx#RoundCard": "32666faddb11",
     "frontend/src/WorkspacePage.tsx#Pult": "a70f5c932fd4",

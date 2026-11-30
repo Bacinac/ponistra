@@ -28,7 +28,7 @@ FIELDS = (
     "said_on",
     "cause",
 )
-GRADES = {Record.Grade.RULE: 2, Record.Grade.FACT: 1, Record.Grade.HISTORY: 0}
+GRADES = {Record.Grade.RULE: 2, Record.Grade.FACT: 1}
 
 
 def fields_of(record: Record) -> dict:
