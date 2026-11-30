@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 from apps.memory import importing, ledger
 from apps.memory.models import Imported, Link, Record, Revision, Scope
@@ -254,3 +254,22 @@ def test_frontmatter_is_read_line_by_line_as_its_writers_wrote_it():
     }
     with pytest.raises(importing.ImportFailed):
         importing.parsed("---\nname: a\n  nastavak bez polja\n---\n")
+
+
+def test_an_import_whose_records_differ_from_the_files_leaves_nothing(
+    owner, workspace, monkeypatch
+):
+    real = importing.compared
+
+    def wrong(owner_id, sources):
+        rows = real(owner_id, sources)
+        rows[0]["differ"] = ["CLAUDE.md"]
+        return rows
+
+    monkeypatch.setattr(importing, "compared", wrong)
+    err = StringIO()
+    with pytest.raises(CommandError, match="nothing was written"):
+        call_command("import_memory", stdout=StringIO(), stderr=err)
+
+    assert "differ CLAUDE.md" in err.getvalue()
+    assert not Record.objects.exists() and not Scope.objects.exists()

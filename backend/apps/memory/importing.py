@@ -37,6 +37,14 @@ class ImportFailed(Exception):
     pass
 
 
+class Differs(ImportFailed):
+    """The records would not give back the files they came from; nothing of the import stays."""
+
+    def __init__(self, stores: list[dict]):
+        super().__init__(f"{sum(not same(row) for row in stores)} stores differ from their files")
+        self.stores = stores
+
+
 def hash_of(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -272,17 +280,24 @@ def imported(owner_id: int) -> dict:
         ):
             run.drop_missing(store, set())
         run.link()
-    sources = dict(texts)
-    sources.update(
-        {(folder, INSTRUCTIONS): text for folder, text in instructions.items() if text is not None}
-    )
+        sources = dict(texts)
+        sources.update(
+            {(folder, INSTRUCTIONS): text for folder, text in instructions.items() if text}
+        )
+        stores = compared(owner_id, sources)
+        if any(not same(row) for row in stores):
+            raise Differs(stores)
     return {
         "added": run.added,
         "changed": run.changed,
         "unchanged": run.unchanged,
         "gone": run.gone,
-        "stores": compared(owner_id, sources),
+        "stores": stores,
     }
+
+
+def same(row: dict) -> bool:
+    return row["files"] == row["records"] and row["bytes"] == row["kept"] and not row["differ"]
 
 
 def _layer() -> dict:
