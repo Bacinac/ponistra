@@ -182,7 +182,9 @@ def test_a_decomposition_is_proposed_at_once_and_stands_in_place_of_the_instruct
         made = proposed_together(owner, groups, "decomposition")
     assert told == [2]
     assert [advice.title for advice in ledger.Advice.objects.all()] == ["Staro", "Komunikacija"]
-    assert "replaces: instructions" in made[0].after and "said_on" not in made[0].after
+    head = made[0].after.splitlines()[0]
+    assert head == "grade: rule · load: always · replaces: instructions"
+    assert "load: topic" in made[1].after and "said_on" in made[1].after
 
     with django_capture_on_commit_callbacks(execute=True):
         assert ledger.decided(made[0].pk, True).state == "applied"

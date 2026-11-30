@@ -69,6 +69,27 @@ def test_rules_over_their_budget_are_refused_and_never_cut(owner, scopes):
     assert over.value.layer == "project" and over.value.tokens > over.value.most
 
 
+def test_rules_stand_under_the_tier_of_their_priority_once_they_fall_into_more_than_one(
+    owner, scopes
+):
+    _, project = scopes
+    _rule(owner, project, "tests", "Pokreni testove.")
+    alone = published.rules(published.ranked(Record.objects.all()), "project", "claude")
+    assert "###" not in alone
+
+    _rule(owner, project, "production", "Ne piši u produkciju bez pitanja.", priority=100)
+    _rule(owner, project, "language", "Odgovaraj na hrvatskom.", priority=50)
+    text = published.rules(published.ranked(Record.objects.all()), "project", "claude")
+    assert [line for line in text.splitlines() if line.startswith(("###", "- "))] == [
+        "### Hard limits",
+        "- Ne piši u produkciju bez pitanja.",
+        "### Working rules",
+        "- Odgovaraj na hrvatskom.",
+        "### Further rules",
+        "- Pokreni testove.",
+    ]
+
+
 def test_the_index_takes_what_its_budget_holds_and_counts_the_rest(owner, scopes):
     _, project = scopes
     for number in range(40):
@@ -292,7 +313,8 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
     )
     assert not Record.objects.filter(name="deploy").exists()
     assert "load: topic" in proposal.after and proposal.before == ""
-    assert "origin: owner" in proposal.after and "cause: incident izdanja" in proposal.after
+    head = proposal.after.splitlines()[0]
+    assert "origin" not in head and "cause: incident izdanja" in head
     assert ledger.shown(proposal)["creates"] is True
     with pytest.raises(Refused, match="invalid_reason"):
         _written(owner, "general", "x", "y", "z", "rule")

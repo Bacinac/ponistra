@@ -32,9 +32,16 @@ WRITTEN = (
 )
 
 
+USUAL = {
+    "sensitivity": Record.Sensitivity.INTERNAL,
+    "priority": 0,
+    "origin": Record.Origin.OWNER,
+}
+
+
 def rendered(values: dict | None) -> str:
     """The record as the owner reads a proposal for it: what decides how it reaches the agent,
-    then its text."""
+    where it differs from the usual, then its text."""
     if not values:
         return ""
     head = " · ".join(
@@ -51,7 +58,7 @@ def rendered(values: dict | None) -> str:
             "cause",
             "replaces",
         )
-        if values.get(name) not in (None, "")
+        if values.get(name) not in (None, "", USUAL.get(name))
     )
     parts = [head, f"hook: {values.get('hook', '')}"]
     if values.get("title"):

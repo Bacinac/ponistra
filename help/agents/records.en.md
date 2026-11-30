@@ -33,7 +33,7 @@ The form has the fields:
 - {t:memory.records.hook}: one line of at most 300 characters.
 - {t:memory.records.body}, {t:memory.records.why} and {t:memory.records.how}. A rule is written in the imperative and needs a reason.
 - {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, or {t:memory.origin.import} for an imported record), {t:memory.records.saidOn} and {t:memory.records.cause}: who decided the record, on which day and after what (an incident, a session).
-- {t:memory.records.priority}: from -100 to 100; a higher one stands earlier.
+- {t:memory.records.priority}: from -100 to 100; a higher one stands earlier. Rules of priority 100 are hard limits, from 50 working rules, the rest further rules.
 
 ### Writing a record
 
@@ -64,7 +64,7 @@ A record has a grade. A fact stands as one line in the index, and history is fou
 - By topic: the rule is published as a skill. The agent sees only the hook at the start, which says when the rule holds, and loads the whole text when a task comes to that topic.
 - When asked: the rule stands only in the index.
 
-Instructions imported from a `CLAUDE.md` file stay one record and are published whole until they are taken apart into rules of their own. The order within each layer follows the priority, the grade and the day the record was last found true, so the text stays the same while nothing changes.
+Instructions imported from a `CLAUDE.md` file stay one record and are published whole until they are taken apart into rules of their own. The order within each layer follows the priority, the grade and the day the record was last found true, so the text stays the same while nothing changes. Where a layer's rules fall into more than one tier of priority, each tier stands under its own heading: Hard limits, Working rules and Further rules.
 
 Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, the index 1,500 and the excerpt of the plan 800. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
 
@@ -85,7 +85,7 @@ A write through `memory_write` checks whether a record with a similar index line
 
 ## Limits
 
-A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade, the way it is loaded and its sensitivity. An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
+A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade and the way it is loaded, and its sensitivity, priority and origin where they are not the usual (internal, 0, owner). An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
 
 Messages an agent can get:
 

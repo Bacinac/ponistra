@@ -61,6 +61,8 @@ SKILL_NAME = 64
 SKILL_SAID = 1024
 WORKING = ("wip", "local", "staging", "blocked")
 NEXT = 8
+TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
+TIER_TITLES = [title for _, title in TIERS]
 
 
 class OverBudget(Exception):
@@ -119,19 +121,32 @@ def _line(record: Record, tool: str) -> str:
     return f"- {hook} `[{_where(record)}/{record.name}]`\n" if more else f"- {hook}\n"
 
 
+def tier_of(record: Record) -> str:
+    return next(title for least, title in TIERS if record.priority >= least)
+
+
 def rules(records: list[Record], layer: str, tool: str, most: int | None = None) -> str:
     """Instructions a store kept as one file stand whole; each rule of its own stands as its hook,
-    its whole text read by the name in brackets."""
+    its whole text read by the name in brackets, under the tier of its priority where the rules
+    fall into more than one."""
     whole = [
         said(record.body.rstrip("\n") + "\n", tool)
         for record in records
         if record.kind == "instructions"
     ]
-    lines = [_line(record, tool) for record in records if record.kind != "instructions"]
+    tiers: dict[str, list[str]] = {}
+    for record in records:
+        if record.kind != "instructions":
+            tiers.setdefault(tier_of(record), []).append(_line(record, tool))
+    several = len(tiers) > 1
     listed = (
         f"## Rules\n\nThe whole text of a rule in brackets: {TOOLS[tool]['read']}.\n\n"
-        + "".join(lines)
-        if lines
+        + "\n".join(
+            (f"### {title}\n\n" if several else "") + "".join(tiers[title])
+            for title in TIER_TITLES
+            if title in tiers
+        )
+        if tiers
         else ""
     )
     text = _joined(*whole, listed)

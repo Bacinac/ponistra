@@ -33,7 +33,7 @@ Obrazac ima polja:
 - {t:memory.records.hook}: jedan redak od najviše 300 znakova.
 - {t:memory.records.body}, {t:memory.records.why} i {t:memory.records.how}. Pravilo se piše u zapovjednom načinu i mora imati razlog.
 - {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, a za uvezeni zapis {t:memory.origin.import}), {t:memory.records.saidOn} i {t:memory.records.cause}: tko je zapis odlučio, kojeg dana i nakon čega (incident, sesija).
-- {t:memory.records.priority}: od -100 do 100; viši stoji ranije.
+- {t:memory.records.priority}: od -100 do 100; viši stoji ranije. Pravila s prioritetom 100 su tvrde granice, od 50 radna pravila, ostala su dodatna.
 
 ### Upis zapisa
 
@@ -64,7 +64,7 @@ Zapis ima razred. Činjenica stoji kao jedan redak u kazalu, a povijest se nalaz
 - Na temu: pravilo se izdaje kao skill. Agent na početku vidi samo sažetak, koji kaže kad pravilo vrijedi, a puni tekst učitava kad zadatak dođe na tu temu.
 - Na upit: pravilo stoji samo u kazalu.
 
-Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se cijele dok se ne razlože u pojedinačna pravila. Redoslijed u svakom sloju određuju prioritet, razred i dan kad je zapis zadnji put potvrđen, pa je tekst isti dok se ništa ne promijeni.
+Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se cijele dok se ne razlože u pojedinačna pravila. Redoslijed u svakom sloju određuju prioritet, razred i dan kad je zapis zadnji put potvrđen, pa je tekst isti dok se ništa ne promijeni. Kad pravila sloja padaju u više razina prioriteta, svaka razina stoji pod svojim naslovom: Hard limits, Working rules i Further rules.
 
 Svaki sloj ima proračun tokena: opće upute 4.000, domaćin 2.500, projekt 7.500, kazalo 1.500 i izvod iz plana 800. Pravila preko proračuna se ne režu, nego se izdavanje odbija dok se pravila ne skrate. Kazalo uzima onoliko redaka koliko stane i na kraju kaže koliko ih je još.
 
@@ -85,7 +85,7 @@ Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazal
 
 ## Ograničenja
 
-Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred, način učitavanja i osjetljivost. Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
+Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred i način učitavanja te osjetljivost, prioritet i porijeklo kad nisu uobičajeni (interno, 0, vlasnik). Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
 
 Poruke koje agent može dobiti:
 
