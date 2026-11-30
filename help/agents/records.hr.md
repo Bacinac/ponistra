@@ -48,6 +48,10 @@ Obrazac ima polja:
 2. Činjenica ili zapis povijesti uklanja se odmah, a revizija ostaje.
 3. Pravilo se uklanja tek kad vlasnik prihvati prijedlog.
 
+### Rastavljanje uputa
+
+Upute uvezene u cjelini rastavljaju se u pojedinačne zapise naredbom `manage.py propose_records <datoteka>` (ili `-` za standardni ulaz) na poslužitelju. Datoteka u JSON-u navodi skupine, svaku s naslovom, razlogom i preporukom, a u njima zapise s opsegom, imenom i poljima zapisa. Svaki zapis postaje prijedlog i prolazi istu provjeru kao svaki drugi unos; odbije li se ijedan, ne predlaže se ništa i poruka imenuje opseg i zapis. Skupine se dodaju uz one koje već čekaju, a vlasnik dobiva jednu obavijest. Zapis koji nosi `replaces` stoji, kad se prihvati, umjesto imenovanog zapisa, najčešće uputa uvezenih u cjelini; povratom prijedloga zamijenjeni zapis vraća se na svoje mjesto.
+
 ### Pregled za vlasnika
 
 Vlasnik radnog prostora vidi što bi zapisi dali projektu na adresi `/api/memory/published?scope=<ključ>`, s brojem bajtova i tokena svake datoteke, a prompt za vlastitog agenta nad API-jem na adresi `/api/memory/prompt?scope=<ključ>&tool=claude&budget=<tokeni>`.

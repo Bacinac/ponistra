@@ -4,8 +4,10 @@ import pytest
 from django.utils import timezone
 
 from apps.core.api import Refused
+from apps.memory import ledger
 from apps.memory.entry import attributed, checked, dated
 from apps.memory.models import Record, Revision
+from apps.memory.proposing import proposed_together
 from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule
 
 pytestmark = pytest.mark.django_db
@@ -143,3 +145,51 @@ def test_the_owner_lists_writes_changes_and_removes_records_at_once(owner, scope
     assert api.delete(f"/api/memory/records/{record.pk}").status_code == 200
     assert not Record.objects.filter(name="jezik").exists()
     assert api.delete(f"/api/memory/records/{zfs.pk}").json()["error"] == "kept_in_files"
+
+
+def test_a_decomposition_is_proposed_at_once_and_stands_in_place_of_the_instructions(
+    owner, scopes, monkeypatch, django_capture_on_commit_callbacks
+):
+    told: list[int] = []
+    monkeypatch.setattr("apps.memory.ledger.tell_owner", lambda made: told.append(len(made)))
+    whole = _imported(
+        _rule(owner, None, "instructions", "# Global\n\nHrvatski.", kind="instructions")
+    )
+    waiting = ledger.Proposal.objects.create(
+        store="s", file="f", source="session", kind="session", after="x", owner=owner
+    )
+    ledger.advised([{"title": "Staro", "reason": "r", "action": "look", "proposals": [waiting.pk]}])
+    groups = [
+        {
+            "title": "Komunikacija",
+            "reason": "Razlaganje globalnih uputa.",
+            "action": "accept",
+            "records": [
+                {**RULE, "name": "jezik", "replaces": "instructions", "said_on": None},
+                {**RULE, "name": "vrijeme", "hook": "Vrijeme u CET/CEST.", "load": "topic"},
+            ],
+        }
+    ]
+    with pytest.raises(Refused, match="memory_dated: general/datum"):
+        proposed_together(
+            owner,
+            [{**groups[0], "records": [{**RULE, "name": "datum", "hook": "Od 1.12.2026."}]}],
+            "decomposition",
+        )
+    assert not ledger.Proposal.objects.filter(kind="record").exists()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        made = proposed_together(owner, groups, "decomposition")
+    assert told == [2]
+    assert [advice.title for advice in ledger.Advice.objects.all()] == ["Staro", "Komunikacija"]
+    assert "replaces: instructions" in made[0].after and "said_on" not in made[0].after
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ledger.decided(made[0].pk, True).state == "applied"
+    whole.refresh_from_db()
+    assert whole.replaced_by.name == "jezik"
+    assert Record.objects.get(name="jezik").said_on is None
+    with django_capture_on_commit_callbacks(execute=True):
+        ledger.reverted(made[0].pk)
+    whole.refresh_from_db()
+    assert whole.replaced_by is None and not Record.objects.filter(name="jezik").exists()

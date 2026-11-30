@@ -10,7 +10,7 @@ from django.db import transaction
 from apps.core.api import Refused
 
 from .entry import checked, held_by_files, republished
-from .models import Proposal, Record, Scope
+from .models import Advice, Proposal, Record, Scope
 from .records import fields_of, linked, removed, revised
 
 GENERAL = "general"
@@ -49,6 +49,7 @@ def rendered(values: dict | None) -> str:
             "origin",
             "said_on",
             "cause",
+            "replaces",
         )
         if values.get(name) not in (None, "")
     )
@@ -99,9 +100,19 @@ def _scope(owner_id: int, key: str) -> Scope | None:
 
 
 def proposed(
-    owner, scope: Scope | None, name: str, values: dict, reason: str, by: str, remove=False
+    owner,
+    scope: Scope | None,
+    name: str,
+    values: dict,
+    reason: str,
+    by: str,
+    remove: bool = False,
+    replaces: str | None = None,
+    tell: bool = True,
 ) -> Proposal:
-    """A record's change waiting for its owner: `values` over the record there, or it taken away."""
+    """A record's change waiting for its owner: `values` over the record there, or it taken away;
+    accepted, it stands in place of the record `replaces` names. The owner hears of it unless the
+    caller tells them of many at once."""
     from .ledger import hash_of, tell_owner
 
     if not isinstance(reason, str) or not reason.strip():
@@ -116,6 +127,10 @@ def proposed(
         after = None
     else:
         after = _stored(checked(values, record, name))
+    if replaces is not None:
+        if remove or replaces == name or not _named(owner.pk, scope, replaces):
+            raise Refused(404, "no_replaced")
+        after["replaces"] = replaces
     before, shown = rendered(current), rendered(after)
     if after is not None and shown == before:
         raise Refused(400, "unchanged")
@@ -134,8 +149,13 @@ def proposed(
         after_hash=hash_of(shown),
         values=after or {},
     )
-    tell_owner([proposal])
+    if tell:
+        tell_owner([proposal])
     return proposal
+
+
+def _named(owner_id: int, scope: Scope | None, name: str) -> bool:
+    return Record.objects.filter(owner_id=owner_id, scope=scope, name=name).exists()
 
 
 def applied(proposal: Proposal) -> bool:
@@ -163,9 +183,32 @@ def applied(proposal: Proposal) -> bool:
         record.save()
         revised(record, before, by, why, proposal)
         linked(proposal.owner_id, [record])
-    proposal.written_hash = proposal.after_hash
+        _replace(proposal, scope, record, by)
+    proposal.written_hash = "" if proposal.removes else hash_of(rendered(_kept(record)))
     transaction.on_commit(lambda: republished(proposal.owner, scope))
     return True
+
+
+def _replace(proposal: Proposal, scope: Scope | None, record: Record, by: str) -> None:
+    name = proposal.values.get("replaces")
+    old = _record(proposal.owner_id, scope, name) if name else None
+    if old is None or old.replaced_by_id is not None:
+        return
+    before = fields_of(old)
+    old.replaced_by = record
+    old.save(update_fields=["replaced_by", "changed_at"])
+    revised(old, before, by, f"replaced by {record.name}", proposal)
+
+
+def _restored(proposal: Proposal, record: Record, by: str) -> None:
+    for revision in proposal.revisions.exclude(record=record).exclude(record=None):
+        old = Record.objects.select_for_update().get(pk=revision.record_id)
+        if old.replaced_by_id != record.pk:
+            continue
+        before = fields_of(old)
+        old.replaced_by = None
+        old.save(update_fields=["replaced_by", "changed_at"])
+        revised(old, before, by, "taken back")
 
 
 def taken_back(proposal: Proposal) -> None:
@@ -178,8 +221,12 @@ def taken_back(proposal: Proposal) -> None:
     wrote = "" if proposal.removes else proposal.written_hash
     if (hash_of(now) if record else "") != wrote:
         raise Refused(409, "memory_changed")
-    revision = proposal.revisions.order_by("-at", "-pk").first()
     by, why = f"proposal {proposal.pk}", "taken back"
+    revisions = proposal.revisions.order_by("-at", "-pk")
+    if record is not None:
+        _restored(proposal, record, by)
+        revisions = revisions.filter(record=record)
+    revision = revisions.first()
     if revision is None or revision.before is None:
         removed(record, by, why)
     else:
@@ -193,3 +240,54 @@ def taken_back(proposal: Proposal) -> None:
         revised(record, before, by, why)
         linked(proposal.owner_id, [record])
     transaction.on_commit(lambda: republished(proposal.owner, scope))
+
+
+def proposed_together(owner, groups: list, by: str) -> list[Proposal]:
+    """Many records proposed at once, each group of them advised as one beside the groups already
+    waiting, and the owner told of them all once; any refused leaves nothing proposed."""
+    from .ledger import advised, tell_owner
+
+    if not isinstance(groups, list) or not groups:
+        raise Refused(400, "invalid_groups")
+    made: list[Proposal] = []
+    asked = []
+    with transaction.atomic():
+        for group in groups:
+            ids = []
+            for given in group.get("records") or []:
+                values = dict(given)
+                where, name = values.pop("scope", GENERAL), values.pop("name", "")
+                reason = values.pop("reason", "") or group.get("reason", "")
+                replaces = values.pop("replaces", None)
+                try:
+                    proposal = proposed(
+                        owner,
+                        _scope(owner.pk, where),
+                        name,
+                        values,
+                        reason,
+                        by,
+                        replaces=replaces,
+                        tell=False,
+                    )
+                except Refused as refused:
+                    raise Refused(refused.status, f"{refused.error}: {where}/{name}") from None
+                made.append(proposal)
+                ids.append(proposal.pk)
+            asked.append(
+                {**{k: group.get(k) for k in ("title", "reason", "action")}, "proposals": ids}
+            )
+        waiting = [
+            {
+                "title": advice.title,
+                "reason": advice.reason,
+                "action": advice.action,
+                "proposals": [
+                    each.pk for each in advice.proposals.filter(state=Proposal.State.OPEN)
+                ],
+            }
+            for advice in Advice.objects.prefetch_related("proposals")
+        ]
+        advised([group for group in waiting if group["proposals"]] + asked)
+        transaction.on_commit(lambda: tell_owner(made))
+    return made

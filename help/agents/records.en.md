@@ -48,6 +48,10 @@ The form has the fields:
 2. A fact or a record of history is removed at once, and its revision stays.
 3. A rule is removed only once the owner accepts the proposal.
 
+### Taking instructions apart
+
+Instructions imported whole are taken apart into records of their own with the command `manage.py propose_records <file>` (or `-` for standard input) on the server. The JSON file names groups, each with a title, a reason and a recommendation, and in them records with their scope, name and record fields. Each record becomes a proposal and passes the same check as every other entry; if any is refused, nothing is proposed and the message names the scope and the record. The groups are added beside those already waiting, and the owner gets one notification. A record carrying `replaces` stands, once accepted, in place of the named record, most often the instructions imported whole; taking the proposal back returns the replaced record to its place.
+
 ### The owner's preview
 
 The owner of the code workspace sees what the records would give a project at `/api/memory/published?scope=<key>`, with the bytes and tokens of each file, and the prompt for their own agent over the API at `/api/memory/prompt?scope=<key>&tool=claude&budget=<tokens>`.

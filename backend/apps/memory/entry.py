@@ -160,7 +160,7 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
     out["priority"] = priority
     today = timezone.localdate()
     said_on = _day(values.get("said_on"), "invalid_said_on")
-    if said_on is None and record is None:
+    if said_on is None and record is None and "said_on" not in given:
         said_on = today
     if said_on is not None and said_on > today:
         raise Refused(400, "invalid_said_on")

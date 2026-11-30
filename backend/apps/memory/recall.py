@@ -101,7 +101,7 @@ def written(
     name = name.strip() if isinstance(name, str) else ""
     given = {"origin": Record.Origin.AGENT} | given
     if given.get("grade") == Record.Grade.RULE:
-        proposal = proposing.proposed(owner, scope, name, given, reason, agent)
+        proposal = proposing.proposed(owner, scope, name, given, reason, agent, replaces=replaces)
         return {"scope": _where_of(scope), "name": name, "proposal": proposal.pk}
     with transaction.atomic():
         record = entry.entered(owner, scope, name, given, agent, reason, replaces, new)
