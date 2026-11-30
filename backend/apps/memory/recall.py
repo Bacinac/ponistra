@@ -10,6 +10,7 @@ from django.db.models import F, FloatField, Func, Value
 from apps.core.api import Refused
 from apps.search.text import CONFIG, Folded
 
+from . import proposing
 from .models import Record, Scope
 from .published import (
     BYTES_PER_TOKEN,
@@ -23,7 +24,7 @@ from .published import (
     targets,
     tokens_of,
 )
-from .records import fields_of, linked, revised
+from .records import fields_of, linked, removed, revised
 
 GENERAL = "general"
 MOST = 20
@@ -32,7 +33,7 @@ ALIKE = 0.5
 NAME = 200
 HOOK = 500
 BODY = 256 * 1024
-WRITTEN = {Record.Grade.FACT, Record.Grade.HISTORY}
+WRITTEN = {Record.Grade.RULE, Record.Grade.FACT, Record.Grade.HISTORY}
 
 
 def scope_of(owner, key: str | None) -> Scope | None:
@@ -119,13 +120,15 @@ def written(
     replaces: str | None = None,
     new: bool = False,
     step: str = "",
+    load: str = Record.Load.ALWAYS,
+    reason: str = "",
 ) -> dict:
     """The record of that name written, a new one or a change of the one there, and the scope's
-    instruction files written again."""
-    if grade == Record.Grade.RULE:
-        raise Refused(403, "rules_need_approval")
+    instruction files written again; a rule only proposed, for its owner to accept."""
     if grade not in WRITTEN:
         raise Refused(400, "invalid_grade")
+    if load not in Record.Load.values:
+        raise Refused(400, "invalid_load")
     name, hook = name.strip(), " ".join(hook.split())
     if not name or len(name) > NAME or "/" in name:
         raise Refused(400, "invalid_name")
@@ -134,6 +137,11 @@ def written(
     if len(body.encode()) > BODY:
         raise Refused(413, "too_large")
     scope = scope_of(owner, scope_key)
+    if grade == Record.Grade.RULE:
+        values = {"grade": grade, "load": load, "hook": hook, "body": body, "why": why, "how": how}
+        values |= {"kind": kind[:20], "step": step.strip()[:100]}
+        proposal = proposing.proposed(owner, scope, name, values, reason, agent)
+        return {"scope": _where_of(scope), "name": name, "proposal": proposal.pk}
     if scope is None or not scope.published:
         raise Refused(409, "kept_in_files")
     values = {
@@ -171,6 +179,32 @@ def written(
             revised(old, before, agent, f"replaced by {name}")
         linked(owner.pk, [record])
     done = {"scope": scope.key, "name": record.name}
+    try:
+        done["published"] = published(owner, scope)
+    except (Refused, OverBudget) as failed:
+        done["not_published"] = str(failed)
+    return done
+
+
+def _where_of(scope: Scope | None) -> str:
+    return scope.key if scope else GENERAL
+
+
+def taken_away(owner, agent: str, scope_key: str | None, name: str, reason: str) -> dict:
+    """A fact or history removed where the records publish, kept as its revision; a rule only
+    proposed for removal."""
+    scope = scope_of(owner, scope_key)
+    record = Record.objects.filter(owner=owner, scope=scope, name=name).first()
+    if record is None:
+        raise Refused(404, "no_record")
+    if record.grade == Record.Grade.RULE:
+        proposal = proposing.proposed(owner, scope, name, {}, reason, agent, remove=True)
+        return {"scope": _where_of(scope), "name": name, "proposal": proposal.pk}
+    if scope is None or not scope.published:
+        raise Refused(409, "kept_in_files")
+    with transaction.atomic():
+        removed(record, agent, reason)
+    done = {"scope": scope.key, "name": name}
     try:
         done["published"] = published(owner, scope)
     except (Refused, OverBudget) as failed:

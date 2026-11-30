@@ -21,6 +21,13 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 1. Agent alatom `memory_write` upisuje činjenicu ili zapis povijesti u projekt, s imenom, retkom za kazalo i tekstom.
 2. Zapis istog imena se mijenja, a prethodno stanje ostaje kao revizija.
 3. Datoteke uputa tog projekta odmah se pišu ponovno.
+4. Pravilo agent upisuje istim alatom, s razlogom i načinom učitavanja, ali ono se ne upisuje odmah: postaje prijedlog na kartici [Memorija agenta](help:agents/memory), a vlasnik dobiva obavijest s gumbima za prihvaćanje i odbijanje.
+
+### Uklanjanje zapisa
+
+1. Agent alatom `memory_remove` uklanja zapis po projektu i imenu, s razlogom.
+2. Činjenica ili zapis povijesti uklanja se odmah, a revizija ostaje.
+3. Pravilo se uklanja tek kad vlasnik prihvati prijedlog.
 
 ### Pregled za vlasnika
 
@@ -53,11 +60,12 @@ Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazal
 
 ## Ograničenja
 
-Agent ne upisuje pravila: pravilo čeka odobrenje vlasnika. Upis vrijedi samo za projekt čije se upute izdaju iz baze; dok memoriju projekta čuvaju datoteke, sljedeći uvoz bi upis prepisao, pa se odbija. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
+Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred, način učitavanja i osjetljivost. Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Prijedlog pravila može se dati i za projekt čije se upute još ne izdaju iz baze, i tada pravilo čeka da se izdavanje uključi. Uvezene upute iz takvog projekta ne mogu se ukloniti dok ih datoteke čuvaju. Upis vrijedi samo za projekt čije se upute izdaju iz baze; dok memoriju projekta čuvaju datoteke, sljedeći uvoz bi upis prepisao, pa se odbija. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
 
 Poruke koje agent može dobiti:
 
-- `rules_need_approval`: pokušan je upis pravila.
+- `invalid_reason`: prijedlog pravila nema razlog.
+- `unchanged`: prijedlog ne mijenja ništa.
 - `kept_in_files`: memoriju tog projekta još čuvaju datoteke.
 - `alike`: postoji sličan zapis; promijenite njega ili upišite zapis kao nov.
 - `no_scope`, `no_record`: projekt ili zapis tog imena ne postoji ili ga agent ne smije vidjeti.

@@ -38,6 +38,16 @@ class Proposal(models.Model):
     state = models.CharField(max_length=8, choices=State.choices, default=State.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True)
+    # A proposal for a record (MB4) rather than a file: whose record and the fields it would have;
+    # the revision its acceptance made names it, and takes it back.
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.DB_CASCADE,
+        related_name="+",
+    )
+    values = models.JSONField(null=True, blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["state", "-created_at"], name="memory_proposal_state")]
@@ -66,7 +76,7 @@ class Advice(models.Model):
     title = models.CharField(max_length=200)
     reason = models.TextField()
     action = models.CharField(max_length=6, choices=Action.choices)
-    proposals = models.ManyToManyField(Proposal, related_name="advice")
+    proposals = models.ManyToManyField(Proposal, related_name="advice", through="Advised")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -74,6 +84,18 @@ class Advice(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} {self.action}"
+
+
+class Advised(models.Model):
+    advice = models.ForeignKey(Advice, on_delete=models.DB_CASCADE, related_name="+")
+    proposal = models.ForeignKey(Proposal, on_delete=models.DB_CASCADE, related_name="+")
+
+    class Meta:
+        db_table = "memory_advice_proposals"
+        unique_together = [("advice", "proposal")]
+
+    def __str__(self) -> str:
+        return f"{self.advice_id}: {self.proposal_id}"
 
 
 class Analysed(models.Model):
@@ -256,6 +278,9 @@ class Revision(models.Model):
     )
     record = models.ForeignKey(
         Record, null=True, on_delete=models.DB_SET_NULL, related_name="revisions"
+    )
+    proposal = models.ForeignKey(
+        Proposal, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="revisions"
     )
     by = models.CharField(max_length=100)
     reason = models.TextField(blank=True)

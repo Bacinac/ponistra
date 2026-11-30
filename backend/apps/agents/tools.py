@@ -1064,11 +1064,16 @@ async def memory_write(
     replaces: str | None = None,
     new: bool = False,
     step: str = "",
+    load: str = "always",
+    reason: str = "",
 ) -> dict[str, Any]:
     """Writes one record of the user's memory in a project or host (its key) whose instructions
     are published from the records; elsewhere the files still keep the memory and this is
     refused. A record of that name is changed, kept as a revision. `grade` is `fact` (stands in
-    the index) or `history` (found only by search); a rule waits for the user's approval. `hook`
+    the index) or `history` (found only by search). A `rule` is only proposed, anywhere, with a
+    `reason`: the user accepts or rejects it, and `load` says how it reaches agents once accepted
+    (`always`: its hook in every session; `topic`: a skill whose hook says when it holds;
+    `demand`: only in the index). `hook`
     is the one line it stands under in the index, `body` the rest, `why` and `how` why it holds
     and how to apply it, `replaces` the name of a record it makes obsolete, `step` the key of the
     step of the project's plan it belongs to. A new record like one already there is refused
@@ -1090,7 +1095,18 @@ async def memory_write(
         replaces,
         new,
         step,
+        load,
+        reason,
     )
+
+
+@server.tool()
+async def memory_remove(scope: str, name: str, reason: str) -> dict[str, Any]:
+    """Removes one record of the user's memory, by its scope and name, kept as a revision to take
+    back: a fact or history at once, where the scope's instructions are published from the
+    records; a rule only as a proposal the user accepts. `reason` says why."""
+    grant = await _signed()
+    return await call(recall.taken_away, grant.user, str(grant.client)[:100], scope, name, reason)
 
 
 @server.tool()

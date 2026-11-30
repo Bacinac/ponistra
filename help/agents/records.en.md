@@ -21,6 +21,13 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 1. The agent writes a fact or a record of history into a project with the `memory_write` tool, with a name, a line for the index and the text.
 2. A record of the same name is changed, and its state before stays as a revision.
 3. That project's instruction files are written again at once.
+4. The agent writes a rule with the same tool, with a reason and a way it is loaded, but it is not written at once: it becomes a proposal on the [Agent's memory](help:agents/memory) tab, and the owner gets a notification with buttons to accept or reject it.
+
+### Removing a record
+
+1. The agent removes a record with the `memory_remove` tool, by project and name, with a reason.
+2. A fact or a record of history is removed at once, and its revision stays.
+3. A rule is removed only once the owner accepts the proposal.
 
 ### The owner's preview
 
@@ -53,11 +60,12 @@ A write through `memory_write` checks whether a record with a similar index line
 
 ## Limits
 
-An agent does not write rules: a rule waits for the owner's approval. Writing works only in a project whose instructions are published from the database; while files keep a project's memory, the next import would overwrite the write, so it is refused. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
+A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade, the way it is loaded and its sensitivity. An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A rule can be proposed for a project whose instructions are not yet published from the database, and then waits until publishing is switched on. Imported instructions of such a project cannot be removed while files keep them. Writing works only in a project whose instructions are published from the database; while files keep a project's memory, the next import would overwrite the write, so it is refused. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
 
 Messages an agent can get:
 
-- `rules_need_approval`: a rule was written.
+- `invalid_reason`: a proposed rule has no reason.
+- `unchanged`: the proposal changes nothing.
 - `kept_in_files`: files still keep that project's memory.
 - `alike`: a similar record exists; change it or write the record as new.
 - `no_scope`, `no_record`: no project or record of that name exists, or the agent may not see it.

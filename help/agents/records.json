@@ -5,17 +5,18 @@
     "tool:memory_search",
     "tool:memory_read",
     "tool:memory_write",
-    "tool:memory_prompt"
+    "tool:memory_prompt",
+    "tool:memory_remove"
   ],
   "quiet": [],
   "describes": {
     "backend/apps/agents/tools.py#memory_search": "86ee26717434",
     "backend/apps/agents/tools.py#memory_read": "210ba70d76a1",
-    "backend/apps/agents/tools.py#memory_write": "3ec29080190b",
+    "backend/apps/agents/tools.py#memory_write": "e69fbd29a621",
     "backend/apps/agents/tools.py#memory_prompt": "980120389ef5",
     "backend/apps/memory/recall.py#found": "16a1735f1af0",
     "backend/apps/memory/recall.py#read": "13ce4d5ec920",
-    "backend/apps/memory/recall.py#written": "3b9a833b7fed",
+    "backend/apps/memory/recall.py#written": "fac0b5640653",
     "backend/apps/memory/recall.py#prompted": "379cc3ac86c2",
     "backend/apps/memory/recall.py#previewed": "fb4fa0c67cc8",
     "backend/apps/memory/published.py#targets": "93ef7c4ef3cf",
@@ -26,6 +27,11 @@
     "backend/apps/memory/views.py#published": "bb072fe3a59e",
     "backend/apps/memory/views.py#prompt": "3216daaa0a1d",
     "backend/apps/memory/published.py#rules": "dfeab6877503",
-    "backend/apps/memory/published.py#skill": "f3d964d61dd8"
+    "backend/apps/memory/published.py#skill": "f3d964d61dd8",
+    "backend/apps/agents/tools.py#memory_remove": "469561994d32",
+    "backend/apps/memory/recall.py#taken_away": "b23c381eca4e",
+    "backend/apps/memory/proposing.py#proposed": "ee4210d6f25c",
+    "backend/apps/memory/proposing.py#applied": "f6056505c553",
+    "backend/apps/memory/proposing.py#taken_back": "6fa46bbbce64"
   }
 }

@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.core.api import Refused
 from apps.documents.models import BoardEntry
 from apps.documents.tests.test_boards import board
-from apps.memory import published, recall
+from apps.memory import ledger, published, recall
 from apps.memory.models import Record, Revision, Scope
 
 pytestmark = pytest.mark.django_db
@@ -249,7 +249,6 @@ def test_an_agent_writes_facts_where_the_records_publish_and_nowhere_else(owner,
     host, project = scopes
 
     for scope, grade, error in (
-        ("ponistra", "rule", "rules_need_approval"),
         ("docker", "fact", "kept_in_files"),
         ("general", "fact", "kept_in_files"),
         ("nema", "fact", "no_scope"),
@@ -381,3 +380,90 @@ def test_a_rule_reaches_the_agent_by_its_hook_its_topic_or_when_asked(owner, sco
     ]
     assert (FOLDER, ".claude/skills/memory-deploy/SKILL.md") not in files.files
     assert (FOLDER, ".claude/skills/memory-railway-logs/SKILL.md") in files.files
+
+
+def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came(
+    owner, scopes, files, django_capture_on_commit_callbacks
+):
+    _, project = scopes
+    asked = recall.written(
+        owner,
+        "Claude",
+        "ponistra",
+        "deploy",
+        "Koraci izdanja.",
+        "Kad se izdaje: release.sh pa update.",
+        "rule",
+        load="topic",
+        reason="Ponavlja se u svakoj sesiji.",
+    )
+    proposal = ledger.Proposal.objects.get(pk=asked["proposal"])
+    assert (proposal.store, proposal.file, proposal.kind, proposal.state) == (
+        "ponistra",
+        "deploy",
+        "record",
+        "open",
+    )
+    assert not Record.objects.filter(name="deploy").exists()
+    assert "load: topic" in proposal.after and proposal.before == ""
+    assert ledger.shown(proposal)["creates"] is True
+    with pytest.raises(Refused, match="invalid_reason"):
+        recall.written(owner, "Claude", "general", "x", "y", "z", "rule")
+
+    ledger.synced({"stores": [], "proposals": []})
+    proposal.refresh_from_db()
+    assert proposal.state == "open"
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ledger.decided(proposal.pk, True).state == "applied"
+    record = Record.objects.get(name="deploy")
+    assert (record.grade, record.load, record.scope) == ("rule", "topic", project)
+    assert record.revisions.get().proposal == proposal
+    assert (FOLDER, ".claude/skills/memory-deploy/SKILL.md") in files.files
+
+    with django_capture_on_commit_callbacks(execute=True):
+        ledger.reverted(proposal.pk)
+    assert not Record.objects.filter(name="deploy").exists()
+    assert (FOLDER, ".claude/skills/memory-deploy/SKILL.md") not in files.files
+
+
+def test_a_proposal_over_a_record_that_moved_on_goes_stale_and_a_removal_waits_too(owner, scopes):
+    _, project = scopes
+    rule = _rule(owner, project, "jezik", "Odgovaraj na hrvatskom.")
+    changed = recall.written(
+        owner,
+        "Claude",
+        "ponistra",
+        "jezik",
+        "Hrvatski.",
+        "Hrvatski, ne srpski.",
+        "rule",
+        reason="r",
+    )["proposal"]
+    removal = recall.taken_away(owner, "Claude", "ponistra", "jezik", "Zastarjelo.")["proposal"]
+    rule.hook = "Odgovaraj na hrvatskom jeziku."
+    rule.save()
+
+    assert ledger.decided(changed, False).state == "rejected"
+    assert ledger.decided(removal, True).state == "stale"
+    rule.refresh_from_db()
+
+    again = recall.taken_away(owner, "Claude", "ponistra", "jezik", "Zastarjelo.")["proposal"]
+    assert ledger.decided(again, True).state == "applied"
+    assert not Record.objects.filter(name="jezik").exists()
+    ledger.reverted(again)
+    restored = Record.objects.get(name="jezik")
+    assert (restored.hook, restored.grade) == ("Odgovaraj na hrvatskom jeziku.", "rule")
+
+
+def test_a_fact_is_removed_at_once_where_the_records_publish(owner, scopes, files):
+    host, project = scopes
+    _fact(owner, project, "project-old", "staro")
+    _fact(owner, host, "host-old", "staro")
+
+    done = recall.taken_away(owner, "Claude", "ponistra", "project-old", "Zastarjelo.")
+    assert done["scope"] == "ponistra" and "published" in done
+    assert not Record.objects.filter(name="project-old").exists()
+    assert Revision.objects.filter(after__isnull=True, by="Claude").count() == 1
+    with pytest.raises(Refused, match="kept_in_files"):
+        recall.taken_away(owner, "Claude", "docker", "host-old", "Zastarjelo.")

@@ -866,6 +866,7 @@ export const hr = {
   'memory.kind.index': 'Retci indeksa',
   'memory.kind.frontmatter': 'Zaglavlje',
   'memory.kind.session': 'Analiza sesije',
+  'memory.kind.record': 'Pravilo agenta',
   'memory.finding.orphan': 'Bez retka u indeksu',
   'memory.finding.dangling': 'Redak indeksa bez datoteke',
   'memory.finding.link': 'Poveznica bez memorije',

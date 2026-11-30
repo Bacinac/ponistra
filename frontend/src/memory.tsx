@@ -28,7 +28,8 @@ interface Store {
   unanalysed: number;
 }
 
-type ProposalKind = 'state' | 'path' | 'time' | 'link' | 'index' | 'frontmatter' | 'session';
+type ProposalKind =
+  'state' | 'path' | 'time' | 'link' | 'index' | 'frontmatter' | 'session' | 'record';
 
 interface Changed {
   op: ' ' | '-' | '+' | '@';
@@ -83,6 +84,7 @@ const KINDS: Record<ProposalKind, MessageKey> = {
   index: 'memory.kind.index',
   frontmatter: 'memory.kind.frontmatter',
   session: 'memory.kind.session',
+  record: 'memory.kind.record',
 };
 
 const ADVICE: Record<Advice['action'], MessageKey> = {

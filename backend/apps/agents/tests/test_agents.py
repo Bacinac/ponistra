@@ -489,9 +489,11 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
         body="Push čeka testove.",
     )
     assert written == {"scope": "ponistra", "name": "project-gate", "published": []}
-    assert "rules_need_approval" in await doors.refused(
-        "memory_write", scope="ponistra", name="r", hook="r", body="r", grade="rule"
+    asked = await doors.call(
+        "memory_write", scope="ponistra", name="r", hook="r", body="r", grade="rule", reason="r"
     )
+    assert set(asked) == {"scope", "name", "proposal"}
+    assert not await Record.objects.filter(name="r").aexists()
     found = await doors.call("memory_search", query="vrata")
     assert [record["name"] for record in found["records"]] == ["project-gate"]
     read = await doors.call("memory_read", scope="ponistra", name="project-gate")

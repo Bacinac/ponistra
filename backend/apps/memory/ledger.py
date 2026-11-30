@@ -23,6 +23,7 @@ from apps.workspace.models import Command
 from apps.workspace.remote import asked
 from apps.workspace.views import sent
 
+from . import proposing
 from .models import Advice, Analysed, Nightly, Proposal
 
 AREA = "memory"
@@ -107,7 +108,7 @@ def synced(listed: dict) -> list[Proposal]:
             )
         Proposal.objects.bulk_create(opened, ignore_conflicts=True)
         stale = []
-        for proposal in Proposal.objects.filter(state=State.OPEN).only(
+        for proposal in Proposal.objects.filter(state=State.OPEN, values__isnull=True).only(
             "pk", "store", "file", "kind", "source", "base_hash", "after_hash"
         ):
             where = (proposal.store, proposal.file)
@@ -238,6 +239,11 @@ def decided(pk: int, accepted: bool) -> Proposal:
             proposal.state = State.REJECTED
             proposal.save(update_fields=["state", "decided_at"])
             return proposal
+        if proposal.values is not None:
+            proposal.state = State.APPLIED if proposing.applied(proposal) else State.STALE
+            proposal.save()
+            told()
+            return proposal
         try:
             after = None if proposal.removes else proposal.after
             proposal.written_hash = _written(proposal, after, proposal.base_hash)
@@ -308,6 +314,13 @@ def reverted(pk: int) -> Proposal:
             raise Refused(404, "not_found")
         if proposal.state != State.APPLIED:
             raise Refused(409, "memory_decided")
+        if proposal.values is not None:
+            proposing.taken_back(proposal)
+            proposal.state = State.REVERTED
+            proposal.decided_at = timezone.now()
+            proposal.save(update_fields=["state", "decided_at"])
+            told()
+            return proposal
         before = proposal.before if proposal.base_hash else None
         try:
             _written(proposal, before, proposal.written_hash)

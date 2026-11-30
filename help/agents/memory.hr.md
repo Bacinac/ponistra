@@ -18,6 +18,8 @@ Pregled memorije koju Claude Code u radnom prostoru za kod čuva po projektu, s 
 
 Na telefonu ili računalu s uključenim obavijestima isto rade gumbi {t:workspace.yes} i {t:workspace.no} u obavijesti o prijedlogu.
 
+Prijedlog vrste {t:memory.kind.record} je pravilo koje je agent upisao u memoriju u bazi (vidi [Memorija u bazi](help:agents/records)). Umjesto datoteke pokazuje projekt (ili `general`) i ime pravila, a izmjena je pravilo kakvo bi bilo: razred, način učitavanja, osjetljivost, sažetak i tekst. Prihvaćeno pravilo upisuje se u bazu, a povratak ga vraća kakvo je bilo prije.
+
 ### Povratak promjene
 
 1. Na kartici {t:workspace.view.memory} pronađite promjenu pod {t:memory.history}.

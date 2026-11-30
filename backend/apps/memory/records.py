@@ -37,11 +37,14 @@ def fields_of(record: Record) -> dict:
     return kept
 
 
-def revised(record: Record, before: dict | None, by: str, reason: str = "") -> Revision:
+def revised(
+    record: Record, before: dict | None, by: str, reason: str = "", proposal=None
+) -> Revision:
     """The change just made to the record, from its fields `before`; none for one just made."""
     return Revision.objects.create(
         owner_id=record.owner_id,
         record=record,
+        proposal=proposal,
         by=by,
         reason=reason,
         before=before,
@@ -49,10 +52,11 @@ def revised(record: Record, before: dict | None, by: str, reason: str = "") -> R
     )
 
 
-def removed(record: Record, by: str, reason: str = "") -> None:
+def removed(record: Record, by: str, reason: str = "", proposal=None) -> None:
     Revision.objects.create(
         owner_id=record.owner_id,
         record=record,
+        proposal=proposal,
         by=by,
         reason=reason,
         before=fields_of(record),

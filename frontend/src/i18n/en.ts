@@ -869,6 +869,7 @@ export const en: Record<MessageKey, string> = {
   'memory.kind.index': 'Index lines',
   'memory.kind.frontmatter': 'Header',
   'memory.kind.session': 'Session analysis',
+  'memory.kind.record': "Agent's rule",
   'memory.finding.orphan': 'Not in the index',
   'memory.finding.dangling': 'Index line without a file',
   'memory.finding.link': 'Link without a memory',
