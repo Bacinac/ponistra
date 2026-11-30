@@ -16,7 +16,10 @@ from apps.memory.models import Record, Revision, Scope
 pytestmark = pytest.mark.django_db
 
 FOLDER = "/mnt/docker/ponistra"
-IGNORED = "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n"
+IGNORED = (
+    "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n"
+    ".claude/skills/memory-*/\n/.agents/skills/memory-*\n"
+)
 
 
 def hash_of(text: str) -> str:
@@ -29,6 +32,14 @@ class Files:
     def __init__(self):
         self.files: dict[tuple[str, str], str] = {(FOLDER, ".gitignore"): IGNORED}
         self.writes: list[str] = []
+        self.folders: set[tuple[str, str]] = set()
+        self.removed: list[str] = []
+
+    def _folder(self, folder: str, path: str) -> bool:
+        return not path or any(
+            each == folder and (kept == path or kept.startswith(path + "/"))
+            for each, kept in [*self.files, *self.folders]
+        )
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         path = urlsplit(str(request.url)).path.removeprefix("/ponistra/")
@@ -39,8 +50,36 @@ class Files:
                 return httpx2.Response(404, json={"error": "not_found"})
             return httpx2.Response(200, json={"kind": "text", "text": text, "hash": hash_of(text)})
         if path == "files/put":
-            self.files[(asked["folder"], asked["name"])] = request.content.decode()
-            self.writes.append(asked["name"])
+            name = "/".join(part for part in (asked.get("path"), asked["name"]) if part)
+            assert self._folder(asked["folder"], asked.get("path", ""))
+            self.files[(asked["folder"], name)] = request.content.decode()
+            self.writes.append(name)
+            return httpx2.Response(200, json={})
+        if path == "files/folder":
+            sent = httpx2.Response(200, content=request.content).json()
+            made = "/".join(part for part in (sent["path"], sent["name"]) if part)
+            if self._folder(sent["folder"], made):
+                return httpx2.Response(409, json={"error": "file_exists"})
+            assert self._folder(sent["folder"], sent["path"])
+            self.folders.add((sent["folder"], made))
+            return httpx2.Response(200, json={})
+        if path == "files":
+            if not self._folder(asked["folder"], asked["path"]):
+                return httpx2.Response(404, json={"error": "not_found"})
+            names = {
+                each.removeprefix(asked["path"] + "/").split("/")[0]
+                for folder, each in [*self.files, *self.folders]
+                if folder == asked["folder"] and each.startswith(asked["path"] + "/")
+            }
+            return httpx2.Response(200, json={"entries": [{"name": name} for name in names]})
+        if path == "files/remove":
+            sent = httpx2.Response(200, content=request.content).json()
+            for gone in sent["paths"]:
+                for kept in [*self.files, *self.folders]:
+                    if kept[0] == sent["folder"] and (kept[1] + "/").startswith(gone + "/"):
+                        self.files.pop(kept, None)
+                        self.folders.discard(kept)
+            self.removed += sent["paths"]
             return httpx2.Response(200, json={})
         if path == "files/write":
             sent = httpx2.Response(200, content=request.content).json()
@@ -80,7 +119,7 @@ def scopes(owner):
 
 def _rule(owner, scope, name, body, **fields) -> Record:
     return Record.objects.create(
-        owner=owner, scope=scope, name=name, grade="rule", hook=name, body=body, **fields
+        owner=owner, scope=scope, name=name, grade="rule", hook=body, body=body, **fields
     )
 
 
@@ -299,3 +338,46 @@ def test_the_owner_previews_what_a_scope_would_publish(api, owner, scopes, clien
     owner.email = "drugi@example.com"
     owner.save()
     assert api.get("/api/memory/published?scope=ponistra").status_code == 403
+
+
+def test_a_rule_reaches_the_agent_by_its_hook_its_topic_or_when_asked(owner, scopes, files):
+    host, project = scopes
+    _rule(owner, project, "jezik", "Odgovaraj na hrvatskom.")
+    deploy = _rule(owner, project, "deploy", "x", load="topic", why="Produkcija.")
+    deploy.hook, deploy.body = "Kad se izdaje: release.sh pa update.", "Koraci izdanja: {{ask}}."
+    deploy.save()
+    _rule(owner, host, "Railway logs", "Kad se čita Railway: samo rep.", load="topic")
+    _rule(owner, None, "povijest-zfs", "Zašto ZFS snimke svakih 30 min.", load="demand")
+    times = _rule(owner, None, "vrijeme", "Sva vremena u CET/CEST.")
+    times.body = "Logovi, baza i git rade u UTC; pretvori prije pisanja."
+    times.save()
+
+    texts = _texts(owner, project)
+
+    local = texts["CLAUDE.local.md"]
+    assert "- Odgovaraj na hrvatskom.\n" in local
+    assert "release.sh" not in local and "Koraci izdanja" not in texts["AGENTS.override.md"]
+    assert "- `general/povijest-zfs` — Zašto ZFS" in texts["AGENTS.override.md"]
+    assert "- Sva vremena u CET/CEST. `[general/vrijeme]`" in texts["AGENTS.override.md"]
+    claude = texts[".claude/skills/memory-deploy/SKILL.md"]
+    assert claude.startswith(
+        '---\nname: memory-deploy\ndescription: "Kad se izdaje: release.sh pa update."\n---\n'
+    )
+    assert "Koraci izdanja: `AskUserQuestion`." in claude and "**Why:** Produkcija." in claude
+    assert "a question at the end" in texts[".agents/skills/memory-deploy/SKILL.md"]
+    assert ".claude/skills/memory-railway-logs/SKILL.md" in texts
+    prompt = recall.prompted(owner, None, "ponistra", "codex", 2000)["prompt"]
+    assert "## Rules by topic" in prompt and "`ponistra/deploy` — Kad se izdaje" in prompt
+
+    written = published.published(owner, project)
+    assert f"{FOLDER}/.agents/skills/memory-railway-logs/SKILL.md" in written
+    deploy.load = "always"
+    deploy.save()
+    assert published.published(owner, project) == [
+        f"{FOLDER}/CLAUDE.local.md",
+        f"{FOLDER}/AGENTS.override.md",
+        f"{FOLDER}/.claude/skills/memory-deploy",
+        f"{FOLDER}/.agents/skills/memory-deploy",
+    ]
+    assert (FOLDER, ".claude/skills/memory-deploy/SKILL.md") not in files.files
+    assert (FOLDER, ".claude/skills/memory-railway-logs/SKILL.md") in files.files

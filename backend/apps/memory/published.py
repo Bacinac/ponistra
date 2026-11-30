@@ -5,6 +5,7 @@ nothing changed, so that a tool's cache of the prompt holds. A file kept in git 
 is public; what stays on the machine goes into the file each tool reads beside it and git ignores.
 A rule over its budget is refused, never cut: rules are read in every session."""
 
+import json
 import re
 from dataclasses import dataclass
 
@@ -47,7 +48,17 @@ TOOLS = {
 }
 WORD = re.compile(r"\{\{(\w+)\}\}")
 LOCAL = {Record.Sensitivity.PUBLIC, Record.Sensitivity.INTERNAL}
-IGNORED = ("CLAUDE.local.md", "AGENTS.override.md")
+SKILLS = {"claude": ".claude/skills", "codex": ".agents/skills"}
+SKILL = "memory-"
+IGNORED = (
+    "CLAUDE.local.md",
+    "AGENTS.override.md",
+    *(f"{folder}/{SKILL}*" for folder in SKILLS.values()),
+)
+SLUG = re.compile(r"[^a-z0-9]+")
+# Agent Skills hold a skill's name to 64 characters and its description to 1,024.
+SKILL_NAME = 64
+SKILL_SAID = 1024
 WORKING = ("wip", "local", "staging", "blocked")
 NEXT = 8
 
@@ -94,42 +105,57 @@ def _given(owner_id: int, agent_id: int | None, kept: set[str]):
 
 
 def _rules(given, scope: Scope | None) -> list[Record]:
-    return ranked(given.filter(grade=Record.Grade.RULE, scope=scope))
+    return ranked(given.filter(grade=Record.Grade.RULE, load=Record.Load.ALWAYS, scope=scope))
 
 
-def _rule_text(record: Record) -> str:
-    if record.kind == "instructions":
-        return record.body.rstrip("\n") + "\n"
-    parts = [f"## {record.title or record.name}\n", record.body.rstrip("\n") + "\n"]
-    if record.why:
-        parts.append(f"**Why:** {record.why}\n")
-    if record.how:
-        parts.append(f"**How to apply:** {record.how}\n")
-    return "\n".join(parts)
+def _where(record: Record) -> str:
+    return record.scope.key if record.scope_id else "general"
+
+
+def _line(record: Record, tool: str) -> str:
+    """A rule as every session reads it: its hook, and where its whole text is when it has more."""
+    hook = said(" ".join(record.hook.split()), tool)
+    more = record.body.strip() not in ("", record.hook.strip()) or record.why or record.how
+    return f"- {hook} `[{_where(record)}/{record.name}]`\n" if more else f"- {hook}\n"
 
 
 def rules(records: list[Record], layer: str, tool: str, most: int | None = None) -> str:
-    text = "\n".join(said(_rule_text(record), tool) for record in records)
+    """Instructions a store kept as one file stand whole; each rule of its own stands as its hook,
+    its whole text read by the name in brackets."""
+    whole = [
+        said(record.body.rstrip("\n") + "\n", tool)
+        for record in records
+        if record.kind == "instructions"
+    ]
+    lines = [_line(record, tool) for record in records if record.kind != "instructions"]
+    listed = (
+        f"## Rules\n\nThe whole text of a rule in brackets: {TOOLS[tool]['read']}.\n\n"
+        + "".join(lines)
+        if lines
+        else ""
+    )
+    text = _joined(*whole, listed)
     most = BUDGETS[layer] if most is None else most
     if tokens_of(text) > most:
         raise OverBudget(layer, tokens_of(text), most)
     return text
 
 
-def index(records: list[Record], tool: str, most: int) -> str:
-    """One line for each fact in the order of its standing, as many as the budget holds."""
+def index(records: list[Record], tool: str, most: int, head: str | None = None) -> str:
+    """One line for each record in the order of its standing, as many as the budget holds."""
     if not records:
         return ""
     words = TOOLS[tool]
-    head = (
+    head = head or (
         f"## Memory\n\nRead a record with {words['read']}, find others with {words['search']}.\n\n"
     )
     more = f"- … {{}} more, found with {words['search']}\n"
     widest = more.format(len(records))
     lines: list[str] = []
     for number, record in enumerate(records, 1):
-        where = record.scope.key if record.scope_id else "general"
-        line = f"- `{where}/{record.name}` — {said(record.hook, tool)}\n".replace("\n\n", " ")
+        line = f"- `{_where(record)}/{record.name}` — {said(record.hook, tool)}\n".replace(
+            "\n\n", " "
+        )
         tail = "" if number == len(records) else widest
         if tokens_of(head + "".join(lines) + line + tail) > most:
             break
@@ -194,10 +220,46 @@ def plan(owner, scope: Scope, most: int) -> str:
     return "".join(lines)
 
 
-def _facts(given, scopes: list[Scope | None]) -> list[Record]:
+def _within(scopes: list[Scope | None]) -> Q:
     keys = [scope.pk for scope in scopes if scope is not None]
-    within = Q(scope__in=keys) | (Q(scope__isnull=True) if None in scopes else Q(pk__in=[]))
-    return ranked(given.filter(within, grade=Record.Grade.FACT))
+    return Q(scope__in=keys) | (Q(scope__isnull=True) if None in scopes else Q(pk__in=[]))
+
+
+def _facts(given, scopes: list[Scope | None]) -> list[Record]:
+    """The facts and the rules read only when asked for, which the index lists."""
+    asked = Q(grade=Record.Grade.FACT) | Q(grade=Record.Grade.RULE, load=Record.Load.DEMAND)
+    return ranked(given.filter(_within(scopes), asked))
+
+
+def _topics(given, scopes: list[Scope | None]) -> list[Record]:
+    """The rules of a topic, each once by its skill's name, the nearest scope's where two meet."""
+    found = ranked(given.filter(_within(scopes), grade=Record.Grade.RULE, load=Record.Load.TOPIC))
+    order = {scope.pk if scope else None: place for place, scope in enumerate(scopes)}
+    kept: dict[str, Record] = {}
+    for record in sorted(found, key=lambda record: order[record.scope_id]):
+        kept.setdefault(skill_name(record), record)
+    return [record for record in found if kept.get(skill_name(record)) is record]
+
+
+def skill_name(record: Record) -> str:
+    return (SKILL + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
+
+
+def skill(record: Record, tool: str) -> str:
+    """A rule of a topic as a skill: its hook says when it holds, its body loads only then."""
+    said_when = said(" ".join(record.hook.split()), tool)[:SKILL_SAID]
+    parts = [
+        f"---\nname: {skill_name(record)}\n"
+        f"description: {json.dumps(said_when, ensure_ascii=False)}\n---\n\n"
+        + HEADER.format(**TOOLS[tool])
+        + f"# {record.title or record.name}\n",
+        said(record.body.rstrip("\n"), tool) + "\n",
+    ]
+    if record.why:
+        parts.append(f"**Why:** {said(record.why, tool)}\n")
+    if record.how:
+        parts.append(f"**How to apply:** {said(record.how, tool)}\n")
+    return "\n".join(parts)
 
 
 def _joined(*parts: str) -> str:
@@ -253,13 +315,28 @@ def targets(owner, scope: Scope | None) -> list[Target]:
             folded(owner, scope, "codex", files, CODEX_MOST // BYTES_PER_TOKEN, planned),
         )
     )
+    layers = [scope, scope.host, None] if scope.host else [scope, None]
+    made.extend(
+        Target(scope.folder, f"{folder}/{skill_name(record)}/SKILL.md", tool, skill(record, tool))
+        for record in _topics(files, layers)
+        for tool, folder in SKILLS.items()
+    )
     return made
 
 
-def folded(owner, scope: Scope, tool: str, given, most: int, planned: str | None = None) -> str:
+def folded(
+    owner,
+    scope: Scope,
+    tool: str,
+    given,
+    most: int,
+    planned: str | None = None,
+    topics: bool = False,
+) -> str:
     """Every layer in one text, as a tool that reads one file or an agent that asks for its
-    prompt is given them: the rules for everything, the host's and the project's, then the plan
-    and the facts of all three in what the budget leaves."""
+    prompt is given them: the rules for everything, the host's and the project's, then the plan,
+    for an agent without skills the rules of each topic, and the facts of all three in what the
+    budget leaves."""
     host = scope.host
     text = HEADER.format(**TOOLS[tool]) + _joined(
         rules(_rules(given, None), "general", tool),
@@ -271,14 +348,18 @@ def folded(owner, scope: Scope, tool: str, given, most: int, planned: str | None
     planned = plan(owner, scope, BUDGETS["plan"]) if planned is None else planned
     if planned and tokens_of(text + planned) <= most:
         text = _joined(text, planned)
+    layers = [scope, host, None] if host else [scope, None]
+    if topics:
+        head = f"## Rules by topic\n\nRead the one a task needs with {TOOLS[tool]['read']}.\n\n"
+        listed = index(_topics(given, layers), tool, most - tokens_of(text) - 1, head)
+        text = _joined(text, listed)
     left = most - tokens_of(text) - 1
-    facts = _facts(given, [scope, host, None] if host else [scope, None])
-    return _joined(text, index(facts, tool, left)) if left > 0 else text
+    return _joined(text, index(_facts(given, layers), tool, left)) if left > 0 else text
 
 
 def prompt(owner, scope: Scope, tool: str, agent_id: int | None, most: int) -> str:
     """The prompt for an agent of the owner's: every layer it may read, within `most` tokens."""
-    return folded(owner, scope, tool, _given(owner.pk, agent_id, LOCAL), most)
+    return folded(owner, scope, tool, _given(owner.pk, agent_id, LOCAL), most, topics=True)
 
 
 def _ignored(folder: str) -> None:
@@ -294,10 +375,27 @@ def _ignored(folder: str) -> None:
         if refused.status != 404:
             raise
         found = {"text": ""}
-    lines = {line.strip().lstrip("/") for line in (found.get("text") or "").splitlines()}
+    lines = {line.strip().strip("/") for line in (found.get("text") or "").splitlines()}
     missing = [name for name in IGNORED if name not in lines]
     if missing:
         raise Refused(409, f"not_ignored: {', '.join(missing)}")
+
+
+def _made(folder: str, path: str) -> None:
+    """Each folder of the path made where it is missing."""
+    above = ""
+    for name in [part for part in path.split("/") if part]:
+        try:
+            async_to_sync(asked)(
+                "POST",
+                "files/folder",
+                {"folder": folder, "path": above, "name": name},
+                passed=FILES_PASSED,
+            )
+        except Refused as refused:
+            if refused.error != "file_exists":
+                raise
+        above = f"{above}/{name}" if above else name
 
 
 def _written(target: Target) -> bool:
@@ -313,7 +411,9 @@ def _written(target: Target) -> bool:
         async def parts():
             yield target.text.encode()
 
-        async_to_sync(put)({"folder": target.folder, "path": ""}, target.path, parts())
+        above, _, name = target.path.rpartition("/")
+        _made(target.folder, above)
+        async_to_sync(put)({"folder": target.folder, "path": above}, name, parts())
         return True
     if now.get("text") == target.text:
         return False
@@ -326,11 +426,38 @@ def _written(target: Target) -> bool:
     return True
 
 
+def _swept(folder: str, made: list[Target]) -> list[str]:
+    """The skills of rules no longer of a topic removed, and named."""
+    kept = {target.path.rpartition("/")[0] for target in made}
+    gone = []
+    for skills in SKILLS.values():
+        try:
+            listed = async_to_sync(asked)(
+                "GET", "files", params={"folder": folder, "path": skills}, passed=FILES_PASSED
+            )
+        except Refused as refused:
+            if refused.status != 404:
+                raise
+            continue
+        gone += [
+            f"{skills}/{entry['name']}"
+            for entry in listed["entries"]
+            if entry["name"].startswith(SKILL) and f"{skills}/{entry['name']}" not in kept
+        ]
+    if gone:
+        async_to_sync(asked)(
+            "POST", "files/remove", {"folder": folder, "paths": gone}, passed=FILES_PASSED
+        )
+    return [f"{folder}/{path}" for path in gone]
+
+
 def published(owner, scope: Scope) -> list[str]:
-    """The scope's instruction files written from its records, those that changed named."""
+    """The scope's instruction files written from its records, those that changed or went named."""
     if not scope.published:
         raise Refused(409, "not_published")
     made = targets(owner, scope)
-    if scope.kind == Scope.Kind.PROJECT:
-        _ignored(scope.folder)
-    return [f"{target.folder}/{target.path}" for target in made if _written(target)]
+    if scope.kind != Scope.Kind.PROJECT:
+        return [f"{target.folder}/{target.path}" for target in made if _written(target)]
+    _ignored(scope.folder)
+    changed = [f"{target.folder}/{target.path}" for target in made if _written(target)]
+    return changed + _swept(scope.folder, made)

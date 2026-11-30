@@ -8,7 +8,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 1. Connect the agent to Ponistra (see [Connecting an outside agent](help:agents/connecting)).
 2. An agent that reads files, such as Claude Code or Codex, finds the project's instructions in the project's folder and asks for nothing.
-3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude` or `codex`) and how many tokens they may take.
+3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude` or `codex`) and how many tokens they may take. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool.
 
 ### Finding and reading records
 
@@ -28,7 +28,13 @@ The owner of the code workspace sees what the records would give a project at `/
 
 ## How it works
 
-A record has a grade. A rule reaches the agent in every session, a fact stands as one line in the index, and history is found only by search. The order within each layer follows the priority, the grade and the day the record was last found true, so the text stays the same while nothing changes.
+A record has a grade. A fact stands as one line in the index, and history is found only by search. A rule has a hook, a whole text and a way it is loaded:
+
+- Always: the agent gets the hook in every session, with the name in square brackets by which it reads the whole text.
+- By topic: the rule is published as a skill. The agent sees only the hook at the start, which says when the rule holds, and loads the whole text when a task comes to that topic.
+- When asked: the rule stands only in the index.
+
+Instructions imported from a `CLAUDE.md` file stay one record and are published whole until they are taken apart into rules of their own. The order within each layer follows the priority, the grade and the day the record was last found true, so the text stays the same while nothing changes.
 
 Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, the index 1,500 and the excerpt of the plan 800. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
 
@@ -37,6 +43,7 @@ A project gets four files, each saying it was published from the database and is
 - `CLAUDE.md` and `AGENTS.md` in git carry only the project's public rules.
 - `CLAUDE.local.md` carries the internal rules, the index of facts and the excerpt of the plan.
 - `AGENTS.override.md` carries every layer in one file of at most 32 KiB, as Codex reads one file a folder.
+- `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic, the project's, its host's and the general ones, the same text for Claude and for Codex. The skill of a rule no longer of a topic is removed.
 
 The excerpt of the plan is read from the project's plan board: what is under way, the next steps and the decisions waiting for the owner. The state stays on the board and is not copied into the memory.
 
@@ -46,7 +53,7 @@ A write through `memory_write` checks whether a record with a similar index line
 
 ## Limits
 
-An agent does not write rules: a rule waits for the owner's approval. Writing works only in a project whose instructions are published from the database; while files keep a project's memory, the next import would overwrite the write, so it is refused. The files that stay on the machine are written only where the project's `.gitignore` names them.
+An agent does not write rules: a rule waits for the owner's approval. Writing works only in a project whose instructions are published from the database; while files keep a project's memory, the next import would overwrite the write, so it is refused. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
 
 Messages an agent can get:
 
@@ -55,7 +62,7 @@ Messages an agent can get:
 - `alike`: a similar record exists; change it or write the record as new.
 - `no_scope`, `no_record`: no project or record of that name exists, or the agent may not see it.
 - `over_budget`: the rules do not fit their budget of tokens; shorten them or raise the prompt's budget.
-- `not_ignored`: the project's `.gitignore` does not name `CLAUDE.local.md` or `AGENTS.override.md`.
+- `not_ignored`: the project's `.gitignore` does not name `CLAUDE.local.md`, `AGENTS.override.md`, `.claude/skills/memory-*` or `.agents/skills/memory-*`.
 
 ## Related
 

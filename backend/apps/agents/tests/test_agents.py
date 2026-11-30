@@ -497,7 +497,8 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     read = await doors.call("memory_read", scope="ponistra", name="project-gate")
     assert (read["body"], read["grade"]) == ("Push čeka testove.", "fact")
     prompt = await doors.call("memory_prompt", scope="ponistra", budget=2000)
-    assert "release.sh" in prompt["prompt"] and "ponistra/project-gate" in prompt["prompt"]
+    assert "- izdanje `[ponistra/deploy]`" in prompt["prompt"]
+    assert "ponistra/project-gate" in prompt["prompt"]
     assert "samo-codex" not in prompt["prompt"]
     assert "over_budget" in await doors.refused("memory_prompt", scope="ponistra", budget=5)
 

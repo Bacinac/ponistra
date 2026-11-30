@@ -154,6 +154,11 @@ class Record(models.Model):
         FACT = "fact"
         HISTORY = "history"
 
+    class Load(models.TextChoices):
+        ALWAYS = "always"
+        TOPIC = "topic"
+        DEMAND = "demand"
+
     class Sensitivity(models.TextChoices):
         PUBLIC = "public"
         INTERNAL = "internal"
@@ -166,6 +171,9 @@ class Record(models.Model):
         Scope, null=True, blank=True, on_delete=models.DB_CASCADE, related_name="records"
     )
     grade = models.CharField(max_length=7, choices=Grade.choices)
+    # When a rule reaches the agent: its hook in every session, its body as a skill when the task
+    # is its topic, or only when asked for; facts and history keep the default.
+    load = models.CharField(max_length=6, choices=Load.choices, default=Load.ALWAYS)
     kind = models.CharField(max_length=20, blank=True)
     name = models.CharField(max_length=200)
     title = models.CharField(max_length=300, blank=True)
