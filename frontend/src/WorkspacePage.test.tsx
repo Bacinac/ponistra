@@ -138,12 +138,23 @@ const COMMAND = {
 
 type Asked = Record<string, unknown>;
 
+const GENERAL_SCOPE = {
+  key: 'general',
+  kind: 'general',
+  title: '',
+  folder: '',
+  published: false,
+  records: 0,
+};
+
 function served(more: Parameters<typeof serve>[0] = {}) {
   serve({
     'GET /api/workspace/projects': () => PROJECTS,
     'POST /api/workspace/opened': () => ({ ok: true }),
     'GET /api/workspace/commands': () => ({ commands: [] }),
     'GET /api/memory/waiting': () => ({ count: 0 }),
+    'GET /api/memory/scopes': () => ({ scopes: [GENERAL_SCOPE] }),
+    'GET /api/memory/records': () => ({ records: [] }),
     'POST /api/workspace/commands': async (request) => ({
       ...COMMAND,
       ...((await request.json()) as Asked),
@@ -1479,6 +1490,54 @@ test('proposals for the memory wait atop the list and are accepted on the Memory
   await user.click(within(history).getByRole('button', { name: 'Vrati' }));
   await waitFor(() => expect(asked).toEqual(['7 yes', '7 revert']));
   await screen.findByRole('button', { name: 'Memorija' });
+});
+
+test('the owner writes a record of the memory through the one form', async () => {
+  const sent: Asked[] = [];
+  let records: Asked[] = [];
+  served({
+    'GET /api/memory': () => memory([]),
+    'GET /api/memory/scopes': () => ({
+      scopes: [
+        GENERAL_SCOPE,
+        { ...GENERAL_SCOPE, key: 'alpha', kind: 'project', folder: '/work/alpha' },
+      ],
+    }),
+    'GET /api/memory/records': (request) => ({
+      records: new URL(request.url).searchParams.get('scope') === 'alpha' ? records : [],
+    }),
+    'POST /api/memory/records': async (request) => {
+      const given = (await request.json()) as Asked;
+      sent.push(given);
+      records = [{ ...given, id: 1, priority: 0, held: false, whole: false }];
+      return records[0];
+    },
+  });
+  const { user } = open('/workspace', OWNER);
+  await user.click(await screen.findByRole('button', { name: /^Memorija/ }));
+  const region = await screen.findByRole('region', { name: 'Zapisi' });
+  await user.selectOptions(await within(region).findByLabelText('Opseg'), 'alpha');
+  await within(region).findByText('U ovom opsegu nema zapisa.');
+  await user.click(within(region).getByRole('button', { name: 'Novi zapis' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Novi zapis' });
+  await user.type(within(dialog).getByLabelText('Ime'), 'jezik');
+  await user.type(within(dialog).getByLabelText('Sažetak'), 'Odgovaraj na hrvatskom.');
+  await user.type(within(dialog).getByLabelText('Zašto'), 'Čitatelji su hrvatski.');
+  await user.click(within(dialog).getByRole('button', { name: 'Izradi' }));
+  await waitFor(() =>
+    expect(sent).toEqual([
+      expect.objectContaining({
+        scope: 'alpha',
+        name: 'jezik',
+        grade: 'rule',
+        load: 'always',
+        hook: 'Odgovaraj na hrvatskom.',
+        why: 'Čitatelji su hrvatski.',
+        origin: 'owner',
+      }),
+    ]),
+  );
+  await within(region).findByText('Odgovaraj na hrvatskom.');
 });
 
 test('a phone keeps the overview and the conversation in the row and the other views in a menu', async () => {

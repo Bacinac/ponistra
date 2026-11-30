@@ -1065,37 +1065,50 @@ async def memory_write(
     new: bool = False,
     step: str = "",
     load: str = "always",
+    origin: str = "agent",
+    said_on: str | None = None,
+    cause: str = "",
     reason: str = "",
 ) -> dict[str, Any]:
-    """Writes one record of the user's memory in a project or host (its key) whose instructions
-    are published from the records; elsewhere the files still keep the memory and this is
-    refused. A record of that name is changed, kept as a revision. `grade` is `fact` (stands in
-    the index) or `history` (found only by search). A `rule` is only proposed, anywhere, with a
-    `reason`: the user accepts or rejects it, and `load` says how it reaches agents once accepted
-    (`always`: its hook in every session; `topic`: a skill whose hook says when it holds;
-    `demand`: only in the index). `hook`
-    is the one line it stands under in the index, `body` the rest, `why` and `how` why it holds
-    and how to apply it, `replaces` the name of a record it makes obsolete, `step` the key of the
-    step of the project's plan it belongs to. A new record like one already there is refused
-    with their names: change that one instead, or pass `new` true. The scope's instruction files
-    are written again at once."""
+    """Writes one record of the user's memory for everything (`general`), a host or a project
+    (its key); a record of that name is changed, kept as a revision. One imported where the files
+    still keep the memory is refused. `grade` is `fact` (stands in the index) or `history` (found
+    only by search). A `rule` is only proposed, with a `reason`: the user accepts or rejects it,
+    and `load` says how it reaches agents once accepted (`always`: its hook in every session;
+    `topic`: a skill whose hook says when it holds; `demand`: only in the index). `name` is new
+    in lower-case words joined by hyphens; `hook` is the one line (at most 300 characters) it
+    stands under; `body` the rest, a rule's in the imperative; `why` (required for a rule) and
+    `how` why it holds and how to apply it. Where it came from goes in `origin` (`owner` when
+    the user decided it, `agent` when you found it), `said_on` (YYYY-MM-DD, today by default) and
+    `cause` (one line: the incident or session behind it), never in the text: a date in the hook
+    or in a rule's text, or who said it anywhere in the text, is refused. `replaces` names a
+    record it makes obsolete, `step` the key of the step of the project's plan it belongs to. A
+    new record like one already there is refused with their names: change that one instead, or
+    pass `new` true. A published scope's instruction files are written again at once."""
     grant = await _signed()
+    given = {
+        "grade": grade,
+        "load": load,
+        "kind": kind,
+        "hook": hook,
+        "body": body,
+        "why": why,
+        "how": how,
+        "step": step,
+        "origin": origin,
+        "cause": cause,
+    }
+    if said_on:
+        given["said_on"] = said_on
     return await call(
         recall.written,
         grant.user,
         str(grant.client)[:100],
         scope,
         name,
-        body,
-        hook,
-        grade,
-        kind,
-        why,
-        how,
+        given,
         replaces,
         new,
-        step,
-        load,
         reason,
     )
 
@@ -1103,8 +1116,8 @@ async def memory_write(
 @server.tool()
 async def memory_remove(scope: str, name: str, reason: str) -> dict[str, Any]:
     """Removes one record of the user's memory, by its scope and name, kept as a revision to take
-    back: a fact or history at once, where the scope's instructions are published from the
-    records; a rule only as a proposal the user accepts. `reason` says why."""
+    back: a fact or history at once, unless imported where the files still keep the memory; a
+    rule only as a proposal the user accepts. `reason` says why."""
     grant = await _signed()
     return await call(recall.taken_away, grant.user, str(grant.client)[:100], scope, name, reason)
 

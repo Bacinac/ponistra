@@ -16,9 +16,28 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 2. Svaki pogodak nosi projekt, ime, redak iz kazala i odlomak u kojem su riječi nađene.
 3. Cijeli zapis agent čita alatom `memory_read`, po projektu i imenu.
 
+### Zapisi na kartici Memorija
+
+1. Na traci modula pritisnite {t:rail.projects}, pa {t:workspace.view.memory} na vrhu stranice.
+2. Pod {t:memory.records} odaberite {t:memory.records.scope}: {t:workspace.general}, domaćina ili projekt. Uz svaki stoji broj zapisa.
+3. Zapisi su složeni redom kojim stižu agentima. Redak pokazuje razred, ime i sažetak; pritiskom se otvaraju tekst, razlog i porijeklo. Zapis koji još čuvaju datoteke memorije označen je s {t:memory.records.fromFiles} i ne može se mijenjati.
+4. {t:memory.records.edit} otvara zapis u obrascu, a {t:memory.records.remove} ga briše nakon potvrde {t:memory.records.removeHeading} Revizija ostaje.
+5. {t:memory.records.new} otvara isti obrazac za novi zapis u odabranom opsegu. Vaš zapis, i pravilo, upisuje se odmah, a datoteke uputa objavljenog opsega pišu se ponovno. Kad u opsegu nema ničega, piše {t:memory.records.none}
+
+Obrazac ima polja:
+
+- {t:memory.records.name}: mala slova, brojke i crtice; ne mijenja se nakon upisa.
+- {t:memory.records.grade}: {t:memory.grade.rule}, {t:memory.grade.fact} ili {t:memory.grade.history}.
+- {t:memory.records.load}, samo za pravilo: {t:memory.load.always}, {t:memory.load.topic} ili {t:memory.load.demand}.
+- {t:memory.records.sensitivity}: {t:memory.sensitivity.public} (ulazi u `CLAUDE.md` u gitu), {t:memory.sensitivity.internal} ili {t:memory.sensitivity.secret} (nikad u datotekama).
+- {t:memory.records.hook}: jedan redak od najviše 300 znakova.
+- {t:memory.records.body}, {t:memory.records.why} i {t:memory.records.how}. Pravilo se piše u zapovjednom načinu i mora imati razlog.
+- {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, a za uvezeni zapis {t:memory.origin.import}), {t:memory.records.saidOn} i {t:memory.records.cause}: tko je zapis odlučio, kojeg dana i nakon čega (incident, sesija).
+- {t:memory.records.priority}: od -100 do 100; viši stoji ranije.
+
 ### Upis zapisa
 
-1. Agent alatom `memory_write` upisuje činjenicu ili zapis povijesti u projekt, s imenom, retkom za kazalo i tekstom.
+1. Agent alatom `memory_write` upisuje činjenicu ili zapis povijesti u opće upute, domaćina ili projekt, s imenom, retkom za kazalo i tekstom, a porijeklo u poljima `origin` (`owner` kad je odlučio korisnik, `agent` kad je agent sam našao), `said_on` i `cause`.
 2. Zapis istog imena se mijenja, a prethodno stanje ostaje kao revizija.
 3. Datoteke uputa tog projekta odmah se pišu ponovno.
 4. Pravilo agent upisuje istim alatom, s razlogom i načinom učitavanja, ali ono se ne upisuje odmah: postaje prijedlog na kartici [Memorija agenta](help:agents/memory), a vlasnik dobiva obavijest s gumbima za prihvaćanje i odbijanje.
@@ -56,17 +75,24 @@ Izvod iz plana čita se s ploče plana projekta: što je u radu, sljedeći korac
 
 Tajni zapisi nikad ne ulaze u datoteke. Zapis dodijeljen pojedinim agentima dobivaju samo ti agenti, i to samo kroz alate. Zamijenjeni zapis i zapis kojemu je istekla valjanost ne ulaze nigdje.
 
+Svaki zapis ulazi istim putem, upisao ga agent, vlasnik u obrascu ili rastavljanje uvezenih uputa, i prolazi istu provjeru, bez modela. Porijeklo, odnosno tko je zapis odlučio, kojeg dana i nakon čega, stoji samo u svojim poljima. Datum u sažetku ili u tekstu pravila odbija se, kao i rečenica o tome tko je što rekao ili tražio bilo gdje u tekstu (primjerice „Ivo je rekao”, „korisnik tražio”, „(Ivo 12.11.)”). Tekst unutar oznake koda se ne provjerava.
+
 Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazalo. Ako postoji, upis se odbija s imenima sličnih zapisa, pa agent mijenja postojeći ili izričito kaže da je zapis nov. Zapis može nositi ključ koraka plana kojemu pripada i ime zapisa koji zamjenjuje.
 
 ## Ograničenja
 
-Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred, način učitavanja i osjetljivost. Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Prijedlog pravila može se dati i za projekt čije se upute još ne izdaju iz baze, i tada pravilo čeka da se izdavanje uključi. Uvezene upute iz takvog projekta ne mogu se ukloniti dok ih datoteke čuvaju. Upis vrijedi samo za projekt čije se upute izdaju iz baze; dok memoriju projekta čuvaju datoteke, sljedeći uvoz bi upis prepisao, pa se odbija. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
+Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred, način učitavanja i osjetljivost. Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
 
 Poruke koje agent može dobiti:
 
+- `memory_dated`: datum stoji u sažetku ili u tekstu pravila; ide u `said_on`.
+- `memory_attributed`: tekst kaže tko je što rekao; to ide u `origin` i `cause`.
+- `memory_why`: pravilo nema razlog (`why`).
+- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: ime nije od malih slova, brojki i crtica, sažetak nije jedan redak do 300 znakova, porijeklo nije `owner` ili `agent`, dan nije datum do danas, povod nije jedan redak ili prioritet nije između -100 i 100.
+- `kept_whole`: upute uvezene u cjelini ne mijenjaju se kao zapis.
 - `invalid_reason`: prijedlog pravila nema razlog.
 - `unchanged`: prijedlog ne mijenja ništa.
-- `kept_in_files`: memoriju tog projekta još čuvaju datoteke.
+- `kept_in_files`: zapis je uvezen, a datoteke ga još čuvaju.
 - `alike`: postoji sličan zapis; promijenite njega ili upišite zapis kao nov.
 - `no_scope`, `no_record`: projekt ili zapis tog imena ne postoji ili ga agent ne smije vidjeti.
 - `over_budget`: pravila ne stanu u proračun tokena; skratite ih ili povećajte proračun prompta.

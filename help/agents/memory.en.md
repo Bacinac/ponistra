@@ -20,6 +20,8 @@ On a phone or computer with notifications turned on, the buttons {t:workspace.ye
 
 A proposal of the kind {t:memory.kind.record} is a rule an agent wrote into the memory in the database (see [Memory in the database](help:agents/records)). Instead of a file it shows the project (or `general`) and the rule's name, and the change is the rule as it would be: its grade, the way it is loaded, its sensitivity, hook and text. An accepted rule is written into the database, and taking it back returns it as it was before.
 
+Below the proposals, under {t:memory.records}, stand the memory's records in the database by scope, with a form for a new record and for changes (see [Memory in the database](help:agents/records)).
+
 ### Taking a change back
 
 1. On the {t:workspace.view.memory} tab find the change under {t:memory.history}.

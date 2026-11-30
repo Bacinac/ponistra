@@ -24,13 +24,16 @@ FIELDS = (
     "session",
     "step",
     "sensitivity",
+    "origin",
+    "said_on",
+    "cause",
 )
 GRADES = {Record.Grade.RULE: 2, Record.Grade.FACT: 1, Record.Grade.HISTORY: 0}
 
 
 def fields_of(record: Record) -> dict:
     kept = {name: getattr(record, name) for name in FIELDS}
-    for name in ("valid_until", "verified_on"):
+    for name in ("valid_until", "verified_on", "said_on"):
         kept[name] = kept[name].isoformat() if kept[name] else None
     kept["scope"] = record.scope.key if record.scope_id else None
     kept["replaced_by"] = record.replaced_by_id

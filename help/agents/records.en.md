@@ -16,9 +16,28 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 2. Each hit carries its project, its name, its line in the index and the passage where the words were found.
 3. The agent reads a whole record with the `memory_read` tool, by project and name.
 
+### Records on the Memory tab
+
+1. On the module rail press {t:rail.projects}, then {t:workspace.view.memory} at the top of the page.
+2. Under {t:memory.records} choose the {t:memory.records.scope}: {t:workspace.general}, a host or a project. Each shows how many records it holds.
+3. The records stand in the order they reach agents. A row shows the grade, the name and the summary; pressing it opens the text, the reason and the origin. A record the memory files still keep is marked {t:memory.records.fromFiles} and cannot be changed.
+4. {t:memory.records.edit} opens the record in the form, and {t:memory.records.remove} deletes it after the question {t:memory.records.removeHeading} Its revision stays.
+5. {t:memory.records.new} opens the same form for a new record in the chosen scope. Your record, a rule too, is written at once, and a published scope's instruction files are written again. Where the scope holds nothing, it says {t:memory.records.none}
+
+The form has the fields:
+
+- {t:memory.records.name}: lower-case letters, digits and hyphens; it does not change once written.
+- {t:memory.records.grade}: {t:memory.grade.rule}, {t:memory.grade.fact} or {t:memory.grade.history}.
+- {t:memory.records.load}, for a rule only: {t:memory.load.always}, {t:memory.load.topic} or {t:memory.load.demand}.
+- {t:memory.records.sensitivity}: {t:memory.sensitivity.public} (reaches `CLAUDE.md` in git), {t:memory.sensitivity.internal} or {t:memory.sensitivity.secret} (never in the files).
+- {t:memory.records.hook}: one line of at most 300 characters.
+- {t:memory.records.body}, {t:memory.records.why} and {t:memory.records.how}. A rule is written in the imperative and needs a reason.
+- {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, or {t:memory.origin.import} for an imported record), {t:memory.records.saidOn} and {t:memory.records.cause}: who decided the record, on which day and after what (an incident, a session).
+- {t:memory.records.priority}: from -100 to 100; a higher one stands earlier.
+
 ### Writing a record
 
-1. The agent writes a fact or a record of history into a project with the `memory_write` tool, with a name, a line for the index and the text.
+1. The agent writes a fact or a record of history into the general instructions, a host or a project with the `memory_write` tool, with a name, a line for the index and the text, and its origin in the fields `origin` (`owner` when the user decided it, `agent` when the agent found it), `said_on` and `cause`.
 2. A record of the same name is changed, and its state before stays as a revision.
 3. That project's instruction files are written again at once.
 4. The agent writes a rule with the same tool, with a reason and a way it is loaded, but it is not written at once: it becomes a proposal on the [Agent's memory](help:agents/memory) tab, and the owner gets a notification with buttons to accept or reject it.
@@ -56,17 +75,24 @@ The excerpt of the plan is read from the project's plan board: what is under way
 
 Secret records never reach the files. A record given to some agents reaches only those agents, and only through the tools. A replaced record and one whose validity ended reach nothing.
 
+Every record enters the same way, whether an agent writes it, the owner in the form or the taking apart of imported instructions, and passes the same check, without a model. Its origin, who decided it, on which day and after what, stands only in its fields. A date in the summary or in a rule's text is refused, and so is a sentence saying who said or asked for what anywhere in the text (such as "Ivo said", "the user asked", "(Ivo 12.11.)"). Text within code marks is not checked.
+
 A write through `memory_write` checks whether a record with a similar index line exists. If one does, the write is refused with the names of the similar records, so the agent changes the existing one or says outright that the record is new. A record can carry the key of the plan step it belongs to and the name of the record it replaces.
 
 ## Limits
 
-A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade, the way it is loaded and its sensitivity. An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A rule can be proposed for a project whose instructions are not yet published from the database, and then waits until publishing is switched on. Imported instructions of such a project cannot be removed while files keep them. Writing works only in a project whose instructions are published from the database; while files keep a project's memory, the next import would overwrite the write, so it is refused. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
+A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade, the way it is loaded and its sensitivity. An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
 
 Messages an agent can get:
 
+- `memory_dated`: a date stands in the summary or a rule's text; it goes in `said_on`.
+- `memory_attributed`: the text says who said what; that goes in `origin` and `cause`.
+- `memory_why`: a rule has no reason (`why`).
+- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: the name is not lower-case letters, digits and hyphens, the summary is not one line of up to 300 characters, the origin is not `owner` or `agent`, the day is not a date up to today, the cause is not one line, or the priority is not between -100 and 100.
+- `kept_whole`: instructions imported whole are not changed as a record.
 - `invalid_reason`: a proposed rule has no reason.
 - `unchanged`: the proposal changes nothing.
-- `kept_in_files`: files still keep that project's memory.
+- `kept_in_files`: the record was imported and files still keep it.
 - `alike`: a similar record exists; change it or write the record as new.
 - `no_scope`, `no_record`: no project or record of that name exists, or the agent may not see it.
 - `over_budget`: the rules do not fit their budget of tokens; shorten them or raise the prompt's budget.

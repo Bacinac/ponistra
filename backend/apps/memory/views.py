@@ -6,6 +6,7 @@ store changed with the token it is asked with."""
 import hmac
 
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
@@ -14,8 +15,8 @@ from apps.core.asyncdb import database
 from apps.workspace.views import owns
 from apps.workspace.views import shown as shown_command
 
-from . import ledger, recall
-from .models import Nightly
+from . import entry, ledger, recall
+from .models import Nightly, Record
 
 ANSWERS = {"yes": True, "no": False}
 
@@ -117,6 +118,59 @@ def prompt(request):
         raise Refused(400, "invalid_number") from None
     scope, tool = request.GET.get("scope", ""), request.GET.get("tool", "claude")
     return JsonResponse(recall.prompted(request.user, agent, scope, tool, budget))
+
+
+@api("GET")
+def scopes(request):
+    _owner(request)
+    return JsonResponse({"scopes": recall.scopes(request.user)})
+
+
+def _given(request) -> tuple[dict, str]:
+    given = body(request)
+    reason = given.pop("reason", "") or ""
+    if not isinstance(reason, str):
+        raise Refused(400, "invalid_reason")
+    given.pop("scope", None)
+    given.pop("name", None)
+    return given, reason.strip()
+
+
+@api("GET", "POST")
+def records(request):
+    """A scope's records, or a new one its owner writes, at once and through the one entry."""
+    _owner(request)
+    if request.method == "GET":
+        return JsonResponse(recall.listed(request.user, request.GET.get("scope")))
+    sent = body(request)
+    scope = recall.scope_of(request.user, sent.get("scope"))
+    name = sent.get("name")
+    if Record.objects.filter(owner=request.user, scope=scope, name=name).exists():
+        raise Refused(409, "record_exists")
+    given, reason = _given(request)
+    with transaction.atomic():
+        record = entry.entered(request.user, scope, name, given, "owner", reason, new=True)
+    entry.republished(request.user, scope)
+    return JsonResponse(recall.shown(record), status=201)
+
+
+@api("PATCH", "DELETE")
+def record(request, pk: int):
+    _owner(request)
+    found = Record.objects.select_related("scope").filter(owner=request.user, pk=pk).first()
+    if found is None:
+        raise Refused(404, "no_record")
+    scope = found.scope
+    if request.method == "DELETE":
+        with transaction.atomic():
+            entry.taken(request.user, scope, found, "owner")
+        entry.republished(request.user, scope)
+        return JsonResponse({})
+    given, reason = _given(request)
+    with transaction.atomic():
+        changed = entry.entered(request.user, scope, found.name, given, "owner", reason, new=True)
+    entry.republished(request.user, scope)
+    return JsonResponse(recall.shown(changed))
 
 
 @csrf_exempt

@@ -460,7 +460,7 @@ async def test_an_agent_takes_messages_into_a_collection_it_lists(doors):
 async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its_prompt(
     doors, monkeypatch
 ):
-    monkeypatch.setattr("apps.memory.recall.published", lambda owner, scope: [])
+    monkeypatch.setattr("apps.memory.entry.published", lambda owner, scope: [])
     user, browser = await signed_in()
     await doors.register()
     verifier = secrets.token_urlsafe(48)
@@ -490,7 +490,17 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     )
     assert written == {"scope": "ponistra", "name": "project-gate", "published": []}
     asked = await doors.call(
-        "memory_write", scope="ponistra", name="r", hook="r", body="r", grade="rule", reason="r"
+        "memory_write",
+        scope="ponistra",
+        name="r",
+        hook="r",
+        body="r",
+        why="r",
+        grade="rule",
+        reason="r",
+    )
+    assert "memory_dated" in await doors.refused(
+        "memory_write", scope="ponistra", name="d", hook="Od 29.11.2026 vrijedi.", body="d"
     )
     assert set(asked) == {"scope", "name", "proposal"}
     assert not await Record.objects.filter(name="r").aexists()

@@ -1,0 +1,256 @@
+"""The one way a record enters the memory (MB-U), whoever writes it: an agent, its owner on the
+page or a decomposition. A record is structured: a one-line hook, a rule in the imperative with
+why it holds, and where it came from in its fields alone, so a date or who said it standing in
+its text is refused, mechanically and without a model."""
+
+import logging
+import re
+from datetime import date
+
+from django.db.models import FloatField, Func, Value
+from django.utils import timezone
+
+from apps.core.api import Refused
+from apps.search.text import Folded
+
+from .models import Imported, Record, Scope
+from .published import OverBudget, published
+from .records import fields_of, linked, removed, revised
+
+logger = logging.getLogger(__name__)
+
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")
+HOOK = 300
+CAUSE = 300
+BODY = 256 * 1024
+PRIORITY = 100
+WHOLE = "instructions"
+CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
+
+_MONTHS_HR = (
+    r"siječnja|veljače|ožujka|travnja|svibnja|lipnja|srpnja|kolovoza|rujna|listopada|"
+    r"studenoga?|prosinca|siječanj|veljača|ožujak|travanj|svibanj|lipanj|srpanj|kolovoz|rujan|"
+    r"listopad|studeni|prosinac"
+)
+_MONTHS_EN = (
+    r"January|February|March|April|May|June|July|August|September|October|November|December|"
+    r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec"
+)
+_YEAR = r"(?:19|20)\d{2}"
+DATED = re.compile(
+    rf"\b{_YEAR}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b"
+    rf"|\b(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])\.\s?{_YEAR}\b"
+    rf"|\b\d{{1,2}}\.?\s+(?:{_MONTHS_HR}|{_MONTHS_EN})\b"
+    rf"|\b(?:{_MONTHS_HR}|{_MONTHS_EN})\s+{_YEAR}\b"
+)
+_SAID_HR = (
+    r"rekao|rekla|kazao|kazala|tražio|tražila|zatražio|zatražila|odlučio|odlučila|potvrdio|"
+    r"potvrdila|odobrio|odobrila|htio|htjela|naglasio|naglasila|napisao|napisala"
+)
+_SAID_EN = r"said|asked|decided|confirmed|approved|wanted|insisted|requested"
+_WHO = r"[A-ZČĆŽŠĐ][a-zčćžšđ]+|korisnik|korisnica|vlasnik|vlasnica|the user|the owner|user|owner"
+ATTRIBUTED = re.compile(
+    rf"\b(?:{_WHO})\s+(?:je\s+)?(?:{_SAID_HR}|{_SAID_EN})\b"
+    r"|\(\s*[A-ZČĆŽŠĐ][a-zčćžšđ]+,?\s+\d{1,2}\.\s?\d{1,2}\."
+)
+# Trigram likeness of two hooks above which a new record is taken for one already there.
+ALIKE = 0.5
+TEXTS = ("hook", "body", "why", "how")
+CHOSEN = {
+    "grade": Record.Grade.values,
+    "load": Record.Load.values,
+    "sensitivity": Record.Sensitivity.values,
+}
+SHORT = {"kind": 20, "title": 300, "step": 100}
+ENTERED = (
+    "grade",
+    "load",
+    "kind",
+    "title",
+    "hook",
+    "body",
+    "why",
+    "how",
+    "priority",
+    "sensitivity",
+    "step",
+    "valid_until",
+    "origin",
+    "said_on",
+    "cause",
+)
+
+
+def _prose(text: str) -> str:
+    return CODE.sub(" ", text)
+
+
+def dated(text: str) -> bool:
+    return DATED.search(_prose(text)) is not None
+
+
+def attributed(text: str) -> bool:
+    return ATTRIBUTED.search(_prose(text)) is not None
+
+
+def _day(value, code: str) -> date | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, date):
+        return value
+    if not isinstance(value, str):
+        raise Refused(400, code)
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise Refused(400, code) from None
+
+
+def _text(value, code: str) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise Refused(400, code)
+    return value
+
+
+def checked(given: dict, record: Record | None = None, name: str | None = None) -> dict:
+    """The fields of a record as `given` over the `record` there (none for a new one, then named
+    `name`), each checked the one way every entry checks them; refused as the first that fails."""
+    if record is not None and record.kind == WHOLE:
+        raise Refused(409, "kept_whole")
+    if record is None and (not isinstance(name, str) or not NAME.fullmatch(name)):
+        raise Refused(400, "invalid_record_name")
+    unknown = set(given) - set(ENTERED)
+    if unknown:
+        raise Refused(400, f"invalid_{sorted(unknown)[0]}")
+    current = {field: getattr(record, field) for field in ENTERED} if record else {}
+    values = {**current, **given}
+    out: dict = {}
+    for field, allowed in CHOSEN.items():
+        value = values.get(field, Record._meta.get_field(field).default)
+        if value not in allowed:
+            raise Refused(400, f"invalid_{field}")
+        out[field] = value
+    origin = values.get("origin", Record.Origin.OWNER)
+    kept = record.origin if record else None
+    if origin not in (Record.Origin.OWNER, Record.Origin.AGENT, kept):
+        raise Refused(400, "invalid_record_origin")
+    out["origin"] = origin
+    for field, most in SHORT.items():
+        value = _text(values.get(field), f"invalid_{field}").strip()
+        if len(value) > most or "\n" in value:
+            raise Refused(400, f"invalid_{field}")
+        out[field] = value
+    hook = _text(values.get("hook"), "invalid_record_hook").strip()
+    if not hook or len(hook) > HOOK or "\n" in hook:
+        raise Refused(400, "invalid_record_hook")
+    out["hook"] = hook
+    for field in ("body", "why", "how"):
+        out[field] = _text(values.get(field), f"invalid_{field}").strip("\n")
+    if len(out["body"].encode()) > BODY:
+        raise Refused(413, "record_too_large")
+    cause = _text(values.get("cause"), "invalid_cause").strip()
+    if len(cause) > CAUSE or "\n" in cause:
+        raise Refused(400, "invalid_cause")
+    out["cause"] = cause
+    priority = values.get("priority", 0)
+    if isinstance(priority, bool) or not isinstance(priority, int) or abs(priority) > PRIORITY:
+        raise Refused(400, "invalid_priority")
+    out["priority"] = priority
+    today = timezone.localdate()
+    said_on = _day(values.get("said_on"), "invalid_said_on")
+    if said_on is None and record is None:
+        said_on = today
+    if said_on is not None and said_on > today:
+        raise Refused(400, "invalid_said_on")
+    out["said_on"] = said_on
+    out["valid_until"] = _day(values.get("valid_until"), "invalid_valid_until")
+    rule = out["grade"] == Record.Grade.RULE
+    if rule and not out["why"].strip():
+        raise Refused(400, "memory_why")
+    if not rule:
+        out["load"] = Record.Load.ALWAYS
+    if any(attributed(out[field]) for field in TEXTS):
+        raise Refused(400, "memory_attributed")
+    if dated(hook) or (rule and any(dated(out[field]) for field in TEXTS)):
+        raise Refused(400, "memory_dated")
+    return out
+
+
+def held_by_files(record: Record | None, scope: Scope | None) -> bool:
+    """A record imported where the files still keep the memory, which the next import would
+    overwrite; one written here alone the import leaves be."""
+    unpublished = scope is None or not scope.published
+    return record is not None and unpublished and Imported.objects.filter(record=record).exists()
+
+
+def _alike(owner, scope: Scope | None, name: str, hook: str) -> list[str]:
+    likeness = Func(
+        Folded("hook"), Folded(Value(hook)), function="similarity", output_field=FloatField()
+    )
+    near = (
+        Record.objects.filter(owner=owner, scope=scope, replaced_by__isnull=True)
+        .annotate(likeness=likeness)
+        .filter(likeness__gte=ALIKE)
+        .order_by("-likeness")[:5]
+    )
+    return [record.name for record in near if record.name != name]
+
+
+def republished(owner, scope: Scope | None) -> dict:
+    """The scope's files written again where it publishes, and what came of it."""
+    if scope is None or not scope.published:
+        return {}
+    try:
+        return {"published": published(owner, scope)}
+    except (Refused, OverBudget) as failed:
+        logger.warning("memory of %s was not published: %s", scope.key, failed)
+        return {"not_published": str(failed)}
+
+
+def entered(
+    owner,
+    scope: Scope | None,
+    name: str,
+    given: dict,
+    by: str,
+    reason: str = "",
+    replaces: str | None = None,
+    new: bool = False,
+) -> Record:
+    """The record of that name written as `given`, a new one or a change of the one there, with
+    its revision, within the caller's transaction; a new one like one there refused unless `new`."""
+    record = Record.objects.select_for_update().filter(owner=owner, scope=scope, name=name).first()
+    if held_by_files(record, scope):
+        raise Refused(409, "kept_in_files")
+    values = checked(given, record, name)
+    if record is None:
+        alike = [] if new else _alike(owner, scope, name, values["hook"])
+        if alike:
+            raise Refused(409, f"alike: {', '.join(alike)}")
+        record = Record.objects.create(owner=owner, scope=scope, name=name, **values)
+        revised(record, None, by, reason)
+    else:
+        before = fields_of(record)
+        for field, value in values.items():
+            setattr(record, field, value)
+        record.save()
+        if fields_of(record) != before:
+            revised(record, before, by, reason)
+    if replaces:
+        old = Record.objects.filter(owner=owner, scope=scope, name=replaces).first()
+        if old is None or old.pk == record.pk:
+            raise Refused(404, "no_replaced")
+        before = fields_of(old)
+        old.replaced_by = record
+        old.save(update_fields=["replaced_by", "changed_at"])
+        revised(old, before, by, f"replaced by {name}")
+    linked(owner.pk, [record])
+    return record
+
+
+def taken(owner, scope: Scope | None, record: Record, by: str, reason: str = "") -> None:
+    if held_by_files(record, scope):
+        raise Refused(409, "kept_in_files")
+    removed(record, by, reason)

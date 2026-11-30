@@ -3,17 +3,15 @@ for the owner in the same list as the proposals for files, shown as the text the
 have. Accepted, it is written while the record is still the one it was proposed over, with a
 revision that names the proposal and takes it back."""
 
-import logging
+from datetime import date
 
 from django.db import transaction
 
 from apps.core.api import Refused
 
-from .models import Imported, Proposal, Record, Scope
-from .published import OverBudget, published
+from .entry import checked, held_by_files, republished
+from .models import Proposal, Record, Scope
 from .records import fields_of, linked, removed, revised
-
-logger = logging.getLogger(__name__)
 
 GENERAL = "general"
 WRITTEN = (
@@ -28,6 +26,9 @@ WRITTEN = (
     "priority",
     "sensitivity",
     "step",
+    "origin",
+    "said_on",
+    "cause",
 )
 
 
@@ -38,7 +39,17 @@ def rendered(values: dict | None) -> str:
         return ""
     head = " · ".join(
         f"{name}: {values[name]}"
-        for name in ("grade", "load", "sensitivity", "priority", "kind", "step")
+        for name in (
+            "grade",
+            "load",
+            "sensitivity",
+            "priority",
+            "kind",
+            "step",
+            "origin",
+            "said_on",
+            "cause",
+        )
         if values.get(name) not in (None, "")
     )
     parts = [head, f"hook: {values.get('hook', '')}"]
@@ -55,7 +66,21 @@ def rendered(values: dict | None) -> str:
 def _kept(record: Record | None) -> dict | None:
     if record is None:
         return None
-    return {name: getattr(record, name) for name in WRITTEN}
+    return _stored({name: getattr(record, name) for name in WRITTEN})
+
+
+def _stored(values: dict) -> dict:
+    return {
+        name: value.isoformat() if isinstance(value, date) else value
+        for name, value in values.items()
+        if name in WRITTEN
+    }
+
+
+def _typed(name: str, value):
+    if name == "said_on" and isinstance(value, str):
+        return date.fromisoformat(value)
+    return value
 
 
 def _record(owner_id: int, scope: Scope | None, name: str) -> Record | None:
@@ -81,13 +106,16 @@ def proposed(
 
     if not isinstance(reason, str) or not reason.strip():
         raise Refused(400, "invalid_reason")
-    current = _kept(Record.objects.filter(owner=owner, scope=scope, name=name).first())
+    record = Record.objects.filter(owner=owner, scope=scope, name=name).first()
+    if held_by_files(record, scope):
+        raise Refused(409, "kept_in_files")
+    current = _kept(record)
     if remove:
         if current is None:
             raise Refused(404, "no_record")
         after = None
     else:
-        after = {**(current or {"title": "", "priority": 0, "sensitivity": "internal"}), **values}
+        after = _stored(checked(values, record, name))
     before, shown = rendered(current), rendered(after)
     if after is not None and shown == before:
         raise Refused(400, "unchanged")
@@ -110,15 +138,6 @@ def proposed(
     return proposal
 
 
-def _published(scope: Scope | None, owner) -> None:
-    if scope is None or not scope.published:
-        return
-    try:
-        published(owner, scope)
-    except (Refused, OverBudget) as failed:
-        logger.warning("memory of %s was not published after a proposal: %s", scope.key, failed)
-
-
 def applied(proposal: Proposal) -> bool:
     """The record written as the proposal says, within the caller's transaction, while it is still
     the one proposed over; False once it moved on."""
@@ -131,7 +150,7 @@ def applied(proposal: Proposal) -> bool:
         return False
     by, why = f"proposal {proposal.pk}", proposal.reason
     if proposal.removes:
-        if scope is not None and not scope.published and Imported.objects.filter(record=record):
+        if held_by_files(record, scope):
             raise Refused(409, "kept_in_files")
         removed(record, by, why, proposal)
     else:
@@ -140,12 +159,12 @@ def applied(proposal: Proposal) -> bool:
         if record is None:
             record = Record(owner_id=proposal.owner_id, scope=scope, name=proposal.file)
         for name, value in values.items():
-            setattr(record, name, value)
+            setattr(record, name, _typed(name, value))
         record.save()
         revised(record, before, by, why, proposal)
         linked(proposal.owner_id, [record])
     proposal.written_hash = proposal.after_hash
-    transaction.on_commit(lambda: _published(scope, proposal.owner))
+    transaction.on_commit(lambda: republished(proposal.owner, scope))
     return True
 
 
@@ -169,8 +188,8 @@ def taken_back(proposal: Proposal) -> None:
             record = Record(owner_id=proposal.owner_id, scope=scope, name=proposal.file)
         for name in WRITTEN:
             if name in revision.before:
-                setattr(record, name, revision.before[name])
+                setattr(record, name, _typed(name, revision.before[name]))
         record.save()
         revised(record, before, by, why)
         linked(proposal.owner_id, [record])
-    transaction.on_commit(lambda: _published(scope, proposal.owner))
+    transaction.on_commit(lambda: republished(proposal.owner, scope))

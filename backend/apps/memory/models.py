@@ -181,6 +181,11 @@ class Record(models.Model):
         TOPIC = "topic"
         DEMAND = "demand"
 
+    class Origin(models.TextChoices):
+        OWNER = "owner"
+        AGENT = "agent"
+        IMPORT = "import"
+
     class Sensitivity(models.TextChoices):
         PUBLIC = "public"
         INTERNAL = "internal"
@@ -211,6 +216,10 @@ class Record(models.Model):
     )
     session = models.CharField(max_length=64, blank=True)
     step = models.CharField(max_length=100, blank=True)
+    # Who decided it, on which day and after what stand here alone, never in its text (MB-U).
+    origin = models.CharField(max_length=6, choices=Origin.choices, default=Origin.OWNER)
+    said_on = models.DateField(null=True, blank=True)
+    cause = models.CharField(max_length=300, blank=True)
     sensitivity = models.CharField(
         max_length=8, choices=Sensitivity.choices, default=Sensitivity.INTERNAL
     )

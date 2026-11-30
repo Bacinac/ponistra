@@ -1,9 +1,5 @@
-import hashlib
 from datetime import timedelta
-from functools import partial
-from urllib.parse import parse_qs, urlsplit
 
-import httpx2
 import pytest
 from django.utils import timezone
 
@@ -11,122 +7,11 @@ from apps.core.api import Refused
 from apps.documents.models import BoardEntry
 from apps.documents.tests.test_boards import board
 from apps.memory import ledger, published, recall
-from apps.memory.models import Record, Revision, Scope
+from apps.memory.models import Record, Revision
+from apps.memory.records import linked
+from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule, _written
 
 pytestmark = pytest.mark.django_db
-
-FOLDER = "/mnt/docker/ponistra"
-IGNORED = (
-    "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n"
-    ".claude/skills/memory-*/\n/.agents/skills/memory-*\n"
-)
-
-
-def hash_of(text: str) -> str:
-    return hashlib.sha256(text.encode()).hexdigest()
-
-
-class Files:
-    """The workspace's files as the publisher reads and writes them."""
-
-    def __init__(self):
-        self.files: dict[tuple[str, str], str] = {(FOLDER, ".gitignore"): IGNORED}
-        self.writes: list[str] = []
-        self.folders: set[tuple[str, str]] = set()
-        self.removed: list[str] = []
-
-    def _folder(self, folder: str, path: str) -> bool:
-        return not path or any(
-            each == folder and (kept == path or kept.startswith(path + "/"))
-            for each, kept in [*self.files, *self.folders]
-        )
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        path = urlsplit(str(request.url)).path.removeprefix("/ponistra/")
-        asked = {key: values[0] for key, values in parse_qs(request.url.query.decode()).items()}
-        if path == "files/read":
-            text = self.files.get((asked["folder"], asked["path"]))
-            if text is None:
-                return httpx2.Response(404, json={"error": "not_found"})
-            return httpx2.Response(200, json={"kind": "text", "text": text, "hash": hash_of(text)})
-        if path == "files/put":
-            name = "/".join(part for part in (asked.get("path"), asked["name"]) if part)
-            assert self._folder(asked["folder"], asked.get("path", ""))
-            self.files[(asked["folder"], name)] = request.content.decode()
-            self.writes.append(name)
-            return httpx2.Response(200, json={})
-        if path == "files/folder":
-            sent = httpx2.Response(200, content=request.content).json()
-            made = "/".join(part for part in (sent["path"], sent["name"]) if part)
-            if self._folder(sent["folder"], made):
-                return httpx2.Response(409, json={"error": "file_exists"})
-            assert self._folder(sent["folder"], sent["path"])
-            self.folders.add((sent["folder"], made))
-            return httpx2.Response(200, json={})
-        if path == "files":
-            if not self._folder(asked["folder"], asked["path"]):
-                return httpx2.Response(404, json={"error": "not_found"})
-            names = {
-                each.removeprefix(asked["path"] + "/").split("/")[0]
-                for folder, each in [*self.files, *self.folders]
-                if folder == asked["folder"] and each.startswith(asked["path"] + "/")
-            }
-            return httpx2.Response(200, json={"entries": [{"name": name} for name in names]})
-        if path == "files/remove":
-            sent = httpx2.Response(200, content=request.content).json()
-            for gone in sent["paths"]:
-                for kept in [*self.files, *self.folders]:
-                    if kept[0] == sent["folder"] and (kept[1] + "/").startswith(gone + "/"):
-                        self.files.pop(kept, None)
-                        self.folders.discard(kept)
-            self.removed += sent["paths"]
-            return httpx2.Response(200, json={})
-        if path == "files/write":
-            sent = httpx2.Response(200, content=request.content).json()
-            where = (sent["folder"], sent["path"])
-            assert sent["hash"] == hash_of(self.files[where])
-            self.files[where] = sent["text"]
-            self.writes.append(sent["path"])
-            return httpx2.Response(200, json={})
-        return httpx2.Response(404, json={"error": "not_found"})
-
-
-@pytest.fixture
-def files(settings, monkeypatch):
-    settings.WORKSPACE_TOKEN = "token"
-    held = Files()
-    monkeypatch.setattr(
-        "apps.workspace.remote.httpx2.AsyncClient",
-        partial(httpx2.AsyncClient, transport=httpx2.MockTransport(held)),
-    )
-    return held
-
-
-@pytest.fixture
-def owner(api, settings):
-    settings.WORKSPACE = api.user.email
-    return api.user
-
-
-@pytest.fixture
-def scopes(owner):
-    host = Scope.objects.create(owner=owner, key="docker", kind="host", folder="/mnt/docker")
-    project = Scope.objects.create(
-        owner=owner, key="ponistra", kind="project", folder=FOLDER, host=host, published=True
-    )
-    return host, project
-
-
-def _rule(owner, scope, name, body, **fields) -> Record:
-    return Record.objects.create(
-        owner=owner, scope=scope, name=name, grade="rule", hook=body, body=body, **fields
-    )
-
-
-def _fact(owner, scope, name, hook, **fields) -> Record:
-    return Record.objects.create(
-        owner=owner, scope=scope, name=name, grade="fact", hook=hook, body=hook, **fields
-    )
 
 
 def _texts(owner, scope) -> dict[str, str]:
@@ -245,29 +130,29 @@ def test_files_are_written_only_where_git_ignores_the_local_ones_and_only_when_c
         published.published(owner, project)
 
 
-def test_an_agent_writes_facts_where_the_records_publish_and_nowhere_else(owner, scopes, files):
+def test_an_agent_writes_facts_anywhere_but_over_what_the_files_still_keep(owner, scopes, files):
     host, project = scopes
+    _imported(_fact(owner, host, "host-zfs", "snimke"))
 
-    for scope, grade, error in (
-        ("docker", "fact", "kept_in_files"),
-        ("general", "fact", "kept_in_files"),
-        ("nema", "fact", "no_scope"),
+    for scope, name, error in (
+        ("docker", "host-zfs", "kept_in_files"),
+        ("nema", "x", "no_scope"),
+        ("ponistra", "Project_MB", "invalid_record_name"),
     ):
         with pytest.raises(Refused, match=error):
-            recall.written(owner, "Claude", scope, "x", "tijelo", "kuka", grade)
+            _written(owner, scope, name, "tijelo", "kuka")
+    assert "published" not in _written(owner, "docker", "host-new", "novo", "nova kuka")
 
-    done = recall.written(
-        owner, "Claude", "ponistra", "project-mb", "MB u bazi", "MB memorija u bazi", step="MB-3"
-    )
+    done = _written(owner, "ponistra", "project-mb", "MB u bazi", "MB memorija u bazi", step="MB-3")
     assert done["name"] == "project-mb" and f"{FOLDER}/CLAUDE.local.md" in done["published"]
     record = Record.objects.get(name="project-mb")
     assert (record.grade, record.step, record.scope) == ("fact", "MB-3", project)
+    assert (record.origin, record.said_on) == ("agent", timezone.localdate())
     with pytest.raises(Refused, match="alike: project-mb"):
-        recall.written(owner, "Claude", "ponistra", "project-mb2", "x", "MB memorija u bazi")
+        _written(owner, "ponistra", "project-mb2", "x", "MB memorija u bazi")
 
-    recall.written(
+    _written(
         owner,
-        "Claude",
         "ponistra",
         "project-mb2",
         "MB3 izdavač",
@@ -292,7 +177,7 @@ def test_an_agent_finds_records_by_their_words_and_reads_one_whole(owner, scopes
     _fact(owner, project, "project-mb", "memorija u bazi")
     _fact(owner, project, "project-secret", "tajna vrata", sensitivity="secret")
     gate.refresh_from_db()
-    recall.linked(owner.pk, [gate])
+    linked(owner.pk, [gate])
 
     found = recall.found(owner, None, "testovi preglednik", "ponistra", 10)
 
@@ -386,9 +271,8 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
     owner, scopes, files, django_capture_on_commit_callbacks
 ):
     _, project = scopes
-    asked = recall.written(
+    asked = _written(
         owner,
-        "Claude",
         "ponistra",
         "deploy",
         "Koraci izdanja.",
@@ -396,6 +280,8 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
         "rule",
         load="topic",
         reason="Ponavlja se u svakoj sesiji.",
+        origin="owner",
+        cause="incident izdanja",
     )
     proposal = ledger.Proposal.objects.get(pk=asked["proposal"])
     assert (proposal.store, proposal.file, proposal.kind, proposal.state) == (
@@ -406,9 +292,10 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
     )
     assert not Record.objects.filter(name="deploy").exists()
     assert "load: topic" in proposal.after and proposal.before == ""
+    assert "origin: owner" in proposal.after and "cause: incident izdanja" in proposal.after
     assert ledger.shown(proposal)["creates"] is True
     with pytest.raises(Refused, match="invalid_reason"):
-        recall.written(owner, "Claude", "general", "x", "y", "z", "rule")
+        _written(owner, "general", "x", "y", "z", "rule")
 
     ledger.synced({"stores": [], "proposals": []})
     proposal.refresh_from_db()
@@ -418,6 +305,7 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
         assert ledger.decided(proposal.pk, True).state == "applied"
     record = Record.objects.get(name="deploy")
     assert (record.grade, record.load, record.scope) == ("rule", "topic", project)
+    assert (record.origin, record.cause) == ("owner", "incident izdanja")
     assert record.revisions.get().proposal == proposal
     assert (FOLDER, ".claude/skills/memory-deploy/SKILL.md") in files.files
 
@@ -430,15 +318,8 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
 def test_a_proposal_over_a_record_that_moved_on_goes_stale_and_a_removal_waits_too(owner, scopes):
     _, project = scopes
     rule = _rule(owner, project, "jezik", "Odgovaraj na hrvatskom.")
-    changed = recall.written(
-        owner,
-        "Claude",
-        "ponistra",
-        "jezik",
-        "Hrvatski.",
-        "Hrvatski, ne srpski.",
-        "rule",
-        reason="r",
+    changed = _written(
+        owner, "ponistra", "jezik", "Hrvatski.", "Hrvatski, ne srpski.", "rule", reason="r"
     )["proposal"]
     removal = recall.taken_away(owner, "Claude", "ponistra", "jezik", "Zastarjelo.")["proposal"]
     rule.hook = "Odgovaraj na hrvatskom jeziku."
@@ -456,10 +337,10 @@ def test_a_proposal_over_a_record_that_moved_on_goes_stale_and_a_removal_waits_t
     assert (restored.hook, restored.grade) == ("Odgovaraj na hrvatskom jeziku.", "rule")
 
 
-def test_a_fact_is_removed_at_once_where_the_records_publish(owner, scopes, files):
+def test_a_fact_is_removed_at_once_unless_the_files_still_keep_it(owner, scopes, files):
     host, project = scopes
     _fact(owner, project, "project-old", "staro")
-    _fact(owner, host, "host-old", "staro")
+    _imported(_fact(owner, host, "host-old", "staro"))
 
     done = recall.taken_away(owner, "Claude", "ponistra", "project-old", "Zastarjelo.")
     assert done["scope"] == "ponistra" and "published" in done

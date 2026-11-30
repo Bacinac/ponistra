@@ -1,0 +1,438 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { deleteJson, getJson, patchJson, postJson } from './api';
+import { Cancel, ConfirmDialog, Modal, NumberField, Picker } from './dialogs';
+import { Loading } from './frame';
+import { Headed } from './headed';
+import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/hr';
+import { button, dangerButton, field, primaryButton } from './styles';
+import { errorMessage } from './tree';
+
+type Grade = 'rule' | 'fact' | 'history';
+type Load = 'always' | 'topic' | 'demand';
+type Sensitivity = 'public' | 'internal' | 'secret';
+type Origin = 'owner' | 'agent' | 'import';
+
+interface Scope {
+  key: string;
+  kind: 'general' | 'host' | 'project';
+  title: string;
+  folder: string;
+  published: boolean;
+  records: number;
+}
+
+interface MemoryRecord {
+  id: number;
+  scope: string;
+  name: string;
+  grade: Grade;
+  load: Load;
+  hook: string;
+  body: string;
+  why: string;
+  how: string;
+  priority: number;
+  sensitivity: Sensitivity;
+  origin: Origin;
+  said_on: string | null;
+  cause: string;
+  held: boolean;
+  whole: boolean;
+}
+
+const GRADES: Record<Grade, MessageKey> = {
+  rule: 'memory.grade.rule',
+  fact: 'memory.grade.fact',
+  history: 'memory.grade.history',
+};
+const LOADS: Record<Load, MessageKey> = {
+  always: 'memory.load.always',
+  topic: 'memory.load.topic',
+  demand: 'memory.load.demand',
+};
+const SENSITIVITIES: Record<Sensitivity, MessageKey> = {
+  public: 'memory.sensitivity.public',
+  internal: 'memory.sensitivity.internal',
+  secret: 'memory.sensitivity.secret',
+};
+const ORIGINS: Record<Origin, MessageKey> = {
+  owner: 'memory.origin.owner',
+  agent: 'memory.origin.agent',
+  import: 'memory.origin.import',
+};
+
+function options<T extends string>(
+  labels: Record<T, MessageKey>,
+  t: (key: MessageKey) => string,
+): (readonly [T, string])[] {
+  return (Object.keys(labels) as T[]).map((each) => [each, t(labels[each])] as const);
+}
+
+function today(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function useRefresh() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ['memory'] });
+}
+
+function RecordDialog({
+  scope,
+  record,
+  onClose,
+}: {
+  scope: string;
+  record?: MemoryRecord;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const refresh = useRefresh();
+  const [name, setName] = useState('');
+  const [grade, setGrade] = useState<Grade>(record?.grade ?? 'rule');
+  const [load, setLoad] = useState<Load>(record?.load ?? 'always');
+  const [hook, setHook] = useState(record?.hook ?? '');
+  const [body, setBody] = useState(record?.body ?? '');
+  const [why, setWhy] = useState(record?.why ?? '');
+  const [how, setHow] = useState(record?.how ?? '');
+  const [priority, setPriority] = useState(record?.priority ?? 0);
+  const [sensitivity, setSensitivity] = useState<Sensitivity>(record?.sensitivity ?? 'internal');
+  const [origin, setOrigin] = useState<Origin>(record?.origin ?? 'owner');
+  const [saidOn, setSaidOn] = useState(record ? (record.said_on ?? '') : today());
+  const [cause, setCause] = useState(record?.cause ?? '');
+  const rule = grade === 'rule';
+  const origins = options(ORIGINS, t).filter(
+    ([each]) => each !== 'import' || record?.origin === 'import',
+  );
+  const save = useMutation({
+    mutationFn: () => {
+      const given = {
+        grade,
+        load: rule ? load : 'always',
+        hook: hook.trim(),
+        body,
+        why,
+        how,
+        priority,
+        sensitivity,
+        origin,
+        said_on: saidOn || null,
+        cause: cause.trim(),
+      };
+      return record
+        ? patchJson(`/api/memory/records/${record.id}`, given)
+        : postJson('/api/memory/records', { scope, name: name.trim(), ...given });
+    },
+    onSuccess: () => {
+      void refresh();
+      onClose();
+    },
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    save.mutate();
+  }
+
+  return (
+    <Modal heading={record ? record.name : t('memory.records.new')} wide onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {!record && (
+          <label className="flex flex-col gap-1 text-sm">
+            {t('memory.records.name')}
+            <input
+              type="text"
+              required
+              maxLength={100}
+              pattern="[a-z0-9][a-z0-9\-]*"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={`${field} font-mono`}
+            />
+          </label>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Picker
+            label={t('memory.records.grade')}
+            value={grade}
+            options={options(GRADES, t)}
+            onChange={setGrade}
+          />
+          {rule && (
+            <Picker
+              label={t('memory.records.load')}
+              value={load}
+              options={options(LOADS, t)}
+              onChange={setLoad}
+            />
+          )}
+          <Picker
+            label={t('memory.records.sensitivity')}
+            value={sensitivity}
+            options={options(SENSITIVITIES, t)}
+            onChange={setSensitivity}
+          />
+        </div>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('memory.records.hook')}
+          <input
+            type="text"
+            required
+            maxLength={300}
+            value={hook}
+            onChange={(event) => setHook(event.target.value)}
+            className={field}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('memory.records.body')}
+          <textarea
+            rows={6}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            className={`${field} font-mono text-sm`}
+          />
+        </label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm">
+            {t('memory.records.why')}
+            <textarea
+              rows={3}
+              required={rule}
+              value={why}
+              onChange={(event) => setWhy(event.target.value)}
+              className={field}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t('memory.records.how')}
+            <textarea
+              rows={3}
+              value={how}
+              onChange={(event) => setHow(event.target.value)}
+              className={field}
+            />
+          </label>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <Picker
+            label={t('memory.records.origin')}
+            value={origin}
+            options={origins}
+            onChange={setOrigin}
+          />
+          <label className="flex flex-col gap-1 text-sm">
+            {t('memory.records.saidOn')}
+            <input
+              type="date"
+              max={today()}
+              value={saidOn}
+              onChange={(event) => setSaidOn(event.target.value)}
+              className={field}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            {t('memory.records.cause')}
+            <input
+              type="text"
+              maxLength={300}
+              value={cause}
+              onChange={(event) => setCause(event.target.value)}
+              className={field}
+            />
+          </label>
+        </div>
+        <div className="w-40">
+          <NumberField
+            label={t('memory.records.priority')}
+            value={priority}
+            min={-100}
+            max={100}
+            step={1}
+            onChange={setPriority}
+          />
+        </div>
+        {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
+        <div className="flex justify-end gap-2">
+          <Cancel />
+          <button type="submit" disabled={save.isPending} className={primaryButton}>
+            {t(record ? 'tree.save' : 'tree.create')}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function RecordRow({ record, scope }: { record: MemoryRecord; scope: string }) {
+  const { t, formatDay, formatNumber } = useI18n();
+  const refresh = useRefresh();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const removed = useMutation({
+    mutationFn: () => deleteJson(`/api/memory/records/${record.id}`),
+    onSettled: refresh,
+  });
+  const fixed = record.held || record.whole;
+  const said = [
+    t(ORIGINS[record.origin]),
+    record.said_on ? formatDay(new Date(`${record.said_on}T12:00`)) : '',
+    record.cause,
+  ].filter(Boolean);
+  return (
+    <li className="border-b border-line py-2 last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full min-w-0 items-baseline gap-2 text-left text-sm"
+      >
+        {open ? (
+          <ChevronDown size={14} aria-hidden className="shrink-0 self-center" />
+        ) : (
+          <ChevronRight size={14} aria-hidden className="shrink-0 self-center" />
+        )}
+        <span className="w-20 shrink-0 text-muted">{t(GRADES[record.grade])}</span>
+        <span className="shrink-0 font-mono text-xs">{record.name}</span>
+        <span className="min-w-0 truncate">{record.hook}</span>
+        {record.held && (
+          <span className="ml-auto shrink-0 text-xs text-muted">
+            {t('memory.records.fromFiles')}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="mt-2 ml-5 flex flex-col gap-2 text-sm">
+          <p className="text-muted">
+            {[
+              record.grade === 'rule' ? t(LOADS[record.load]) : '',
+              t(SENSITIVITIES[record.sensitivity]),
+              `${t('memory.records.priority')}: ${formatNumber(record.priority)}`,
+              ...said,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {record.body && (
+            <pre className="max-h-96 overflow-auto rounded bg-panel p-2 font-mono text-xs leading-5 whitespace-pre-wrap">
+              {record.body}
+            </pre>
+          )}
+          {record.why && (
+            <p>
+              <span className="text-muted">{t('memory.records.why')}:</span> {record.why}
+            </p>
+          )}
+          {record.how && (
+            <p>
+              <span className="text-muted">{t('memory.records.how')}:</span> {record.how}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={fixed}
+              onClick={() => setEditing(true)}
+              className={button}
+            >
+              {t('memory.records.edit')}
+            </button>
+            <button
+              type="button"
+              disabled={fixed || removed.isPending}
+              onClick={() => setRemoving(true)}
+              className={dangerButton}
+            >
+              {t('memory.records.remove')}
+            </button>
+          </div>
+          {removed.isError && <p className="text-danger">{errorMessage(removed.error, t)}</p>}
+        </div>
+      )}
+      {editing && <RecordDialog scope={scope} record={record} onClose={() => setEditing(false)} />}
+      {removing && (
+        <ConfirmDialog
+          heading={t('memory.records.removeHeading')}
+          confirmLabel={t('memory.records.remove')}
+          onConfirm={() => removed.mutate()}
+          onClose={() => setRemoving(false)}
+        >
+          {record.name}
+        </ConfirmDialog>
+      )}
+    </li>
+  );
+}
+
+function Listed({ scope }: { scope: string }) {
+  const { t } = useI18n();
+  const query = useQuery({
+    queryKey: ['memory', 'records', scope],
+    queryFn: () =>
+      getJson<{ records: MemoryRecord[] }>(
+        `/api/memory/records?scope=${encodeURIComponent(scope)}`,
+      ),
+    retry: false,
+  });
+  if (query.isPending) return <Loading />;
+  if (query.isError) return <p className="text-sm text-danger">{errorMessage(query.error, t)}</p>;
+  if (!query.data.records.length)
+    return <p className="text-sm text-muted">{t('memory.records.none')}</p>;
+  return (
+    <ul className="flex flex-col">
+      {query.data.records.map((record) => (
+        <RecordRow key={record.id} record={record} scope={scope} />
+      ))}
+    </ul>
+  );
+}
+
+/** The records of the agent's memory in the database (MB-U), each entered one way: the owner's
+    written at once, an agent's rule waiting as a proposal above. */
+export function Records({ names }: { names: ReadonlyMap<string, string> }) {
+  const { t, formatNumber } = useI18n();
+  const [scope, setScope] = useState('general');
+  const [adding, setAdding] = useState(false);
+  const scopes = useQuery({
+    queryKey: ['memory', 'scopes'],
+    queryFn: () => getJson<{ scopes: Scope[] }>('/api/memory/scopes'),
+    retry: false,
+  });
+  const titled = (each: Scope) =>
+    each.kind === 'general'
+      ? t('workspace.general')
+      : (names.get(each.folder) ?? (each.title || each.key));
+  return (
+    <Headed
+      heading={t('memory.records')}
+      action={
+        <button type="button" onClick={() => setAdding(true)} className={button}>
+          {t('memory.records.new')}
+        </button>
+      }
+    >
+      {scopes.isError && <p className="text-sm text-danger">{errorMessage(scopes.error, t)}</p>}
+      {scopes.data && (
+        <div className="w-full max-w-sm">
+          <Picker
+            label={t('memory.records.scope')}
+            value={scope}
+            options={scopes.data.scopes.map(
+              (each) => [each.key, `${titled(each)} (${formatNumber(each.records)})`] as const,
+            )}
+            onChange={setScope}
+          />
+        </div>
+      )}
+      <Listed scope={scope} />
+      {adding && <RecordDialog scope={scope} onClose={() => setAdding(false)} />}
+    </Headed>
+  );
+}

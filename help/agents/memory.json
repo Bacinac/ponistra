@@ -14,7 +14,7 @@
   "describes": {
     "frontend/src/memory.tsx#Memory": "9ef4a14fda00",
     "frontend/src/memory.tsx#useMemoryWaiting": "c8b9af981e44",
-    "frontend/src/memory.tsx#MemoryView": "92d4ef05b90e",
+    "frontend/src/memory.tsx#MemoryView": "160dc46b59f0",
     "backend/apps/memory/ledger.py#synced": "d36cb09be893",
     "backend/apps/memory/ledger.py#decided": "64aa62297505",
     "backend/apps/memory/ledger.py#reverted": "cec7226fb9d4",

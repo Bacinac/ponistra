@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { getJson, postJson } from './api';
 import { Loading } from './frame';
+import { Records } from './memoryRecords';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { button, primaryButton } from './styles';
@@ -521,6 +522,7 @@ function MemoryView({ overview, names }: { overview: Overview; names: Names }) {
           <p className="mt-1 text-sm text-muted">{t('memory.none')}</p>
         )}
       </section>
+      <Records names={names} />
       <section aria-label={t('memory.stores')}>
         <h2 className="text-base font-semibold">{t('memory.stores')}</h2>
         <ul className="mt-1 flex flex-col">

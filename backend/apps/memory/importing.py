@@ -222,7 +222,9 @@ class Run:
             revised(record, before, BY)
             self.changed += 1
         else:
-            record = Record.objects.create(owner_id=self.owner_id, scope=scope, **values)
+            record = Record.objects.create(
+                owner_id=self.owner_id, scope=scope, origin=Record.Origin.IMPORT, **values
+            )
             Imported.objects.create(
                 owner_id=self.owner_id,
                 store=store,
