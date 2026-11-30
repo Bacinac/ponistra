@@ -165,10 +165,23 @@ class Scope(models.Model):
         return self.key
 
 
+class General(models.Model):
+    """The owner's records for everything (no scope) publishing as a scope does (MB5): the global
+    instruction files then written from them, no longer kept by hand and imported."""
+
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    published = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return "general"
+
+
 class Record(models.Model):
     """One thing an owner's agents keep knowing (MB1), the store of it being this table alone:
     for everything (no scope), a host or a project. A rule is given to every session within the
-    budget of its layer, a fact stands in the index by its rank, history is found only by search.
+    budget of its layer, a fact stands in the index by its rank and is found by search beyond it.
     Empty `agents` lets every agent of the owner's read it."""
 
     class Grade(models.TextChoices):

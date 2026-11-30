@@ -79,6 +79,16 @@ class Files:
             self.files[where] = sent["text"]
             self.writes.append(sent["path"])
             return httpx2.Response(200, json={})
+        if path == "memory/file":
+            text = self.files.get(("global", asked["file"]))
+            return httpx2.Response(200, json={"text": text, "hash": hash_of(text) if text else ""})
+        if path == "memory/write":
+            sent = httpx2.Response(200, content=request.content).json()
+            where = ("global", sent["file"])
+            assert sent["hash"] == (hash_of(self.files[where]) if where in self.files else "")
+            self.files[where] = sent["text"]
+            self.writes.append(f"global/{sent['file']}")
+            return httpx2.Response(200, json={"hash": hash_of(sent["text"])})
         return httpx2.Response(404, json={"error": "not_found"})
 
 

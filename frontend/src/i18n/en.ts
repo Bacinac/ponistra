@@ -880,6 +880,7 @@ export const en: Record<MessageKey, string> = {
   'memory.finding.unreadable': 'Unreadable file',
   'memory.records': 'Records',
   'memory.records.scope': 'Scope',
+  'memory.records.published': 'Published from the database',
   'memory.records.new': 'New record',
   'memory.records.none': 'No records in this scope.',
   'memory.records.name': 'Name',
@@ -4737,6 +4738,12 @@ export const en: Record<MessageKey, string> = {
   'demo.install': 'Install Ponistra',
   'demo.noWorker': 'The demo needs a browser that allows service workers.',
   'error.demo_server': "This needs Ponistra's server, which the demo does not have.",
+  'error.not_decomposed':
+    'The scope still has instructions imported whole; take them apart into records first.',
+  'error.over_budget':
+    "The scope's rules exceed their token budget; shorten them or load some by topic.",
+  'error.not_ignored':
+    "The project's .gitignore must list CLAUDE.local.md, AGENTS.override.md, .claude/skills/memory-* and .agents/skills/memory-*.",
   'error.kept_in_files':
     'The memory files still keep this record; it changes once the scope is published from the database.',
   'error.kept_whole':

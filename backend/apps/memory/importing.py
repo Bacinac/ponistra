@@ -22,6 +22,7 @@ from apps.workspace.remote import FILES_PASSED, asked
 
 from . import ledger
 from .models import Imported, Record, Scope
+from .published import publishes
 from .records import fields_of, linked, removed, revised
 
 BY = "import"
@@ -268,8 +269,11 @@ def imported(owner_id: int) -> dict:
     run = Run(owner_id)
     skipped: set[str] = set()
     with transaction.atomic():
-        run.drop_missing(GLOBAL, {INSTRUCTIONS})
-        run.place(None, GLOBAL, INSTRUCTIONS, texts[(GLOBAL, INSTRUCTIONS)], **_layer())
+        if publishes(owner_id, None):
+            skipped.add(GLOBAL)
+        else:
+            run.drop_missing(GLOBAL, {INSTRUCTIONS})
+            run.place(None, GLOBAL, INSTRUCTIONS, texts[(GLOBAL, INSTRUCTIONS)], **_layer())
         for store in stores:
             scope = scope_of(owner_id, store["store"], root, store.get("folder"))
             if scope.published:

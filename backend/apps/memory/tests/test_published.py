@@ -6,7 +6,7 @@ from django.utils import timezone
 from apps.core.api import Refused
 from apps.documents.models import BoardEntry
 from apps.documents.tests.test_boards import board
-from apps.memory import ledger, published, recall
+from apps.memory import entry, ledger, published, recall
 from apps.memory.models import Record, Revision
 from apps.memory.records import linked
 from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule, _written
@@ -370,3 +370,42 @@ def test_a_fact_is_removed_at_once_unless_the_files_still_keep_it(owner, scopes,
     assert Revision.objects.filter(after__isnull=True, by="Claude").count() == 1
     with pytest.raises(Refused, match="kept_in_files"):
         recall.taken_away(owner, "Claude", "docker", "host-old", "Zastarjelo.")
+
+
+def test_a_scope_publishes_once_switched_on_and_only_when_taken_apart(owner, scopes, files):
+    _, project = scopes
+    project.published = False
+    project.save()
+    whole = _imported(_rule(owner, None, "instructions", "Cijele upute.", kind="instructions"))
+    _rule(owner, None, "croatian", "Odgovaraj na hrvatskom.", why="Ivo čita hrvatski.")
+    _imported(_fact(owner, None, "hosts", "dev i mlaka"))
+
+    with pytest.raises(Refused, match="not_decomposed"):
+        recall.switched(owner, "general", True)
+    assert entry.held_by_files(whole, None)
+
+    whole.replaced_by = Record.objects.get(name="croatian")
+    whole.save()
+    done = recall.switched(owner, "general", True)
+    assert done["written"] == ["global/CLAUDE.md", "global/AGENTS.md"]
+    assert "Odgovaraj na hrvatskom" in files.files[("global", "CLAUDE.md")]
+    assert "`AskUserQuestion`" not in files.files[("global", "AGENTS.md")]
+    assert recall.scopes(owner)[0]["published"] and not entry.held_by_files(whole, None)
+    assert "published" in _written(owner, "general", "hosts", "dev, mlaka", "dev i mlaka", new=True)
+
+    done = recall.switched(owner, "ponistra", True)
+    assert f"{FOLDER}/CLAUDE.local.md" in done["written"]
+    settings = files.files[(FOLDER, ".claude/settings.local.json")]
+    assert '"autoMemoryEnabled": false' in settings
+
+    files.files[(FOLDER, ".claude/settings.local.json")] = settings.replace(
+        "{", '{\n  "permissions": {},', 1
+    )
+    assert recall.switched(owner, "ponistra", False) == {
+        "scope": "ponistra",
+        "published": False,
+        "written": [],
+    }
+    assert files.files[(FOLDER, ".claude/settings.local.json")] == '{\n  "permissions": {}\n}\n'
+    project.refresh_from_db()
+    assert not project.published

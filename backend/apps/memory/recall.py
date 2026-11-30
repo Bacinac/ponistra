@@ -1,6 +1,6 @@
 """The records as an agent reaches them (MB3): found by their words, read whole, and written
-through the one entry (MB-U). A fact or history is written at once with its revision; a rule
-waits for its owner (MB4)."""
+through the one entry (MB-U). A fact is written at once with its revision; a rule waits for its
+owner (MB4)."""
 
 from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
 from django.db import transaction
@@ -10,7 +10,7 @@ from apps.core.api import Refused
 from apps.search.text import CONFIG
 
 from . import entry, proposing
-from .models import Record, Scope
+from .models import General, Record, Scope
 from .published import (
     BYTES_PER_TOKEN,
     CODEX_MOST,
@@ -18,7 +18,10 @@ from .published import (
     TOOLS,
     OverBudget,
     _given,
+    auto_memory,
     prompt,
+    published,
+    publishes,
     targets,
     tokens_of,
 )
@@ -112,7 +115,8 @@ def scopes(owner) -> list[dict]:
     """Everything and each scope of the owner's, with how many records stand in it."""
     standing = Record.objects.filter(owner=owner, replaced_by__isnull=True)
     counts = dict(standing.values_list("scope__key").annotate(count=Count("pk")))
-    listed = [{"key": GENERAL, "kind": GENERAL, "title": "", "folder": "", "published": False}]
+    general = publishes(owner.pk, None)
+    listed = [{"key": GENERAL, "kind": GENERAL, "title": "", "folder": "", "published": general}]
     listed += [
         {
             "key": scope.key,
@@ -142,7 +146,7 @@ def listed(owner, scope_key: str | None) -> dict:
     records = Record.objects.filter(owner=owner, scope=scope, replaced_by__isnull=True)
     return {
         "scope": _where_of(scope),
-        "published": bool(scope and scope.published),
+        "published": publishes(owner.pk, scope),
         "records": [shown(record) for record in ranked(records.select_related("scope"))],
     }
 
@@ -152,7 +156,7 @@ def _where_of(scope: Scope | None) -> str:
 
 
 def taken_away(owner, agent: str, scope_key: str | None, name: str, reason: str) -> dict:
-    """A fact or history removed, kept as its revision; a rule only proposed for removal."""
+    """A fact removed, kept as its revision; a rule only proposed for removal."""
     scope = scope_of(owner, scope_key)
     record = Record.objects.filter(owner=owner, scope=scope, name=name).first()
     if record is None:
@@ -189,7 +193,7 @@ def previewed(owner, scope_key: str | None) -> dict:
         raise Refused(409, f"over_budget: {over}") from None
     return {
         "scope": scope.key if scope else GENERAL,
-        "published": bool(scope and scope.published),
+        "published": publishes(owner.pk, scope),
         "files": [
             {
                 "folder": target.folder,
@@ -202,3 +206,36 @@ def previewed(owner, scope_key: str | None) -> dict:
             for target in made
         ],
     }
+
+
+def switched(owner, scope_key: str | None, on: bool) -> dict:
+    """A scope's instruction files written from its records from now on, or kept by hand again.
+    Turned on only once no instructions imported whole stand in it and its files fit their
+    budgets; a project's tool then stops keeping a memory of its own beside them."""
+    scope = scope_of(owner, scope_key)
+    if (
+        on
+        and Record.objects.filter(
+            owner=owner, scope=scope, kind=entry.WHOLE, replaced_by__isnull=True
+        ).exists()
+    ):
+        raise Refused(409, "not_decomposed")
+    written: list[str] = []
+    with transaction.atomic():
+        if scope is None:
+            General.objects.update_or_create(owner=owner, defaults={"published": on})
+        else:
+            scope.published = on
+            scope.save(update_fields=["published"])
+        if on:
+            try:
+                written = published(owner, scope)
+            except OverBudget:
+                raise Refused(409, "over_budget") from None
+            except Refused as refused:
+                if refused.error.startswith("not_ignored"):
+                    raise Refused(409, "not_ignored") from None
+                raise
+        if scope is not None and scope.kind == Scope.Kind.PROJECT and scope.folder:
+            auto_memory(scope.folder, not on)
+    return {"scope": _where_of(scope), "published": on, "written": written}

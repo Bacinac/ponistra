@@ -393,6 +393,27 @@ function Listed({ scope }: { scope: string }) {
   );
 }
 
+function Publishing({ scope, on }: { scope: string; on: boolean }) {
+  const { t } = useI18n();
+  const refresh = useRefresh();
+  const switched = useMutation({
+    mutationFn: (next: boolean) => postJson('/api/memory/publish', { scope, on: next }),
+    onSettled: refresh,
+  });
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        checked={switched.isPending ? Boolean(switched.variables) : on}
+        disabled={switched.isPending}
+        onChange={(event) => switched.mutate(event.target.checked)}
+      />
+      {t('memory.records.published')}
+      {switched.isError && <span className="text-danger">{errorMessage(switched.error, t)}</span>}
+    </label>
+  );
+}
+
 /** The records of the agent's memory in the database (MB-U), each entered one way: the owner's
     written at once, an agent's rule waiting as a proposal above. */
 export function Records({ names }: { names: ReadonlyMap<string, string> }) {
@@ -419,14 +440,21 @@ export function Records({ names }: { names: ReadonlyMap<string, string> }) {
     >
       {scopes.isError && <p className="text-sm text-danger">{errorMessage(scopes.error, t)}</p>}
       {scopes.data && (
-        <div className="w-full max-w-sm">
-          <Picker
-            label={t('memory.records.scope')}
-            value={scope}
-            options={scopes.data.scopes.map(
-              (each) => [each.key, `${titled(each)} (${formatNumber(each.records)})`] as const,
-            )}
-            onChange={setScope}
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+          <div className="w-full max-w-sm">
+            <Picker
+              label={t('memory.records.scope')}
+              value={scope}
+              options={scopes.data.scopes.map(
+                (each) => [each.key, `${titled(each)} (${formatNumber(each.records)})`] as const,
+              )}
+              onChange={setScope}
+            />
+          </div>
+          <Publishing
+            key={scope}
+            scope={scope}
+            on={scopes.data.scopes.find((each) => each.key === scope)?.published ?? false}
           />
         </div>
       )}

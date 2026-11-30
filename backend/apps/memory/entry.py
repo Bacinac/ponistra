@@ -14,7 +14,7 @@ from apps.core.api import Refused
 from apps.search.text import Folded
 
 from .models import Imported, Record, Scope
-from .published import OverBudget, published
+from .published import OverBudget, published, publishes
 from .records import fields_of, linked, removed, revised
 
 logger = logging.getLogger(__name__)
@@ -181,8 +181,9 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
 def held_by_files(record: Record | None, scope: Scope | None) -> bool:
     """A record imported where the files still keep the memory, which the next import would
     overwrite; one written here alone the import leaves be."""
-    unpublished = scope is None or not scope.published
-    return record is not None and unpublished and Imported.objects.filter(record=record).exists()
+    if record is None or publishes(record.owner_id, scope):
+        return False
+    return Imported.objects.filter(record=record).exists()
 
 
 def _alike(owner, scope: Scope | None, name: str, hook: str) -> list[str]:
@@ -200,12 +201,13 @@ def _alike(owner, scope: Scope | None, name: str, hook: str) -> list[str]:
 
 def republished(owner, scope: Scope | None) -> dict:
     """The scope's files written again where it publishes, and what came of it."""
-    if scope is None or not scope.published:
+    if not publishes(owner.pk, scope):
         return {}
     try:
         return {"published": published(owner, scope)}
     except (Refused, OverBudget) as failed:
-        logger.warning("memory of %s was not published: %s", scope.key, failed)
+        where = scope.key if scope else "general"
+        logger.warning("memory of %s was not published: %s", where, failed)
         return {"not_published": str(failed)}
 
 

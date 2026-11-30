@@ -120,6 +120,7 @@ PARTS: dict[tuple[str, str], tuple[str, ...]] = {
     ("workspace.Aside", "owner"): (),
     ("memory.Proposal", "owner"): (),
     ("memory.Scope", "owner"): (),
+    ("memory.General", "owner"): (),
     ("memory.Record", "owner"): (),
     ("memory.Revision", "owner"): (),
     ("memory.Imported", "owner"): (),

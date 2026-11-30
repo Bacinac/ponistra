@@ -8,6 +8,7 @@ A rule over its budget is refused, never cut: rules are read in every session.""
 import json
 import re
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from asgiref.sync import async_to_sync
 from django.conf import settings
@@ -20,7 +21,7 @@ from apps.documents.printing import compact
 from apps.documents.views import live
 from apps.workspace.remote import FILES_PASSED, asked, put
 
-from .models import Record, Scope
+from .models import General, Record, Scope
 from .records import ranked
 
 BYTES_PER_TOKEN = 4
@@ -63,6 +64,10 @@ WORKING = ("wip", "local", "staging", "blocked")
 NEXT = 8
 TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
 TIER_TITLES = [title for _, title in TIERS]
+# The workspace's name for the files every session reads, wherever the owner keeps them.
+GLOBAL = "global"
+GLOBAL_FILES = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
+SETTINGS = ".claude/settings.local.json"
 
 
 class OverBudget(Exception):
@@ -285,11 +290,19 @@ def targets(owner, scope: Scope | None) -> list[Target]:
     """The instruction files the records give a project, a host or (no scope) everything."""
     files = _given(owner.pk, None, LOCAL)
     if scope is None:
-        claude = HEADER.format(**TOOLS["claude"]) + _joined(
-            rules(_rules(files, None), "general", "claude"),
-            index(_facts(files, [None]), "claude", BUDGETS["index"]),
-        )
-        return [Target("global", "CLAUDE.md", "claude", claude)]
+        return [
+            Target(
+                GLOBAL,
+                path,
+                tool,
+                HEADER.format(**TOOLS[tool])
+                + _joined(
+                    rules(_rules(files, None), "general", tool),
+                    index(_facts(files, [None]), tool, BUDGETS["index"]),
+                ),
+            )
+            for tool, path in GLOBAL_FILES.items()
+        ]
     if not scope.folder:
         return []
     if scope.kind == Scope.Kind.HOST:
@@ -396,6 +409,39 @@ def _ignored(folder: str) -> None:
         raise Refused(409, f"not_ignored: {', '.join(missing)}")
 
 
+def auto_memory(folder: str, on: bool) -> None:
+    """Claude Code's own memory of the project, which it keeps in files beside these, left on or
+    turned off in the project's local settings."""
+    where = {"folder": folder, "path": SETTINGS}
+    try:
+        now = async_to_sync(asked)("GET", "files/read", params=where, passed=FILES_PASSED)
+    except Refused as refused:
+        if refused.status != 404:
+            raise
+        now = None
+    held = json.loads(now["text"]) if now and now.get("text") else {}
+    if on:
+        held.pop("autoMemoryEnabled", None)
+    else:
+        held["autoMemoryEnabled"] = False
+    text = json.dumps(held, indent=2, ensure_ascii=False) + "\n"
+    if now is None:
+        if on:
+            return
+
+        async def parts():
+            yield text.encode()
+
+        above, _, name = SETTINGS.rpartition("/")
+        _made(folder, above)
+        async_to_sync(put)({"folder": folder, "path": above}, name, parts())
+        return
+    if now.get("text") != text:
+        async_to_sync(asked)(
+            "POST", "files/write", {**where, "text": text, "hash": now["hash"]}, passed=FILES_PASSED
+        )
+
+
 def _made(folder: str, path: str) -> None:
     """Each folder of the path made where it is missing."""
     above = ""
@@ -413,7 +459,22 @@ def _made(folder: str, path: str) -> None:
         above = f"{above}/{name}" if above else name
 
 
+def _written_globally(target: Target) -> bool:
+    where = urlencode({"store": GLOBAL, "file": target.path})
+    now = async_to_sync(asked)("GET", f"memory/file?{where}")
+    if now["text"] == target.text:
+        return False
+    async_to_sync(asked)(
+        "POST",
+        "memory/write",
+        {"store": GLOBAL, "file": target.path, "hash": now["hash"], "text": target.text},
+    )
+    return True
+
+
 def _written(target: Target) -> bool:
+    if target.folder == GLOBAL:
+        return _written_globally(target)
     where = {"folder": target.folder, "path": target.path}
     try:
         now = async_to_sync(asked)("GET", "files/read", params=where, passed=FILES_PASSED)
@@ -466,12 +527,20 @@ def _swept(folder: str, made: list[Target]) -> list[str]:
     return [f"{folder}/{path}" for path in gone]
 
 
-def published(owner, scope: Scope) -> list[str]:
+def publishes(owner_id: int, scope: Scope | None) -> bool:
+    """Whether the scope's instruction files are written from its records rather than kept by
+    hand; no scope stands for everything."""
+    if scope is not None:
+        return scope.published
+    return General.objects.filter(owner_id=owner_id, published=True).exists()
+
+
+def published(owner, scope: Scope | None) -> list[str]:
     """The scope's instruction files written from its records, those that changed or went named."""
-    if not scope.published:
+    if not publishes(owner.pk, scope):
         raise Refused(409, "not_published")
     made = targets(owner, scope)
-    if scope.kind != Scope.Kind.PROJECT:
+    if scope is None or scope.kind != Scope.Kind.PROJECT:
         return [f"{target.folder}/{target.path}" for target in made if _written(target)]
     _ignored(scope.folder)
     changed = [f"{target.folder}/{target.path}" for target in made if _written(target)]

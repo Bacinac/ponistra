@@ -23,6 +23,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 3. Zapisi su složeni redom kojim stižu agentima. Redak pokazuje razred, ime i sažetak; pritiskom se otvaraju tekst, razlog i porijeklo. Zapis koji još čuvaju datoteke memorije označen je s {t:memory.records.fromFiles} i ne može se mijenjati.
 4. {t:memory.records.edit} otvara zapis u obrascu, a {t:memory.records.remove} ga briše nakon potvrde {t:memory.records.removeHeading} Revizija ostaje.
 5. {t:memory.records.new} otvara isti obrazac za novi zapis u odabranom opsegu. Vaš zapis, i pravilo, upisuje se odmah, a datoteke uputa objavljenog opsega pišu se ponovno. Kad u opsegu nema ničega, piše {t:memory.records.none}
+6. {t:memory.records.published} uz odabrani opseg uključuje izdavanje: njegove datoteke uputa od tada se pišu iz zapisa, a uvoz ih više ne čita. Uključuje se tek kad u opsegu ne stoji nijedna uputa uvezena u cjelini i kad pravila stanu u proračun; datoteke se pišu odmah. Za projekt se uz to gasi Claude Codeova vlastita memorija (`autoMemoryEnabled: false` u `.claude/settings.local.json`). Isključeno, datoteke ostaju kakve jesu i opet ih čuva onaj tko ih uređuje, a sljedeći uvoz ih čita.
 
 Obrazac ima polja:
 
@@ -68,6 +69,8 @@ Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se c
 
 Svaki sloj ima proračun tokena: opće upute 4.000, domaćin 2.500, projekt 7.500, kazalo 1.500 i izvod iz plana 800. Pravila preko proračuna se ne režu, nego se izdavanje odbija dok se pravila ne skrate. Kazalo uzima onoliko redaka koliko stane i na kraju kaže koliko ih je još.
 
+Opće upute izdaju se u dvije datoteke pokraj globalnog `CLAUDE.md` radnog prostora: `CLAUDE.md` za Claude i `AGENTS.md` za Codex, isti zapisi s riječima svakog alata.
+
 Za projekt nastaju četiri datoteke s napomenom da su izdane iz baze i da se ne uređuju ručno:
 
 - `CLAUDE.md` i `AGENTS.md` u gitu nose samo javna pravila projekta.
@@ -100,6 +103,7 @@ Poruke koje agent može dobiti:
 - `alike`: postoji sličan zapis; promijenite njega ili upišite zapis kao nov.
 - `no_scope`, `no_record`: projekt ili zapis tog imena ne postoji ili ga agent ne smije vidjeti.
 - `over_budget`: pravila ne stanu u proračun tokena; skratite ih ili povećajte proračun prompta.
+- `not_decomposed`: u opsegu još stoje upute uvezene u cjelini; izdavanje se uključuje tek kad se rastave.
 - `not_ignored`: `.gitignore` projekta ne navodi `CLAUDE.local.md`, `AGENTS.override.md`, `.claude/skills/memory-*` ili `.agents/skills/memory-*`.
 
 ## Povezano

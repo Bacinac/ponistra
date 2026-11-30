@@ -108,6 +108,17 @@ def published(request):
     return JsonResponse(recall.previewed(request.user, request.GET.get("scope")))
 
 
+@api("POST")
+def publish(request):
+    """A scope written from its records from now on, or kept by hand again."""
+    _owner(request)
+    given = body(request)
+    on = given.get("on")
+    if not isinstance(on, bool):
+        raise Refused(400, "invalid_on")
+    return JsonResponse(recall.switched(request.user, given.get("scope"), on))
+
+
 @api("GET")
 def prompt(request):
     _owner(request)

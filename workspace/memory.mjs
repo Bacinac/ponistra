@@ -584,6 +584,7 @@ export const memoryRead = () => {
 // A store's file by the names PONISTRA gives, refused unless it is one of the store's own.
 const fileAt = (store, file) => {
   if (store === GLOBAL && file === 'CLAUDE.md') return realpathSync(INSTRUCTIONS);
+  if (store === GLOBAL && file === 'AGENTS.md') return join(dirname(realpathSync(INSTRUCTIONS)), file);
   if (typeof store !== 'string' || !STORE.test(store) || typeof file !== 'string' || !FILE.test(file))
     throw new Refusal(400, 'invalid_file');
   const directory = join(STORES, store, 'memory');

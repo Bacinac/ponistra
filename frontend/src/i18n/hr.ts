@@ -877,6 +877,7 @@ export const hr = {
   'memory.finding.unreadable': 'Nečitljiva datoteka',
   'memory.records': 'Zapisi',
   'memory.records.scope': 'Opseg',
+  'memory.records.published': 'Izdaje se iz baze',
   'memory.records.new': 'Novi zapis',
   'memory.records.none': 'U ovom opsegu nema zapisa.',
   'memory.records.name': 'Ime',
@@ -4729,6 +4730,12 @@ export const hr = {
   'demo.install': 'Instalirajte Ponistru',
   'demo.noWorker': 'Demo traži preglednik koji dopušta service workere.',
   'error.demo_server': 'Za ovo treba poslužitelj Ponistre, a demo ga nema.',
+  'error.not_decomposed':
+    'Područje još ima upute uvezene u cjelini; najprije ih treba rastaviti u zapise.',
+  'error.over_budget':
+    'Pravila područja prelaze proračun tokena; treba ih skratiti ili dio učitavati na temu.',
+  'error.not_ignored':
+    '.gitignore projekta mora navesti CLAUDE.local.md, AGENTS.override.md, .claude/skills/memory-* i .agents/skills/memory-*.',
   'error.kept_in_files':
     'Ovaj zapis još čuvaju datoteke memorije; mijenja se tek kad se opseg objavljuje iz baze.',
   'error.kept_whole':

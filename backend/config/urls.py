@@ -239,6 +239,7 @@ urlpatterns = [
     path("api/memory/nightly", memory.nightly),
     path("api/memory/changed", memory.changed),
     path("api/memory/published", memory.published),
+    path("api/memory/publish", memory.publish),
     path("api/memory/prompt", memory.prompt),
     path("api/memory/scopes", memory.scopes),
     path("api/memory/records", memory.records),

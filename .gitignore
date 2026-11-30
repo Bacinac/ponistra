@@ -17,5 +17,9 @@ core.[0-9]*
 
 # agent and editor tooling
 CLAUDE.md
+CLAUDE.local.md
 AGENTS.md
+AGENTS.override.md
 .claude/
+.claude/skills/memory-*
+.agents/skills/memory-*

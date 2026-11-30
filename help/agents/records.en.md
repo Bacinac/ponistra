@@ -23,6 +23,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 3. The records stand in the order they reach agents. A row shows the grade, the name and the summary; pressing it opens the text, the reason and the origin. A record the memory files still keep is marked {t:memory.records.fromFiles} and cannot be changed.
 4. {t:memory.records.edit} opens the record in the form, and {t:memory.records.remove} deletes it after the question {t:memory.records.removeHeading} Its revision stays.
 5. {t:memory.records.new} opens the same form for a new record in the chosen scope. Your record, a rule too, is written at once, and a published scope's instruction files are written again. Where the scope holds nothing, it says {t:memory.records.none}
+6. {t:memory.records.published} beside the chosen scope turns publishing on: its instruction files are written from the records from then on, and the import no longer reads them. It turns on only once no instructions imported whole stand in the scope and its rules fit their budget; the files are written at once. For a project, Claude Code's own memory is turned off as well (`autoMemoryEnabled: false` in `.claude/settings.local.json`). Turned off, the files stay as they are, kept again by whoever edits them, and the next import reads them.
 
 The form has the fields:
 
@@ -68,6 +69,8 @@ Instructions imported from a `CLAUDE.md` file stay one record and are published 
 
 Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, the index 1,500 and the excerpt of the plan 800. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
 
+The general instructions are published as two files beside the workspace's global `CLAUDE.md`: `CLAUDE.md` for Claude and `AGENTS.md` for Codex, the same records in each tool's words.
+
 A project gets four files, each saying it was published from the database and is never edited by hand:
 
 - `CLAUDE.md` and `AGENTS.md` in git carry only the project's public rules.
@@ -100,6 +103,7 @@ Messages an agent can get:
 - `alike`: a similar record exists; change it or write the record as new.
 - `no_scope`, `no_record`: no project or record of that name exists, or the agent may not see it.
 - `over_budget`: the rules do not fit their budget of tokens; shorten them or raise the prompt's budget.
+- `not_decomposed`: instructions imported whole still stand in the scope; publishing turns on once they are taken apart.
 - `not_ignored`: the project's `.gitignore` does not name `CLAUDE.local.md`, `AGENTS.override.md`, `.claude/skills/memory-*` or `.agents/skills/memory-*`.
 
 ## Related
