@@ -30,11 +30,16 @@ const run = (args) => spawnSync(REAL, args, { encoding: 'utf8', stdio: ['ignore'
 const ownProject = () => {
   const found = /\/containers\/([0-9a-f]{64})\/hostname /.exec(readFileSync('/proc/self/mountinfo', 'utf8'));
   if (!found) return null;
-  const inspected = spawnSync('docker', ['inspect', '--format', '{{index .Config.Labels "com.docker.compose.project"}}', found[1]], {
+  // Compose labels the images it builds as well, so Restart workspace's helper, run from this
+  // image, would pass for the workspace; only a container compose made has a number.
+  const format = '{{index .Config.Labels "com.docker.compose.container-number"}}|{{index .Config.Labels "com.docker.compose.project"}}';
+  const inspected = spawnSync('docker', ['inspect', '--format', format, found[1]], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  return inspected.status === 0 ? inspected.stdout.trim() || null : null;
+  if (inspected.status !== 0) return null;
+  const [number, project] = inspected.stdout.trim().split('|');
+  return /^\d+$/.test(number) && project ? project : null;
 };
 
 const targetProject = (options) => {
