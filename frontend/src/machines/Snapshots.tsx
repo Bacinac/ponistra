@@ -17,7 +17,8 @@ import { Failure, Loaded, table, useFormats } from './parts';
 
 type Asked = { snapshot: Snapshot; what: 'restore' | 'delete' | 'copy' };
 
-export function Snapshots({ guest }: { guest: Guest }) {
+/** `files` is false for another account's guest, whose snapshots' files open only for its owner. */
+export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
   const { t } = useI18n();
   const format = useFormats();
   const snapshots = useSnapshots(guest.name);
@@ -70,7 +71,7 @@ export function Snapshots({ guest }: { guest: Guest }) {
                     .map((snapshot) => (
                       <tr key={snapshot.name}>
                         <td>
-                          {guest.kind === 'lxc' ? (
+                          {guest.kind === 'lxc' && files ? (
                             <Link
                               to={`snapshots/${encodeURIComponent(snapshot.name)}`}
                               className="text-link hover:underline"

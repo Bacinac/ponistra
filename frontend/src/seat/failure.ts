@@ -6,7 +6,11 @@ const STATUSES: Record<number, MessageKey> = {
   401: 'seat.error.unauthorised',
   404: 'seat.error.gone',
   409: 'seat.error.busy',
+  503: 'seat.error.unavailable',
 };
+
+// The agent's reason says which of several cases a status stands for.
+const EXPLAINED = new Set([409, 503]);
 
 /** What went wrong, in words: `own` names what a status means for the action that met it. */
 export function failure(
@@ -17,8 +21,9 @@ export function failure(
   if (!(error instanceof SeatError)) return `${t('seat.error.unexpected')}: ${error.message}`;
   const key = own[error.status] ?? STATUSES[error.status];
   if (!key) return `${t('seat.error.unexpected')}: ${error.message}`;
-  // A 409 covers several cases the agent tells apart only in its reason.
-  return error.status === 409 && !own[409] && error.reason ? `${t(key)}: ${error.reason}` : t(key);
+  return EXPLAINED.has(error.status) && !own[error.status] && error.reason
+    ? `${t(key)}: ${error.reason}`
+    : t(key);
 }
 
 export function unauthorised(error: Error | null): boolean {

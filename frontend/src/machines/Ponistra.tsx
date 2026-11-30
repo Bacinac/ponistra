@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -6,6 +7,8 @@ import type { MessageKey } from '../i18n/hr';
 import { dangerButton, field, primaryButton } from '../styles';
 import {
   GUEST_NAME,
+  underway,
+  useGuests,
   useMachine,
   useMachineApi,
   useMachineWrite,
@@ -13,7 +16,8 @@ import {
   type LinkState,
   type PonistraLink,
 } from './api';
-import { Fact, Facts, Failure, Loaded, Pill, useFormats, type Tone } from './parts';
+import { NewGuest } from './NewGuest';
+import { card, Fact, Facts, Failure, Loaded, Pill, useFormats, type Tone } from './parts';
 
 const TONES: Record<LinkState, Tone> = {
   'not-enrolled': 'quiet',
@@ -35,14 +39,23 @@ const STATES: Record<LinkState, MessageKey> = {
  * leaving happen only on the machine's own page: through Ponistra both are refused. */
 export function Ponistra() {
   const link = usePonistra();
-  return <Loaded query={link}>{(data) => <PonistraParts link={data} />}</Loaded>;
+  const machine = useMachine();
+  return (
+    <Loaded query={link}>
+      {(data) => (
+        <Loaded query={machine}>
+          {(found) => <PonistraParts link={data} base={found.os.variant === 'base'} />}
+        </Loaded>
+      )}
+    </Loaded>
+  );
 }
 
-function PonistraParts({ link }: { link: PonistraLink }) {
+function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
   const { t } = useI18n();
   const format = useFormats();
   const local = !useMachineApi().throughPonistra;
-  const [enrolling, setEnrolling] = useState(false);
+  const [enrolling, setEnrolling] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const leave = useMachineWrite((api) => api.send('DELETE', '/v1/ponistra'));
   const enrolled = link.state !== 'not-enrolled' && link.state !== 'revoked';
@@ -61,7 +74,11 @@ function PonistraParts({ link }: { link: PonistraLink }) {
             {t('machine.ponistra.leave')}
           </button>
         ) : (
-          <button type="button" className={primaryButton} onClick={() => setEnrolling(true)}>
+          <button
+            type="button"
+            className={primaryButton}
+            onClick={() => setEnrolling(link.url ?? '')}
+          >
             {t('machine.ponistra.enroll')}
           </button>
         ))
@@ -103,7 +120,8 @@ function PonistraParts({ link }: { link: PonistraLink }) {
         <p className="text-sm text-muted">{t('machine.ponistra.passwordOnMachine')}</p>
       )}
       <Failure error={leave.error} />
-      {enrolling && <Enroll link={link} onClose={() => setEnrolling(false)} />}
+      {local && base && !enrolled && <PonistraHere enroll={setEnrolling} />}
+      {enrolling !== null && <Enroll url={enrolling} onClose={() => setEnrolling(null)} />}
       {leaving && (
         <ConfirmDialog
           heading={t('machine.ponistra.leave')}
@@ -118,11 +136,82 @@ function PonistraParts({ link }: { link: PonistraLink }) {
   );
 }
 
-function Enroll({ link, onClose }: { link: PonistraLink; onClose: () => void }) {
+/** The recipe that sets Ponistra up in a guest of this machine. */
+const PONISTRA_RECIPE = 'ponistra';
+
+/** What the recipe's result says: the address to open and the one-time code that makes the first
+ * person there the administrator. */
+function setUp(result: string | undefined) {
+  const url = result?.match(/https:\/\/[^\s/]+\//)?.[0];
+  const code = result?.match(/\bcode (\S+?):/)?.[1];
+  return url && code ? { url, code } : null;
+}
+
+/** An unenrolled server with no Ponistra to join sets one up in a guest of its own, then joins
+ * it with a code from that Ponistra. */
+function PonistraHere({ enroll }: { enroll: (url: string) => void }) {
+  const { t } = useI18n();
+  const guests = useGuests();
+  const [creating, setCreating] = useState(false);
+  const guest = guests.data?.find((each) => each.recipe === PONISTRA_RECIPE);
+  const ready = guest && !underway(guest) && guest.status !== 'Error';
+  const made = ready ? setUp(guest.result) : null;
+  return (
+    <section className={card} aria-label={t('machine.ponistra.here')}>
+      <h2 className="text-base font-semibold">{t('machine.ponistra.here')}</h2>
+      {!guest ? (
+        <div>
+          <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
+            {t('machine.ponistra.setUp')}
+          </button>
+        </div>
+      ) : !ready ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <Link
+            to={`../guests/${encodeURIComponent(guest.name)}`}
+            relative="path"
+            className="font-medium text-link hover:underline"
+          >
+            {guest.name}
+          </Link>
+          <Pill tone={guest.status === 'Error' ? 'bad' : 'quiet'}>{guest.status}</Pill>
+          {guest.error && <span className="text-danger">{guest.error}</span>}
+        </p>
+      ) : made ? (
+        <ol className="flex list-inside list-decimal flex-col gap-2 text-sm">
+          <li>
+            {t('machine.ponistra.open')}{' '}
+            <a
+              href={made.url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-link hover:underline"
+            >
+              {made.url}
+            </a>{' '}
+            {t('machine.ponistra.setupCode')}{' '}
+            <span className="font-mono font-medium select-all">{made.code}</span>
+          </li>
+          <li>{t('machine.ponistra.addComputer')}</li>
+          <li>
+            <button type="button" className={primaryButton} onClick={() => enroll(made.url)}>
+              {t('machine.ponistra.enroll')}
+            </button>
+          </li>
+        </ol>
+      ) : (
+        <p className="text-sm break-words whitespace-pre-wrap">{guest.result}</p>
+      )}
+      {creating && <NewGuest preset={PONISTRA_RECIPE} onClose={() => setCreating(false)} />}
+    </section>
+  );
+}
+
+function Enroll({ url: given, onClose }: { url: string; onClose: () => void }) {
   const { t } = useI18n();
   const machine = useMachine();
   const [code, setCode] = useState('');
-  const [url, setUrl] = useState(link.url ?? '');
+  const [url, setUrl] = useState(given);
   const [name, setName] = useState(machine.data?.hostname ?? '');
   const enroll = useMachineWrite(
     (api, body: object) => api.send('POST', '/v1/ponistra/enroll', body),

@@ -231,7 +231,8 @@ def test_records_stand_by_priority_then_grade_then_the_day_last_found_true(owner
     pinned = made("pinned", priority=5, verified_on=date(2020, 1, 1))
 
     assert ranked([old, new, rule, pinned]) == [pinned, rule, new, old]
-    assert standing(pinned) == {"priority": 5, "grade": 1, "seen": "2020-01-01"}
+    assert standing(pinned) == {"priority": 5, "grade": 1, "used": 0, "seen": "2020-01-01"}
+    assert standing(old, 5)["used"] == 3
 
 
 def test_frontmatter_is_read_line_by_line_as_its_writers_wrote_it():

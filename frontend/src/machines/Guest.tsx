@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { button, dangerButton } from '../styles';
+import { GuestBackup } from './Backups';
 import {
+  foreign,
   guestClass,
   guestPath,
+  MachineAccount,
   MachineError,
   underway,
   useGuest,
@@ -56,6 +59,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const busy = act.isPending || remove.isPending || underway(guest);
   const failed = act.error instanceof MachineError && act.variables?.action !== 'start';
   const kind = guestClass(guest);
+  const others = foreign(guest, useContext(MachineAccount));
   const disks = Object.entries(guest.disk ?? {});
 
   return (
@@ -68,6 +72,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
           </h2>
           <div className="flex flex-wrap gap-2">
             {running &&
+              !others &&
               (guest.kind === 'vm' ? (['vga', 'console'] as const) : (['console'] as const)).map(
                 (type) => (
                   <Link key={type} to={`console?type=${type}`} className={button}>
@@ -174,6 +179,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
           <Fact label="machine.guest.kind">{guest.kind}</Fact>
           {guest.description && <Fact label="machine.guest.template">{guest.description}</Fact>}
           <Fact label="machine.guest.class">{kind ? t(`machine.class.${kind}`) : '—'}</Fact>
+          {guest.owner && <Fact label="machine.guest.owner">{guest.owner}</Fact>}
           <Fact label="machine.guest.autostart">
             {t(guest.autostart ? 'machine.yes' : 'machine.no')}
           </Fact>
@@ -210,7 +216,8 @@ function GuestParts({ guest }: { guest: GuestData }) {
       </section>
       {!underway(guest) && guest.status !== 'Error' && (
         <>
-          <Snapshots guest={guest} />
+          <Snapshots guest={guest} files={!others} />
+          <GuestBackup guest={guest} />
           <Firewall guest={guest.name} />
           <PressureHistory guest={guest.name} />
         </>

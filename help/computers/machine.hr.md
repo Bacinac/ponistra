@@ -1,0 +1,54 @@
+# Stranica poslužitelja
+
+Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mreži i u {t:rail.computers}: goste po vrsti, njihove kopije, diskove i vezu s Ponistrom.
+
+## Kako se koristi
+
+### Gosti
+
+1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.services} i {t:machine.recipes.build}.
+2. Ispod naziva gosta piše što na njemu radi i, za radno okruženje, čije je. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
+
+### Kopije
+
+1. Otvorite {t:machine.page.backups} i pritisnite {t:machine.backup.set}.
+2. Upišite {t:machine.backup.repository}, na primjer `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` ili `rclone:onedrive:kopije`. Za `sftp:` u `authorized_keys` odredišta dodajte {t:machine.backup.sshKey}.
+3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}, upišite {t:machine.backup.env} kao `NAZIV=vrijednost` u retku, {t:machine.backup.cacert} ili {t:machine.backup.rclone}, i dodajte {t:machine.backup.datasets} s njihovim razmakom (`6h`, `2d`).
+4. Pritisnite {t:machine.backup.save}. Prvi put se pojavljuje {t:machine.backup.password}; spremite je izvan poslužitelja.
+5. {t:machine.backup.run} kopira sve odmah. Pod {t:machine.backup.coverage} je svaki gost i skup podataka sa zadnjom i sljedećom kopijom.
+6. Na stranici gosta pod {t:machine.backup.exceptionEdit} upišite drugačiji raspored snimki ili koliko često se kopira (`6h`, `1d`, `never`). Prazno polje vraća pravilo razreda.
+7. Pod {t:machine.backup.copies} pritisnite {t:machine.backup.restore} i upišite slobodan naziv, ili otvorite kopiju spremnika ili skupa podataka i vratite pojedinu datoteku.
+
+### Diskovi
+
+1. Otvorite {t:machine.page.disks}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, a diskovi SMART.
+2. Pod {t:machine.pool.scrubEvery} odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} pokreće provjeru odmah.
+
+### Poslužitelj bez Ponistre
+
+1. Na vlastitoj stranici poslužitelja otvorite {t:machine.page.ponistra}. Pod {t:machine.ponistra.here} pritisnite {t:machine.ponistra.setUp}.
+2. Upišite naziv gosta i domenu na kojoj će se Ponistra otvarati, pa pritisnite {t:machine.guest.create}.
+3. Kad gost proradi, otvorite pokazanu adresu i upišite pokazani kod: postajete administrator te Ponistre.
+4. U njoj pod {t:computers.title} pritisnite {t:computers.add} i izradite kod.
+5. Vratite se na stranicu poslužitelja, pritisnite {t:machine.ponistra.enroll} i upišite kod; adresa je već upisana.
+
+## Kako radi
+
+Gost ide u skupinu recepta iz kojeg je nastao. Gost uvezen iz Proxmoxa ili vraćen iz kopije ide među radna okruženja ako ima vlasnika, među gradnju ako je razreda {t:machine.class.build}, a inače među servise.
+
+Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Koliko se često kopira, određuje razred gosta, a iznimka gosta vrijedi samo za njega. Spremanje pravila zamjenjuje cijelo pravilo, pa se {t:machine.backup.env} i {t:machine.backup.cacert}, koje poslužitelj nikad ne pokazuje, upisuju ponovno. Lozinka kopija otvara kopije i kad poslužitelja više nema; upisan poslužitelj predaje je Ponistri sam. {t:machine.backup.removeText}
+
+Vraćena kopija nikad ne prepisuje postojeće: gost dolazi pod novim nazivom, zaustavljen, a datoteka na isto mjesto, dok ono što je ondje stajalo dobiva novi naziv.
+
+Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i kopija otvara samo vlasnik.
+
+## Ograničenja
+
+- Kopije, gosti i bazeni postoje samo na poslužitelju, ne na radnoj stanici.
+- {t:machine.backup.showPassword} postoji samo na vlastitoj stranici poslužitelja; u Ponistri je lozinka pod tajnama računala.
+- Datoteke kopije virtualnog stroja ne otvaraju se; vraća se cijeli gost.
+- Poslužitelj se u Ponistru upisuje samo sa svoje stranice, ne kroz Ponistru.
+
+## Povezano
+
+- [Računala](help:computers/computers)

@@ -4,4 +4,5 @@
 @source '.';
 @source '../Brand.tsx';
 @source '../headed.tsx';
+@source '../machines/parts.tsx';
 @source '../styles.ts';

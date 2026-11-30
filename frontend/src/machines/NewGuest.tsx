@@ -18,15 +18,21 @@ import {
 } from './api';
 import { Failure, Loaded } from './parts';
 
-/** A guest from a recipe: the catalogue by group first, then the chosen recipe's form. */
-export function NewGuest({ onClose }: { onClose: () => void }) {
+/** A guest from a recipe: the catalogue by group first, then the chosen recipe's form; with
+ * `preset`, that recipe's form at once. */
+export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: string }) {
   const { t } = useI18n();
   const recipes = useRecipes();
-  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [chosen, setRecipe] = useState<Recipe | null>(null);
+  const recipe = chosen ?? recipes.data?.find((each) => each.id === preset) ?? null;
   return (
     <Modal wide heading={recipe ? recipe.title : t('machine.guest.new')} onClose={onClose}>
       {recipe ? (
-        <RecipeForm recipe={recipe} back={() => setRecipe(null)} onClose={onClose} />
+        <RecipeForm
+          recipe={recipe}
+          back={preset ? undefined : () => setRecipe(null)}
+          onClose={onClose}
+        />
       ) : (
         <Loaded query={recipes}>
           {(list) => (
@@ -114,7 +120,7 @@ function RecipeForm({
   onClose,
 }: {
   recipe: Recipe;
-  back: () => void;
+  back?: () => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -273,9 +279,13 @@ function RecipeForm({
       <Failure error={networks.error} />
       <Failure error={create.error} />
       <div className="flex justify-between gap-2">
-        <button type="button" className={button} onClick={back}>
-          {t('machine.recipes.back')}
-        </button>
+        {back ? (
+          <button type="button" className={button} onClick={back}>
+            {t('machine.recipes.back')}
+          </button>
+        ) : (
+          <span />
+        )}
         <div className="flex gap-2">
           <Cancel />
           <button type="submit" className={primaryButton} disabled={!valid || create.isPending}>

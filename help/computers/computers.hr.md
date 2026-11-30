@@ -7,7 +7,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihove strani
 ### Otvaranje računala
 
 1. Na traci modula pritisnite {t:rail.computers}. Na mobitelu je u izborniku računa. Administrator dolazi i kroz {t:admin.title}, {t:computers.title}.
-2. U lijevom stupcu su računala kojima upravljate. Uz naziv je oznaka {t:computers.connected} ili {t:computers.offline} i broj upozorenja koja traju.
+2. U lijevom stupcu su računala kojima upravljate. Uz naziv je oznaka {t:computers.connected} ili {t:computers.offline}, broj upozorenja koja traju i, dok računalo nešto usporava, {t:machine.pressure.busy} ili {t:machine.pressure.congested}. Ispod naziva su uloga ({t:computers.install.role.workstation} ili {t:computers.install.role.server}), korisnik radne stanice, inačica Ponistra OS-a i kanal ažuriranja ({t:computers.channel.stable} ili {t:computers.channel.test}).
 3. Pritisnite računalo. Ispod naziva su stranice računala, iste kao na njegovoj vlastitoj stranici, i {t:computers.manage}.
 4. Dok nijedno računalo ne vodite, stranica piše: {t:computers.none}
 
@@ -16,9 +16,21 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihove strani
 1. Otvorite računalo i pritisnite {t:computers.manage}.
 2. Pod {t:computers.alerts} su upozorenja koja traju, s razinom {t:computers.severity.info}, {t:computers.severity.warning} ili {t:computers.severity.critical} i vremenom kad su nastala.
 3. Pod {t:computers.managers} odaberite osobu u polju {t:computers.manager.add} i pritisnite {t:computers.manager.addButton}. Upravitelja uklanjate gumbom {t:computers.manager.remove} uz njegovo ime.
-4. Pod {t:computers.secret.recovery_key} i {t:computers.secret.backup_password} piše {t:computers.secret.kept} s vremenom kad ih je računalo predalo. Pritisnite {t:computers.secret.show} i potvrdite da ste to vi.
+4. Pod {t:computers.secret.recovery_key} i {t:computers.secret.backup_password} piše {t:computers.secret.kept} s vremenom kad ih je računalo predalo. Pritisnite {t:computers.secret.show} i potvrdite da ste to vi. Ključ stoji krupno u skupinama od četiri znaka; {t:computers.secret.copy} ga kopira.
 5. Pod {t:computers.openings} je tko je i kada otvorio koju tajnu i s koje adrese.
-6. Pod {t:computers.remove} pritisnite {t:computers.remove.button} i potvrdite.
+6. Pod {t:computers.remove} pritisnite {t:computers.remove.button}. Dok Ponistra čuva ključ za oporavak, dijalog nudi {t:computers.remove.openKey}: otvorite ga i spremite prije nego potvrdite uklanjanje.
+
+### Radna stanica: korisnik i traka
+
+1. Otvorite radnu stanicu i pritisnite {t:computers.manage}.
+2. Pod {t:computers.user} odaberite osobu koja radi za tim računalom ili {t:computers.user.none}. Izbor se sprema odmah.
+3. Pod {t:computers.taskbar} piše {t:computers.taskbar.following} i popis aplikacija ureda. {t:computers.taskbar.own} daje računalu vlastiti popis, koji počinje kao popis ureda; {t:computers.taskbar.followOffice} ga vraća na popis ureda.
+4. Na vlastitom popisu pritisnite {t:computers.app.add}, odaberite {t:computers.app.kind} i pritisnite {t:computers.app.addButton}:
+   - {t:computers.app.kind.ponistra-path}: {t:computers.app.page} Ponistre, na primjer Pošta ili Datoteke.
+   - {t:computers.app.kind.guest}: {t:computers.app.server} kojim upravljate i {t:computers.app.guest} na njemu; aplikacija otvara konzolu gosta.
+   - {t:computers.app.kind.url} i {t:computers.app.kind.player}: {t:computers.app.name} i {t:computers.app.address} koja počinje s https://.
+5. {t:computers.app.up} i {t:computers.app.down} mijenjaju redoslijed, {t:computers.app.remove} uklanja aplikaciju. Svaka promjena sprema se odmah.
+6. Administrator popis ureda slaže u lijevom stupcu pod {t:computers.taskbar.office}, na isti način.
 
 ### Kodovi i računala bez upravitelja
 
@@ -37,7 +49,11 @@ Upozorenje koje nastane, promijeni razinu ili prođe javlja se svim aktivnim upr
 
 Ključ za oporavak i lozinku sigurnosnih kopija računalo predaje samo, a Ponistra ih čuva šifrirane. Svako otvaranje traži [potvrdu da ste to vi](help:account/confirm) i bilježi se uz računalo s osobom, vremenom i adresom; popis pokazuje zadnjih 100. Obrisana osoba stoji kao {t:computers.someone}. Otvorena tajna ostaje na zaslonu dok ne napustite stranicu.
 
-Uklanjanje briše računalo iz Ponistre zajedno s ključem i lozinkom i prekida njegovu vezu, a računalo se zatim može ponovno upisati samo novim kodom. Računalo koje je sa svoje stranice izašlo iz Ponistre ostaje na popisu s ključem i lozinkom, ali mu se stranice više ne otvaraju.
+Uklanjanje briše računalo iz Ponistre zajedno s ključem i lozinkom i prekida njegovu vezu, a računalo se zatim može ponovno upisati samo novim kodom. Ključ za oporavak u Ponistri jedina je kopija: računalo ga briše čim ga preda, a zamijeni li ga novim, predaje novi. Bez njega se disk ne otvara kad TPM odbije, na primjer nakon promjene Secure Boota ili BIOS-a ili druge matične ploče. Ključ se na zaslonu računala upisuje s crticama, bez njih ili s razmacima. Računalo koje je sa svoje stranice izašlo iz Ponistre ostaje na popisu s ključem i lozinkom, ali mu se stranice više ne otvaraju.
+
+Traka radne stanice ima aplikacije koje Ponistra pošalje računalu kroz vezu, najviše 12 i jedan OPUS Player. Popis ureda vrijedi za svaku radnu stanicu bez vlastitog popisa; dok ga administrator ne promijeni, to su Ponistra i Datoteke. Ponistra popis šalje odmah nakon svake promjene i pri svakom spajanju računala, a računalo koje nije spojeno zadržava zadnji popis koji je dobilo. Na isti način računalo dobiva korisnika radne stanice; drugi korisnik zatvara pristup datotekama računala dok ga osoba za računalom ponovno ne dopusti. Poruka {t:computers.taskbar.unsent} navodi po nazivu spojena računala koja popis nisu prihvatila.
+
+Oznaka zagušenosti dolazi iz zadnje minute mjerenja računala i osvježava se svake minute; u opisu oznake piše što računalo usporava.
 
 Popis i stanje osvježavaju se čim se promijene, bez ponovnog učitavanja stranice.
 
@@ -55,9 +71,13 @@ Popis i stanje osvježavaju se čim se promijene, bez ponovnog učitavanja stran
 - {t:computers.error.not_kept} Računalo tu tajnu još nije predalo.
 - {t:computers.error.secret_unreadable} Ključ kojim je tajna šifrirana više ne postoji na instalaciji; javite administratoru.
 - {t:computers.error.invalid_upload} Učitavanje datoteke nije dovršeno; učitajte je ponovno.
+- {t:computers.error.invalid_taskbar} Aplikaciji nedostaje naziv do 40 znakova ili adresa s https://, ili popis ima više od 12 aplikacija ili dva OPUS Playera.
+- {t:computers.error.not_workstation} Korisnika i traku ima samo radna stanica.
+- Traku popisa ureda slaže samo administrator.
 
 ## Povezano
 
 - [Datoteke gostiju na računalima](help:files/guests)
 - [Obavijesti](help:account/notifications)
 - [Potvrda da ste to vi](help:account/confirm)
+- [Stranica poslužitelja](help:computers/machine)

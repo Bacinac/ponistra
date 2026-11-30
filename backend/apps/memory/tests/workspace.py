@@ -8,7 +8,7 @@ from apps.memory.models import Imported, Record
 
 FOLDER = "/mnt/docker/ponistra"
 IGNORED = (
-    "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n"
+    "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n.agents/rules/memory.md\n"
     ".claude/skills/memory-*/\n/.agents/skills/memory-*\n"
 )
 

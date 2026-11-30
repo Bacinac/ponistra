@@ -1,8 +1,9 @@
 """What the people of a conversation share as it happens: a message wakes its members' tabs
 through the live channel, whose part `conversations` holds the user's conversations with the
 last message of each and how many they have not read. A meeting's conversation nobody has
-written to is not among them, as a meeting made and left unused says nothing; one started from
-people is, from its start."""
+written to is not among them, as a meeting made and left unused says nothing, but while its
+meeting is in progress, which its people join from it; one started from people is, from its
+start."""
 
 from collections import defaultdict
 
@@ -118,22 +119,30 @@ def removable(found: Conversation, user: int, staff: bool) -> bool:
 def summaries(user: int) -> list[dict]:
     """The user's conversations, the latest written to first, each with its last message, how
     many messages of the others the user has not read and who else is in it, which names a
-    conversation without a title."""
+    conversation without a title, and the meeting in progress in it, whose conversation comes
+    first."""
+    # Imported here: meetings.models makes its conversations through this module.
+    from apps.meetings.models import Meeting
+
     latest = Message.objects.filter(conversation=OuterRef("conversation"), parent=None).order_by(
         "-id"
     )
+    calls = Meeting.objects.filter(conversation=OuterRef("conversation"), live=True)
     members = list(
         Member.objects.filter(user_id=user)
         .select_related("conversation")
         .annotate(
             last=Subquery(latest.values("id")[:1]),
+            call=Subquery(calls.order_by("-created_at").values("id")[:1]),
             unread=_unread(user),
             mentions=_mentions(user),
             threads=_threads(user),
         )
     )
     members = [
-        each for each in members if each.last or each.conversation.kind != Conversation.Kind.MEETING
+        each
+        for each in members
+        if each.last or each.call or each.conversation.kind != Conversation.Kind.MEETING
     ]
     last = (
         Message.objects.select_related("author", "guest")
@@ -149,7 +158,10 @@ def summaries(user: int) -> list[dict]:
         others[each.conversation_id].append(name_of(each.user))
         if each.user_id in online:
             here[each.conversation_id].append(name_of(each.user))
-    members.sort(key=lambda each: (each.last or 0, each.conversation.created_at), reverse=True)
+    members.sort(
+        key=lambda each: (each.call is not None, each.last or 0, each.conversation.created_at),
+        reverse=True,
+    )
     return [
         {
             "id": str(each.conversation_id),
@@ -163,6 +175,7 @@ def summaries(user: int) -> list[dict]:
             "mentions": each.mentions,
             "threads": each.threads,
             "changed": each.conversation.changed_at.isoformat(),
+            "call": str(each.call) if each.call else None,
             "last": {
                 "id": last[each.last].pk,
                 "by": writer_of(last[each.last]),

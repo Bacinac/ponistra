@@ -44,7 +44,9 @@ PONISTRA_DOMAIN=office.example.com PONISTRA_TLS=front PONISTRA_WORKSPACE=none sh
 ```
 
 `PONISTRA_HTTP_PORT` and `PONISTRA_HTTPS_PORT` in `.env` move the ports Caddy
-listens on, for a server where something else holds 80 and 443.
+listens on, for a server where something else holds 80 and 443. `PONISTRA_HOOK_PORT`
+moves the one on 127.0.0.1 alone where LiveKit tells the backend of its rooms
+(7883).
 
 ## Meetings
 

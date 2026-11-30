@@ -39,6 +39,12 @@ class Computer(models.Model):
     recovery_key_at = models.DateTimeField(null=True)
     backup_password = models.BinaryField(null=True)
     backup_password_at = models.DateTimeField(null=True)
+    # The workstation's user, the person at it: the account its files open to (D21).
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    # The apps of its taskbar when they differ from the office's; null follows the office.
+    taskbar = models.JSONField(null=True)
 
     objects = Computers()
 
@@ -70,6 +76,23 @@ class Manager(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id} manages {self.computer_id}"
+
+
+class Taskbar(models.Model):
+    """The apps every workstation's taskbar pins unless its own list differs, in one row."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    apps = models.JSONField(default=list)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    changed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_taskbar")]
+
+    def __str__(self) -> str:
+        return f"{len(self.apps)} apps"
 
 
 class Code(models.Model):

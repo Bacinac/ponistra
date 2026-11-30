@@ -1,0 +1,54 @@
+# The server's page
+
+A server with Ponistra OS has the same page at its address on the local network and in {t:rail.computers}: its guests by kind, their copies, its disks and its link to Ponistra.
+
+## How to use it
+
+### Guests
+
+1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.services} and {t:machine.recipes.build}.
+2. Below a guest's name is what runs on it and, for a workspace, whose it is. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
+
+### Backups
+
+1. Open {t:machine.page.backups} and press {t:machine.backup.set}.
+2. Enter the {t:machine.backup.repository}, such as `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` or `rclone:onedrive:backups`. For `sftp:`, add the {t:machine.backup.sshKey} to the target's `authorized_keys`.
+3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}, enter {t:machine.backup.env} as `NAME=value` one per line, a {t:machine.backup.cacert} or {t:machine.backup.rclone}, and add {t:machine.backup.datasets} with their interval (`6h`, `2d`).
+4. Press {t:machine.backup.save}. The first time, the {t:machine.backup.password} appears; keep it away from the server.
+5. {t:machine.backup.run} copies everything at once. Under {t:machine.backup.coverage} is every guest and dataset with its last and next copy.
+6. On a guest's page, under {t:machine.backup.exceptionEdit}, enter another snapshot schedule or how often it is copied (`6h`, `1d`, `never`). An empty field returns to its class's rule.
+7. Under {t:machine.backup.copies} press {t:machine.backup.restore} and enter a free name, or open a container's or a dataset's copy and restore a single file.
+
+### Disks
+
+1. Open {t:machine.page.disks}. Pools show their use, errors and last scrub, disks their SMART state.
+2. Under {t:machine.pool.scrubEvery} choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
+
+### A server without Ponistra
+
+1. On the server's own page open {t:machine.page.ponistra}. Under {t:machine.ponistra.here} press {t:machine.ponistra.setUp}.
+2. Enter the guest's name and the domain Ponistra will be opened at, then press {t:machine.guest.create}.
+3. Once the guest runs, open the address shown and enter the code shown: you become that Ponistra's administrator.
+4. In it, under {t:computers.title}, press {t:computers.add} and make a code.
+5. Back on the server's page, press {t:machine.ponistra.enroll} and enter the code; the address is already filled in.
+
+## How it works
+
+A guest goes into the group of the recipe that made it. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and among services otherwise.
+
+One rule copies every guest from its first start, without adding it. How often comes from the guest's class, and a guest's exception holds for it alone. Saving the rule replaces it whole, so the {t:machine.backup.env} and the {t:machine.backup.cacert}, which the server never shows, are entered again. The backup password opens the copies even once the server is gone; an enrolled server hands it to Ponistra itself. {t:machine.backup.removeText}
+
+A restore never overwrites: a guest comes back under a new name, stopped, a file to the same place, and what stood there gets a new name.
+
+Another account's guest stays on the list, but only its owner opens its console and the files of its snapshots and copies.
+
+## Limits
+
+- Backups, guests and pools exist only on a server, not on a workstation.
+- {t:machine.backup.showPassword} is only on the server's own page; in Ponistra the password is among the computer's secrets.
+- A virtual machine's copy does not open as files; the whole guest is restored.
+- A server enrolls in Ponistra only from its own page, not through Ponistra.
+
+## Related
+
+- [Computers](help:computers/computers)

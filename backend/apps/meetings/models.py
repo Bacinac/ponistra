@@ -45,6 +45,7 @@ class Meeting(models.Model):
     board_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
+    live = models.BooleanField(default=False)
 
     objects = Meetings()
 

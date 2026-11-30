@@ -3,7 +3,18 @@ import { Link } from 'react-router';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { button, primaryButton } from '../styles';
-import { guestClass, useGuests, useImage, type Guest } from './api';
+import {
+  GROUPS,
+  guestClass,
+  guestGroup,
+  useBackup,
+  useGuests,
+  useImage,
+  useRecipes,
+  type Coverage,
+  type Guest,
+} from './api';
+import { LastCopy } from './Backups';
 import { Isos } from './Isos';
 import { NewGuest } from './NewGuest';
 import { Loaded, Pill, table, useFormats, type Tone } from './parts';
@@ -19,7 +30,6 @@ export function statusTone(status: string): Tone {
 
 export function Guests() {
   const { t } = useI18n();
-  const format = useFormats();
   const guests = useGuests();
   const image = useImage();
   const closed = image.data?.staged_role === 'workstation';
@@ -56,25 +66,7 @@ export function Guests() {
             data.length === 0 ? (
               <p className="text-sm text-muted">{t('machine.guests.none')}</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={table}>
-                  <thead>
-                    <tr>
-                      <th>{t('machine.guest')}</th>
-                      <th>{t('machine.state')}</th>
-                      <th>{t('machine.guest.class')}</th>
-                      <th>{t('machine.memory')}</th>
-                      <th>{t('machine.addresses')}</th>
-                      <th>{t('machine.snapshots')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.map((guest) => (
-                      <GuestRow key={guest.name} guest={guest} format={format} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <GuestGroups guests={data} />
             )
           }
         </Loaded>
@@ -87,8 +79,68 @@ export function Guests() {
   );
 }
 
-function GuestRow({ guest, format }: { guest: Guest; format: ReturnType<typeof useFormats> }) {
+function GuestGroups({ guests }: { guests: Guest[] }) {
   const { t } = useI18n();
+  const recipes = useRecipes();
+  const backup = useBackup();
+  const list = recipes.data ?? [];
+  const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
+  if (recipes.isPending) return <p className="text-sm text-muted">{t('machine.loading')}</p>;
+  return (
+    <div className="flex flex-col gap-6">
+      {GROUPS.map((group) => {
+        const members = guests.filter((guest) => guestGroup(guest, list) === group);
+        if (members.length === 0) return null;
+        return (
+          <section
+            key={group}
+            aria-label={t(`machine.recipes.${group}`)}
+            className="flex flex-col gap-2"
+          >
+            <h3 className="text-sm font-semibold text-muted">{t(`machine.recipes.${group}`)}</h3>
+            <div className="overflow-x-auto">
+              <table className={table}>
+                <thead>
+                  <tr>
+                    <th>{t('machine.guest')}</th>
+                    <th>{t('machine.state')}</th>
+                    <th>{t('machine.guest.class')}</th>
+                    <th>{t('machine.memory')}</th>
+                    <th>{t('machine.addresses')}</th>
+                    <th>{t('machine.snapshots')}</th>
+                    <th>{t('machine.backup.last')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((guest) => (
+                    <GuestRow
+                      key={guest.name}
+                      guest={guest}
+                      runs={list.find((each) => each.id === guest.recipe)?.title}
+                      coverage={coverage(guest.name)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function GuestRow({
+  guest,
+  runs,
+  coverage,
+}: {
+  guest: Guest;
+  runs: string | undefined;
+  coverage: Coverage | undefined;
+}) {
+  const { t } = useI18n();
+  const format = useFormats();
   const kind = guestClass(guest);
   return (
     <tr>
@@ -97,7 +149,9 @@ function GuestRow({ guest, format }: { guest: Guest; format: ReturnType<typeof u
           {guest.name}
         </Link>
         <span className="block text-xs text-muted">
-          {[guest.kind, guest.description || guest.recipe].filter(Boolean).join(' · ')}
+          {[guest.kind, runs || guest.description || guest.recipe, guest.owner]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </td>
       <td>
@@ -118,6 +172,9 @@ function GuestRow({ guest, format }: { guest: Guest; format: ReturnType<typeof u
         {guest.addresses?.map((each) => each.address).join(', ') || '—'}
       </td>
       <td className="tabular-nums">{format.number(guest.snapshots)}</td>
+      <td>
+        <LastCopy coverage={coverage} />
+      </td>
     </tr>
   );
 }

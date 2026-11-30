@@ -28,6 +28,24 @@ const computer = {
   left_at: null,
   recovery_key_at: '2026-11-20T10:01:00Z',
   backup_password_at: null,
+  user: null,
+  taskbar: null,
+};
+
+const office = [
+  { id: 'ponistra', name: 'Ponistra', kind: 'ponistra-path', target: '/' },
+  { id: 'files', name: 'Datoteke', kind: 'ponistra-path', target: '/files' },
+];
+
+const desk = {
+  ...computer,
+  connected: true,
+  alerts: [],
+  user: ana,
+  facts: {
+    machine: { os: { variant: 'desktop' } },
+    image: { role: 'workstation', channel: 'stable', booted: { version: '0.3.4' } },
+  },
 };
 
 test('a manager sees the computer, opens its recovery key and adds a manager', async () => {
@@ -38,12 +56,13 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
       orphaned: [],
       codes: [],
       can_add: false,
+      taskbar: office,
     }),
     'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'POST /api/computers/:id/secrets/recovery-key': () => ({
-      value: '111111-222222-333333',
+      value: '1111-2222-3333-4444-5555',
       at: computer.recovery_key_at,
     }),
     'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
@@ -60,7 +79,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
   expect(screen.getByText('Računalo ga još nije predalo.')).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'Prikaži' }));
-  expect(await screen.findByText('111111-222222-333333')).toBeTruthy();
+  expect(await screen.findByText('5555')).toBeTruthy();
 
   await user.selectOptions(await screen.findByLabelText('Novi upravitelj'), 'Ana Horvat');
   await user.click(screen.getByRole('button', { name: 'Dodaj' }));
@@ -135,16 +154,98 @@ test("a machine's tabs lead to its pages from any of them", async () => {
       orphaned: [],
       codes: [],
       can_add: false,
+      taskbar: office,
     }),
     'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
   });
-  open(`/computers/${ID}/hardware`);
+  open(`/computers/${ID}/disks`);
 
   const tabs = await screen.findByRole('navigation', { name: 'Stranice računala' });
   const href = (name: string) => within(tabs).getByRole('link', { name }).getAttribute('href');
   expect(href('Pregled')).toBe(`/computers/${ID}`);
   expect(href('Opterećenje')).toBe(`/computers/${ID}/pressure`);
   expect(href('Upravljanje')).toBe(`/computers/${ID}/manage`);
+});
+
+test('the list says what each computer is and what slows it; removing it offers its only key', async () => {
+  serve({
+    'GET /api/computers': () => ({
+      computers: [desk],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      taskbar: office,
+    }),
+    'GET /api/computers/pressure': () => ({
+      [ID]: [{ resource: 'cpu', level: 'congested', text: 'CPU waits' }],
+    }),
+    'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], openings: [] }),
+    'GET /api/computers/:id/agent/v1/machine': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
+    'POST /api/computers/:id/secrets/recovery-key': () => ({
+      value: '12345678901234567890',
+      at: computer.recovery_key_at,
+    }),
+  });
+  const { user } = open(`/computers/${ID}/manage`);
+
+  const side = await screen.findByRole('navigation', { name: 'Računala' });
+  expect(
+    await within(side).findByText('Radna stanica · Ana Horvat · 0.3.4 · stabilni'),
+  ).toBeTruthy();
+  expect(await within(side).findByText('Zagušeno')).toBeTruthy();
+
+  await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getByText(/jedina kopija/)).toBeTruthy();
+  await user.click(within(dialog).getByRole('button', { name: 'Otvori ključ' }));
+  expect(await within(dialog).findByText('1234')).toBeTruthy();
+  expect(within(dialog).getByText('7890')).toBeTruthy();
+});
+
+test("a manager names a workstation's user and gives it a taskbar of its own", async () => {
+  const sent: unknown[] = [];
+  serve({
+    'GET /api/computers': () => ({
+      computers: [desk],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      taskbar: office,
+    }),
+    'GET /api/computers/pressure': () => ({}),
+    'GET /api/computers/:id': () => ({ ...desk, user: null, managers: [ivo], openings: [] }),
+    'GET /api/computers/:id/agent/v1/machine': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
+    'PATCH /api/computers/:id': async (request) => {
+      sent.push(await request.json());
+      return { unsent: [] };
+    },
+    'PUT /api/computers/taskbar': async (request) => {
+      sent.push(await request.json());
+      return { unsent: ['recepcija'] };
+    },
+  });
+  const { user } = open(`/computers/${ID}/manage`);
+
+  const chooser = await screen.findByRole('combobox', { name: 'Korisnik radne stanice' });
+  await within(chooser).findByRole('option', { name: 'Ana Horvat' });
+  await user.selectOptions(chooser, 'Ana Horvat');
+  await user.click(screen.getByRole('button', { name: 'Vlastiti popis' }));
+  await waitFor(() => expect(sent).toEqual([{ user: 2 }, { taskbar: office }]));
+
+  await user.click(screen.getByRole('link', { name: 'Traka radnih stanica' }));
+  await user.click(await screen.findByRole('button', { name: 'Dodaj aplikaciju' }));
+  await user.selectOptions(screen.getByLabelText('Stranica'), 'Pošta');
+  await user.click(screen.getByRole('button', { name: 'Dodaj' }));
+  await waitFor(() =>
+    expect(sent[2]).toEqual({
+      apps: [...office, { id: 'mail', name: 'Pošta', kind: 'ponistra-path', target: '/mail' }],
+    }),
+  );
+  expect(await screen.findByText(/recepcija/, { selector: '[role=alert]' })).toBeTruthy();
 });

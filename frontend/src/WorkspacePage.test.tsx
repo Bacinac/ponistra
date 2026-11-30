@@ -1509,7 +1509,26 @@ test('the owner writes a record of the memory through the one form', async () =>
     'POST /api/memory/records': async (request) => {
       const given = (await request.json()) as Asked;
       sent.push(given);
-      records = [{ ...given, id: 1, priority: 0, held: false, whole: false }];
+      records = [
+        {
+          ...given,
+          id: 1,
+          priority: 0,
+          held: false,
+          whole: false,
+          use: { served: 0, fetched: 0, last: null },
+        },
+        {
+          ...given,
+          id: 2,
+          name: 'vrata',
+          hook: 'Push čeka vrata.',
+          priority: 0,
+          held: false,
+          whole: false,
+          use: { served: 2, fetched: 1, last: '2026-11-30' },
+        },
+      ];
       return records[0];
     },
   });
@@ -1537,7 +1556,10 @@ test('the owner writes a record of the memory through the one form', async () =>
       }),
     ]),
   );
-  await within(region).findByText('Odgovaraj na hrvatskom.');
+  const fresh = (await within(region).findByText('Odgovaraj na hrvatskom.')).closest('button')!;
+  within(fresh).getByText('nikad korišten');
+  const used = within(region).getByText('Push čeka vrata.').closest('button')!;
+  within(used).getByText(/^3 · 30\. stu/);
 });
 
 test('a phone keeps the overview and the conversation in the row and the other views in a menu', async () => {

@@ -28,6 +28,7 @@ import {
   type Tone,
 } from './parts';
 import { RenameMachine } from './Ponistra';
+import { Sensors } from './Sensors';
 
 const STALLS: { resource: Resource; kind: 'some' | 'full'; label: MessageKey }[] = [
   { resource: 'cpu', kind: 'some', label: 'machine.psi.cpu.some' },
@@ -59,6 +60,7 @@ export function Overview() {
       <Loaded query={health}>{(data) => <HealthPart health={data} />}</Loaded>
       <Loaded query={machine}>{(data) => <MachinePart machine={data} />}</Loaded>
       <Loaded query={resources}>{(data) => <ResourcesPart resources={data} />}</Loaded>
+      <Sensors />
     </div>
   );
 }

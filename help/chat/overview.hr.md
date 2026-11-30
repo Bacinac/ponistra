@@ -14,11 +14,12 @@ Razgovori su kratke poruke među korisnicima instalacije: s jednim kolegom, u sk
 ### Popis razgovora
 
 1. U lijevom stupcu, pod {t:chat.conversations}, razgovori su složeni po zadnjoj poruci, a uz svaki stoji ta poruka i broj nepročitanih.
-2. Ispod popisa poveznica vodi na kontakte.
+2. Razgovor u kojem je sastanak u tijeku stoji na vrhu s oznakom {t:chat.inCall}, i razgovor sastanka bez ijedne poruke. Tako u sastanak koji ste pokrenuli na jednom uređaju ulazite i s drugog: otvorite razgovor i pritisnite {t:meeting.join}.
+3. Ispod popisa poveznica vodi na kontakte.
 
 ### Razgovor
 
-- {t:meeting.now} u razgovoru otvara sastanak za taj razgovor i zvoni svima u njemu. U razgovoru sastanka na tom je mjestu {t:meeting.join}.
+- {t:meeting.now} u razgovoru otvara sastanak za taj razgovor i zvoni svima u njemu. U razgovoru sastanka, i u svakom razgovoru dok je sastanak u njemu u tijeku, na tom je mjestu {t:meeting.join}.
 - {t:meeting.now} u kanalu otvara sastanak bez zvonjenja i objavljuje poruku {t:chat.meetingOpened} s gumbom {t:meeting.join}; tko se pridruži, postaje član kanala.
 - Uz izravni razgovor točka i {t:chat.online} pokazuju da kolega ima otvorenu Ponistru, a u skupini zaglavlje kaže koliko ih je na mreži.
 - {t:meeting.now} u zaglavlju stranice otvara novi sastanak bez razgovora.

@@ -1,16 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { button, iconButton } from '../styles';
-import {
-  MachineError,
-  snapshotPath,
-  useMachineWrite,
-  useSnapshotFiles,
-  type SnapshotFile,
-} from './api';
+import { MachineError, snapshotPath, useFiles, useMachineWrite, type SnapshotFile } from './api';
 import { Failure, table, useFormats } from './parts';
 import { CopySnapshot } from './Snapshots';
 
@@ -18,20 +12,60 @@ const join = (folder: string, name: string) => `${folder.replace(/\/$/, '')}/${n
 
 export function SnapshotFiles() {
   const { t } = useI18n();
-  const format = useFormats();
   const navigate = useNavigate();
   const { name = '', snapshot = '' } = useParams();
+  const [copying, setCopying] = useState(false);
+  return (
+    <>
+      <FileBrowser
+        back={name}
+        heading={`${t('machine.files')} · ${snapshot}`}
+        into={name}
+        files={(path) => `${snapshotPath(name, snapshot)}/files?${new URLSearchParams({ path })}`}
+        restore={`${snapshotPath(name, snapshot)}/files/restore`}
+        action={
+          <button type="button" className={button} onClick={() => setCopying(true)}>
+            {t('machine.snapshot.copy')}
+          </button>
+        }
+      />
+      {copying && (
+        <CopySnapshot
+          guest={name}
+          snapshot={snapshot}
+          onClose={() => setCopying(false)}
+          copied={(copy) => navigate(`../../../${encodeURIComponent(copy)}`, { relative: 'path' })}
+        />
+      )}
+    </>
+  );
+}
+
+/** A directory of a snapshot or a copy, read at `files(path)`, whose files and directories come
+ * back into `into` through `restore`. */
+export function FileBrowser({
+  back,
+  heading,
+  into,
+  files: at,
+  restore: restorePath,
+  action,
+}: {
+  back: string;
+  heading: string;
+  into: string;
+  files: (path: string) => string;
+  restore: string;
+  action?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const format = useFormats();
   const [search, setSearch] = useSearchParams();
   const path = search.get('path') || '/';
-  const files = useSnapshotFiles(name, snapshot, path);
+  const files = useFiles(at(path));
   const [asked, setAsked] = useState<string | null>(null);
-  const [copying, setCopying] = useState(false);
   const restore = useMachineWrite((api, restored: string) =>
-    api.send<{ path: string; previous?: string }>(
-      'POST',
-      `${snapshotPath(name, snapshot)}/files/restore`,
-      { path: restored },
-    ),
+    api.send<{ path: string; previous?: string }>('POST', restorePath, { path: restored }),
   );
   const open = (next: string) => setSearch(next === '/' ? {} : { path: next });
   const steps = path.split('/').filter(Boolean);
@@ -44,16 +78,9 @@ export function SnapshotFiles() {
   return (
     <div className="flex flex-col gap-6">
       <Link to="../.." relative="path" className="text-sm text-link hover:underline">
-        ← {name}
+        ← {back}
       </Link>
-      <Headed
-        heading={`${t('machine.files')} · ${snapshot}`}
-        action={
-          <button type="button" className={button} onClick={() => setCopying(true)}>
-            {t('machine.snapshot.copy')}
-          </button>
-        }
-      >
+      <Headed heading={heading} action={action}>
         <nav
           aria-label={t('machine.files.path')}
           className="flex flex-wrap items-center gap-1 font-mono text-sm"
@@ -135,16 +162,8 @@ export function SnapshotFiles() {
           onConfirm={() => restore.mutate(asked)}
           onClose={() => setAsked(null)}
         >
-          {t('machine.files.restoreText').replace('{path}', asked).replace('{guest}', name)}
+          {t('machine.files.restoreText').replace('{path}', asked).replace('{guest}', into)}
         </ConfirmDialog>
-      )}
-      {copying && (
-        <CopySnapshot
-          guest={name}
-          snapshot={snapshot}
-          onClose={() => setCopying(false)}
-          copied={(copy) => navigate(`../../../${encodeURIComponent(copy)}`, { relative: 'path' })}
-        />
       )}
     </div>
   );

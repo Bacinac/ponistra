@@ -158,6 +158,10 @@ services:
         rtc:
           tcp_port: 7881
           udp_port: 7882
+        webhook:
+          api_key: ponistra
+          urls:
+            - http://backend:8030/api/meetings/livekit
     healthcheck:
       interval: 2s
       start_period: 180s

@@ -207,10 +207,9 @@ test('a full battery is not an alarm, a nearly empty one and a nearly full disk 
   });
   const alarmed = (label: string) =>
     screen.getByRole('meter', { name: label }).firstElementChild!.classList.contains('bg-danger');
-  const router = open('/');
+  open('/');
   await screen.findByRole('meter', { name: '/var' });
   expect(alarmed('/var')).toBe(true);
-  await router.navigate('/hardware');
   await screen.findByRole('meter', { name: 'BAT0' });
   expect(alarmed('BAT0')).toBe(false);
   expect(alarmed('BAT1')).toBe(true);
@@ -531,4 +530,274 @@ test("another account's guest says so instead of opening its files", async () =>
     await screen.findByText(/belongs to another account: only its owner opens its files/),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+});
+
+const guest = (name: string, extra: object = {}) => ({
+  name,
+  kind: 'lxc',
+  recipe: '',
+  status: 'Running',
+  description: '',
+  profiles: ['default', 'production'],
+  autostart: true,
+  created_at: '2026-11-20T09:00:00Z',
+  last_used_at: '2026-11-25T09:00:00Z',
+  memory_limit: '',
+  cpu_limit: '',
+  memory: 0,
+  memory_peak: 0,
+  cpu_time: 0,
+  disk: null,
+  addresses: null,
+  processes: 0,
+  snapshots: 2,
+  snapshot_policy: '',
+  ...extra,
+});
+
+const recipe = (id: string, group: string, title: string) => ({
+  id,
+  title,
+  description: '',
+  group,
+  kind: 'lxc',
+  class: 'production',
+  memory: '1GiB',
+  cpus: 1,
+  disk: '8GiB',
+  inputs: null,
+});
+
+const coverage = (name: string, extra: object = {}) => ({
+  guest: name,
+  kind: 'lxc',
+  class: 'production',
+  snapshots: 'hourly=24 daily=30',
+  snapshots_exception: false,
+  backup: '1d',
+  backup_exception: false,
+  ...extra,
+});
+
+const backup = {
+  rule: {
+    repository: 'sftp:backup@nas:/srv/restic',
+    at: '01:30',
+    keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
+    datasets: null,
+    env: null,
+  },
+  ssh_public_key: 'ssh-ed25519 AAAA machine',
+  running: false,
+  guests: [
+    coverage('web', {
+      last: { ok_at: '2026-11-29T01:40:00Z', tried_at: '2026-11-29T01:40:00Z', bytes: 1, added: 1 },
+    }),
+    coverage('desk-1', {
+      last: {
+        ok_at: '0001-01-01T00:00:00Z',
+        tried_at: '2026-11-29T01:40:00Z',
+        error: 'repository unreachable',
+        bytes: 0,
+        added: 0,
+      },
+    }),
+  ],
+  datasets: null,
+};
+
+test('guests stand by kind with what they run, their owner and their last copy', async () => {
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': {
+      body: [
+        guest('web', { recipe: 'docker' }),
+        guest('desk-1', { recipe: 'ubuntu-desktop', owner: 'ana@office.example' }),
+        guest('imported', { profiles: ['default', 'build'] }),
+      ],
+    },
+    'GET /api/v1/recipes': {
+      body: [
+        recipe('docker', 'services', 'Docker host'),
+        recipe('ubuntu-desktop', 'workspaces', 'Ubuntu desktop'),
+      ],
+    },
+    'GET /api/v1/image': { body: image() },
+    'GET /api/v1/backup': { body: backup },
+  });
+  open('/guests');
+  const group = async (name: string) => within(await screen.findByRole('region', { name }));
+  const services = await group('Services');
+  expect(services.getByText('lxc · Docker host')).toBeTruthy();
+  const workspaces = await group('Workspaces');
+  expect(workspaces.getByText('lxc · Ubuntu desktop · ana@office.example')).toBeTruthy();
+  expect((await workspaces.findByText(/Failed/)).getAttribute('title')).toBe(
+    'repository unreachable',
+  );
+  expect((await group('Build')).getByRole('link', { name: 'imported' })).toBeTruthy();
+});
+
+test("another account's guest offers no console, and its exception and copies are the guest's", async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/desk-1': {
+      body: guest('desk-1', { owner: 'ana@office.example' }),
+    },
+    'GET /api/v1/guests/desk-1/snapshots': { body: [] },
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/backup/copies': {
+      body: [
+        {
+          id: 'a1b2c3d4',
+          time: '2026-11-28T01:40:00Z',
+          host: 'office-pc',
+          guest: 'desk-1',
+          kind: 'lxc',
+          run: 'r',
+          parts: ['files'],
+          bytes: 5e9,
+        },
+      ],
+    },
+    'PUT /api/v1/guests/desk-1/backup': { body: {} },
+    'POST /api/v1/backup/copies/a1b2c3d4/restore': {
+      status: 202,
+      body: { guest: 'desk-1-20261128' },
+    },
+  });
+  open('/guests/desk-1');
+  const copies = await screen.findByRole('region', { name: 'Copies in the repository' });
+  expect(screen.queryByRole('link', { name: 'Console' })).toBeNull();
+  expect(screen.getByText('ana@office.example')).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: "Guest's exception" }));
+  const exception = await screen.findByRole('dialog');
+  await user.type(within(exception).getByLabelText('Copied every'), '6h');
+  await user.click(within(exception).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.path === '/api/v1/guests/desk-1/backup')?.body).toEqual({
+      snapshots: '',
+      backup: '6h',
+    }),
+  );
+
+  await user.click(await within(copies).findByRole('button', { name: 'Restore' }));
+  const restore = await screen.findByRole('dialog');
+  expect(within(restore).getByLabelText('Name')).toHaveProperty('value', 'desk-1-20261128');
+  await user.click(within(restore).getByRole('button', { name: 'Restore' }));
+  expect(
+    await screen.findByText('Restoring the copy as desk-1-20261128 has started.'),
+  ).toBeTruthy();
+});
+
+test('a backup rule is given again whole, its variables with their values', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/backup': {
+      body: {
+        ...backup,
+        rule: { ...backup.rule, repository: 's3:s3.example/bucket', env: ['AWS_ACCESS_KEY_ID'] },
+      },
+    },
+    'GET /api/v1/backup/copies': { body: [] },
+    'PUT /api/v1/backup': { body: { rule: backup.rule } },
+  });
+  open('/backups');
+  expect(await screen.findByText('s3:s3.example/bucket')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Edit rule' }));
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: 'Save' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('Storage variables'), 'key');
+  await user.click(save);
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      repository: 's3:s3.example/bucket',
+      at: '01:30',
+      keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
+      env: { AWS_ACCESS_KEY_ID: 'key' },
+      datasets: [],
+    }),
+  );
+});
+
+test('a server without Ponistra sets one up in a guest and enrolls in it at its address', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/ponistra': { body: { state: 'not-enrolled' } },
+    'GET /api/v1/guests': {
+      body: [
+        guest('ponistra', {
+          recipe: 'ponistra',
+          result:
+            'Ponistra answers on 192.168.1.40; ponistra.office.example must lead there.\nOpen https://ponistra.office.example/ and enter the code K7X2-9QPA: the first to do so becomes the administrator.',
+        }),
+      ],
+    },
+  });
+  open('/ponistra');
+  const here = await screen.findByRole('region', { name: 'No Ponistra here' });
+  expect(
+    (
+      await within(here).findByRole('link', { name: 'https://ponistra.office.example/' })
+    ).getAttribute('href'),
+  ).toBe('https://ponistra.office.example/');
+  expect(within(here).getByText('K7X2-9QPA')).toBeTruthy();
+  await user.click(within(here).getByRole('button', { name: 'Enroll in Ponistra' }));
+  expect(
+    within(await screen.findByRole('dialog')).getByLabelText('Ponistra address'),
+  ).toHaveProperty('value', 'https://ponistra.office.example/');
+});
+
+test('a pool is scrubbed now or set to a longer interval', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/hardware': {
+      body: {
+        temperatures: [],
+        disks: [],
+        batteries: [],
+        errors: [],
+        pools: [
+          {
+            name: 'tank',
+            state: 'ONLINE',
+            read_errors: 0,
+            write_errors: 0,
+            checksum_errors: 0,
+            scrub: null,
+            scrub_every: '',
+          },
+        ],
+      },
+    },
+    'GET /api/v1/pools': {
+      body: [
+        {
+          name: 'tank',
+          health: 'ONLINE',
+          size: 4e12,
+          allocated: 1e12,
+          free: 3e12,
+          capacity: 25,
+          fragmentation: 3,
+        },
+      ],
+    },
+    'PUT /api/v1/pools/tank': { body: {} },
+    'POST /api/v1/pools/tank/scrub': { status: 202, body: {} },
+  });
+  open('/disks');
+  await user.selectOptions(await screen.findByLabelText('Scrub every · tank'), 'quarterly');
+  await user.click(screen.getByRole('button', { name: 'Scrub now' }));
+  await waitFor(() =>
+    expect(calls.filter((call) => call.method !== 'GET').map((call) => call.body)).toEqual([
+      { scrub_every: 'quarterly' },
+      undefined,
+    ]),
+  );
 });

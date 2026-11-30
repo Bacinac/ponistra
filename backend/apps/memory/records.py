@@ -2,9 +2,12 @@
 them, each change kept as a revision, and where a record stands among the others of its layer."""
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
-from .models import Imported, Link, Record, Revision
+from django.db.models import F, Sum
+from django.utils import timezone
+
+from .models import Imported, Link, Record, Revision, Use
 
 LINK = re.compile(r"\[\[([^\[\]\n|]+?)\]\]")
 
@@ -29,6 +32,8 @@ FIELDS = (
     "cause",
 )
 GRADES = {Record.Grade.RULE: 2, Record.Grade.FACT: 1}
+# Use counts over the last quarter, so that what was needed once and never again sinks.
+USED_DAYS = 90
 
 
 def fields_of(record: Record) -> dict:
@@ -68,22 +73,58 @@ def removed(record: Record, by: str, reason: str = "", proposal=None) -> None:
     record.delete()
 
 
-def standing(record: Record) -> dict:
+def standing(record: Record, uses: int = 0) -> dict:
     """Why the record stands where it does, each part in the order it weighs: the priority its
-    owner gave it, then its grade, then the day it was last found true. How often it is read joins
-    them once that is recorded (MB7), never alone."""
+    owner gave it, then its grade, then how often agents used it, by powers of two so that one
+    more use rarely moves it, then the day it was last found true. Use never outranks what its
+    owner set."""
     seen = record.verified_on or (record.changed_at.date() if record.changed_at else date.min)
-    return {"priority": record.priority, "grade": GRADES[record.grade], "seen": seen.isoformat()}
+    return {
+        "priority": record.priority,
+        "grade": GRADES[record.grade],
+        "used": uses.bit_length(),
+        "seen": seen.isoformat(),
+    }
 
 
 def ranked(records) -> list[Record]:
     """The records in the order of their standing, the same order whenever nothing changed."""
+    records = list(records)
+    counted = used_lately([record.pk for record in records])
 
     def key(record: Record):
-        parts = standing(record)
-        return (-parts["priority"], -parts["grade"], _descending(parts["seen"]), record.name)
+        parts = standing(record, counted.get(record.pk, 0))
+        return (
+            -parts["priority"],
+            -parts["grade"],
+            -parts["used"],
+            _descending(parts["seen"]),
+            record.name,
+        )
 
     return sorted(records, key=key)
+
+
+def used_lately(pks: list[int]) -> dict[int, int]:
+    """How often each record was served or fetched within the last quarter."""
+    since = timezone.localdate() - timedelta(USED_DAYS)
+    return dict(
+        Use.objects.filter(record__in=pks, day__gt=since)
+        .values("record")
+        .annotate(count=Sum(F("served") + F("fetched")))
+        .values_list("record", "count")
+    )
+
+
+def used(owner_id: int, pks: list[int], how: str) -> None:
+    """These records served among a search's hits or fetched whole today."""
+    if not pks:
+        return
+    today = timezone.localdate()
+    Use.objects.bulk_create(
+        [Use(owner_id=owner_id, record_id=pk, day=today) for pk in pks], ignore_conflicts=True
+    )
+    Use.objects.filter(record__in=pks, day=today).update(**{how: F(how) + 1})
 
 
 def _descending(day: str) -> tuple:

@@ -1,10 +1,34 @@
-import type { UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Cable, ExternalLink, Globe, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { primaryButton } from '../styles';
-import type { Cause, Interface, Status } from './api';
+import { EVERY, read, type Cause, type Interface, type Status } from './api';
 import { failure } from './failure';
+import { Page } from './rows';
+import { WifiSection } from './wifi';
+
+const NETWORK = ['seat', 'network'] as const;
+
+export function useStatus() {
+  return useQuery({
+    queryKey: NETWORK,
+    queryFn: () => read<Status>('network'),
+    refetchInterval: EVERY,
+    retry: false,
+  });
+}
+
+export function NetworkPage() {
+  const { t } = useI18n();
+  const status = useStatus();
+  return (
+    <Page title={t('seat.page.network')}>
+      <Reason status={status} />
+      <WifiSection />
+    </Page>
+  );
+}
 
 const CAUSES: Record<Cause, [MessageKey, MessageKey]> = {
   ok: ['seat.cause.ok', 'seat.cause.ok.text'],
@@ -46,12 +70,12 @@ function Link({ link }: { link: Interface }) {
 }
 
 /** Why Ponistra has not opened, with what the person at the seat can do about it. */
-export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
+function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   const { t } = useI18n();
   if (status.error && !status.data) {
     return (
       <section className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{t('seat.agentDown')}</h1>
+        <h2 className="text-lg font-semibold">{t('seat.agentDown')}</h2>
         <p role="alert" className="text-danger">
           {failure(status.error, t)}
         </p>
@@ -64,7 +88,7 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   const links = status.data.interfaces ?? [];
   return (
     <section className="flex flex-col gap-3" aria-live="polite">
-      <h1 className="text-2xl font-semibold">{t(heading)}</h1>
+      <h2 className="text-lg font-semibold">{t(heading)}</h2>
       <p>{t(text).replace('{address}', host(ponistra) || 'Ponistra')}</p>
       {cause === 'portal' && portal_url && (
         <a

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { serve } from '../testing';
-import { Seat } from './Seat';
+import { SEAT_ROUTES } from './Seat';
 
 const NETWORK = {
   cause: 'no-link',
@@ -47,11 +48,19 @@ const BLUETOOTH = {
   ],
 };
 
-function show() {
+const LOCALE = {
+  language: 'en',
+  keyboard: 'us',
+  on_screen_keyboard: 'auto',
+  languages: ['en', 'hr'],
+  keyboards: ['us', 'hr'],
+};
+
+function show(path = '/') {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nProvider unchosen="en">
-        <Seat />
+        <RouterProvider router={createMemoryRouter(SEAT_ROUTES, { initialEntries: [path] })} />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -63,6 +72,7 @@ test('the seat says why Ponistra is missing and joins a Wi-Fi network with its p
   const sent: unknown[] = [];
   serve({
     'GET /v1/seat/network': () => NETWORK,
+    'GET /v1/seat/locale': () => LOCALE,
     'GET /v1/seat/wifi': () => WIFI,
     'GET /v1/seat/bluetooth': () => BLUETOOTH,
     'POST /v1/seat/wifi/connect': async (request) => {
@@ -108,6 +118,7 @@ test('a device that asks for a PIN is refused with the reason', async () => {
       cause: 'portal',
       portal_url: 'http://portal.example/',
     }),
+    'GET /v1/seat/locale': () => LOCALE,
     'GET /v1/seat/wifi': () => [],
     'GET /v1/seat/bluetooth': () => BLUETOOTH,
     'POST /v1/seat/bluetooth/pair': () =>
@@ -118,7 +129,8 @@ test('a device that asks for a PIN is refused with the reason', async () => {
   const portal = await screen.findByRole('link', { name: 'Sign in to the network' });
   expect(portal.getAttribute('href')).toBe('http://portal.example/');
   expect(screen.queryByRole('heading', { name: 'Wi-Fi' })).toBeNull();
-  const bluetooth = await screen.findByRole('region', { name: 'Bluetooth' });
+  await user.click(screen.getByRole('link', { name: 'Bluetooth' }));
+  const bluetooth = await screen.findByRole('region', { name: 'Devices' });
   await user.click(within(bluetooth).getByRole('button', { name: /Headset/ }));
   await user.click(within(bluetooth).getByRole('button', { name: 'Pair' }));
   expect(await screen.findByText(/asks for a PIN/)).toBeTruthy();
@@ -129,6 +141,7 @@ test('a screen without the session cookie says it has no access', async () => {
   const refused = () => Response.json({ error: 'unauthorized' }, { status: 401 });
   serve({
     'GET /v1/seat/network': refused,
+    'GET /v1/seat/locale': refused,
     'GET /v1/seat/wifi': refused,
     'GET /v1/seat/bluetooth': refused,
   });
@@ -138,4 +151,137 @@ test('a screen without the session cookie says it has no access', async () => {
       name: "This screen has no access to the machine's settings",
     }),
   ).toBeTruthy();
+});
+
+const PANEL = {
+  name: 'eDP-1',
+  description: 'Laptop panel',
+  make: 'BOE',
+  model: 'NV140',
+  serial: '',
+  internal: true,
+  enabled: true,
+  width: 1920,
+  height: 1080,
+  refresh: 60,
+  x: 0,
+  y: 0,
+  scale: 1,
+  rotation: 0,
+  modes: [
+    { width: 1920, height: 1080, refresh: 60, preferred: true },
+    { width: 1280, height: 720, refresh: 60, preferred: false },
+  ],
+};
+
+const MONITOR = {
+  ...PANEL,
+  name: 'HDMI-A-1',
+  description: 'Office monitor',
+  internal: false,
+  enabled: false,
+  width: 0,
+  height: 0,
+  refresh: 0,
+  modes: [
+    { width: 2560, height: 1440, refresh: 59.95, preferred: true },
+    { width: 2560, height: 1440, refresh: 75, preferred: false },
+  ],
+};
+
+test('a second screen is turned on beside the first and kept once confirmed', async () => {
+  localStorage.clear();
+  let pending: { expires_at: string } | null = null;
+  const sent: unknown[] = [];
+  serve({
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/display': () => ({ outputs: [PANEL, MONITOR], auto_rotate: 'auto', pending }),
+    'PUT /v1/seat/display': async (request) => {
+      sent.push(await request.json());
+      pending = { expires_at: new Date(Date.now() + 20_000).toISOString() };
+    },
+    'POST /v1/seat/display/confirm': () => {
+      sent.push('confirmed');
+      pending = null;
+    },
+  });
+  const user = show('/settings/display');
+
+  const monitor = await screen.findByRole('region', { name: 'Office monitor' });
+  await user.click(within(monitor).getByRole('checkbox', { name: 'On' }));
+  expect(await screen.findByText(/taken back in \d+ s/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Keep' }));
+  await expect.poll(() => screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      {
+        outputs: [
+          {
+            name: 'HDMI-A-1',
+            enabled: true,
+            width: 2560,
+            height: 1440,
+            refresh: 59.95,
+            x: 1920,
+            y: 0,
+            scale: 1,
+            rotation: 0,
+          },
+        ],
+      },
+      'confirmed',
+    ]);
+});
+
+test('the lock comes before sleep, and the files are reached only once allowed', async () => {
+  localStorage.clear();
+  const sent: unknown[] = [];
+  serve({
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/power': () => ({
+      lock_after: 300,
+      sleep_after: 900,
+      lid: 'suspend',
+      has_lid: true,
+    }),
+    'PUT /v1/seat/power': async (request) => void sent.push(await request.json()),
+    'GET /v1/seat/files': () => ({
+      home: '/home/ponistra',
+      downloads: '',
+      user: 'ana',
+      remote: false,
+    }),
+    'PUT /v1/seat/files/remote': async (request) => void sent.push(await request.json()),
+  });
+  const user = show('/settings/power');
+
+  await user.selectOptions(await screen.findByLabelText('Lock the screen after'), '1800');
+  await user.selectOptions(screen.getByLabelText('When the lid is closed'), 'lock');
+  await user.click(screen.getByRole('link', { name: 'Files' }));
+  expect(await screen.findByText('ana')).toBeTruthy();
+  await user.click(screen.getByRole('checkbox', { name: "Ponistra may see this machine's files" }));
+  await expect
+    .poll(() => sent)
+    .toEqual([{ lock_after: 1800, sleep_after: 1800 }, { lid: 'lock' }, { allow: true }]);
+});
+
+test('a printer without IPP Everywhere is refused, and the screen speaks the machine language', async () => {
+  localStorage.clear();
+  serve({
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => ({ ...LOCALE, language: 'hr' }),
+    'GET /v1/seat/printers': () => ({ printers: [] }),
+    'GET /v1/seat/printers/discovered': () => [],
+    'POST /v1/seat/printers': () => Response.json({ error: 'not ipp everywhere' }, { status: 400 }),
+  });
+  const user = show('/settings/printers');
+
+  await user.click(await screen.findByRole('button', { name: 'Dodaj pisač' }));
+  expect(await screen.findByText('Na mreži nema novih pisača')).toBeTruthy();
+  await user.type(screen.getByLabelText('Adresa pisača'), '192.0.2.40');
+  await user.click(screen.getByRole('button', { name: 'Dodaj' }));
+  expect(await screen.findByText(/ne podržava IPP Everywhere/)).toBeTruthy();
 });

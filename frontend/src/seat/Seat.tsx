@@ -1,24 +1,73 @@
-import { useQuery } from '@tanstack/react-query';
+import {
+  Bluetooth,
+  FolderOpen,
+  Keyboard,
+  Monitor,
+  Network,
+  Power,
+  Printer,
+  RefreshCw,
+  Volume2,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, type ComponentType } from 'react';
+import { Navigate, NavLink, Outlet, type RouteObject } from 'react-router';
 import { Brand } from '../Brand';
-import { useI18n } from '../i18n';
-import { EVERY, read, type Status } from './api';
-import { BluetoothSection } from './bluetooth';
+import { LANGUAGES, useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/hr';
+import { sideRow } from '../styles';
+import type { Locale } from './api';
+import { BluetoothPage } from './bluetooth';
+import { DisplayPage } from './display';
 import { unauthorised } from './failure';
-import { Reason } from './network';
-import { WifiSection } from './wifi';
+import { FilesPage } from './files';
+import { LanguagePage } from './language';
+import { NetworkPage, useStatus } from './network';
+import { PowerPage } from './power';
+import { PrintersPage } from './printers';
+import { useSetting } from './rows';
+import { SoundPage } from './sound';
+import { UpdatesPage } from './updates';
 
-export const NETWORK = ['seat', 'network'] as const;
+/** The machine's settings in the order the side lists them, each at `/settings/<path>`: the
+ * taskbar and the machine's notifications open a page by its address. */
+export const SEAT_PAGES: {
+  path: string;
+  label: MessageKey;
+  icon: LucideIcon;
+  page: ComponentType;
+}[] = [
+  { path: 'network', label: 'seat.page.network', icon: Network, page: NetworkPage },
+  { path: 'bluetooth', label: 'seat.page.bluetooth', icon: Bluetooth, page: BluetoothPage },
+  { path: 'display', label: 'seat.page.display', icon: Monitor, page: DisplayPage },
+  { path: 'sound', label: 'seat.page.sound', icon: Volume2, page: SoundPage },
+  { path: 'power', label: 'seat.page.power', icon: Power, page: PowerPage },
+  { path: 'keyboard', label: 'seat.page.keyboard', icon: Keyboard, page: LanguagePage },
+  { path: 'printers', label: 'seat.page.printers', icon: Printer, page: PrintersPage },
+  { path: 'files', label: 'seat.page.files', icon: FolderOpen, page: FilesPage },
+  { path: 'updates', label: 'seat.page.updates', icon: RefreshCw, page: UpdatesPage },
+];
 
-/** The desktop's screen while Ponistra does not answer: why, and the network and devices the
- * seat can set up meanwhile. The session leaves it for Ponistra once the network says `ok`. */
+export const SEAT_ROUTES: RouteObject[] = [
+  {
+    path: '/',
+    element: <Seat />,
+    children: [
+      { index: true, element: <Navigate to="/settings/network" replace /> },
+      ...SEAT_PAGES.map(({ path, page: Page }) => ({
+        path: `settings/${path}`,
+        element: <Page />,
+      })),
+      { path: '*', element: <Navigate to="/settings/network" replace /> },
+    ],
+  },
+];
+
+/** The desktop's settings, and its screen while Ponistra does not answer: the session opens it at
+ * `/`, the network's page, and leaves it for Ponistra once the network says `ok`. */
 export function Seat() {
   const { t } = useI18n();
-  const status = useQuery({
-    queryKey: NETWORK,
-    queryFn: () => read<Status>('network'),
-    refetchInterval: EVERY,
-    retry: false,
-  });
+  const status = useStatus();
   if (unauthorised(status.error)) {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center gap-4 px-6">
@@ -29,11 +78,38 @@ export function Seat() {
     );
   }
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-10 px-6 py-12">
-      <Brand />
-      <Reason status={status} />
-      <WifiSection />
-      <BluetoothSection />
-    </main>
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
+        <div className="px-2">
+          <Brand compact />
+        </div>
+        <nav
+          aria-label={t('seat.pages')}
+          className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap"
+        >
+          {SEAT_PAGES.map(({ path, label, icon: Icon }) => (
+            <NavLink key={path} to={`/settings/${path}`} className={sideRow}>
+              <Icon size={16} aria-hidden className="shrink-0" />
+              {t(label)}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+      <main className="w-full max-w-2xl min-w-0 px-6 py-8">
+        <MachineLanguage />
+        <Outlet />
+      </main>
+    </div>
   );
+}
+
+/** The screen speaks the machine's language, whose one home is the machine, not the browser. */
+function MachineLanguage() {
+  const { language, setLanguage } = useI18n();
+  const locale = useSetting<Locale>('locale', false);
+  const machine = LANGUAGES.find((each) => each === locale.data?.language);
+  useEffect(() => {
+    if (machine && machine !== language) setLanguage(machine);
+  }, [machine, language, setLanguage]);
+  return null;
 }

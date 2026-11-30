@@ -2,15 +2,18 @@
 through the one entry (MB-U). A fact is written at once with its revision; a rule waits for its
 owner (MB4)."""
 
+from datetime import timedelta
+
 from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
 from django.db import transaction
-from django.db.models import Count, F
+from django.db.models import Count, F, Max, Q, Sum
+from django.utils import timezone
 
 from apps.core.api import Refused
 from apps.search.text import CONFIG
 
 from . import entry, proposing
-from .models import General, Record, Scope
+from .models import General, Record, Scope, Use
 from .published import (
     BYTES_PER_TOKEN,
     CODEX_MOST,
@@ -25,7 +28,7 @@ from .published import (
     targets,
     tokens_of,
 )
-from .records import fields_of, ranked
+from .records import USED_DAYS, fields_of, ranked, used
 
 GENERAL = "general"
 MOST = 20
@@ -54,6 +57,7 @@ def found(owner, agent_id: int | None, query: str, scope: str | None, limit: int
         weight=SearchRank(F("words"), asked),
         passage=SearchHeadline("body", asked, config=CONFIG, max_words=30, min_words=12),
     ).order_by("-weight", "name")[: max(1, min(limit, MOST))]
+    used(owner.pk, [hit.pk for hit in hits], "served")
     return [
         {
             "scope": _where(hit),
@@ -76,6 +80,7 @@ def read(owner, agent_id: int | None, scope: str | None, name: str) -> dict:
     )
     if record is None:
         raise Refused(404, "no_record")
+    used(owner.pk, [record.pk], "fetched")
     kept = fields_of(record)
     kept["scope"] = _where(record)
     kept["links"] = [
@@ -131,23 +136,52 @@ def scopes(owner) -> list[dict]:
     return [scope | {"records": counts.get(scope["key"], 0)} for scope in listed]
 
 
-def shown(record: Record) -> dict:
+def shown(record: Record, use: dict | None = None) -> dict:
     kept = fields_of(record)
     kept["scope"] = _where(record)
     kept["id"] = record.pk
     kept["held"] = entry.held_by_files(record, record.scope)
     kept["whole"] = record.kind == entry.WHOLE
+    kept["use"] = use or {"served": 0, "fetched": 0, "last": None}
     return kept
 
 
+def uses_of(pks: list[int]) -> dict[int, dict]:
+    """How often each record was served among a search's hits and fetched whole within the last
+    quarter, and the day it was last used at all; a record never used has none."""
+    since = timezone.localdate() - timedelta(USED_DAYS)
+    rows = (
+        Use.objects.filter(record__in=pks)
+        .values("record")
+        .annotate(
+            served=Sum("served", filter=Q(day__gt=since), default=0),
+            fetched=Sum("fetched", filter=Q(day__gt=since), default=0),
+            last=Max("day"),
+        )
+    )
+    return {
+        row["record"]: {
+            "served": row["served"],
+            "fetched": row["fetched"],
+            "last": row["last"].isoformat(),
+        }
+        for row in rows
+    }
+
+
 def listed(owner, scope_key: str | None) -> dict:
-    """A scope's records standing now, in the order they reach agents."""
+    """A scope's records standing now, in the order they reach agents, each with its use."""
     scope = scope_of(owner, scope_key)
-    records = Record.objects.filter(owner=owner, scope=scope, replaced_by__isnull=True)
+    records = ranked(
+        Record.objects.filter(owner=owner, scope=scope, replaced_by__isnull=True).select_related(
+            "scope"
+        )
+    )
+    uses = uses_of([record.pk for record in records])
     return {
         "scope": _where_of(scope),
         "published": publishes(owner.pk, scope),
-        "records": [shown(record) for record in ranked(records.select_related("scope"))],
+        "records": [shown(record, uses.get(record.pk)) for record in records],
     }
 
 

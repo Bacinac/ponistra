@@ -94,6 +94,10 @@ export function newMachineQueryClient(): QueryClient {
 
 export const MachineContext = createContext<MachineApi | null>(null);
 
+/** The account the machine's pages run as: the signed-in one on the machine's own page, the
+ * Ponistra account through Ponistra; empty while unknown. */
+export const MachineAccount = createContext('');
+
 export function useMachineApi(): MachineApi {
   const api = useContext(MachineContext);
   if (!api) throw new Error('useMachineApi called outside MachineContext');
@@ -262,6 +266,8 @@ export interface Guest {
   replaced_at?: string;
   error?: string;
   result?: string;
+  /** The account whose guest it is; empty for every account's. */
+  owner?: string;
 }
 
 export interface Snapshot {
@@ -351,10 +357,14 @@ export interface HardwareState {
       to_examine: number;
       errors: number;
     } | null;
+    scrub_every: '' | ScrubEvery;
   }[];
   batteries: { name: string; status: string; capacity: number; health?: number; cycles?: number }[];
   errors: string[];
 }
+
+export const SCRUB_EVERY = ['monthly', 'quarterly'] as const;
+export type ScrubEvery = (typeof SCRUB_EVERY)[number];
 
 export interface Alert {
   id: string;
@@ -493,6 +503,96 @@ export function guestClass(guest: Guest): GuestClass | undefined {
   return CLASSES.find((each) => guest.profiles?.includes(each));
 }
 
+/** The recipe's group, or for a guest no recipe of the catalogue made (an import, a restore) the
+ * group its owner or class points to. */
+export function guestGroup(guest: Guest, recipes: Recipe[]): RecipeGroup {
+  const recipe = recipes.find((each) => each.id === guest.recipe);
+  if (recipe) return recipe.group;
+  if (guest.owner) return OWNED;
+  return guestClass(guest) === 'build' ? 'build' : 'services';
+}
+
+/** A guest whose console and files open only for its owner, who is someone else. */
+export const foreign = (guest: Guest, account: string) =>
+  !!guest.owner && !!account && guest.owner !== account;
+
+export interface CopyState {
+  ok_at: string;
+  tried_at: string;
+  error?: string;
+  snapshot?: string;
+  bytes: number;
+  added: number;
+}
+
+export interface Keep {
+  hourly: number;
+  daily: number;
+  weekly: number;
+  monthly: number;
+}
+
+export interface BackupDataset {
+  name: string;
+  exclude?: string[];
+  interval?: string;
+}
+
+export interface BackupRule {
+  repository: string;
+  at: string;
+  keep: Keep;
+  datasets: BackupDataset[] | null;
+  /** The names of the backend's variables, never their values. */
+  env: string[] | null;
+  cacert_sha256?: string;
+  rclone_remotes?: string[];
+}
+
+export interface Coverage {
+  guest: string;
+  kind: string;
+  class?: string;
+  snapshots: string;
+  snapshots_exception: boolean;
+  backup: string;
+  backup_exception: boolean;
+  last?: CopyState;
+  next_at?: string;
+  waiting?: string;
+}
+
+export interface DatasetCoverage extends BackupDataset {
+  last?: CopyState;
+  next_at: string;
+}
+
+export interface BackupStatus {
+  rule: BackupRule | null;
+  ssh_public_key: string;
+  running: boolean;
+  run?: { started_at: string; finished_at?: string; error?: string };
+  checked_at?: string;
+  guests: Coverage[] | null;
+  datasets: DatasetCoverage[] | null;
+}
+
+/** One copy in the repository, of a guest or of a dataset, this machine's or another's. */
+export interface Copy {
+  id: string;
+  time: string;
+  host: string;
+  guest?: string;
+  dataset?: string;
+  kind: string;
+  run: string;
+  parts: string[] | null;
+  bytes: number;
+}
+
+/** How often a guest is copied: hours, nightly windows in days, or never. */
+export const BACKUP_EVERY = /^(?:never|(?:[1-9]|1\d|2[0-3])h|(?:[1-9]|[1-5]\d|60)d)$/;
+
 const key = (api: MachineApi, path: string) => ['machine', api.base, path];
 
 function useMachineQuery<T>(
@@ -578,6 +678,14 @@ export const useHistory = (span: Span, guest?: string) =>
     { refetchInterval: MINUTE },
   );
 
+export const useBackup = () =>
+  useMachineQuery<BackupStatus>('/v1/backup', {
+    refetchInterval: (query) => (query.state.data?.running ? WATCH : MINUTE),
+  });
+
+export const useCopies = (filter: { guest?: string; dataset?: string } = {}) =>
+  useMachineQuery<Copy[]>(`/v1/backup/copies?${new URLSearchParams(filter)}`);
+
 export const useHardware = () => useMachineQuery<HardwareState>('/v1/hardware');
 
 export const useAlerts = () => useMachineQuery<Alert[]>('/v1/alerts', { refetchInterval: MINUTE });
@@ -593,10 +701,8 @@ export const useTasks = (target?: string) =>
     },
   );
 
-export const useSnapshotFiles = (guest: string, snapshot: string, path: string) =>
-  useMachineQuery<SnapshotFile[]>(
-    `${snapshotPath(guest, snapshot)}/files?${new URLSearchParams({ path })}`,
-  );
+/** A directory of a snapshot or a copy, at the path of its `files` request. */
+export const useFiles = (path: string) => useMachineQuery<SnapshotFile[]>(path);
 
 /** A WebSocket's address for a path of the machine's API, on the page's own origin. */
 export function socketUrl(api: MachineApi, path: string): string {
@@ -608,18 +714,20 @@ export function socketUrl(api: MachineApi, path: string): string {
 /** A write to the machine, after which every query of this machine is read again. */
 export function useMachineWrite<V, R = unknown>(
   write: (api: MachineApi, variables: V) => Promise<R>,
-  onDone?: () => void,
+  onDone?: (answer: R) => void,
 ) {
   const api = useMachineApi();
   const client = useQueryClient();
   return useMutation({
     mutationFn: (variables: V) => write(api, variables),
-    onSuccess: onDone,
+    onSuccess: (answer) => onDone?.(answer),
     onSettled: () => client.invalidateQueries({ queryKey: ['machine', api.base] }),
   });
 }
 
 export const guestPath = (name: string) => `/v1/guests/${encodeURIComponent(name)}`;
+
+export const copyPath = (id: string) => `/v1/backup/copies/${encodeURIComponent(id)}`;
 
 export const snapshotPath = (guest: string, snapshot: string) =>
   `${guestPath(guest)}/snapshots/${encodeURIComponent(snapshot)}`;

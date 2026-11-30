@@ -1,3 +1,5 @@
+import type { Deployment, ImageJob } from '../machines/api';
+
 export type Cause =
   'ok' | 'not-configured' | 'no-link' | 'no-address' | 'no-dns' | 'portal' | 'unreachable';
 
@@ -58,6 +60,108 @@ export interface BluetoothState {
   devices: BluetoothDevice[] | null;
 }
 
+export interface Locale {
+  language: string;
+  keyboard: string;
+  on_screen_keyboard: 'auto' | 'off';
+  languages: string[] | null;
+  keyboards: string[] | null;
+}
+
+export interface Mode {
+  width: number;
+  height: number;
+  refresh: number;
+  preferred: boolean;
+}
+
+export type Rotation = 0 | 90 | 180 | 270;
+
+export interface Output {
+  name: string;
+  description: string;
+  make: string;
+  model: string;
+  serial: string;
+  internal: boolean;
+  enabled: boolean;
+  width: number;
+  height: number;
+  refresh: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: Rotation;
+  modes: Mode[] | null;
+}
+
+export interface Display {
+  outputs: Output[] | null;
+  auto_rotate: 'auto' | 'off';
+  pending: { expires_at: string } | null;
+}
+
+export interface AudioDevice {
+  id: number;
+  name: string;
+  description: string;
+  default: boolean;
+  volume: number;
+  muted: boolean;
+}
+
+export interface Audio {
+  outputs: AudioDevice[] | null;
+  inputs: AudioDevice[] | null;
+}
+
+export type Lid = 'suspend' | 'lock' | 'ignore';
+
+export interface Power {
+  lock_after: number;
+  sleep_after: number;
+  lid: Lid;
+  has_lid: boolean;
+}
+
+export interface Updates {
+  channel: string;
+  booted: Deployment | null;
+  staged: Deployment | null;
+  available: Deployment | null;
+  job: ImageJob | null;
+}
+
+export interface Printer {
+  name: string;
+  info: string;
+  location: string;
+  make_and_model: string;
+  uri: string;
+  default: boolean;
+  state: 'idle' | 'printing' | 'stopped';
+  reason: string;
+  accepting: boolean;
+}
+
+export interface Printers {
+  printers: Printer[] | null;
+}
+
+export interface DiscoveredPrinter {
+  uri: string;
+  info: string;
+  make_and_model: string;
+  location: string;
+}
+
+export interface Places {
+  home: string;
+  downloads: string;
+  user: string;
+  remote: boolean;
+}
+
 /** An answer of the seat's agent other than success: its status and the reason it wrote. */
 export class SeatError extends Error {
   constructor(
@@ -79,9 +183,9 @@ export async function read<T>(path: string): Promise<T> {
   return (await answered(path, { cache: 'no-store' })).json();
 }
 
-export async function act(path: string, body: object): Promise<void> {
+export async function act(path: string, body: object, method = 'POST'): Promise<void> {
   await answered(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });

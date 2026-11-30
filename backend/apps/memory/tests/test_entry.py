@@ -183,7 +183,7 @@ def test_a_decomposition_is_proposed_at_once_and_stands_in_place_of_the_instruct
     assert told == [2]
     assert [advice.title for advice in ledger.Advice.objects.all()] == ["Staro", "Komunikacija"]
     head = made[0].after.splitlines()[0]
-    assert head == "grade: rule · load: always · replaces: instructions"
+    assert head == "grade: rule · load: always · replaces: general/instructions"
     assert "load: topic" in made[1].after and "said_on" in made[1].after
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -195,3 +195,56 @@ def test_a_decomposition_is_proposed_at_once_and_stands_in_place_of_the_instruct
         ledger.reverted(made[0].pk)
     whole.refresh_from_db()
     assert whole.replaced_by is None and not Record.objects.filter(name="jezik").exists()
+
+
+def test_duplicates_of_several_scopes_give_way_to_one_general_rule_and_come_back_with_it(
+    owner, scopes, files, django_capture_on_commit_callbacks
+):
+    host, project = scopes
+    _imported(_fact(owner, host, "feedback-pitaj-jednom", "Rizik navesti jednom."))
+    _fact(owner, project, "feedback-jedan-oprez", "Jedan oprez pa izvrši.")
+    record = {**RULE, "name": "one-caution", "hook": "Navedi rizik jednom, pa izvrši."}
+
+    for wrong in ("docker/nema", "nema/feedback-jedan-oprez", "feedback-jedan-oprez", []):
+        with pytest.raises(Refused, match="no_replaced|invalid_replaces"):
+            proposed_together(
+                owner,
+                [
+                    {
+                        "title": "t",
+                        "reason": "r",
+                        "action": "accept",
+                        "records": [record | {"replaces": wrong}],
+                    }
+                ],
+                "c",
+            )
+    replaces = ["docker/feedback-pitaj-jednom", "ponistra/feedback-jedan-oprez"]
+    made = proposed_together(
+        owner,
+        [
+            {
+                "title": "t",
+                "reason": "r",
+                "action": "accept",
+                "records": [record | {"replaces": replaces}],
+            }
+        ],
+        "c",
+    )
+    assert "replaces: docker/feedback-pitaj-jednom, ponistra/feedback-jedan-oprez" in made[0].after
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert ledger.decided(made[0].pk, True).state == "applied"
+    rule = Record.objects.get(name="one-caution")
+    assert rule.scope is None
+    assert set(rule.replaces.values_list("name", flat=True)) == {
+        "feedback-pitaj-jednom",
+        "feedback-jedan-oprez",
+    }
+    assert "feedback-jedan-oprez" not in files.files[(FOLDER, "CLAUDE.local.md")]
+
+    with django_capture_on_commit_callbacks(execute=True):
+        ledger.reverted(made[0].pk)
+    assert not Record.objects.filter(replaced_by__isnull=False).exists()
+    assert "feedback-jedan-oprez" in files.files[(FOLDER, "CLAUDE.local.md")]

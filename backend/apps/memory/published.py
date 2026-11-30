@@ -29,6 +29,16 @@ BYTES_PER_TOKEN = 4
 BUDGETS = {"general": 4000, "host": 2500, "project": 7500, "index": 1500, "plan": 800}
 # Codex stops reading a project's instructions once they reach `project_doc_max_bytes`.
 CODEX_MOST = 32 * 1024
+# Antigravity, Google's CLI, reads a project's AGENTS.md and skills as Codex does, and beside them
+# every always-on rule in `.agents/rules`, cutting each file at 24,000 bytes; the project's folder
+# is its root, so the host's layer never reaches it but through this file.
+ANTIGRAVITY_RULES = ".agents/rules/memory.md"
+ANTIGRAVITY_MOST = 24_000 // BYTES_PER_TOKEN
+ANTIGRAVITY_FRONT = (
+    "---\ntrigger: always_on\n"
+    "description: \"The host's rules, the project's that stay on the machine, its plan and its"
+    ' records."\n---\n\n'
+)
 HEADER = (
     "<!-- Published from the memory in Ponistra; written again on every change, so never edited"
     " here. Change it with {write}. -->\n\n"
@@ -54,6 +64,7 @@ SKILL = "memory-"
 IGNORED = (
     "CLAUDE.local.md",
     "AGENTS.override.md",
+    ANTIGRAVITY_RULES,
     *(f"{folder}/{SKILL}*" for folder in SKILLS.values()),
 )
 SLUG = re.compile(r"[^a-z0-9]+")
@@ -343,6 +354,9 @@ def targets(owner, scope: Scope | None) -> list[Target]:
             folded(owner, scope, "codex", files, CODEX_MOST // BYTES_PER_TOKEN, planned),
         )
     )
+    made.append(
+        Target(scope.folder, ANTIGRAVITY_RULES, "codex", beside(scope, files, internal, planned))
+    )
     layers = [scope, scope.host, None] if scope.host else [scope, None]
     made.extend(
         Target(scope.folder, f"{folder}/{skill_name(record)}/SKILL.md", tool, skill(record, tool))
@@ -383,6 +397,28 @@ def folded(
         text = _joined(text, listed)
     left = most - tokens_of(text) - 1
     return _joined(text, index(_facts(given, layers), tool, left)) if left > 0 else text
+
+
+def beside(scope: Scope, given, internal: list[Record], planned: str) -> str:
+    """What Antigravity reads beside the project's AGENTS.md and its global one: the host's rules
+    and the project's that stay on the machine, then the plan and the facts of every layer in what
+    is left of its file."""
+    host = scope.host
+    text = (
+        ANTIGRAVITY_FRONT
+        + HEADER.format(**TOOLS["codex"])
+        + _joined(
+            rules(_rules(given, host), "host", "codex") if host else "",
+            rules(internal, "project", "codex"),
+        )
+    )
+    if tokens_of(text) > ANTIGRAVITY_MOST:
+        raise OverBudget("rules", tokens_of(text), ANTIGRAVITY_MOST)
+    if planned and tokens_of(text + planned) <= ANTIGRAVITY_MOST:
+        text = _joined(text, planned)
+    layers = [scope, host, None] if host else [scope, None]
+    left = ANTIGRAVITY_MOST - tokens_of(text) - 1
+    return _joined(text, index(_facts(given, layers), "codex", left)) if left > 0 else text
 
 
 def prompt(owner, scope: Scope, tool: str, agent_id: int | None, most: int) -> str:

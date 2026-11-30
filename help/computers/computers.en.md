@@ -7,7 +7,7 @@ The Ponistra OS computers you manage are run from Ponistra: their pages, alerts,
 ### Opening a computer
 
 1. On the module bar, press {t:rail.computers}. On a phone it is in the account menu. An administrator also reaches it through {t:admin.title}, {t:computers.title}.
-2. The left column lists the computers you manage. Beside each name is {t:computers.connected} or {t:computers.offline} and the number of alerts that last.
+2. The left column lists the computers you manage. Beside each name is {t:computers.connected} or {t:computers.offline}, the number of alerts that last and, while something slows the computer, {t:machine.pressure.busy} or {t:machine.pressure.congested}. Below the name are its role ({t:computers.install.role.workstation} or {t:computers.install.role.server}), the workstation's user, the version of Ponistra OS and the update channel ({t:computers.channel.stable} or {t:computers.channel.test}).
 3. Press a computer. Below its name are the computer's pages, the same as on its own page, and {t:computers.manage}.
 4. While you manage no computer, the page says: {t:computers.none}
 
@@ -16,9 +16,21 @@ The Ponistra OS computers you manage are run from Ponistra: their pages, alerts,
 1. Open the computer and press {t:computers.manage}.
 2. {t:computers.alerts} lists the alerts that last, with their level {t:computers.severity.info}, {t:computers.severity.warning} or {t:computers.severity.critical} and when they arose.
 3. Under {t:computers.managers}, choose a person in {t:computers.manager.add} and press {t:computers.manager.addButton}. A manager is removed with {t:computers.manager.remove} beside their name.
-4. Under {t:computers.secret.recovery_key} and {t:computers.secret.backup_password} stands {t:computers.secret.kept} with the time the computer handed them over. Press {t:computers.secret.show} and confirm it is you.
+4. Under {t:computers.secret.recovery_key} and {t:computers.secret.backup_password} stands {t:computers.secret.kept} with the time the computer handed them over. Press {t:computers.secret.show} and confirm it is you. The key stands large in groups of four characters; {t:computers.secret.copy} copies it.
 5. {t:computers.openings} lists who opened which secret, when and from which address.
-6. Under {t:computers.remove}, press {t:computers.remove.button} and confirm.
+6. Under {t:computers.remove}, press {t:computers.remove.button}. While Ponistra keeps the recovery key, the dialog offers {t:computers.remove.openKey}: open it and keep it before you confirm the removal.
+
+### Workstation: user and taskbar
+
+1. Open a workstation and press {t:computers.manage}.
+2. Under {t:computers.user}, choose the person who works at that computer or {t:computers.user.none}. The choice is saved at once.
+3. Under {t:computers.taskbar} stands {t:computers.taskbar.following} and the office's apps. {t:computers.taskbar.own} gives the computer a list of its own, which starts as the office's; {t:computers.taskbar.followOffice} brings it back to the office's list.
+4. On a list of its own, press {t:computers.app.add}, choose the {t:computers.app.kind} and press {t:computers.app.addButton}:
+   - {t:computers.app.kind.ponistra-path}: a {t:computers.app.page} of Ponistra, such as Mail or Files.
+   - {t:computers.app.kind.guest}: a {t:computers.app.server} you manage and a {t:computers.app.guest} on it; the app opens the guest's console.
+   - {t:computers.app.kind.url} and {t:computers.app.kind.player}: a {t:computers.app.name} and an {t:computers.app.address} that starts with https://.
+5. {t:computers.app.up} and {t:computers.app.down} change the order, {t:computers.app.remove} removes an app. Every change is saved at once.
+6. An administrator makes the office's list in the left column under {t:computers.taskbar.office}, the same way.
 
 ### Codes and computers without a manager
 
@@ -37,7 +49,11 @@ An alert that arises, changes its level or clears is sent to every active manage
 
 The computer hands over its recovery key and backup password by itself, and Ponistra keeps them encrypted. Every opening asks you to [confirm it is you](help:account/confirm) and is recorded on the computer with the person, time and address; the list shows the latest 100. A deleted person stands as {t:computers.someone}. An opened secret stays on the screen until you leave the page.
 
-Removing deletes the computer from Ponistra with its key and password and ends its link; the computer can then enroll again only with a new code. A computer that left Ponistra from its own page stays on the list with its key and password, but its pages no longer open.
+Removing deletes the computer from Ponistra with its key and password and ends its link; the computer can then enroll again only with a new code. The recovery key in Ponistra is its only copy: the computer deletes it as soon as it hands it over, and when it replaces it, it hands over the new one. Without it the disk does not open when the TPM refuses, such as after a change of Secure Boot or the BIOS, or another mainboard. On the computer's screen the key is typed with dashes, without them or with spaces. A computer that left Ponistra from its own page stays on the list with its key and password, but its pages no longer open.
+
+A workstation's taskbar holds the apps Ponistra sends the computer over its link, at most 12 and one OPUS Player. The office's list holds for every workstation without a list of its own; until an administrator changes it, it is Ponistra and Files. Ponistra sends the list right after every change and each time the computer connects, and a computer that is not connected keeps the last list it got. The computer gets the workstation's user the same way; another user closes the computer's files until the person at it allows them again. The message {t:computers.taskbar.unsent} names the connected computers that did not take the list.
+
+The congestion mark comes from the computer's last minute of measurements and is read again every minute; its description says what slows the computer.
 
 The list and the state are read again as soon as they change, without reloading the page.
 
@@ -55,9 +71,13 @@ The list and the state are read again as soon as they change, without reloading 
 - {t:computers.error.not_kept} The computer has not handed that secret over yet.
 - {t:computers.error.secret_unreadable} The key the secret was encrypted with no longer exists on the installation; tell the administrator.
 - {t:computers.error.invalid_upload} The file's upload did not finish; upload it again.
+- {t:computers.error.invalid_taskbar} An app lacks a name of up to 40 characters or an https:// address, or the list has more than 12 apps or two OPUS Players.
+- {t:computers.error.not_workstation} Only a workstation has a user and a taskbar.
+- Only an administrator makes the office's list.
 
 ## Related
 
 - [Files of guests on computers](help:files/guests)
 - [Notifications](help:account/notifications)
 - [Confirming it is you](help:account/confirm)
+- [The server's page](help:computers/machine)

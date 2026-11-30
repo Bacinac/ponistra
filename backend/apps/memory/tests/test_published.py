@@ -40,11 +40,23 @@ def test_a_project_keeps_its_public_rules_in_git_and_the_rest_beside_them(owner,
 
     texts = _texts(owner, project)
 
-    assert set(texts) == {"CLAUDE.md", "AGENTS.md", "CLAUDE.local.md", "AGENTS.override.md"}
+    assert set(texts) == {
+        "CLAUDE.md",
+        "AGENTS.md",
+        "CLAUDE.local.md",
+        "AGENTS.override.md",
+        ".agents/rules/memory.md",
+    }
     assert "pitaj `AskUserQuestion`." in texts["CLAUDE.md"]
     assert "pitaj a question at the end of the reply." in texts["AGENTS.md"]
-    for text in texts.values():
-        assert text.startswith("<!-- Published from the memory in Ponistra")
+    beside = texts[".agents/rules/memory.md"]
+    assert beside.startswith("---\ntrigger: always_on\n")
+    assert "Snimke" in beside and "release.sh" in beside and "`ponistra/project-new`" in beside
+    assert "Permisivne" not in beside and "Hrvatski" not in beside
+    for path, text in texts.items():
+        assert text.startswith("<!-- Published from the memory in Ponistra") or path == (
+            ".agents/rules/memory.md"
+        )
         assert "Ključ je u sefu" not in text
         for gone in ("project-old", "project-expired", "memory-index"):
             assert gone not in text
@@ -132,7 +144,13 @@ def test_files_are_written_only_where_git_ignores_the_local_ones_and_only_when_c
 
     assert published.published(owner, project) == [
         f"{FOLDER}/{name}"
-        for name in ("CLAUDE.md", "AGENTS.md", "CLAUDE.local.md", "AGENTS.override.md")
+        for name in (
+            "CLAUDE.md",
+            "AGENTS.md",
+            "CLAUDE.local.md",
+            "AGENTS.override.md",
+            ".agents/rules/memory.md",
+        )
     ]
     assert "Permisivne" in files.files[(FOLDER, "CLAUDE.md")]
     assert published.published(owner, project) == []
@@ -141,6 +159,7 @@ def test_files_are_written_only_where_git_ignores_the_local_ones_and_only_when_c
     assert published.published(owner, project) == [
         f"{FOLDER}/CLAUDE.local.md",
         f"{FOLDER}/AGENTS.override.md",
+        f"{FOLDER}/.agents/rules/memory.md",
     ]
 
     files.files[(FOLDER, ".gitignore")] = "CLAUDE.local.md\n"
@@ -209,6 +228,35 @@ def test_an_agent_finds_records_by_their_words_and_reads_one_whole(owner, scopes
     assert read["links"] == [{"name": "project-mb", "to": "ponistra/project-mb"}]
     with pytest.raises(Refused, match="no_record"):
         recall.read(owner, None, "ponistra", "project-secret")
+
+
+def test_what_agents_find_and_read_rises_within_its_grade_and_the_unread_shows(owner, scopes):
+    _, project = scopes
+    gate = _fact(owner, project, "project-gate", "vrata prije pusha", priority=0)
+    _fact(owner, project, "project-alpha", "alfa")
+    pinned = _fact(owner, project, "project-pinned", "pribadača", priority=1)
+    Record.objects.update(verified_on=timezone.localdate())
+
+    assert [each["name"] for each in recall.listed(owner, "ponistra")["records"]] == [
+        "project-pinned",
+        "project-alpha",
+        "project-gate",
+    ]
+    recall.found(owner, None, "vrata", "ponistra", 10)
+    recall.read(owner, None, "ponistra", "project-gate")
+    recall.read(owner, None, "ponistra", "project-gate")
+
+    shown = recall.listed(owner, "ponistra")["records"]
+    assert [each["name"] for each in shown] == ["project-pinned", "project-gate", "project-alpha"]
+    today = timezone.localdate().isoformat()
+    assert shown[1]["use"] == {"served": 1, "fetched": 2, "last": today}
+    assert shown[2]["use"] == {"served": 0, "fetched": 0, "last": None}
+    assert gate.uses.count() == 1 and not pinned.uses.exists()
+
+    gate.uses.update(day=timezone.localdate() - timedelta(100))
+    shown = recall.listed(owner, "ponistra")["records"]
+    assert [each["name"] for each in shown][1:] == ["project-alpha", "project-gate"]
+    assert shown[2]["use"]["served"] == 0 and shown[2]["use"]["last"] is not None
 
 
 def test_the_prompt_holds_every_layer_within_its_budget(owner, scopes):
@@ -281,6 +329,7 @@ def test_a_rule_reaches_the_agent_by_its_hook_its_topic_or_when_asked(owner, sco
     assert published.published(owner, project) == [
         f"{FOLDER}/CLAUDE.local.md",
         f"{FOLDER}/AGENTS.override.md",
+        f"{FOLDER}/.agents/rules/memory.md",
         f"{FOLDER}/.claude/skills/memory-deploy",
         f"{FOLDER}/.agents/skills/memory-deploy",
     ]

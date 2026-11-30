@@ -8,13 +8,16 @@ from django.test import AsyncClient, Client
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
-from apps.computers import alerts, link, streams
-from apps.computers.models import Code, Computer, Opening
+from apps.computers import alerts, link, seat, streams
+from apps.computers.models import Code, Computer, Opening, Taskbar
 from apps.push.models import Notice, Subscription
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
 
 FACTS = {"machine": {"hostname": "thinkpad-e14-bc1x"}, "image": {"follows": "stable"}}
+DESKTOP = {"machine": {"os": {"variant": "desktop"}}, "image": {"role": "workstation"}}
+MAIL = {"id": "mail", "name": "Pošta", "kind": "ponistra-path", "target": "/mail"}
+PLAYER = {"id": "player", "name": "Player", "kind": "player", "target": "https://opus.example"}
 
 
 def confirmed(client: Client, ago: timedelta = timedelta(0)) -> None:
@@ -184,6 +187,46 @@ def test_alert_changes_are_a_raise_a_severity_and_a_clear():
     assert alerts.changes([cleared], [cleared]) == []
 
 
+@pytest.mark.django_db
+def test_a_workstation_gets_its_user_and_a_taskbar_of_its_own_or_the_offices():
+    staff = administrator()
+    made = enrolled(staff)
+    ana = person("Ana@Example.com")
+    address = f"/api/computers/{made['id']}"
+    assert staff.patch(address, {"user": ana.user.pk}, content_type=JSON).json() == {
+        "error": "not_workstation"
+    }
+    Computer.objects.update(facts=DESKTOP)
+    assert staff.patch(address, {"user": ana.user.pk}, content_type=JSON).json() == {"unsent": []}
+    assert staff.patch(address, {"user": "ana"}, content_type=JSON).status_code == 400
+    listed = staff.get("/api/computers").json()
+    assert listed["computers"][0]["user"]["email"] == "ana@example.com"
+    assert listed["computers"][0]["taskbar"] is None
+    assert listed["taskbar"] == seat.default()
+
+    for wrong in (
+        [MAIL, MAIL],
+        [{**MAIL, "target": "//elsewhere"}],
+        [{**MAIL, "name": ""}],
+        [{**PLAYER, "target": "http://opus.example"}],
+        [PLAYER, {**PLAYER, "id": "player-2"}],
+        [{**MAIL, "id": f"app-{n}"} for n in range(13)],
+    ):
+        answer = staff.patch(address, {"taskbar": wrong}, content_type=JSON)
+        assert answer.json() == {"error": "invalid_taskbar"}, wrong
+    staff.patch(address, {"taskbar": [MAIL, PLAYER]}, content_type=JSON)
+    assert Computer.objects.get().taskbar == [MAIL, PLAYER]
+    staff.patch(address, {"taskbar": None}, content_type=JSON)
+    assert Computer.objects.get().taskbar is None
+
+    ana.patch(address, {"taskbar": [MAIL]}, content_type=JSON)
+    assert ana.put("/api/computers/taskbar", {"apps": [MAIL]}, content_type=JSON).status_code == 403
+    answer = staff.put("/api/computers/taskbar", {"apps": [MAIL]}, content_type=JSON)
+    assert answer.json() == {"unsent": []}
+    assert Taskbar.objects.get().apps == [MAIL]
+    assert staff.get("/api/computers").json()["taskbar"] == [MAIL]
+
+
 class Agent:
     """The machine's end of a link or of a stream."""
 
@@ -220,10 +263,10 @@ class Agent:
         self.to_server.send_nowait({"type": "websocket.disconnect", "code": code, "reason": reason})
 
 
-async def _linked(token: str, tg) -> Agent:
+async def _linked(token: str, tg, facts: dict = FACTS) -> Agent:
     agent = Agent(link.PATH, token, tg)
     assert await agent.message() == {"type": "websocket.accept", "subprotocol": link.SUBPROTOCOL}
-    agent.say({"type": "hello", "agent": "1.1", "facts": FACTS})
+    agent.say({"type": "hello", "agent": "1.1", "facts": facts})
     with fail_after(10):
         while not link.connected((await sync_to_async(Computer.objects.get)()).pk):
             await sleep(0.01)
@@ -378,4 +421,53 @@ async def test_a_stream_carries_bytes_both_ways_and_a_refusal_raises():
             while len(opening) < 3:
                 await sleep(0.01)
         assert opening[2] == (201, "application/json", b'{"name": "a"}')
+        agent.close()
+
+
+async def _answered(agent: Agent, status: int = 204) -> dict:
+    frame = await agent.frame()
+    agent.say({"type": "response", "id": frame["id"], "status": status})
+    return frame
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
+    staff = await sync_to_async(administrator)()
+    made = await sync_to_async(enrolled)(staff)
+    ana = await sync_to_async(person)("Ana@Example.com")
+    await sync_to_async(Computer.objects.update)(user=ana.user)
+    browser = AsyncClient()
+    await browser.aforce_login(staff.user)
+    async with create_task_group() as tg:
+        agent = await _linked(made["token"], tg, DESKTOP)
+        taskbar = await _answered(agent)
+        assert (taskbar["method"], taskbar["path"]) == ("PUT", seat.TASKBAR)
+        assert taskbar["body"] == {"apps": seat.default()}
+        assert taskbar["account"] == "admin@example.com"
+        user = await _answered(agent)
+        assert (user["path"], user["body"]) == (seat.USER, {"account": "ana@example.com"})
+
+        async def refusing():
+            await _answered(agent, 400)
+
+        tg.start_soon(refusing)
+        answer = await browser.put("/api/computers/taskbar", {"apps": [MAIL]}, content_type=JSON)
+        assert answer.json() == {"unsent": ["thinkpad-e14-bc1x"]}
+
+        async def answering():
+            frame = await agent.frame()
+            assert frame["body"] == {"apps": [PLAYER]}
+            agent.say({"type": "response", "id": frame["id"], "status": 204})
+            frame = await agent.frame()
+            assert frame["path"] == "/v1/pressure"
+            pressed = {"causes": [{"resource": "cpu", "level": "busy"}]}
+            agent.say({"type": "response", "id": frame["id"], "status": 200, "body": pressed})
+
+        tg.start_soon(answering)
+        address = f"/api/computers/{made['id']}"
+        answer = await browser.patch(address, {"taskbar": [PLAYER]}, content_type=JSON)
+        assert answer.json() == {"unsent": []}
+        answer = await browser.get("/api/computers/pressure")
+        assert answer.json() == {made["id"]: [{"resource": "cpu", "level": "busy"}]}
         agent.close()

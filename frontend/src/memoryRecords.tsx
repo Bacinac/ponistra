@@ -41,6 +41,7 @@ interface MemoryRecord {
   cause: string;
   held: boolean;
   whole: boolean;
+  use: { served: number; fetched: number; last: string | null };
 }
 
 const GRADES: Record<Grade, MessageKey> = {
@@ -270,7 +271,7 @@ function RecordDialog({
 }
 
 function RecordRow({ record, scope }: { record: MemoryRecord; scope: string }) {
-  const { t, formatDay, formatNumber } = useI18n();
+  const { t, formatDay, formatDays, formatNumber } = useI18n();
   const refresh = useRefresh();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -301,11 +302,17 @@ function RecordRow({ record, scope }: { record: MemoryRecord; scope: string }) {
         <span className="w-20 shrink-0 text-muted">{t(GRADES[record.grade])}</span>
         <span className="shrink-0 font-mono text-xs">{record.name}</span>
         <span className="min-w-0 truncate">{record.hook}</span>
-        {record.held && (
-          <span className="ml-auto shrink-0 text-xs text-muted">
-            {t('memory.records.fromFiles')}
-          </span>
-        )}
+        <span className="ml-auto flex shrink-0 gap-2 text-xs">
+          {record.held && <span className="text-muted">{t('memory.records.fromFiles')}</span>}
+          {record.use.last ? (
+            <span>
+              {formatNumber(record.use.served + record.use.fetched)} ·{' '}
+              {formatDays(record.use.last, record.use.last)}
+            </span>
+          ) : (
+            <span className="text-muted">{t('memory.records.unused')}</span>
+          )}
+        </span>
       </button>
       {open && (
         <div className="mt-2 ml-5 flex flex-col gap-2 text-sm">

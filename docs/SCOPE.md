@@ -2909,6 +2909,19 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     read by Caddy and LiveKit as they start, so it stays in `.env`, set by
     `ponistra relay <name>|none`, which starts the installation again with
     it; the backend never gets Docker to do it.
+  - *S2-11, a meeting in progress, built 2026-11-30.* The same user on a
+    second device made a second meeting, as one made now and not written to
+    stood nowhere. Whether a meeting is in progress is LiveKit's to say: its
+    webhook (signed with the installation's key over the body) tells of each
+    room started or finished, and each time every meeting is set by the rooms
+    LiveKit lists; the backend lists them as it starts and every minute while
+    one is in progress, since a room LiveKit dropped while stopping, or one
+    finished while the backend was away, is never told. A state the browser
+    reports would stay in progress for good once a laptop closes mid-call. A
+    conversation with a meeting in progress comes first in Conversations,
+    without messages too, and offers joining it rather than making another.
+    LiveKit is on the host's network, so the backend takes the webhook on
+    127.0.0.1 alone (`PONISTRA_HOOK_PORT`, 7883).
 - **D16: sheets at scale — closed 2026-10-20** (Ivo: "idemo sa sva tri
   koraka"). Measured on a 616 kB workbook of 11 sheets and 24,000 formulas: one
   tab whose Yjs state was 17.2 MB, 17.7 MB to the browser and 9–15 s on every

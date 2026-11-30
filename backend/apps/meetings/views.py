@@ -27,7 +27,7 @@ from apps.mail.imap import Failed
 from apps.mail.models import Account
 from apps.users.models import User
 
-from . import livekit, lobby, recordings, rings, stage
+from . import livekit, lobby, recordings, rings, rooms, stage
 from .models import Guest, Meeting, Recording, Ring
 from .tabs import named
 
@@ -590,6 +590,17 @@ def meeting_recordings(request, pk):
 def recording_again(request, pk):
     """Saves again a recording whose saving failed, for whoever started it."""
     return JsonResponse(recordings.describe(recordings.again(request.user, pk)), status=202)
+
+
+@csrf_exempt
+@require_POST
+async def told(request):
+    """LiveKit's webhook, signed with the installation's key over the body it carries."""
+    event = livekit.told(request.body, request.headers.get("Authorization", ""))
+    if event is None:
+        return JsonResponse({"error": "invalid"}, status=401)
+    await rooms.heard(event)
+    return HttpResponse(status=204)
 
 
 @csrf_exempt

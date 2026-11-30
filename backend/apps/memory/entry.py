@@ -211,6 +211,30 @@ def republished(owner, scope: Scope | None) -> dict:
         return {"not_published": str(failed)}
 
 
+def replaced_ones(owner_id: int, scope: Scope | None, replaces, name: str) -> list[Record]:
+    """The records `replaces` names, each by its name in the scope or as `scope/name` anywhere,
+    one or a list of them; a name that finds nothing, or the record itself, is refused."""
+    names = [replaces] if isinstance(replaces, str) else replaces
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        raise Refused(400, "invalid_replaces")
+    found = []
+    for each in dict.fromkeys(names):
+        where, _, named = each.rpartition("/")
+        if not where:
+            place = scope
+        elif where == "general":
+            place = None
+        else:
+            place = Scope.objects.filter(owner_id=owner_id, key=where).first()
+            if place is None:
+                raise Refused(404, f"no_replaced: {each}")
+        old = Record.objects.filter(owner_id=owner_id, scope=place, name=named).first()
+        if old is None or (old.scope_id == (scope.pk if scope else None) and named == name):
+            raise Refused(404, f"no_replaced: {each}")
+        found.append(old)
+    return found
+
+
 def entered(
     owner,
     scope: Scope | None,
@@ -218,7 +242,7 @@ def entered(
     given: dict,
     by: str,
     reason: str = "",
-    replaces: str | None = None,
+    replaces: str | list[str] | None = None,
     new: bool = False,
 ) -> Record:
     """The record of that name written as `given`, a new one or a change of the one there, with
@@ -240,10 +264,7 @@ def entered(
         record.save()
         if fields_of(record) != before:
             revised(record, before, by, reason)
-    if replaces:
-        old = Record.objects.filter(owner=owner, scope=scope, name=replaces).first()
-        if old is None or old.pk == record.pk:
-            raise Refused(404, "no_replaced")
+    for old in replaced_ones(owner.pk, scope, replaces, name) if replaces else []:
         before = fields_of(old)
         old.replaced_by = record
         old.save(update_fields=["replaced_by", "changed_at"])

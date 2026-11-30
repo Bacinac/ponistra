@@ -124,6 +124,7 @@ PARTS: dict[tuple[str, str], tuple[str, ...]] = {
     ("memory.Record", "owner"): (),
     ("memory.Revision", "owner"): (),
     ("memory.Imported", "owner"): (),
+    ("memory.Use", "owner"): (),
 }
 
 # The parts whose files come along, rather than a document's, which `documents/` carries.
@@ -136,6 +137,8 @@ LEFT: dict[tuple[str, str], str] = {
     ("versions.Version", "editors"): "through versions.VersionEditor",
     ("computers.Computer", "managers"): "through computers.Manager",
     ("documents.Node", "updated_by"): "the last to change a node, replaced by the next",
+    ("computers.Taskbar", "changed_by"): "the last to change the taskbar, replaced by the next",
+    ("computers.Computer", "user"): "who sits at a workstation, the computer's record",
     ("meetings.Meeting", "board_by"): "who has a board on the stage, gone when it is taken down",
     ("blobs.Upload", "user"): "a file arriving, gone once it has",
     ("access.OutsideLink", "visitor"): "whom a link signs in, exported as the link's own",

@@ -65,6 +65,7 @@ class Link:
         self._sending = asyncio.Lock()
         self.answers: dict[str, asyncio.Future] = {}
         self.streams: dict[str, asyncio.Future] = {}
+        self.tasks: set[asyncio.Task] = set()
 
     async def sent(self, message: dict) -> None:
         async with self._sending:
@@ -83,7 +84,15 @@ class Link:
         with suppress(OSError, RuntimeError):
             await self.sent({"type": "websocket.close", "code": code})
 
+    def started(self, work) -> None:
+        """Work that asks the machine, run beside the loop that reads its answers."""
+        task = asyncio.create_task(work)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
     def ended(self) -> None:
+        for task in self.tasks:
+            task.cancel()
         for waiting in (*self.answers.values(), *self.streams.values()):
             if not waiting.done():
                 waiting.set_exception(LinkDown())
@@ -189,6 +198,10 @@ async def _heard(held: Link, text: str) -> None:
     match frame.get("type"):
         case "hello":
             await _hello(held.computer, frame)
+            # `seat` sends through this module, so it is imported where it is used.
+            from . import seat
+
+            held.started(seat.caught_up(held.computer))
         case "alerts":
             given = frame.get("alerts")
             if isinstance(given, list):

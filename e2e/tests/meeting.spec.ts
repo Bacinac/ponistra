@@ -76,7 +76,7 @@ async function module(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Moduli' }).getByRole('link', { name }).click();
 }
 
-test('a meeting made now is joined from two devices that see each other, and left', async ({
+test('a meeting made now on one device is in progress in the conversations of another of the same user, joined from there, the two seeing each other, and left', async ({
   page,
   browser,
   baseURL,
@@ -95,8 +95,20 @@ test('a meeting made now is joined from two devices that see each other, and lef
   await expect(tiles(meeting)).toHaveCount(1);
   await expect(meeting).toHaveURL(/\/meet\/[0-9a-f-]{36}$/);
 
-  const there = await device(browser, baseURL!, problems);
-  await there.goto(new URL(meeting.url()).pathname);
+  const id = new URL(meeting.url()).pathname.split('/').pop()!;
+  const elsewhere = await device(browser, baseURL!, problems);
+  const { conversation } = (await (await elsewhere.request.get(`/api/meetings/${id}`)).json()) as {
+    conversation: string;
+  };
+  await module(elsewhere, 'Razgovori');
+  await elsewhere
+    .getByRole('link', { name: /Sastanak u tijeku/ })
+    .and(elsewhere.locator(`[href="/chat/${conversation}"]`))
+    .click();
+  const there = await beside(elsewhere, () =>
+    elsewhere.getByRole('main').getByRole('link', { name: 'Pridruži se' }).click(),
+  );
+  await expect(there).toHaveURL(new RegExp(`/meet/${id}$`));
   await expect(there.getByText(/^U sastanku: /)).toBeVisible();
   await there.getByRole('button', { name: 'Pridruži se' }).click();
   for (const each of [meeting, there]) {

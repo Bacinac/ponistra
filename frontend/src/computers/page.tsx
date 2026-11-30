@@ -2,16 +2,19 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Circle, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
+import { useSession } from '../auth';
 import { ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Frame, useWide } from '../frame';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { MachineContext, newMachineQueryClient, useMachine } from '../machines/api';
+import { MachineAccount, MachineContext, newMachineQueryClient, useMachine } from '../machines/api';
+import { Pill } from '../machines/parts';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
+import { CopyButton } from '../vault/parts';
 import {
   computerApi,
   refusalText,
@@ -21,17 +24,24 @@ import {
   useInstall,
   useManagerAdded,
   useManagerRemoved,
+  useOfficeTaskbar,
+  usePressures,
   useRemoved,
   useSecretOpened,
   useSticks,
   useTakenOver,
+  useWorkstation,
   type Answers,
+  type App,
+  type Cause,
   type Computer,
   type Detail,
   type Listed,
   type Made,
   type Secret,
+  type Sent,
 } from './data';
+import { TaskbarApps, workstation } from './taskbar';
 
 const tab =
   'rounded px-3 py-1.5 text-sm hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent';
@@ -69,7 +79,13 @@ export function ComputersPage() {
       {data && (
         <Routes>
           <Route index element={<First listed={data} />} />
-          <Route path=":id/*" element={<Opened />} />
+          <Route
+            path="taskbar"
+            element={
+              data.can_add ? <OfficeTaskbar listed={data} /> : <Navigate to="/computers" replace />
+            }
+          />
+          <Route path=":id/*" element={<Opened listed={data} />} />
         </Routes>
       )}
       {adding && <AddDialog onClose={() => setAdding(false)} />}
@@ -86,11 +102,51 @@ function First({ listed }: { listed: Listed }) {
   return <p className="text-sm text-muted">{t('computers.none')}</p>;
 }
 
+const ROLES: Record<string, MessageKey> = {
+  server: 'computers.install.role.server',
+  workstation: 'computers.install.role.workstation',
+};
+const VARIANT_ROLES: Record<string, string> = { base: 'server', desktop: 'workstation' };
+const CHANNELS: Record<string, MessageKey> = {
+  stable: 'computers.channel.stable',
+  test: 'computers.channel.test',
+};
+
+/** What sets one computer apart in the list: its role, the person at it, the version it runs and
+ * the channel it follows. */
+function described(computer: Computer, t: (key: MessageKey) => string) {
+  const image = computer.facts.image;
+  const role = image?.role || VARIANT_ROLES[computer.facts.machine?.os?.variant ?? ''];
+  const channel = image?.channel;
+  return [
+    role && ROLES[role] ? t(ROLES[role]) : role,
+    computer.user?.name,
+    image?.booted?.version,
+    channel && CHANNELS[channel] ? t(CHANNELS[channel]) : channel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
+  const { t } = useI18n();
+  if (!causes?.length) return null;
+  const congested = causes.some((cause) => cause.level === 'congested');
+  return (
+    <span title={causes.map((cause) => cause.text).join('\n')}>
+      <Pill tone={congested ? 'bad' : 'quiet'}>
+        {t(congested ? 'machine.pressure.congested' : 'machine.pressure.busy')}
+      </Pill>
+    </span>
+  );
+}
+
 function Side({ listed }: { listed: Listed }) {
   const { t, formatDate } = useI18n();
   const deleted = useCodeDeleted();
   const taken = useTakenOver();
   const navigate = useNavigate();
+  const pressures = usePressures(listed.computers.some((computer) => computer.connected));
   return (
     <nav aria-label={t('computers.title')} className="flex flex-col gap-4">
       <section className="flex flex-col gap-0.5">
@@ -99,14 +155,27 @@ function Side({ listed }: { listed: Listed }) {
             <Circle
               size={8}
               aria-label={t(computer.connected ? 'computers.connected' : 'computers.offline')}
-              className={computer.connected ? 'fill-accent text-accent' : 'text-muted'}
+              className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
             />
-            <span className="flex-1 truncate">{computer.name}</span>
-            {raised(computer).length > 0 && (
-              <span className="text-xs text-danger">{raised(computer).length}</span>
-            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex items-center gap-2">
+                <span className="flex-1 truncate">{computer.name}</span>
+                {computer.connected && <Congestion causes={pressures.data?.[computer.id]} />}
+                {raised(computer).length > 0 && (
+                  <span className="text-xs text-danger">{raised(computer).length}</span>
+                )}
+              </span>
+              <span className="truncate text-xs font-normal text-muted">
+                {described(computer, t)}
+              </span>
+            </span>
           </NavLink>
         ))}
+        {listed.can_add && (
+          <NavLink to="/computers/taskbar" className={sideRow}>
+            {t('computers.taskbar.office')}
+          </NavLink>
+        )}
       </section>
       {listed.codes.length > 0 && (
         <section aria-label={t('computers.codes')} className="flex flex-col gap-0.5">
@@ -163,16 +232,53 @@ function Side({ listed }: { listed: Listed }) {
   );
 }
 
-function Opened() {
-  const { id } = useParams();
-  return <ComputerView key={id} id={id!} />;
+function OfficeTaskbar({ listed }: { listed: Listed }) {
+  const { t } = useI18n();
+  const saved = useOfficeTaskbar();
+  return (
+    <div className="flex max-w-2xl flex-col gap-8">
+      <Headed heading={t('computers.taskbar.office')}>
+        <TaskbarApps
+          apps={listed.taskbar}
+          change={(apps) => saved.mutate(apps)}
+          pending={saved.isPending}
+          computers={listed.computers}
+        />
+        <SendResult sent={saved.data} error={saved.error} />
+      </Headed>
+    </div>
+  );
 }
 
-function ComputerView({ id }: { id: string }) {
+/** A save the machines did not all take: those linked that refused it, by name. */
+function SendResult({ sent, error }: { sent: Sent | undefined; error: Error | null }) {
+  const { t } = useI18n();
+  if (error) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        {refusalText(error, t)}
+      </p>
+    );
+  }
+  if (!sent?.unsent.length) return null;
+  return (
+    <p role="alert" className="text-sm text-danger">
+      {t('computers.taskbar.unsent')} {sent.unsent.join(', ')}
+    </p>
+  );
+}
+
+function Opened({ listed }: { listed: Listed }) {
+  const { id } = useParams();
+  return <ComputerView key={id} id={id!} listed={listed} />;
+}
+
+function ComputerView({ id, listed }: { id: string; listed: Listed }) {
   const { t } = useI18n();
   const [client] = useState(newMachineQueryClient);
   const api = useMemo(() => computerApi(id, t), [id, t]);
   const detail = useComputer(id);
+  const account = useSession().data?.user?.email.toLowerCase() ?? '';
   if (detail.error) {
     return (
       <p role="alert" className="text-sm text-danger">
@@ -184,18 +290,20 @@ function ComputerView({ id }: { id: string }) {
   return (
     <QueryClientProvider client={client}>
       <MachineContext value={api}>
-        <Pages detail={detail.data} />
+        <MachineAccount value={account}>
+          <Pages detail={detail.data} listed={listed} />
+        </MachineAccount>
       </MachineContext>
     </QueryClientProvider>
   );
 }
 
-function Pages({ detail }: { detail: Detail }) {
+function Pages({ detail, listed }: { detail: Detail; listed: Listed }) {
   const { t, formatDate } = useI18n();
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes([
     ...MACHINE_ROUTES,
-    { path: 'manage', element: <Manage detail={detail} /> },
+    { path: 'manage', element: <Manage detail={detail} listed={listed} /> },
   ]);
   return (
     <div className="flex flex-col gap-4">
@@ -233,11 +341,11 @@ function Pages({ detail }: { detail: Detail }) {
   );
 }
 
-function Manage({ detail }: { detail: Detail }) {
+function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
   const { t, formatDate } = useI18n();
   const alerts = raised(detail);
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex max-w-2xl flex-col gap-8">
       {alerts.length > 0 && (
         <Headed heading={t('computers.alerts')}>
           <ul className="flex flex-col gap-1 text-sm">
@@ -254,6 +362,7 @@ function Manage({ detail }: { detail: Detail }) {
         </Headed>
       )}
       <Managers detail={detail} />
+      {workstation(detail) && <Workstation detail={detail} listed={listed} />}
       <Secrets detail={detail} />
       <Removal detail={detail} />
     </div>
@@ -328,6 +437,73 @@ function Managers({ detail }: { detail: Detail }) {
   );
 }
 
+function Workstation({ detail, listed }: { detail: Detail; listed: Listed }) {
+  const { t } = useI18n();
+  const people = usePeople();
+  const changed = useWorkstation(detail.id);
+  const own = detail.taskbar;
+  const taskbar = (apps: App[] | null) => changed.mutate({ taskbar: apps });
+  return (
+    <>
+      <Headed heading={t('computers.user')}>
+        <select
+          aria-label={t('computers.user')}
+          value={detail.user?.id ?? ''}
+          disabled={changed.isPending}
+          onChange={(event) =>
+            changed.mutate({ user: event.target.value ? Number(event.target.value) : null })
+          }
+          className={`${field} max-w-sm`}
+        >
+          <option value="">{t('computers.user.none')}</option>
+          {detail.user && !people.data?.users.some((each) => each.id === detail.user?.id) && (
+            <option value={detail.user.id}>{detail.user.name}</option>
+          )}
+          {(people.data?.users ?? []).map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.name}
+            </option>
+          ))}
+        </select>
+      </Headed>
+      <Headed
+        heading={t('computers.taskbar')}
+        action={
+          <button
+            type="button"
+            className={button}
+            disabled={changed.isPending}
+            onClick={() => taskbar(own ? null : listed.taskbar)}
+          >
+            {t(own ? 'computers.taskbar.followOffice' : 'computers.taskbar.own')}
+          </button>
+        }
+      >
+        {own ? (
+          <TaskbarApps
+            apps={own}
+            change={taskbar}
+            pending={changed.isPending}
+            computers={listed.computers}
+          />
+        ) : (
+          <>
+            <p className="text-sm text-muted">{t('computers.taskbar.following')}</p>
+            <ol className="flex flex-col gap-1 text-sm">
+              {listed.taskbar.map((app) => (
+                <li key={app.id}>
+                  {app.name} <span className="text-muted">{app.target}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </Headed>
+      <SendResult sent={changed.data} error={changed.error} />
+    </>
+  );
+}
+
 const SECRETS: { secret: Secret; at: 'recovery_key_at' | 'backup_password_at' }[] = [
   { secret: 'recovery_key', at: 'recovery_key_at' },
   { secret: 'backup_password', at: 'backup_password_at' },
@@ -381,11 +557,7 @@ function SecretPart({ detail, secret, at }: { detail: Detail; secret: Secret; at
       <p className="text-sm text-muted">
         {at ? `${t('computers.secret.kept')} ${formatDate(at)}` : t('computers.secret.none')}
       </p>
-      {opened.data && (
-        <output className="block rounded border border-line bg-panel p-3 font-mono text-sm break-all select-all">
-          {opened.data.value}
-        </output>
-      )}
+      {opened.data && <SecretValue secret={secret} value={opened.data.value} />}
       {opened.error && (
         <p role="alert" className="text-sm text-danger">
           {refusalText(opened.error, t)}
@@ -395,9 +567,28 @@ function SecretPart({ detail, secret, at }: { detail: Detail; secret: Secret; at
   );
 }
 
+/** The key is typed on the machine's screen, so it is shown in groups of four, large; it is copied
+ * as the machine gave it. */
+function SecretValue({ secret, value }: { secret: Secret; value: string }) {
+  const { t } = useI18n();
+  const groups =
+    secret === 'recovery_key' ? (value.replace(/[\s-]/g, '').match(/.{1,4}/g) ?? []) : [value];
+  return (
+    <span className="flex items-start gap-2 rounded border border-line bg-panel p-3">
+      <output className="flex flex-1 flex-wrap gap-x-3 gap-y-1 font-mono text-xl break-all select-all">
+        {groups.map((group, index) => (
+          <span key={index}>{group}</span>
+        ))}
+      </output>
+      <CopyButton text={value} label={t('computers.secret.copy')} />
+    </span>
+  );
+}
+
 function Removal({ detail }: { detail: Detail }) {
   const { t } = useI18n();
   const removed = useRemoved();
+  const opened = useSecretOpened(detail.id);
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   return (
@@ -426,6 +617,30 @@ function Removal({ detail }: { detail: Detail }) {
           }
         >
           {t('computers.remove.text').replace('{name}', detail.name)}
+          {detail.recovery_key_at && (
+            <span className="mt-3 flex flex-col gap-2">
+              <span>{t('computers.remove.onlyCopy')}</span>
+              {opened.data ? (
+                <SecretValue secret="recovery_key" value={opened.data.value} />
+              ) : (
+                <span>
+                  <button
+                    type="button"
+                    className={button}
+                    disabled={opened.isPending}
+                    onClick={() => opened.mutate('recovery_key')}
+                  >
+                    {t('computers.remove.openKey')}
+                  </button>
+                </span>
+              )}
+              {opened.error && (
+                <span role="alert" className="text-danger">
+                  {refusalText(opened.error, t)}
+                </span>
+              )}
+            </span>
+          )}
         </ConfirmDialog>
       )}
     </Headed>

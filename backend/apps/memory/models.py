@@ -274,6 +274,26 @@ class Reader(models.Model):
         return f"{self.record_id} {self.agent_id}"
 
 
+class Use(models.Model):
+    """How often a record reached an agent on one day (MB7): served among a search's hits, or
+    fetched whole. A file or a prompt every session reads tells nothing of what is needed, so only
+    these count."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    record = models.ForeignKey(Record, on_delete=models.DB_CASCADE, related_name="uses")
+    day = models.DateField()
+    served = models.PositiveIntegerField(default=0)
+    fetched = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["record", "day"], name="memory_use_once")]
+
+    def __str__(self) -> str:
+        return f"{self.record_id} {self.day}"
+
+
 class Link(models.Model):
     """A record naming another (`[[name]]`), kept as written while nothing of that name exists."""
 

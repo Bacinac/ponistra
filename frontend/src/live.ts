@@ -40,6 +40,8 @@ export interface Summary {
   threads: number;
   /** When a message was last written, edited or taken back. */
   changed: string;
+  /** The meeting in progress in it, from any device of the user's or anyone else in it. */
+  call: string | null;
   last: {
     id: number;
     by: string;

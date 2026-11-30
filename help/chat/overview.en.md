@@ -14,11 +14,12 @@ Conversations are short messages among the installation's users: with one collea
 ### The list of conversations
 
 1. In the left column, under {t:chat.conversations}, conversations are ordered by their last message, and each shows that message and the number of unread ones.
-2. Below the list a link leads to contacts.
+2. A conversation with a meeting in progress stands at the top marked {t:chat.inCall}, a meeting's conversation without a single message too. So you join a meeting you started on one device from another as well: open the conversation and press {t:meeting.join}.
+3. Below the list a link leads to contacts.
 
 ### A conversation
 
-- {t:meeting.now} in a conversation opens a meeting for it and rings everyone in it. In a meeting's conversation {t:meeting.join} stands in its place.
+- {t:meeting.now} in a conversation opens a meeting for it and rings everyone in it. In a meeting's conversation, and in any conversation while its meeting is in progress, {t:meeting.join} stands in its place.
 - {t:meeting.now} in a channel opens a meeting without ringing and posts the message {t:chat.meetingOpened} with the button {t:meeting.join}; whoever joins becomes a member of the channel.
 - Beside a direct conversation a dot and {t:chat.online} show that the colleague has Ponistra open, and in a group the header says how many are online.
 - {t:meeting.now} in the page's header opens a new meeting without a conversation.

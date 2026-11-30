@@ -4,6 +4,7 @@ import {
   deleteJson,
   getFreshJson,
   getJson,
+  patchJson,
   postJson,
   putJson,
   uploadThrough,
@@ -23,6 +24,20 @@ export interface Alert {
   cleared_at?: string | null;
 }
 
+export type AppKind = 'ponistra-path' | 'guest' | 'url' | 'player';
+
+export interface App {
+  id: string;
+  name: string;
+  kind: AppKind;
+  target: string;
+}
+
+export interface Facts {
+  machine?: { os?: { variant?: string } };
+  image?: { role?: string; channel?: string; booted?: { version?: string } | null };
+}
+
 export interface Computer {
   id: string;
   name: string;
@@ -30,12 +45,14 @@ export interface Computer {
   connected_at: string | null;
   seen_at: string | null;
   agent: string;
-  facts: { image?: { variant?: string; version?: string } } & Record<string, unknown>;
+  facts: Facts;
   alerts: Alert[];
   enrolled_at: string;
   left_at: string | null;
   recovery_key_at: string | null;
   backup_password_at: string | null;
+  user: Person | null;
+  taskbar: App[] | null;
 }
 
 export interface Code {
@@ -50,6 +67,20 @@ export interface Listed {
   orphaned: Computer[];
   codes: Code[];
   can_add: boolean;
+  taskbar: App[];
+}
+
+export interface Cause {
+  resource: string;
+  level: 'busy' | 'congested';
+  text: string;
+}
+
+/** What each linked computer said slows it down this minute, null for one that did not say. */
+export type Pressures = Record<string, Cause[] | null>;
+
+export interface Sent {
+  unsent: string[];
 }
 
 export interface Person {
@@ -119,6 +150,16 @@ export function useComputer(id: string) {
   });
 }
 
+/** The agent's samples change by the minute and announce nothing, so the list asks each minute. */
+export function usePressures(enabled: boolean) {
+  return useQuery({
+    queryKey: ['computers', 'pressure'],
+    queryFn: () => getFreshJson<Pressures>('/api/computers/pressure'),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
 export function useSticks(enabled: boolean) {
   return useQuery({
     queryKey: ['computers', 'sticks'],
@@ -152,6 +193,14 @@ export const useManagerAdded = (id: string) =>
 
 export const useManagerRemoved = (id: string) =>
   useChanged((user: number) => deleteJson(`/api/computers/${id}/managers/${user}`));
+
+export const useOfficeTaskbar = () =>
+  useChanged((apps: App[]) => putJson<Sent>('/api/computers/taskbar', { apps }));
+
+export const useWorkstation = (id: string) =>
+  useChanged((change: { user?: number | null; taskbar?: App[] | null }) =>
+    patchJson<Sent>(`/api/computers/${id}`, change),
+  );
 
 export const useSecretOpened = (id: string) =>
   useChanged((secret: Secret) =>

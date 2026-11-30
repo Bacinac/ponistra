@@ -1,0 +1,15 @@
+{
+  "order": 30,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [],
+  "describes": {
+    "frontend/src/machines/Guests.tsx#GuestGroups": "4cb5304f2af2",
+    "frontend/src/machines/Backups.tsx#BackupParts": "dd691cc0d3a2",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "f3cb10a03a73",
+    "frontend/src/machines/Backups.tsx#RuleForm": "1aacdce17d0f",
+    "frontend/src/machines/Backups.tsx#CopyList": "b0d822a35606",
+    "frontend/src/machines/Disks.tsx#Pools": "d153bae678f0",
+    "frontend/src/machines/Ponistra.tsx#PonistraHere": "505eba1be7b6"
+  }
+}

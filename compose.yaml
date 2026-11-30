@@ -72,6 +72,9 @@ services:
       RESTIC_CACHE_DIR: /tmp/restic
     extra_hosts:
       - host.docker.internal:host-gateway
+    # LiveKit, on the host's own network, tells the backend of its rooms here.
+    ports:
+      - "127.0.0.1:${PONISTRA_HOOK_PORT:-7883}:8030"
     volumes:
       - ./volumes/blobs:/data/blobs
       - ./volumes/backup:/backup
@@ -281,6 +284,10 @@ services:
           udp_port: 3478
           tls_port: 5349
           external_tls: true
+        webhook:
+          api_key: ponistra
+          urls:
+            - http://127.0.0.1:${PONISTRA_HOOK_PORT:-7883}/api/meetings/livekit
     read_only: true
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]

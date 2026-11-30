@@ -7,7 +7,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 ### Instructions at the start
 
 1. Connect the agent to Ponistra (see [Connecting an outside agent](help:agents/connecting)).
-2. An agent that reads files, such as Claude Code or Codex, finds the project's instructions in the project's folder and asks for nothing.
+2. An agent that reads files, such as Claude Code, Codex or Antigravity, finds the project's instructions in the project's folder and asks for nothing.
 3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude` or `codex`) and how many tokens they may take. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool.
 
 ### Finding and reading records
@@ -20,7 +20,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 1. On the module rail press {t:rail.projects}, then {t:workspace.view.memory} at the top of the page.
 2. Under {t:memory.records} choose the {t:memory.records.scope}: {t:workspace.general}, a host or a project. Each shows how many records it holds.
-3. The records stand in the order they reach agents. A row shows the grade, the name and the summary; pressing it opens the text, the reason and the origin. A record the memory files still keep is marked {t:memory.records.fromFiles} and cannot be changed.
+3. The records stand in the order they reach agents. A row shows the grade, the name, the summary and how often agents used the record in the last 90 days with the day it was last used, or {t:memory.records.unused}; pressing it opens the text, the reason and the origin. A record the memory files still keep is marked {t:memory.records.fromFiles} and cannot be changed.
 4. {t:memory.records.edit} opens the record in the form, and {t:memory.records.remove} deletes it after the question {t:memory.records.removeHeading} Its revision stays.
 5. {t:memory.records.new} opens the same form for a new record in the chosen scope. Your record, a rule too, is written at once, and a published scope's instruction files are written again. Where the scope holds nothing, it says {t:memory.records.none}
 6. {t:memory.records.published} beside the chosen scope turns publishing on: its instruction files are written from the records from then on, and the import no longer reads them. It turns on only once no instructions imported whole stand in the scope and its rules fit their budget; the files are written at once. For a project, Claude Code's own memory is turned off as well (`autoMemoryEnabled: false` in `.claude/settings.local.json`). Turned off, the files stay as they are, kept again by whoever edits them, and the next import reads them.
@@ -51,7 +51,7 @@ The form has the fields:
 
 ### Taking instructions apart
 
-Instructions imported whole are taken apart into records of their own with the command `manage.py propose_records <file>` (or `-` for standard input) on the server. The JSON file names groups, each with a title, a reason and a recommendation, and in them records with their scope, name and record fields. Each record becomes a proposal and passes the same check as every other entry; if any is refused, nothing is proposed and the message names the scope and the record. The groups are added beside those already waiting, and the owner gets one notification. A record carrying `replaces` stands, once accepted, in place of the named record, most often the instructions imported whole; taking the proposal back returns the replaced record to its place.
+Instructions imported whole are taken apart into records of their own with the command `manage.py propose_records <file>` (or `-` for standard input) on the server. The JSON file names groups, each with a title, a reason and a recommendation, and in them records with their scope, name and record fields. Each record becomes a proposal and passes the same check as every other entry; if any is refused, nothing is proposed and the message names the scope and the record. The groups are added beside those already waiting, and the owner gets one notification. A record carrying `replaces` stands, once accepted, in place of the named records, most often the instructions imported whole: a name alone is a record of the same scope, `scope/name` one of any scope (`general/name` for everything), and a list names several, so that a rule repeated across projects becomes one general rule. Taking the proposal back returns each replaced record to its place, and every scope touched is published again.
 
 ### The owner's preview
 
@@ -65,18 +65,19 @@ A record has a grade. A fact stands as one line in the index. The course of a se
 - By topic: the rule is published as a skill. The agent sees only the hook at the start, which says when the rule holds, and loads the whole text when a task comes to that topic.
 - When asked: the rule stands only in the index.
 
-Instructions imported from a `CLAUDE.md` file stay one record and are published whole until they are taken apart into rules of their own. The order within each layer follows the priority, the grade and the day the record was last found true, so the text stays the same while nothing changes. Where a layer's rules fall into more than one tier of priority, each tier stands under its own heading: Hard limits, Working rules and Further rules.
+Instructions imported from a `CLAUDE.md` file stay one record and are published whole until they are taken apart into rules of their own. The order within each layer follows the priority, the grade, how often agents used the record in the last 90 days and the day it was last found true, so the text stays the same while nothing changes. A use is the record among the hits of `memory_search` or read whole with `memory_read`; files and prompts every session reads count nothing. Use counts by powers of two, so one more use rarely moves a record, and it never lifts a record above a higher priority or grade. Where a layer's rules fall into more than one tier of priority, each tier stands under its own heading: Hard limits, Working rules and Further rules.
 
 Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, the index 1,500 and the excerpt of the plan 800. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
 
-The general instructions are published as two files beside the workspace's global `CLAUDE.md`: `CLAUDE.md` for Claude and `AGENTS.md` for Codex, the same records in each tool's words.
+The general instructions are published as two files beside the workspace's global `CLAUDE.md`: `CLAUDE.md` for Claude and `AGENTS.md` for Codex, the same records in each tool's words. Antigravity, Google's CLI, reads the same `AGENTS.md` once its global `AGENTS.md` points at it.
 
-A project gets four files, each saying it was published from the database and is never edited by hand:
+A project gets five files, each saying it was published from the database and is never edited by hand:
 
 - `CLAUDE.md` and `AGENTS.md` in git carry only the project's public rules.
 - `CLAUDE.local.md` carries the internal rules, the index of facts and the excerpt of the plan.
 - `AGENTS.override.md` carries every layer in one file of at most 32 KiB, as Codex reads one file a folder.
-- `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic, the project's, its host's and the general ones, the same text for Claude and for Codex. The skill of a rule no longer of a topic is removed.
+- `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, the excerpt of the plan and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
+- `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic, the project's, its host's and the general ones, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
 
 The excerpt of the plan is read from the project's plan board: what is under way, the next steps and the decisions waiting for the owner. The state stays on the board and is not copied into the memory.
 
@@ -84,7 +85,7 @@ Secret records never reach the files. A record given to some agents reaches only
 
 Every record enters the same way, whether an agent writes it, the owner in the form or the taking apart of imported instructions, and passes the same check, without a model. Its origin, who decided it, on which day and after what, stands only in its fields. A date in the summary or in a rule's text is refused, and so is a sentence saying who said or asked for what anywhere in the text (such as "Ivo said", "the user asked", "(Ivo 12.11.)"). Text within code marks is not checked.
 
-A write through `memory_write` checks whether a record with a similar index line exists. If one does, the write is refused with the names of the similar records, so the agent changes the existing one or says outright that the record is new. A record can carry the key of the plan step it belongs to and the name of the record it replaces.
+A write through `memory_write` checks whether a record with a similar index line exists. If one does, the write is refused with the names of the similar records, so the agent changes the existing one or says outright that the record is new. A record can carry the key of the plan step it belongs to and the name of the record it replaces, as `scope/name` when it stands in another scope.
 
 ## Limits
 
@@ -104,7 +105,7 @@ Messages an agent can get:
 - `no_scope`, `no_record`: no project or record of that name exists, or the agent may not see it.
 - `over_budget`: the rules do not fit their budget of tokens; shorten them or raise the prompt's budget.
 - `not_decomposed`: instructions imported whole still stand in the scope; publishing turns on once they are taken apart.
-- `not_ignored`: the project's `.gitignore` does not name `CLAUDE.local.md`, `AGENTS.override.md`, `.claude/skills/memory-*` or `.agents/skills/memory-*`.
+- `not_ignored`: the project's `.gitignore` does not name `CLAUDE.local.md`, `AGENTS.override.md`, `.agents/rules/memory.md`, `.claude/skills/memory-*` or `.agents/skills/memory-*`.
 
 ## Related
 

@@ -9,7 +9,7 @@ from django.db import transaction
 
 from apps.core.api import Refused
 
-from .entry import checked, held_by_files, republished
+from .entry import checked, held_by_files, replaced_ones, republished
 from .models import Advice, Proposal, Record, Scope
 from .records import fields_of, linked, removed, revised
 
@@ -114,12 +114,12 @@ def proposed(
     reason: str,
     by: str,
     remove: bool = False,
-    replaces: str | None = None,
+    replaces: str | list[str] | None = None,
     tell: bool = True,
 ) -> Proposal:
     """A record's change waiting for its owner: `values` over the record there, or it taken away;
-    accepted, it stands in place of the record `replaces` names. The owner hears of it unless the
-    caller tells them of many at once."""
+    accepted, it stands in place of the records `replaces` names, in its scope or any other. The
+    owner hears of it unless the caller tells them of many at once."""
     from .ledger import hash_of, tell_owner
 
     if not isinstance(reason, str) or not reason.strip():
@@ -135,9 +135,11 @@ def proposed(
     else:
         after = _stored(checked(values, record, name))
     if replaces is not None:
-        if remove or replaces == name or not _named(owner.pk, scope, replaces):
+        if remove:
             raise Refused(404, "no_replaced")
-        after["replaces"] = replaces
+        after["replaces"] = ", ".join(
+            str(old) for old in replaced_ones(owner.pk, scope, replaces, name)
+        )
     before, shown = rendered(current), rendered(after)
     if after is not None and shown == before:
         raise Refused(400, "unchanged")
@@ -161,10 +163,6 @@ def proposed(
     return proposal
 
 
-def _named(owner_id: int, scope: Scope | None, name: str) -> bool:
-    return Record.objects.filter(owner_id=owner_id, scope=scope, name=name).exists()
-
-
 def applied(proposal: Proposal) -> bool:
     """The record written as the proposal says, within the caller's transaction, while it is still
     the one proposed over; False once it moved on."""
@@ -176,6 +174,7 @@ def applied(proposal: Proposal) -> bool:
     if (hash_of(now) if record else "") != proposal.base_hash:
         return False
     by, why = f"proposal {proposal.pk}", proposal.reason
+    touched: set[Scope | None] = {scope}
     if proposal.removes:
         if held_by_files(record, scope):
             raise Refused(409, "kept_in_files")
@@ -190,24 +189,33 @@ def applied(proposal: Proposal) -> bool:
         record.save()
         revised(record, before, by, why, proposal)
         linked(proposal.owner_id, [record])
-        _replace(proposal, scope, record, by)
+        touched |= _replace(proposal, scope, record, by)
     proposal.written_hash = "" if proposal.removes else hash_of(rendered(_kept(record)))
-    transaction.on_commit(lambda: republished(proposal.owner, scope))
+    transaction.on_commit(lambda: [republished(proposal.owner, each) for each in touched])
     return True
 
 
-def _replace(proposal: Proposal, scope: Scope | None, record: Record, by: str) -> None:
-    name = proposal.values.get("replaces")
-    old = _record(proposal.owner_id, scope, name) if name else None
-    if old is None or old.replaced_by_id is not None:
-        return
-    before = fields_of(old)
-    old.replaced_by = record
-    old.save(update_fields=["replaced_by", "changed_at"])
-    revised(old, before, by, f"replaced by {record.name}", proposal)
+def _replace(proposal: Proposal, scope: Scope | None, record: Record, by: str) -> set[Scope | None]:
+    """The records the proposal replaces set aside for it, each named in its own scope or as
+    `scope/name`; the scopes they stood in."""
+    touched: set[Scope | None] = set()
+    for each in filter(None, (proposal.values.get("replaces") or "").split(", ")):
+        where, _, name = each.rpartition("/")
+        place = _scope(proposal.owner_id, where) if where else scope
+        old = _record(proposal.owner_id, place, name)
+        if old is None or old.replaced_by_id is not None:
+            continue
+        before = fields_of(old)
+        old.replaced_by = record
+        old.save(update_fields=["replaced_by", "changed_at"])
+        revised(old, before, by, f"replaced by {record.name}", proposal)
+        touched.add(place)
+    return touched
 
 
-def _restored(proposal: Proposal, record: Record, by: str) -> None:
+def _restored(proposal: Proposal, record: Record, by: str) -> set[Scope | None]:
+    """The records the proposal replaced standing again; the scopes they stand in."""
+    touched: set[Scope | None] = set()
     for revision in proposal.revisions.exclude(record=record).exclude(record=None):
         old = Record.objects.select_for_update().get(pk=revision.record_id)
         if old.replaced_by_id != record.pk:
@@ -216,6 +224,8 @@ def _restored(proposal: Proposal, record: Record, by: str) -> None:
         old.replaced_by = None
         old.save(update_fields=["replaced_by", "changed_at"])
         revised(old, before, by, "taken back")
+        touched.add(old.scope)
+    return touched
 
 
 def taken_back(proposal: Proposal) -> None:
@@ -230,8 +240,9 @@ def taken_back(proposal: Proposal) -> None:
         raise Refused(409, "memory_changed")
     by, why = f"proposal {proposal.pk}", "taken back"
     revisions = proposal.revisions.order_by("-at", "-pk")
+    touched: set[Scope | None] = {scope}
     if record is not None:
-        _restored(proposal, record, by)
+        touched |= _restored(proposal, record, by)
         revisions = revisions.filter(record=record)
     revision = revisions.first()
     if revision is None or revision.before is None:
@@ -246,7 +257,7 @@ def taken_back(proposal: Proposal) -> None:
         record.save()
         revised(record, before, by, why)
         linked(proposal.owner_id, [record])
-    transaction.on_commit(lambda: republished(proposal.owner, scope))
+    transaction.on_commit(lambda: [republished(proposal.owner, each) for each in touched])
 
 
 def proposed_together(owner, groups: list, by: str) -> list[Proposal]:

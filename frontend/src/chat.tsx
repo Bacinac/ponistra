@@ -1220,7 +1220,9 @@ export function ConversationPage({ id }: { id: string }) {
     void navigate(`/chat/${id}`, { replace: true, state: null });
   }, [asked, id, navigate]);
   const meetingWindow = useMeetingWindow();
-  const online = useSummary(id)?.online ?? [];
+  const summary = useSummary(id);
+  const online = summary?.online ?? [];
+
   const calling = useMutation({
     mutationFn: (_beside: MeetingWindow) =>
       postJson<Meeting>('/api/meetings', { conversation: id }),
@@ -1249,6 +1251,7 @@ export function ConversationPage({ id }: { id: string }) {
   if (shown.isError) return <p className="text-sm text-danger">{errorMessage(shown.error, t)}</p>;
   if (!shown.data) return <Navigate to="/chat" replace />;
   const { kind, people, meeting, joined, removable } = shown.data;
+  const joinable = summary?.call ?? (kind === 'meeting' ? meeting : null);
   const channel = kind === 'channel';
   const problem = calling.error ?? leaving.error ?? joining.error ?? removing.error;
   let opened: ReactNode = null;
@@ -1328,8 +1331,8 @@ export function ConversationPage({ id }: { id: string }) {
                   .filter(Boolean)
                   .join(' · ')}
         </p>
-        {channel && !joined ? null : kind === 'meeting' && meeting ? (
-          <MeetingLink path={`/meet/${meeting}`} className={`${button} shrink-0`}>
+        {channel && !joined ? null : joinable ? (
+          <MeetingLink path={`/meet/${joinable}`} className={`${button} shrink-0`}>
             <Video size={16} aria-hidden />
             {t('meeting.join')}
           </MeetingLink>
@@ -1428,6 +1431,11 @@ export function Conversations({ current }: { current: string | null }) {
                   ) : (
                     <Hash size={12} aria-hidden className="mr-1 inline" />
                   ))}
+                {each.call && (
+                  <span role="img" aria-label={t('chat.inCall')} className="mr-1 text-accent">
+                    <Video size={12} aria-hidden className="inline" />
+                  </span>
+                )}
                 {each.kind === 'direct' && each.online.length > 0 && (
                   <span
                     role="img"
@@ -1453,7 +1461,7 @@ export function Conversations({ current }: { current: string | null }) {
                       : t('chat.files').replace('{count}', formatNumber(each.last.files)))}
                 </>
               ) : (
-                t('chat.empty')
+                t(each.call ? 'chat.inCall' : 'chat.empty')
               )}
             </span>
           </span>

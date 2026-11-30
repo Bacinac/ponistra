@@ -4,7 +4,14 @@ import { NavLink, Outlet } from 'react-router';
 import { Brand } from '../Brand';
 import { LANGUAGES, useI18n } from '../i18n';
 import { button, field, primaryButton } from '../styles';
-import { MachineContext, MachineError, machineApi, newMachineQueryClient, useMachine } from './api';
+import {
+  MachineAccount,
+  MachineContext,
+  MachineError,
+  machineApi,
+  newMachineQueryClient,
+  useMachine,
+} from './api';
 import { Failure } from './parts';
 import { MACHINE_PAGES } from './routes';
 
@@ -56,15 +63,17 @@ function Session() {
   if (signed === 'out') return <SignIn signedIn={setSigned} />;
   return (
     <MachineContext value={api}>
-      <Shell
-        name={signed.name}
-        signOut={() =>
-          api.send('DELETE', '/session').finally(() => {
-            client.clear();
-            setSigned('out');
-          })
-        }
-      />
+      <MachineAccount value={signed.name}>
+        <Shell
+          name={signed.name}
+          signOut={() =>
+            api.send('DELETE', '/session').finally(() => {
+              client.clear();
+              setSigned('out');
+            })
+          }
+        />
+      </MachineAccount>
     </MachineContext>
   );
 }

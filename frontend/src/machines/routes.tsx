@@ -6,7 +6,8 @@ import { lazily } from '../lazily';
 import { useMachine } from './api';
 import { Guest } from './Guest';
 import { Guests } from './Guests';
-import { Hardware } from './Hardware';
+import { Backups, CopyFiles } from './Backups';
+import { Disks } from './Disks';
 import { Image } from './Image';
 import { Network } from './Network';
 import { Overview } from './Overview';
@@ -23,9 +24,10 @@ const Console = lazily(() => import('./Console'), 'Console');
 export const MACHINE_PAGES: { path: string; label: MessageKey; base?: boolean }[] = [
   { path: '', label: 'machine.page.overview' },
   { path: 'pressure', label: 'machine.page.pressure' },
-  { path: 'hardware', label: 'machine.page.hardware' },
+  { path: 'disks', label: 'machine.page.disks' },
   { path: 'image', label: 'machine.page.image' },
   { path: 'guests', label: 'machine.page.guests', base: true },
+  { path: 'backups', label: 'machine.page.backups', base: true },
   { path: 'network', label: 'machine.page.network', base: true },
   { path: 'ponistra', label: 'machine.page.ponistra' },
   { path: 'tasks', label: 'machine.page.tasks' },
@@ -49,7 +51,7 @@ function Missing() {
 export const MACHINE_ROUTES: RouteObject[] = [
   { index: true, element: <Overview /> },
   { path: 'pressure', element: <Pressure /> },
-  { path: 'hardware', element: <OnBase>{(base) => <Hardware pools={base} />}</OnBase> },
+  { path: 'disks', element: <OnBase>{(base) => <Disks pools={base} />}</OnBase> },
   { path: 'image', element: <Image /> },
   {
     path: 'guests',
@@ -82,6 +84,30 @@ export const MACHINE_ROUTES: RouteObject[] = [
     element: (
       <BaseOnly>
         <SnapshotFiles />
+      </BaseOnly>
+    ),
+  },
+  {
+    path: 'guests/:name/copies/:copy',
+    element: (
+      <BaseOnly>
+        <CopyFiles />
+      </BaseOnly>
+    ),
+  },
+  {
+    path: 'backups',
+    element: (
+      <BaseOnly>
+        <Backups />
+      </BaseOnly>
+    ),
+  },
+  {
+    path: 'backups/copies/:copy',
+    element: (
+      <BaseOnly>
+        <CopyFiles />
       </BaseOnly>
     ),
   },

@@ -29,7 +29,7 @@ import {
   type BluetoothState,
 } from './api';
 import { failure } from './failure';
-import { ActionButton, Problem, Row, useAction } from './rows';
+import { ActionButton, Page, Problem, Row, useAction } from './rows';
 
 export const BLUETOOTH = ['seat', 'bluetooth'] as const;
 
@@ -166,7 +166,16 @@ function Adapter({ adapter, devices }: { adapter: BluetoothAdapter; devices: Blu
 }
 
 /** The machine's Bluetooth: turned on, searched for devices, which are paired and connected. */
-export function BluetoothSection() {
+export function BluetoothPage() {
+  const { t } = useI18n();
+  return (
+    <Page title={t('seat.page.bluetooth')}>
+      <BluetoothSection />
+    </Page>
+  );
+}
+
+function BluetoothSection() {
   const { t } = useI18n();
   const state = useQuery({
     queryKey: BLUETOOTH,
@@ -181,17 +190,23 @@ export function BluetoothSection() {
 
   if (state.error && !state.data) {
     return (
-      <Headed heading={t('seat.bluetooth')}>
+      <Headed heading={t('seat.bluetooth.devices')}>
         <Problem message={failure(state.error, t, { 503: 'seat.bluetooth.down' })} />
       </Headed>
     );
   }
-  if (!adapter) return null;
+  if (!adapter) {
+    return (
+      <p className="text-sm text-muted">
+        {t(state.data ? 'seat.bluetooth.missing' : 'seat.loading')}
+      </p>
+    );
+  }
   const switching = control.isPending && control.variables?.path === 'bluetooth/power';
   const searching = control.isPending && control.variables?.path === 'bluetooth/scan';
   return (
     <Headed
-      heading={t('seat.bluetooth')}
+      heading={t('seat.bluetooth.devices')}
       action={
         <div className="flex flex-wrap items-center gap-2">
           {adapters.length > 1 && (

@@ -4,6 +4,7 @@ managers and sealed secrets, and the machine's own API reached through its link,
 A manager reaches the whole of a machine's API; anyone else only the console and the snapshot
 files of a guest the machine names them the owner of (decision z7), which the agent checks too."""
 
+import asyncio
 import json
 import re
 import secrets
@@ -21,10 +22,12 @@ from apps.core.sealed import opened
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
-from . import link, machine, streams
-from .models import Code, Computer, Manager, Opening
+from . import link, machine, seat, streams
+from .models import Code, Computer, Manager, Opening, Taskbar
 
 CHANGES = ("POST", "DELETE")
+# How long the list waits for a machine's last minute before it shows none.
+PRESSURE = 10
 LIFETIME = timedelta(days=7)
 # Without look-alikes (0/O, 1/I/L), in groups of four: read off a screen and typed on a machine.
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -50,7 +53,7 @@ def _person(user) -> dict:
 
 def _orphaned():
     living = Manager.objects.filter(user__is_active=True).values("computer")
-    return Computer.objects.exclude(pk__in=living)
+    return Computer.objects.exclude(pk__in=living).select_related("user")
 
 
 def _described(found: Computer) -> dict:
@@ -67,6 +70,8 @@ def _described(found: Computer) -> dict:
         "left_at": found.left_at,
         "recovery_key_at": found.recovery_key_at,
         "backup_password_at": found.backup_password_at,
+        "user": found.user and _person(found.user),
+        "taskbar": found.taskbar,
     }
 
 
@@ -80,13 +85,14 @@ def _code(found: Code) -> dict:
 
 
 def _listed(user) -> dict:
-    managed = Computer.objects.managed(user)
+    managed = Computer.objects.managed(user).select_related("user")
     codes = Code.objects.filter(made_by=user, used_at__isnull=True, expires_at__gt=timezone.now())
     return {
         "computers": [_described(each) for each in managed],
         "orphaned": [_described(each) for each in _orphaned()] if user.is_staff else [],
         "codes": [_code(each) for each in codes],
         "can_add": user.is_staff,
+        "taskbar": seat.office(),
     }
 
 
@@ -157,15 +163,105 @@ def _removed(user, pk) -> None:
     managed(user, pk).delete()
 
 
-@api("GET", "DELETE", confirmed=("DELETE",))
+def _person_of(given) -> User | None:
+    if given is None:
+        return None
+    person = (
+        User.objects.filter(pk=given, is_active=True, visitor=False, mailbox=False).first()
+        if type(given) is int
+        else None
+    )
+    if person is None:
+        raise Refused(400, "invalid_user")
+    return person
+
+
+def _changed(user, pk, given: dict) -> tuple[Computer, list[dict] | None, str | None]:
+    """The workstation's user and its own taskbar (null back to the office's) as given; what
+    the machine is to be sent of them."""
+    found = managed(user, pk)
+    apps = user_account = None
+    fields = []
+    if "user" in given:
+        found.user = _person_of(given["user"])
+        user_account = link.account(found.user) if found.user else ""
+        fields.append("user")
+    if "taskbar" in given:
+        found.taskbar = None if given["taskbar"] is None else seat.checked(given["taskbar"])
+        apps = found.taskbar if found.taskbar is not None else seat.office()
+        fields.append("taskbar")
+    if not fields:
+        raise Refused(400, "invalid_request")
+    if not seat.workstation(found):
+        raise Refused(409, "not_workstation")
+    found.save(update_fields=fields)
+    return found, apps, user_account
+
+
+@api("GET", "PATCH", "DELETE", confirmed=("DELETE",))
 async def computer(request, pk):
-    """The computer, its managers and who opened its secrets; DELETE removes it from Ponistra with
-    its key and password, which ends its link."""
+    """The computer, its managers and who opened its secrets; PATCH sets a workstation's user and
+    taskbar and sends them to it; DELETE removes it from Ponistra with its key and password,
+    which ends its link."""
     if request.method == "DELETE":
         await database(_removed)(request.user, pk)
         await link.dropped(pk)
         return HttpResponse(status=204)
+    if request.method == "PATCH":
+        found, apps, user = await database(_changed)(request.user, pk, body(request))
+        refused = await seat.sent(found, apps, user, link.account(request.user))
+        return JsonResponse({"unsent": [found.name] if refused else []})
     return JsonResponse(await database(_detail)(request.user, pk))
+
+
+@database
+def _office(user, given) -> list[dict]:
+    if not user.is_staff:
+        raise Refused(403, "forbidden")
+    apps = seat.checked(given)
+    Taskbar.objects.update_or_create(
+        pk=1, defaults={"apps": apps, "changed_by": user, "changed_at": timezone.now()}
+    )
+    return apps
+
+
+@api("PUT")
+async def taskbar(request):
+    """The office's taskbar, which an administrator sets for every workstation without a list of
+    its own; sent at once to those linked."""
+    apps = await _office(request.user, body(request).get("apps"))
+    unsent = await seat.spread(apps, link.account(request.user))
+    return JsonResponse({"unsent": unsent})
+
+
+@database
+def _linked(user) -> list[Computer]:
+    return [each for each in Computer.objects.managed(user) if link.connected(each)]
+
+
+async def _causes(found: Computer, account: str):
+    try:
+        async with asyncio.timeout(PRESSURE):
+            status, _, answer = await link.requested(found, "GET", "/v1/pressure", account)
+    except TimeoutError:
+        return None
+    if status != 200:
+        return None
+    try:
+        causes = json.loads(answer).get("causes")
+    except ValueError, AttributeError:
+        return None
+    return causes if isinstance(causes, list) else None
+
+
+@api("GET")
+async def pressure(request):
+    """What slows each linked computer the person manages down this minute (the machine's
+    `causes`), null for one that did not say."""
+    linked = await _linked(request.user)
+    account = link.account(request.user)
+    causes = await asyncio.gather(*(_causes(each, account) for each in linked))
+    return JsonResponse({str(each.pk): given for each, given in zip(linked, causes, strict=True)})
 
 
 @api("POST", confirmed=("POST",))
@@ -184,12 +280,7 @@ def taken_over(request, pk):
 @api("POST")
 def managers(request, pk):
     found = managed(request.user, pk)
-    given = body(request).get("user")
-    person = (
-        User.objects.filter(pk=given, is_active=True, visitor=False, mailbox=False).first()
-        if type(given) is int
-        else None
-    )
+    person = _person_of(body(request).get("user"))
     if person is None:
         raise Refused(400, "invalid_user")
     Manager.objects.get_or_create(computer=found, user=person)

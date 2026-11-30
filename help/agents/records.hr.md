@@ -7,7 +7,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 ### Upute na početku rada
 
 1. Povežite agenta s Ponistrom (vidi [Povezivanje vanjskog agenta](help:agents/connecting)).
-2. Agent koji čita datoteke, poput Claude Codea ili Codexa, upute projekta nalazi u mapi projekta i ne traži ništa.
+2. Agent koji čita datoteke, poput Claude Codea, Codexa ili Antigravityja, upute projekta nalazi u mapi projekta i ne traži ništa.
 3. Agent koji ne čita mapu projekta traži upute alatom `memory_prompt`, s ključem projekta, alatom za koji su pisane (`claude` ili `codex`) i brojem tokena koliko smije potrošiti. Pravila na temu tada dobiva kao popis sažetaka i čita ih alatom `memory_read`.
 
 ### Traženje i čitanje zapisa
@@ -20,7 +20,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 
 1. Na traci modula pritisnite {t:rail.projects}, pa {t:workspace.view.memory} na vrhu stranice.
 2. Pod {t:memory.records} odaberite {t:memory.records.scope}: {t:workspace.general}, domaćina ili projekt. Uz svaki stoji broj zapisa.
-3. Zapisi su složeni redom kojim stižu agentima. Redak pokazuje razred, ime i sažetak; pritiskom se otvaraju tekst, razlog i porijeklo. Zapis koji još čuvaju datoteke memorije označen je s {t:memory.records.fromFiles} i ne može se mijenjati.
+3. Zapisi su složeni redom kojim stižu agentima. Redak pokazuje razred, ime, sažetak i koliko su ga agenti koristili u zadnjih 90 dana s danom zadnjeg korištenja, ili {t:memory.records.unused}; pritiskom se otvaraju tekst, razlog i porijeklo. Zapis koji još čuvaju datoteke memorije označen je s {t:memory.records.fromFiles} i ne može se mijenjati.
 4. {t:memory.records.edit} otvara zapis u obrascu, a {t:memory.records.remove} ga briše nakon potvrde {t:memory.records.removeHeading} Revizija ostaje.
 5. {t:memory.records.new} otvara isti obrazac za novi zapis u odabranom opsegu. Vaš zapis, i pravilo, upisuje se odmah, a datoteke uputa objavljenog opsega pišu se ponovno. Kad u opsegu nema ničega, piše {t:memory.records.none}
 6. {t:memory.records.published} uz odabrani opseg uključuje izdavanje: njegove datoteke uputa od tada se pišu iz zapisa, a uvoz ih više ne čita. Uključuje se tek kad u opsegu ne stoji nijedna uputa uvezena u cjelini i kad pravila stanu u proračun; datoteke se pišu odmah. Za projekt se uz to gasi Claude Codeova vlastita memorija (`autoMemoryEnabled: false` u `.claude/settings.local.json`). Isključeno, datoteke ostaju kakve jesu i opet ih čuva onaj tko ih uređuje, a sljedeći uvoz ih čita.
@@ -51,7 +51,7 @@ Obrazac ima polja:
 
 ### Rastavljanje uputa
 
-Upute uvezene u cjelini rastavljaju se u pojedinačne zapise naredbom `manage.py propose_records <datoteka>` (ili `-` za standardni ulaz) na poslužitelju. Datoteka u JSON-u navodi skupine, svaku s naslovom, razlogom i preporukom, a u njima zapise s opsegom, imenom i poljima zapisa. Svaki zapis postaje prijedlog i prolazi istu provjeru kao svaki drugi unos; odbije li se ijedan, ne predlaže se ništa i poruka imenuje opseg i zapis. Skupine se dodaju uz one koje već čekaju, a vlasnik dobiva jednu obavijest. Zapis koji nosi `replaces` stoji, kad se prihvati, umjesto imenovanog zapisa, najčešće uputa uvezenih u cjelini; povratom prijedloga zamijenjeni zapis vraća se na svoje mjesto.
+Upute uvezene u cjelini rastavljaju se u pojedinačne zapise naredbom `manage.py propose_records <datoteka>` (ili `-` za standardni ulaz) na poslužitelju. Datoteka u JSON-u navodi skupine, svaku s naslovom, razlogom i preporukom, a u njima zapise s opsegom, imenom i poljima zapisa. Svaki zapis postaje prijedlog i prolazi istu provjeru kao svaki drugi unos; odbije li se ijedan, ne predlaže se ništa i poruka imenuje opseg i zapis. Skupine se dodaju uz one koje već čekaju, a vlasnik dobiva jednu obavijest. Zapis koji nosi `replaces` stoji, kad se prihvati, umjesto imenovanih zapisa, najčešće uputa uvezenih u cjelini: samo ime je zapis istog opsega, `opseg/ime` zapis bilo kojeg opsega (`general/ime` za opće), a popis imenuje više njih, pa pravilo ponovljeno u više projekata postaje jedno opće pravilo. Povratom prijedloga svaki se zamijenjeni zapis vraća na svoje mjesto, a svaki dotaknuti opseg izdaje se ponovno.
 
 ### Pregled za vlasnika
 
@@ -65,18 +65,19 @@ Zapis ima razred. Činjenica stoji kao jedan redak u kazalu. Tijek sesije ne upi
 - Na temu: pravilo se izdaje kao skill. Agent na početku vidi samo sažetak, koji kaže kad pravilo vrijedi, a puni tekst učitava kad zadatak dođe na tu temu.
 - Na upit: pravilo stoji samo u kazalu.
 
-Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se cijele dok se ne razlože u pojedinačna pravila. Redoslijed u svakom sloju određuju prioritet, razred i dan kad je zapis zadnji put potvrđen, pa je tekst isti dok se ništa ne promijeni. Kad pravila sloja padaju u više razina prioriteta, svaka razina stoji pod svojim naslovom: Hard limits, Working rules i Further rules.
+Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se cijele dok se ne razlože u pojedinačna pravila. Redoslijed u svakom sloju određuju prioritet, razred, koliko su ga agenti koristili u zadnjih 90 dana i dan kad je zapis zadnji put potvrđen, pa je tekst isti dok se ništa ne promijeni. Korištenje je zapis među pogocima alata `memory_search` ili pročitan cijeli alatom `memory_read`; datoteke i upute koje čita svaka sesija ne broje se. Korištenje se broji po potencijama broja dva, pa ga jedno korištenje više rijetko pomakne, i nikad ne podigne zapis iznad većeg prioriteta ili razreda. Kad pravila sloja padaju u više razina prioriteta, svaka razina stoji pod svojim naslovom: Hard limits, Working rules i Further rules.
 
 Svaki sloj ima proračun tokena: opće upute 4.000, domaćin 2.500, projekt 7.500, kazalo 1.500 i izvod iz plana 800. Pravila preko proračuna se ne režu, nego se izdavanje odbija dok se pravila ne skrate. Kazalo uzima onoliko redaka koliko stane i na kraju kaže koliko ih je još.
 
-Opće upute izdaju se u dvije datoteke pokraj globalnog `CLAUDE.md` radnog prostora: `CLAUDE.md` za Claude i `AGENTS.md` za Codex, isti zapisi s riječima svakog alata.
+Opće upute izdaju se u dvije datoteke pokraj globalnog `CLAUDE.md` radnog prostora: `CLAUDE.md` za Claude i `AGENTS.md` za Codex, isti zapisi s riječima svakog alata. Antigravity, Googleov CLI, čita isti `AGENTS.md` kad njegov globalni `AGENTS.md` pokazuje na nj.
 
-Za projekt nastaju četiri datoteke s napomenom da su izdane iz baze i da se ne uređuju ručno:
+Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne uređuju ručno:
 
 - `CLAUDE.md` i `AGENTS.md` u gitu nose samo javna pravila projekta.
 - `CLAUDE.local.md` nosi interna pravila, kazalo činjenica i izvod iz plana.
 - `AGENTS.override.md` nosi sve slojeve u jednoj datoteci do 32 KiB, jer Codex čita jednu datoteku po mapi.
-- `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu, iz projekta, njegova domaćina i općih uputa, za Claude i za Codex isti tekst. Skill pravila koje više nije na temu briše se.
+- `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, izvod iz plana i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
+- `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu, iz projekta, njegova domaćina i općih uputa, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
 
 Izvod iz plana čita se s ploče plana projekta: što je u radu, sljedeći koraci i odluke koje čekaju vlasnika. Stanje ostaje na ploči i ne prepisuje se u memoriju.
 
@@ -84,7 +85,7 @@ Tajni zapisi nikad ne ulaze u datoteke. Zapis dodijeljen pojedinim agentima dobi
 
 Svaki zapis ulazi istim putem, upisao ga agent, vlasnik u obrascu ili rastavljanje uvezenih uputa, i prolazi istu provjeru, bez modela. Porijeklo, odnosno tko je zapis odlučio, kojeg dana i nakon čega, stoji samo u svojim poljima. Datum u sažetku ili u tekstu pravila odbija se, kao i rečenica o tome tko je što rekao ili tražio bilo gdje u tekstu (primjerice „Ivo je rekao”, „korisnik tražio”, „(Ivo 12.11.)”). Tekst unutar oznake koda se ne provjerava.
 
-Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazalo. Ako postoji, upis se odbija s imenima sličnih zapisa, pa agent mijenja postojeći ili izričito kaže da je zapis nov. Zapis može nositi ključ koraka plana kojemu pripada i ime zapisa koji zamjenjuje.
+Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazalo. Ako postoji, upis se odbija s imenima sličnih zapisa, pa agent mijenja postojeći ili izričito kaže da je zapis nov. Zapis može nositi ključ koraka plana kojemu pripada i ime zapisa koji zamjenjuje, kao `opseg/ime` kad stoji u drugom opsegu.
 
 ## Ograničenja
 
@@ -104,7 +105,7 @@ Poruke koje agent može dobiti:
 - `no_scope`, `no_record`: projekt ili zapis tog imena ne postoji ili ga agent ne smije vidjeti.
 - `over_budget`: pravila ne stanu u proračun tokena; skratite ih ili povećajte proračun prompta.
 - `not_decomposed`: u opsegu još stoje upute uvezene u cjelini; izdavanje se uključuje tek kad se rastave.
-- `not_ignored`: `.gitignore` projekta ne navodi `CLAUDE.local.md`, `AGENTS.override.md`, `.claude/skills/memory-*` ili `.agents/skills/memory-*`.
+- `not_ignored`: `.gitignore` projekta ne navodi `CLAUDE.local.md`, `AGENTS.override.md`, `.agents/rules/memory.md`, `.claude/skills/memory-*` ili `.agents/skills/memory-*`.
 
 ## Povezano
 
