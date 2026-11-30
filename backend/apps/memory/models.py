@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -102,3 +103,162 @@ class Nightly(models.Model):
 
     def __str__(self) -> str:
         return "nightly"
+
+
+class Scope(models.Model):
+    """What a record of memory holds for besides everything (MB1): a host or a project of its
+    owner's, known by a key of its own (`dida`) rather than the folder a tool names it by. A
+    project retired keeps its records, archived."""
+
+    class Kind(models.TextChoices):
+        HOST = "host"
+        PROJECT = "project"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    key = models.SlugField(max_length=100)
+    kind = models.CharField(max_length=7, choices=Kind.choices)
+    title = models.CharField(max_length=200, blank=True)
+    folder = models.CharField(max_length=500, blank=True)
+    archived = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "key"], name="memory_scope_once")]
+
+    def __str__(self) -> str:
+        return self.key
+
+
+class Record(models.Model):
+    """One thing an owner's agents keep knowing (MB1), the store of it being this table alone:
+    for everything (no scope), a host or a project. A rule is given to every session within the
+    budget of its layer, a fact stands in the index by its rank, history is found only by search.
+    Empty `agents` lets every agent of the owner's read it."""
+
+    class Grade(models.TextChoices):
+        RULE = "rule"
+        FACT = "fact"
+        HISTORY = "history"
+
+    class Sensitivity(models.TextChoices):
+        PUBLIC = "public"
+        INTERNAL = "internal"
+        SECRET = "secret"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    scope = models.ForeignKey(
+        Scope, null=True, blank=True, on_delete=models.DB_CASCADE, related_name="records"
+    )
+    grade = models.CharField(max_length=7, choices=Grade.choices)
+    kind = models.CharField(max_length=20, blank=True)
+    name = models.CharField(max_length=200)
+    title = models.CharField(max_length=300, blank=True)
+    hook = models.TextField(blank=True)
+    body = models.TextField(blank=True)
+    why = models.TextField(blank=True)
+    how = models.TextField(blank=True)
+    priority = models.SmallIntegerField(default=0)
+    valid_until = models.DateField(null=True, blank=True)
+    verified_on = models.DateField(null=True, blank=True)
+    replaced_by = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="replaces"
+    )
+    session = models.CharField(max_length=64, blank=True)
+    sensitivity = models.CharField(
+        max_length=8, choices=Sensitivity.choices, default=Sensitivity.INTERNAL
+    )
+    agents = models.ManyToManyField("agents.Client", through="Reader", blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "scope", "name"], name="memory_record_once", nulls_distinct=False
+            )
+        ]
+        indexes = [models.Index(fields=["owner", "scope", "grade"], name="memory_record_layer")]
+
+    def __str__(self) -> str:
+        return f"{self.scope or 'general'}/{self.name}"
+
+
+class Reader(models.Model):
+    """An agent a record is given to, where it is given to some alone."""
+
+    record = models.ForeignKey(Record, on_delete=models.DB_CASCADE, related_name="+")
+    agent = models.ForeignKey("agents.Client", on_delete=models.DB_CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["record", "agent"], name="memory_reader_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.record_id} {self.agent_id}"
+
+
+class Link(models.Model):
+    """A record naming another (`[[name]]`), kept as written while nothing of that name exists."""
+
+    source = models.ForeignKey(Record, on_delete=models.DB_CASCADE, related_name="links")
+    name = models.CharField(max_length=200)
+    target = models.ForeignKey(
+        Record, null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="linked"
+    )
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["source", "name"], name="memory_link_once")]
+
+    def __str__(self) -> str:
+        return f"{self.source_id} → {self.name}"
+
+
+class Revision(models.Model):
+    """One change of a record, as its fields were before and after (none before for one made,
+    none after for one removed), so that any can be taken back; a record removed keeps these."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    record = models.ForeignKey(
+        Record, null=True, on_delete=models.DB_SET_NULL, related_name="revisions"
+    )
+    by = models.CharField(max_length=100)
+    reason = models.TextField(blank=True)
+    before = models.JSONField(null=True)
+    after = models.JSONField(null=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["record", "-at"], name="memory_revision_record")]
+
+    def __str__(self) -> str:
+        return f"{self.record_id} {self.by} {self.at:%Y-%m-%d}"
+
+
+class Imported(models.Model):
+    """The file a record came from while files still keep the memory (MB2): the store and file,
+    the hash and size of the text, and its frontmatter as written, which with the record's body
+    is that text again. An import repeated passes over files whose hash it already holds."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    store = models.CharField(max_length=500)
+    file = models.CharField(max_length=200)
+    record = models.OneToOneField(Record, on_delete=models.DB_CASCADE, related_name="imported")
+    hash = models.CharField(max_length=64)
+    bytes = models.PositiveIntegerField()
+    front = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "store", "file"], name="memory_imported_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.store}/{self.file}"
