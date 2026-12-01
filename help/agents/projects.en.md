@@ -47,7 +47,7 @@ The chats run Claude Code in the workspace, which signs in once, with a Claude s
 3. To a permission, press {t:workspace.yes} or {t:workspace.no}.
 4. A chat asking you questions with offered answers has no buttons there, but a red mark with the number of its questions (Questions for you: 2). Click the chat or the mark and the questions appear in the conversation, each on its own: a heading, the question and a button for each offered answer, its description below it.
 5. Press an answer to each question. Where more than one answer may be chosen, each press turns one on or off. Instead of an offered answer you can type your own into the field {t:workspace.ownAnswer} below the question.
-6. Once every question has an answer, press {t:workspace.sendAnswers}.
+6. Once every question has an answer, press {t:workspace.sendAnswers}. The question then stays in the conversation as the agent's words, with its heading and the offered answers, and your answer below it.
 
 The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also stand in the conversation when a waiting chat is selected.
 

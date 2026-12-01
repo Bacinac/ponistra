@@ -47,7 +47,7 @@ Razgovore vodi Claude Code u radnom prostoru, koji se prijavljuje jednom, pretpl
 3. Na dopuštenje pritisnite {t:workspace.yes} ili {t:workspace.no}.
 4. Razgovor koji vam postavlja pitanja s ponuđenim odgovorima ondje nema gumba, nego crvenu oznaku s brojem pitanja (Pitanja za vas: 2). Kliknite razgovor ili oznaku i pitanja se pojave u razgovoru, svako za sebe: naslov, pitanje i po jedan gumb za svaki ponuđeni odgovor, s njegovim opisom ispod.
 5. Na svako pitanje pritisnite odgovor. Gdje se smije odabrati više odgovora, svaki pritisak uključuje ili isključuje jedan. Umjesto ponuđenog odgovora možete upisati svoj u polje {t:workspace.ownAnswer} ispod pitanja.
-6. Kad svako pitanje ima odgovor, pritisnite {t:workspace.sendAnswers}.
+6. Kad svako pitanje ima odgovor, pritisnite {t:workspace.sendAnswers}. Pitanje zatim ostaje u razgovoru kao riječi agenta, s naslovom i ponuđenim odgovorima, a ispod njega vaš odgovor.
 
 Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgovoru kad je odabran razgovor koji čeka.
 

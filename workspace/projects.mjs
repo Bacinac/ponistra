@@ -270,6 +270,20 @@ const harnessed = (entry, text) => {
 
 // The owner's and the agent's words in the order said, each tool the agent used by its name, what
 // the harness told the agent as a line of its own, and how many images the owner sent with words.
+// A question the agent asked, as it read with its choices: Claude Code keeps no words the agent
+// wrote just before it, so the question is all that stays of that part of the conversation.
+const questionsOf = (questions) =>
+  questions
+    .map(({ header, question, options }) =>
+      [
+        header ? `**${header}** · ${question}` : String(question ?? ''),
+        ...(Array.isArray(options) ? options : []).map(({ label, description }) =>
+          description ? `- **${label}**: ${description}` : `- **${label}**`,
+        ),
+      ].join('\n'),
+    )
+    .join('\n\n');
+
 const saidIn = (lines) => {
   const said = [];
   for (const line of lines) {
@@ -308,7 +322,9 @@ const saidIn = (lines) => {
         const text = plain(block.text);
         if (text) said.push({ role: entry.type, text, at });
       } else if (block?.type === 'tool_use' && entry.type === 'assistant') {
-        said.push({ role: 'tool', text: toolOf(block), at });
+        if (block.name === 'AskUserQuestion' && Array.isArray(block.input?.questions))
+          said.push({ role: 'assistant', text: questionsOf(block.input.questions), at, asking: true });
+        else said.push({ role: 'tool', text: toolOf(block), at });
       }
     }
     if (images && said.length > before) said[before].images = images;
@@ -1499,6 +1515,9 @@ const chatAt = (id, place = {}) => {
   if (!transcript || !existsSync(transcript)) throw new Refusal(404, 'no_chat');
   const size = statSync(transcript).size;
   const page = pageOf(transcript, size, place);
+  // A question still waiting stands in the chat's own form for its answer, not twice.
+  if (live?.questions && page.said.at(-1)?.asking) page.said.pop();
+  page.said = page.said.map(({ asking, ...each }) => each);
   return {
     id,
     title: titleOf(tailOf(transcript, size)),
