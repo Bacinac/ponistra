@@ -4,9 +4,12 @@ import pytest
 from django.test import Client
 
 from apps.actions.models import ActionRun
-from apps.workspace.models import Limits, Spend, Stretch, Transcript
-from apps.workspace.spend import summed
-from apps.workspace.worked import CLOCKIFY, Found, Spent, hours, kept
+from apps.blobs.tests.uploads import uploaded
+from apps.documents.models import BoardEntry
+from apps.documents.tests.test_views import create
+from apps.workspace.models import Commit, Limits, Prompts, Spend, Stretch, Transcript
+from apps.workspace.spend import analysed, summed
+from apps.workspace.worked import CLOCKIFY, Found, Spent, committed, hours, kept, marks
 
 pytestmark = pytest.mark.django_db
 
@@ -121,6 +124,7 @@ def test_the_workspace_says_what_it_found_and_hears_how_far_it_read(client, sett
     assert client.get(worked, HTTP_AUTHORIZATION="Bearer token").json() == {
         "read": {f"{HERE}/{CHAT}": 4096},
         "last": {},
+        "commits": {},
         "removal": None,
     }
     assert Stretch.objects.get(transcript__namespace=HERE).ended == at("2026-11-12T08:30:00.250")
@@ -287,3 +291,246 @@ def test_only_the_owner_reads_the_spend(api, settings):
     ActionRun.objects.filter(pk=older.pk).update(started_at=at("2026-11-12T10:00:00"))
     assert api.get("/api/workspace/spend?month=2026-11").json()["month"] == "2026-11"
     assert api.get("/api/workspace/spend?month=11").status_code == 400
+
+
+def shaped(hour: str, contexts: dict[int, int], model: str = "claude-opus-5-5") -> Spent:
+    turns = sum(contexts.values())
+    return Spent(at(hour), model, turns, 1000, 0, 0, 0, contexts)
+
+
+def test_a_transcript_read_again_counts_its_tokens_afresh_each_hour_in_its_round():
+    first, second = "2026-11-12T08:00:00", "2026-11-12T09:00:00"
+    kept(HERE, CHAT, "ponistra", 100, [], Found(round="r1", spent=[spent(first)]))
+    Transcript.objects.update(again=True)
+    assert marks()["read"] == {f"{HERE}/{CHAT}": 0}
+    # A workspace not yet restarted reads on from its own mark and still adds.
+    kept(HERE, CHAT, "ponistra", 150, [], Found(origin=100, round="r1", spent=[spent(first)]))
+    assert tokens() == 2000
+    again = Found(
+        round="r2",
+        last="msg_3",
+        spent=[shaped(first, {20: 2}), shaped(second, {24: 1})],
+        shaped=True,
+        prompts=[(at(first), 2)],
+        opening=30_000,
+    )
+    kept(HERE, CHAT, "ponistra", 300, [], again)
+    transcript = Transcript.objects.get()
+    assert (transcript.again, transcript.read, transcript.opening) == (False, 300, 30_000)
+    assert sorted(Spend.objects.values_list("round", "turns", "input", "contexts")) == [
+        ("r1", 2, 1000, {"20": 2}),
+        ("r2", 1, 1000, {"24": 1}),
+    ]
+    assert list(Prompts.objects.values_list("round", "count")) == [("r1", 2)]
+    assert marks()["last"] == {f"{HERE}/{CHAT}": "msg_3"}
+
+
+def test_a_reading_anew_without_the_shape_keeps_asking_for_it():
+    hour = "2026-11-12T08:00:00"
+    kept(HERE, CHAT, "ponistra", 100, [], Found(spent=[spent(hour)]))
+    Transcript.objects.update(again=True)
+    kept(HERE, CHAT, "ponistra", 100, [], Found(spent=[spent(hour)]))
+    assert (tokens(), Transcript.objects.get().again) == (1000, True)
+
+
+def _week(monkeypatch, now: str = "2026-11-20T12:00:00"):
+    monkeypatch.setattr("django.utils.timezone.now", lambda: at(now))
+
+
+def _limit(when: str, percent: float, resets: str = "2026-11-22T09:00:00+00:00"):
+    week = {"kind": "week", "name": None, "percent": percent, "resets": resets}
+    Limits.objects.create(at=at(when), windows=[week])
+
+
+def test_the_weeks_run_as_the_weekly_window_and_mark_one_above_those_before(monkeypatch):
+    _week(monkeypatch)
+    _limit("2026-11-20T10:00:00", 30)
+    _limit("2026-11-20T11:00:00", 40)
+    for read, hour in enumerate(
+        ("2026-10-31T10:00:00", "2026-11-07T10:00:00", "2026-11-14T10:00:00")
+    ):
+        kept(
+            HERE,
+            OTHER,
+            "ponistra",
+            read + 1,
+            [],
+            Found(origin=read, chat=OTHER, spent=[spent(hour)]),
+        )
+    for project, chat, value in (("ponistra", CHAT, 3_000_000), ("dida", OTHER, 1_000_000)):
+        hour = "2026-11-20T09:00:00"
+        given = Spent(at(hour), "claude-opus-5-5", 1, value, 0, 0, 0)
+        kept(
+            f"-work-{project}",
+            chat,
+            project,
+            100,
+            [],
+            Found(chat=chat, title="Veliki", spent=[given]),
+        )
+    latest, before = summed()["weeks"][:2]
+    assert (latest["began"], latest["ended"]) == (
+        "2026-11-15T09:00:00+00:00",
+        "2026-11-22T09:00:00+00:00",
+    )
+    assert before["ended"] == latest["began"]
+    assert (latest["percent"], latest["worth"]) == (40, 16.0)
+    assert [(each["project"], each["share"]) for each in latest["projects"]] == [
+        ("ponistra", 30.0),
+        ("dida", 10.0),
+    ]
+    assert latest["cause"]["kind"] == "chat"
+    assert (latest["cause"]["key"], latest["cause"]["title"]) == (CHAT, "Veliki")
+    assert before["cause"] is None and before["percent"] is None
+
+
+def _board(api, title: str) -> str:
+    page = uploaded(api, f"<!doctype html><html><body>{title}</body></html>".encode())["sha256"]
+    return create(api, "file", title, blob=page, extension="html")
+
+
+def test_a_chat_of_a_round_is_matched_with_its_steps_and_keeps_them_named_anew(
+    client, api, settings, monkeypatch
+):
+    settings.WORKSPACE_TOKEN = "token"
+    settings.WORKSPACE = api.user.email
+    board = _board(api, "Plan Ponistra")
+    BoardEntry.objects.create(
+        node_id=board,
+        collection="sessions",
+        key="ponistra-9c",
+        data={"round": "r1", "steps": ["PJ14"]},
+    )
+    BoardEntry.objects.create(
+        node_id=board,
+        collection="sessions",
+        key="ponistra-5c",
+        data={"round": "r1", "steps": ["KR1"]},
+    )
+    BoardEntry.objects.create(
+        node_id=board, collection="steps", key="pj-14", data={"ref": "PJ14", "title": "Analiza"}
+    )
+    worked = "/api/workspace/worked"
+    hour = ms("2026-11-20T09:00:00")
+
+    def told(name: str, round: str, read: int):
+        given = {
+            "namespace": HERE,
+            "session": CHAT,
+            "chat": CHAT,
+            "project": "ponistra",
+            "round": round,
+            "from": read - 10,
+            "read": read,
+            "stretches": [[hour, hour + 1_800_000]],
+            "spent": [
+                {
+                    "hour": hour,
+                    "model": "claude-opus-5-5",
+                    "turns": 2,
+                    "input": 1_000_000,
+                    "contexts": {"30": 2},
+                }
+            ],
+            "prompts": [[hour, 1]],
+            "opening": 20_000,
+            "name": name,
+        }
+        response = client.post(
+            worked, {"transcripts": [given]}, JSON, HTTP_AUTHORIZATION="Bearer token"
+        )
+        assert response.status_code == 204
+
+    told("ponistra-9c", "r2", 10)
+    assert Transcript.objects.get().steps == []
+    told("ponistra-9c", "r1", 20)
+    # Named anew mid-round, it is not given the steps of another chat's row.
+    told("ponistra-5c", "r1", 30)
+    assert (Transcript.objects.get().named, Transcript.objects.get().steps) == (
+        "ponistra-9c",
+        ["PJ14"],
+    )
+    _week(monkeypatch)
+    shown = api.get("/api/workspace/spend?project=ponistra").json()
+    [step] = shown["steps"]
+    assert (step["ref"], step["title"], step["worth"], step["seconds"]) == (
+        "PJ14",
+        "Analiza",
+        12.0,
+        1800,
+    )
+    week = shown["weeks"][0]
+    assert (week["turns"], week["prompts"], week["per_prompt"], week["opening"]) == (
+        6,
+        3,
+        2.0,
+        20_000,
+    )
+    assert 150_000 < week["median"] < 200_000 and week["p90"] == week["median"]
+
+
+def test_each_commit_costs_what_was_spent_on_its_project_since_the_one_before(api, monkeypatch):
+    _week(monkeypatch)
+    committed(
+        [
+            ("ponistra", "a" * 40, at("2026-11-19T12:00:00"), "Prvi"),
+            ("ponistra", "b" * 40, at("2026-11-20T08:00:00"), "Drugi"),
+            ("ponistra", "b" * 40, at("2026-11-20T08:00:00"), "Drugi"),
+        ]
+    )
+    hours = ("2026-11-19T10:00:00", "2026-11-19T15:00:00", "2026-11-20T10:00:00")
+    given = [Spent(at(hour), "claude-opus-5-5", 1, 1_000_000, 0, 0, 0) for hour in hours]
+    spans = [span(hour, hour.replace(":00:00", ":30:00")) for hour in hours]
+    kept(HERE, CHAT, "ponistra", 10, spans, Found(spent=given))
+    assert Commit.objects.count() == 2
+    assert marks()["commits"] == {"ponistra": ms("2026-11-20T08:00:00")}
+    shown = analysed(api.user, "ponistra")
+    assert [(each["subject"], each["worth"], each["seconds"]) for each in shown["commits"]] == [
+        (None, 4.0, 1800),
+        ("Drugi", 4.0, 1800),
+        ("Prvi", 4.0, 1800),
+    ]
+    assert (shown["plan"], shown["steps"], shown["unplanned"]) == (False, [], None)
+
+
+@pytest.mark.parametrize(
+    "given, error",
+    [
+        (
+            {"spent": [{"hour": 3_600_000, "model": "m", "turns": 1, "contexts": {"x": 1}}]},
+            "invalid_spent",
+        ),
+        (
+            {"spent": [{"hour": 3_600_000, "model": "m", "turns": 1, "contexts": {"64": 1}}]},
+            "invalid_spent",
+        ),
+        (
+            {"spent": [{"hour": 3_600_000, "model": "m", "turns": 1, "contexts": {"3": 2}}]},
+            "invalid_spent",
+        ),
+        ({"prompts": [[1, 1]]}, "invalid_prompts"),
+        ({"prompts": [[3_600_000, 0]]}, "invalid_prompts"),
+        ({"prompts": [], "opening": -1}, "invalid_opening"),
+        ({"prompts": [], "name": "a/b"}, "invalid_name"),
+    ],
+)
+def test_the_shape_told_is_checked(client, settings, given, error):
+    settings.WORKSPACE_TOKEN = "token"
+    sent = {"transcripts": [{"namespace": HERE, "session": CHAT, "stretches": [], **given}]}
+    response = client.post("/api/workspace/worked", sent, JSON, HTTP_AUTHORIZATION="Bearer token")
+    assert (response.status_code, response.json()) == (400, {"error": error})
+
+
+@pytest.mark.parametrize(
+    "commit",
+    [
+        {"project": "a/b", "hash": "a" * 40, "at": 1},
+        {"project": "p", "hash": "xyz", "at": 1},
+        {"project": "p", "hash": "a" * 40, "at": -1},
+    ],
+)
+def test_the_commits_told_are_checked(client, settings, commit):
+    settings.WORKSPACE_TOKEN = "token"
+    sent = {"transcripts": [], "commits": [commit]}
+    response = client.post("/api/workspace/worked", sent, JSON, HTTP_AUTHORIZATION="Bearer token")
+    assert (response.status_code, response.json()) == (400, {"error": "invalid_commits"})

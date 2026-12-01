@@ -89,6 +89,7 @@ const SHELL: Record<string, Handler> = {
   'GET /api/files/transfers': () => ({ transfers: [] }),
   'GET /api/locations': () => ({ locations: [], adds: false, tunnels: [] }),
   'GET /api/guests': () => ({ computers: [] }),
+  'GET /api/seats': () => ({ computers: [] }),
   'GET /api/nodes/boards': () => ({ children: [] }),
   'GET /api/calendar/events': () => ({
     events: [],

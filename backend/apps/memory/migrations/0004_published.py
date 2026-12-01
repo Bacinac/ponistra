@@ -17,7 +17,7 @@ RETURN setweight(to_tsvector('hr'::regconfig, name || ' ' || hook), 'A')
 def placed(apps, schema_editor):
     """Each project under a host's folder belongs to that host, each scope to its plan where a
     board of its owner's is titled for it, and the instructions a folder keeps in git are public."""
-    from apps.memory.importing import plan_for
+    from apps.memory.scopes import plan_for
 
     Scope = apps.get_model("memory", "Scope")
     Record = apps.get_model("memory", "Record")

@@ -73,11 +73,55 @@ async function boards(page: Page, titles: string[], group: string) {
 const documents = (titles: string[]): [string, object][] =>
   titles.map((title) => ['/api/nodes', { kind: 'document', title, parent: null }]);
 
+/** The workspace's projects as it would list them, one of them holding the chats, and nothing
+    of its memory waiting, as no test host runs a workspace; an archive is answered as sent. */
+async function chats(page: Page, titles: string[]) {
+  const chat = (title: string, at: number) => ({
+    id: `chat-${at}`,
+    title,
+    at: new Date(Date.now() - at * 60_000).toISOString(),
+    open: true,
+    kept: false,
+    state: 'idle',
+    coordinator: null,
+    done: null,
+    context: null,
+    changes: null,
+    hosted: false,
+    waitingFor: null,
+  });
+  const listed = {
+    projects: [
+      {
+        name: 'alpha',
+        path: '/work/alpha',
+        gate: null,
+        plan: null,
+        rounds: [],
+        chats: titles.map(chat),
+      },
+    ],
+    restart: { sessions: 0, working: [], scripts: [], pending: null },
+  };
+  await page.route('**/api/memory/waiting', (route) => route.fulfill({ json: { count: 0 } }));
+  await page.route('**/api/workspace/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/api/workspace/projects') return route.fulfill({ json: listed });
+    if (pathname !== '/api/workspace/commands') return route.fulfill({ json: {} });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { commands: [] } });
+    const asked = route.request().postDataJSON() as object;
+    return route.fulfill({
+      json: { id: 1, state: 'waiting', created_at: '', changed_at: '', ...asked },
+    });
+  });
+}
+
 const LISTS: {
   name: string;
   url: string | ((stamp: number) => string);
   fill: (page: Page, titles: string[], stamp: number) => Promise<unknown>;
-  deleted: 'gone' | 'dialog';
+  /** What a Delete does: the row goes, a dialog asks first, or the command is sent. */
+  deleted: 'gone' | 'dialog' | 'archived';
 }[] = [
   {
     name: 'a folder',
@@ -185,6 +229,12 @@ const LISTS: {
     fill: (page, titles) => sent(page, documents(titles)),
     deleted: 'gone',
   },
+  {
+    name: "a project's chats",
+    url: '/workspace',
+    fill: chats,
+    deleted: 'archived',
+  },
 ];
 
 const urlOf = (url: string | ((stamp: number) => string), stamp: number) =>
@@ -265,6 +315,18 @@ for (const list of LISTS) {
     const row = page.getByText(doomed, { exact: true }).first();
     await row.click({ modifiers: ['ControlOrMeta'] });
     await expect(page.getByText('Odabrano: 1')).toBeVisible();
+    if (list.deleted === 'archived') {
+      const [archived] = await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            request.method() === 'POST' &&
+            new URL(request.url()).pathname === '/api/workspace/commands',
+        ),
+        page.keyboard.press('Delete'),
+      ]);
+      expect(archived.postDataJSON()).toMatchObject({ kind: 'archive' });
+      return;
+    }
     await page.keyboard.press('Delete');
     if (list.deleted === 'gone') await expect(row).toHaveCount(0);
     else await expect(page.getByRole('alertdialog')).toBeVisible();

@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { getJson } from './api';
 import { actionLabel } from './editor/actions';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { field } from './styles';
+import { field, iconButton } from './styles';
 import { Failure } from './tree';
+import { useClock } from './workspaceHours';
 
 interface Tokens {
   turns: number;
@@ -34,6 +36,25 @@ interface Limit {
   week: number | null;
 }
 
+/** What carried most of a week's rise above the weeks before it (PJ14). */
+interface Cause {
+  kind: 'chat' | 'round' | 'project';
+  key: string;
+  title?: string | null;
+  share: number;
+  above: number;
+}
+
+/** A week of the plan's weekly window: its spend, the window as measured at its end and each
+    project's share of it. */
+interface Week extends Tokens {
+  began: string;
+  ended: string;
+  percent: number | null;
+  projects: { project: string; worth: number; share: number | null }[];
+  cause: Cause | null;
+}
+
 /** The tokens the workspace's chats took and what PONISTRA's own model runs cost (PJ3). */
 interface Spent {
   months: Month[];
@@ -46,6 +67,33 @@ interface Spent {
   actions: { action: string; runs: number; cost: number }[];
   limits: Limit[];
   rate: number | null;
+  weeks: Week[];
+}
+
+interface Cost {
+  worth: number;
+  seconds: number;
+}
+
+/** One project's spend by week with the shape of its answers, and what each step of its plan and
+    each commit cost (PJ14). */
+interface Analysis {
+  project: string;
+  weeks: (Omit<Tokens, 'unpriced'> & {
+    began: string;
+    ended: string;
+    share: number | null;
+    chats: number;
+    prompts: number;
+    per_prompt: number | null;
+    median: number | null;
+    p90: number | null;
+    opening: number | null;
+  })[];
+  plan: boolean;
+  steps: (Cost & { ref: string; title: string | null; chats: number })[];
+  unplanned: (Cost & { chats: number }) | null;
+  commits: (Cost & { hash: string | null; at: string | null; subject: string | null })[];
 }
 
 const cell = 'px-2 py-2 whitespace-nowrap';
@@ -64,6 +112,23 @@ function useSpent(month: string | null) {
       getJson<Spent>(`/api/workspace/spend${month ? `?month=${encodeURIComponent(month)}` : ''}`),
     placeholderData: (previous) => previous,
   });
+}
+
+function useAnalysis(project: string) {
+  return useQuery({
+    queryKey: ['worked', 'spend', 'project', project],
+    queryFn: () => getJson<Analysis>(`/api/workspace/spend?project=${encodeURIComponent(project)}`),
+  });
+}
+
+function dayOf(moment: Date): string {
+  return `${moment.getFullYear()}-${String(moment.getMonth() + 1).padStart(2, '0')}-${String(moment.getDate()).padStart(2, '0')}`;
+}
+
+function useWeekOf() {
+  const { formatDays } = useI18n();
+  return (week: { began: string; ended: string }) =>
+    formatDays(dayOf(new Date(week.began)), dayOf(new Date(Date.parse(week.ended) - 1)));
 }
 
 function local(day: string): Date {
@@ -88,14 +153,23 @@ function useFormats(rate: number | null) {
     row.unpriced.length && !row.worth
       ? '—'
       : `${dollars(row.worth)}${row.unpriced.length ? '*' : ''}`;
-  const week = (row: Tokens) =>
-    rate === null || !row.worth
-      ? '·'
-      : t('workspace.spend.ofWeek').replace(
-          '{percent}',
-          formatNumber(Math.round(row.worth * rate * 10) / 10),
-        );
-  return { tokens, dollars, worth, week };
+  const share = (value: number) =>
+    t('workspace.spend.ofWeek').replace('{percent}', formatNumber(Math.round(value * 10) / 10));
+  const week = (row: Tokens) => (rate === null || !row.worth ? '·' : share(row.worth * rate));
+  return { tokens, dollars, worth, week, share };
+}
+
+/** A project's name that opens its analysis. */
+function Opens({ label, onOpen }: { label: ReactNode; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="max-w-full truncate text-left hover:underline"
+    >
+      {label}
+    </button>
+  );
 }
 
 function Table({
@@ -168,6 +242,19 @@ function limitsByDay(
 /** What the workspace's chats took of Anthropic (PJ3): each month, and the chosen month by
     project, model, round, chat and day, beside the plan's limits and PONISTRA's own model runs. */
 export function Spend({ named }: { named: (project: string) => string }) {
+  const [project, setProject] = useState<string | null>(null);
+  if (project !== null)
+    return <ProjectSpend project={project} named={named} onBack={() => setProject(null)} />;
+  return <Months named={named} onOpen={setProject} />;
+}
+
+function Months({
+  named,
+  onOpen,
+}: {
+  named: (project: string) => string;
+  onOpen: (project: string) => void;
+}) {
   const { t, formatMonth, formatShortDay, formatNumber } = useI18n();
   const [month, setMonth] = useState<string | null>(null);
   const spent = useSpent(month);
@@ -224,13 +311,14 @@ export function Spend({ named }: { named: (project: string) => string }) {
           </p>
         )}
       </section>
+      <Weeks weeks={spent.data.weeks} named={named} onOpen={onOpen} />
       <Table
         heading={t('workspace.spend.projects')}
         first={t('workspace.spend.project')}
         rate={rate}
         rows={spent.data.projects.map((each) => ({
           key: each.project,
-          label: named(each.project),
+          label: <Opens label={named(each.project)} onOpen={() => onOpen(each.project)} />,
           tokens: each,
         }))}
       />
@@ -311,6 +399,251 @@ export function Spend({ named }: { named: (project: string) => string }) {
             </tbody>
           </table>
         </section>
+      )}
+    </div>
+  );
+}
+
+// The projects that stand as columns of the weeks, those that took the most over them.
+const WEEK_PROJECTS = 6;
+
+/** Each week of the plan's weekly window: its worth, the window as measured at its end, each
+    project's share of it, and what carried a week above those before it (PJ14). */
+function Weeks({
+  weeks,
+  named,
+  onOpen,
+}: {
+  weeks: Week[];
+  named: (project: string) => string;
+  onOpen: (project: string) => void;
+}) {
+  const { t, formatNumber } = useI18n();
+  const formats = useFormats(null);
+  const weekOf = useWeekOf();
+  if (!weeks.some((week) => week.worth > 0)) return null;
+  const totals = new Map<string, number>();
+  for (const week of weeks)
+    for (const each of week.projects)
+      totals.set(each.project, (totals.get(each.project) ?? 0) + each.worth);
+  const projects = [...totals.entries()]
+    .sort((one, other) => other[1] - one[1])
+    .slice(0, WEEK_PROJECTS)
+    .map(([project]) => project);
+  const percent = (value: number | null) =>
+    value === null
+      ? '·'
+      : t('workspace.limits.percent').replace('{percent}', formatNumber(Math.round(value)));
+  const cause = (given: Cause) => {
+    const label =
+      given.kind === 'chat'
+        ? (given.title ?? given.key.slice(0, 8))
+        : given.kind === 'round'
+          ? given.key
+          : named(given.key);
+    const rise = t('workspace.spend.rise').replace(
+      '{percent}',
+      formatNumber(Math.round(given.above * 100)),
+    );
+    return (
+      <span title={given.key}>
+        {rise} <span className="text-muted">{label}</span>
+      </span>
+    );
+  };
+  return (
+    <section aria-label={t('workspace.spend.weeks')} className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold">{t('workspace.spend.weeks')}</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead className="text-left text-muted">
+            <tr className="border-b border-line">
+              <th className={`${cell} font-normal`}>{t('workspace.spend.weekOf')}</th>
+              <th className={`${number} font-normal`}>{t('workspace.spend.worth')}</th>
+              <th className={`${number} font-normal`}>{t('workspace.limits.week')}</th>
+              {projects.map((project) => (
+                <th key={project} className={`${number} font-normal`}>
+                  <Opens label={named(project)} onOpen={() => onOpen(project)} />
+                </th>
+              ))}
+              <th className={`${cell} font-normal`}>{t('workspace.spend.above')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week) => {
+              const by = new Map(week.projects.map((each) => [each.project, each]));
+              return (
+                <tr key={week.began} className="border-b border-line">
+                  <td className={cell}>{weekOf(week)}</td>
+                  <td className={`${number} font-semibold`}>{formats.worth(week)}</td>
+                  <td className={number}>{percent(week.percent)}</td>
+                  {projects.map((project) => {
+                    const each = by.get(project);
+                    return (
+                      <td key={project} className={`${number} text-muted`}>
+                        {!each
+                          ? '·'
+                          : each.share === null
+                            ? formats.dollars(each.worth)
+                            : formats.share(each.share)}
+                      </td>
+                    );
+                  })}
+                  <td className={`${cell} max-w-72 truncate`}>
+                    {week.cause ? cause(week.cause) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** One project's analysis (PJ14): by week how much it took and why, and what each step of its
+    plan and each commit cost in tokens and time. */
+function ProjectSpend({
+  project,
+  named,
+  onBack,
+}: {
+  project: string;
+  named: (project: string) => string;
+  onBack: () => void;
+}) {
+  const { t, formatNumber, formatShortDay } = useI18n();
+  const analysis = useAnalysis(project);
+  const formats = useFormats(null);
+  const weekOf = useWeekOf();
+  const clock = useClock();
+  const optional = (value: number | null, shown: (value: number) => string) =>
+    value === null ? '·' : shown(value);
+  const ratio = (value: number) => formatNumber(Math.round(value * 10) / 10);
+  const heading = (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onBack}
+        className={iconButton}
+        aria-label={t('workspace.spend.back')}
+        title={t('workspace.spend.back')}
+      >
+        <ArrowLeft size={16} aria-hidden />
+      </button>
+      <h2 className="text-base font-semibold">{named(project)}</h2>
+    </div>
+  );
+  if (analysis.isPending)
+    return (
+      <div className="flex flex-col gap-4">
+        {heading}
+        <Loading />
+      </div>
+    );
+  if (analysis.isError) return <Failure error={analysis.error} />;
+  const { weeks, steps, unplanned, commits, plan } = analysis.data;
+  const costs = (
+    label: string,
+    first: string,
+    rows: { key: string; label: ReactNode; cost: Cost }[],
+  ) =>
+    rows.length > 0 && (
+      <section aria-label={label} className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">{label}</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead className="text-left text-muted">
+              <tr className="border-b border-line">
+                <th className={`${cell} font-normal`}>{first}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.worth')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.time')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.key} className="border-b border-line">
+                  <td className={`${cell} max-w-96 truncate`}>{row.label}</td>
+                  <td className={`${number} font-semibold`}>{formats.dollars(row.cost.worth)}</td>
+                  <td className={number}>{clock(row.cost.seconds)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  return (
+    <div className="flex min-h-0 flex-col gap-6 overflow-y-auto">
+      {heading}
+      <section aria-label={t('workspace.spend.weeks')} className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">{t('workspace.spend.weeks')}</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead className="text-left text-muted">
+              <tr className="border-b border-line">
+                <th className={`${cell} font-normal`}>{t('workspace.spend.weekOf')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.worth')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.week')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.median')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.p90')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.perPrompt')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.opening')}</th>
+                <th className={`${number} font-normal`}>{t('workspace.spend.chatsCount')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((week) => (
+                <tr key={week.began} className="border-b border-line">
+                  <td className={cell}>{weekOf(week)}</td>
+                  <td className={`${number} font-semibold`}>
+                    {week.worth ? formats.dollars(week.worth) : '·'}
+                  </td>
+                  <td className={number}>{optional(week.share, formats.share)}</td>
+                  <td className={number}>{optional(week.median, formats.tokens)}</td>
+                  <td className={number}>{optional(week.p90, formats.tokens)}</td>
+                  <td className={number}>{optional(week.per_prompt, ratio)}</td>
+                  <td className={number}>{optional(week.opening, formats.tokens)}</td>
+                  <td className={`${number} text-muted`}>{formatNumber(week.chats)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {plan &&
+        costs(t('workspace.spend.steps'), t('workspace.spend.step'), [
+          ...steps.map((step) => ({
+            key: step.ref,
+            label: (
+              <span>
+                {step.ref} <span className="text-muted">{step.title}</span>
+              </span>
+            ),
+            cost: step,
+          })),
+          ...(unplanned
+            ? [{ key: '', label: t('workspace.spend.withoutStep'), cost: unplanned }]
+            : []),
+        ])}
+      {costs(
+        t('workspace.spend.commits'),
+        t('workspace.spend.commit'),
+        commits.map((commit) => ({
+          key: commit.hash ?? '',
+          label:
+            commit.hash && commit.at ? (
+              <span title={commit.hash}>
+                <span className="font-mono">{commit.hash.slice(0, 7)}</span>{' '}
+                <span className="text-muted">{formatShortDay(new Date(commit.at))}</span>{' '}
+                {commit.subject}
+              </span>
+            ) : (
+              t('workspace.spend.uncommitted')
+            ),
+          cost: commit,
+        })),
       )}
     </div>
   );

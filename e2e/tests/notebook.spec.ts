@@ -24,8 +24,9 @@ test('a note is made in one move, named by its first line and kept at hand', asy
   const card = cards.filter({ hasText: first });
   await expect(async () => {
     await page.reload();
+    await expect(cards.first()).toBeVisible({ timeout: 10_000 });
     await expect(card.getByRole('link', { name: first })).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 40_000 });
   await expect(card).toContainText('za pisač u uredu');
 
   await card.getByRole('button', { name: 'Dodaj u omiljeno' }).click();

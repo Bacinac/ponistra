@@ -79,6 +79,8 @@ A project gets five files, each saying it was published from the database and is
 - `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, the excerpt of the plan and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
 - `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic, the project's, its host's and the general ones, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
 
+Each folder the {t:rail.projects} page lists has its scope: the workspace's root is the host, and each project folder a project of its own under the folder's name, with its plan board and the host whose folder holds it. A project begun since gets its scope the first time the {t:workspace.view.memory} tab lists the scopes or an agent names it, unpublished until publishing is switched on.
+
 A project without a folder in the workspace, one archived, gets no files: switched on, its records stand in the database alone.
 
 The excerpt of the plan is read from the project's plan board: what is under way, the next steps and the decisions waiting for the owner. The state stays on the board and is not copied into the memory.
@@ -87,7 +89,7 @@ Secret records never reach the files. A record given to some agents reaches only
 
 Every record enters the same way, whether an agent writes it, the owner in the form or the taking apart of imported instructions, and passes the same check, without a model. Its origin, who decided it, on which day and after what, stands only in its fields. A date in the summary or in a rule's text is refused, and so is a sentence saying who said or asked for what anywhere in the text (such as "Ivo said", "the user asked", "(Ivo 12.11.)"). Text within code marks is not checked.
 
-A write through `memory_write` checks whether a record with a similar index line exists. If one does, the write is refused with the names of the similar records, so the agent changes the existing one or says outright that the record is new. A record can carry the key of the plan step it belongs to and the name of the record it replaces, as `scope/name` when it stands in another scope.
+A write through `memory_write` checks whether a record with a similar index line exists. If one does, the write is refused with the names of the similar records, so the agent changes the existing one or says outright that the record is new. A record can carry the key of the plan step it belongs to and the name of the record it replaces, as `scope/name` when it stands in another scope, or a list of such names when it replaces several.
 
 ## Limits
 

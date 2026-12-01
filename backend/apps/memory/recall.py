@@ -29,6 +29,8 @@ from .published import (
     tokens_of,
 )
 from .records import USED_DAYS, fields_of, ranked, used
+from .scopes import found as folders_found
+from .scopes import named
 
 GENERAL = "general"
 MOST = 20
@@ -37,7 +39,7 @@ MOST = 20
 def scope_of(owner, key: str | None) -> Scope | None:
     if key in (None, "", GENERAL):
         return None
-    found = Scope.objects.filter(owner=owner, key=key).first()
+    found = named(owner, key)
     if found is None:
         raise Refused(404, "no_scope")
     return found
@@ -118,6 +120,7 @@ def written(
 
 def scopes(owner) -> list[dict]:
     """Everything and each scope of the owner's, with how many records stand in it."""
+    folders_found(owner)
     standing = Record.objects.filter(owner=owner, replaced_by__isnull=True)
     counts = dict(standing.values_list("scope__key").annotate(count=Count("pk")))
     general = publishes(owner.pk, None)

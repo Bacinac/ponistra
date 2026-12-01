@@ -79,6 +79,8 @@ Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne ure�
 - `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, izvod iz plana i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
 - `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu, iz projekta, njegova domaćina i općih uputa, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
 
+Svaka mapa koju stranica {t:rail.projects} navodi ima svoj opseg: korijen radnog prostora je domaćin, a svaka mapa projekta projekt pod imenom mape, s pločom svog plana i domaćinom čija ga mapa drži. Projekt započet nakon toga dobiva opseg prvi put kad kartica {t:workspace.view.memory} navede opsege ili ga agent imenuje, neizdan dok se izdavanje ne uključi.
+
 Projekt bez mape u radnom prostoru, arhivirani, ne dobiva datoteke: uključen, njegovi zapisi stoje samo u bazi.
 
 Izvod iz plana čita se s ploče plana projekta: što je u radu, sljedeći koraci i odluke koje čekaju vlasnika. Stanje ostaje na ploči i ne prepisuje se u memoriju.
@@ -87,7 +89,7 @@ Tajni zapisi nikad ne ulaze u datoteke. Zapis dodijeljen pojedinim agentima dobi
 
 Svaki zapis ulazi istim putem, upisao ga agent, vlasnik u obrascu ili rastavljanje uvezenih uputa, i prolazi istu provjeru, bez modela. Porijeklo, odnosno tko je zapis odlučio, kojeg dana i nakon čega, stoji samo u svojim poljima. Datum u sažetku ili u tekstu pravila odbija se, kao i rečenica o tome tko je što rekao ili tražio bilo gdje u tekstu (primjerice „Ivo je rekao”, „korisnik tražio”, „(Ivo 12.11.)”). Tekst unutar oznake koda se ne provjerava.
 
-Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazalo. Ako postoji, upis se odbija s imenima sličnih zapisa, pa agent mijenja postojeći ili izričito kaže da je zapis nov. Zapis može nositi ključ koraka plana kojemu pripada i ime zapisa koji zamjenjuje, kao `opseg/ime` kad stoji u drugom opsegu.
+Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazalo. Ako postoji, upis se odbija s imenima sličnih zapisa, pa agent mijenja postojeći ili izričito kaže da je zapis nov. Zapis može nositi ključ koraka plana kojemu pripada i ime zapisa koji zamjenjuje, kao `opseg/ime` kad stoji u drugom opsegu, ili popis takvih imena kad zamjenjuje više njih.
 
 ## Ograničenja
 

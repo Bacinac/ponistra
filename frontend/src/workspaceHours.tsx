@@ -42,7 +42,7 @@ function useWorked(month: string | null) {
   });
 }
 
-function useClock() {
+export function useClock() {
   const { formatNumber } = useI18n();
   return (seconds: number) => {
     const minutes = Math.round(seconds / 60);

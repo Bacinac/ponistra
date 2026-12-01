@@ -277,10 +277,11 @@ test("a closed round's chats stand under their coordinator", async () => {
   const { user } = open('/workspace', OWNER);
   const project = await screen.findByRole('region', { name: 'Alpha' });
   await user.click(within(project).getByRole('button', { name: /Alpha/, expanded: false }));
-  const led = within(project)
-    .getByRole('button', { name: /Koordinator kruga/ })
-    .closest('li') as HTMLElement;
-  within(led).getByRole('button', { name: /Grupe pod koordinatorom/ });
+  const rows = within(project).getAllByRole('listitem');
+  const led = rows.findIndex((row) =>
+    within(row).queryByRole('button', { name: /Koordinator kruga/ }),
+  );
+  within(rows[led + 1]).getByRole('button', { name: /Grupe pod koordinatorom/ });
 });
 
 test('a project bears the name of its plan, else its folder capitalised', async () => {
@@ -1421,6 +1422,28 @@ test('a chat in use is archived from its menu', async () => {
   await waitFor(() => expect(asked).toEqual([{ kind: 'archive', session: 'busy' }]));
 });
 
+test("a project's chats are chosen as every list's rows, and those chosen archived from the bar", async () => {
+  const asked: Asked[] = [];
+  served(commanded(asked));
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.keyboard('{Control>}');
+  await user.click(within(alpha).getByRole('button', { name: /Nova tablica/ }));
+  await user.keyboard('{/Control}');
+  await within(alpha).findByText('Odabrano: 1');
+  await user.click(within(alpha).getByRole('button', { name: /Kod → Krugovi/ }));
+  await within(alpha).findByText('Odabrano: 2');
+  expect(within(alpha).queryByRole('checkbox', { name: /Pomoćnici e2e/ })).toBeNull();
+  await user.click(within(alpha).getByRole('button', { name: 'Arhiviraj' }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { kind: 'archive', session: 'one' },
+      { kind: 'archive', session: 'busy' },
+    ]),
+  );
+  expect(within(alpha).queryByText(/^Odabrano/)).toBeNull();
+});
+
 test('a closed chat is archived from its menu too', async () => {
   const asked: Asked[] = [];
   served(commanded(asked));
@@ -1982,6 +2005,7 @@ test('the spend shows the tokens of the month by project, model, round and chat 
           { at: '2026-11-12T13:00:00Z', session: 62, week: 21 },
         ],
         rate: 2,
+        weeks: [],
       };
     },
   });

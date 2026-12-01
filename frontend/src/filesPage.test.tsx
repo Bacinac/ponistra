@@ -135,3 +135,67 @@ test('Computers in the column of Files: the guests of each machine managed, thei
   expect(await within(tree).findByRole('link', { name: 'etc' })).toBeTruthy();
   expect(asked).toContain('ured/web:');
 });
+
+const STOL = '2d3c4b5a-6978-4a1b-8c2d-3e4f5a6b7c8d';
+
+test('This computer in the column of Files: its home, downloads and stick, the stick ejected', async () => {
+  const asked: string[] = [];
+  let places = [
+    { place: 'home', kind: 'home' },
+    { place: 'downloads', kind: 'downloads' },
+    { place: 'usb-sdb1', kind: 'usb', label: 'STICK', size: 8e9, mounted: true },
+  ];
+  serve({
+    'GET /api/seats': () => ({ computers: [{ id: STOL, name: 'stol', places }] }),
+    'GET /api/seats/:computer/:place/files': (request, { place }) => {
+      asked.push(`${place}:${new URL(request.url).searchParams.get('path') ?? ''}`);
+      return { path: '', entries: [{ name: 'Slike', kind: 'folder', size: null, modified: null }] };
+    },
+    'POST /api/seats/:computer/:place/eject': (_, { place }) => {
+      asked.push(`eject ${place}`);
+      places = places.slice(0, 2);
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { user, router, settled } = open('/files');
+  await settled();
+  const tree = () => screen.getByRole('navigation', { name: 'Mape' });
+  const row = (name: string) => within(tree()).getByRole('link', { name }).parentElement!;
+  await user.click(within(row('Ovo računalo')).getByRole('button', { name: 'Proširi' }));
+  expect(await within(tree()).findByRole('link', { name: 'Kućna mapa' })).toBeTruthy();
+  expect(within(tree()).getByRole('link', { name: 'Preuzimanja' })).toBeTruthy();
+  await user.click(within(tree()).getByRole('link', { name: 'STICK' }));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(
+      `/files/${encodeURIComponent(`seat:${STOL}/usb-sdb1`)}`,
+    ),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Izbaci' }));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(
+      `/files/${encodeURIComponent(`seat:${STOL}/home`)}`,
+    ),
+  );
+  await waitFor(() => expect(asked).toContain('home:'));
+  await settled();
+  expect(within(tree()).queryByRole('link', { name: 'STICK' })).toBeNull();
+  expect(asked.slice(0, 2)).toEqual(['usb-sdb1:', 'eject usb-sdb1']);
+});
+
+test('This computer whose person has not allowed Ponistra its files says what to turn on', async () => {
+  serve({
+    'GET /api/seats': () => ({
+      computers: [{ id: STOL, name: 'stol', places: [], error: 'seat_files_off' }],
+    }),
+  });
+  const { user, settled } = open('/files');
+  await settled();
+  const tree = screen.getByRole('navigation', { name: 'Mape' });
+  const row = within(tree).getByRole('link', { name: 'Ovo računalo' }).parentElement!;
+  await user.click(within(row).getByRole('button', { name: 'Proširi' }));
+  expect(
+    await within(tree).findByText(
+      'Na samom računalu uključite „Ponistra smije vidjeti datoteke ovog računala”.',
+    ),
+  ).toBeTruthy();
+});

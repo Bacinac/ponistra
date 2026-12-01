@@ -728,7 +728,7 @@ test('a backup rule is given again whole, its variables with their values', asyn
   );
 });
 
-test('a server without Ponistra sets one up in a guest and enrolls in it at its address', async () => {
+test('a server without Ponistra sets one up in a guest and enrolls in it without a code', async () => {
   const user = userEvent.setup();
   stub({
     ...signedIn('base'),
@@ -737,10 +737,14 @@ test('a server without Ponistra sets one up in a guest and enrolls in it at its 
       body: [
         guest('ponistra', {
           recipe: 'ponistra',
-          result:
-            'Ponistra answers on 192.168.1.40; ponistra.office.example must lead there.\nOpen https://ponistra.office.example/ and enter the code K7X2-9QPA: the first to do so becomes the administrator.',
+          result: 'Ponistra answers on 192.168.1.40; ponistra.office.example must lead there.',
+          outputs: { url: 'https://ponistra.office.example/', setup_code: 'K7X2-9QPA' },
         }),
       ],
+    },
+    'POST /api/v1/ponistra/enroll': {
+      status: 409,
+      body: { error: 'no administrator yet: open the address and enter the setup code first' },
     },
   });
   open('/ponistra');
@@ -752,9 +756,36 @@ test('a server without Ponistra sets one up in a guest and enrolls in it at its 
   ).toBe('https://ponistra.office.example/');
   expect(within(here).getByText('K7X2-9QPA')).toBeTruthy();
   await user.click(within(here).getByRole('button', { name: 'Enroll in Ponistra' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.path.endsWith('/v1/ponistra/enroll'))?.body).toEqual({
+      guest: 'ponistra',
+    }),
+  );
+  expect(await within(here).findByText(/no administrator yet/)).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a Ponistra guest made by an older agent shows its result as text', async () => {
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/ponistra': { body: { state: 'not-enrolled' } },
+    'GET /api/v1/guests': {
+      body: [
+        guest('ponistra', {
+          recipe: 'ponistra',
+          result: 'Open https://ponistra.office.example/ and enter the code K7X2-9QPA.',
+        }),
+      ],
+    },
+  });
+  open('/ponistra');
+  const here = await screen.findByRole('region', { name: 'No Ponistra here' });
   expect(
-    within(await screen.findByRole('dialog')).getByLabelText('Ponistra address'),
-  ).toHaveProperty('value', 'https://ponistra.office.example/');
+    await within(here).findByText(
+      'Open https://ponistra.office.example/ and enter the code K7X2-9QPA.',
+    ),
+  ).toBeTruthy();
+  expect(within(here).queryByRole('button', { name: 'Enroll in Ponistra' })).toBeNull();
 });
 
 test('a pool is scrubbed now or set to a longer interval', async () => {

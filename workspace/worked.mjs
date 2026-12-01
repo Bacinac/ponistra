@@ -22,7 +22,14 @@
 // which count toward its tokens but not its time). Claude Code writes an answer as one line per
 // block, each with the answer's whole usage, so an answer counts once by its id, the last counted
 // one kept with the mark so that an answer split across two readings counts once too.
+//
+// It counts the shape of the spend as well (PJ14): how many answers of each hour read a context
+// of each size, in buckets, the prompts the chat's owner gave in each hour, the context its first
+// answer read, and the chat's session name, by which PONISTRA finds the steps of its plan the chat
+// works on. Each project's commits on the line its tree follows are told as they come, by which
+// the spend reads as what each commit cost.
 
+import { execFileSync } from 'node:child_process';
 import { closeSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -42,6 +49,10 @@ const DAY = 24 * 60 * 60 * 1000;
 const STARTING = 60 * 60 * 1000;
 // How many passes go by between asking PONISTRA again what it holds and what it removes.
 const ASKED_EVERY = 10;
+// The commits read from a project's line in one pass, the oldest first.
+const COMMITS = 1000;
+// A context's bucket: one for each quarter of a doubling from 1024 tokens up (`worked.BUCKETS`).
+const BUCKETS = 64;
 const CLOCKIFY = 'https://api.clockify.me/api/v1';
 const ENTRIES = 1000;
 
@@ -77,32 +88,62 @@ const momentOf = (entry) => {
   return Number.isNaN(moment) ? null : moment;
 };
 
+export const bucketOf = (context) => (context < 1024 ? 0 : Math.min(BUCKETS - 1, 1 + Math.floor(4 * Math.log2(context / 1024))));
+
+// A prompt the chat's owner typed, not a tool's result, a notice or the summary of a compaction.
+const prompted = (entry) =>
+  entry.type === 'user' &&
+  entry.origin?.kind === 'human' &&
+  !entry.isMeta &&
+  !entry.isCompactSummary &&
+  !(Array.isArray(entry.message?.content) && entry.message.content.some((block) => block?.type === 'tool_result'));
+
 // What one reading of a transcript found: its moments, the tokens of each answer by hour and
-// model, the id of the last answer counted and the chat's title, the one its owner gave first.
-const finding = (last) => {
+// model with the contexts they read, the owner's prompts by hour, the context of the first answer
+// when read from the start (`opening`), the id of the last answer counted and the chat's title,
+// the one its owner gave first.
+const finding = (last, start) => {
   const moments = [];
   const spent = new Map();
-  const found = { last, custom: null, made: null };
+  const prompts = new Map();
+  const found = { last, custom: null, made: null, opening: null };
   const take = (entry) => {
     const moment = momentOf(entry);
     if (moment !== null) moments.push(moment);
     if (entry.type === 'custom-title' && entry.customTitle) found.custom = String(entry.customTitle);
     if (entry.type === 'ai-title' && entry.aiTitle) found.made = String(entry.aiTitle);
+    if (moment !== null && prompted(entry)) {
+      const hour = Math.floor(moment / HOUR) * HOUR;
+      prompts.set(hour, (prompts.get(hour) ?? 0) + 1);
+    }
     const { id, model, usage } = entry.message ?? {};
     if (entry.type !== 'assistant' || !usage || typeof id !== 'string' || id === found.last) return;
     found.last = id;
     if (moment === null || typeof model !== 'string' || model.startsWith('<')) return;
     const hour = Math.floor(moment / HOUR) * HOUR;
     const key = `${hour} ${model}`;
-    const each = spent.get(key) ?? { hour, model, turns: 0, input: 0, output: 0, cache_read: 0, cache_write: 0 };
+    const each = spent.get(key) ?? { hour, model, turns: 0, input: 0, output: 0, cache_read: 0, cache_write: 0, contexts: {} };
+    const input = usage.input_tokens ?? 0;
+    const read = usage.cache_read_input_tokens ?? 0;
+    const written = usage.cache_creation_input_tokens ?? 0;
     each.turns += 1;
-    each.input += usage.input_tokens ?? 0;
+    each.input += input;
     each.output += usage.output_tokens ?? 0;
-    each.cache_read += usage.cache_read_input_tokens ?? 0;
-    each.cache_write += usage.cache_creation_input_tokens ?? 0;
+    each.cache_read += read;
+    each.cache_write += written;
+    const bucket = bucketOf(input + read + written);
+    each.contexts[bucket] = (each.contexts[bucket] ?? 0) + 1;
+    if (start && found.opening === null) found.opening = input + read + written;
     spent.set(key, each);
   };
-  const result = () => ({ moments, spent: [...spent.values()], last: found.last, title: (found.custom ?? found.made)?.slice(0, 200) ?? null });
+  const result = () => ({
+    moments,
+    spent: [...spent.values()],
+    prompts: [...prompts.entries()],
+    opening: found.opening,
+    last: found.last,
+    title: (found.custom ?? found.made)?.slice(0, 200) ?? null,
+  });
   return { take, result };
 };
 
@@ -119,7 +160,7 @@ export const stretchesOf = (moments) => {
 // What the whole lines from a place in a transcript hold, and where the last of them ends; `last`
 // is the answer counted last before that place.
 export const readFrom = async (file, from, size, last = null) => {
-  const { take, result } = finding(last);
+  const { take, result } = finding(last, from === 0);
   const descriptor = openSync(file, 'r');
   let at = from;
   let read = from;
@@ -148,6 +189,34 @@ export const readFrom = async (file, from, size, last = null) => {
     closeSync(descriptor);
   }
   return { read, ...result() };
+};
+
+// The commits of each project's line since the latest PONISTRA holds of it (`since`, by project,
+// in milliseconds), each with its moment and subject; a folder that is not a tree's top has none.
+export const commitsOf = (root, since = {}) => {
+  const found = [];
+  for (const folder of readdirSync(root, { withFileTypes: true })) {
+    if (!folder.isDirectory()) continue;
+    const path = join(root, folder.name);
+    let listed;
+    try {
+      if (execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== path) continue;
+      const after = since[folder.name];
+      listed = execFileSync(
+        'git',
+        ['-C', path, 'log', '--first-parent', `--max-count=${COMMITS}`, '--format=%H%x09%ct%x09%s', ...(after ? [`--since=@${Math.floor(after / 1000) + 1}`] : []), 'HEAD'],
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+      );
+    } catch {
+      continue;
+    }
+    for (const line of listed.split('\n').reverse()) {
+      const [hash, at, ...subject] = line.split('\t');
+      if (!/^[0-9a-f]{40}$/.test(hash ?? '')) continue;
+      found.push({ project: folder.name, hash, at: Number(at) * 1000, subject: subject.join('\t').slice(0, 200) });
+    }
+  }
+  return found;
 };
 
 const told = async (method, payload) => {
@@ -188,8 +257,8 @@ const transcriptsIn = (folder) => {
 
 // Reads each transcript on from its mark, or a copy's from the start, and tells PONISTRA what it
 // found, the marks moving only once PONISTRA has it. `marks` holds {read, last} by transcript;
-// `roundOf` names the round a chat is in now.
-export const measure = async (kept, marks = null, roundOf = () => '') => {
+// `roundOf` names the round a chat is in now, `nameOf` its session.
+export const measure = async (kept, marks = null, roundOf = () => '', nameOf = () => '') => {
   const projectOf = projectsOf(process.env.PONISTRA_ROOT);
   const batch = [];
   const send = async () => {
@@ -230,6 +299,9 @@ export const measure = async (kept, marks = null, roundOf = () => '') => {
         title: found.title,
         stretches: own ? stretchesOf(found.moments) : [],
         spent: found.spent,
+        prompts: own ? found.prompts : [],
+        opening: found.opening,
+        name: own ? nameOf(chat) || null : null,
       });
       if (batch.length === SENT) await send();
     }
@@ -269,7 +341,7 @@ export const removed = (kept, marks, after, archived, held, now = Date.now()) =>
 };
 
 // `chats` says which chats are archived ({id, at}), which are held: running or in a round still
-// open, and the round each chat is in (`rounds`, by session).
+// open, the round each chat is in (`rounds`, by session) and the name of each running (`names`).
 export const followWork = (chats) => {
   let marks = null;
   let measuring = false;
@@ -283,9 +355,11 @@ export const followWork = (chats) => {
       const held = asking ? await told('GET') : null;
       const marked = held && new Map(Object.entries(held.read).map(([key, read]) => [key, { read, last: held.last[key] ?? null }]));
       marks ??= marked;
-      const { archived, held: running, rounds } = chats();
-      await measure(KEPT, marks, (chat) => rounds.get(chat) ?? '');
+      const { archived, held: running, rounds, names } = chats();
+      await measure(KEPT, marks, (chat) => rounds.get(chat) ?? '', (chat) => names.get(chat) ?? '');
       if (held) {
+        const commits = commitsOf(process.env.PONISTRA_ROOT, held.commits);
+        for (let at = 0; at < commits.length; at += COMMITS) await told('POST', { transcripts: [], commits: commits.slice(at, at + COMMITS) });
         const gone = removed(KEPT, marked, held.removal, archived, running);
         if (gone.length) console.log(`removed the transcripts of ${gone.length} archived chats: ${gone.join(', ')}`);
       }

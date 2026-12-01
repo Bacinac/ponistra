@@ -25,6 +25,10 @@ class Files:
         self.writes: list[str] = []
         self.folders: set[tuple[str, str]] = set()
         self.removed: list[str] = []
+        self.projects = [
+            {"name": None, "path": "/mnt/docker"},
+            {"name": "ponistra", "path": FOLDER},
+        ]
 
     def _folder(self, folder: str, path: str) -> bool:
         return not path or any(
@@ -35,6 +39,8 @@ class Files:
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         path = urlsplit(str(request.url)).path.removeprefix("/ponistra/")
         asked = {key: values[0] for key, values in parse_qs(request.url.query.decode()).items()}
+        if path == "projects":
+            return httpx2.Response(200, json={"projects": self.projects})
         if path == "files/read":
             text = self.files.get((asked["folder"], asked["path"]))
             if text is None:

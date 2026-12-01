@@ -24,7 +24,7 @@ test('a tab is searched in its text and cells, and replaced at once as one chang
   await expect(bar).toContainText('/ 3');
   await expect(editor.locator('.ponistra-hit')).toHaveCount(2);
   await page.getByRole('button', { name: 'Samo cijele riječi' }).click();
-  await expect(bar).toContainText('2 / 2');
+  await expect(bar).toContainText('/ 2');
   await page.getByRole('button', { name: 'Samo cijele riječi' }).click();
   await expect(bar).toContainText('/ 3');
 

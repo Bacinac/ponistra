@@ -102,6 +102,10 @@ class Transcript(models.Model):
     title = models.CharField(max_length=200, blank=True)
     read = models.BigIntegerField(default=0)
     last = models.CharField(max_length=100, blank=True)
+    named = models.CharField(max_length=100, blank=True)
+    steps = models.JSONField(default=list)
+    opening = models.PositiveBigIntegerField(null=True)
+    again = models.BooleanField(default=False)
     at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -137,7 +141,8 @@ class Stretch(models.Model):
 
 class Spend(models.Model):
     """The tokens a transcript's answers took in one hour on one model while its chat was in a
-    round (blank for none): read anew, written, read from the cache and written to it (PJ3)."""
+    round (blank for none): read anew, written, read from the cache and written to it (PJ3),
+    and how many answers read a context of each size (`contexts`, by `worked.BUCKETS`, PJ14)."""
 
     transcript = models.ForeignKey(Transcript, on_delete=models.CASCADE, related_name="spent")
     hour = models.DateTimeField()
@@ -148,6 +153,7 @@ class Spend(models.Model):
     output = models.PositiveBigIntegerField(default=0)
     cache_read = models.PositiveBigIntegerField(default=0)
     cache_write = models.PositiveBigIntegerField(default=0)
+    contexts = models.JSONField(default=dict)
 
     class Meta:
         indexes = [models.Index(fields=["hour"], name="workspace_spend_hour")]
@@ -159,6 +165,45 @@ class Spend(models.Model):
 
     def __str__(self) -> str:
         return f"{self.transcript} {self.hour} {self.model}"
+
+
+class Prompts(models.Model):
+    """How many prompts the chat's owner gave in one hour while it was in a round (PJ14)."""
+
+    transcript = models.ForeignKey(Transcript, on_delete=models.CASCADE, related_name="prompts")
+    hour = models.DateTimeField()
+    round = models.CharField(max_length=100, blank=True)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        indexes = [models.Index(fields=["hour"], name="workspace_prompts_hour")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["transcript", "hour", "round"], name="workspace_prompts_once"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.transcript} {self.hour}"
+
+
+class Commit(models.Model):
+    """A commit on the line of a project's tree the workspace follows (PJ14), by which the
+    tokens and the time worked on the project read as what each commit cost."""
+
+    project = models.CharField(max_length=255)
+    hash = models.CharField(max_length=40)
+    at = models.DateTimeField()
+    subject = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["project", "at"], name="workspace_commit_at")]
+        constraints = [
+            models.UniqueConstraint(fields=["project", "hash"], name="workspace_commit_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.project} {self.hash[:8]}"
 
 
 class Limits(models.Model):

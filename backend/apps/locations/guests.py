@@ -96,15 +96,15 @@ def refused(error: streams.Refused) -> Failed:
 
 
 def why(stream: streams.Stream) -> Failed:
-    """The session's end as the location's error: the guest's side ended, Incus failed, or the
-    link broke."""
+    """The session's end as the location's error: the machine's side ended, failed (Incus for a
+    guest), or the link broke."""
     code, reason = stream.ended or (1006, "")
     if code == 1000:
         return Failed("location_closed")
     if code == 1003:
         return Failed("location_garbled")
     if code == 1011:
-        log.warning("a guest's files ended in Incus: %s", reason)
+        log.warning("files over a machine's link failed: %s", reason)
         return Failed("location_failed")
     return Failed("location_unreachable")
 

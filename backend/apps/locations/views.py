@@ -31,7 +31,7 @@ from apps.reader import client
 from apps.shares import smb
 from apps.users.models import policy
 
-from . import guests, held, reach, sftp
+from . import guests, held, reach, seats, sftp
 from .models import Grant, Location
 from .remote import EDITED, Entry, Failed, Remote, asked, joined, name_of, ordered
 
@@ -315,11 +315,16 @@ def grant(request, pk, grant_pk):
 
 
 async def _remote(request, where: dict, needs: Role = Role.READ) -> tuple[str, Remote]:
-    """The location the request names, or the guest of a machine the user manages, whose
-    session is root in it and so covers every role (DT7)."""
+    """The location the request names, the guest of a machine the user manages, whose session
+    is root in it and so covers every role (DT7), or a place of the workstation the user is the
+    user of, whose session is that user's on the machine (DT8)."""
     if "pk" in where:
         found, _ = await database(reach.location)(request.user, where["pk"], needs)
         return found.name, await reach.reached(found)
+    if "place" in where:
+        computer = await database(seats.used)(request.user, where["computer"])
+        place = seats.place_of(where["place"])
+        return place, await seats.reached(computer, place, request.user)
     computer = await database(guests.managed)(request.user, where["computer"])
     guest = guests.named(where["guest"])
     return guest, await guests.reached(computer, guest, request.user)
@@ -329,6 +334,20 @@ async def _remote(request, where: dict, needs: Role = Role.READ) -> tuple[str, R
 async def guests_of(request):
     """The guests of the machines the user manages, as a source of Files each."""
     return JsonResponse({"computers": await guests.listed(request.user)})
+
+
+@api("GET")
+async def seats_of(request):
+    """The workstations the user is the user of, with their places, as a source of Files each."""
+    return JsonResponse({"computers": await seats.listed(request.user)})
+
+
+@api("POST")
+async def eject(request, computer, place):
+    """The workstation's USB volume made ready to pull out."""
+    found = await database(seats.used)(request.user, computer)
+    await seats.ejected(found, seats.place_of(place), request.user)
+    return HttpResponse(status=204)
 
 
 @api("GET")
@@ -698,7 +717,8 @@ async def zip_of(request, **where):
     )
 
 
-# The views of a location's files, by the route below its address, that a guest's take too.
+# The views of a location's files, by the route below its address, that a guest's and a
+# workstation's place take too.
 GUESTS = {
     "files": files,
     "raw": raw,

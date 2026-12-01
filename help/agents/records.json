@@ -12,7 +12,7 @@
   "describes": {
     "backend/apps/agents/tools.py#memory_search": "09fbcf5986fa",
     "backend/apps/agents/tools.py#memory_read": "210ba70d76a1",
-    "backend/apps/agents/tools.py#memory_write": "180e35f90f31",
+    "backend/apps/agents/tools.py#memory_write": "8396ffffd41a",
     "backend/apps/agents/tools.py#memory_prompt": "980120389ef5",
     "backend/apps/memory/recall.py#found": "55b6d6a8e894",
     "backend/apps/memory/recall.py#read": "527ee804da78",
@@ -51,6 +51,7 @@
     "backend/apps/memory/records.py#ranked": "7bd279e305cf",
     "backend/apps/memory/records.py#standing": "39c5f8a490cc",
     "backend/apps/memory/recall.py#listed": "b462b71c429b",
-    "backend/apps/memory/entry.py#replaced_ones": "4a92dcb6b8d5"
+    "backend/apps/memory/entry.py#replaced_ones": "4a92dcb6b8d5",
+    "backend/apps/memory/scopes.py#found": "87509b5620e8"
   }
 }

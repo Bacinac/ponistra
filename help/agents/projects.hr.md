@@ -53,7 +53,7 @@ Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgo
 
 ### Izbornik razgovora
 
-1. Na stranici {t:rail.projects} desnom tipkom miša pritisnite bilo koji razgovor ili ga dugo pritisnite.
+1. Na stranici {t:rail.projects} desnom tipkom miša pritisnite bilo koji razgovor.
 2. Odaberite što treba:
    - {t:workspace.openChat} otvara razgovor u uređivaču. Onemogućeno je dok agent radi ili čeka vas.
    - {t:tree.rename} daje razgovoru novo ime, do 100 znakova; isto ime vidi se u uređivaču i u popisu sesija.
@@ -61,6 +61,12 @@ Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgo
    - {t:workspace.auto}, u izborniku koordinatora, uključuje i isključuje da koordinator sam spoji posao kruga.
    - {t:workspace.close} zaustavlja razgovor u radu, u radnom prostoru i u uređivaču. Razgovor kruga ostaje u krugu; ostali razgovor koji ne radi nestaje s popisa projekta i arhivira se sam, bez obzira na to gdje je zaustavljen.
    - {t:workspace.archive} uklanja razgovor s popisa projekta; ako je u radu, najprije se zatvara, kao kod {t:workspace.close}. Novu karticu arhiviranog razgovora uređivač zatvara čim se otvori, pa ga ni prozor koji se ponovno učita ili spoji ne vraća. Arhivirani razgovor vraća se na popis tek kad mu napišete poruku u kartici koja je već otvorena.
+
+### Više razgovora odjednom
+
+1. Dugo pritisnite razgovor u popisu projekta ili ga pritisnite uz {k:Mod}; nakon toga dodir ili klik dodaje razgovor u odabir ili ga iz njega uklanja, a {k:Shift} odabire sve do njega. Traka odabira pokazuje {t:explorer.selected} s brojem odabranih. {k:Escape} poništava odabir, a {k:Mod-a} odabire sve razgovore projekta.
+2. Na traci odabira {t:workspace.close} zaustavlja odabrane koji su u radu, a {t:workspace.archive} ih uklanja s popisa projekta; {k:Delete} ih isto tako arhivira. Desni klik na odabrani razgovor nudi iste radnje.
+3. Razgovori kruga koji još nisu pokrenuti ne odabiru se.
 
 ### Novi krug
 
@@ -185,7 +191,7 @@ Krug je skup razgovora u jednom projektu koje je koordinator otvorio odjednom, s
 
 {t:workspace.auto} je uključeno za svaki novi krug. Kad su svi razgovori kruga gotovi, a koordinator ne radi, koordinator dobije „objedini sam od sebe” i spaja krug bez pitanja; ako je tada još radio, dobije to čim stane. Gotov je razgovor koji je odradio barem jedan korak i stao sa svojim odgovorom; tek pokrenut razgovor, koji još nije ništa napisao, nije gotov, kao ni prekinut ({t:workspace.state.cut}), a prekinut koordinator tu riječ ne dobije. Riječ koju koordinator nije uzeo prije nego što je krug zatvoren više se ne predaje. Naiđe li na pitanje, grešku ili razgovor koji još radi, staje i javlja vam se; krug tada čeka vas. Push nikad ne ide sam od sebe. Kad se krug zatvori, njegovi razgovori i koordinator ostaju na popisu dok koordinatora ne zatvorite s {t:workspace.close}, i kad više ne rade; poruka svakoga od njih ponovno pokreće. Tek tada se razgovori kruga zatvaraju i arhiviraju zajedno s koordinatorom. Arhivirani razgovor koji poslije sami otvorite ostaje na popisu.
 
-Naredba poslana razgovoru (poruka, odgovor, novo ime, {t:workspace.openChat}, {t:workspace.close}, objedinjavanje, {t:workspace.push}, {t:workspace.archive} ili {t:workspace.stop}) stoji na dnu tog razgovora sa stanjem dok se ne izvrši: {t:workspace.progress.sent}, {t:workspace.progress.taken} (radni prostor ju je primio) ili {t:workspace.progress.failed} s razlogom; kad je {t:workspace.progress.done}, nestaje. Ako arhiviranje ne uspije, razlog se pokaže i ispod retka razgovora, a ako razgovor ne prijeđe u uređivač, na vrhu stranice. Stanje se mijenja samo, na svakom uređaju.
+Naredba poslana razgovoru (poruka, odgovor, novo ime, {t:workspace.openChat}, {t:workspace.close}, objedinjavanje, {t:workspace.push}, {t:workspace.archive} ili {t:workspace.stop}) stoji na dnu tog razgovora sa stanjem dok se ne izvrši: {t:workspace.progress.sent}, {t:workspace.progress.taken} (radni prostor ju je primio) ili {t:workspace.progress.failed} s razlogom; kad je {t:workspace.progress.done}, nestaje. Ako arhiviranje ne uspije, razlog se pokaže i ispod naslova projekta, a ako razgovor ne prijeđe u uređivač, na vrhu stranice. Stanje se mijenja samo, na svakom uređaju.
 
 Dok u krugu ima neposlanih razgovora koji nisu pokrenuti, ispod retka koordinatora stoji gumb {t:workspace.start}. Kad koordinator zatvori krug, krug nestaje sa stranice, a njegovi razgovori stoje uvučeni ispod koordinatora. Radni prostor ih ne zaustavlja, kao ni koordinatora, jer on nakon spajanja još ažurira plan i memoriju, pusha, izdaje i restarta: kad sve završi, upiše to u datoteku kruga, a stranica mu tada, dok miruje, nudi {t:workspace.close}, koje zatvara i njega i razgovore njegova kruga. Nova riječ koju mu pošaljete sa stranice ({t:workspace.push}, objedinjavanje ili poruka) tu ponudu povlači dok ponovno ne javi da je gotov. Zaustavljeni koordinator nastavlja se porukom sa stranice ili u uređivaču. U uređivaču krug stoji kao grupa u popisu sesija, koju svaki panel složi kad se učita.
 

@@ -3,10 +3,12 @@ tabs after it number on without being opened: the printer counts a document's ta
 it holds a tab never counted, else once it has been quiet for PAGES_QUIET or its earliest uncounted
 change is PAGES_INTERVAL old, in a session opened for the count as a reader of it. The printer
 counts one document at a time, so a document someone has open goes first and the rest by their
-oldest change."""
+oldest change. A count that fails leaves a document counted as of its last change, but for one
+holding a tab never counted, which is tried again after a wait that doubles, TRIES times in all."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from logging import getLogger
+from uuid import UUID
 
 from anyio import sleep, to_thread
 from django.conf import settings
@@ -30,6 +32,11 @@ from .models import Node, Tab
 log = getLogger(__name__)
 
 EVERY = 2
+TRIES = 5
+
+# A document holding a tab never counted whose count failed, by its id: how often it failed and
+# when it is tried again. A restart forgets them, which only tries each once more.
+_failed: dict[UUID, tuple[int, datetime]] = {}
 
 
 def due(now: datetime) -> list[Node]:
@@ -118,7 +125,11 @@ async def count(document: Node) -> None:
 
 
 def _next(now: datetime, tried: set, open_rooms: set[str]) -> Node | None:
-    waiting = [document for document in due(now) if document.pk not in tried]
+    waiting = [
+        document
+        for document in due(now)
+        if document.pk not in tried and _failed.get(document.pk, (0, now))[1] <= now
+    ]
     return min(
         waiting,
         key=lambda document: (str(document.room) not in open_rooms, document.changed_at),
@@ -134,9 +145,18 @@ async def tend(now: datetime | None = None) -> None:
             await count(document)
         except Exception:
             if not await database(_current)(document):
+                _failed.pop(document.pk, None)
                 continue
             log.exception("pages: document %s could not be counted", document.pk)
+            failures = _failed.get(document.pk, (0, None))[0] + 1
+            if document.paged_at is None and failures < TRIES:
+                wait = timedelta(seconds=EVERY * 2**failures)
+                _failed[document.pk] = (failures, (now or timezone.now()) + wait)
+                continue
+            _failed.pop(document.pk, None)
             await database(_counted)(document, document.changed_at)
+        else:
+            _failed.pop(document.pk, None)
 
 
 async def paginate() -> None:

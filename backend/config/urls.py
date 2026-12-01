@@ -364,6 +364,12 @@ urlpatterns = [
         path(f"api/guests/<uuid:computer>/<str:guest>/{route}", view)
         for route, view in locations.GUESTS.items()
     ),
+    path("api/seats", locations.seats_of),
+    path("api/seats/<uuid:computer>/<str:place>/eject", locations.eject),
+    *(
+        path(f"api/seats/<uuid:computer>/<str:place>/{route}", view)
+        for route, view in locations.GUESTS.items()
+    ),
     path("api/drive", drive.drives),
     path("api/drive/<int:pk>", drive.drive),
     path("api/drive/<int:pk>/finish", drive.finish),

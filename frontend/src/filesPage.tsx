@@ -20,6 +20,7 @@ import { DeskContext, FileBrowser, type Clip, type Desk, type FileSource } from 
 import { Addressed, Frame, Loading, Missing } from './frame';
 import { BOOKMARKS, projectName, ROOT_LOOKS, useBookmarks, useSources } from './filesTree';
 import { guestIcon, guestKey } from './filesGuests';
+import { seatIcon, seatKey, seatName, seatsLabel } from './filesSeats';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { filesHref, LOCATION_ICONS } from './locationsData';
@@ -73,7 +74,14 @@ function store(key: string, value: unknown) {
 }
 
 /** Files with no folder open: every source as a tile, the bookmarks first. */
-function Overview({ sources, locations, guests, projects, owner }: ReturnType<typeof useSources>) {
+function Overview({
+  sources,
+  locations,
+  guests,
+  seats,
+  projects,
+  owner,
+}: ReturnType<typeof useSources>) {
   const { t } = useI18n();
   const bookmarks = useBookmarks();
   const tile = `${button} min-w-0 justify-start`;
@@ -109,6 +117,18 @@ function Overview({ sources, locations, guests, projects, owner }: ReturnType<ty
           name: sources.get(rootKey(root))!.name,
         })),
       )}
+      {(seats.data ?? []).map((computer) => (
+        <Fragment key={computer.id}>
+          {section(
+            seatsLabel(seats.data!, computer, t),
+            computer.places.map((place) => ({
+              href: filesHref(seatKey(computer.id, place.place)),
+              icon: seatIcon(place),
+              name: seatName(place, t),
+            })),
+          )}
+        </Fragment>
+      ))}
       {locations.isError ? (
         <p className="text-sm text-danger">{errorMessage(locations.error, t)}</p>
       ) : (locations.data?.locations.length ?? 1) === 0 ? (

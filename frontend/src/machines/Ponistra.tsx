@@ -120,7 +120,7 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
         <p className="text-sm text-muted">{t('machine.ponistra.passwordOnMachine')}</p>
       )}
       <Failure error={leave.error} />
-      {local && base && !enrolled && <PonistraHere enroll={setEnrolling} />}
+      {local && base && !enrolled && <PonistraHere />}
       {enrolling !== null && <Enroll url={enrolling} onClose={() => setEnrolling(null)} />}
       {leaving && (
         <ConfirmDialog
@@ -139,23 +139,19 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
 /** The recipe that sets Ponistra up in a guest of this machine. */
 const PONISTRA_RECIPE = 'ponistra';
 
-/** What the recipe's result says: the address to open and the one-time code that makes the first
- * person there the administrator. */
-function setUp(result: string | undefined) {
-  const url = result?.match(/https:\/\/[^\s/]+\//)?.[0];
-  const code = result?.match(/\bcode (\S+?):/)?.[1];
-  return url && code ? { url, code } : null;
-}
-
 /** An unenrolled server with no Ponistra to join sets one up in a guest of its own, then joins
- * it with a code from that Ponistra. */
-function PonistraHere({ enroll }: { enroll: (url: string) => void }) {
+ * it: the guest's outputs give its address and the code that makes the first person there the
+ * administrator, and once someone is, the machine takes a code from that Ponistra itself. */
+function PonistraHere() {
   const { t } = useI18n();
   const guests = useGuests();
   const [creating, setCreating] = useState(false);
   const guest = guests.data?.find((each) => each.recipe === PONISTRA_RECIPE);
   const ready = guest && !underway(guest) && guest.status !== 'Error';
-  const made = ready ? setUp(guest.result) : null;
+  const made = ready ? guest.outputs : undefined;
+  const enroll = useMachineWrite((api, name: string) =>
+    api.send('POST', '/v1/ponistra/enroll', { guest: name }),
+  );
   return (
     <section className={card} aria-label={t('machine.ponistra.here')}>
       <h2 className="text-base font-semibold">{t('machine.ponistra.here')}</h2>
@@ -177,28 +173,40 @@ function PonistraHere({ enroll }: { enroll: (url: string) => void }) {
           <Pill tone={guest.status === 'Error' ? 'bad' : 'quiet'}>{guest.status}</Pill>
           {guest.error && <span className="text-danger">{guest.error}</span>}
         </p>
-      ) : made ? (
-        <ol className="flex list-inside list-decimal flex-col gap-2 text-sm">
-          <li>
-            {t('machine.ponistra.open')}{' '}
-            <a
-              href={made.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-link hover:underline"
-            >
-              {made.url}
-            </a>{' '}
-            {t('machine.ponistra.setupCode')}{' '}
-            <span className="font-mono font-medium select-all">{made.code}</span>
-          </li>
-          <li>{t('machine.ponistra.addComputer')}</li>
-          <li>
-            <button type="button" className={primaryButton} onClick={() => enroll(made.url)}>
-              {t('machine.ponistra.enroll')}
-            </button>
-          </li>
-        </ol>
+      ) : made?.url ? (
+        <>
+          <ol className="flex list-inside list-decimal flex-col gap-2 text-sm">
+            <li>
+              {t('machine.ponistra.open')}{' '}
+              <a
+                href={made.url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-link hover:underline"
+              >
+                {made.url}
+              </a>
+              {made.setup_code && (
+                <>
+                  {' '}
+                  {t('machine.ponistra.setupCode')}{' '}
+                  <span className="font-mono font-medium select-all">{made.setup_code}</span>
+                </>
+              )}
+            </li>
+            <li>
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={enroll.isPending}
+                onClick={() => enroll.mutate(guest.name)}
+              >
+                {t('machine.ponistra.enroll')}
+              </button>
+            </li>
+          </ol>
+          <Failure error={enroll.error} />
+        </>
       ) : (
         <p className="text-sm break-words whitespace-pre-wrap">{guest.result}</p>
       )}

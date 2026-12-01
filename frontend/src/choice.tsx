@@ -1,8 +1,10 @@
 import { CheckCheck, ChevronDown, FlipVertical2, X, type LucideIcon } from 'lucide-react';
 import {
+  Fragment,
   useLayoutEffect,
   useRef,
   useState,
+  type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -341,6 +343,7 @@ export function ChoiceList<T, Id extends string | number>({
   lead,
   groupOf,
   groupLabel,
+  groupProps,
   heading,
   boxClass,
   choosable,
@@ -367,9 +370,12 @@ export function ChoiceList<T, Id extends string | number>({
   /** Rows at the list's head that are not chosen, as the folders over a folder's items. */
   lead?: ReactNode;
   /** The group a row falls in, the rows of a group following each other, each group a list of
-      its own under its heading, all chosen from together. */
+      its own under its heading, all chosen from together; a group without a label stands as the
+      list itself. */
   groupOf?: (item: T) => string;
-  groupLabel?: (group: string) => string;
+  groupLabel?: (group: string) => string | null;
+  /** What a group's section takes besides, as the handlers of a drop onto it and their look. */
+  groupProps?: (group: string) => HTMLAttributes<HTMLElement>;
   heading?: (group: string) => ReactNode;
   boxClass?: string;
   /** Whether a row can be chosen; one that cannot, as a holiday among the events, only shows. */
@@ -484,16 +490,23 @@ export function ChoiceList<T, Id extends string | number>({
       )}
       {groupOf ? (
         <div className="flex flex-col gap-4">
-          {segments.map(({ group, items: rows }, at) => (
-            <section
-              key={group}
-              aria-label={groupLabel!(group!)}
-              className="flex min-w-0 flex-col gap-1"
-            >
-              {heading?.(group!)}
-              {listOf(rows, groupLabel!(group!), at === 0)}
-            </section>
-          ))}
+          {segments.map(({ group, items: rows }, at) => {
+            const name = groupLabel!(group!);
+            if (name === null)
+              return <Fragment key={group}>{listOf(rows, label, at === 0)}</Fragment>;
+            const { className: look = '', ...props } = groupProps?.(group!) ?? {};
+            return (
+              <section
+                key={group}
+                {...props}
+                aria-label={name}
+                className={`flex min-w-0 flex-col gap-1 ${look}`}
+              >
+                {heading?.(group!)}
+                {listOf(rows, name, at === 0)}
+              </section>
+            );
+          })}
         </div>
       ) : (
         listOf(items, label, true)

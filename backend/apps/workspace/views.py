@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import tempfile
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -21,7 +22,6 @@ import icu
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
-from django.db.models.expressions import RawSQL
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
@@ -44,7 +44,7 @@ from apps.reader import client as reading
 from apps.users.sessions import CONFIRMED as CONFIRMED_AT
 from apps.users.sessions import fresh
 
-from . import remote, sheets
+from . import plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
 from .models import Aside, Command, Limits, Removal, Sheet
@@ -67,7 +67,6 @@ PLACE = re.compile(r"\d{1,15}")
 # Claude Code's short name of a model, which the workspace checks against those it offers.
 MODEL = re.compile(r"[a-z0-9.-]{1,40}")
 HASH = re.compile(r"[0-9a-f]{64}")
-PLAN = "Plan "
 BY_NAME = icu.Collator.createInstance(icu.Locale("hr"))
 LISTED = 50
 SAID = 20_000
@@ -102,6 +101,10 @@ CONDITIONS = {"time", "reset", "below", "round", "red"}
 REPEATS = {"day", "week"}
 WAITING_ID = re.compile(r"\d{1,18}")
 SPENT_SENT = 2_000
+COMMITS_SENT = 1_000
+COMMIT = re.compile(r"[0-9a-f]{40}")
+# A session's name as Claude Code gives it or its owner renames it.
+SESSION_NAME = re.compile(r"[^\x00-\x1f/]{1,100}")
 MODEL_NAME = re.compile(r"[A-Za-z0-9._:@-]{1,100}")
 WINDOW_KINDS = {"session", "week", "model"}
 ANSWERS = {"yes", "no"}
@@ -153,29 +156,12 @@ def terminal(request):
 
 
 def _plans(user, names: list[str]) -> dict[str, dict]:
-    """The board of each project's plan the owner can read, titled `Plan <name>`, the name the
-    project's folder or the first part of it (`Plan OPUS` for `opus-library`)."""
-    # The boards reach this module through the board's owner check.
-    from apps.access import rights
-    from apps.documents import boards
-    from apps.documents.models import Node
+    """The board of each project's plan the owner can read."""
     from apps.documents.printing import compact
 
-    readable, params = rights.readable(user)
-    found = {}
-    for node in boards.among(
-        Node.objects.filter(pk__in=RawSQL(readable, params), title__istartswith=PLAN)
-    ).order_by("updated_at"):
-        found[node.title[len(PLAN) :].strip().lower()] = node
-    planned = {}
-    for name in names:
-        folder = name.lower()
-        keys = [key for key in found if folder == key or folder.startswith(f"{key}-")]
-        if keys:
-            planned[name] = found[max(keys, key=len)]
     return {
         name: {"title": node.title, "path": f"/p/{compact(node.pk)}"}
-        for name, node in planned.items()
+        for name, node in plans.boards(user, names).items()
     }
 
 
@@ -993,6 +979,51 @@ def _count(given, name: str) -> int:
     return value
 
 
+def _hour(given, error: str = "invalid_spent") -> datetime:
+    try:
+        hour = _moment(given)
+    except Refused:
+        raise Refused(400, error) from None
+    if hour.minute or hour.second or hour.microsecond:
+        raise Refused(400, error)
+    return hour
+
+
+def _contexts(given, turns: int) -> dict[int, int]:
+    """How many of an hour's answers read a context in each bucket, no more than it had."""
+    if given is None:
+        return {}
+    if not isinstance(given, dict) or len(given) > measured.BUCKETS:
+        raise Refused(400, "invalid_spent")
+    contexts = {}
+    for bucket, count in given.items():
+        if not bucket.isdigit() or int(bucket) >= measured.BUCKETS:
+            raise Refused(400, "invalid_spent")
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            raise Refused(400, "invalid_spent")
+        contexts[int(bucket)] = count
+    if sum(contexts.values()) > turns:
+        raise Refused(400, "invalid_spent")
+    return contexts
+
+
+def _prompts(listed) -> list[tuple[datetime, int]]:
+    if not isinstance(listed, list) or len(listed) > SPENT_SENT:
+        raise Refused(400, "invalid_prompts")
+    prompts = {}
+    for each in listed:
+        if not isinstance(each, list) or len(each) != 2:
+            raise Refused(400, "invalid_prompts")
+        count = each[1]
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            raise Refused(400, "invalid_prompts")
+        hour = _hour(each[0], "invalid_prompts")
+        if hour in prompts:
+            raise Refused(400, "invalid_prompts")
+        prompts[hour] = count
+    return list(prompts.items())
+
+
 def _spent(listed) -> list[measured.Spent]:
     if listed is None:
         return []
@@ -1005,10 +1036,11 @@ def _spent(listed) -> list[measured.Spent]:
         model = each.get("model")
         if not isinstance(model, str) or not MODEL_NAME.fullmatch(model):
             raise Refused(400, "invalid_spent")
-        hour = _moment(each.get("hour"))
-        if hour.minute or hour.second or hour.microsecond:
-            raise Refused(400, "invalid_spent")
-        spent.append(measured.Spent(hour, model, *(_count(each, name) for name in measured.TOKENS)))
+        hour = _hour(each.get("hour"))
+        counts = [_count(each, name) for name in measured.TOKENS]
+        spent.append(
+            measured.Spent(hour, model, *counts, _contexts(each.get("contexts"), counts[0]))
+        )
     if len({(each.hour, each.model) for each in spent}) != len(spent):
         raise Refused(400, "invalid_spent")
     return spent
@@ -1027,7 +1059,65 @@ def _found(given: dict) -> measured.Found:
         raise Refused(400, "invalid_last")
     if not isinstance(title, str):
         raise Refused(400, "invalid_title")
-    return measured.Found(chat, round, origin, last, title[:200], _spent(given.get("spent")))
+    found = measured.Found(chat, round, origin, last, title[:200], _spent(given.get("spent")))
+    if "prompts" not in given:
+        return found
+    opening, name = given.get("opening"), given.get("name") or ""
+    if opening is not None and (
+        not isinstance(opening, int) or isinstance(opening, bool) or opening < 0
+    ):
+        raise Refused(400, "invalid_opening")
+    if not isinstance(name, str) or (name and not SESSION_NAME.fullmatch(name)):
+        raise Refused(400, "invalid_name")
+    return replace(
+        found, shaped=True, prompts=_prompts(given["prompts"]), opening=opening, name=name
+    )
+
+
+def _commits(listed) -> list[tuple[str, str, datetime, str]]:
+    if listed is None:
+        return []
+    if not isinstance(listed, list) or len(listed) > COMMITS_SENT:
+        raise Refused(400, "invalid_commits")
+    commits = []
+    for each in listed:
+        if not isinstance(each, dict):
+            raise Refused(400, "invalid_commits")
+        project, hash, subject = each.get("project"), each.get("hash"), each.get("subject") or ""
+        if not isinstance(project, str) or not project or len(project) > 255 or "/" in project:
+            raise Refused(400, "invalid_commits")
+        if not isinstance(hash, str) or not COMMIT.fullmatch(hash):
+            raise Refused(400, "invalid_commits")
+        if not isinstance(subject, str):
+            raise Refused(400, "invalid_commits")
+        try:
+            moment = _moment(each.get("at"))
+        except Refused:
+            raise Refused(400, "invalid_commits") from None
+        commits.append((project, hash, moment, subject[:200]))
+    return commits
+
+
+def _matched(found: list) -> list:
+    """Each chat of a round matched with the steps its row names on its project's plan, read
+    with the owner's rights, once for each project."""
+    asking = [each for each in found if each[5].name and each[5].round and each[2]]
+    if not asking:
+        return found
+    owner = (
+        get_user_model().objects.filter(email__iexact=settings.WORKSPACE, is_active=True).first()
+    )
+    if owner is None:
+        return found
+    boards = plans.boards(owner, {each[2] for each in asking})
+    matched = []
+    for each in found:
+        given = each[5]
+        board = boards.get(each[2]) if given.name and given.round else None
+        if board is not None:
+            given = replace(given, steps=plans.steps_of(board, given.name, given.round))
+        matched.append((*each[:5], given))
+    return matched
 
 
 def _measured(
@@ -1072,25 +1162,34 @@ def worked(request):
     if request.method != "POST":
         return JsonResponse({"error": "method_not_allowed"}, status=405)
     try:
-        listed = json.loads(request.body or b"{}").get("transcripts")
+        said = json.loads(request.body or b"{}")
+        listed = said.get("transcripts")
         if not isinstance(listed, list) or len(listed) > TRANSCRIPTS_SENT:
             raise Refused(400, "invalid_transcripts")
         found = [_measured(each) for each in listed]
+        commits = _commits(said.get("commits"))
     except ValueError, AttributeError:
         return JsonResponse({"error": "invalid_transcripts"}, status=400)
     except Refused as refused:
         return JsonResponse({"error": refused.error}, status=refused.status)
-    for each in found:
+    for each in _matched(found):
         measured.kept(*each)
+    measured.committed(commits)
     return HttpResponse(status=204)
 
 
 @api("GET")
 def spend(request):
     """The tokens the workspace's chats took and what PONISTRA's own model runs cost, by month,
-    and in one month by day, project, model, round and chat, with the plan's limits measured."""
+    and in one month by day, project, model, round and chat, with the plan's limits measured and
+    the latest weeks; or one project's analysis (PJ14)."""
     if not owns(request.user):
         return JsonResponse({"error": "not_the_owner"}, status=403)
+    project = request.GET.get("project")
+    if project is not None:
+        if len(project) > 255 or "/" in project:
+            raise Refused(400, "invalid_project")
+        return JsonResponse(spending.analysed(request.user, project))
     month = request.GET.get("month")
     if month is not None and not MONTH.fullmatch(month):
         raise Refused(400, "invalid_month")

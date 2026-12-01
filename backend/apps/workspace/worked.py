@@ -13,10 +13,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Max
 from django.utils import timezone
 
-from .models import Spend, Stretch, Transcript
+from .models import Commit, Prompts, Spend, Stretch, Transcript
 
 IDLE = timedelta(minutes=15)
 LEAST = timedelta(minutes=2)
@@ -24,11 +24,15 @@ CLOCKIFY = "clockify"
 
 Span = tuple[datetime, datetime]
 TOKENS = ("turns", "input", "output", "cache_read", "cache_write")
+# The size of the context an answer read falls in a bucket of its own for each quarter of a
+# doubling from 1024 tokens up, 0 below (as `worked.mjs` counts them), 63 the last.
+BUCKETS = 64
 
 
 @dataclass(frozen=True)
 class Spent:
-    """The tokens a transcript's answers took in one hour on one model (PJ3)."""
+    """The tokens a transcript's answers took in one hour on one model (PJ3), and how many of
+    them read a context in each bucket (PJ14)."""
 
     hour: datetime
     model: str
@@ -37,13 +41,17 @@ class Spent:
     output: int
     cache_read: int
     cache_write: int
+    contexts: dict[int, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class Found:
     """What a reading of a transcript found besides its time: the chat it belongs to, the round
     that chat is in, where the reading began, the answer counted last, the chat's title and the
-    tokens of each hour and model."""
+    tokens of each hour and model. A reading of the shape of its answers (`shaped`, PJ14) says
+    too how many prompts the owner gave in each hour and the context of the first answer, when
+    it began at the start; `name` is the chat's session, and `steps` those its row on the
+    project's plan names, None while it has none."""
 
     chat: str = ""
     round: str = ""
@@ -51,6 +59,11 @@ class Found:
     last: str = ""
     title: str = ""
     spent: list[Spent] = field(default_factory=list)
+    shaped: bool = False
+    prompts: list[tuple[datetime, int]] = field(default_factory=list)
+    opening: int | None = None
+    name: str = ""
+    steps: list[str] | None = None
 
 
 def joined(spans: list[Span], apart: timedelta = IDLE) -> list[Span]:
@@ -76,23 +89,36 @@ def kept(
     """Adds what the workspace found in a transcript to what it found there before, and moves
     the mark of how far it was read, unless it was read from a copy elsewhere (`read` None). The
     tokens count only where the reading began at the mark, so that a reading told twice counts
-    once; a copy's only for a transcript not known before."""
+    once; a copy's only for a transcript not known before. A transcript asked to be read again
+    counts a shaped reading from its start in place of all it counted before (PJ14), each hour
+    in the round it was counted in; a reading on from its mark still adds to it."""
     found = found or Found()
     transcript, created = Transcript.objects.select_for_update().get_or_create(
         namespace=namespace, session=session, defaults={"project": project}
     )
-    counts = created if read is None else found.origin == transcript.read
+    anew = read is not None and transcript.again and found.origin == 0
+    counts = created if read is None else anew or found.origin == transcript.read
     transcript.project = project
     transcript.chat = found.chat or transcript.chat or session
     if found.title:
         transcript.title = found.title
+    if found.steps is not None and transcript.named in ("", found.name):
+        # A session named anew mid-round keeps the steps of the name it was first matched under.
+        transcript.named, transcript.steps = found.name, found.steps
     if read is not None:
         transcript.read = read
         if found.last:
             transcript.last = found.last
+    if counts and found.shaped and found.origin == 0:
+        transcript.opening = found.opening
+    rounds: dict[datetime, str] = {}
+    if anew:
+        rounds = _counted_afresh(transcript)
+        transcript.again = not found.shaped
     transcript.save()
-    if counts and found.spent:
-        _spent(transcript, found.round, found.spent)
+    if counts:
+        _spent(transcript, found.round, found.spent, rounds)
+        _prompted(transcript, found.round, found.prompts, rounds)
     held = list(transcript.stretches.values_list("pk", "began", "ended"))
     wanted = set(joined([(began, ended) for _, began, ended in held] + spans))
     had = {(began, ended) for _, began, ended in held}
@@ -107,40 +133,83 @@ def kept(
     )
 
 
-def _spent(transcript: Transcript, round: str, spent: list[Spent]) -> None:
-    held = {
-        (each.hour, each.model): each
-        for each in Spend.objects.filter(
-            transcript=transcript, round=round, hour__in={each.hour for each in spent}
-        )
-    }
+def _counted_afresh(transcript: Transcript) -> dict[datetime, str]:
+    """Removes what a transcript counted, saying the round each hour of it was counted in."""
+    rounds: dict[datetime, tuple[int, str]] = {}
+    for hour, round, turns in transcript.spent.values_list("hour", "round", "turns"):
+        if turns >= rounds.get(hour, (-1, ""))[0]:
+            rounds[hour] = (turns, round)
+    transcript.spent.all().delete()
+    transcript.prompts.all().delete()
+    return {hour: round for hour, (_, round) in rounds.items()}
+
+
+def _added(held: dict, given: dict[int, int]) -> dict[str, int]:
+    summed = dict(held)
+    for bucket, count in given.items():
+        summed[str(bucket)] = summed.get(str(bucket), 0) + count
+    return summed
+
+
+def _spent(
+    transcript: Transcript, round: str, spent: list[Spent], rounds: dict[datetime, str]
+) -> None:
     for each in spent:
-        known = held.get((each.hour, each.model))
-        if known is None:
-            Spend.objects.create(
-                transcript=transcript,
-                hour=each.hour,
-                model=each.model,
-                round=round,
-                **{name: getattr(each, name) for name in TOKENS},
-            )
-        else:
-            Spend.objects.filter(pk=known.pk).update(
-                **{name: F(name) + getattr(each, name) for name in TOKENS}
-            )
+        known, _ = Spend.objects.select_for_update().get_or_create(
+            transcript=transcript,
+            hour=each.hour,
+            model=each.model,
+            round=rounds.get(each.hour, round),
+        )
+        known.contexts = _added(known.contexts, each.contexts)
+        known.save(update_fields=["contexts"])
+        Spend.objects.filter(pk=known.pk).update(
+            **{name: F(name) + getattr(each, name) for name in TOKENS}
+        )
+
+
+def _prompted(
+    transcript: Transcript,
+    round: str,
+    prompts: list[tuple[datetime, int]],
+    rounds: dict[datetime, str],
+) -> None:
+    for hour, count in prompts:
+        known, _ = Prompts.objects.get_or_create(
+            transcript=transcript, hour=hour, round=rounds.get(hour, round)
+        )
+        Prompts.objects.filter(pk=known.pk).update(count=F("count") + count)
+
+
+def committed(listed: list[tuple[str, str, datetime, str]]) -> None:
+    """Keeps the commits the workspace found on its projects' lines, each once (PJ14)."""
+    Commit.objects.bulk_create(
+        [
+            Commit(project=project, hash=hash, at=at, subject=subject)
+            for project, hash, at, subject in listed
+        ],
+        ignore_conflicts=True,
+    )
 
 
 def marks() -> dict[str, dict]:
     """How far the workspace read each of its transcripts and the answer it counted last, each
-    by `namespace/session`."""
+    by `namespace/session`, a transcript asked to be read again from its start (PJ14), and the
+    latest commit kept of each project, in milliseconds."""
     read, last = {}, {}
-    for namespace, session, at, answer in Transcript.objects.exclude(
+    for namespace, session, at, answer, again in Transcript.objects.exclude(
         namespace=CLOCKIFY
-    ).values_list("namespace", "session", "read", "last"):
-        read[f"{namespace}/{session}"] = at
-        if answer:
+    ).values_list("namespace", "session", "read", "last", "again"):
+        read[f"{namespace}/{session}"] = 0 if again else at
+        if answer and not again:
             last[f"{namespace}/{session}"] = answer
-    return {"read": read, "last": last}
+    commits = {
+        project: int(latest.timestamp() * 1000)
+        for project, latest in Commit.objects.values("project")
+        .annotate(latest=Max("at"))
+        .values_list("project", "latest")
+    }
+    return {"read": read, "last": last, "commits": commits}
 
 
 def day_of(moment: datetime) -> date:

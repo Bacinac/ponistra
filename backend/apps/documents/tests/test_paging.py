@@ -181,6 +181,46 @@ def test_a_document_nobody_may_read_or_the_printer_fails_is_reported_and_left_un
     assert made.paged_at == later
 
 
+def test_a_tab_never_counted_whose_count_fails_is_tried_again_after_a_wait_that_doubles(
+    api, made, printer, caplog
+):
+    first = str(made.tabs_in_order()[0].pk)
+    last = written(made, timezone.now()).created_at
+    added = str(Tab.objects.create(document=made, position=1, title="Prilog").pk)
+    printer.replies.append((504, b"timed out"))
+    tend(last)
+    made.refresh_from_db()
+    assert made.paged_at is None
+    assert f"pages: document {made.pk} could not be counted" in caplog.text
+    wait = timedelta(seconds=paging.EVERY * 2)
+    tend(last + wait - timedelta(seconds=1))
+    assert len(printer.received) == 1
+    printer.replies.append((200, json.dumps({first: 2, added: 2}).encode()))
+    tend(last + wait)
+    assert counts(made) == {first: 2, added: 2}
+    made.refresh_from_db()
+    assert made.paged_at == last
+    assert made.pk not in paging._failed
+
+
+def test_a_tab_never_counted_is_left_until_changed_once_its_count_failed_every_try(
+    api, made, printer
+):
+    last = written(made, timezone.now()).created_at
+    Tab.objects.create(document=made, position=1, title="Prilog")
+    at = last
+    for tries in range(1, paging.TRIES + 1):
+        printer.replies.append((504, b"timed out"))
+        tend(at)
+        assert len(printer.received) == tries
+        at += timedelta(seconds=paging.EVERY * 2**tries)
+    made.refresh_from_db()
+    assert made.paged_at == last
+    tend(at)
+    assert len(printer.received) == paging.TRIES
+    assert made.pk not in paging._failed
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("when", ["before its reader is found", "while the printer counts it"])
 def test_a_document_deleted_while_it_is_counted_is_passed_over(

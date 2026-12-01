@@ -1843,7 +1843,9 @@ followWork(() => {
   for (const { id, round } of all.sort(byAge))
     for (const session of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)])
       if (SESSION.test(session ?? '')) rounds.set(session, id);
-  return { archived: archivedList(), held: new Set([...running().keys(), ...inRounds.filter(Boolean)]), rounds };
+  const live = running();
+  const names = new Map([...live].filter(([, each]) => each.name).map(([id, each]) => [id, each.name]));
+  return { archived: archivedList(), held: new Set([...live.keys(), ...inRounds.filter(Boolean)]), rounds, names };
 });
 void tell();
 

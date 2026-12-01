@@ -11,19 +11,16 @@ from datetime import date, datetime
 
 from asgiref.sync import async_to_sync
 from django.db import transaction
-from django.db.models.functions import Lower
 from django.utils import timezone
 
-from apps.blobs.store import HTML
 from apps.core.api import Refused
-from apps.documents.boards import NAMES
-from apps.documents.models import Node
 from apps.workspace.remote import FILES_PASSED, asked
 
 from . import ledger
 from .models import Imported, Record, Scope
 from .published import publishes
 from .records import fields_of, linked, removed, revised
+from .scopes import hosted, made
 
 BY = "import"
 INDEX = "MEMORY.md"
@@ -112,51 +109,7 @@ def scope_of(owner_id: int, store: str, root: str, folder: str | None) -> Scope:
             key, kind, archived = named, GROUPS[group], False
         else:
             key, kind, archived = rest, Scope.Kind.PROJECT, folder is None
-    scope, made = Scope.objects.get_or_create(
-        owner_id=owner_id,
-        key=key,
-        defaults={"kind": kind, "folder": folder or "", "archived": archived},
-    )
-    if made:
-        scope.plan_id = plan_for(Node.objects, owner_id, key)
-        scope.save(update_fields=["plan"])
-    return scope
-
-
-def hosted(owner_id: int) -> None:
-    """Each project without a host belongs to the host whose folder holds its own."""
-    scopes = list(Scope.objects.filter(owner_id=owner_id))
-    hosts = [scope for scope in scopes if scope.kind == Scope.Kind.HOST and scope.folder]
-    for scope in scopes:
-        if scope.host_id or scope.kind != Scope.Kind.PROJECT:
-            continue
-        holding = [host for host in hosts if scope.folder.startswith(host.folder.rstrip("/") + "/")]
-        if holding:
-            scope.host = max(holding, key=lambda host: len(host.folder))
-            scope.save(update_fields=["host"])
-
-
-def plan_for(nodes, owner_id: int, key: str):
-    """The board of the owner's titled as the plan of the project the key names, or of the
-    family whose name begins it (`opus-player` → „Plan OPUS”)."""
-    titles = [f"plan {key.replace('-', ' ')}", f"plan {key.split('-')[0]}"]
-    for title in titles:
-        found = (
-            nodes.annotate(named=Lower("extension"))
-            .filter(
-                kind="file",
-                created_by_id=owner_id,
-                trashed_at__isnull=True,
-                title__iexact=title,
-                blob__media_type=HTML,
-                named__in=NAMES,
-            )
-            .values_list("pk", flat=True)
-            .first()
-        )
-        if found:
-            return found
-    return None
+    return made(owner_id, key, kind, folder or "", archived)
 
 
 async def _fetched(wanted: list[tuple[str, str]]) -> dict:

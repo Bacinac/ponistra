@@ -514,6 +514,17 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     assert "samo-codex" not in prompt["prompt"]
     assert "over_budget" in await doors.refused("memory_prompt", scope="ponistra", budget=5)
 
+    await doors.call(
+        "memory_write",
+        scope="ponistra",
+        name="gate-and-deploy",
+        hook="vrata i izdanje zajedno",
+        body="Push čeka testove, izdanje release.sh.",
+        replaces=["project-gate", "ponistra/samo-codex"],
+    )
+    replaced = Record.objects.filter(replaced_by__name="gate-and-deploy").values_list("name")
+    assert sorted([name async for (name,) in replaced]) == ["project-gate", "samo-codex"]
+
 
 def _carrying(message: Message, part: str, name: str, content: bytes, inline: bool = False) -> None:
     Attachment.objects.create(

@@ -53,7 +53,7 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
 
 ### The chat's menu
 
-1. On the {t:rail.projects} page right-click any chat, or press it long.
+1. On the {t:rail.projects} page right-click any chat.
 2. Choose what it needs:
    - {t:workspace.openChat} opens the chat in the editor. It is disabled while the agent works or waits for you.
    - {t:tree.rename} gives the chat a new name of up to 100 characters; the editor and the list of sessions show the same name.
@@ -61,6 +61,12 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
    - {t:workspace.auto}, in the coordinator's menu, turns on and off whether the coordinator brings the round's work together by itself.
    - {t:workspace.close} stops a chat in use, in the workspace and in the editor. A chat of a round stays in the round; any other chat that does not run leaves the project's list and is archived by itself, wherever it was stopped.
    - {t:workspace.archive} takes the chat off the project's list; one in use is closed first, as with {t:workspace.close}. The editor closes a new tab of an archived chat as soon as it opens, so a window that loads or reconnects does not bring it back. An archived chat comes back to the list only once you write to it in a tab already open.
+
+### Several chats at once
+
+1. Long-press a chat in a project's list, or click it with {k:Mod}; after that a tap or click adds a chat to the choice or removes it, and {k:Shift} chooses all up to it. The choice bar shows {t:explorer.selected} with the number chosen. {k:Escape} clears the choice and {k:Mod-a} chooses all the project's chats.
+2. On the choice bar {t:workspace.close} stops those chosen that are in use and {t:workspace.archive} takes them off the project's list; {k:Delete} archives them too. A right click on a chosen chat offers the same.
+3. The chats of a round not yet started are not chosen.
 
 ### A new round
 
@@ -185,7 +191,7 @@ A round is a set of chats in one project that the coordinator opened at once, ea
 
 {t:workspace.auto} is on for every new round. When every chat of the round is done and the coordinator is not working, the coordinator gets “objedini sam od sebe” and brings the round together without asking; if it was still working then, it gets it as soon as it stops. A chat is done once it has taken at least one step and stopped with its answer; a chat just started, which has not written anything yet, is not, nor is one cut short ({t:workspace.state.cut}), and a coordinator cut short does not get the word either. A word the coordinator had not taken before the round closed is no longer handed over. Should it meet a question, an error or a chat still working, it stops and tells you; the round then waits for you. A push never goes by itself. Once the round closes, its chats and the coordinator stay on the list until you close the coordinator with {t:workspace.close}, even once they no longer run; a message starts any of them again. Only then are the round's chats closed and archived, together with the coordinator. An archived chat you open again later stays on the list.
 
-A command sent to a chat (a message, an answer, a new name, {t:workspace.openChat}, {t:workspace.close}, consolidation, {t:workspace.push}, {t:workspace.archive} or {t:workspace.stop}) stands at the foot of that chat with its state until it is carried out: {t:workspace.progress.sent}, {t:workspace.progress.taken} (the workspace received it) or {t:workspace.progress.failed} with the reason; once {t:workspace.progress.done}, it goes. When archiving fails, the reason also shows below the chat's line, and when a chat does not move to the editor, at the top of the page. The state changes by itself, on every device.
+A command sent to a chat (a message, an answer, a new name, {t:workspace.openChat}, {t:workspace.close}, consolidation, {t:workspace.push}, {t:workspace.archive} or {t:workspace.stop}) stands at the foot of that chat with its state until it is carried out: {t:workspace.progress.sent}, {t:workspace.progress.taken} (the workspace received it) or {t:workspace.progress.failed} with the reason; once {t:workspace.progress.done}, it goes. When archiving fails, the reason also shows below the project's heading, and when a chat does not move to the editor, at the top of the page. The state changes by itself, on every device.
 
 While the round holds unsent chats that were not started, the {t:workspace.start} button stands below the coordinator's row. When the coordinator closes the round, the round leaves the page and its chats stand indented under the coordinator. The workspace stops neither them nor the coordinator by itself, as after bringing the round together it still updates the plan and the memory, pushes, releases and restarts: once all is finished, it writes so into the round's file, and the page then offers it {t:workspace.close} while it is idle, which closes it and its round's chats. A new word you send it from the page ({t:workspace.push}, consolidation or a message) withdraws that offer until it says it is finished again. A coordinator stopped carries on with a message from the page or in the editor. In the editor the round stands as a group in the list of sessions, which every panel puts together when it loads.
 

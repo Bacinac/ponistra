@@ -645,6 +645,9 @@ export default defineConfig(({ command, mode }) => ({
   test: {
     // lib0, under Yjs, probes localStorage on import, and Node's own warns when it has no file.
     execArgv: ['--no-experimental-webstorage'],
+    // Above testing.tsx's asyncUtilTimeout, so a find that may wait 10 s under a loaded gate is
+    // not cut off by the test's own limit first.
+    testTimeout: 20_000,
   },
   server: {
     // The printer loads the print page by the service's own name.

@@ -1061,7 +1061,7 @@ async def memory_write(
     kind: str = "",
     why: str = "",
     how: str = "",
-    replaces: str | None = None,
+    replaces: str | list[str] | None = None,
     new: bool = False,
     step: str = "",
     load: str = "always",

@@ -271,6 +271,8 @@ export interface Guest {
   replaced_at?: string;
   error?: string;
   result?: string;
+  /** The values its recipe declares as fields, by name, as `url` and `setup_code`. */
+  outputs?: Record<string, string>;
   /** The account whose guest it is; empty for every account's. */
   owner?: string;
 }

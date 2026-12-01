@@ -37,8 +37,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 1. Na vlastitoj stranici poslužitelja otvorite {t:machine.page.ponistra}. Pod {t:machine.ponistra.here} pritisnite {t:machine.ponistra.setUp}.
 2. Upišite naziv gosta i domenu na kojoj će se Ponistra otvarati, pa pritisnite {t:machine.guest.create}.
 3. Kad gost proradi, otvorite pokazanu adresu i upišite pokazani kod: postajete administrator te Ponistre.
-4. U njoj pod {t:computers.title} pritisnite {t:computers.add} i izradite kod.
-5. Vratite se na stranicu poslužitelja, pritisnite {t:machine.ponistra.enroll} i upišite kod; adresa je već upisana.
+4. Vratite se na stranicu poslužitelja i pritisnite {t:machine.ponistra.enroll}. Kod za upis poslužitelj sam uzima od te Ponistre, pa se ništa ne upisuje.
 
 ## Kako radi
 
@@ -56,6 +55,7 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 - {t:machine.backup.showPassword} postoji samo na vlastitoj stranici poslužitelja; u Ponistri je lozinka pod tajnama računala.
 - Datoteke kopije virtualnog stroja ne otvaraju se; vraća se cijeli gost.
 - Poslužitelj se u Ponistru upisuje samo sa svoje stranice, ne kroz Ponistru.
+- {t:machine.ponistra.enroll} pod {t:machine.ponistra.here} odbija se dok netko ne upiše pokazani kod i postane administrator. Gost koji je postavila starija inačica poslužitelja pokazuje samo tekst svog rezultata; upišite ga kodom iz {t:computers.title} gumbom na vrhu.
 
 ## Povezano
 

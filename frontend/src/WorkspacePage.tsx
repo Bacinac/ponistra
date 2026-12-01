@@ -63,6 +63,7 @@ import { type Host, Limits, Machine, type Usage } from './workspaceLimits';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
+import { ChoiceList, type ChoiceRow, type RowAction, useChoice } from './choice';
 import { button, dangerButton, field, iconButton, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
 import { filesHref } from './locationsData';
@@ -841,105 +842,69 @@ function joins(round: Round, session: string): boolean {
   return round.coordinator.id !== session && !round.chats.some((chat) => chat.id === session);
 }
 
-/** A chat's line; its menu opens, renames, moves under a round's coordinator, closes or archives
-    the chat, and a mouse drags it onto a coordinator. */
-function ChatRow({
+/** What a chat's line is dragged by: a mouse carries it onto a coordinator of its project. */
+function Carried({
   session,
   title,
-  state,
-  menu,
   children,
 }: {
   session: string;
   title: string;
-  state: State;
-  menu?: ReactNode;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
-  const press = useMenuPress();
-  const opened = useContext(Opening);
   const moves = useContext(Moving);
-  const targets = moves?.rounds.filter((round) => joins(round, session)) ?? [];
-  const archived = useCommand();
-  const commands = useCommands();
-  const [renaming, setRenaming] = useState(false);
-  const failed = commands.data?.commands.find(
-    (command) => command.id === archived.data?.id && command.state === 'failed',
-  );
-  if (!opened) throw new Error('ChatRow needs the Opening of the Pult');
   return (
-    <>
-      <ContextMenuArea
-        items={
-          <>
-            <MenuItem
-              icon={ExternalLink}
-              label={t('workspace.openChat')}
-              disabled={AT_WORK.has(state)}
-              onSelect={() => opened(session)}
-            />
-            <MenuItem icon={Pencil} label={t('tree.rename')} onSelect={() => setRenaming(true)} />
-            {targets.length > 0 && (
-              <MenuSub icon={FolderInput} label={t('workspace.moveUnder')}>
-                {targets.map((round) => (
-                  <MenuItem
-                    key={round.id}
-                    icon={UsersRound}
-                    label={round.coordinator.title}
-                    onSelect={() => archived.mutate({ kind: 'move', session, round: round.id })}
-                  />
-                ))}
-              </MenuSub>
-            )}
-            {menu}
-            {state !== 'closed' && (
-              <MenuItem
-                icon={X}
-                label={t('workspace.close')}
-                onSelect={() => archived.mutate({ kind: 'close', session })}
-              />
-            )}
-            <MenuItem
-              icon={Archive}
-              label={t('workspace.archive')}
-              onSelect={() => archived.mutate({ kind: 'archive', session })}
-            />
-          </>
-        }
+    <div
+      draggable={Boolean(moves?.rounds.length) && matchMedia('(pointer: fine)').matches}
+      onDragStart={(event) => {
+        if (!moves) return;
+        carried = { session, folder: moves.folder };
+        event.dataTransfer.setData('text/plain', title);
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragEnd={() => {
+        carried = null;
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A chat's line as a row of the project's list opens it: a click shows its conversation unless
+    rows are being chosen. */
+function ChatButton({
+  session,
+  title,
+  chosen,
+  opener,
+  onChoose,
+  children,
+}: {
+  session: string;
+  title: string;
+  chosen: boolean;
+  opener: ChoiceRow['opener'];
+  onChoose: Choose;
+  children: ReactNode;
+}) {
+  return (
+    <Carried session={session} title={title}>
+      <button
+        type="button"
+        {...opener}
+        // The row is dragged onto a coordinator, which the opener's own refusal would stop.
+        draggable={undefined}
+        aria-current={chosen || undefined}
+        onClick={(event) => {
+          opener.onClick(event);
+          if (!event.defaultPrevented) onChoose(session);
+        }}
+        className={`${ROW} ${chosen ? 'bg-selected' : ''}`}
       >
-        <div
-          {...press}
-          draggable={Boolean(moves?.rounds.length) && matchMedia('(pointer: fine)').matches}
-          onDragStart={(event) => {
-            if (!moves) return;
-            carried = { session, folder: moves.folder };
-            event.dataTransfer.setData('text/plain', title);
-            event.dataTransfer.effectAllowed = 'move';
-          }}
-          onDragEnd={() => {
-            carried = null;
-          }}
-        >
-          {children}
-        </div>
-      </ContextMenuArea>
-      {archived.isError && (
-        <p className="px-2 text-sm text-danger">{errorMessage(archived.error, t)}</p>
-      )}
-      {failed?.error && <p className="px-2 text-sm text-danger">{codeText(failed.error, t)}</p>}
-      {renaming && (
-        <NameDialog
-          heading={t('tree.rename')}
-          submitLabel={t('tree.save')}
-          initial={title}
-          maxLength={TITLE}
-          onSubmit={(text) => archived.mutateAsync({ kind: 'rename', session, text })}
-          onDone={() => setRenaming(false)}
-          onClose={() => setRenaming(false)}
-        />
-      )}
-    </>
+        {children}
+      </button>
+    </Carried>
   );
 }
 
@@ -947,14 +912,14 @@ function MemberLine({
   member,
   coordinator,
   chosen,
+  opener,
   onChoose,
-  menu,
 }: {
   member: Member;
   coordinator: boolean;
   chosen: boolean;
+  opener: ChoiceRow['opener'];
   onChoose: Choose;
-  menu?: ReactNode;
 }) {
   const { t } = useI18n();
   const state = STATES[shownOf(member)];
@@ -989,40 +954,48 @@ function MemberLine({
     );
   }
   return (
-    <ChatRow session={id} title={member.title} state={member.state} menu={menu}>
-      <button
-        type="button"
-        aria-current={chosen || undefined}
-        onClick={() => onChoose(id)}
-        className={`${ROW} ${chosen ? 'bg-selected' : ''}`}
-      >
-        {line}
-      </button>
-    </ChatRow>
+    <ChatButton
+      session={id}
+      title={member.title}
+      chosen={chosen}
+      opener={opener}
+      onChoose={onChoose}
+    >
+      {line}
+    </ChatButton>
   );
 }
 
-function RoundCard({
-  round,
-  green,
-  chosen,
-  onChoose,
-}: {
-  round: Round;
-  green: boolean;
-  chosen: string | null;
-  onChoose: Choose;
-}) {
+/** What a round says atop its chats: what its coordinator was asked, a pause, and why a chat
+    dropped on it was not moved. */
+function RoundHead({ round, refused }: { round: Round; refused: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {round.asked && (
+        <p className="mt-1 px-2 text-sm text-muted" role="status">
+          {t('workspace.asked').replace('{word}', round.asked)}
+        </p>
+      )}
+      {Boolean(round.paused?.length) && (
+        <p className="mt-1 px-2 text-sm text-danger" role="status">
+          {t('workspace.paused')}
+        </p>
+      )}
+      {refused}
+    </>
+  );
+}
+
+/** What the coordinator's row offers beneath it once due: starting the round's chats, now or on a
+    condition, closing a coordinator that has done its round, or the push of a round consolidated
+    and green. */
+function RoundOffers({ round, green }: { round: Round; green: boolean }) {
   const { t } = useI18n();
   const command = useCommand();
   const commands = useCommands();
-  const moves = useContext(Moving);
   const others = useContext(OpenRounds).filter((each) => each.id !== round.id);
-  const [over, setOver] = useState(false);
   const [timing, setTiming] = useState(false);
-  const accepts = () =>
-    carried !== null && carried.folder === moves?.folder && joins(round, carried.session);
-  const title = t('workspace.round').replace('{name}', round.coordinator.title);
   const failed = commands.data?.commands.find(
     (each) => each.id === command.data?.id && each.state === 'failed',
   );
@@ -1044,27 +1017,9 @@ function RoundCard({
   );
   const waiting = !round.started && round.chats.some((chat) => !chat.id);
   const pushable = finished && lead.state === 'idle' && !round.asked && consolidated && green;
-  const [first, ...chats] = [lead, ...round.chats].map((member, index) => (
-    <li key={member.id ?? `new-${index}`}>
-      <MemberLine
-        member={member}
-        coordinator={index === 0}
-        chosen={member.id !== null && member.id === chosen}
-        onChoose={onChoose}
-        menu={
-          index === 0 && (
-            <MenuItem
-              icon={GitMerge}
-              label={t('workspace.auto')}
-              checked={round.auto}
-              disabled={command.isPending}
-              onSelect={() => asked('auto', round.auto ? 'off' : 'on')}
-            />
-          )
-        }
-      />
-      {index === 0 &&
-        waiting &&
+  return (
+    <>
+      {waiting &&
         (round.when ? (
           <Awaiting
             when={round.when}
@@ -1081,49 +1036,18 @@ function RoundCard({
             onWhen={() => setTiming(true)}
           />
         ))}
-      {index === 0 && round.done && lead.id && lead.state === 'idle' && (
+      {round.done && lead.id && lead.state === 'idle' && (
         <Offer
           kind="close"
           disabled={command.isPending}
           onPress={() => command.mutate({ kind: 'close', session: lead.id! })}
         />
       )}
-      {index === 0 && pushable && (
-        <Offer kind="push" disabled={asking} onPress={() => asked('push')} />
+      {pushable && <Offer kind="push" disabled={asking} onPress={() => asked('push')} />}
+      {command.isError && (
+        <p className="px-2 text-sm text-danger">{errorMessage(command.error, t)}</p>
       )}
-    </li>
-  ));
-  return (
-    <section
-      aria-label={title}
-      onDragOver={(event) => {
-        if (!accepts()) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        setOver(false);
-        if (!accepts()) return;
-        event.preventDefault();
-        command.mutate({ kind: 'move', session: carried!.session, round: round.id });
-        carried = null;
-      }}
-      className={`mt-2 rounded ${over ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}
-    >
-      {round.asked && (
-        <p className="mt-1 px-2 text-sm text-muted" role="status">
-          {t('workspace.asked').replace('{word}', round.asked)}
-        </p>
-      )}
-      {Boolean(round.paused?.length) && (
-        <p className="mt-1 px-2 text-sm text-danger" role="status">
-          {t('workspace.paused')}
-        </p>
-      )}
+      {failed?.error && <p className="px-2 text-sm text-danger">{codeText(failed.error, t)}</p>}
       {timing && (
         <StartWhen
           heading={t('workspace.startWhen')}
@@ -1140,21 +1064,7 @@ function RoundCard({
           onClose={() => setTiming(false)}
         />
       )}
-      {command.isError && (
-        <p className="mt-1 px-2 text-sm text-danger">{errorMessage(command.error, t)}</p>
-      )}
-      {failed?.error && (
-        <p className="mt-1 px-2 text-sm text-danger">{codeText(failed.error, t)}</p>
-      )}
-      <ul className="mt-0.5 flex flex-col gap-0.5">
-        {first}
-        {chats.length > 0 && (
-          <li>
-            <ul className="ml-4 flex flex-col gap-0.5 border-l border-line pl-1">{chats}</ul>
-          </li>
-        )}
-      </ul>
-    </section>
+    </>
   );
 }
 
@@ -1329,41 +1239,52 @@ function ledBy(chats: Chat[]): { chat: Chat; led: Chat[] }[] {
 function ChatLine({
   chat,
   chosen,
+  opener,
   onChoose,
 }: {
   chat: Chat;
-  chosen: string | null;
+  chosen: boolean;
+  opener: ChoiceRow['opener'];
   onChoose: Choose;
 }) {
   const { t } = useI18n();
   const state = STATES[shownOf(chat)];
   const measured = chat.context !== null || Boolean(chat.changes?.files);
   return (
-    <ChatRow session={chat.id} title={chat.title} state={chat.state}>
-      <button
-        type="button"
-        aria-current={chat.id === chosen || undefined}
-        onClick={() => onChoose(chat.id)}
-        className={`${ROW} ${chat.id === chosen ? 'bg-selected' : ''}`}
-      >
-        <Line
-          title={chat.title}
-          state={
-            chat.open
-              ? {
-                  label: t(chat.state === 'idle' ? 'workspace.inUse' : state.label),
-                  look: state.look,
-                }
-              : undefined
-          }
-          at={chat.at}
-          meta={measured && <Measures context={chat.context} changes={chat.changes} />}
-          compaction={chat.compacting}
-        />
-      </button>
-    </ChatRow>
+    <ChatButton
+      session={chat.id}
+      title={chat.title}
+      chosen={chosen}
+      opener={opener}
+      onChoose={onChoose}
+    >
+      <Line
+        title={chat.title}
+        state={
+          chat.open
+            ? {
+                label: t(chat.state === 'idle' ? 'workspace.inUse' : state.label),
+                look: state.look,
+              }
+            : undefined
+        }
+        at={chat.at}
+        meta={measured && <Measures context={chat.context} changes={chat.changes} />}
+        compaction={chat.compacting}
+      />
+    </ChatButton>
   );
 }
+
+/** A row of a project's list: a round's coordinator or one of its chats, or a chat outside the
+    rounds, which may stand under the coordinator that led it. */
+type Entry = {
+  key: string;
+  session: string | null;
+  title: string;
+  state: State;
+  under: boolean;
+} & ({ round: Round; member: Member; lead: boolean } | { round: null; chat: Chat });
 
 const small =
   'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-ink disabled:opacity-60';
@@ -1391,8 +1312,15 @@ function ProjectSection({
   const name = titled(project) ?? t('workspace.general');
   const pushed = useCommand();
   const asked = useCommand();
+  const told = useCommand();
+  const dropped = useCommand();
   const commands = useCommands();
   const rounds = useContext(OpenRounds);
+  const opened = useContext(Opening);
+  const [sent, setSent] = useState<readonly number[]>([]);
+  const [droppedOn, setDroppedOn] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Entry | null>(null);
   const timed = (commands.data?.commands ?? []).filter(
     (each) =>
       each.kind === 'chat' && each.state === 'waiting' && each.when && each.folder === project.path,
@@ -1408,9 +1336,125 @@ function ProjectSection({
       ? ledBy(project.chats).find(({ led }) => led.length > 0)?.chat
       : undefined;
   const pushing = due && !AT_WORK.has(due.state) ? due.id : null;
-  const chats = archived
-    ? project.chats
-    : project.chats.filter((chat) => chat.open || chat.kept || chat.id === pushing);
+  const inRounds = new Set(
+    project.rounds.flatMap((round) => [round.coordinator, ...round.chats].map((each) => each.id)),
+  );
+  const chats = (
+    archived
+      ? project.chats
+      : project.chats.filter((chat) => chat.open || chat.kept || chat.id === pushing)
+  ).filter((chat) => !inRounds.has(chat.id));
+  const entries: Entry[] = [
+    ...project.rounds.flatMap((round) =>
+      [round.coordinator, ...round.chats].map((member, index) => ({
+        key: member.id ?? `${round.id}/${index}`,
+        session: member.id,
+        title: member.title,
+        state: member.state,
+        under: index > 0,
+        round,
+        member,
+        lead: index === 0,
+      })),
+    ),
+    ...ledBy(chats).flatMap(({ chat, led }) =>
+      [chat, ...led].map((each, index) => ({
+        key: each.id,
+        session: each.id,
+        title: each.title,
+        state: each.state,
+        under: index > 0,
+        round: null,
+        chat: each,
+      })),
+    ),
+  ];
+  const choice = useChoice(entries.filter((entry) => entry.session).map((entry) => entry.key));
+  const byRound = new Map(project.rounds.map((round) => [round.id, round]));
+  const failures = [
+    ...new Set(
+      (commands.data?.commands ?? [])
+        .filter((each) => sent.includes(each.id) && each.state === 'failed' && each.error)
+        .map((each) => each.error!),
+    ),
+  ];
+  const refusal = dropped.data
+    ? commands.data?.commands.find((each) => each.id === dropped.data.id && each.state === 'failed')
+    : undefined;
+  if (!opened) throw new Error('ProjectSection needs the Opening of the Pult');
+  const tell = (each: Asked[]) => {
+    choice.choose([]);
+    for (const one of each)
+      told.mutateAsync(one).then(
+        (command) => setSent((ids) => [...ids, command.id]),
+        () => {},
+      );
+  };
+  const accepts = (round: Round) =>
+    carried !== null && carried.folder === project.path && joins(round, carried.session);
+  const actions = (on: Entry[]): RowAction[] => {
+    const sessions = on.flatMap((entry) => (entry.session ? [entry] : []));
+    const open = sessions.filter((entry) => entry.state !== 'closed');
+    return [
+      ...(open.length > 0
+        ? [
+            {
+              icon: X,
+              label: t('workspace.close'),
+              onSelect: () =>
+                tell(open.map((entry) => ({ kind: 'close', session: entry.session! }))),
+            },
+          ]
+        : []),
+      {
+        icon: Archive,
+        label: t('workspace.archive'),
+        onSelect: () =>
+          tell(sessions.map((entry) => ({ kind: 'archive', session: entry.session! }))),
+      },
+    ];
+  };
+  const menu = (on: Entry[], entry: Entry) => {
+    const session = entry.session;
+    if (on.length > 1 || !session) return null;
+    const targets = project.rounds.filter((round) => joins(round, session));
+    return (
+      <>
+        <MenuItem
+          icon={ExternalLink}
+          label={t('workspace.openChat')}
+          disabled={AT_WORK.has(entry.state)}
+          onSelect={() => opened(session)}
+        />
+        <MenuItem icon={Pencil} label={t('tree.rename')} onSelect={() => setRenaming(entry)} />
+        {targets.length > 0 && (
+          <MenuSub icon={FolderInput} label={t('workspace.moveUnder')}>
+            {targets.map((round) => (
+              <MenuItem
+                key={round.id}
+                icon={UsersRound}
+                label={round.coordinator.title}
+                onSelect={() => tell([{ kind: 'move', session, round: round.id }])}
+              />
+            ))}
+          </MenuSub>
+        )}
+        {entry.round && entry.lead && (
+          <MenuItem
+            icon={GitMerge}
+            label={t('workspace.auto')}
+            checked={entry.round.auto}
+            disabled={told.isPending}
+            onSelect={() =>
+              tell([
+                { kind: 'auto', round: entry.round!.id, text: entry.round!.auto ? 'off' : 'on' },
+              ])
+            }
+          />
+        )}
+      </>
+    );
+  };
   return (
     <section aria-label={name} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
       <ContextMenuArea
@@ -1498,6 +1542,12 @@ function ProjectSection({
       {moved.isError && <p className="px-2 text-sm text-danger">{errorMessage(moved.error, t)}</p>}
       <StatusLine project={project} />
       {asked.isError && <p className="px-2 text-sm text-danger">{errorMessage(asked.error, t)}</p>}
+      {told.isError && <p className="px-2 text-sm text-danger">{errorMessage(told.error, t)}</p>}
+      {failures.map((error) => (
+        <p key={error} className="px-2 text-sm text-danger">
+          {codeText(error, t)}
+        </p>
+      ))}
       {timed.map((each) => (
         <div key={each.id} className="mt-1 px-2 py-1">
           <p className="truncate text-sm">{each.text?.split('\n')[0]}</p>
@@ -1510,51 +1560,140 @@ function ProjectSection({
         </div>
       ))}
       <Moving value={{ folder: project.path, rounds: project.rounds }}>
-        {project.rounds.map((round) => (
-          <RoundCard
-            key={round.id}
-            round={round}
-            green={green}
-            chosen={chosen}
-            onChoose={onChoose}
-          />
-        ))}
-        <ul className="mt-1 flex flex-col gap-0.5">
-          {ledBy(chats).map(({ chat, led }) => (
-            <li key={chat.id}>
-              <ChatLine chat={chat} chosen={chosen} onChoose={onChoose} />
-              {((chat.done && chat.open && chat.state === 'idle') || (chat.kept && !chat.open)) && (
-                <Offer
-                  kind="close"
-                  disabled={asked.isPending}
-                  onPress={() => asked.mutate({ kind: 'close', session: chat.id })}
+        <div className="mt-1">
+          <ChoiceList
+            items={entries}
+            idOf={(entry) => entry.key}
+            choice={choice}
+            label={name}
+            rowClass="rounded"
+            choosable={(entry) => entry.session !== null}
+            groupOf={(entry) => entry.round?.id ?? ''}
+            groupLabel={(group) => {
+              const round = byRound.get(group);
+              return round ? t('workspace.round').replace('{name}', round.coordinator.title) : null;
+            }}
+            groupProps={(group) => {
+              const round = byRound.get(group)!;
+              return {
+                onDragOver: (event) => {
+                  if (!accepts(round)) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  setOver(round.id);
+                },
+                onDragLeave: (event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                    setOver(null);
+                },
+                onDrop: (event) => {
+                  setOver(null);
+                  if (!accepts(round)) return;
+                  event.preventDefault();
+                  setDroppedOn(round.id);
+                  dropped.mutate({ kind: 'move', session: carried!.session, round: round.id });
+                  carried = null;
+                },
+                className: `rounded ${over === round.id ? 'outline-2 -outline-offset-2 outline-focus' : ''}`,
+              };
+            }}
+            heading={(group) => {
+              const round = byRound.get(group);
+              if (!round) return null;
+              const here = droppedOn === round.id;
+              return (
+                <RoundHead
+                  round={round}
+                  refused={
+                    here && (
+                      <>
+                        {dropped.isError && (
+                          <p className="mt-1 px-2 text-sm text-danger">
+                            {errorMessage(dropped.error, t)}
+                          </p>
+                        )}
+                        {refusal?.error && (
+                          <p className="mt-1 px-2 text-sm text-danger">
+                            {codeText(refusal.error, t)}
+                          </p>
+                        )}
+                      </>
+                    )
+                  }
                 />
-              )}
-              {chat.id === pushing && (
-                <>
-                  <Offer
-                    kind="push"
-                    disabled={pushed.isPending}
-                    onPress={() => pushed.mutate({ kind: 'push', session: chat.id })}
-                  />
-                  {pushed.isError && (
-                    <p className="px-2 text-sm text-danger">{errorMessage(pushed.error, t)}</p>
-                  )}
-                </>
-              )}
-              {led.length > 0 && (
-                <ul className="ml-4 flex flex-col gap-0.5 border-l border-line pl-1">
-                  {led.map((each) => (
-                    <li key={each.id}>
-                      <ChatLine chat={each} chosen={chosen} onChoose={onChoose} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
+              );
+            }}
+            actions={actions}
+            menu={menu}
+            onRemove={(on) =>
+              tell(on.map((entry) => ({ kind: 'archive', session: entry.session! })))
+            }
+          >
+            {(entry, row) => (
+              <div
+                className={`min-w-0 flex-1 ${entry.under ? 'ml-4 border-l border-line pl-1' : ''}`}
+              >
+                {entry.round ? (
+                  <>
+                    <MemberLine
+                      member={entry.member}
+                      coordinator={entry.lead}
+                      chosen={entry.session !== null && entry.session === chosen}
+                      opener={row.opener}
+                      onChoose={onChoose}
+                    />
+                    {entry.lead && <RoundOffers round={entry.round} green={green} />}
+                  </>
+                ) : (
+                  <>
+                    <ChatLine
+                      chat={entry.chat}
+                      chosen={entry.chat.id === chosen}
+                      opener={row.opener}
+                      onChoose={onChoose}
+                    />
+                    {((entry.chat.done && entry.chat.open && entry.chat.state === 'idle') ||
+                      (entry.chat.kept && !entry.chat.open)) && (
+                      <Offer
+                        kind="close"
+                        disabled={asked.isPending}
+                        onPress={() => asked.mutate({ kind: 'close', session: entry.chat.id })}
+                      />
+                    )}
+                    {entry.chat.id === pushing && (
+                      <>
+                        <Offer
+                          kind="push"
+                          disabled={pushed.isPending}
+                          onPress={() => pushed.mutate({ kind: 'push', session: entry.chat.id })}
+                        />
+                        {pushed.isError && (
+                          <p className="px-2 text-sm text-danger">
+                            {errorMessage(pushed.error, t)}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </ChoiceList>
+        </div>
       </Moving>
+      {renaming?.session && (
+        <NameDialog
+          heading={t('tree.rename')}
+          submitLabel={t('tree.save')}
+          initial={renaming.title}
+          maxLength={TITLE}
+          onSubmit={(text) =>
+            told.mutateAsync({ kind: 'rename', session: renaming.session!, text })
+          }
+          onDone={() => setRenaming(null)}
+          onClose={() => setRenaming(null)}
+        />
+      )}
     </section>
   );
 }

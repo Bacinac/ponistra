@@ -37,8 +37,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 1. On the server's own page open {t:machine.page.ponistra}. Under {t:machine.ponistra.here} press {t:machine.ponistra.setUp}.
 2. Enter the guest's name and the domain Ponistra will be opened at, then press {t:machine.guest.create}.
 3. Once the guest runs, open the address shown and enter the code shown: you become that Ponistra's administrator.
-4. In it, under {t:computers.title}, press {t:computers.add} and make a code.
-5. Back on the server's page, press {t:machine.ponistra.enroll} and enter the code; the address is already filled in.
+4. Back on the server's page, press {t:machine.ponistra.enroll}. The server takes the enrolment code from that Ponistra itself, so nothing is typed.
 
 ## How it works
 
@@ -56,6 +55,7 @@ Another account's guest stays on the list, but only its owner opens its console 
 - {t:machine.backup.showPassword} is only on the server's own page; in Ponistra the password is among the computer's secrets.
 - A virtual machine's copy does not open as files; the whole guest is restored.
 - A server enrolls in Ponistra only from its own page, not through Ponistra.
+- {t:machine.ponistra.enroll} under {t:machine.ponistra.here} is refused until someone has entered the code shown and become the administrator. A guest set up by an older version of the server shows only the text of its result; enroll it with a code from {t:computers.title} through the button at the top.
 
 ## Related
 

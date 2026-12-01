@@ -437,6 +437,30 @@ def test_a_project_without_a_folder_switches_on_writing_nothing(owner, files):
     assert not [where for where in files.files if where[0] == ""]
 
 
+def test_a_project_begun_since_has_its_scope_from_the_workspaces_folders(owner, scopes, files):
+    host, _ = scopes
+    files.projects += [
+        {"name": "public-gate", "path": "/mnt/docker/_tools/public-gate"},
+        {"name": "dida-remote", "path": "/mnt/docker/dida-remote/"},
+    ]
+
+    _written(owner, "dida-remote", "remote-port", "8443", "Port 8443")
+    assert Record.objects.get(name="remote-port").scope.key == "dida-remote"
+    listed = [(scope["key"], scope["kind"], scope["folder"]) for scope in recall.scopes(owner)]
+
+    assert listed == [
+        ("general", "general", ""),
+        ("docker", "host", "/mnt/docker"),
+        ("dida-remote", "project", "/mnt/docker/dida-remote"),
+        ("ponistra", "project", FOLDER),
+        ("public-gate", "project", "/mnt/docker/_tools/public-gate"),
+    ]
+    made = Scope.objects.get(key="public-gate")
+    assert (made.host, made.published, made.archived) == (host, False, False)
+    with pytest.raises(Refused, match="no_scope"):
+        _written(owner, "nema", "x", "tijelo", "kuka")
+
+
 def test_a_scope_publishes_once_switched_on_and_only_when_taken_apart(owner, scopes, files):
     _, project = scopes
     project.published = False
