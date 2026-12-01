@@ -18,7 +18,7 @@ U razgovoru pišete kratke poruke koje svi u njemu vide istog trenutka, a svoje 
 
 ## Kako radi
 
-Poruka stiže svima u razgovoru odmah, a ostali članovi dobivaju obavijest na mobitelu. Uređena poruka nosi oznaku {t:chat.edited} za sve, a povučena nestaje svima. Uzastopne poruke iste osobe unutar pet minuta stoje zajedno, a uz tuđe poruke stoji ime pisca; uz gosta sastanka piše {t:meeting.guest}, a uz poruku korisnika kojeg više nema {t:comment.formerUser}.
+Poruka stiže svima u razgovoru odmah, a ostali članovi dobivaju obavijest na mobitelu. Uređena poruka nosi oznaku {t:chat.edited} za sve, a povučena nestaje svima. Uzastopne poruke iste osobe unutar pet minuta stoje zajedno; iznad prve tuđe poruke stoji ime pisca, a uz nju njegovi inicijali, pod kojima su uvučene ostale; uz gosta sastanka piše {t:meeting.guest}, a uz poruku korisnika kojeg više nema {t:comment.formerUser}.
 
 U razgovoru možete spomenuti člana: upišite `@` i početak imena pa ga odaberite s popisa, i njegovo je ime u poruci istaknuto. U [kanalu](help:chat/channels) obavijest ne dobiva svaki član nego samo spomenuti i oni koji prate nit.
 

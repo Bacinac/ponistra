@@ -18,7 +18,7 @@ In a conversation you write short messages that everyone in it sees at once, and
 
 ## How it works
 
-A message reaches everyone in the conversation at once, and the other members get a notification on their phone. An edited message carries the mark {t:chat.edited} for everyone, and a message taken back disappears for everyone. Consecutive messages of the same person within five minutes stand together, and others' messages show the writer's name; a meeting's guest is marked {t:meeting.guest}, and a message of a user who is no longer there shows {t:comment.formerUser}.
+A message reaches everyone in the conversation at once, and the other members get a notification on their phone. An edited message carries the mark {t:chat.edited} for everyone, and a message taken back disappears for everyone. Consecutive messages of the same person within five minutes stand together; others' messages show the writer's name above the first and their initials beside it, the rest of the run indented under it; a meeting's guest is marked {t:meeting.guest}, and a message of a user who is no longer there shows {t:comment.formerUser}.
 
 In a conversation you can mention a member: type `@` and the start of a name, then choose them from the list, and their name stands out in the message. In a [channel](help:chat/channels) not every member is told, only those mentioned and those following the thread.
 

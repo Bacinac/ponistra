@@ -47,6 +47,7 @@ import { useLive, waitingIn, type Summary } from './live';
 import { MeetingLink, type Meeting } from './meeting';
 import { useMeetingWindow, type MeetingWindow } from './meetingWindow';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
+import { Badge } from './people';
 import { useMenuPress } from './press';
 import { EmojiDialog, ReactionItems, Reactions, type Reaction } from './reactions';
 import { Recipients } from './recipients';
@@ -572,16 +573,18 @@ function Messages({
           before.by === message.by &&
           before.mine === message.mine &&
           when.getTime() - new Date(before.at).getTime() < TOGETHER;
+        const gap = together ? 'mt-0.5' : 'mt-3';
+        const author = message.by || t('comment.formerUser');
         const bubble = (
           <div
             {...menuPress}
-            className={`group relative flex max-w-[85%] flex-col rounded-lg px-3 py-1.5 ${together ? 'mt-0.5' : 'mt-2'} ${message.mine ? 'self-end bg-selected' : 'self-start bg-raised'} ${message.id === sought ? 'ring-2 ring-accent' : ''}`}
+            className={`group relative flex max-w-[85%] flex-col rounded-lg px-3 py-1.5 ${message.mine ? `self-end bg-selected ${gap}` : 'self-start bg-raised'} ${message.id === sought ? 'ring-2 ring-accent' : ''}`}
           >
             {!together && (
               <p className="flex gap-2 text-xs text-muted">
                 {!message.mine && (
                   <span className="font-semibold text-ink">
-                    {message.by || t('comment.formerUser')}
+                    {author}
                     {message.guest && ` (${t('meeting.guest')})`}
                   </span>
                 )}
@@ -689,6 +692,32 @@ function Messages({
             )}
           </div>
         );
+        const framed = readOnly ? (
+          bubble
+        ) : (
+          <ContextMenuArea
+            items={
+              <>
+                <ReactionItems onPick={give(message)} onMore={() => setChoosing(message)} />
+                {onThread && (
+                  <MenuItem
+                    icon={MessagesSquare}
+                    label={t('thread.reply')}
+                    onSelect={() => onThread(message.id)}
+                  />
+                )}
+                {message.mine && (
+                  <>
+                    <MenuSeparator />
+                    <OwnItems message={message} onEdit={onEdit} onTakeBack={setTaking} />
+                  </>
+                )}
+              </>
+            }
+          >
+            {bubble}
+          </ContextMenuArea>
+        );
         return (
           <li key={message.id} id={`message-${message.id}`} className="flex flex-col">
             {day && (
@@ -696,31 +725,17 @@ function Messages({
                 {formatDay(when)}
               </p>
             )}
-            {readOnly ? (
-              bubble
+            {message.mine ? (
+              framed
             ) : (
-              <ContextMenuArea
-                items={
-                  <>
-                    <ReactionItems onPick={give(message)} onMore={() => setChoosing(message)} />
-                    {onThread && (
-                      <MenuItem
-                        icon={MessagesSquare}
-                        label={t('thread.reply')}
-                        onSelect={() => onThread(message.id)}
-                      />
-                    )}
-                    {message.mine && (
-                      <>
-                        <MenuSeparator />
-                        <OwnItems message={message} onEdit={onEdit} onTakeBack={setTaking} />
-                      </>
-                    )}
-                  </>
-                }
-              >
-                {bubble}
-              </ContextMenuArea>
+              <div className={`flex items-start gap-2 ${gap}`}>
+                {together ? (
+                  <span aria-hidden className="w-8 shrink-0" />
+                ) : (
+                  <Badge grantee={{ kind: 'user', id: null, name: author }} />
+                )}
+                {framed}
+              </div>
             )}
           </li>
         );

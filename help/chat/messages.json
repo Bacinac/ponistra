@@ -8,7 +8,7 @@
   ],
   "describes": {
     "frontend/src/chat.tsx#Conversation": "e3502dcf6965",
-    "frontend/src/chat.tsx#Messages": "189ad576acc3",
+    "frontend/src/chat.tsx#Messages": "59c76bdcb1ad",
     "frontend/src/chat.tsx#Composer": "b32435e61f15",
     "frontend/src/chat.tsx#useMessages": "cc1687eb9a29",
     "frontend/src/chat.tsx#useRead": "edad1ac93516",
