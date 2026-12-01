@@ -20,7 +20,13 @@ Zadatak je redak koji trebate obaviti, s rokom ako ga ima; nastaje iz poruke, do
 
 1. Kvačica uz zadatak označava ga kao {t:tasks.done}.
 2. Klik na zadatak otvara {t:tasks.edit}: promijenite tekst, rok ili kvačicu {t:tasks.done} pa pritisnite {t:tree.save}.
-3. {t:tasks.delete} briše zadatak.
+3. {t:tasks.delete} u istom okviru briše zadatak.
+
+### Više zadataka odjednom
+
+1. Dugo pritisnite zadatak ili ga pritisnite uz {k:Mod}. Dodir ili klik zatim dodaje druge zadatke u odabir, a uz {k:Shift} cijeli raspon.
+2. Na traci odabira odaberite {t:tasks.markDone}, {t:tasks.markUndone} ili {t:tasks.delete}. Iste radnje nudi desni klik na zadatak.
+3. {k:Delete} briše odabrane zadatke, a {k:Escape} poništava odabir.
 
 ## Kako radi
 

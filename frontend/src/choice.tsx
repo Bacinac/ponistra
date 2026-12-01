@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { between } from './explorer';
 import { useI18n } from './i18n';
-import { Menu, MenuItem, MenuSeparator } from './menu';
+import { ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
 import { scrollerOf, steady, useLongPress } from './press';
 import { iconButton } from './styles';
 
@@ -282,5 +282,222 @@ export function ChoiceBox({
       aria-label={t('explorer.select')}
       className={`shrink-0 ${className}`}
     />
+  );
+}
+
+/** What a list needs of the rows being chosen: `useChoice` gives it, and a list that chooses on
+    the server too (all the folder's mail) gives its own. */
+export interface Chooser<Id extends string | number> {
+  many: number;
+  has: (id: Id) => boolean;
+  toggle: (id: Id, range?: boolean) => void;
+  opener: (id: Id) => ReturnType<typeof rowOpener>;
+  onKeyDown: (event: KeyboardEvent, remove?: () => void) => void;
+  all: All;
+}
+
+/** What a row of a `ChoiceList` is given to draw itself. */
+export interface ChoiceRow {
+  picked: boolean;
+  /** Whether rows are being chosen, so the row hides what acts on itself alone. */
+  choosing: boolean;
+  /** What the element that opens the row takes. */
+  opener: ReturnType<typeof rowOpener>;
+}
+
+type Shape = 'rows' | 'tiles' | 'table';
+
+const STILL: ChoiceRow['opener'] = {
+  draggable: false,
+  onClick: () => {},
+  onDoubleClick: () => {},
+  onKeyDown: () => {},
+  onPointerDown: () => {},
+  onPointerMove: () => {},
+  onPointerUp: () => {},
+  onPointerCancel: () => {},
+  onContextMenu: () => {},
+};
+
+const SHAPES: Record<Shape, { list: string; row: string; box: string }> = {
+  rows: { list: 'flex flex-col', row: 'flex min-w-0 items-center', box: 'ml-2' },
+  tiles: { list: 'grid', row: 'relative', box: 'absolute right-3 bottom-3 z-10' },
+  table: { list: 'w-full', row: '', box: '' },
+};
+
+/** A list whose rows are chosen the way every list's are: a long press or a Ctrl-click starts the
+    choice, a click adds to it, Shift a range, Ctrl+A, Escape and Delete as keys; the bar of what
+    can be done stands atop it, and a right click or long press opens a row's menu, acting on the
+    rows chosen where the row is one of them. A row gives only what it shows and what it does. */
+export function ChoiceList<T, Id extends string | number>({
+  items,
+  idOf,
+  choice: given,
+  label,
+  shape = 'rows',
+  className = '',
+  rowClass = '',
+  head,
+  lead,
+  groupOf,
+  groupLabel,
+  heading,
+  boxClass,
+  choosable,
+  actions,
+  menu,
+  bar,
+  above,
+  more,
+  onRemove,
+  onMenuOpen,
+  whole = false,
+  children,
+}: {
+  items: readonly T[];
+  idOf: (item: T) => Id;
+  /** The choice where the page acts on it itself, as clearing it once a change is made. */
+  choice?: Chooser<Id>;
+  label: string;
+  shape?: Shape;
+  className?: string;
+  rowClass?: string | ((item: T, picked: boolean) => string);
+  /** A table's header cells. */
+  head?: ReactNode;
+  /** Rows at the list's head that are not chosen, as the folders over a folder's items. */
+  lead?: ReactNode;
+  /** The group a row falls in, the rows of a group following each other, each group a list of
+      its own under its heading, all chosen from together. */
+  groupOf?: (item: T) => string;
+  groupLabel?: (group: string) => string;
+  heading?: (group: string) => ReactNode;
+  boxClass?: string;
+  /** Whether a row can be chosen; one that cannot, as a holiday among the events, only shows. */
+  choosable?: (item: T) => boolean;
+  /** What can be done to the rows chosen, or to the row whose menu is opened. */
+  actions?: (on: T[]) => RowAction[];
+  /** The row menu's items before its actions. */
+  menu?: (on: T[], item: T) => ReactNode;
+  /** The bar's controls before its actions. */
+  bar?: (chosen: T[]) => ReactNode;
+  above?: ReactNode;
+  more?: ReactNode;
+  onRemove?: (chosen: T[]) => void;
+  onMenuOpen?: (item: T, event: MouseEvent) => void;
+  /** Whether the whole row is what opens it, where it holds no link or button of its own. */
+  whole?: boolean;
+  children: (item: T, row: ChoiceRow) => ReactNode;
+}) {
+  const own = useChoice(items.filter((item) => choosable?.(item) ?? true).map(idOf));
+  const choice = given ?? own;
+  const chosen = items.filter((item) => (choosable?.(item) ?? true) && choice.has(idOf(item)));
+  const choosing = choice.many > 0;
+  const look = SHAPES[shape];
+  const Row = shape === 'table' ? 'tr' : 'li';
+  const rowOf = (item: T) => {
+    const id = idOf(item);
+    if (choosable && !choosable(item))
+      return (
+        <Row
+          key={id}
+          className={`${look.row} ${typeof rowClass === 'function' ? rowClass(item, false) : rowClass}`}
+        >
+          {shape === 'table' && choosing && <td />}
+          {children(item, { picked: false, choosing, opener: STILL })}
+        </Row>
+      );
+    const picked = choice.has(id);
+    const opener = choice.opener(id);
+    const on = picked ? chosen : [item];
+    const entries = (
+      <>
+        {menu?.(on, item)}
+        {actions && <ActionItems actions={actions(on)} />}
+      </>
+    );
+    const box = choosing && (
+      <ChoiceBox
+        checked={picked}
+        onToggle={(range) => choice.toggle(id, range)}
+        className={boxClass ?? look.box}
+      />
+    );
+    const style = typeof rowClass === 'function' ? rowClass(item, picked) : rowClass;
+    return (
+      <ContextMenuArea
+        key={id}
+        items={entries}
+        onOpen={onMenuOpen ? (event) => onMenuOpen(item, event) : undefined}
+      >
+        <Row
+          {...(whole ? { ...opener, tabIndex: 0 } : {})}
+          data-chosen={picked || undefined}
+          className={`${look.row} select-none [-webkit-touch-callout:none] ${typeof rowClass === 'function' ? '' : picked ? 'bg-selected' : 'hover:bg-hover'} ${style}`}
+        >
+          {shape === 'table' ? box && <td className="w-8 pl-2">{box}</td> : box}
+          {children(item, { picked, choosing, opener })}
+        </Row>
+      </ContextMenuArea>
+    );
+  };
+  const segments: { group: string | null; items: T[] }[] = [];
+  for (const item of items) {
+    const group = groupOf?.(item) ?? null;
+    const last = segments.at(-1);
+    if (last && last.group === group) last.items.push(item);
+    else segments.push({ group, items: [item] });
+  }
+  const listOf = (rows: readonly T[], name: string, first: boolean) =>
+    shape === 'table' ? (
+      <table aria-label={name} className={`${look.list} ${className}`}>
+        {head && (
+          <thead>
+            <tr>
+              {choosing && <th className="w-8" />}
+              {head}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {first && lead}
+          {rows.map(rowOf)}
+        </tbody>
+      </table>
+    ) : (
+      <ul aria-label={name} className={`${look.list} ${className}`}>
+        {first && lead}
+        {rows.map(rowOf)}
+      </ul>
+    );
+  return (
+    <div
+      className="flex min-h-0 min-w-0 flex-col"
+      onKeyDown={(event) =>
+        choice.onKeyDown(event, onRemove && chosen.length > 0 ? () => onRemove(chosen) : undefined)
+      }
+    >
+      {choosing && (
+        <ChoiceBar all={choice.all} above={above} more={more}>
+          {bar?.(chosen)}
+          {actions && <ActionButtons actions={actions(chosen)} />}
+        </ChoiceBar>
+      )}
+      {groupOf ? (
+        <div className="flex flex-col gap-4">
+          {segments.map(({ group, items: rows }, at) => (
+            <section
+              key={group}
+              aria-label={groupLabel!(group!)}
+              className="flex min-w-0 flex-col gap-1"
+            >
+              {heading?.(group!)}
+              {listOf(rows, groupLabel!(group!), at === 0)}
+            </section>
+          ))}
+        </div>
+      ) : (
+        listOf(items, label, true)
+      )}
+    </div>
   );
 }

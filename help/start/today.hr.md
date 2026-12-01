@@ -24,6 +24,12 @@ Stranica Danas na jednom mjestu prikazuje raspored dana, zadatke na redu, poštu
 2. U okviru {t:today.recent} pritisnite dokument, ili {t:rail.documents} za sve dokumente.
 3. Ako ste nešto dodali u {t:favourites.title}, taj okvir stoji ispod okvira {t:today.mail}. Broj uz njegov naslov otvara cijeli popis.
 
+### Radnje nad više stavki
+
+1. U bilo kojem okviru dugo pritisnite stavku ili je pritisnite uz {k:Mod}, pa dodirom ili klikom dodajte ostale iz istog okvira.
+2. Na traci odabira ili desnim klikom odaberite radnju, istu kao na popisu odakle stavka dolazi: za događaje {t:calendar.delete}, za poštu {t:mail.markSeen}, {t:mail.markUnseen}, {t:favourites.add}, {t:favourites.remove}, {t:mail.archive} i {t:mail.delete}, za dokumente {t:favourites.add} ili {t:favourites.remove} i {t:tree.toTrash}, a za zadatke {t:tasks.markDone}, {t:tasks.markUndone} i {t:tasks.delete}.
+3. Praznici, rođendani, zadaci, rezervacije i događaji kalendara koji se samo čita u rasporedu se ne odabiru.
+
 ## Kako radi
 
 Raspored prikazuje događaje cijelog dana prvi, a zatim ostale po vremenu početka. Crvena crta s oznakom {t:today.now} i trenutnim vremenom stoji između prošlih i budućih događaja, a prošli su blijedi. Sljedeći ili tekući događaj je istaknut i uz njega piše koliko je još do početka; ako ima sastanak na mreži, uz njega je gumb {t:meeting.join}. Otkazan događaj je precrtan. Poziv na koji još niste odgovorili nosi oznaku {t:calendar.awaiting}. Kalendari, praznici i rođendani koje ste sakrili u kalendaru ovdje se ne prikazuju.

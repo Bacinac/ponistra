@@ -14,7 +14,8 @@ Poruka koju ste napisali čeka u Ponistri i odlazi s vašeg računa u trenutku k
 
 1. U lijevom stupcu Pošte, ispod pristigle pošte, otvorite {t:mail.laterTitle}. Redak je vidljiv samo dok neka poruka čeka; ako nema nijedne, stranica kaže: {t:mail.laterNone}
 2. Broj uz redak pokazuje koliko poruka čeka, a crven je kad je neka od njih ostala neposlana.
-3. Dugo pritisnite redak ili ga pritisnite desnom tipkom za izbornik: {t:mail.laterEdit}, {t:mail.laterNow}, {t:mail.laterMove} ili {t:mail.discard}.
+3. Pritisnite redak desnom tipkom miša za izbornik: {t:mail.laterEdit}, {t:mail.laterNow}, {t:mail.laterMove} ili {t:mail.discard}.
+4. Za više poruka odjednom dugo pritisnite redak ili ga pritisnite uz {k:Mod}, dodajte ostale dodirom ili klikom, pa radnju odaberite na traci odabira. {k:Delete} odbacuje odabrane poruke nakon potvrde.
 
 ### Promjena poruke
 

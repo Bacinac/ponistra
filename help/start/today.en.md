@@ -24,6 +24,12 @@ The Today page shows in one place the day's schedule, the tasks due, the mail th
 2. In {t:today.recent} press a document, or {t:rail.documents} for all documents.
 3. If you have added anything to {t:favourites.title}, that box stands below {t:today.mail}. The number beside its heading opens the whole list.
 
+### Acting on several items
+
+1. In any box long-press an item or press it with {k:Mod}, then add others from the same box with a tap or click.
+2. On the choice bar, or with a right click, choose an action, the same as on the list the item comes from: for events {t:calendar.delete}, for mail {t:mail.markSeen}, {t:mail.markUnseen}, {t:favourites.add}, {t:favourites.remove}, {t:mail.archive} and {t:mail.delete}, for documents {t:favourites.add} or {t:favourites.remove} and {t:tree.toTrash}, and for tasks {t:tasks.markDone}, {t:tasks.markUndone} and {t:tasks.delete}.
+3. Holidays, birthdays, tasks, bookings and events of a read-only calendar are not chosen in the schedule.
+
 ## How it works
 
 The schedule shows all-day events first, then the others by start time. A red line marked {t:today.now} with the current time stands between past and coming events, and past ones are faded. The next or running event is highlighted, with how long until it starts; if it has an online meeting, a {t:meeting.join} button is beside it. A cancelled event is struck through. An invitation you have not answered yet is marked {t:calendar.awaiting}. Calendars, holidays and birthdays you hid in the calendar do not show here.

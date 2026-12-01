@@ -24,11 +24,13 @@ Ponistra je za te aplikacije izdavatelj prijave po standardu OpenID Connect. Kad
 
 Aplikacija dobiva oznaku korisnika, a ako to zatraži i njegovu adresu e-pošte i ime. Tajna se prikazuje samo jednom, kad se izradi; nova tajna poništava dosadašnju. Popis pokazuje {t:identity.who} i {t:identity.used} za svaku aplikaciju, a dok aplikacije nema, piše: {t:identity.none}
 
+Računalo iz {t:rail.computers} dobiva vlastitu aplikaciju za svoju stranicu, nazvanu po njemu, s {t:identity.who.computer} pod {t:identity.who}. U nju se prijavljuju samo njegovi upravitelji; ovdje se ne uređuje, u izborniku retka piše {t:identity.computerOwned}, i nestaje kad računalo napusti Ponistru ili se ukloni.
+
 Svaka promjena aplikacije i svaka prijava korisnika u nju upisuje se u [dnevnik](help:admin/journal), nikad sama tajna.
 
 ## Ograničenja
 
-- Prijaviti se mogu samo aktivni korisnici, a uz {t:identity.who.admins} samo administratori.
+- Prijaviti se mogu samo aktivni korisnici, uz {t:identity.who.admins} samo administratori, a u aplikaciju računala samo njegovi upravitelji.
 - Aplikacija se vraća samo na adrese upisane pod {t:identity.redirects}.
 - Uklonjena aplikacija više se ne može prijavljivati preko Ponistre.
 - Izrada, izmjena i nova tajna mogu tražiti potvrdu da ste to vi.

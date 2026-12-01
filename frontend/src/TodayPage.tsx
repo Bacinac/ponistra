@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Cake, CalendarPlus, ChevronRight, Mail, MapPin, Star } from 'lucide-react';
+import { Cake, CalendarPlus, ChevronRight, Mail, MapPin, Star, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { getJson } from './api';
-import { EventDialog } from './calendar';
+import { doomed, EventDialog, useEventsDeleted } from './calendar';
+import { ChoiceList, useChoice } from './choice';
 import {
   BIRTHDAYS,
   colorOf,
@@ -23,7 +24,7 @@ import { MiniMonth } from './calendar';
 import { Frame, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { JoinLink } from './meeting';
-import { mailHref } from './search';
+import { mailHref, useMailActions, useNodeActions } from './search';
 import { primaryButton } from './styles';
 import { TasksTile } from './tasks';
 import { useDark } from './theme';
@@ -159,7 +160,27 @@ function Schedule({
   const started = (each: Occurrence) => new Date(each.start).getTime() <= nowAt;
   const nowLineBefore = listed.find((each) => !each.all_day && !started(each));
   const nowLineLast = !nowLineBefore && listed.some((each) => !each.all_day);
-  const key = (each: Occurrence) => `${each.event}:${each.recurrence_id ?? ''}`;
+  const lines: Line[] = [
+    ...holidays.map((holiday) => ({ holiday })),
+    ...birthdays.map((birthday) => ({ birthday })),
+    ...listed.flatMap((occurrence) =>
+      occurrence === nowLineBefore ? [{ now: true as const }, { occurrence }] : [{ occurrence }],
+    ),
+    ...(nowLineLast ? [{ now: true as const }] : []),
+  ];
+  const choice = useChoice(lines.filter((line) => 'occurrence' in line).map(lineKey));
+  const removal = useEventsDeleted();
+  const changeable = (each: Occurrence) =>
+    each.task === undefined &&
+    each.resource === undefined &&
+    !(byId.get(each.calendar)?.read_only ?? true);
+  const remove = (on: Line[]) =>
+    removal.ask(
+      on.flatMap((line) =>
+        'occurrence' in line && changeable(line.occurrence) ? [doomed(line.occurrence)] : [],
+      ),
+      () => choice.choose([]),
+    );
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
       <div className="flex items-center gap-2 px-2">
@@ -181,105 +202,140 @@ function Schedule({
       ) : listed.length + holidays.length + birthdays.length === 0 ? (
         <p className="px-2 text-sm text-muted">{t('today.noEvents')}</p>
       ) : (
-        <ul className="flex flex-col">
-          {holidays.map((each) => (
-            <li key={each.hr} className="px-2 py-1 text-sm text-link">
-              {each[language]}
-            </li>
-          ))}
-          {birthdays.map((each) => (
-            <li key={each.contact}>
-              <Link
-                to={`/contacts/${each.contact}`}
-                className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-hover"
-              >
-                <Cake size={14} aria-hidden className="text-muted" />
-                {t('calendar.birthday')}: {each.name}
-                {each.age !== null && ` (${each.age})`}
-              </Link>
-            </li>
-          ))}
-          {listed.map((occurrence) => {
+        <ChoiceList
+          items={lines}
+          idOf={lineKey}
+          choice={choice}
+          label={t('today.schedule')}
+          rowClass="rounded"
+          choosable={(line) => 'occurrence' in line && changeable(line.occurrence)}
+          actions={(on) => [
+            {
+              icon: Trash2,
+              label: t('calendar.delete'),
+              disabled: removal.pending,
+              onSelect: () => remove(on),
+            },
+          ]}
+          onRemove={remove}
+        >
+          {(line, { opener }) => {
+            if ('now' in line)
+              return (
+                <div className="flex-1">
+                  <NowLine now={now} />
+                </div>
+              );
+            if ('holiday' in line)
+              return <p className="px-2 py-1 text-sm text-link">{line.holiday[language]}</p>;
+            if ('birthday' in line)
+              return (
+                <Link
+                  to={`/contacts/${line.birthday.contact}`}
+                  className="flex flex-1 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-hover"
+                >
+                  <Cake size={14} aria-hidden className="text-muted" />
+                  {t('calendar.birthday')}: {line.birthday.name}
+                  {line.birthday.age !== null && ` (${line.birthday.age})`}
+                </Link>
+              );
+            const occurrence = line.occurrence;
             const link = linkOf(occurrence);
             const upcoming = occurrence === next;
             return (
-              <li key={key(occurrence)} className="flex flex-col">
-                {occurrence === nowLineBefore && <NowLine now={now} />}
-                <div
-                  className={`flex min-w-0 items-center gap-3 rounded px-2 ${
-                    upcoming ? 'bg-selected' : ''
-                  } ${past(occurrence) ? 'opacity-60' : ''}`}
+              <div
+                className={`flex min-w-0 flex-1 items-center gap-3 rounded px-2 ${
+                  upcoming ? 'bg-selected' : ''
+                } ${past(occurrence) ? 'opacity-60' : ''}`}
+              >
+                <button
+                  type="button"
+                  {...opener}
+                  onClick={(event) => {
+                    opener.onClick(event);
+                    if (!event.defaultPrevented) onOpen(occurrence);
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-1.5 text-left hover:underline"
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpen(occurrence)}
-                    className="flex min-w-0 flex-1 items-center gap-3 py-1.5 text-left hover:underline"
-                  >
-                    <span className="flex w-12 shrink-0 flex-col text-sm text-muted">
-                      {occurrence.all_day ? (
-                        <span className="text-xs">{t('calendar.allDay')}</span>
-                      ) : (
+                  <span className="flex w-12 shrink-0 flex-col text-sm text-muted">
+                    {occurrence.all_day ? (
+                      <span className="text-xs">{t('calendar.allDay')}</span>
+                    ) : (
+                      <>
+                        <span>{formatTime(new Date(occurrence.start))}</span>
+                        <span className="text-xs">{formatTime(new Date(occurrence.end))}</span>
+                      </>
+                    )}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: colorOf(byId.get(occurrence.calendar), dark) }}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={`truncate text-sm font-medium ${
+                          occurrence.status === 'cancelled' ? 'line-through' : ''
+                        }`}
+                      >
+                        {occurrence.summary || '—'}
+                      </span>
+                      {occurrence.response === 'needs-action' && (
+                        <span className="shrink-0 rounded bg-panel px-1.5 text-xs text-muted">
+                          {t('calendar.awaiting')}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex items-center gap-1 truncate text-xs text-muted">
+                      {upcoming && (
+                        <span>
+                          {started(occurrence)
+                            ? t('today.now')
+                            : untilText(language, occurrence.start, now)}
+                        </span>
+                      )}
+                      {upcoming && occurrence.location && !link && <span>·</span>}
+                      {occurrence.location && !link && (
                         <>
-                          <span>{formatTime(new Date(occurrence.start))}</span>
-                          <span className="text-xs">{formatTime(new Date(occurrence.end))}</span>
+                          <MapPin size={10} aria-hidden />
+                          <span className="truncate">{occurrence.location}</span>
                         </>
                       )}
                     </span>
-                    <span
-                      aria-hidden
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: colorOf(byId.get(occurrence.calendar), dark) }}
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={`truncate text-sm font-medium ${
-                            occurrence.status === 'cancelled' ? 'line-through' : ''
-                          }`}
-                        >
-                          {occurrence.summary || '—'}
-                        </span>
-                        {occurrence.response === 'needs-action' && (
-                          <span className="shrink-0 rounded bg-panel px-1.5 text-xs text-muted">
-                            {t('calendar.awaiting')}
-                          </span>
-                        )}
-                      </span>
-                      <span className="flex items-center gap-1 truncate text-xs text-muted">
-                        {upcoming && (
-                          <span>
-                            {started(occurrence)
-                              ? t('today.now')
-                              : untilText(language, occurrence.start, now)}
-                          </span>
-                        )}
-                        {upcoming && occurrence.location && !link && <span>·</span>}
-                        {occurrence.location && !link && (
-                          <>
-                            <MapPin size={10} aria-hidden />
-                            <span className="truncate">{occurrence.location}</span>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                  </button>
-                  {link && upcoming && (
-                    <JoinLink link={link} className={`${primaryButton} shrink-0`} />
-                  )}
-                </div>
-              </li>
+                  </span>
+                </button>
+                {link && upcoming && (
+                  <JoinLink link={link} className={`${primaryButton} shrink-0`} />
+                )}
+              </div>
             );
-          })}
-          {nowLineLast && (
-            <li>
-              <NowLine now={now} />
-            </li>
-          )}
-        </ul>
+          }}
+        </ChoiceList>
       )}
+      {removal.error && (
+        <p className="px-2 text-sm text-danger">{errorMessage(removal.error, t)}</p>
+      )}
+      {removal.dialog}
     </section>
   );
 }
+
+/** A line of the day's schedule: a holiday, a birthday, an event, or where the hour now falls. */
+type Line =
+  | { now: true }
+  | { holiday: { hr: string; en: string } }
+  | { birthday: { contact: number; name: string; age: number | null } }
+  | { occurrence: Occurrence };
+
+const lineKey = (line: Line) =>
+  'now' in line
+    ? 'now'
+    : 'holiday' in line
+      ? `h:${line.holiday.hr}`
+      : 'birthday' in line
+        ? `b:${line.birthday.contact}`
+        : `o:${line.occurrence.event}:${line.occurrence.recurrence_id ?? ''}`;
 
 function NowLine({ now }: { now: Date }) {
   const { t, formatTime } = useI18n();
@@ -314,6 +370,9 @@ function Waiting() {
     queryFn: () => getJson<{ messages: WaitingMessage[]; count: number }>('/api/mail/waiting'),
   });
   const accounts = useAccounts().data?.accounts ?? [];
+  const mailActions = useMailActions();
+  const choice = useChoice((waiting.data?.messages ?? []).map((message) => message.id));
+  const done = () => choice.choose([]);
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
       <div className="flex items-center gap-2 px-2">
@@ -341,12 +400,24 @@ function Waiting() {
           {t('today.noMail')}
         </p>
       ) : (
-        <ul className="flex flex-col">
-          {waiting.data.messages.map((message) => (
-            <li key={message.id}>
+        <>
+          {mailActions.failure && (
+            <p className="px-2 text-sm text-danger">{errorMessage(mailActions.failure, t)}</p>
+          )}
+          <ChoiceList
+            items={waiting.data.messages}
+            idOf={(message) => message.id}
+            choice={choice}
+            label={t('today.mail')}
+            rowClass="rounded"
+            actions={(on) => mailActions.actionsOf(on, done)}
+            onRemove={(on) => mailActions.remove(on, done)}
+          >
+            {(message, { opener }) => (
               <Link
+                {...opener}
                 to={mailHref(message, accounts)}
-                className="flex min-w-0 items-center gap-3 rounded px-2 py-2 hover:bg-hover"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded px-2 py-2"
               >
                 {message.flagged ? (
                   <Star
@@ -370,23 +441,38 @@ function Waiting() {
                   {formatDate(message.date)}
                 </span>
               </Link>
-            </li>
-          ))}
-        </ul>
+            )}
+          </ChoiceList>
+        </>
       )}
     </section>
   );
 }
 
-function NodeRows({ nodes }: { nodes: FoundNode[] }) {
+function NodeRows({ nodes, label }: { nodes: FoundNode[]; label: string }) {
   const { t, formatDate } = useI18n();
+  const actions = useNodeActions();
+  const choice = useChoice(nodes.map((node) => node.id));
+  const done = () => choice.choose([]);
   return (
-    <ul className="flex flex-col">
-      {nodes.map((node) => (
-        <li key={node.id}>
+    <>
+      {actions.failure && (
+        <p className="px-2 text-sm text-danger">{errorMessage(actions.failure, t)}</p>
+      )}
+      <ChoiceList
+        items={nodes}
+        idOf={(node) => node.id}
+        choice={choice}
+        label={label}
+        rowClass="rounded"
+        actions={(on) => actions.actionsOf(on, done)}
+        onRemove={(on) => actions.remove(on, done)}
+      >
+        {(node, { opener }) => (
           <PlaceLink
+            {...opener}
             to={nodeHref(node)}
-            className="flex min-w-0 items-center gap-3 rounded px-2 py-2 hover:bg-hover"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded px-2 py-2"
           >
             <NodeIcon node={node} decorative />
             <span className="flex min-w-0 flex-1 flex-col">
@@ -398,9 +484,9 @@ function NodeRows({ nodes }: { nodes: FoundNode[] }) {
               {node.updated_by && <span>{node.updated_by.name}</span>}
             </span>
           </PlaceLink>
-        </li>
-      ))}
-    </ul>
+        )}
+      </ChoiceList>
+    </>
   );
 }
 
@@ -429,7 +515,10 @@ function Favourites() {
           <ChevronRight size={16} aria-hidden />
         </Link>
       </div>
-      <NodeRows nodes={favourites.data.children.slice(0, FAVOURITES_SHOWN)} />
+      <NodeRows
+        nodes={favourites.data.children.slice(0, FAVOURITES_SHOWN)}
+        label={t('favourites.title')}
+      />
     </section>
   );
 }
@@ -459,7 +548,7 @@ function Recent() {
       ) : recent.data.items.length === 0 ? (
         <p className="px-2 text-sm text-muted">{t('today.none')}</p>
       ) : (
-        <NodeRows nodes={recent.data.items} />
+        <NodeRows nodes={recent.data.items} label={t('today.recent')} />
       )}
     </section>
   );

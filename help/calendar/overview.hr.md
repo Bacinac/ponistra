@@ -20,6 +20,12 @@ Kalendar na jednom mjestu prikazuje događaje svih vaših kalendara, zadatke s r
 - {t:calendar.view.agenda}: događaji sljedećih 30 dana jedan ispod drugoga.
 - Klik na događaj otvara ga; događaj kalendara koji se samo čita otvara se pod naslovom {t:calendar.event}.
 
+### Brisanje više događaja
+
+1. U prikazu {t:calendar.view.agenda} dugo pritisnite događaj ili ga pritisnite uz {k:Mod}. Dodir ili klik zatim dodaje druge događaje u odabir, a uz {k:Shift} cijeli raspon.
+2. Na traci odabira odaberite {t:calendar.delete} ili pritisnite {k:Delete}. Istu radnju nudi desni klik na događaj.
+3. U okviru {t:calendar.deleteChosenTitle} potvrdite brisanje. {t:calendar.deleteChosen}
+
 ### Što se prikazuje
 
 1. U lijevom stupcu uz {t:calendar.calendars} pritisnite {t:calendar.settings}. Otvara se popis vaših kalendara.
@@ -39,6 +45,7 @@ Ono što ste skrili kvačicama pamti ovaj preglednik, a ne račun. Kalendar se o
 
 - Skriveni kalendari i odabrane sobe vrijede samo u pregledniku u kojem ste ih odabrali.
 - U prikazu mjeseca u danu stoje najviše tri događaja; ostali su u prikazu dana.
+- Praznici, rođendani, zadaci, rezervacije soba i događaji kalendara koji se samo čita ne mogu se odabrati za brisanje.
 
 ## Povezano
 

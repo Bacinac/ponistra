@@ -54,7 +54,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import remarkGfm from 'remark-gfm';
 import { getJson, postJson, upload } from './api';
 import { clipboardHeld, typedInto } from './clipboard';
-import { ConfirmDialog, NameDialog } from './dialogs';
+import { Cancel, ConfirmDialog, Modal, NameDialog } from './dialogs';
 import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './frame';
 import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
@@ -63,7 +63,7 @@ import { type Host, Limits, Machine, type Usage } from './workspaceLimits';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, dangerButton, field, iconButton, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
 import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
@@ -204,8 +204,19 @@ interface Project {
 
 interface Restart {
   sessions: number;
-  working: { id: string; name: string | null; state: State; title: string | null }[];
+  working: {
+    id: string;
+    name: string | null;
+    state: State;
+    title: string | null;
+    /** The project's name, empty for the workspace's root, null outside every project. */
+    project: string | null;
+    folder: string;
+    hosted: boolean;
+  }[];
   scripts: { script: 'check-full' | 'release'; kind: string; project: string | null }[];
+  /** A restart waiting for the chats to finish. */
+  pending: { id: number; since: string } | null;
 }
 
 interface Listed {
@@ -1851,6 +1862,7 @@ function PinnedBubble({ said }: { said: Exclude<Said, { role: 'harness' }> }) {
   }, [open, said.text]);
   return (
     <li
+      data-pinned
       className={`sticky top-0 z-10 flex max-w-[85%] shrink-0 items-start gap-1 self-end rounded-lg bg-accent py-1 pr-1 pl-3 text-sm text-on-accent shadow-md ${open ? 'max-h-[30%] overflow-y-auto' : ''}`}
     >
       <div
@@ -1981,6 +1993,17 @@ function Conversation({
       },
     });
   };
+  // What the owner opens scrolls into view below the question pinned atop, its start kept in sight.
+  const reveal = (opened: HTMLElement) => {
+    const shown = list.current;
+    if (!shown) return;
+    const held = shown.querySelector<HTMLElement>(':scope > [data-pinned]')?.offsetHeight ?? 0;
+    const view = shown.getBoundingClientRect();
+    const block = opened.getBoundingClientRect();
+    const below = block.bottom - view.bottom;
+    if (below <= 0) return;
+    shown.scrollTop += Math.max(0, Math.min(below, block.top - view.top - held));
+  };
   const shownSaid = grouped(said);
   const pinned = shownSaid.findLastIndex((shown) => !shown.tools && shown.said.role === 'user');
   if (!chat) return <p className="text-sm text-muted">{t('workspace.noChat')}</p>;
@@ -2060,7 +2083,9 @@ function Conversation({
         {shownSaid.map((shown, index) =>
           shown.tools ? (
             <li key={index} className="self-start text-xs text-muted">
-              <details>
+              <details
+                onToggle={(event) => event.currentTarget.open && reveal(event.currentTarget)}
+              >
                 <summary className="cursor-pointer">
                   {t('workspace.tools').replace('{count}', formatNumber(shown.said.length))}
                 </summary>
@@ -2764,7 +2789,7 @@ function Pult({
                 <span className="sr-only sm:not-sr-only">{t('meeting.nextScreen')}</span>
               </button>
             )}
-            {restart && <RestartButton restart={restart} />}
+            {restart && <RestartButton restart={restart} named={named} onChoose={choose} />}
           </header>
           {moving.error && (
             <p role="alert" className="bg-panel px-4 py-1 text-sm text-danger">
@@ -2797,7 +2822,7 @@ function Pult({
           folders={false}
           actions={
             <>
-              {restart && <RestartButton restart={restart} />}
+              {restart && <RestartButton restart={restart} named={named} onChoose={choose} />}
               {matchMedia('(pointer: fine)').matches && (
                 <button
                   type="button"
@@ -2820,54 +2845,146 @@ function Pult({
   );
 }
 
-/** Why the workspace cannot be restarted now: chats at work, checks or releases running in it. */
-function busyWith(restart: Restart, t: (key: MessageKey) => string): string[] {
-  return [
-    ...restart.working.map(
-      (session) =>
-        `${t(STATES[session.state].label)}: ${session.title ?? session.name ?? session.id}`,
-    ),
-    ...restart.scripts.map(
-      (script) =>
-        `${t(script.script === 'release' ? 'workspace.release' : 'workspace.check')}${
-          script.project ? ` (${script.project})` : ''
-        }`,
-    ),
-  ];
+/** The checks and releases running in the workspace, which no restart may cut. */
+function scriptsOf(restart: Restart, t: (key: MessageKey) => string): string[] {
+  return restart.scripts.map(
+    (script) =>
+      `${t(script.script === 'release' ? 'workspace.release' : 'workspace.check')}${
+        script.project ? ` (${script.project})` : ''
+      }`,
+  );
 }
 
-function RestartButton({ restart }: { restart: Restart }) {
+function RestartButton({
+  restart,
+  named,
+  onChoose,
+}: {
+  restart: Restart;
+  named: (project: string) => string;
+  onChoose: (session: string) => void;
+}) {
   const { t, formatNumber } = useI18n();
   const [asking, setAsking] = useState(false);
   const restarted = useCommand();
-  const busy = busyWith(restart, t);
+  const scripts = scriptsOf(restart, t);
   const failed = restarted.data?.state === 'failed' ? restarted.data.error : null;
-  const going = restarted.isSuccess && !failed;
+  const going =
+    restarted.data?.kind === 'restart' &&
+    restarted.data.state !== 'failed' &&
+    restarted.data.state !== 'waiting';
+  const pending = restart.pending;
+  const ask = (text?: 'finish' | 'force') =>
+    restarted.mutate(text ? { kind: 'restart', text } : { kind: 'restart' }, {
+      onSettled: () => setAsking(false),
+    });
+  const cancel = () =>
+    pending &&
+    restarted.mutate(
+      { kind: 'cancel', text: String(pending.id) },
+      { onSettled: () => setAsking(false) },
+    );
+  const quiet = !restart.working.length && !scripts.length && !pending;
   return (
     <>
       <button
         type="button"
-        disabled={busy.length > 0 || restarted.isPending || going}
-        title={busy.length ? busy.join('\n') : undefined}
+        disabled={restarted.isPending || going}
         onClick={() => setAsking(true)}
         className={button}
       >
         <RotateCw size={16} aria-hidden />
-        {t(going ? 'workspace.restarting' : 'workspace.restart')}
+        {t(
+          going
+            ? 'workspace.restarting'
+            : pending
+              ? 'workspace.restartWaiting'
+              : 'workspace.restart',
+        )}
       </button>
       {restarted.isError && (
         <span className="text-sm text-danger">{errorMessage(restarted.error, t)}</span>
       )}
       {failed && <span className="text-sm text-danger">{codeText(failed, t)}</span>}
-      {asking && (
+      {asking && quiet && (
         <ConfirmDialog
           heading={t('workspace.restartTitle')}
           confirmLabel={t('workspace.restart')}
-          onConfirm={() => restarted.mutate({ kind: 'restart' })}
+          onConfirm={() => ask()}
           onClose={() => setAsking(false)}
         >
           {t('workspace.restartBody').replace('{count}', formatNumber(restart.sessions))}
         </ConfirmDialog>
+      )}
+      {asking && !quiet && (
+        <Modal heading={t('workspace.restartTitle')} onClose={() => setAsking(false)}>
+          {restart.working.length > 0 && (
+            <>
+              <p className="text-sm">
+                {t(pending ? 'workspace.restartPending' : 'workspace.restartBusy')}
+              </p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {restart.working.map((session) => (
+                  <li key={session.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAsking(false);
+                        onChoose(session.id);
+                      }}
+                      className="flex w-full min-w-0 items-baseline gap-2 rounded px-1 text-left hover:text-accent"
+                    >
+                      <span className="min-w-0 truncate">
+                        {session.title ?? session.name ?? session.id}
+                      </span>
+                      <span className="max-w-[40%] truncate text-muted">
+                        {session.project === null ? session.folder : named(session.project)}
+                      </span>
+                      <span className={`shrink-0 ${STATES[session.state].look}`}>
+                        {t(STATES[session.state].label)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {scripts.length > 0 && (
+            <>
+              <p className="text-sm">{t('workspace.restartScripts')}</p>
+              <ul className="flex flex-col gap-1 px-1 text-sm">
+                {scripts.map((script) => (
+                  <li key={script}>{script}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Cancel />
+            {pending ? (
+              <button type="button" onClick={cancel} className={button}>
+                {t('workspace.restartCancel')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={scripts.length > 0}
+                onClick={() => ask('finish')}
+                className={primaryButton}
+              >
+                {t('workspace.restartFinish')}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={scripts.length > 0}
+              onClick={() => ask('force')}
+              className={dangerButton}
+            >
+              {t('workspace.restartForce')}
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   );

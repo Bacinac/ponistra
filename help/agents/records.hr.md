@@ -79,6 +79,8 @@ Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne ure�
 - `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, izvod iz plana i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
 - `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu, iz projekta, njegova domaćina i općih uputa, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
 
+Projekt bez mape u radnom prostoru, arhivirani, ne dobiva datoteke: uključen, njegovi zapisi stoje samo u bazi.
+
 Izvod iz plana čita se s ploče plana projekta: što je u radu, sljedeći koraci i odluke koje čekaju vlasnika. Stanje ostaje na ploči i ne prepisuje se u memoriju.
 
 Tajni zapisi nikad ne ulaze u datoteke. Zapis dodijeljen pojedinim agentima dobivaju samo ti agenti, i to samo kroz alate. Zamijenjeni zapis i zapis kojemu je istekla valjanost ne ulaze nigdje.

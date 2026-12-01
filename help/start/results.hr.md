@@ -11,6 +11,17 @@ Stranica {t:search.title} prikazuje sve pogotke po skupinama i sužava ih filtri
 3. Pogoci su razvrstani u skupine {t:search.documents}, {t:search.mail}, {t:search.conversations}, {t:search.events}, {t:search.tasks}, {t:search.people}, {t:search.vault}, {t:search.versions} i {t:search.help}. Pritisnite pogodak da biste ga otvorili. Poruka iz zajedničkog sandučića otvara se u njemu.
 4. Ako ste tražili u jednoj mapi, iznad pogodaka stoji {t:search.in} s nazivom mape. Križić uz nju ({t:search.everywhere}) traži posvuda.
 
+### Radnje nad pogocima
+
+1. Dugo pritisnite pogodak ili ga pritisnite uz {k:Mod}. Dodir ili klik zatim dodaje druge pogotke iste skupine u odabir, a uz {k:Shift} cijeli raspon. Svaka skupina ima svoj odabir.
+2. Na traci odabira ili desnim klikom na pogodak odaberite radnju njegove vrste, iste kao na njegovu popisu:
+   - {t:search.documents}: {t:favourites.add} ili {t:favourites.remove}, i {t:tree.toTrash}.
+   - {t:search.mail}: {t:mail.markSeen}, {t:mail.markUnseen}, {t:favourites.add}, {t:favourites.remove}, {t:mail.archive} i {t:mail.delete}.
+   - {t:search.events}: {t:calendar.delete}, nakon potvrde. {t:calendar.deleteSeries}
+   - {t:search.tasks}: {t:tasks.markDone}, {t:tasks.markUndone} i {t:tasks.delete}.
+   - {t:search.people}: {t:contacts.write}, a za vaše kontakte i {t:contacts.star}, {t:contacts.unstar} i {t:contacts.deleteMany}.
+3. {k:Delete} odabrano briše ili premješta u smeće, kao na popisu iz kojeg je, a {k:Escape} poništava odabir.
+
 ### Dodavanje filtra
 
 1. Pritisnite {t:search.filter.add}.
@@ -51,6 +62,8 @@ Skupinu {t:search.conversations} možete tražiti i filtrom vrste {t:search.valu
 - Datum koji se ne može pročitati javlja: {t:search.error.invalid_date}
 - Pogrešna vrijednost filtra privitka javlja: {t:search.error.invalid_has}
 - Dok je neki filtar pogrešan, pretraga ne prikazuje ništa. Ispravite ga ili uklonite.
+- Pogoci u razgovorima, trezoru, inačicama i pomoći samo se otvaraju; radnje nad njima su na njihovim stranicama.
+- Pogođena poruka koja je već u smeću ne premješta se ponovno; trajno se briše u samom smeću.
 
 ## Povezano
 

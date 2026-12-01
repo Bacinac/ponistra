@@ -7,7 +7,7 @@
     "vault.purgeWarning"
   ],
   "describes": {
-    "frontend/src/vault/page.tsx#Trash": "856c628972a0",
+    "frontend/src/vault/page.tsx#Trash": "0f3c571745b0",
     "frontend/src/vault/page.tsx#PurgeDialog": "4314664bafc0",
     "backend/apps/vault/views.py#item": "e67532a8f106",
     "backend/apps/vault/views.py#trash": "3a903b4820f9",

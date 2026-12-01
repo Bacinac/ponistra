@@ -160,7 +160,10 @@ def _detail(user, pk) -> dict:
 
 
 def _removed(user, pk) -> None:
-    managed(user, pk).delete()
+    found = managed(user, pk)
+    with transaction.atomic():
+        found.delete()
+        machine.forgotten(found)
 
 
 def _person_of(given) -> User | None:

@@ -6,7 +6,7 @@
     "mail.draftBy"
   ],
   "describes": {
-    "frontend/src/mail.tsx#WaitingDrafts": "f939c6c983d1",
+    "frontend/src/mail.tsx#WaitingDrafts": "96c57b2f1ddb",
     "frontend/src/mail.tsx#DraftCard": "090ed54379e9",
     "backend/apps/mail/views.py#drafts": "43b15ec6153e",
     "backend/apps/mail/views.py#drafted": "74afc271c9eb",

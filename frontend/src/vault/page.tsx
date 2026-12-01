@@ -27,14 +27,7 @@ import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode 
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, deleteJson, patchJson, postJson } from '../api';
 import { useSession } from '../auth';
-import {
-  ActionButtons,
-  ActionItems,
-  ChoiceBar,
-  ChoiceBox,
-  useChoice,
-  type RowAction,
-} from '../choice';
+import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Modal, NameDialog } from '../dialogs';
 import { Frame, Loading, PrimaryAction } from '../frame';
 import { useI18n } from '../i18n';
@@ -906,8 +899,6 @@ function Items({
       collections.some(
         (each) => each.id !== collection.id && each.key && covers(each.role, 'edit'),
       ));
-  const chosen = shown.filter((each) => choice.has(each.id));
-  const many = chosen.length;
   const actionsOf = (on: Opened[]): RowAction[] => [
     {
       icon: FolderInput,
@@ -929,11 +920,6 @@ function Items({
     <div style={listStyle} className="flex h-full min-h-0">
       <div
         className={`flex min-w-0 flex-1 flex-col gap-2 lg:w-(--items) lg:max-w-[calc(100%-20rem)] lg:flex-none ${item ? 'hidden lg:flex' : ''}`}
-        onKeyDown={(event) =>
-          choice.onKeyDown(event, () => {
-            if (editable) toTrash.mutate(chosen);
-          })
-        }
       >
         <input
           type="search"
@@ -943,19 +929,22 @@ function Items({
           aria-label={t('vault.search')}
           className={field}
         />
-        {many > 0 && (
-          <ChoiceBar all={choice.all}>
-            {editable && <ActionButtons actions={actionsOf(chosen)} />}
-          </ChoiceBar>
-        )}
         {toTrash.isError && <p className="text-sm text-danger">{errorMessage(toTrash.error, t)}</p>}
         {opened.data.length === 0 && folders.length === 0 ? (
           <p className="text-sm text-muted">{t('vault.empty')}</p>
         ) : shown.length === 0 && inside.length === 0 ? (
           <p className="text-sm text-muted">{t(wanted ? 'vault.noMatch' : 'vault.folderEmpty')}</p>
         ) : (
-          <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">
-            {inside.map((each) => (
+          <ChoiceList
+            items={shown}
+            idOf={(each) => each.id}
+            choice={choice}
+            label={collection.name}
+            className="min-h-0 gap-0.5 overflow-y-auto"
+            rowClass={(_, picked) => `rounded ${picked ? 'bg-selected' : ''}`}
+            actions={actionsOf}
+            onRemove={editable ? (chosen) => toTrash.mutate(chosen) : undefined}
+            lead={inside.map((each) => (
               <li key={each.id}>
                 <Link to={`/vault/${collection.id}?folder=${each.id}`} className={row}>
                   <FolderClosed size={18} aria-hidden className="shrink-0 text-muted" />
@@ -966,53 +955,37 @@ function Items({
                 </Link>
               </li>
             ))}
-            {shown.map((each) => {
+          >
+            {(each, { opener }) => {
               const Icon = KIND_ICONS[each.secret.kind];
-              const kept = choice.has(each.id);
               return (
-                <ContextMenuArea
-                  key={each.id}
-                  items={<ActionItems actions={actionsOf(kept ? chosen : [each])} />}
+                <Link
+                  {...opener}
+                  to={`/vault/${collection.id}/${each.id}${search}`}
+                  aria-current={each.id === here ? 'page' : undefined}
+                  className={`${row} flex-1`}
                 >
-                  <li
-                    className={`flex min-w-0 items-center rounded select-none [-webkit-touch-callout:none] ${kept ? 'bg-selected' : ''}`}
-                  >
-                    {many > 0 && (
-                      <ChoiceBox
-                        checked={kept}
-                        onToggle={(range) => choice.toggle(each.id, range)}
-                        className="ml-2"
-                      />
-                    )}
-                    <Link
-                      {...choice.opener(each.id)}
-                      to={`/vault/${collection.id}/${each.id}${search}`}
-                      aria-current={each.id === here ? 'page' : undefined}
-                      className={`${row} flex-1`}
-                    >
-                      <Icon size={18} aria-hidden className="shrink-0 text-muted" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">{each.secret.name}</span>
-                        <span className="block truncate text-xs text-muted">
-                          {[
-                            each.secret.kind === 'note'
-                              ? t('vault.kind.note')
-                              : each.secret.username || hostOf(each.secret.urls[0] ?? ''),
-                            wanted && pathOf(each.folder, folders).join(' / '),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </span>
-                      {each.attachments.length > 0 && (
-                        <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
-                      )}
-                    </Link>
-                  </li>
-                </ContextMenuArea>
+                  <Icon size={18} aria-hidden className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{each.secret.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {[
+                        each.secret.kind === 'note'
+                          ? t('vault.kind.note')
+                          : each.secret.username || hostOf(each.secret.urls[0] ?? ''),
+                        wanted && pathOf(each.folder, folders).join(' / '),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  {each.attachments.length > 0 && (
+                    <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
+                  )}
+                </Link>
               );
-            })}
-          </ul>
+            }}
+          </ChoiceList>
         )}
       </div>
       <Splitter column={ITEMS} width={list} onWidth={setList} className="hidden w-6 lg:flex" />
@@ -1191,63 +1164,44 @@ function Trash({
       onSelect: () => onPurge(chosen),
     },
   ];
-  const chosen = items.filter((item) => choice.has(item.id));
   return (
-    <div
-      className="flex w-full max-w-3xl flex-col gap-2"
-      onKeyDown={(event) =>
-        choice.onKeyDown(event, () => {
-          if (owned(chosen)) onPurge(chosen);
-        })
-      }
-    >
+    <div className="flex w-full max-w-3xl flex-col gap-2">
       {restore.isError && <p className="text-sm text-danger">{errorMessage(restore.error, t)}</p>}
-      <div className="flex flex-col">
-        {choice.many > 0 && (
-          <ChoiceBar all={choice.all}>
-            <ActionButtons actions={actionsOf(chosen)} />
-          </ChoiceBar>
-        )}
-        <ul aria-label={t('trash.title')} className="flex flex-col">
-          {items.map((item) => {
-            const from = named.get(item.collection);
-            const Icon = KIND_ICONS[item.secret.kind];
-            const picked = choice.has(item.id);
-            return (
-              <ContextMenuArea
-                key={item.id}
-                items={<ActionItems actions={actionsOf(picked ? chosen : [item])} />}
+      <ChoiceList
+        items={items}
+        idOf={(item) => item.id}
+        choice={choice}
+        label={t('trash.title')}
+        rowClass="gap-3 border-b border-line px-3 py-1.5"
+        actions={actionsOf}
+        onRemove={(chosen) => {
+          if (owned(chosen)) onPurge(chosen);
+        }}
+      >
+        {(item, row) => {
+          const from = named.get(item.collection);
+          const Icon = KIND_ICONS[item.secret.kind];
+          return (
+            <>
+              <button
+                type="button"
+                {...row.opener}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
-                <li
-                  className={`flex items-center gap-3 border-b border-line px-3 py-1.5 select-none [-webkit-touch-callout:none] ${picked ? 'bg-selected' : 'hover:bg-hover'}`}
-                >
-                  {choice.many > 0 && (
-                    <ChoiceBox
-                      checked={picked}
-                      onToggle={(range) => choice.toggle(item.id, range)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    {...choice.opener(item.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  >
-                    <Icon size={18} aria-hidden className="shrink-0 text-muted" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{item.secret.name}</span>
-                      <span className="block truncate text-xs text-muted">
-                        {from?.kind === 'personal' ? t('vault.mine') : from?.name} ·{' '}
-                        {formatDate(item.trashed_at!)}
-                      </span>
-                    </span>
-                  </button>
-                  {choice.many === 0 && <ActionButtons actions={actionsOf([item])} />}
-                </li>
-              </ContextMenuArea>
-            );
-          })}
-        </ul>
-      </div>
+                <Icon size={18} aria-hidden className="shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{item.secret.name}</span>
+                  <span className="block truncate text-xs text-muted">
+                    {from?.kind === 'personal' ? t('vault.mine') : from?.name} ·{' '}
+                    {formatDate(item.trashed_at!)}
+                  </span>
+                </span>
+              </button>
+              {!row.choosing && <ActionButtons actions={actionsOf([item])} />}
+            </>
+          );
+        }}
+      </ChoiceList>
     </div>
   );
 }

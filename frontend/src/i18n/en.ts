@@ -63,6 +63,16 @@ export const en: Record<MessageKey, string> = {
   'machine.signIn.noAccount':
     'This machine has no account yet. Set one over SSH with ponistra-agent account set.',
   'machine.signIn.wait': 'Too many attempts. Try again in {seconds} s.',
+  'machine.signIn.ponistra': 'Sign in with Ponistra',
+  'machine.signIn.local': 'Sign in with a local account',
+  'machine.signIn.error.unavailable':
+    'This machine cannot sign in Ponistra accounts at this address yet. Use a local account.',
+  'machine.signIn.error.expired':
+    'The sign-in took too long or came back to another browser. Try again.',
+  'machine.signIn.error.refused': 'Ponistra did not let this account sign in to this machine.',
+  'machine.signIn.error.ponistra': 'Ponistra cannot be reached. Try again or use a local account.',
+  'machine.via.local': 'local account',
+  'machine.via.ponistra': 'Ponistra',
   'machine.signOut': 'Sign out',
   'machine.desktop.none': 'A desktop machine has no guests, snapshots or pools.',
   'machine.yes': 'Yes',
@@ -290,6 +300,7 @@ export const en: Record<MessageKey, string> = {
   'machine.snapshot.delete': 'Delete',
   'machine.snapshot.deleteHeading': 'Delete the snapshot?',
   'machine.snapshot.deleteText': 'The snapshot {snapshot} is deleted for good.',
+  'machine.snapshot.deleteMany': 'The snapshots are deleted for good.',
   'machine.snapshot.copy': 'Copy to a new guest',
   'machine.snapshot.copyHeading': 'Copy the snapshot to a new guest',
   'machine.snapshot.copyText':
@@ -529,6 +540,8 @@ export const en: Record<MessageKey, string> = {
   'machine.backup.deleteCopy': 'Delete',
   'machine.backup.deleteCopyText':
     'Copy {copy} is deleted from the repository with the data only it holds.',
+  'machine.backup.deleteCopiesText':
+    'The copies are deleted from the repository with the data only they hold.',
   'machine.ponistra.here': 'No Ponistra here',
   'machine.ponistra.setUp': 'Set up Ponistra on this machine',
   'machine.ponistra.open': 'Open',
@@ -593,6 +606,8 @@ export const en: Record<MessageKey, string> = {
   'computers.remove.button': 'Remove',
   'computers.remove.text':
     'The computer {name} will be removed from Ponistra with its recovery key and backup password. It enrolls again with a new code.',
+  'computers.remove.many':
+    'The computers will be removed from Ponistra with the passwords of their backups. Each enrolls again with a new code.',
   'computers.install.role': 'Role',
   'computers.install.role.workstation': 'Workstation',
   'computers.install.role.server': 'Server',
@@ -712,6 +727,14 @@ export const en: Record<MessageKey, string> = {
   'workspace.restartTitle': 'Restart the workspace?',
   'workspace.restartBody':
     'Every chat ({count}) is cut off; each carries on when you open it again.',
+  'workspace.restartBusy':
+    'These chats are working or waiting for you, and a restart cuts them off:',
+  'workspace.restartPending': 'The restart waits for these chats to finish:',
+  'workspace.restartScripts': 'While a check or a release runs, the workspace cannot restart:',
+  'workspace.restartFinish': 'Let them finish, then restart',
+  'workspace.restartForce': 'Force restart',
+  'workspace.restartCancel': 'Cancel restart',
+  'workspace.restartWaiting': 'Restart waits for chats',
   'workspace.beside': 'Open beside',
   'workspace.beside.blocked':
     'The browser did not allow a window of its own. Allow pop-ups for this site to open Projects beside your work.',
@@ -3289,6 +3312,7 @@ export const en: Record<MessageKey, string> = {
   'chat.start': 'Start',
   'chat.renameGroup': 'Rename the group',
   'chat.leave': 'Leave the conversation',
+  'chat.markRead': 'Mark as read',
   'chat.leaveSure': 'You will no longer see these messages. Someone can add you again.',
   'chat.actions': 'Message actions',
   'chat.edit': 'Edit',
@@ -3888,8 +3912,9 @@ export const en: Record<MessageKey, string> = {
   'error.already_read': 'The agent has already read the message.',
   'error.round_started': 'The round has already started.',
   'error.invalid_model': 'The workspace does not offer that model.',
-  'error.workspace_busy': 'Something is running in the workspace; the restart waits for it to end.',
+  'error.workspace_busy': 'Something is running in the workspace, so it did not restart.',
   'error.restart_running': 'The workspace is already restarting.',
+  'error.restart_waiting': 'A restart already waits for the chats to finish.',
   'error.no_docker': 'The workspace has no access to Docker, so it cannot restart itself.',
   'error.not_in_docker': 'The workspace does not run in Docker, so it cannot restart itself.',
   'error.not_from_compose':
@@ -4520,6 +4545,8 @@ export const en: Record<MessageKey, string> = {
   'tasks.new': 'New task',
   'tasks.edit': 'Edit task',
   'tasks.delete': 'Delete',
+  'tasks.markDone': 'Mark as done',
+  'tasks.markUndone': 'Mark as not done',
   'tasks.text': 'What',
   'tasks.due': 'Due',
   'tasks.done': 'Done',
@@ -4635,6 +4662,9 @@ export const en: Record<MessageKey, string> = {
   'calendar.status.needsAction': 'no reply',
   'calendar.editRecurring': 'Edit recurring event',
   'calendar.deleteRecurring': 'Delete recurring event',
+  'calendar.deleteChosenTitle': 'Delete the chosen events?',
+  'calendar.deleteChosen': 'Of a recurring event only the chosen occurrence is deleted.',
+  'calendar.deleteSeries': 'A recurring event is deleted with all its occurrences.',
   'calendar.scope': 'Scope',
   'calendar.scope.this': 'This event only',
   'calendar.scope.following': 'This and all following',
@@ -4746,6 +4776,8 @@ export const en: Record<MessageKey, string> = {
   'identity.who': 'Who signs in',
   'identity.who.admins': 'Administrators',
   'identity.who.everyone': 'All users',
+  'identity.who.computer': "The computer's managers",
+  'identity.computerOwned': 'Belongs to the computer in Computers',
   'identity.used': 'Last sign-in',
   'identity.issuer': 'Issuer',
   'identity.clientId': 'Client ID',
@@ -4764,6 +4796,8 @@ export const en: Record<MessageKey, string> = {
   'error.unknown_application': 'This application is not registered in Ponistra.',
   'error.unknown_redirect': 'The application asks to return to an address that is not registered.',
   'error.not_allowed': 'This application is not available to your account.',
+  'error.computer_application':
+    'This application belongs to a computer and is managed in Computers.',
   'error.redirect_required': 'Enter at least one redirect URI.',
   'error.redirect_invalid':
     'A redirect URI must be a full http(s) address, without a part after #.',

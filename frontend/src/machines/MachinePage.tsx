@@ -1,10 +1,11 @@
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { NavLink, Outlet, useSearchParams } from 'react-router';
 import { Brand } from '../Brand';
 import { LANGUAGES, useI18n } from '../i18n';
 import { button, field, primaryButton } from '../styles';
 import {
+  browser,
   MachineAccount,
   MachineContext,
   MachineError,
@@ -17,7 +18,7 @@ import { MACHINE_PAGES } from './routes';
 
 /** The machine's own page: its sign-in, then its pages under one header. The session is the
  * agent's (`/api/session`), and every 401 brings the sign-in back in place of the page, which
- * returns once signed in. */
+ * returns once signed in; a session that came through Ponistra goes back through it instead. */
 export function MachinePage() {
   const [client] = useState(newMachineQueryClient);
   return (
@@ -27,30 +28,74 @@ export function MachinePage() {
   );
 }
 
-type Signed = { name: string } | 'out' | 'unknown';
+type Via = 'local' | 'ponistra';
+type Account = { name: string; via: Via };
+/** Signed in, or out with the Ponistra whose accounts may sign in, null where none may. */
+type Signed = Account | { ponistra: string | null } | 'unknown';
+
+const REFUSALS = ['unavailable', 'expired', 'refused', 'ponistra'] as const;
+type Refusal = (typeof REFUSALS)[number];
+const ERROR = 'sign_in_error';
+
+/** Where the browser starts a sign-in with Ponistra's accounts, coming back to this page. */
+function throughPonistra(): string {
+  const search = new URLSearchParams(location.search);
+  search.delete(ERROR);
+  const query = search.toString();
+  const next = `${location.pathname}${query ? `?${query}` : ''}`;
+  return `/api/session/ponistra?next=${encodeURIComponent(next)}`;
+}
 
 function Session() {
   const { t } = useI18n();
   const client = useQueryClient();
   const [signed, setSigned] = useState<Signed>('unknown');
   const [failed, setFailed] = useState<Error | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [refusal] = useState<Refusal | null>(() => {
+    const given = params.get(ERROR);
+    if (given === null) return null;
+    return REFUSALS.find((each) => each === given) ?? 'ponistra';
+  });
+  const via = useRef<Via | null>(null);
+
+  const check = useCallback(() => {
+    machineApi('/api')
+      .get<Account>('/session')
+      .then((found) => {
+        via.current = found.via;
+        setSigned(found);
+      })
+      .catch((error: Error) => {
+        if (!(error instanceof MachineError && error.status === 401)) return setFailed(error);
+        const ponistra = error.answer?.ponistra;
+        setSigned({ ponistra: typeof ponistra === 'string' && ponistra ? ponistra : null });
+      });
+  }, []);
+
   const api = useMemo(
     () =>
       machineApi('/api', () => {
+        if (via.current === 'ponistra') return browser.assign(throughPonistra());
+        via.current = null;
         client.clear();
-        setSigned('out');
+        check();
       }),
-    [client],
+    [client, check],
   );
 
+  useEffect(check, [check]);
+
   useEffect(() => {
-    api
-      .get<{ name: string }>('/session')
-      .then(setSigned)
-      .catch((error: Error) => {
-        if (!(error instanceof MachineError && error.status === 401)) setFailed(error);
-      });
-  }, [api]);
+    if (!params.has(ERROR)) return;
+    setParams(
+      (given) => {
+        given.delete(ERROR);
+        return given;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
 
   if (failed) {
     return (
@@ -60,33 +105,55 @@ function Session() {
     );
   }
   if (signed === 'unknown') return <p className="p-8 text-sm text-muted">{t('machine.loading')}</p>;
-  if (signed === 'out') return <SignIn signedIn={setSigned} />;
+  if ('ponistra' in signed) {
+    return (
+      <SignIn
+        ponistra={signed.ponistra}
+        refusal={refusal}
+        signedIn={(found) => {
+          via.current = found.via;
+          setSigned(found);
+        }}
+      />
+    );
+  }
   return (
     <MachineContext value={api}>
       <MachineAccount value={signed.name}>
         <Shell
-          name={signed.name}
-          signOut={() =>
+          account={signed}
+          signOut={() => {
+            via.current = null;
             api.send('DELETE', '/session').finally(() => {
               client.clear();
-              setSigned('out');
-            })
-          }
+              check();
+            });
+          }}
         />
       </MachineAccount>
     </MachineContext>
   );
 }
 
-function SignIn({ signedIn }: { signedIn: (session: { name: string }) => void }) {
+function SignIn({
+  ponistra,
+  refusal,
+  signedIn,
+}: {
+  ponistra: string | null;
+  refusal: Refusal | null;
+  signedIn: (account: Account) => void;
+}) {
   const { t } = useI18n();
+  const [local, setLocal] = useState(!ponistra);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<string | null>(null);
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const waiting = Math.max(0, Math.ceil((until - now) / 1000));
+  const shown = wrong ?? (refusal && t(`machine.signIn.error.${refusal}`));
 
   useEffect(() => {
     if (until <= Date.now()) return;
@@ -97,7 +164,7 @@ function SignIn({ signedIn }: { signedIn: (session: { name: string }) => void })
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    setRefusal(null);
+    setWrong(null);
     try {
       const response = await fetch('/api/session', {
         method: 'POST',
@@ -114,15 +181,15 @@ function SignIn({ signedIn }: { signedIn: (session: { name: string }) => void })
         setNow(Date.now());
         setUntil(Date.now() + seconds * 1000);
       } else if (response.status === 401) {
-        setRefusal(t('machine.signIn.wrong'));
+        setWrong(t('machine.signIn.wrong'));
       } else if (response.status === 503) {
-        setRefusal(t('machine.signIn.noAccount'));
+        setWrong(t('machine.signIn.noAccount'));
       } else {
         const answer = await response.json().catch(() => null);
-        setRefusal(answer?.error ?? response.statusText);
+        setWrong(answer?.error ?? response.statusText);
       }
     } catch (error) {
-      setRefusal((error as Error).message);
+      setWrong((error as Error).message);
     } finally {
       setBusy(false);
     }
@@ -135,41 +202,62 @@ function SignIn({ signedIn }: { signedIn: (session: { name: string }) => void })
           <Brand />
         </div>
         <h1 className="text-lg font-semibold">{t('machine.signIn')}</h1>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">{t('machine.signIn.name')}</span>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            autoComplete="username"
-            autoFocus
-            required
-            className={field}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">{t('machine.signIn.password')}</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            required
-            className={field}
-          />
-        </label>
-        {refusal && (
+        {shown && (
           <p role="alert" className="text-sm text-danger">
-            {refusal}
+            {shown}
           </p>
         )}
-        {waiting > 0 && (
-          <p role="status" className="text-sm text-danger">
-            {t('machine.signIn.wait').replace('{seconds}', String(waiting))}
-          </p>
+        {ponistra && (
+          <a href={throughPonistra()} className={`${primaryButton} justify-center`}>
+            {t('machine.signIn.ponistra')}
+          </a>
         )}
-        <button type="submit" className={primaryButton} disabled={busy || waiting > 0}>
-          {t('machine.signIn.submit')}
-        </button>
+        {local ? (
+          <>
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted">{t('machine.signIn.name')}</span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="username"
+                autoFocus
+                required
+                className={field}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted">{t('machine.signIn.password')}</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                required
+                className={field}
+              />
+            </label>
+            {waiting > 0 && (
+              <p role="status" className="text-sm text-danger">
+                {t('machine.signIn.wait').replace('{seconds}', String(waiting))}
+              </p>
+            )}
+            <button
+              type="submit"
+              className={`${ponistra ? button : primaryButton} justify-center`}
+              disabled={busy || waiting > 0}
+            >
+              {t('machine.signIn.submit')}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={`${button} justify-center`}
+            onClick={() => setLocal(true)}
+          >
+            {t('machine.signIn.local')}
+          </button>
+        )}
         <Languages />
       </form>
     </main>
@@ -195,7 +283,7 @@ function Languages() {
   );
 }
 
-function Shell({ name, signOut }: { name: string; signOut: () => void }) {
+function Shell({ account, signOut }: { account: Account; signOut: () => void }) {
   const { t } = useI18n();
   const machine = useMachine();
   const base = machine.data?.os.variant === 'base';
@@ -226,7 +314,9 @@ function Shell({ name, signOut }: { name: string; signOut: () => void }) {
         </nav>
         <div className="flex items-center gap-3">
           <Languages />
-          <span className="text-sm text-muted">{name}</span>
+          <span className="text-sm text-muted">
+            {account.name} · {t(`machine.via.${account.via}`)}
+          </span>
           <button type="button" className={button} onClick={signOut}>
             {t('machine.signOut')}
           </button>

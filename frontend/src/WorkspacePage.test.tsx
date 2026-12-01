@@ -84,7 +84,7 @@ const GATE = {
   },
 };
 
-const IDLE = { sessions: 4, working: [], scripts: [] };
+const IDLE = { sessions: 4, working: [], scripts: [], pending: null };
 
 const PROJECTS = {
   projects: [
@@ -737,21 +737,88 @@ test('the workspace restarts only when nothing runs in it, and after it is confi
   await screen.findByRole('button', { name: 'Radni prostor se restarta' });
 });
 
-test('a workspace at work is not offered a restart', async () => {
+const AT_WORK = {
+  id: 'one',
+  name: 'alpha-de',
+  state: 'working',
+  title: 'Kod → Krugovi',
+  project: 'dida',
+  folder: '/work/dida',
+  hosted: true,
+};
+
+test('a check or a release running holds every restart, and the dialog names it', async () => {
   served({
     'GET /api/workspace/projects': () => ({
       ...PROJECTS,
       restart: {
-        sessions: 4,
-        working: [{ id: 'one', name: 'alpha-de', state: 'working', title: 'Kod → Krugovi' }],
+        ...IDLE,
+        working: [AT_WORK],
         scripts: [{ script: 'check-full', kind: 'browser', project: 'alpha' }],
       },
     }),
   });
-  open('/workspace', OWNER);
-  const restart = await screen.findByRole('button', { name: 'Restartaj radni prostor' });
-  expect(restart).toHaveProperty('disabled', true);
-  expect(restart.title).toBe('Radi: Kod → Krugovi\nProvjera (alpha)');
+  const { user } = open('/workspace', OWNER);
+  await user.click(await screen.findByRole('button', { name: 'Restartaj radni prostor' }));
+  const dialog = await screen.findByRole('dialog');
+  within(dialog).getByRole('button', { name: /Kod → Krugovi.*Dida.*Radi/ });
+  within(dialog).getByText('Provjera (alpha)');
+  expect(within(dialog).getByRole('button', { name: 'Neka završe, pa restartaj' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(within(dialog).getByRole('button', { name: 'Prisilni restart' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+});
+
+test.each([
+  ['Neka završe, pa restartaj', 'finish'],
+  ['Prisilni restart', 'force'],
+])(
+  'chats at work are listed and the restart lets them finish or forces it (%s)',
+  async (label, text) => {
+    const asked: Asked[] = [];
+    served({
+      ...commanded(asked),
+      'GET /api/workspace/projects': () => ({
+        ...PROJECTS,
+        restart: {
+          ...IDLE,
+          working: [
+            AT_WORK,
+            { ...AT_WORK, id: 'two', project: null, folder: '/tmp/probe', title: 'Probe' },
+          ],
+        },
+      }),
+    });
+    const { user } = open('/workspace', OWNER);
+    await user.click(await screen.findByRole('button', { name: 'Restartaj radni prostor' }));
+    const dialog = await screen.findByRole('dialog');
+    within(dialog).getByText('Ovi chatovi rade ili vas čekaju, a restart ih prekida:');
+    within(dialog).getByRole('button', { name: /Probe.*\/tmp\/probe/ });
+    await user.click(within(dialog).getByRole('button', { name: label }));
+    await waitFor(() => expect(asked).toEqual([{ kind: 'restart', text }]));
+  },
+);
+
+test('a restart waiting for the chats is cancelled or forced from the same button', async () => {
+  const asked: Asked[] = [];
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      restart: { ...IDLE, working: [AT_WORK], pending: { id: 7, since: '2026-12-01T12:00:00Z' } },
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  await user.click(await screen.findByRole('button', { name: 'Restart čeka chatove' }));
+  const dialog = await screen.findByRole('dialog');
+  within(dialog).getByText('Restart čeka da ovi chatovi završe:');
+  expect(within(dialog).queryByRole('button', { name: 'Neka završe, pa restartaj' })).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Otkaži restart' }));
+  await waitFor(() => expect(asked).toEqual([{ kind: 'cancel', text: '7' }]));
 });
 
 test('a chat at work is not offered to the editor until its turn ends', async () => {

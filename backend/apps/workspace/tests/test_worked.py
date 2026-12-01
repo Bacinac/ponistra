@@ -223,7 +223,8 @@ def test_the_spend_is_worth_the_apis_prices_and_names_the_models_without_one():
             ]
         ),
     )
-    ActionRun.objects.create(action="text.summarise", target={}, cost="0.25")
+    run = ActionRun.objects.create(action="text.summarise", target={}, cost="0.25")
+    ActionRun.objects.filter(pk=run.pk).update(started_at=at("2026-11-12T10:00:00"))
     shown = summed()
     [month] = [each for each in shown["months"] if each["month"] == "2026-11"]
     assert (month["worth"], month["unpriced"], month["turns"]) == (4.0, ["claude-fable-5-2"], 4)
@@ -281,5 +282,8 @@ def test_only_the_owner_reads_the_spend(api, settings):
     settings.WORKSPACE = "owner@example.com"
     assert api.get("/api/workspace/spend").status_code == 403
     settings.WORKSPACE = api.user.email
+    ActionRun.objects.create(action="text.summarise", target={}, cost="0.25")
+    older = ActionRun.objects.create(action="text.summarise", target={}, cost="0.25")
+    ActionRun.objects.filter(pk=older.pk).update(started_at=at("2026-11-12T10:00:00"))
     assert api.get("/api/workspace/spend?month=2026-11").json()["month"] == "2026-11"
     assert api.get("/api/workspace/spend?month=11").status_code == 400

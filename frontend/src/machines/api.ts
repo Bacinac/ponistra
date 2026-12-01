@@ -24,10 +24,15 @@ export class MachineError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The answer's body as the agent gave it, null where it was not JSON. */
+    readonly answer: Record<string, unknown> | null = null,
   ) {
     super(message);
   }
 }
+
+/** Where the page leaves for a navigation of the agent's, apart so a test can follow it. */
+export const browser = { assign: (url: string) => location.assign(url) };
 
 /** `unauthorized` hears every 401, so the page can ask for the sign-in again. */
 export function machineApi(base: string, unauthorized: () => void = () => {}): MachineApi {
@@ -43,7 +48,7 @@ export function machineApi(base: string, unauthorized: () => void = () => {}): M
       const answer = await response.json().catch(() => null);
       const message =
         answer && typeof answer.error === 'string' ? answer.error : response.statusText;
-      throw new MachineError(response.status, message || String(response.status));
+      throw new MachineError(response.status, message || String(response.status), answer);
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;

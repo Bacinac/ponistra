@@ -20,6 +20,12 @@ The calendar shows in one place the events of all your calendars, tasks with a d
 - {t:calendar.view.agenda}: the events of the next 30 days one below the other.
 - A click on an event opens it; an event of a calendar that is only read opens under the heading {t:calendar.event}.
 
+### Deleting several events
+
+1. In the {t:calendar.view.agenda} view long-press an event or press it with {k:Mod}. A tap or click then adds other events to the choice, and with {k:Shift} a whole range.
+2. On the choice bar choose {t:calendar.delete} or press {k:Delete}. Right-clicking an event offers the same.
+3. In the {t:calendar.deleteChosenTitle} box confirm the deletion. {t:calendar.deleteChosen}
+
 ### What is shown
 
 1. In the left column beside {t:calendar.calendars} press {t:calendar.settings}. The list of your calendars opens.
@@ -39,6 +45,7 @@ What you hid with the ticks is remembered by this browser, not by the account. T
 
 - Hidden calendars and chosen rooms hold only in the browser where you chose them.
 - In the month view a day holds at most three events; the rest are in the day view.
+- Holidays, birthdays, tasks, room bookings and events of a read-only calendar cannot be chosen for deleting.
 
 ## Related
 

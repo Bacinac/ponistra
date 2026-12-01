@@ -1,13 +1,24 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  Archive,
   CalendarDays,
   History,
   ListTodo,
   MessagesSquare,
   Mail,
+  MailOpen,
   Paperclip,
   CircleHelp,
   Search,
+  Star,
+  StarOff,
+  Trash2,
   User,
   Vault,
   X,
@@ -22,9 +33,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { compact } from './address';
-import { getJson } from './api';
+import { getJson, postJson } from './api';
+import type { RowAction } from './choice';
+import { ConfirmDialog } from './dialogs';
+import { useFavouriteMarks } from './favourites';
 import { dayOf, ZONE } from './calendarData';
 import type { NoteKind } from './editor/schema';
 import { isMessageKey, useI18n } from './i18n';
@@ -48,6 +62,7 @@ import {
   PlaceLink,
   TREE,
   useOpen,
+  useToTrash,
   type FoundNode,
   type NodeKind,
   type TreeNode,
@@ -1219,4 +1234,224 @@ export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
       {translator.dialog}
     </div>
   );
+}
+
+/** Asks the search again once what it found has changed. */
+export function useSearchRefresh() {
+  const client = useQueryClient();
+  return () => void client.invalidateQueries({ queryKey: [...TREE, 'search'] });
+}
+
+/** Adding to the favourites and moving to the trash the documents found, as their folder does. */
+export function useNodeActions() {
+  const { t } = useI18n();
+  const marks = useFavouriteMarks();
+  const trash = useToTrash();
+  const actionsOf = (on: { id: string }[], done: () => void): RowAction[] => {
+    const ids = on.map((node) => node.id);
+    const kept = ids.every((id) => marks.ids.has(id));
+    return [
+      {
+        icon: kept ? StarOff : Star,
+        label: t(kept ? 'favourites.remove' : 'favourites.add'),
+        disabled: marks.change.isPending,
+        onSelect: () => marks.change.mutate({ nodes: ids, favourite: !kept }, { onSuccess: done }),
+      },
+      {
+        icon: Trash2,
+        label: t('tree.toTrash'),
+        disabled: trash.isPending,
+        onSelect: () => trash.mutate(ids, { onSuccess: done }),
+      },
+    ];
+  };
+  return {
+    actionsOf,
+    remove: (on: { id: string }[], done: () => void) =>
+      trash.mutate(
+        on.map((node) => node.id),
+        { onSuccess: done },
+      ),
+    failure: marks.change.error ?? trash.error,
+  };
+}
+
+/** A message found or listed outside its folder: the folder and mailbox it is in. */
+export interface FoundMail {
+  id: number;
+  folder: number;
+  box?: { id: number } | null;
+  role?: Role | '';
+  seen?: boolean;
+  flagged?: boolean;
+}
+
+type MailAction = 'seen' | 'unseen' | 'flagged' | 'unflagged' | 'move';
+
+/** Marking, archiving and deleting messages from wherever they are listed, each folder asked for
+    its own. */
+export function useMailActions() {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const reachable = useReachable();
+  const change = useMutation({
+    mutationFn: ({ on, action, to }: { on: FoundMail[]; action: MailAction; to?: Role }) => {
+      const folders = new Map<string, FoundMail[]>();
+      for (const each of on) {
+        const key = `${each.box?.id ?? ''}:${each.folder}`;
+        folders.set(key, [...(folders.get(key) ?? []), each]);
+      }
+      return Promise.all(
+        [...folders.values()].map((messages) =>
+          postJson(
+            inBox(`/api/mail/folders/${messages[0].folder}/chosen`, messages[0].box?.id ?? null),
+            { action, to, where: { messages: messages.map((each) => each.id) } },
+          ),
+        ),
+      );
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['mail'] }),
+        client.invalidateQueries({ queryKey: [...TREE, 'search'] }),
+      ]),
+  });
+  const halted = change.isPending || !reachable;
+  const actionsOf = (on: FoundMail[], done: () => void): RowAction[] => {
+    const act = (action: MailAction, to?: Role, only = on) =>
+      change.mutate({ on: only, action, to }, { onSuccess: done });
+    const notTrashed = on.filter((each) => each.role !== 'trash');
+    return [
+      {
+        icon: MailOpen,
+        label: t('mail.markSeen'),
+        disabled: halted || on.every((each) => each.seen === true),
+        onSelect: () => act('seen'),
+      },
+      {
+        icon: Mail,
+        label: t('mail.markUnseen'),
+        disabled: halted || on.every((each) => each.seen === false),
+        onSelect: () => act('unseen'),
+      },
+      {
+        icon: Star,
+        label: t('favourites.add'),
+        disabled: halted || on.every((each) => each.flagged === true),
+        onSelect: () => act('flagged'),
+      },
+      {
+        icon: StarOff,
+        label: t('favourites.remove'),
+        disabled: halted || on.every((each) => each.flagged === false),
+        onSelect: () => act('unflagged'),
+      },
+      {
+        icon: Archive,
+        label: t('mail.archive'),
+        disabled: halted || on.every((each) => each.role === 'archive'),
+        onSelect: () => act('move', 'archive'),
+      },
+      {
+        icon: Trash2,
+        label: t('mail.delete'),
+        disabled: halted || notTrashed.length === 0,
+        onSelect: () => act('move', 'trash', notTrashed),
+      },
+    ];
+  };
+  return {
+    actionsOf,
+    remove: (on: FoundMail[], done: () => void) => {
+      const notTrashed = on.filter((each) => each.role !== 'trash');
+      if (!halted && notTrashed.length)
+        change.mutate({ on: notTrashed, action: 'move', to: 'trash' }, { onSuccess: done });
+    },
+    failure: change.error,
+  };
+}
+
+/** Writing to, starring and deleting the people found, as the contacts do; only a contact of
+    one's own is starred or deleted. */
+export function usePeopleActions() {
+  const { t, formatNumber } = useI18n();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [removing, setRemoving] = useState<{ on: PersonResult[]; done: () => void } | null>(null);
+  const settled = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['contacts'] }),
+      client.invalidateQueries({ queryKey: [...TREE, 'search'] }),
+    ]);
+  const star = useMutation({
+    mutationFn: ({ on, starred }: { on: PersonResult[]; starred: boolean }) =>
+      postJson('/api/contacts/star', { contacts: on.map((each) => each.id), starred }),
+    onSettled: settled,
+  });
+  const remove = useMutation({
+    mutationFn: (on: PersonResult[]) =>
+      postJson('/api/contacts/delete', { contacts: on.map((each) => each.id) }),
+    onSettled: settled,
+  });
+  const writeTo = (on: PersonResult[]) =>
+    `/mail?${new URLSearchParams(
+      on
+        .filter((each) => each.email)
+        .flatMap((each) => [
+          ['to', each.email],
+          ['name', each.name],
+        ]),
+    )}`;
+  const own = (on: PersonResult[]) => on.every((each) => each.kind === 'contact');
+  const actionsOf = (on: PersonResult[], done: () => void): RowAction[] => [
+    {
+      icon: Mail,
+      label: t('contacts.write'),
+      disabled: !on.some((each) => each.email),
+      onSelect: () => void navigate(writeTo(on)),
+    },
+    {
+      icon: Star,
+      label: t('contacts.star'),
+      disabled: star.isPending || !own(on),
+      onSelect: () => star.mutate({ on, starred: true }, { onSuccess: done }),
+    },
+    {
+      icon: StarOff,
+      label: t('contacts.unstar'),
+      disabled: star.isPending || !own(on),
+      onSelect: () => star.mutate({ on, starred: false }, { onSuccess: done }),
+    },
+    {
+      icon: Trash2,
+      label: t('contacts.deleteMany'),
+      disabled: remove.isPending || !own(on),
+      onSelect: () => setRemoving({ on, done }),
+    },
+  ];
+  const dialog = removing && (
+    <ConfirmDialog
+      heading={t('contacts.deleteManyTitle')}
+      confirmLabel={t('contacts.deleteMany')}
+      onConfirm={() =>
+        remove.mutate(removing.on, {
+          onSuccess: () => {
+            setRemoving(null);
+            removing.done();
+          },
+        })
+      }
+      onClose={() => setRemoving(null)}
+    >
+      {`${t('explorer.selected')}: ${formatNumber(removing.on.length)}. ${t('contacts.deleteChosen')}`}
+    </ConfirmDialog>
+  );
+  return {
+    actionsOf,
+    remove: (on: PersonResult[], done: () => void) => {
+      if (own(on)) setRemoving({ on, done });
+    },
+    failure: star.error ?? remove.error,
+    dialog,
+  };
 }

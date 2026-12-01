@@ -18,6 +18,6 @@
     "frontend/src/mail.tsx#Waiting": "2267206e6835",
     "backend/apps/mail/views.py#messages": "e55d3de6220a",
     "backend/apps/mail/taking.py#_once": "e727d466d7a9",
-    "frontend/src/mail.tsx#Messages": "46f5762a446b"
+    "frontend/src/mail.tsx#Messages": "9d745aa603b9"
   }
 }

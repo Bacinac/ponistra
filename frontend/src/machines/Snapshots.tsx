@@ -1,5 +1,7 @@
+import { Copy, History, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -15,22 +17,51 @@ import {
 } from './api';
 import { Failure, Loaded, table, useFormats } from './parts';
 
-type Asked = { snapshot: Snapshot; what: 'restore' | 'delete' | 'copy' };
+type Asked = { snapshot: Snapshot; what: 'restore' | 'copy' } | { snapshots: Snapshot[] };
 
 /** `files` is false for another account's guest, whose snapshots' files open only for its owner. */
 export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const format = useFormats();
   const snapshots = useSnapshots(guest.name);
+  const sorted = [...(snapshots.data ?? [])].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
+  );
+  const choice = useChoice(sorted.map((snapshot) => snapshot.name));
   const [making, setMaking] = useState(false);
   const [asked, setAsked] = useState<Asked | null>(null);
   const navigate = useNavigate();
   const restore = useMachineWrite((api, snapshot: string) =>
     api.send('POST', `${snapshotPath(guest.name, snapshot)}/restore`),
   );
-  const remove = useMachineWrite((api, snapshot: string) =>
-    api.send('DELETE', snapshotPath(guest.name, snapshot)),
+  const remove = useMachineWrite(
+    async (api, gone: Snapshot[]) => {
+      // One after another: the guest's storage takes one change of its snapshots at a time.
+      for (const snapshot of gone)
+        await api.send('DELETE', snapshotPath(guest.name, snapshot.name));
+    },
+    () => choice.choose([]),
   );
+  const actionsOf = (on: Snapshot[]): RowAction[] => [
+    {
+      icon: History,
+      label: t('machine.snapshot.restore'),
+      disabled: on.length !== 1 || restore.isPending,
+      onSelect: () => setAsked({ snapshot: on[0], what: 'restore' }),
+    },
+    {
+      icon: Copy,
+      label: t('machine.snapshot.copy'),
+      disabled: on.length !== 1,
+      onSelect: () => setAsked({ snapshot: on[0], what: 'copy' }),
+    },
+    {
+      icon: Trash2,
+      label: t('machine.snapshot.delete'),
+      disabled: remove.isPending,
+      onSelect: () => setAsked({ snapshots: on }),
+    },
+  ];
   return (
     <Headed
       heading={t('machine.snapshots')}
@@ -53,9 +84,15 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
             <p className="text-sm text-muted">{t('machine.snapshots.none')}</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={table}>
-                <thead>
-                  <tr>
+              <ChoiceList
+                items={sorted}
+                idOf={(snapshot) => snapshot.name}
+                choice={choice}
+                label={t('machine.snapshots')}
+                shape="table"
+                className={table}
+                head={
+                  <>
                     <th>{t('machine.snapshot')}</th>
                     <th>{t('machine.snapshot.createdAt')}</th>
                     <th>{t('machine.snapshot.expiresAt')}</th>
@@ -63,70 +100,74 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                     <th>
                       <span className="sr-only">{t('machine.actions')}</span>
                     </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...data]
-                    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-                    .map((snapshot) => (
-                      <tr key={snapshot.name}>
-                        <td>
-                          {guest.kind === 'lxc' && files ? (
-                            <Link
-                              to={`snapshots/${encodeURIComponent(snapshot.name)}`}
-                              className="text-link hover:underline"
-                            >
-                              {snapshot.name}
-                            </Link>
-                          ) : (
-                            snapshot.name
-                          )}
-                          {snapshot.stateful && (
-                            <span className="ml-2 text-xs text-muted">
-                              {t('machine.snapshot.stateful')}
-                            </span>
-                          )}
-                        </td>
-                        <td>{format.date(snapshot.created_at)}</td>
-                        <td>{format.date(snapshot.expires_at)}</td>
-                        <td className="tabular-nums">{format.bytes(snapshot.size)}</td>
-                        <td>
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              className={iconButton}
-                              disabled={restore.isPending}
-                              onClick={() => setAsked({ snapshot, what: 'restore' })}
-                            >
-                              {t('machine.snapshot.restore')}
-                            </button>
-                            <button
-                              type="button"
-                              className={iconButton}
-                              onClick={() => setAsked({ snapshot, what: 'copy' })}
-                            >
-                              {t('machine.snapshot.copy')}
-                            </button>
-                            <button
-                              type="button"
-                              className={iconButton}
-                              disabled={remove.isPending}
-                              onClick={() => setAsked({ snapshot, what: 'delete' })}
-                            >
-                              {t('machine.snapshot.delete')}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+                  </>
+                }
+                actions={actionsOf}
+                onRemove={(chosen) => setAsked({ snapshots: chosen })}
+              >
+                {(snapshot, { opener, choosing }) => (
+                  <>
+                    <td>
+                      {guest.kind === 'lxc' && files ? (
+                        <Link
+                          {...opener}
+                          to={`snapshots/${encodeURIComponent(snapshot.name)}`}
+                          className="text-link hover:underline"
+                        >
+                          {snapshot.name}
+                        </Link>
+                      ) : (
+                        <span {...opener} tabIndex={0}>
+                          {snapshot.name}
+                        </span>
+                      )}
+                      {snapshot.stateful && (
+                        <span className="ml-2 text-xs text-muted">
+                          {t('machine.snapshot.stateful')}
+                        </span>
+                      )}
+                    </td>
+                    <td>{format.date(snapshot.created_at)}</td>
+                    <td>{format.date(snapshot.expires_at)}</td>
+                    <td className="tabular-nums">{format.bytes(snapshot.size)}</td>
+                    <td>
+                      {!choosing && (
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            className={iconButton}
+                            disabled={restore.isPending}
+                            onClick={() => setAsked({ snapshot, what: 'restore' })}
+                          >
+                            {t('machine.snapshot.restore')}
+                          </button>
+                          <button
+                            type="button"
+                            className={iconButton}
+                            onClick={() => setAsked({ snapshot, what: 'copy' })}
+                          >
+                            {t('machine.snapshot.copy')}
+                          </button>
+                          <button
+                            type="button"
+                            className={iconButton}
+                            disabled={remove.isPending}
+                            onClick={() => setAsked({ snapshots: [snapshot] })}
+                          >
+                            {t('machine.snapshot.delete')}
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </>
+                )}
+              </ChoiceList>
             </div>
           )
         }
       </Loaded>
       {making && <NewSnapshot guest={guest.name} onClose={() => setMaking(false)} />}
-      {asked?.what === 'restore' && (
+      {asked && 'what' in asked && asked.what === 'restore' && (
         <ConfirmDialog
           heading={t('machine.snapshot.restoreHeading')}
           confirmLabel={t('machine.snapshot.restore')}
@@ -138,17 +179,19 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
             .replace('{snapshot}', asked.snapshot.name)}
         </ConfirmDialog>
       )}
-      {asked?.what === 'delete' && (
+      {asked && 'snapshots' in asked && (
         <ConfirmDialog
           heading={t('machine.snapshot.deleteHeading')}
           confirmLabel={t('machine.snapshot.delete')}
-          onConfirm={() => remove.mutate(asked.snapshot.name)}
+          onConfirm={() => remove.mutate(asked.snapshots)}
           onClose={() => setAsked(null)}
         >
-          {t('machine.snapshot.deleteText').replace('{snapshot}', asked.snapshot.name)}
+          {asked.snapshots.length === 1
+            ? t('machine.snapshot.deleteText').replace('{snapshot}', asked.snapshots[0].name)
+            : `${t('explorer.selected')}: ${formatNumber(asked.snapshots.length)}. ${t('machine.snapshot.deleteMany')}`}
         </ConfirmDialog>
       )}
-      {asked?.what === 'copy' && (
+      {asked && 'what' in asked && asked.what === 'copy' && (
         <CopySnapshot
           guest={guest.name}
           snapshot={asked.snapshot.name}

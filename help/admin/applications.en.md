@@ -24,11 +24,13 @@ For these applications Ponistra is the sign-in issuer by the OpenID Connect stan
 
 The application gets the user's identifier and, if it asks, their email address and name. The secret is shown only once, when it is made; a new secret cancels the previous one. The list shows {t:identity.who} and {t:identity.used} for each application, and while there is none it says: {t:identity.none}
 
+A computer of {t:rail.computers} gets an application of its own for its page, named after it, with {t:identity.who.computer} under {t:identity.who}. Only its managers sign in to it; it is not edited here, its row's menu saying {t:identity.computerOwned}, and goes when the computer leaves Ponistra or is removed.
+
 Every change to an application and every user's sign-in to it is written to the [journal](help:admin/journal), never the secret itself.
 
 ## Limits
 
-- Only active users can sign in, and with {t:identity.who.admins} only administrators.
+- Only active users can sign in, with {t:identity.who.admins} only administrators, and to a computer's application only its managers.
 - The application is returned only to the addresses entered under {t:identity.redirects}.
 - A removed application can no longer sign in through Ponistra.
 - Making, changing and a new secret may ask you to confirm that it is you.

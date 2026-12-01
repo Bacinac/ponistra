@@ -3,12 +3,12 @@ import { FolderInput, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { getJson, postJson } from './api';
-import { ChoiceBar, ChoiceBox, useChoice, type Choice } from './choice';
+import { ChoiceList, useChoice, type ChoiceRow } from './choice';
 import { MoveDialog } from './dialogs';
 import { FavouriteButton, FavouriteItem, useFavouriteMarks } from './favourites';
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
-import { ActionsMenu, ContextMenuArea, MenuItem } from './menu';
+import { ActionsMenu, MenuItem } from './menu';
 import { iconButton, primaryButton } from './styles';
 import {
   errorMessage,
@@ -82,57 +82,55 @@ export function useNoteShortcut() {
   }, [mutate]);
 }
 
-function NoteCard({ note, choice }: { note: Note; choice: Choice<string> }) {
+function NoteCard({ note, opener }: { note: Note; opener: ChoiceRow['opener'] }) {
   const { t, formatDate } = useI18n();
   const marks = useFavouriteMarks();
   const toTrash = useToTrash();
-  const picked = choice.has(note.id);
   const failed = toTrash.error ?? marks.change.error;
-  const items = (
+  return (
     <>
-      <FavouriteItem nodes={[note]} marks={marks} />
+      <Link
+        {...opener}
+        to={nodeHref(note)}
+        className="min-w-0 pr-16 font-semibold break-words after:absolute after:inset-0"
+      >
+        {note.title}
+      </Link>
+      {note.excerpt && (
+        <p className="line-clamp-4 text-sm break-words text-muted">{note.excerpt}</p>
+      )}
+      <span className="mt-auto text-xs text-muted">{formatDate(note.updated_at)}</span>
+      {failed && <span className="text-xs text-danger">{errorMessage(failed, t)}</span>}
+      <div className="absolute top-2 right-2 z-10 flex items-center">
+        <FavouriteButton id={note.id} size={16} className="rounded p-1 text-muted hover:bg-hover" />
+        <ActionsMenu>
+          <NoteItems notes={[note]} marks={marks} toTrash={toTrash} />
+        </ActionsMenu>
+      </div>
+    </>
+  );
+}
+
+function NoteItems({
+  notes,
+  marks,
+  toTrash,
+}: {
+  notes: Note[];
+  marks: ReturnType<typeof useFavouriteMarks>;
+  toTrash: ReturnType<typeof useToTrash>;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
+      <FavouriteItem nodes={notes} marks={marks} />
       <MenuItem
         icon={Trash2}
         label={t('tree.toTrash')}
         disabled={toTrash.isPending}
-        onSelect={() => toTrash.mutate([note.id])}
+        onSelect={() => toTrash.mutate(notes.map((note) => note.id))}
       />
     </>
-  );
-  return (
-    <ContextMenuArea items={items}>
-      <li
-        className={`relative flex min-h-32 flex-col gap-1 rounded-lg border p-3 shadow-sm select-none [-webkit-touch-callout:none] hover:border-accent ${picked ? 'border-accent bg-selected' : 'border-line bg-raised'}`}
-      >
-        {choice.many > 0 && (
-          <ChoiceBox
-            checked={picked}
-            onToggle={(range) => choice.toggle(note.id, range)}
-            className="absolute right-3 bottom-3 z-10"
-          />
-        )}
-        <Link
-          {...choice.opener(note.id)}
-          to={nodeHref(note)}
-          className="min-w-0 pr-16 font-semibold break-words after:absolute after:inset-0"
-        >
-          {note.title}
-        </Link>
-        {note.excerpt && (
-          <p className="line-clamp-4 text-sm break-words text-muted">{note.excerpt}</p>
-        )}
-        <span className="mt-auto text-xs text-muted">{formatDate(note.updated_at)}</span>
-        {failed && <span className="text-xs text-danger">{errorMessage(failed, t)}</span>}
-        <div className="absolute top-2 right-2 z-10 flex items-center">
-          <FavouriteButton
-            id={note.id}
-            size={16}
-            className="rounded p-1 text-muted hover:bg-hover"
-          />
-          <ActionsMenu>{items}</ActionsMenu>
-        </div>
-      </li>
-    </ContextMenuArea>
   );
 }
 
@@ -145,8 +143,9 @@ export function NotesPage() {
   const made = useRef(false);
   const shown = notes.data?.notes ?? [];
   const choice = useChoice(shown.map((note) => note.id));
-  const chosen = shown.filter((note) => choice.has(note.id));
   const toTrash = useToTrash();
+  const marks = useFavouriteMarks();
+  const done = { onSuccess: () => choice.choose([]) };
   const [moving, setMoving] = useState<Note[] | null>(null);
   useEffect(() => {
     if (!asked || made.current) return;
@@ -155,17 +154,7 @@ export function NotesPage() {
   }, [asked, make]);
   return (
     <Frame title={t('notes.title')}>
-      <section
-        className="flex w-full max-w-5xl flex-col gap-4"
-        onKeyDown={(event) =>
-          choice.onKeyDown(event, () =>
-            toTrash.mutate(
-              chosen.map((note) => note.id),
-              { onSuccess: () => choice.choose([]) },
-            ),
-          )
-        }
-      >
+      <section className="flex w-full max-w-5xl flex-col gap-4">
         <div>
           <button
             type="button"
@@ -179,49 +168,61 @@ export function NotesPage() {
         </div>
         {make.error && <p className="text-sm text-danger">{errorMessage(make.error, t)}</p>}
         {toTrash.error && <p className="text-sm text-danger">{errorMessage(toTrash.error, t)}</p>}
-        {choice.many > 0 && (
-          <ChoiceBar all={choice.all}>
-            <button
-              type="button"
-              aria-label={t('tree.move')}
-              title={t('tree.move')}
-              onClick={() => setMoving(chosen)}
-              className={iconButton}
-            >
-              <FolderInput size={16} aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label={t('tree.toTrash')}
-              title={t('tree.toTrash')}
-              disabled={toTrash.isPending}
-              onClick={() =>
-                toTrash.mutate(
-                  chosen.map((note) => note.id),
-                  { onSuccess: () => choice.choose([]) },
-                )
-              }
-              className={iconButton}
-            >
-              <Trash2 size={16} aria-hidden />
-            </button>
-          </ChoiceBar>
-        )}
         {notes.isPending ? (
           <Loading />
         ) : notes.isError ? (
           <Failure error={notes.error} />
-        ) : notes.data.notes.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p className="text-muted">{t('notes.empty')}</p>
         ) : (
-          <ul
-            aria-label={t('notes.title')}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          <ChoiceList
+            items={shown}
+            idOf={(note) => note.id}
+            choice={choice}
+            label={t('notes.title')}
+            shape="tiles"
+            className="grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            rowClass={(_, picked) =>
+              `flex min-h-32 flex-col gap-1 rounded-lg border p-3 shadow-sm hover:border-accent ${picked ? 'border-accent bg-selected' : 'border-line bg-raised'}`
+            }
+            menu={(on) => <NoteItems notes={on} marks={marks} toTrash={toTrash} />}
+            onRemove={(chosen) =>
+              toTrash.mutate(
+                chosen.map((note) => note.id),
+                done,
+              )
+            }
+            bar={(chosen) => (
+              <>
+                <button
+                  type="button"
+                  aria-label={t('tree.move')}
+                  title={t('tree.move')}
+                  onClick={() => setMoving(chosen)}
+                  className={iconButton}
+                >
+                  <FolderInput size={16} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('tree.toTrash')}
+                  title={t('tree.toTrash')}
+                  disabled={toTrash.isPending}
+                  onClick={() =>
+                    toTrash.mutate(
+                      chosen.map((note) => note.id),
+                      done,
+                    )
+                  }
+                  className={iconButton}
+                >
+                  <Trash2 size={16} aria-hidden />
+                </button>
+              </>
+            )}
           >
-            {notes.data.notes.map((note) => (
-              <NoteCard key={note.id} note={note} choice={choice} />
-            ))}
-          </ul>
+            {(note, row) => <NoteCard note={note} opener={row.opener} />}
+          </ChoiceList>
         )}
         {moving && (
           <MoveDialog

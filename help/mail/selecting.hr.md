@@ -6,7 +6,7 @@ Odabrane poruke možete odjednom označiti, premjestiti, blokirati ili izbrisati
 
 ### Odabir
 
-1. Dugo pritisnite poruku u popisu. Na računalu možete i stati na redak pa pritisnuti {k:Space}.
+1. Dugo pritisnite poruku u popisu ili je pritisnite uz {k:Mod}. Na računalu možete i stati na redak pa pritisnuti {k:Space}.
 2. Nakon toga dodir ili klik na poruku dodaje je u odabir ili je iz njega uklanja. Dvostruki pritisak i tada otvara poruku.
 3. Držite {k:Shift} za raspon od prethodno odabrane poruke.
 4. Pritisnite {k:Mod-a} ili kvačicu na traci odabira za sve učitane poruke.

@@ -19,6 +19,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihove strani
 4. Pod {t:computers.secret.recovery_key} i {t:computers.secret.backup_password} piše {t:computers.secret.kept} s vremenom kad ih je računalo predalo. Pritisnite {t:computers.secret.show} i potvrdite da ste to vi. Ključ stoji krupno u skupinama od četiri znaka; {t:computers.secret.copy} ga kopira.
 5. Pod {t:computers.openings} je tko je i kada otvorio koju tajnu i s koje adrese.
 6. Pod {t:computers.remove} pritisnite {t:computers.remove.button}. Dok Ponistra čuva ključ za oporavak, dijalog nudi {t:computers.remove.openKey}: otvorite ga i spremite prije nego potvrdite uklanjanje.
+7. Desni klik na računalo u lijevom stupcu nudi {t:computers.manage} i {t:computers.remove.button}. Za više računala odjednom dugo pritisnite računalo ili ga pritisnite uz {k:Mod}, dodajte ostala i na traci odabira odaberite {t:computers.remove.button}. Potvrda kaže: {t:computers.remove.many} Više računala uklanja se odjednom samo dok Ponistra nijednome ne čuva ključ za oporavak; računalo s ključem uklonite samo, da ključ prvo spremite.
 
 ### Radna stanica: korisnik i traka
 
@@ -48,6 +49,8 @@ Popis vidi samo upravitelj. Prvi upravitelj je administrator koji je izradio kod
 Upozorenje koje nastane, promijeni razinu ili prođe javlja se svim aktivnim upraviteljima [obaviješću](help:account/notifications) koja otvara računalo. Upozorenje razine {t:computers.severity.critical} šalje se s najvećom hitnošću. E-poštom se upozorenja ne šalju.
 
 Ključ za oporavak i lozinku sigurnosnih kopija računalo predaje samo, a Ponistra ih čuva šifrirane. Svako otvaranje traži [potvrdu da ste to vi](help:account/confirm) i bilježi se uz računalo s osobom, vremenom i adresom; popis pokazuje zadnjih 100. Obrisana osoba stoji kao {t:computers.someone}. Otvorena tajna ostaje na zaslonu dok ne napustite stranicu.
+
+Upravitelji se na vlastitu stranicu računala prijavljuju Ponistrinim računom, kroz aplikaciju koju Ponistra za računalo čuva pod njegovim nazivom. Preimenovanje mijenja i nju; kad računalo napusti Ponistru ili se ukloni, aplikacija nestaje i kroz Ponistru se više nitko ne prijavljuje.
 
 Uklanjanje briše računalo iz Ponistre zajedno s ključem i lozinkom i prekida njegovu vezu, a računalo se zatim može ponovno upisati samo novim kodom. Ključ za oporavak u Ponistri jedina je kopija: računalo ga briše čim ga preda, a zamijeni li ga novim, predaje novi. Bez njega se disk ne otvara kad TPM odbije, na primjer nakon promjene Secure Boota ili BIOS-a ili druge matične ploče. Ključ se na zaslonu računala upisuje s crticama, bez njih ili s razmacima. Računalo koje je sa svoje stranice izašlo iz Ponistre ostaje na popisu s ključem i lozinkom, ali mu se stranice više ne otvaraju.
 

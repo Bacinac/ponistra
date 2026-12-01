@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CheckCheck,
   Check,
   Ellipsis,
   Hash,
@@ -37,6 +38,7 @@ import {
   type Attachments,
   type Carried,
 } from './chatFiles';
+import { ChoiceList, useChoice, type RowAction } from './choice';
 import { Cancel, ConfirmDialog, Labelled, Modal, NameDialog } from './dialogs';
 import { Loading, PrimaryAction, useWide } from './frame';
 import { useI18n } from './i18n';
@@ -1405,133 +1407,182 @@ export function Conversations({ current }: { current: string | null }) {
   const { t, formatNumber, formatTime, formatDay } = useI18n();
   const { conversations } = useLive();
   const navigate = useNavigate();
-  const press = useMenuPress();
   const today = formatDay(new Date());
+  const channels = conversations.filter((each) => each.kind === 'channel');
+  const others = conversations.filter((each) => each.kind !== 'channel');
+  const shown = [...channels, ...others];
+  const choice = useChoice(shown.map((each) => each.id));
+  const [leaving, setLeaving] = useState<Summary[] | null>(null);
+  const done = { onSuccess: () => choice.choose([]) };
+  const read = useMutation({
+    mutationFn: (on: Summary[]) =>
+      Promise.all(
+        on.flatMap((each) =>
+          each.last
+            ? [postJson(`/api/conversations/${each.id}/read`, { message: each.last.id })]
+            : [],
+        ),
+      ),
+  });
+  const leave = useMutation({
+    mutationFn: (on: Summary[]) =>
+      Promise.all(on.map((each) => deleteJson(`/api/conversations/${each.id}/members`))),
+    onSuccess: (_, gone) => {
+      setLeaving(null);
+      choice.choose([]);
+      if (gone.some((each) => each.id === current)) void navigate('/chat');
+    },
+  });
   if (conversations.length === 0)
     return <p className="px-2 text-sm text-muted">{t('chat.none')}</p>;
   const ask = (each: Summary, what: Asked) =>
     void navigate(`/chat/${each.id}`, { state: { ask: what } });
-  const row = (each: Summary) => {
-    const at = each.last && new Date(each.last.at);
-    const line = (
-      <li key={each.id} {...press} className="select-none [-webkit-touch-callout:none]">
-        <Link
-          to={`/chat/${each.id}`}
-          aria-current={each.id === current ? 'page' : undefined}
-          className="flex min-w-0 items-center gap-2 rounded px-2 py-2 hover:bg-hover aria-[current=page]:bg-selected"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="flex items-baseline gap-2">
-              <span
-                className={`min-w-0 flex-1 truncate text-sm ${each.unread ? 'font-semibold' : ''}`}
-              >
-                {each.kind === 'channel' &&
-                  (each.private ? (
-                    <Lock size={12} aria-hidden className="mr-1 inline" />
-                  ) : (
-                    <Hash size={12} aria-hidden className="mr-1 inline" />
-                  ))}
-                {each.call && (
-                  <span role="img" aria-label={t('chat.inCall')} className="mr-1 text-accent">
-                    <Video size={12} aria-hidden className="inline" />
-                  </span>
-                )}
-                {each.kind === 'direct' && each.online.length > 0 && (
-                  <span
-                    role="img"
-                    aria-label={t('chat.online')}
-                    className="mr-1.5 inline-block size-2 rounded-full bg-accent"
-                  />
-                )}
-                {nameOf(each, t)}
-              </span>
-              {at && (
-                <span className="shrink-0 text-xs text-muted">
-                  {formatDay(at) === today ? formatTime(at) : formatDay(at)}
-                </span>
-              )}
-            </span>
-            <span className="block truncate text-xs text-muted">
-              {each.last ? (
-                <>
-                  {each.last.by && `${each.last.by}: `}
-                  {each.last.text ||
-                    (each.last.meeting
-                      ? t('chat.meetingOpened')
-                      : t('chat.files').replace('{count}', formatNumber(each.last.files)))}
-                </>
-              ) : (
-                t(each.call ? 'chat.inCall' : 'chat.empty')
-              )}
-            </span>
-          </span>
-          {waitingIn(each) > 0 && (
-            <span
-              aria-label={t('chat.unread')}
-              className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-on-accent tabular-nums"
-            >
-              {formatNumber(waitingIn(each))}
-            </span>
-          )}
-        </Link>
-      </li>
-    );
-    if (each.kind === 'direct') return line;
-    return (
-      <ContextMenuArea
-        key={each.id}
-        items={
-          <>
-            <MenuItem
-              icon={UserPlus}
-              label={t('invite.add')}
-              onSelect={() => ask(each, 'people')}
-            />
-            {(each.kind === 'group' || each.kind === 'channel') && (
-              <MenuItem
-                icon={Pencil}
-                label={t('tree.rename')}
-                onSelect={() => ask(each, 'rename')}
-              />
-            )}
-            <MenuItem icon={LogOut} label={t('chat.leave')} onSelect={() => ask(each, 'leave')} />
-            {each.removable && (
-              <MenuItem
-                icon={Trash2}
-                label={t('channel.remove')}
-                onSelect={() => ask(each, 'remove')}
-              />
-            )}
-          </>
-        }
-      >
-        {line}
-      </ContextMenuArea>
-    );
-  };
-  const channels = conversations.filter((each) => each.kind === 'channel');
-  const others = conversations.filter((each) => each.kind !== 'channel');
+  const actionsOf = (on: Summary[]): RowAction[] => [
+    {
+      icon: CheckCheck,
+      label: t('chat.markRead'),
+      disabled: read.isPending || !on.some((each) => waitingIn(each) > 0 || each.unread > 0),
+      onSelect: () => read.mutate(on, done),
+    },
+    {
+      icon: LogOut,
+      label: t('chat.leave'),
+      disabled: leave.isPending || on.some((each) => each.kind === 'direct'),
+      onSelect: () => setLeaving(on),
+    },
+  ];
+  const failure = read.error ?? leave.error;
   return (
     <div className="flex flex-col gap-0.5">
-      {channels.length > 0 && (
-        <>
+      {failure && <p className="px-2 text-sm text-danger">{errorMessage(failure, t)}</p>}
+      <ChoiceList
+        items={shown}
+        idOf={(each) => each.id}
+        choice={choice}
+        label={t('chat.conversations')}
+        className="gap-0.5"
+        rowClass="rounded"
+        groupOf={
+          channels.length > 0
+            ? (each) => (each.kind === 'channel' ? 'channels' : 'others')
+            : undefined
+        }
+        groupLabel={(group) => t(group === 'channels' ? 'channel.channels' : 'chat.conversations')}
+        heading={(group) => (
           <h2 className="px-2 text-xs font-semibold text-muted uppercase">
-            {t('channel.channels')}
+            {t(group === 'channels' ? 'channel.channels' : 'chat.conversations')}
           </h2>
-          <ul aria-label={t('channel.channels')} className="flex flex-col gap-0.5">
-            {channels.map(row)}
-          </ul>
-          {others.length > 0 && (
-            <h2 className="mt-2 px-2 text-xs font-semibold text-muted uppercase">
-              {t('chat.conversations')}
-            </h2>
-          )}
-        </>
-      )}
-      {others.length > 0 && (
-        <ul aria-label={t('chat.conversations')} className="flex flex-col gap-0.5">
-          {others.map(row)}
-        </ul>
+        )}
+        actions={actionsOf}
+        menu={(on, each) =>
+          on.length === 1 &&
+          each.kind !== 'direct' && (
+            <>
+              <MenuItem
+                icon={UserPlus}
+                label={t('invite.add')}
+                onSelect={() => ask(each, 'people')}
+              />
+              {(each.kind === 'group' || each.kind === 'channel') && (
+                <MenuItem
+                  icon={Pencil}
+                  label={t('tree.rename')}
+                  onSelect={() => ask(each, 'rename')}
+                />
+              )}
+              {each.removable && (
+                <MenuItem
+                  icon={Trash2}
+                  label={t('channel.remove')}
+                  onSelect={() => ask(each, 'remove')}
+                />
+              )}
+              <MenuSeparator />
+            </>
+          )
+        }
+      >
+        {(each, { opener }) => {
+          const at = each.last && new Date(each.last.at);
+          return (
+            <Link
+              {...opener}
+              to={`/chat/${each.id}`}
+              aria-current={each.id === current ? 'page' : undefined}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-2 aria-[current=page]:bg-selected"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span
+                    className={`min-w-0 flex-1 truncate text-sm ${each.unread ? 'font-semibold' : ''}`}
+                  >
+                    {each.kind === 'channel' &&
+                      (each.private ? (
+                        <Lock size={12} aria-hidden className="mr-1 inline" />
+                      ) : (
+                        <Hash size={12} aria-hidden className="mr-1 inline" />
+                      ))}
+                    {each.call && (
+                      <span role="img" aria-label={t('chat.inCall')} className="mr-1 text-accent">
+                        <Video size={12} aria-hidden className="inline" />
+                      </span>
+                    )}
+                    {each.kind === 'direct' && each.online.length > 0 && (
+                      <span
+                        role="img"
+                        aria-label={t('chat.online')}
+                        className="mr-1.5 inline-block size-2 rounded-full bg-accent"
+                      />
+                    )}
+                    {nameOf(each, t)}
+                  </span>
+                  {at && (
+                    <span className="shrink-0 text-xs text-muted">
+                      {formatDay(at) === today ? formatTime(at) : formatDay(at)}
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate text-xs text-muted">
+                  {each.last ? (
+                    <>
+                      {each.last.by && `${each.last.by}: `}
+                      {each.last.text ||
+                        (each.last.meeting
+                          ? t('chat.meetingOpened')
+                          : t('chat.files').replace('{count}', formatNumber(each.last.files)))}
+                    </>
+                  ) : (
+                    t(each.call ? 'chat.inCall' : 'chat.empty')
+                  )}
+                </span>
+              </span>
+              {waitingIn(each) > 0 && (
+                <span
+                  aria-label={t('chat.unread')}
+                  className="min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center text-xs leading-5 font-semibold text-on-accent tabular-nums"
+                >
+                  {formatNumber(waitingIn(each))}
+                </span>
+              )}
+            </Link>
+          );
+        }}
+      </ChoiceList>
+      {leaving && (
+        <ConfirmDialog
+          heading={t('chat.leave')}
+          confirmLabel={t('chat.leave')}
+          onConfirm={() => leave.mutate(leaving)}
+          onClose={() => setLeaving(null)}
+        >
+          {leaving.length === 1
+            ? t(
+                leaving[0].kind === 'channel' && !leaving[0].private
+                  ? 'channel.leaveSure'
+                  : 'chat.leaveSure',
+              )
+            : `${t('explorer.selected')}: ${formatNumber(leaving.length)}. ${t('chat.leaveSure')}`}
+        </ConfirmDialog>
       )}
     </div>
   );

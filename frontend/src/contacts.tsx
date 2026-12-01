@@ -22,19 +22,12 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson, putBytes } from './api';
 import { AppPasswordsDialog } from './appPasswords';
-import {
-  ActionButtons,
-  ActionItems,
-  ChoiceBar,
-  ChoiceBox,
-  useChoice,
-  type RowAction,
-} from './choice';
+import { ChoiceList, useChoice, type RowAction } from './choice';
 import { Cancel, Close, ConfirmDialog, Modal } from './dialogs';
 import { Frame, Loading, PrimaryAction, useWide } from './frame';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from './menu';
+import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { BoxContext, inBox, type Mailbox, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { initials } from './people';
@@ -244,7 +237,6 @@ function ContactsShown() {
   const searchable = (book.data?.directories.length ?? 0) > 0;
   const shown = book.data?.contacts ?? [];
   const choice = useChoice(shown.map((each) => each.id));
-  const chosen = shown.filter((each) => choice.has(each.id));
   const navigate = useNavigate();
   const changed = useChanged();
   const [removing, setRemoving] = useState<Summary[] | null>(null);
@@ -276,7 +268,6 @@ function ContactsShown() {
           ]),
       )}`,
     );
-  const writable = chosen.filter((each) => each.email);
   const actionsOf = (on: Summary[]): RowAction[] =>
     reader
       ? []
@@ -300,29 +291,12 @@ function ContactsShown() {
             onSelect: () => setRemoving(on),
           },
         ];
-  const rowMenu = (each: Summary) => {
-    const on = choice.has(each.id) ? chosen : [each];
-    return (
-      <>
-        <MenuItem
-          icon={Mail}
-          label={t('contacts.write')}
-          disabled={!on.some((one) => one.email)}
-          onSelect={() => void navigate(writeTo(on))}
-        />
-        <ActionItems actions={actionsOf(on)} />
-      </>
-    );
-  };
-  const row =
+  const rowStyle =
     'flex min-w-0 items-center gap-3 rounded px-2 py-2 hover:bg-hover aria-[current=page]:bg-selected';
 
   const wide = useWide();
   const list = (
-    <div
-      className="flex flex-col gap-2"
-      onKeyDown={(event) => choice.onKeyDown(event, () => setRemoving(chosen))}
-    >
+    <div className="flex flex-col gap-2">
       <input
         type="search"
         value={query}
@@ -344,72 +318,72 @@ function ContactsShown() {
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted">{t(typed ? 'contacts.noMatch' : 'contacts.empty')}</p>
       ) : (
-        <div className="flex flex-col">
-          {choice.many > 0 && (
-            <ChoiceBar all={choice.all}>
+        <ChoiceList
+          items={shown}
+          idOf={(each) => each.id}
+          choice={choice}
+          label={t('rail.contacts')}
+          className="gap-0.5"
+          rowClass="rounded"
+          actions={actionsOf}
+          onRemove={reader ? undefined : setRemoving}
+          menu={(on) => (
+            <MenuItem
+              icon={Mail}
+              label={t('contacts.write')}
+              disabled={!on.some((one) => one.email)}
+              onSelect={() => void navigate(writeTo(on))}
+            />
+          )}
+          bar={(chosen) => {
+            const writable = chosen.some((each) => each.email);
+            return (
               <Link
                 to={writeTo(chosen)}
                 aria-label={t('contacts.write')}
                 title={t('contacts.write')}
-                aria-disabled={writable.length === 0}
+                aria-disabled={!writable}
                 onClick={(event) => {
-                  if (writable.length === 0) event.preventDefault();
+                  if (!writable) event.preventDefault();
                 }}
                 className={`${iconButton} aria-disabled:pointer-events-none aria-disabled:opacity-50`}
               >
                 <Mail size={16} aria-hidden />
               </Link>
-              <ActionButtons actions={actionsOf(chosen)} />
-            </ChoiceBar>
+            );
+          }}
+        >
+          {(each, row) => (
+            <Link
+              {...row.opener}
+              to={here(`/contacts/${each.id}`)}
+              aria-current={each.id === id ? 'page' : undefined}
+              className={`${rowStyle} flex-1`}
+            >
+              <Avatar contact={each} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{each.name || t('contacts.unnamed')}</span>
+                <span className="block truncate text-xs text-muted">
+                  {[each.organisation, each.email || each.phone].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              {each.starred && (
+                <Star
+                  size={14}
+                  role="img"
+                  aria-label={t('contacts.starred')}
+                  className="shrink-0 fill-current text-accent"
+                />
+              )}
+              {each.colleague && (
+                <span title={t('contacts.fromDirectory')} className="shrink-0 text-muted">
+                  <Building2 size={14} aria-hidden />
+                  <span className="sr-only">{t('contacts.fromDirectory')}</span>
+                </span>
+              )}
+            </Link>
           )}
-          <ul className="flex flex-col gap-0.5">
-            {shown.map((each) => (
-              <ContextMenuArea key={each.id} items={rowMenu(each)}>
-                <li
-                  className={`flex min-w-0 items-center rounded select-none [-webkit-touch-callout:none] ${choice.has(each.id) ? 'bg-selected' : ''}`}
-                >
-                  {choice.many > 0 && (
-                    <ChoiceBox
-                      checked={choice.has(each.id)}
-                      onToggle={(range) => choice.toggle(each.id, range)}
-                      className="ml-2"
-                    />
-                  )}
-                  <Link
-                    {...choice.opener(each.id)}
-                    to={here(`/contacts/${each.id}`)}
-                    aria-current={each.id === id ? 'page' : undefined}
-                    className={`${row} flex-1`}
-                  >
-                    <Avatar contact={each} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">
-                        {each.name || t('contacts.unnamed')}
-                      </span>
-                      <span className="block truncate text-xs text-muted">
-                        {[each.organisation, each.email || each.phone].filter(Boolean).join(' · ')}
-                      </span>
-                    </span>
-                    {each.starred && (
-                      <Star
-                        size={14}
-                        role="img"
-                        aria-label={t('contacts.starred')}
-                        className="shrink-0 fill-current text-accent"
-                      />
-                    )}
-                    {each.colleague && (
-                      <span title={t('contacts.fromDirectory')} className="shrink-0 text-muted">
-                        <Building2 size={14} aria-hidden />
-                        <span className="sr-only">{t('contacts.fromDirectory')}</span>
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              </ContextMenuArea>
-            ))}
-          </ul>
-        </div>
+        </ChoiceList>
       )}
       {removing && (
         <ConfirmDialog

@@ -1,15 +1,7 @@
 import { Lock, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { postJson } from './api';
-import {
-  ActionButtons,
-  ActionItems,
-  ChoiceBar,
-  ChoiceBox,
-  useChoice,
-  type RowAction,
-} from './choice';
-import { ContextMenuArea } from './menu';
+import { ActionButtons, ChoiceList, useChoice, type RowAction } from './choice';
 import { ConfirmDialog } from './dialogs';
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
@@ -32,7 +24,6 @@ export function TrashPage() {
   );
   const [doomed, setDoomed] = useState<Trashed[] | null>(null);
   const failure = restore.error ?? purge.error;
-  const chosen = items.filter((node) => choice.has(node.id));
   const done = { onSuccess: () => choice.choose([]) };
 
   const actionsOf = (nodes: Trashed[]): RowAction[] => [
@@ -57,68 +48,48 @@ export function TrashPage() {
       ) : trash.isError ? (
         <Failure error={trash.error} />
       ) : (
-        <section
-          className="flex w-full max-w-4xl flex-col gap-4"
-          onKeyDown={(event) =>
-            choice.onKeyDown(event, () => {
-              if (chosen.every(purgeable)) setDoomed(chosen);
-            })
-          }
-        >
+        <section className="flex w-full max-w-4xl flex-col gap-4">
           {items.length === 0 ? (
             <p className="text-muted">{t('trash.empty')}</p>
           ) : (
-            <div className="flex flex-col">
-              {choice.many > 0 && (
-                <ChoiceBar all={choice.all}>
-                  <ActionButtons actions={actionsOf(chosen)} />
-                </ChoiceBar>
-              )}
-              <ul aria-label={t('trash.title')} className="flex flex-col">
-                {items.map((node) => {
-                  const picked = choice.has(node.id);
-                  return (
-                    <ContextMenuArea
-                      key={node.id}
-                      items={<ActionItems actions={actionsOf(picked ? chosen : [node])} />}
-                    >
-                      <li
-                        className={`flex items-center gap-3 border-b border-line px-3 py-1.5 select-none [-webkit-touch-callout:none] ${picked ? 'bg-selected' : 'hover:bg-hover'}`}
+            <ChoiceList
+              items={items}
+              idOf={(node) => node.id}
+              choice={choice}
+              label={t('trash.title')}
+              rowClass="gap-3 border-b border-line px-3 py-1.5"
+              actions={actionsOf}
+              onRemove={(chosen) => {
+                if (chosen.every(purgeable)) setDoomed(chosen);
+              }}
+            >
+              {(node, row) => (
+                <>
+                  <button
+                    type="button"
+                    {...row.opener}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-0.5 text-left"
+                  >
+                    <NodeIcon node={node} />
+                    <span className="min-w-0 flex-1 truncate">{node.title}</span>
+                    {node.kept && (
+                      <Lock
+                        size={14}
+                        role="img"
+                        aria-label={t(`retention.kept.${node.kept}`)}
+                        className="shrink-0 text-muted"
                       >
-                        {choice.many > 0 && (
-                          <ChoiceBox
-                            checked={picked}
-                            onToggle={(range) => choice.toggle(node.id, range)}
-                          />
-                        )}
-                        <button
-                          type="button"
-                          {...choice.opener(node.id)}
-                          className="flex min-w-0 flex-1 items-center gap-3 py-0.5 text-left"
-                        >
-                          <NodeIcon node={node} />
-                          <span className="min-w-0 flex-1 truncate">{node.title}</span>
-                          {node.kept && (
-                            <Lock
-                              size={14}
-                              role="img"
-                              aria-label={t(`retention.kept.${node.kept}`)}
-                              className="shrink-0 text-muted"
-                            >
-                              <title>{t(`retention.kept.${node.kept}`)}</title>
-                            </Lock>
-                          )}
-                          <span className="hidden text-sm text-muted sm:block">
-                            {formatDate(node.trashed_at!)}
-                          </span>
-                        </button>
-                        {choice.many === 0 && <ActionButtons actions={actionsOf([node])} />}
-                      </li>
-                    </ContextMenuArea>
-                  );
-                })}
-              </ul>
-            </div>
+                        <title>{t(`retention.kept.${node.kept}`)}</title>
+                      </Lock>
+                    )}
+                    <span className="hidden text-sm text-muted sm:block">
+                      {formatDate(node.trashed_at!)}
+                    </span>
+                  </button>
+                  {!row.choosing && <ActionButtons actions={actionsOf([node])} />}
+                </>
+              )}
+            </ChoiceList>
           )}
           {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
           {doomed && (

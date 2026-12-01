@@ -1,5 +1,6 @@
 """What a machine itself asks of Ponistra (ponistra-os `agent/API.md`, Ponistra): it enrolls with a
-one-time code and from then on signs every request with the token enrolment gave it."""
+one-time code and from then on signs every request with the token enrolment gave it, among them
+the client its page signs Ponistra's accounts in with."""
 
 import json
 import re
@@ -13,6 +14,9 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.sealed import seal
+from apps.identity import tokens
+from apps.identity.models import Application
+from apps.identity.views import digest
 
 from . import link
 from .models import Code, Computer, Manager
@@ -22,6 +26,7 @@ NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 RECOVERY_KEY = "computer recovery key"
 BACKUP_PASSWORD = "computer backup password"
 SECRET = 1024
+CALLBACK = "/api/session/ponistra/callback"
 
 
 class Refusal(Exception):
@@ -138,9 +143,11 @@ def itself(request, computer: Computer):
     """PUT renames the computer, which the machine then takes as its hostname; DELETE is the
     machine leaving: its record, key and password stay for its managers."""
     if request.method == "DELETE":
-        computer.left_at = timezone.now()
-        computer.token = ""
-        computer.save(update_fields=["left_at", "token"])
+        with transaction.atomic():
+            computer.left_at = timezone.now()
+            computer.token = ""
+            computer.save(update_fields=["left_at", "token"])
+            forgotten(computer)
         return HttpResponse(status=204)
     name = valid_name(_given(request).get("name"))
     with transaction.atomic():
@@ -152,7 +159,53 @@ def itself(request, computer: Computer):
                 computer.save(update_fields=["name"])
         except IntegrityError:
             raise Refusal(409, "name_taken") from None
+        Application.objects.filter(pk=computer.application_id).update(name=name)
     return HttpResponse(status=204)
+
+
+def forgotten(computer: Computer) -> None:
+    """The computer's sign-in client gone, with the codes it was given."""
+    Application.objects.filter(pk=computer.application_id).delete()
+
+
+def _callbacks(computer: Computer, given) -> list[str]:
+    """Only the callbacks at the names of the machine's certificate, its name and that name in
+    `.local`: any other would carry its managers' sign-in elsewhere."""
+    hosts = (computer.name, f"{computer.name}.local")
+    allowed = {f"https://{host}{CALLBACK}" for host in hosts}
+    if (
+        not isinstance(given, list)
+        or not given
+        or not all(isinstance(each, str) and each in allowed for each in given)
+    ):
+        raise Refusal(400, "invalid_redirect_uris")
+    return list(dict.fromkeys(given))
+
+
+@answering("PUT")
+def sign_in(request, computer: Computer):
+    """The computer's client, made on the first request and given new callbacks and a new secret
+    on every later one, so only the newest secret holds."""
+    callbacks = _callbacks(computer, _given(request).get("redirect_uris"))
+    secret = secrets.token_urlsafe(32)
+    with transaction.atomic():
+        locked = Computer.objects.select_for_update().get(pk=computer.pk)
+        application = locked.application or Application(client_id=secrets.token_urlsafe(16))
+        application.name = locked.name
+        application.redirect_uris = callbacks
+        application.everyone = False
+        application.secret_digest = digest(secret)
+        application.save()
+        if locked.application_id != application.pk:
+            locked.application = application
+            locked.save(update_fields=["application"])
+    return JsonResponse(
+        {
+            "issuer": tokens.issuer(),
+            "client_id": application.client_id,
+            "client_secret": secret,
+        }
+    )
 
 
 @answering("PUT")

@@ -11,6 +11,17 @@ The {t:search.title} page shows all hits in groups and narrows them by filters o
 3. The hits are sorted into the groups {t:search.documents}, {t:search.mail}, {t:search.conversations}, {t:search.events}, {t:search.tasks}, {t:search.people}, {t:search.vault}, {t:search.versions} and {t:search.help}. Press a hit to open it. A message from a shared mailbox opens in that mailbox.
 4. If you searched in one folder, {t:search.in} with the folder's name stands above the hits. The cross beside it ({t:search.everywhere}) searches everywhere.
 
+### Acting on hits
+
+1. Long-press a hit or press it with {k:Mod}. A tap or click then adds other hits of the same group to the choice, and with {k:Shift} a whole range. Each group has its own choice.
+2. On the choice bar, or by right-clicking a hit, choose an action of its kind, the same as on its own list:
+   - {t:search.documents}: {t:favourites.add} or {t:favourites.remove}, and {t:tree.toTrash}.
+   - {t:search.mail}: {t:mail.markSeen}, {t:mail.markUnseen}, {t:favourites.add}, {t:favourites.remove}, {t:mail.archive} and {t:mail.delete}.
+   - {t:search.events}: {t:calendar.delete}, once you confirm. {t:calendar.deleteSeries}
+   - {t:search.tasks}: {t:tasks.markDone}, {t:tasks.markUndone} and {t:tasks.delete}.
+   - {t:search.people}: {t:contacts.write}, and for your own contacts also {t:contacts.star}, {t:contacts.unstar} and {t:contacts.deleteMany}.
+3. {k:Delete} deletes the chosen hits or moves them to the trash, as their own list does, and {k:Escape} clears the choice.
+
 ### Adding a filter
 
 1. Press {t:search.filter.add}.
@@ -51,6 +62,8 @@ The group {t:search.conversations} can also be asked for by the kind filter {t:s
 - A date that cannot be read says: {t:search.error.invalid_date}
 - A wrong value of the attachment filter says: {t:search.error.invalid_has}
 - While a filter is wrong, the search shows nothing. Correct it or remove it.
+- Hits among conversations, the vault, versions and help only open; acting on them is on their own pages.
+- A message found that is already in the trash is not moved there again; it is deleted for good in the trash itself.
 
 ## Related
 

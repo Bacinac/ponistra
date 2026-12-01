@@ -29,7 +29,7 @@ Dok nije uključeno, piše: {t:offline.off}
 1. Otvorite Poštu na označenom uređaju i čitajte nedavne poruke s njihovim privicima.
 2. Pišite, odgovarajte i prosljeđujte kao i inače, pa pritisnite {t:mail.send}. Poruka čeka pod {t:mail.laterTitle} s oznakom {t:mail.queuedWaiting}; poruka zatvorena nedovršena čeka s oznakom {t:mail.queuedUnsent}. Dok pišete, ono što je napisano sprema se na uređaj, pa u prozoru za pisanje piše {t:mail.keptOnDevice}.
 3. Kad se mreža vrati, poruke odlaze same, a nedovršene se spremaju u skice.
-4. Poruku koja ne treba otići odbacite: pod {t:mail.laterTitle} desnom tipkom miša ili dugim pritiskom otvorite njezin izbornik i odaberite {t:mail.discard}.
+4. Poruku koja ne treba otići odbacite: pod {t:mail.laterTitle} desnom tipkom miša otvorite njezin izbornik, ili je dugim pritiskom odaberite, pa odaberite {t:mail.discard}.
 
 ### Isključivanje
 
@@ -44,7 +44,7 @@ Izmjene napravljene bez mreže čuvaju se na uređaju i, kad se mreža vrati, sp
 
 Iz pošte uređaj sprema vaše račune, prvu stranicu svake mape, poruke iz zadnjih mjesec dana (najviše 200 najnovijih) s njihovim privicima do 25 MB i započetim odgovorima te poruke koje čekaju slanje. Poruka koju uređaj tako spremi ne broji se kao otvorena. Spremanje pošte ponavlja se i minutu nakon što stigne ili se promijeni pošta.
 
-Poruka napisana bez mreže odlazi kroz isti red kao [poruke poslane kasnije](help:mail/later) i odlazi samo jednom, i kad se veza prekine usred predaje. Ako je poslužitelj odbije, pod {t:mail.laterTitle} piše razlog, a u izborniku poruke možete odabrati {t:mail.queuedAgain} ili {t:mail.discard}.
+Poruka napisana bez mreže odlazi kroz isti red kao [poruke poslane kasnije](help:mail/later) i odlazi samo jednom, i kad se veza prekine usred predaje. Ako je poslužitelj odbije, pod {t:mail.laterTitle} piše razlog, a u izborniku poruke ili na traci odabira možete odabrati {t:mail.queuedAgain} ili {t:mail.discard}.
 
 Bez mreže je onemogućeno sve što obavlja poslužitelj: pretraživanje (u polju za pretraživanje piše {t:offline.needed}), radnje i AI nad dokumentom, novi dokument, nova bilješka, premještanje, preimenovanje i brisanje u mapama te u pošti premještanje, brisanje, oznake, odgoda, čekanje odgovora, reakcije, pravila, postavke računa, prilaganje datoteka s računala, skeniranje i slike u tekstu poruke. Omogućuje se samo od sebe čim se veza s poslužiteljem vrati.
 

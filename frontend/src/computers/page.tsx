@@ -1,8 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Circle, Plus, Trash2 } from 'lucide-react';
+import { Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { useSession } from '../auth';
+import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Frame, useWide } from '../frame';
@@ -142,35 +143,97 @@ function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
 }
 
 function Side({ listed }: { listed: Listed }) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDate, formatNumber } = useI18n();
   const deleted = useCodeDeleted();
   const taken = useTakenOver();
   const navigate = useNavigate();
   const pressures = usePressures(listed.computers.some((computer) => computer.connected));
+  const choice = useChoice(listed.computers.map((computer) => computer.id));
+  const [removing, setRemoving] = useState<Computer[] | null>(null);
+  const removed = useRemoved();
+  // A recovery key is shown before its computer goes, its only copy, one computer at a time.
+  const removable = (on: Computer[]) =>
+    on.length === 1 || on.every((computer) => !computer.recovery_key_at);
+  const actionsOf = (on: Computer[]): RowAction[] => [
+    {
+      icon: Settings,
+      label: t('computers.manage'),
+      disabled: on.length !== 1,
+      onSelect: () => void navigate(`/computers/${on[0].id}/manage`),
+    },
+    {
+      icon: Trash2,
+      label: t('computers.remove.button'),
+      disabled: removed.isPending || !removable(on),
+      onSelect: () => setRemoving(on),
+    },
+  ];
   return (
     <nav aria-label={t('computers.title')} className="flex flex-col gap-4">
+      {removing?.length === 1 && (
+        <RemoveDialog
+          computer={removing[0]}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => choice.choose([])}
+        />
+      )}
+      {removing && removing.length > 1 && (
+        <ConfirmDialog
+          heading={t('computers.remove')}
+          confirmLabel={t('computers.remove.button')}
+          onClose={() => setRemoving(null)}
+          onConfirm={() =>
+            void Promise.all(removing.map((computer) => removed.mutateAsync(computer.id))).then(
+              () => {
+                choice.choose([]);
+                void navigate('/computers', { replace: true });
+              },
+            )
+          }
+        >
+          {`${t('explorer.selected')}: ${formatNumber(removing.length)}. ${t('computers.remove.many')}`}
+        </ConfirmDialog>
+      )}
+      {removed.error && (
+        <p role="alert" className="px-2 text-sm text-danger">
+          {refusalText(removed.error, t)}
+        </p>
+      )}
       <section className="flex flex-col gap-0.5">
-        {listed.computers.map((computer) => (
-          <NavLink key={computer.id} to={`/computers/${computer.id}`} className={sideRow}>
-            <Circle
-              size={8}
-              aria-label={t(computer.connected ? 'computers.connected' : 'computers.offline')}
-              className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
-            />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="flex items-center gap-2">
-                <span className="flex-1 truncate">{computer.name}</span>
-                {computer.connected && <Congestion causes={pressures.data?.[computer.id]} />}
-                {raised(computer).length > 0 && (
-                  <span className="text-xs text-danger">{raised(computer).length}</span>
-                )}
+        <ChoiceList
+          items={listed.computers}
+          idOf={(computer) => computer.id}
+          choice={choice}
+          label={t('computers.title')}
+          className="gap-0.5"
+          rowClass="rounded"
+          actions={actionsOf}
+          onRemove={(chosen) => {
+            if (removable(chosen)) setRemoving(chosen);
+          }}
+        >
+          {(computer, { opener }) => (
+            <NavLink {...opener} to={`/computers/${computer.id}`} className={`${sideRow} flex-1`}>
+              <Circle
+                size={8}
+                aria-label={t(computer.connected ? 'computers.connected' : 'computers.offline')}
+                className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-2">
+                  <span className="flex-1 truncate">{computer.name}</span>
+                  {computer.connected && <Congestion causes={pressures.data?.[computer.id]} />}
+                  {raised(computer).length > 0 && (
+                    <span className="text-xs text-danger">{raised(computer).length}</span>
+                  )}
+                </span>
+                <span className="truncate text-xs font-normal text-muted">
+                  {described(computer, t)}
+                </span>
               </span>
-              <span className="truncate text-xs font-normal text-muted">
-                {described(computer, t)}
-              </span>
-            </span>
-          </NavLink>
-        ))}
+            </NavLink>
+          )}
+        </ChoiceList>
         {listed.can_add && (
           <NavLink to="/computers/taskbar" className={sideRow}>
             {t('computers.taskbar.office')}
@@ -587,9 +650,6 @@ function SecretValue({ secret, value }: { secret: Secret; value: string }) {
 
 function Removal({ detail }: { detail: Detail }) {
   const { t } = useI18n();
-  const removed = useRemoved();
-  const opened = useSecretOpened(detail.id);
-  const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   return (
     <Headed
@@ -600,50 +660,70 @@ function Removal({ detail }: { detail: Detail }) {
         </button>
       }
     >
-      {removed.error && (
-        <p role="alert" className="text-sm text-danger">
-          {refusalText(removed.error, t)}
-        </p>
-      )}
-      {asking && (
-        <ConfirmDialog
-          heading={t('computers.remove')}
-          confirmLabel={t('computers.remove.button')}
-          onClose={() => setAsking(false)}
-          onConfirm={() =>
-            removed.mutate(detail.id, {
-              onSuccess: () => navigate('/computers', { replace: true }),
-            })
-          }
-        >
-          {t('computers.remove.text').replace('{name}', detail.name)}
-          {detail.recovery_key_at && (
-            <span className="mt-3 flex flex-col gap-2">
-              <span>{t('computers.remove.onlyCopy')}</span>
-              {opened.data ? (
-                <SecretValue secret="recovery_key" value={opened.data.value} />
-              ) : (
-                <span>
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={opened.isPending}
-                    onClick={() => opened.mutate('recovery_key')}
-                  >
-                    {t('computers.remove.openKey')}
-                  </button>
-                </span>
-              )}
-              {opened.error && (
-                <span role="alert" className="text-danger">
-                  {refusalText(opened.error, t)}
-                </span>
-              )}
+      {asking && <RemoveDialog computer={detail} onClose={() => setAsking(false)} />}
+    </Headed>
+  );
+}
+
+/** Removing one computer, offering its recovery key first where Ponistra keeps the only copy. */
+function RemoveDialog({
+  computer,
+  onClose,
+  onRemoved,
+}: {
+  computer: Computer;
+  onClose: () => void;
+  onRemoved?: () => void;
+}) {
+  const { t } = useI18n();
+  const removed = useRemoved();
+  const opened = useSecretOpened(computer.id);
+  const navigate = useNavigate();
+  return (
+    <ConfirmDialog
+      heading={t('computers.remove')}
+      confirmLabel={t('computers.remove.button')}
+      onClose={onClose}
+      onConfirm={() =>
+        removed.mutate(computer.id, {
+          onSuccess: () => {
+            onRemoved?.();
+            void navigate('/computers', { replace: true });
+          },
+        })
+      }
+    >
+      {t('computers.remove.text').replace('{name}', computer.name)}
+      {computer.recovery_key_at && (
+        <span className="mt-3 flex flex-col gap-2">
+          <span>{t('computers.remove.onlyCopy')}</span>
+          {opened.data ? (
+            <SecretValue secret="recovery_key" value={opened.data.value} />
+          ) : (
+            <span>
+              <button
+                type="button"
+                className={button}
+                disabled={opened.isPending}
+                onClick={() => opened.mutate('recovery_key')}
+              >
+                {t('computers.remove.openKey')}
+              </button>
             </span>
           )}
-        </ConfirmDialog>
+          {opened.error && (
+            <span role="alert" className="text-danger">
+              {refusalText(opened.error, t)}
+            </span>
+          )}
+        </span>
       )}
-    </Headed>
+      {removed.error && (
+        <span role="alert" className="mt-3 block text-danger">
+          {refusalText(removed.error, t)}
+        </span>
+      )}
+    </ConfirmDialog>
   );
 }
 

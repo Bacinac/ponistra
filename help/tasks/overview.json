@@ -10,9 +10,11 @@
   ],
   "describes": {
     "frontend/src/tasks.tsx#TaskDialog": "87bfe1b04ed8",
-    "frontend/src/tasks.tsx#Row": "ca6c56a8d14d",
+    "frontend/src/tasks.tsx#TaskRow": "00d20a0239d9",
     "frontend/src/tasks.tsx#groupOf": "a211154a6d4e",
-    "frontend/src/tasks.tsx#List": "afc2dd2ff614",
+    "frontend/src/tasks.tsx#List": "42a53d33f6cd",
+    "frontend/src/tasks.tsx#TaskList": "138f1d1d185a",
+    "frontend/src/tasks.tsx#useTaskActions": "2de8fed8b6b4",
     "frontend/src/tasks.tsx#TasksPage": "51fbb6fc09ca",
     "frontend/src/tasks.tsx#taskShown": "61768e489f06",
     "backend/apps/tasks/views.py#filled": "238867ad31ea",

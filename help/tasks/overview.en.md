@@ -20,7 +20,13 @@ A task is a line you need to get done, with a due date if it has one; it is made
 
 1. The tick beside a task marks it {t:tasks.done}.
 2. A click on a task opens {t:tasks.edit}: change the text, the due date or the {t:tasks.done} tick, then press {t:tree.save}.
-3. {t:tasks.delete} deletes the task.
+3. {t:tasks.delete} in the same box deletes the task.
+
+### Several tasks at once
+
+1. Long-press a task or press it with {k:Mod}. A tap or click then adds other tasks to the choice, and with {k:Shift} a whole range.
+2. On the choice bar choose {t:tasks.markDone}, {t:tasks.markUndone} or {t:tasks.delete}. Right-clicking a task offers the same.
+3. {k:Delete} deletes the chosen tasks, and {k:Escape} clears the choice.
 
 ## How it works
 

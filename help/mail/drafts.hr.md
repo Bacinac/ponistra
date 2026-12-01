@@ -8,6 +8,7 @@ Skica odgovora je odgovor koji je pripremio vanjski agent, a čeka da ga pregled
 2. Pritisnite skicu. Otvara se poruka na koju odgovara, s okvirom {t:mail.draft} i imenom agenta.
 3. Gumbom u okviru otvorite skicu, uredite je u [obrascu za pisanje](help:mail/composing) i pošaljite.
 4. Ako je ne želite, pritisnite {t:mail.dropDraft}.
+5. Više skica odbacujete odjednom: dugo pritisnite skicu ili je pritisnite uz {k:Mod}, dodajte ostale dodirom ili klikom, pa na traci odabira odaberite {t:mail.dropDraft} ili pritisnite {k:Delete}. Desni klik na skicu nudi istu radnju.
 
 ## Kako radi
 

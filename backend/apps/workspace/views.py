@@ -108,6 +108,8 @@ ANSWERS = {"yes", "no"}
 # As many questions as Claude Code asks at once.
 QUESTIONS = 4
 SWITCHES = {"on", "off"}
+# How a restart goes while chats work: once they finish, or at once.
+RESTARTS = {"finish", "force"}
 # What a chat's model reads as a picture, each small enough to reach it whole.
 PICTURES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 PICTURED = 4
@@ -768,6 +770,8 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
         fields["text"] = _model(_text(given))
     elif kind == Kind.AUTO:
         fields["text"] = _text(given, SWITCHES)
+    elif kind == Kind.RESTART and given.get("text") is not None:
+        fields["text"] = _text(given, RESTARTS)
     if kind in (Kind.CHAT, Kind.SAY):
         pictures = _pictures(user, given)
         fields["images"] = len(pictures)
@@ -800,11 +804,12 @@ def settled(pk: int, state: str, error: str = "", session=None) -> None:
 
 
 def _withdrawn(command: Command) -> None:
-    """A message or a start the workspace took back, which no later report moves on."""
+    """A message, a start or a restart the workspace took back, which no later report moves on."""
     if command.kind == Kind.CANCEL and not command.round and command.state == State.DONE:
-        Command.objects.filter(pk=int(command.text), kind__in=[Kind.SAY, Kind.CHAT]).update(
-            state=State.FAILED, error="cancelled", changed_at=timezone.now()
+        withdrawn = Command.objects.filter(
+            pk=int(command.text), kind__in=[Kind.SAY, Kind.CHAT, Kind.RESTART]
         )
+        withdrawn.update(state=State.FAILED, error="cancelled", changed_at=timezone.now())
 
 
 def _begun(pk: int, session) -> None:

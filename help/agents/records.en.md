@@ -79,6 +79,8 @@ A project gets five files, each saying it was published from the database and is
 - `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, the excerpt of the plan and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
 - `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic, the project's, its host's and the general ones, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
 
+A project without a folder in the workspace, one archived, gets no files: switched on, its records stand in the database alone.
+
 The excerpt of the plan is read from the project's plan board: what is under way, the next steps and the decisions waiting for the owner. The state stays on the board and is not copied into the memory.
 
 Secret records never reach the files. A record given to some agents reaches only those agents, and only through the tools. A replaced record and one whose validity ended reach nothing.

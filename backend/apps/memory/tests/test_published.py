@@ -7,7 +7,7 @@ from apps.core.api import Refused
 from apps.documents.models import BoardEntry
 from apps.documents.tests.test_boards import board
 from apps.memory import entry, ledger, published, recall
-from apps.memory.models import Record, Revision
+from apps.memory.models import Record, Revision, Scope
 from apps.memory.records import linked
 from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule, _written
 
@@ -419,6 +419,22 @@ def test_a_fact_is_removed_at_once_unless_the_files_still_keep_it(owner, scopes,
     assert Revision.objects.filter(after__isnull=True, by="Claude").count() == 1
     with pytest.raises(Refused, match="kept_in_files"):
         recall.taken_away(owner, "Claude", "docker", "host-old", "Zastarjelo.")
+
+
+def test_a_project_without_a_folder_switches_on_writing_nothing(owner, files):
+    retired = Scope.objects.create(
+        owner=owner, key="porat", kind=Scope.Kind.PROJECT, folder="", archived=True
+    )
+    held = _imported(_fact(owner, retired, "project-old", "staro"))
+
+    assert recall.switched(owner, "porat", True) == {
+        "scope": "porat",
+        "published": True,
+        "written": [],
+    }
+    retired.refresh_from_db()
+    assert not entry.held_by_files(held, retired)
+    assert not [where for where in files.files if where[0] == ""]
 
 
 def test_a_scope_publishes_once_switched_on_and_only_when_taken_apart(owner, scopes, files):

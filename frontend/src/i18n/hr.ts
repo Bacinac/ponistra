@@ -61,6 +61,17 @@ export const hr = {
   'machine.signIn.noAccount':
     'Računalo još nema račun. Postavite ga preko SSH-a naredbom ponistra-agent account set.',
   'machine.signIn.wait': 'Previše pokušaja. Pokušajte ponovno za {seconds} s.',
+  'machine.signIn.ponistra': 'Prijava Ponistrinim računom',
+  'machine.signIn.local': 'Prijava lokalnim računom',
+  'machine.signIn.error.unavailable':
+    'Na ovoj adresi računalo još ne prijavljuje Ponistrine račune. Prijavite se lokalnim računom.',
+  'machine.signIn.error.expired':
+    'Prijava je trajala predugo ili se vratila u drugi preglednik. Pokušajte ponovno.',
+  'machine.signIn.error.refused': 'Ponistra ovom računu nije dopustila prijavu na računalo.',
+  'machine.signIn.error.ponistra':
+    'Ponistra nije dostupna. Pokušajte ponovno ili se prijavite lokalnim računom.',
+  'machine.via.local': 'lokalni račun',
+  'machine.via.ponistra': 'Ponistra',
   'machine.signOut': 'Odjava',
   'machine.desktop.none': 'Radna stanica nema goste, snimke ni bazene.',
   'machine.yes': 'Da',
@@ -288,6 +299,7 @@ export const hr = {
   'machine.snapshot.delete': 'Obriši',
   'machine.snapshot.deleteHeading': 'Obrisati snimku?',
   'machine.snapshot.deleteText': 'Snimka {snapshot} briše se trajno.',
+  'machine.snapshot.deleteMany': 'Snimke se brišu trajno.',
   'machine.snapshot.copy': 'Kopiraj u novog gosta',
   'machine.snapshot.copyHeading': 'Kopiranje snimke u novog gosta',
   'machine.snapshot.copyText':
@@ -524,6 +536,8 @@ export const hr = {
   'machine.backup.deleteCopy': 'Obriši',
   'machine.backup.deleteCopyText':
     'Kopija {copy} briše se iz repozitorija zajedno s podacima koje samo ona drži.',
+  'machine.backup.deleteCopiesText':
+    'Kopije se brišu iz repozitorija zajedno s podacima koje samo one drže.',
   'machine.ponistra.here': 'Ovdje nema Ponistre',
   'machine.ponistra.setUp': 'Postavi Ponistru na ovom stroju',
   'machine.ponistra.open': 'Otvorite',
@@ -587,6 +601,8 @@ export const hr = {
   'computers.remove.button': 'Ukloni',
   'computers.remove.text':
     'Računalo {name} bit će uklonjeno iz Ponistre zajedno s ključem za oporavak i lozinkom sigurnosnih kopija. Ponovno se upisuje novim kodom.',
+  'computers.remove.many':
+    'Računala će biti uklonjena iz Ponistre zajedno s lozinkama sigurnosnih kopija. Ponovno se upisuju novim kodom.',
   'computers.install.role': 'Uloga',
   'computers.install.role.workstation': 'Radna stanica',
   'computers.install.role.server': 'Poslužitelj',
@@ -706,6 +722,13 @@ export const hr = {
   'workspace.restartTitle': 'Restartati radni prostor?',
   'workspace.restartBody':
     'Prekidaju se svi chatovi ({count}); svaki se nastavlja kad ga ponovno otvorite.',
+  'workspace.restartBusy': 'Ovi chatovi rade ili vas čekaju, a restart ih prekida:',
+  'workspace.restartPending': 'Restart čeka da ovi chatovi završe:',
+  'workspace.restartScripts': 'Dok radi provjera ili izdanje, radni prostor se ne može restartati:',
+  'workspace.restartFinish': 'Neka završe, pa restartaj',
+  'workspace.restartForce': 'Prisilni restart',
+  'workspace.restartCancel': 'Otkaži restart',
+  'workspace.restartWaiting': 'Restart čeka chatove',
   'workspace.beside': 'Otvori sa strane',
   'workspace.beside.blocked':
     'Preglednik nije dopustio zaseban prozor. Dopustite skočne prozore za ovu stranicu da se Projekti otvaraju uz vaš rad.',
@@ -3277,6 +3300,7 @@ export const hr = {
   'chat.start': 'Započni',
   'chat.renameGroup': 'Preimenuj skupinu',
   'chat.leave': 'Napusti razgovor',
+  'chat.markRead': 'Označi pročitanim',
   'chat.leaveSure': 'Ove poruke više nećete vidjeti. Netko vas može ponovno dodati.',
   'chat.actions': 'Radnje poruke',
   'chat.edit': 'Uredi',
@@ -3880,8 +3904,9 @@ export const hr = {
   'error.already_read': 'Agent je poruku već pročitao.',
   'error.round_started': 'Krug je već pokrenut.',
   'error.invalid_model': 'Radni prostor ne nudi taj model.',
-  'error.workspace_busy': 'U radnom prostoru nešto radi; restart čeka da završi.',
+  'error.workspace_busy': 'U radnom prostoru nešto radi pa se nije restartao.',
   'error.restart_running': 'Restart radnog prostora već je u tijeku.',
+  'error.restart_waiting': 'Restart već čeka da chatovi završe.',
   'error.no_docker': 'Radni prostor nema pristup Dockeru pa se ne može sam restartati.',
   'error.not_in_docker': 'Radni prostor ne radi u Dockeru pa se ne može sam restartati.',
   'error.not_from_compose':
@@ -4511,6 +4536,8 @@ export const hr = {
   'tasks.new': 'Novi zadatak',
   'tasks.edit': 'Uredi zadatak',
   'tasks.delete': 'Obriši',
+  'tasks.markDone': 'Označi kao dovršeno',
+  'tasks.markUndone': 'Označi kao nedovršeno',
   'tasks.text': 'Što',
   'tasks.due': 'Rok',
   'tasks.done': 'Dovršeno',
@@ -4626,6 +4653,9 @@ export const hr = {
   'calendar.status.needsAction': 'bez odgovora',
   'calendar.editRecurring': 'Uredi ponavljajući događaj',
   'calendar.deleteRecurring': 'Obriši ponavljajući događaj',
+  'calendar.deleteChosenTitle': 'Obrisati odabrane događaje?',
+  'calendar.deleteChosen': 'Ponavljajućem događaju briše se samo odabrano pojavljivanje.',
+  'calendar.deleteSeries': 'Ponavljajući događaj briše se sa svim pojavljivanjima.',
   'calendar.scope': 'Opseg',
   'calendar.scope.this': 'Samo ovaj',
   'calendar.scope.following': 'Ovaj i sve sljedeće',
@@ -4737,6 +4767,8 @@ export const hr = {
   'identity.who': 'Tko se prijavljuje',
   'identity.who.admins': 'Administratori',
   'identity.who.everyone': 'Svi korisnici',
+  'identity.who.computer': 'Upravitelji računala',
+  'identity.computerOwned': 'Pripada računalu u Računalima',
   'identity.used': 'Zadnja prijava',
   'identity.issuer': 'Izdavatelj',
   'identity.clientId': 'ID klijenta',
@@ -4755,6 +4787,7 @@ export const hr = {
   'error.unknown_application': 'Ova aplikacija nije zapisana u Ponistri.',
   'error.unknown_redirect': 'Aplikacija traži povratak na adresu koja nije zapisana.',
   'error.not_allowed': 'Ova aplikacija nije dostupna vašem računu.',
+  'error.computer_application': 'Ova aplikacija pripada računalu i uređuje se u Računalima.',
   'error.redirect_required': 'Upišite barem jednu adresu za povratak.',
   'error.redirect_invalid': 'Adresa za povratak mora biti cijela adresa http(s), bez dijela iza #.',
   'help.title': 'Pomoć',

@@ -6,7 +6,7 @@ You can mark, move, block or delete chosen messages all at once.
 
 ### Choosing
 
-1. Long-press a message in the list. On a computer you can also stand on its row and press {k:Space}.
+1. Long-press a message in the list or press it with {k:Mod}. On a computer you can also stand on its row and press {k:Space}.
 2. After that, a tap or click on a message adds it to the choice or takes it out. A double click still opens the message.
 3. Hold {k:Shift} for a range from the message chosen before.
 4. Press {k:Mod-a} or the tick on the bar of the choice for all messages loaded.

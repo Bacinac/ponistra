@@ -39,6 +39,7 @@ You write a new message, a reply or a forward in the same form, which keeps what
 1. Close the form. The message stays saved.
 2. Open {t:mail.role.drafts}. At the top of the folder is {t:mail.unsentTitle}.
 3. Press it and go on writing, or in the form press {t:mail.discard} and confirm ({t:mail.discardTitle}).
+4. To discard several unfinished messages at once, long-press a message or press it with {k:Mod}, add the others, then choose {t:mail.discard} on the choice bar or press {k:Delete} and confirm.
 
 ## How it works
 

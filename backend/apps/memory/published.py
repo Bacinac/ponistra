@@ -576,7 +576,7 @@ def published(owner, scope: Scope | None) -> list[str]:
     if not publishes(owner.pk, scope):
         raise Refused(409, "not_published")
     made = targets(owner, scope)
-    if scope is None or scope.kind != Scope.Kind.PROJECT:
+    if scope is None or scope.kind != Scope.Kind.PROJECT or not scope.folder:
         return [f"{target.folder}/{target.path}" for target in made if _written(target)]
     _ignored(scope.folder)
     changed = [f"{target.folder}/{target.path}" for target in made if _written(target)]

@@ -20,6 +20,8 @@ interface Application {
   client_id: string;
   redirect_uris: string[];
   everyone: boolean;
+  /** A computer's, for its page's sign-in: Računala keeps it, not this list. */
+  computer: boolean;
   created_at: string;
   used_at: string | null;
 }
@@ -216,6 +218,8 @@ function Applications({ issuer, applications }: { issuer: string; applications: 
   );
   const failure = remove.error ?? renew.error;
   const close = () => setDialog(null);
+  const owned = (application: Application) =>
+    application.computer ? t('identity.computerOwned') : undefined;
   const cell = 'px-2 py-2 whitespace-nowrap';
   return (
     <AdminFrame
@@ -259,7 +263,9 @@ function Applications({ issuer, applications }: { issuer: string; applications: 
                     </p>
                   </td>
                   <td className={`${cell} hidden text-sm sm:table-cell`}>
-                    {t(`identity.who.${application.everyone ? 'everyone' : 'admins'}`)}
+                    {t(
+                      `identity.who.${application.computer ? 'computer' : application.everyone ? 'everyone' : 'admins'}`,
+                    )}
                   </td>
                   <td className={`${cell} text-sm text-muted`}>
                     {application.used_at ? formatDate(application.used_at) : t('users.never')}
@@ -270,16 +276,22 @@ function Applications({ issuer, applications }: { issuer: string; applications: 
                         icon={Pencil}
                         label={t('identity.edit')}
                         onSelect={() => setDialog({ type: 'edit', application })}
+                        disabled={application.computer}
+                        hint={owned(application)}
                       />
                       <MenuItem
                         icon={RefreshCw}
                         label={t('identity.renew')}
                         onSelect={() => setDialog({ type: 'renew', application })}
+                        disabled={application.computer}
+                        hint={owned(application)}
                       />
                       <MenuItem
                         icon={Trash2}
                         label={t('identity.delete')}
                         onSelect={() => setDialog({ type: 'delete', application })}
+                        disabled={application.computer}
+                        hint={owned(application)}
                       />
                     </ActionsMenu>
                   </td>

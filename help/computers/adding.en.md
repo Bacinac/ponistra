@@ -21,7 +21,7 @@ An administrator makes an `install.conf` file with a one-time code for a new com
 
 The code is valid for 7 days and for one computer only, and it is shown only once; Ponistra keeps only its digest and shows its end in {t:computers.codes}. The file carries this Ponistra's public address, the code, and the admin account's password as an argon2id hash, never the password itself. The Wi-Fi password is written into the file as it is, so keep or wipe the stick after the installation.
 
-At its first start the computer enrolls in Ponistra with the code and hands over its disk recovery key. You become its first manager, and the computer appears in {t:rail.computers}. The admin account is for the computer's own page at its address in the local network.
+At its first start the computer enrolls in Ponistra with the code and hands over its disk recovery key. You become its first manager, and the computer appears in {t:rail.computers}. Its managers sign in to the computer's own page at its address in the local network with their Ponistra account; the admin account stays for when Ponistra cannot be reached.
 
 The answers are checked as the installation checks them, so the stick does not stop on a wrong value. What is left empty, such as the role or the name, the installation asks in a form on a phone or computer in the same network. {t:computers.install.network.dhcp} is the default network, and without {t:computers.install.erase} the disk is erased only if it is empty or already holds Ponistra OS.
 

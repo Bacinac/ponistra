@@ -18,7 +18,7 @@
     "backend/apps/users/devices.py#mine": "981c6519329d",
     "frontend/src/offline.tsx#keepMail": "c77e59a9297b",
     "frontend/src/offline.tsx#sendQueued": "21ea76021ba7",
-    "frontend/src/mailLater.tsx#QueuedRow": "304c0a286de3",
+    "frontend/src/mailLater.tsx#QueuedRow": "643c8f0c16da",
     "frontend/src/compose.tsx#ComposeForm": "c6f8cd235fc5",
     "backend/apps/mail/views.py#_queued_before": "8b9617304672"
   }

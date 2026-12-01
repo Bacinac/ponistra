@@ -1,5 +1,7 @@
+import { Play, RotateCw, Square } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { button, primaryButton } from '../styles';
@@ -7,17 +9,21 @@ import {
   GROUPS,
   guestClass,
   guestGroup,
+  guestPath,
+  underway,
   useBackup,
   useGuests,
   useImage,
+  useMachineWrite,
   useRecipes,
   type Coverage,
   type Guest,
+  type GuestAction,
 } from './api';
 import { LastCopy } from './Backups';
 import { Isos } from './Isos';
 import { NewGuest } from './NewGuest';
-import { Loaded, Pill, table, useFormats, type Tone } from './parts';
+import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
 import { Transfer } from './Transfer';
 
@@ -85,57 +91,89 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const backup = useBackup();
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
+  const shown = GROUPS.flatMap((group) =>
+    guests.filter((guest) => guestGroup(guest, list) === group),
+  );
+  const choice = useChoice(shown.map((guest) => guest.name));
+  const act = useMachineWrite((api, { on, action }: { on: Guest[]; action: GuestAction }) =>
+    Promise.all(on.map((guest) => api.send('POST', `${guestPath(guest.name)}/${action}`, {}))),
+  );
   if (recipes.isPending) return <p className="text-sm text-muted">{t('machine.loading')}</p>;
+  const settled = (on: Guest[]) => act.isPending || on.some(underway);
+  const running = (guest: Guest) => guest.status === 'Running';
+  const actionsOf = (on: Guest[]): RowAction[] => [
+    {
+      icon: Play,
+      label: t('machine.guest.start'),
+      disabled: settled(on) || on.some((guest) => running(guest) || guest.status === 'Error'),
+      onSelect: () => act.mutate({ on, action: 'start' }),
+    },
+    {
+      icon: RotateCw,
+      label: t('machine.guest.restart'),
+      disabled: settled(on) || !on.every(running),
+      onSelect: () => act.mutate({ on, action: 'restart' }),
+    },
+    {
+      icon: Square,
+      label: t('machine.guest.stop'),
+      disabled: settled(on) || !on.every(running),
+      onSelect: () => act.mutate({ on, action: 'stop' }),
+    },
+  ];
   return (
-    <div className="flex flex-col gap-6">
-      {GROUPS.map((group) => {
-        const members = guests.filter((guest) => guestGroup(guest, list) === group);
-        if (members.length === 0) return null;
-        return (
-          <section
-            key={group}
-            aria-label={t(`machine.recipes.${group}`)}
-            className="flex flex-col gap-2"
-          >
-            <h3 className="text-sm font-semibold text-muted">{t(`machine.recipes.${group}`)}</h3>
-            <div className="overflow-x-auto">
-              <table className={table}>
-                <thead>
-                  <tr>
-                    <th>{t('machine.guest')}</th>
-                    <th>{t('machine.state')}</th>
-                    <th>{t('machine.guest.class')}</th>
-                    <th>{t('machine.memory')}</th>
-                    <th>{t('machine.addresses')}</th>
-                    <th>{t('machine.snapshots')}</th>
-                    <th>{t('machine.backup.last')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((guest) => (
-                    <GuestRow
-                      key={guest.name}
-                      guest={guest}
-                      runs={list.find((each) => each.id === guest.recipe)?.title}
-                      coverage={coverage(guest.name)}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        );
-      })}
+    <div className="flex flex-col gap-2">
+      <Failure error={act.error} />
+      <div className="overflow-x-auto">
+        <ChoiceList
+          items={shown}
+          idOf={(guest) => guest.name}
+          choice={choice}
+          label={t('machine.guests')}
+          shape="table"
+          className={table}
+          groupOf={(guest) => guestGroup(guest, list)}
+          groupLabel={(group) => t(`machine.recipes.${group as (typeof GROUPS)[number]}`)}
+          heading={(group) => (
+            <h3 className="text-sm font-semibold text-muted">
+              {t(`machine.recipes.${group as (typeof GROUPS)[number]}`)}
+            </h3>
+          )}
+          head={
+            <>
+              <th>{t('machine.guest')}</th>
+              <th>{t('machine.state')}</th>
+              <th>{t('machine.guest.class')}</th>
+              <th>{t('machine.memory')}</th>
+              <th>{t('machine.addresses')}</th>
+              <th>{t('machine.snapshots')}</th>
+              <th>{t('machine.backup.last')}</th>
+            </>
+          }
+          actions={actionsOf}
+        >
+          {(guest, { opener }) => (
+            <GuestRow
+              guest={guest}
+              opener={opener}
+              runs={list.find((each) => each.id === guest.recipe)?.title}
+              coverage={coverage(guest.name)}
+            />
+          )}
+        </ChoiceList>
+      </div>
     </div>
   );
 }
 
 function GuestRow({
   guest,
+  opener,
   runs,
   coverage,
 }: {
   guest: Guest;
+  opener: ChoiceRow['opener'];
   runs: string | undefined;
   coverage: Coverage | undefined;
 }) {
@@ -143,9 +181,13 @@ function GuestRow({
   const format = useFormats();
   const kind = guestClass(guest);
   return (
-    <tr>
+    <>
       <td>
-        <Link to={encodeURIComponent(guest.name)} className="font-medium text-link hover:underline">
+        <Link
+          {...opener}
+          to={encodeURIComponent(guest.name)}
+          className="font-medium text-link hover:underline"
+        >
           {guest.name}
         </Link>
         <span className="block text-xs text-muted">
@@ -175,6 +217,6 @@ function GuestRow({
       <td>
         <LastCopy coverage={coverage} />
       </td>
-    </tr>
+    </>
   );
 }

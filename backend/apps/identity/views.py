@@ -48,7 +48,19 @@ def challenge_of(verifier: str) -> str:
 
 
 def allowed(application: Application, user) -> bool:
-    return user.is_active and (application.everyone or user.is_staff)
+    """A computer's application lets in its managers alone (C4.20), whatever else a person is."""
+    if not user.is_active:
+        return False
+    computer = owner(application)
+    if computer is not None:
+        return computer.left_at is None and user.computers_managed.filter(pk=computer.pk).exists()
+    return application.everyone or user.is_staff
+
+
+def owner(application: Application):
+    """The computer whose page signs in through the application, None for one an administrator
+    registered."""
+    return getattr(application, "computer", None)
 
 
 def claims_of(user, scopes: list[str]) -> dict:
@@ -243,6 +255,7 @@ def describe(application: Application) -> dict:
         "client_id": application.client_id,
         "redirect_uris": application.redirect_uris,
         "everyone": application.everyone,
+        "computer": owner(application) is not None,
         "created_at": application.created_at,
         "used_at": application.used_at,
     }
@@ -281,13 +294,23 @@ def _made(application: Application) -> JsonResponse:
     return JsonResponse({**describe(application), "secret": secret}, status=201)
 
 
+def _registered(pk) -> Application:
+    """An application the administrator may change: a computer's belongs to Računala."""
+    found = Application.objects.filter(pk=pk).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    if owner(found) is not None:
+        raise Refused(409, "computer_application")
+    return found
+
+
 @api("GET", "POST", confirmed=("POST",))
 def applications(request):
     """The applications that sign in here, with the issuer each is told; a new one's secret is
     shown once, as it is made."""
     administrator(request)
     if request.method == "GET":
-        found = Application.objects.order_by("name", "pk")
+        found = Application.objects.select_related("computer").order_by("name", "pk")
         return JsonResponse(
             {"issuer": tokens.issuer(), "applications": [describe(each) for each in found]}
         )
@@ -300,9 +323,7 @@ def applications(request):
 @api("PATCH", "DELETE", confirmed=("PATCH",))
 def application(request, pk):
     administrator(request)
-    found = Application.objects.filter(pk=pk).first()
-    if found is None:
-        raise Refused(404, "not_found")
+    found = _registered(pk)
     if request.method == "DELETE":
         found.delete()
         entries.wrote(Kind.APPLICATION_REMOVED, request=request, name=found.name)
@@ -318,9 +339,7 @@ def application(request, pk):
 def secret(request, pk):
     """A new secret for the application, the old one no longer accepted."""
     administrator(request)
-    found = Application.objects.filter(pk=pk).first()
-    if found is None:
-        raise Refused(404, "not_found")
+    found = _registered(pk)
     answer = _made(found)
     entries.wrote(Kind.APPLICATION_SECRET, request=request, name=found.name)
     return answer

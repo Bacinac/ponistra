@@ -79,15 +79,22 @@ import { type User as Colleague } from './auth';
 import { ResponseButtons } from './calendar';
 import { CALENDAR, respond, type Invitation } from './calendarData';
 import {
-  ActionButtons,
-  ActionItems,
-  ChoiceBar,
-  ChoiceBox,
+  ChoiceList,
   choiceKeys,
   rowOpener,
+  useChoice,
+  type Chooser,
   type RowAction,
 } from './choice';
-import { Compose, fullPerson, type Start, type Unsent, useUnsent, type Way } from './compose';
+import {
+  Compose,
+  fullPerson,
+  type Start,
+  UNSENT,
+  type Unsent,
+  useUnsent,
+  type Way,
+} from './compose';
 import { LaterLink, LaterList } from './mailLater';
 import { MailboxLinks, Mailboxes } from './mailShared';
 import { MoveMailDialog, movesInto } from './mailMove';
@@ -919,7 +926,7 @@ function Messages({
       </p>
     );
   }
-  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const { count, unseen } = pages.data.pages[0];
   const ids = messages.map((message) => message.id);
   const picked = (message: Message) =>
@@ -933,7 +940,7 @@ function Messages({
     setChoice(next);
     setAnchor(from);
   };
-  const toggle = (id: number, range: boolean) => {
+  const toggle = (id: number, range = false) => {
     const next = new Set(messages.filter(picked).map((message) => message.id));
     const on = !next.has(id);
     for (const each of range && anchor !== null ? between(ids, anchor, id) : [id]) {
@@ -1060,75 +1067,31 @@ function Messages({
       onMove={(to) => done('move', to)}
     />
   );
-  const rowMenu = (
-    <>
-      <ActionItems actions={marking} />
-      <MenuSub icon={FolderInput} label={t('mail.moveTo')} disabled={halted}>
-        {targets}
-      </MenuSub>
-      <ActionItems actions={sending} />
-    </>
-  );
+  const byId = new Map(messages.map((message) => [message.id, message]));
+  const chooser: Chooser<number> = {
+    many,
+    has: (id) => picked(byId.get(id)!),
+    toggle,
+    opener: (id) => rowOpener(press, pressed, many, (range) => toggle(id, range)),
+    onKeyDown: (event, remove) =>
+      choiceKeys(event, many, {
+        clear: () => choose(new Set()),
+        all: () => choose(new Set(ids)),
+        remove,
+      }),
+    all: {
+      every,
+      many,
+      total: count,
+      onChange: () => choose(every ? new Set() : new Set(ids)),
+      onAll: () => choose('all'),
+      onInvert: () =>
+        choose(new Set(messages.filter((each) => !picked(each)).map((each) => each.id))),
+      onClear: () => choose(new Set()),
+    },
+  };
   return (
-    <div
-      className="flex flex-col"
-      onKeyDown={(event) =>
-        choiceKeys(event, many, {
-          clear: () => choose(new Set()),
-          all: () => choose(new Set(ids)),
-          remove: reachable ? trash : undefined,
-        })
-      }
-    >
-      {many > 0 && (
-        <ChoiceBar
-          above={<SortMenu sort={sort} role={folder.role} onSort={sortBy} />}
-          all={{
-            every,
-            many,
-            total: count,
-            onChange: () => choose(every ? new Set() : new Set(ids)),
-            onAll: () => choose('all'),
-            onInvert: () =>
-              choose(new Set(messages.filter((each) => !picked(each)).map((each) => each.id))),
-            onClear: () => choose(new Set()),
-          }}
-          more={
-            <>
-              <MenuItem
-                icon={MailOpen}
-                label={`${t('mail.selectSeen')} (${formatNumber(count - unseen)})`}
-                disabled={count === unseen}
-                onSelect={() => choose('seen')}
-              />
-              <MenuItem
-                icon={Mail}
-                label={`${t('mail.selectUnseen')} (${formatNumber(unseen)})`}
-                disabled={unseen === 0}
-                onSelect={() => choose('unseen')}
-              />
-            </>
-          }
-        >
-          <ActionButtons actions={marking} />
-          <Menu
-            trigger={
-              <button
-                type="button"
-                aria-label={t('mail.moveTo')}
-                title={t('mail.moveTo')}
-                disabled={halted}
-                className={iconButton}
-              >
-                <FolderInput size={16} aria-hidden />
-              </button>
-            }
-          >
-            {targets}
-          </Menu>
-          <ActionButtons actions={sending} />
-        </ChoiceBar>
-      )}
+    <div className="flex flex-col">
       {failure && <p className="mt-2 text-sm text-danger">{errorMessage(failure, t)}</p>}
       {snoozing && (
         <WhenDialog
@@ -1154,120 +1117,153 @@ function Messages({
           onClose={() => setTriaging(false)}
         />
       )}
-      <ul aria-label={folderName(folder, t)} className="flex flex-col">
-        {messages.map((message) => {
+      <ChoiceList
+        items={messages}
+        idOf={(message) => message.id}
+        choice={chooser}
+        label={folderName(folder, t)}
+        rowClass={(message, chosen) =>
+          `rounded-md border-b border-line ${message.id === opened || chosen ? 'bg-selected' : 'hover:bg-hover'}`
+        }
+        boxClass="mt-3 ml-2 self-start"
+        above={<SortMenu sort={sort} role={folder.role} onSort={sortBy} />}
+        more={
+          <>
+            <MenuItem
+              icon={MailOpen}
+              label={`${t('mail.selectSeen')} (${formatNumber(count - unseen)})`}
+              disabled={count === unseen}
+              onSelect={() => choose('seen')}
+            />
+            <MenuItem
+              icon={Mail}
+              label={`${t('mail.selectUnseen')} (${formatNumber(unseen)})`}
+              disabled={unseen === 0}
+              onSelect={() => choose('unseen')}
+            />
+          </>
+        }
+        actions={() => [...marking, ...sending]}
+        menu={() => (
+          <MenuSub icon={FolderInput} label={t('mail.moveTo')} disabled={halted}>
+            {targets}
+          </MenuSub>
+        )}
+        bar={() => (
+          <Menu
+            trigger={
+              <button
+                type="button"
+                aria-label={t('mail.moveTo')}
+                title={t('mail.moveTo')}
+                disabled={halted}
+                className={iconButton}
+              >
+                <FolderInput size={16} aria-hidden />
+              </button>
+            }
+          >
+            {targets}
+          </Menu>
+        )}
+        onRemove={reachable ? trash : undefined}
+        onMenuOpen={(message, event) => {
+          if (!picked(message))
+            steady(event.currentTarget, () => choose(new Set([message.id]), message.id));
+        }}
+      >
+        {(message, { opener }) => {
           const weight = message.seen ? '' : 'font-semibold';
           const here = message.id === opened;
-          const came = message.accounts.flatMap((id) => byId.get(id) ?? []);
+          const came = message.accounts.flatMap((id) => accountsById.get(id) ?? []);
           return (
-            <ContextMenuArea
-              key={message.id}
-              items={rowMenu}
-              onOpen={(event) => {
-                if (!picked(message))
-                  steady(event.currentTarget, () => choose(new Set([message.id]), message.id));
-              }}
+            <Link
+              {...opener}
+              to={href(`/mail/${folder.id}/${message.id}${only ? `?account=${only}` : ''}`)}
+              aria-current={here ? 'true' : undefined}
+              className="flex min-w-0 flex-1 gap-2 rounded-md px-2 py-2"
             >
-              <li
-                data-id={message.id}
-                className={`flex min-w-0 items-start rounded-md border-b border-line select-none [-webkit-touch-callout:none] ${here || picked(message) ? 'bg-selected' : 'hover:bg-hover'}`}
-              >
-                {many > 0 && (
-                  <ChoiceBox
-                    checked={picked(message)}
-                    onToggle={(range) => toggle(message.id, range)}
-                    className="mt-3 ml-2"
-                  />
-                )}
-                <Link
-                  {...rowOpener(press, pressed, many, (range) => toggle(message.id, range))}
-                  to={href(`/mail/${folder.id}/${message.id}${only ? `?account=${only}` : ''}`)}
-                  aria-current={here ? 'true' : undefined}
-                  className="flex min-w-0 flex-1 gap-2 rounded-md px-2 py-2"
+              {came.length > 0 && (
+                <span
+                  aria-hidden
+                  className="flex w-1 shrink-0 flex-col overflow-hidden rounded-full"
                 >
-                  {came.length > 0 && (
+                  {came.map((account) => (
                     <span
-                      aria-hidden
-                      className="flex w-1 shrink-0 flex-col overflow-hidden rounded-full"
-                    >
-                      {came.map((account) => (
-                        <span
-                          key={account.id}
-                          className={`flex-1 ${accountColor(account, message.seen)}`}
-                        />
-                      ))}
-                    </span>
-                  )}
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className={`min-w-0 flex-1 truncate ${weight}`}>
-                        {!message.seen && <span className="sr-only">{t('mail.unseen')}: </span>}
-                        {correspondents(
-                          message,
-                          folders.find((each) => each.id === message.folder)?.role ?? folder.role,
-                        )}
-                      </span>
-                      {message.unanswered && (
-                        <span className="shrink-0 rounded bg-panel px-1.5 text-xs text-muted">
-                          {t('mail.unanswered')}
-                        </span>
-                      )}
-                      {message.awaited_until && (
-                        <Hourglass
-                          size={14}
-                          role="img"
-                          aria-label={t('mail.await')}
-                          className="shrink-0 text-muted"
-                        />
-                      )}
-                      <OpenedMark opened={message.opened} />
-                      <PriorityMark priority={message.priority} />
-                      {message.sealed === 'encrypted' && (
-                        <Lock
-                          size={14}
-                          role="img"
-                          aria-label={t('mail.sealed.encrypted')}
-                          className="shrink-0 text-muted"
-                        />
-                      )}
-                      {message.attachments && (
-                        <Paperclip
-                          size={14}
-                          role="img"
-                          aria-label={t('mail.attachments')}
-                          className="shrink-0 text-muted"
-                        />
-                      )}
-                      {message.flagged && (
-                        <Star
-                          size={14}
-                          role="img"
-                          aria-label={t('favourites.title')}
-                          className="shrink-0 text-accent"
-                        />
-                      )}
-                      <span className="shrink-0 text-xs text-muted">
-                        {formatDate(message.snoozed_until ?? message.date)}
-                      </span>
-                    </span>
-                    <span className={`truncate text-sm ${weight}`}>
-                      {message.subject || t('mail.noSubject')}
-                    </span>
-                    {message.preview && (
-                      <span className="truncate text-sm text-muted">{message.preview}</span>
-                    )}
-                    {mixed && came.length > 0 && (
-                      <span className="truncate text-xs text-muted">
-                        {came.map(accountName).join(', ')}
-                      </span>
+                      key={account.id}
+                      className={`flex-1 ${accountColor(account, message.seen)}`}
+                    />
+                  ))}
+                </span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={`min-w-0 flex-1 truncate ${weight}`}>
+                    {!message.seen && <span className="sr-only">{t('mail.unseen')}: </span>}
+                    {correspondents(
+                      message,
+                      folders.find((each) => each.id === message.folder)?.role ?? folder.role,
                     )}
                   </span>
-                </Link>
-              </li>
-            </ContextMenuArea>
+                  {message.unanswered && (
+                    <span className="shrink-0 rounded bg-panel px-1.5 text-xs text-muted">
+                      {t('mail.unanswered')}
+                    </span>
+                  )}
+                  {message.awaited_until && (
+                    <Hourglass
+                      size={14}
+                      role="img"
+                      aria-label={t('mail.await')}
+                      className="shrink-0 text-muted"
+                    />
+                  )}
+                  <OpenedMark opened={message.opened} />
+                  <PriorityMark priority={message.priority} />
+                  {message.sealed === 'encrypted' && (
+                    <Lock
+                      size={14}
+                      role="img"
+                      aria-label={t('mail.sealed.encrypted')}
+                      className="shrink-0 text-muted"
+                    />
+                  )}
+                  {message.attachments && (
+                    <Paperclip
+                      size={14}
+                      role="img"
+                      aria-label={t('mail.attachments')}
+                      className="shrink-0 text-muted"
+                    />
+                  )}
+                  {message.flagged && (
+                    <Star
+                      size={14}
+                      role="img"
+                      aria-label={t('favourites.title')}
+                      className="shrink-0 text-accent"
+                    />
+                  )}
+                  <span className="shrink-0 text-xs text-muted">
+                    {formatDate(message.snoozed_until ?? message.date)}
+                  </span>
+                </span>
+                <span className={`truncate text-sm ${weight}`}>
+                  {message.subject || t('mail.noSubject')}
+                </span>
+                {message.preview && (
+                  <span className="truncate text-sm text-muted">{message.preview}</span>
+                )}
+                {mixed && came.length > 0 && (
+                  <span className="truncate text-xs text-muted">
+                    {came.map(accountName).join(', ')}
+                  </span>
+                )}
+              </span>
+            </Link>
           );
-        })}
-      </ul>
+        }}
+      </ChoiceList>
       {pages.hasNextPage && (
         <button
           type="button"
@@ -2151,29 +2147,69 @@ function DraftCard({ draft, onOpen }: { draft: Draft; onOpen: () => void }) {
 function UnsentList({ onOpen }: { onOpen: (unsent: Unsent) => void }) {
   const { t, formatDate } = useI18n();
   const unsent = useUnsent();
+  const queryClient = useQueryClient();
+  const choice = useChoice((unsent.data ?? []).map((each) => each.id));
+  const [discarding, setDiscarding] = useState<Unsent[] | null>(null);
+  const discard = useMutation({
+    mutationFn: (gone: Unsent[]) =>
+      Promise.all(gone.map((each) => deleteJson(`/api/mail/unsent/${each.id}`))),
+    onSuccess: () => choice.choose([]),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: UNSENT }),
+  });
   if (!unsent.data?.length) return null;
+  const actionsOf = (on: Unsent[]): RowAction[] => [
+    {
+      icon: Trash2,
+      label: t('mail.discard'),
+      disabled: discard.isPending,
+      onSelect: () => setDiscarding(on),
+    },
+  ];
   return (
     <section aria-label={t('mail.unsentTitle')} className="mb-2 flex flex-col">
       <h2 className="px-2 py-1 text-sm text-muted">{t('mail.unsentTitle')}</h2>
-      <ul className="flex flex-col">
-        {unsent.data.map((each) => (
-          <li key={each.id} className="rounded-md border-b border-line hover:bg-hover">
-            <button
-              type="button"
-              onClick={() => onOpen(each)}
-              className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">
-                  {[...each.to, ...each.cc].map(person).join(', ') || t('mail.noRecipients')}
-                </span>
-                <span className="shrink-0 text-xs text-muted">{formatDate(each.updated_at)}</span>
+      {discard.isError && (
+        <p className="px-2 text-sm text-danger">{errorMessage(discard.error, t)}</p>
+      )}
+      <ChoiceList
+        items={unsent.data}
+        idOf={(each) => each.id}
+        choice={choice}
+        label={t('mail.unsentTitle')}
+        rowClass="rounded-md border-b border-line"
+        actions={actionsOf}
+        onRemove={setDiscarding}
+      >
+        {(each, row) => (
+          <button
+            type="button"
+            {...row.opener}
+            onClick={(event) => {
+              row.opener.onClick(event);
+              if (!event.defaultPrevented) onOpen(each);
+            }}
+            className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">
+                {[...each.to, ...each.cc].map(person).join(', ') || t('mail.noRecipients')}
               </span>
-              <span className="truncate text-sm">{each.subject || t('mail.noSubject')}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+              <span className="shrink-0 text-xs text-muted">{formatDate(each.updated_at)}</span>
+            </span>
+            <span className="truncate text-sm">{each.subject || t('mail.noSubject')}</span>
+          </button>
+        )}
+      </ChoiceList>
+      {discarding && (
+        <ConfirmDialog
+          heading={t('mail.discardTitle')}
+          confirmLabel={t('mail.discard')}
+          onConfirm={() => discard.mutate(discarding)}
+          onClose={() => setDiscarding(null)}
+        >
+          {t('mail.discardWarning')}
+        </ConfirmDialog>
+      )}
     </section>
   );
 }
@@ -2183,32 +2219,56 @@ function WaitingDrafts() {
   const href = useMailHref();
   const { t, formatDate } = useI18n();
   const drafts = useDrafts();
+  const queryClient = useQueryClient();
+  const choice = useChoice((drafts.data ?? []).map((draft) => draft.id));
+  const drop = useMutation({
+    mutationFn: (gone: Draft[]) =>
+      Promise.all(gone.map((draft) => deleteJson(`/api/mail/drafts/${draft.id}`))),
+    onSuccess: () => choice.choose([]),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: DRAFTS }),
+  });
   if (!drafts.data?.length) return null;
+  const actionsOf = (on: Draft[]): RowAction[] => [
+    {
+      icon: Trash2,
+      label: t('mail.dropDraft'),
+      disabled: drop.isPending,
+      onSelect: () => drop.mutate(on),
+    },
+  ];
   return (
     <section aria-label={t('mail.waitingDrafts')} className="mb-2 flex flex-col">
       <h2 className="px-2 py-1 text-sm text-muted">{t('mail.waitingDrafts')}</h2>
-      <ul className="flex flex-col">
-        {drafts.data.map((draft) => (
-          <li key={draft.id} className="rounded-md border-b border-line hover:bg-hover">
-            <Link
-              to={href(`/mail/${draft.message.folder}/${draft.message.id}`)}
-              className="flex min-w-0 flex-col gap-0.5 px-2 py-2"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <Bot size={14} aria-hidden className="shrink-0 text-muted" />
-                <span className="min-w-0 flex-1 truncate">
-                  {draft.message.sender.name || draft.message.sender.address}
-                </span>
-                <span className="shrink-0 text-xs text-muted">{formatDate(draft.created_at)}</span>
+      {drop.isError && <p className="px-2 text-sm text-danger">{errorMessage(drop.error, t)}</p>}
+      <ChoiceList
+        items={drafts.data}
+        idOf={(draft) => draft.id}
+        choice={choice}
+        label={t('mail.waitingDrafts')}
+        rowClass="rounded-md border-b border-line"
+        actions={actionsOf}
+        onRemove={(chosen) => drop.mutate(chosen)}
+      >
+        {(draft, row) => (
+          <Link
+            {...row.opener}
+            to={href(`/mail/${draft.message.folder}/${draft.message.id}`)}
+            className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Bot size={14} aria-hidden className="shrink-0 text-muted" />
+              <span className="min-w-0 flex-1 truncate">
+                {draft.message.sender.name || draft.message.sender.address}
               </span>
-              <span className="truncate text-sm">{draft.message.subject}</span>
-              <span className="truncate text-sm text-muted">
-                {draft.by ? t('mail.draftBy').replace('{by}', draft.by) : t('mail.draft')}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+              <span className="shrink-0 text-xs text-muted">{formatDate(draft.created_at)}</span>
+            </span>
+            <span className="truncate text-sm">{draft.message.subject}</span>
+            <span className="truncate text-sm text-muted">
+              {draft.by ? t('mail.draftBy').replace('{by}', draft.by) : t('mail.draft')}
+            </span>
+          </Link>
+        )}
+      </ChoiceList>
     </section>
   );
 }

@@ -23,7 +23,8 @@ Razgovori su kratke poruke među korisnicima instalacije: s jednim kolegom, u sk
 - {t:meeting.now} u kanalu otvara sastanak bez zvonjenja i objavljuje poruku {t:chat.meetingOpened} s gumbom {t:meeting.join}; tko se pridruži, postaje član kanala.
 - Uz izravni razgovor točka i {t:chat.online} pokazuju da kolega ima otvorenu Ponistru, a u skupini zaglavlje kaže koliko ih je na mreži.
 - {t:meeting.now} u zaglavlju stranice otvara novi sastanak bez razgovora.
-- U izborniku skupine ili razgovora sastanka su {t:invite.add}, {t:tree.rename} (samo za skupinu, u prozoru {t:chat.renameGroup}) i {t:chat.leave}. Isti izbornik otvara se desnim klikom ili dugim pritiskom na razgovor u popisu.
+- U izborniku skupine ili razgovora sastanka su {t:invite.add}, {t:tree.rename} (samo za skupinu, u prozoru {t:chat.renameGroup}) i {t:chat.leave}. Isti izbornik otvara se desnim klikom na razgovor u popisu, a za kanal koji smijete ukloniti nudi i {t:channel.remove}.
+- Za više razgovora odjednom dugo pritisnite razgovor u popisu ili ga pritisnite uz {k:Mod}, pa dodirom ili klikom dodajte ostale. Traka odabira nudi {t:chat.markRead} i {t:chat.leave}; razgovor jedan na jedan ne može se napustiti.
 
 ## Kako radi
 

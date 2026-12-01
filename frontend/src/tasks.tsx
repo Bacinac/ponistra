@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, ListTodo, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { CheckCheck, ChevronRight, ListTodo, Plus, Trash2, Undo2 } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { MiniMonth } from './calendar';
+import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
 import { dayOf, type Occurrence } from './calendarData';
 import { Cancel, Modal } from './dialogs';
 import { Frame, Loaded, Loading, PrimaryAction } from './frame';
@@ -173,7 +174,15 @@ export function TaskDialog({
   );
 }
 
-function Row({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
+function TaskRow({
+  task,
+  opener,
+  onOpen,
+}: {
+  task: Task;
+  opener: ChoiceRow['opener'];
+  onOpen: (task: Task) => void;
+}) {
   const { t, formatDate } = useI18n();
   const toggle = useTaskChange((done: boolean) => patchJson(`/api/tasks/${task.id}`, { done }));
   // Ticked at once, as a box is; the list regroups when the server has it.
@@ -181,7 +190,7 @@ function Row({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
   useEffect(() => setDone(task.done), [task.done]);
   const overdue = !task.done && task.due !== null && task.due < dayOf(new Date());
   return (
-    <li className="flex min-w-0 items-center gap-3 rounded px-2 py-1 hover:bg-hover">
+    <>
       <input
         type="checkbox"
         checked={done}
@@ -194,7 +203,11 @@ function Row({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
       />
       <button
         type="button"
-        onClick={() => onOpen(task)}
+        {...opener}
+        onClick={(event) => {
+          opener.onClick(event);
+          if (!event.defaultPrevented) onOpen(task);
+        }}
         className="flex min-w-0 flex-1 flex-col text-left hover:underline"
       >
         <span className={`truncate text-sm ${task.done ? 'text-muted line-through' : ''}`}>
@@ -210,7 +223,84 @@ function Row({ task, onOpen }: { task: Task; onOpen: (task: Task) => void }) {
           </span>
         )}
       </button>
-    </li>
+    </>
+  );
+}
+
+/** Ticking, unticking and deleting tasks, in any list that shows them. */
+export function useTaskActions() {
+  const { t } = useI18n();
+  const tick = useTaskChange(({ on, done }: { on: Chosen[]; done: boolean }) =>
+    Promise.all(on.map((task) => patchJson(`/api/tasks/${task.id}`, { done }))),
+  );
+  const removal = useTaskChange((on: Chosen[]) =>
+    Promise.all(on.map((task) => deleteJson(`/api/tasks/${task.id}`))),
+  );
+  const remove = (on: Chosen[], done: () => void) => removal.mutate(on, { onSuccess: done });
+  const actionsOf = (on: Chosen[], done: () => void): RowAction[] => [
+    {
+      icon: CheckCheck,
+      label: t('tasks.markDone'),
+      disabled: tick.isPending || on.every((task) => task.done),
+      onSelect: () => tick.mutate({ on, done: true }, { onSuccess: done }),
+    },
+    {
+      icon: Undo2,
+      label: t('tasks.markUndone'),
+      disabled: tick.isPending || !on.some((task) => task.done),
+      onSelect: () => tick.mutate({ on, done: false }, { onSuccess: done }),
+    },
+    {
+      icon: Trash2,
+      label: t('tasks.delete'),
+      disabled: removal.isPending,
+      onSelect: () => remove(on, done),
+    },
+  ];
+  return { actionsOf, remove, failure: tick.error ?? removal.error };
+}
+
+type Chosen = Pick<Task, 'id' | 'done'>;
+
+/** The tasks as a list chosen from, ticked, unticked or deleted together. */
+function TaskList({
+  tasks,
+  label,
+  groupOf,
+  groupLabel,
+  heading,
+  onOpen,
+}: {
+  tasks: Task[];
+  label: string;
+  groupOf?: (task: Task) => string;
+  groupLabel?: (group: string) => string;
+  heading?: (group: string) => ReactNode;
+  onOpen: (task: Task) => void;
+}) {
+  const { t } = useI18n();
+  const choice = useChoice(tasks.map((task) => task.id));
+  const { actionsOf, remove, failure } = useTaskActions();
+  const done = () => choice.choose([]);
+  return (
+    <>
+      {failure && <p className="px-2 text-sm text-danger">{errorMessage(failure, t)}</p>}
+      <ChoiceList
+        items={tasks}
+        idOf={(task) => task.id}
+        choice={choice}
+        label={label}
+        rowClass="gap-3 rounded px-2 py-1"
+        boxClass=""
+        groupOf={groupOf}
+        groupLabel={groupLabel}
+        heading={heading}
+        actions={(on) => actionsOf(on, done)}
+        onRemove={(chosen) => remove(chosen, done)}
+      >
+        {(task, row) => <TaskRow task={task} opener={row.opener} onOpen={onOpen} />}
+      </ChoiceList>
+    </>
   );
 }
 
@@ -238,7 +328,6 @@ function List({ tasks }: { tasks: Task[] }) {
     rest.delete('task');
     setQuery(rest, { replace: true });
   }, [wanted, tasks, query, setQuery]);
-  const headings = useId();
   const today = dayOf(new Date());
   const grouped = new Map<Group, Task[]>(GROUPS.map((each) => [each, []]));
   for (const task of tasks) grouped.get(groupOf(task, today))!.push(task);
@@ -252,25 +341,20 @@ function List({ tasks }: { tasks: Task[] }) {
       <div className="flex w-full max-w-3xl flex-col gap-6">
         <p className="text-sm text-muted">{t('tasks.note')}</p>
         {tasks.length === 0 && <p className="text-sm text-muted">{t('tasks.none')}</p>}
-        {GROUPS.filter((group) => grouped.get(group)!.length > 0).map((group) => (
-          <section
-            key={group}
-            aria-labelledby={`${headings}-${group}`}
-            className="flex flex-col gap-1"
-          >
-            <h2
-              id={`${headings}-${group}`}
-              className="px-2 text-xs font-semibold tracking-wide text-muted uppercase"
-            >
-              {t(`tasks.group.${group}`)}
-            </h2>
-            <ul className="flex flex-col">
-              {grouped.get(group)!.map((task) => (
-                <Row key={task.id} task={task} onOpen={(task) => setDialog({ task })} />
-              ))}
-            </ul>
-          </section>
-        ))}
+        {tasks.length > 0 && (
+          <TaskList
+            tasks={GROUPS.flatMap((group) => grouped.get(group)!)}
+            label={t('tasks.title')}
+            groupOf={(task) => groupOf(task, today)}
+            groupLabel={(group) => t(`tasks.group.${group as Group}`)}
+            heading={(group) => (
+              <h2 className="px-2 text-xs font-semibold tracking-wide text-muted uppercase">
+                {t(`tasks.group.${group as Group}`)}
+              </h2>
+            )}
+            onOpen={(task) => setDialog({ task })}
+          />
+        )}
       </div>
       {dialog && <TaskDialog task={dialog.task} onClose={() => setDialog(null)} />}
     </Frame>
@@ -325,11 +409,7 @@ export function TasksTile() {
           {t('tasks.due.none')}
         </p>
       ) : (
-        <ul className="flex flex-col">
-          {due.map((task) => (
-            <Row key={task.id} task={task} onOpen={(task) => setDialog({ task })} />
-          ))}
-        </ul>
+        <TaskList tasks={due} label={t('tasks.due.title')} onOpen={(task) => setDialog({ task })} />
       )}
       {dialog && (
         <TaskDialog

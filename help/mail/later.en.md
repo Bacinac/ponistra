@@ -14,7 +14,8 @@ A message you wrote waits in Ponistra and leaves from your account at the moment
 
 1. In the left column of Mail, below the inbox, open {t:mail.laterTitle}. The row is there only while a message waits; with none, the page says: {t:mail.laterNone}
 2. The number by the row says how many wait, and is red when one of them was left unsent.
-3. Long-press a row or right-click it for the menu: {t:mail.laterEdit}, {t:mail.laterNow}, {t:mail.laterMove} or {t:mail.discard}.
+3. Right-click a row for the menu: {t:mail.laterEdit}, {t:mail.laterNow}, {t:mail.laterMove} or {t:mail.discard}.
+4. For several messages at once, long-press a row or press it with {k:Mod}, add the others with a tap or click, then choose the action on the choice bar. {k:Delete} discards the chosen messages once you confirm.
 
 ### Changing a message
 

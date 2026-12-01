@@ -115,6 +115,8 @@ const ROUND = '[A-Za-z0-9._-]{1,100}';
 const STATES = { busy: 'working', waiting: 'waiting', idle: 'idle' };
 // What the coordinator is asked to do, as the word it is sent.
 const ASKED = { consolidate: 'objedini', push: 'pushaj' };
+// How a restart goes while chats work: once they finish, or at once.
+const RESTARTS = new Set(['finish', 'force']);
 // What goes into a chat's process, which waits while the chat works in the editor.
 const CARRIED = new Set(['say', 'rename', 'model', ...Object.keys(ASKED)]);
 const KINDS = new Set([...CARRIED, 'chat', 'answer', 'open', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel']);
@@ -450,18 +452,54 @@ const shelled = () => {
   return parents;
 };
 
+const parentOf = (pid) => {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
+  } catch {
+    return 0;
+  }
+};
+
+// A session one chat's process started (`claude -p` from its Bash, a helper) registers as a chat of
+// its own wherever it runs, often in no project's folder; it is that chat's work, by its process.
+const startedBy = (entries) => {
+  const sessions = new Map([...entries].map(([session, each]) => [each.at(-1).pid, session]));
+  const found = new Map();
+  for (const [session, each] of entries) {
+    for (let pid = parentOf(each.at(-1).pid), hops = 0; pid > 1 && hops < 64; pid = parentOf(pid), hops++) {
+      const parent = sessions.get(pid);
+      if (parent === undefined) continue;
+      found.set(session, parent);
+      break;
+    }
+  }
+  return found;
+};
+
 const running = () => {
   const found = new Map();
   const here = new Map(hostedChats().map((chat) => [chat.session, chat]));
   const shells = shelled();
-  for (const [session, entries] of registered()) {
-    const entry = entries.at(-1);
+  const entries = registered();
+  const started = startedBy(entries);
+  const busyChildren = new Set();
+  const rootOf = (session) => {
+    let root = session;
+    for (let hops = 0; started.has(root) && hops < 64; hops++) root = started.get(root);
+    return root;
+  };
+  for (const [session, each] of entries)
+    if (started.has(session) && each.at(-1).status !== 'idle') busyChildren.add(rootOf(session));
+  for (const [session, each] of entries) {
+    if (started.has(session)) continue;
+    const entry = each.at(-1);
     const asked = askedOf(session);
     const answering = here.get(session)?.answering;
     const state = asked ? 'waiting' : answering ? 'working' : (STATES[entry.status] ?? 'working');
     found.set(session, {
       name: entry.name ?? null,
-      state: state === 'idle' && shells.has(entry.pid) ? 'background' : state,
+      state: state === 'idle' && (shells.has(entry.pid) || busyChildren.has(session)) ? 'background' : state,
       waitingFor: asked ? asked.waitingFor : entry.status === 'waiting' ? (entry.waitingFor ?? null) : null,
       questions: asked?.questions ?? null,
       at: asked ? asked.at : new Date(entry.statusUpdatedAt ?? entry.updatedAt ?? entry.startedAt ?? Date.now()).toISOString(),
@@ -1348,7 +1386,8 @@ const ordered = async (given) => {
   } else if (kind === 'cancel' && given.round === undefined) {
     const waiting = /^\d{1,18}$/.test(text ?? '') ? readJson(commandAt(Number(text))) : null;
     const said = waiting?.kind === 'say' && (waiting.state === 'sent' || waiting.state === 'done');
-    if (!said && (waiting?.kind !== 'chat' || waiting.state !== 'waiting')) throw new Refusal(404, 'no_condition');
+    const held = waiting?.state === 'waiting' && (waiting.kind === 'chat' || waiting.kind === 'restart');
+    if (!said && !held) throw new Refusal(404, 'no_condition');
     if (said && waiting.state === 'done') await withdraw(waiting.session, waiting.id);
     settle(waiting, 'failed', 'cancelled');
     command = { ...command, folder: waiting.folder, text, state: 'done' };
@@ -1419,10 +1458,21 @@ const ordered = async (given) => {
     }
   }
   if (kind === 'restart') {
+    if (text !== null && !RESTARTS.has(text)) throw new Refusal(400, 'invalid_text');
+    if (pendingRestart()) throw new Refusal(409, 'restart_waiting');
+    command.text = text;
+    const busy = restartOf(live, scriptsOf(processes()));
+    if (text === 'finish' && busy?.working.length && !busy.scripts.length) {
+      command.state = 'waiting';
+      writeJson(commandAt(id), command);
+      console.log(`restart ${id} waits for ${busy.working.map((each) => each.id).join(', ')} to finish`);
+      toldToFinish(busy.working);
+      return { state: command.state };
+    }
     command.state = 'taken';
     writeJson(commandAt(id), command);
     try {
-      await restarted();
+      await restarted(text === 'force');
     } catch (error) {
       settle(command, 'failed', error instanceof Refusal ? error.message : 'unread');
       throw error;
@@ -1498,23 +1548,65 @@ const placeOf = (address) => {
   return place;
 };
 
-// A restart ends every chat of the workspace, so it waits while one works or waits on its owner,
-// or while a check or a release runs here.
+// A restart ends every chat of the workspace: asked plainly, it is refused while one works or waits
+// on its owner; asked to let them finish, each is told to finish its step and stop, and the restart
+// waits until all are quiet (`pending`); forced, it goes at once. A check or a release running here
+// refuses all three.
 const restartOf = (live, scripts) => {
   if (!existsSync(SOCKET)) return null;
+  const projectOf = (cwd) => folders().find(({ path }) => within(path, cwd))?.name ?? null;
+  // A session outside every project's folder, as one a chat started and let go of, by its folder.
+  const placeOf = (cwd) => (cwd === ROOT ? '' : projectOf(cwd));
   const working = [...live]
     .filter(([, session]) => session.state !== 'idle')
-    .map(([id, { name, state, cwd }]) => {
+    .map(([id, { name, state, cwd, hosted }]) => {
       const transcript = transcriptOf(cwd, id);
       const stat = existsSync(transcript) ? statSync(transcript) : null;
-      return { id, name, state, title: (stat && titleOf(tailOf(transcript, stat.size))) || null };
+      const title = (stat && titleOf(tailOf(transcript, stat.size))) || null;
+      return { id, name, state, title, project: placeOf(cwd), folder: cwd, hosted };
     });
-  const projectOf = (cwd) => folders().find(({ path }) => within(path, cwd))?.name ?? null;
+  const pending = pendingRestart();
   return {
     sessions: live.size,
     working,
     scripts: scripts.map(({ script, kind, cwd }) => ({ script, kind, project: projectOf(cwd) })),
+    pending: pending && { id: pending.id, since: pending.created },
   };
+};
+
+const pendingRestart = () => commandFiles().find((command) => command.kind === 'restart' && command.state === 'waiting') ?? null;
+
+const FINISH =
+  'Radni prostor se restarta čim svi chatovi stanu. Dovrši korak na kojem si, upiši stanje u bilješku koraka plana i stani; pozadinske naredbe završi ili zaustavi. Ništa novo ne počinji dok ti se nakon restarta ne javim.';
+
+// Each chat this service runs that works or waits on its owner is told to finish; one waiting is
+// answered with it. A chat in the editor cannot be told, and is waited for.
+const toldToFinish = (working) => {
+  for (const { id, project } of working) {
+    if (!isHosted(id)) continue;
+    takenOver(id)
+      .then((chat) => chat && say(chat, FINISH))
+      .catch((error) => console.error(`the chat ${id} (${project ?? 'general'}) was not told to finish`, error));
+  }
+};
+
+let restarting = false;
+
+// A restart waiting for the chats to finish goes once none works and no script runs.
+const restartedWhenQuiet = () => {
+  const command = pendingRestart();
+  if (!command || restarting) return;
+  const busy = restartOf(running(), scriptsOf(processes()));
+  if (!busy || busy.working.length || busy.scripts.length) return;
+  restarting = true;
+  const taken = { ...command, state: 'taken', at: new Date().toISOString() };
+  writeJson(commandAt(command.id), taken);
+  console.log(`the chats finished: restarting the workspace for ${command.id}`);
+  restarted()
+    .catch((error) => settle(taken, 'failed', error instanceof Refusal ? error.message : 'unread'))
+    .finally(() => {
+      restarting = false;
+    });
 };
 
 const docker = (...args) =>
@@ -1530,10 +1622,10 @@ const selfId = () => {
 // The workspace is made again by its own compose project, from a container of its own image beside
 // it, as a command run in here ends with the container it stops. The image goes by its name: a
 // rebuild under containerd's store drops the running image's id, the one a restart is for.
-const restarted = async () => {
+const restarted = async (force = false) => {
   const busy = restartOf(running(), scriptsOf(processes()));
   if (!busy) throw new Refusal(409, 'no_docker');
-  if (busy.working.length || busy.scripts.length) throw new Refusal(409, 'workspace_busy');
+  if (busy.scripts.length || (busy.working.length && !force)) throw new Refusal(409, 'workspace_busy');
   const [self] = JSON.parse(docker('inspect', selfId()));
   const label = (name) => self.Config.Labels?.[`com.docker.compose.${name}`];
   const project = label('project');
@@ -1659,6 +1751,7 @@ const tell = async () => {
     culled();
     toldOf();
     for (const command of deferred()) void carry(command);
+    restartedWhenQuiet();
     const live = running();
     for (const stream of streams) sent(stream);
     now = shown(live);
@@ -1735,6 +1828,7 @@ followMemory();
 setInterval(() => {
   try {
     if (awaited()) waiting ??= setTimeout(tell, QUIET);
+    restartedWhenQuiet();
   } catch (error) {
     console.error('the workspace could not start what waits on a condition', error);
   }

@@ -1,5 +1,7 @@
+import { ArchiveRestore, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -445,16 +447,33 @@ function Exception({
   );
 }
 
-type Asked = { copy: Copy; what: 'restore' | 'delete' };
-
 /** The copies in the repository, of one guest when named, newest first. */
 function CopyList({ guest }: { guest?: string }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const format = useFormats();
   const copies = useCopies(guest ? { guest } : {});
-  const [asked, setAsked] = useState<Asked | null>(null);
+  const choice = useChoice((copies.data ?? []).map((copy) => copy.id));
+  const [restoring, setRestoring] = useState<Copy | null>(null);
+  const [deleting, setDeleting] = useState<Copy[] | null>(null);
   const [restored, setRestored] = useState('');
-  const remove = useMachineWrite((api, id: string) => api.send('DELETE', copyPath(id)));
+  const remove = useMachineWrite(
+    (api, gone: Copy[]) => Promise.all(gone.map((copy) => api.send('DELETE', copyPath(copy.id)))),
+    () => choice.choose([]),
+  );
+  const actionsOf = (on: Copy[]): RowAction[] => [
+    {
+      icon: ArchiveRestore,
+      label: t('machine.backup.restore'),
+      disabled: on.length !== 1,
+      onSelect: () => setRestoring(on[0]),
+    },
+    {
+      icon: Trash2,
+      label: t('machine.backup.deleteCopy'),
+      disabled: remove.isPending,
+      onSelect: () => setDeleting(on),
+    },
+  ];
   return (
     <Headed heading={t('machine.backup.copies')}>
       {restored && (
@@ -469,9 +488,15 @@ function CopyList({ guest }: { guest?: string }) {
             <p className="text-sm text-muted">{t('machine.backup.noCopies')}</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={table}>
-                <thead>
-                  <tr>
+              <ChoiceList
+                items={data}
+                idOf={(copy) => copy.id}
+                choice={choice}
+                label={t('machine.backup.copies')}
+                shape="table"
+                className={table}
+                head={
+                  <>
                     <th>{t('machine.backup.copy')}</th>
                     {!guest && <th>{t('machine.backup.of')}</th>}
                     <th>{t('machine.backup.host')}</th>
@@ -479,74 +504,84 @@ function CopyList({ guest }: { guest?: string }) {
                     <th>
                       <span className="sr-only">{t('machine.actions')}</span>
                     </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.map((copy) => (
-                    <tr key={copy.id}>
-                      <td>
-                        {copy.kind === 'vm' ? (
-                          format.date(copy.time)
-                        ) : (
-                          <Link
-                            to={`copies/${encodeURIComponent(copy.id)}`}
-                            className="text-link hover:underline"
-                          >
-                            {format.date(copy.time)}
-                          </Link>
-                        )}
-                        <span className="block font-mono text-xs text-muted">{copy.id}</span>
-                      </td>
-                      {!guest && (
-                        <td>
-                          {copy.guest ?? <span className="font-mono text-xs">{copy.dataset}</span>}
-                        </td>
+                  </>
+                }
+                actions={actionsOf}
+                onRemove={setDeleting}
+              >
+                {(copy, { opener, choosing }) => (
+                  <>
+                    <td>
+                      {copy.kind === 'vm' ? (
+                        <span {...opener} tabIndex={0}>
+                          {format.date(copy.time)}
+                        </span>
+                      ) : (
+                        <Link
+                          {...opener}
+                          to={`copies/${encodeURIComponent(copy.id)}`}
+                          className="text-link hover:underline"
+                        >
+                          {format.date(copy.time)}
+                        </Link>
                       )}
-                      <td>{copy.host}</td>
-                      <td className="tabular-nums">{format.bytes(copy.bytes)}</td>
-                      <td className="text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          className={iconButton}
-                          onClick={() => setAsked({ copy, what: 'restore' })}
-                        >
-                          {t('machine.backup.restore')}
-                        </button>
-                        <button
-                          type="button"
-                          className={iconButton}
-                          disabled={remove.isPending}
-                          onClick={() => setAsked({ copy, what: 'delete' })}
-                        >
-                          {t('machine.backup.deleteCopy')}
-                        </button>
+                      <span className="block font-mono text-xs text-muted">{copy.id}</span>
+                    </td>
+                    {!guest && (
+                      <td>
+                        {copy.guest ?? <span className="font-mono text-xs">{copy.dataset}</span>}
                       </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                    )}
+                    <td>{copy.host}</td>
+                    <td className="tabular-nums">{format.bytes(copy.bytes)}</td>
+                    <td className="text-right whitespace-nowrap">
+                      {!choosing && (
+                        <>
+                          <button
+                            type="button"
+                            className={iconButton}
+                            onClick={() => setRestoring(copy)}
+                          >
+                            {t('machine.backup.restore')}
+                          </button>
+                          <button
+                            type="button"
+                            className={iconButton}
+                            disabled={remove.isPending}
+                            onClick={() => setDeleting([copy])}
+                          >
+                            {t('machine.backup.deleteCopy')}
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </>
+                )}
+              </ChoiceList>
             </div>
           )
         }
       </Loaded>
-      {asked?.what === 'restore' && (
+      {restoring && (
         <RestoreCopy
-          copy={asked.copy}
-          onClose={() => setAsked(null)}
+          copy={restoring}
+          onClose={() => setRestoring(null)}
           restored={(name) => {
-            setAsked(null);
+            setRestoring(null);
             setRestored(name);
           }}
         />
       )}
-      {asked?.what === 'delete' && (
+      {deleting && (
         <ConfirmDialog
           heading={t('machine.backup.deleteCopy')}
           confirmLabel={t('machine.backup.deleteCopy')}
-          onConfirm={() => remove.mutate(asked.copy.id)}
-          onClose={() => setAsked(null)}
+          onConfirm={() => remove.mutate(deleting)}
+          onClose={() => setDeleting(null)}
         >
-          {t('machine.backup.deleteCopyText').replace('{copy}', asked.copy.id)}
+          {deleting.length === 1
+            ? t('machine.backup.deleteCopyText').replace('{copy}', deleting[0].id)
+            : `${t('explorer.selected')}: ${formatNumber(deleting.length)}. ${t('machine.backup.deleteCopiesText')}`}
         </ConfirmDialog>
       )}
     </Headed>

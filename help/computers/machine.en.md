@@ -4,10 +4,17 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ## How to use it
 
+### Signing in
+
+1. Open the server's address. Once it is in Ponistra, press {t:machine.signIn.ponistra}: Ponistra signs in the server's managers without asking again.
+2. While Ponistra cannot be reached, press {t:machine.signIn.local} and sign in with the server's own account, such as admin.
+3. The header shows the account beside {t:machine.via.ponistra} or {t:machine.via.local}. When a session through Ponistra ends, the page goes back through Ponistra by itself.
+
 ### Guests
 
 1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.services} and {t:machine.recipes.build}.
 2. Below a guest's name is what runs on it and, for a workspace, whose it is. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
+3. Right-clicking a guest offers {t:machine.guest.start}, {t:machine.guest.restart} and {t:machine.guest.stop}. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar.
 
 ### Backups
 
@@ -18,6 +25,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 5. {t:machine.backup.run} copies everything at once. Under {t:machine.backup.coverage} is every guest and dataset with its last and next copy.
 6. On a guest's page, under {t:machine.backup.exceptionEdit}, enter another snapshot schedule or how often it is copied (`6h`, `1d`, `never`). An empty field returns to its class's rule.
 7. Under {t:machine.backup.copies} press {t:machine.backup.restore} and enter a free name, or open a container's or a dataset's copy and restore a single file.
+8. To delete several copies at once, long-press a copy or press it with {k:Mod}, add the others, then choose {t:machine.backup.deleteCopy} on the choice bar or press {k:Delete} and confirm.
 
 ### Disks
 

@@ -317,6 +317,7 @@ urlpatterns = [
     path("api/computers/self", computer_machine.itself),
     path("api/computers/self/recovery-key", computer_machine.recovery_key),
     path("api/computers/self/backup-password", computer_machine.backup_password),
+    path("api/computers/self/sign-in", computer_machine.sign_in),
     path("api/computers/<uuid:pk>", computers.computer),
     path("api/computers/<uuid:pk>/take", computers.taken_over),
     path("api/computers/<uuid:pk>/managers", computers.managers),

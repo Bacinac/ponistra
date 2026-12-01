@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
+import { browser } from './api';
 import { MachinePage } from './MachinePage';
 import { MACHINE_ROUTES } from './routes';
 
@@ -95,7 +96,7 @@ function open(path = '/') {
 }
 
 const signedIn = (variant: 'base' | 'desktop') => ({
-  'GET /api/session': { body: { name: 'admin' } },
+  'GET /api/session': { body: { name: 'admin', via: 'local' } },
   'GET /api/v1/machine': { body: machine(variant) },
   'GET /api/v1/machine/health': {
     body: { state: 'red', failed_units: ['incus.service'], faults: [] },
@@ -219,6 +220,10 @@ test('a session that ends brings the sign-in back in place of the page', async (
   let expired = false;
   stub({
     ...signedIn('base'),
+    'GET /api/session': () =>
+      expired
+        ? { status: 401, body: { error: 'expired' } }
+        : { body: { name: 'admin', via: 'local' } },
     'GET /api/v1/tasks': () =>
       expired ? { status: 401, body: { error: 'expired' } } : { body: [] },
   });
@@ -800,4 +805,43 @@ test('a pool is scrubbed now or set to a longer interval', async () => {
       undefined,
     ]),
   );
+});
+
+test("Ponistra's accounts sign in through Ponistra, a local account stays for when it is away", async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/session': {
+      status: 401,
+      body: { error: 'not signed in', ponistra: 'https://ponistra.example/' },
+    },
+  });
+  const router = open('/tasks?sign_in_error=refused');
+  const ponistra = await screen.findByRole('link', { name: 'Sign in with Ponistra' });
+  expect(ponistra.getAttribute('href')).toMatch(/^\/api\/session\/ponistra\?next=/);
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Ponistra did not let this account sign in to this machine.',
+  );
+  await waitFor(() => expect(router.state.location.search).toBe(''));
+  expect(screen.queryByLabelText('Account')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Sign in with a local account' }));
+  expect(screen.getByLabelText('Account')).toBeTruthy();
+});
+
+test('a session through Ponistra that ends goes back through Ponistra without asking', async () => {
+  const assign = vi.spyOn(browser, 'assign').mockImplementation(() => {});
+  let expired = false;
+  stub({
+    ...signedIn('base'),
+    'GET /api/session': { body: { name: 'ana@example.com', via: 'ponistra' } },
+    'GET /api/v1/tasks': () =>
+      expired ? { status: 401, body: { error: 'expired' } } : { body: [] },
+  });
+  const router = open('/');
+  expect(await screen.findByText('ana@example.com · Ponistra')).toBeTruthy();
+  expired = true;
+  await router.navigate('/tasks');
+  await waitFor(() => expect(assign).toHaveBeenCalled());
+  expect(assign.mock.calls[0][0]).toMatch(/^\/api\/session\/ponistra\?next=/);
+  assign.mockRestore();
 });

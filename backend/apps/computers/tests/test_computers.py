@@ -1,5 +1,7 @@
+import base64
 import json
 from datetime import timedelta
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from anyio import create_memory_object_stream, create_task_group, fail_after, sleep
@@ -10,6 +12,8 @@ from django.utils import timezone
 from apps.access.tests.test_access import JSON, person
 from apps.computers import alerts, link, seat, streams
 from apps.computers.models import Code, Computer, Opening, Taskbar
+from apps.identity import tokens
+from apps.identity.models import Application
 from apps.push.models import Notice, Subscription
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
@@ -141,6 +145,100 @@ def test_the_machine_renames_hands_over_its_secrets_and_leaves():
     assert staff.post(f"{secrets}/recovery-key").json()["value"] == "1234-5678"
     # The name is free again for a machine that joins anew.
     enrolled(staff, "third")
+
+
+def _sign_in_of(token: str, *hosts: str):
+    callbacks = [f"https://{host}/api/session/ponistra/callback" for host in hosts]
+    return Client(**signed(token)).put(
+        "/api/computers/self/sign-in", {"redirect_uris": callbacks}, content_type=JSON
+    )
+
+
+def _asked(client: Client, given: dict, host: str):
+    query = urlencode(
+        {
+            "response_type": "code",
+            "client_id": given["client_id"],
+            "redirect_uri": f"https://{host}/api/session/ponistra/callback",
+            "scope": "openid email profile",
+            "state": "s",
+            "nonce": "n",
+        }
+    )
+    return client.post(f"/api/identity/authorize?{query}")
+
+
+def _exchanged(given: dict, answer, host: str):
+    code = parse_qs(urlsplit(answer.json()["redirect"]).query)["code"][0]
+    pair = base64.b64encode(f"{given['client_id']}:{given['client_secret']}".encode()).decode()
+    return Client().post(
+        "/api/identity/token",
+        {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": f"https://{host}/api/session/ponistra/callback",
+        },
+        HTTP_AUTHORIZATION=f"Basic {pair}",
+    )
+
+
+@pytest.mark.django_db
+def test_a_machine_signs_its_managers_alone_in_with_a_client_of_its_own():
+    staff = administrator()
+    machine = enrolled(staff, "pc")
+    refused = _sign_in_of(machine["token"], "pc", "elsewhere.example")
+    assert (refused.status_code, refused.json()) == (400, {"error": "invalid_redirect_uris"})
+    first = _sign_in_of(machine["token"], "pc", "pc.local").json()
+    assert first["issuer"] == tokens.issuer()
+    again = _sign_in_of(machine["token"], "pc").json()
+    assert (
+        again["client_id"] == first["client_id"]
+        and again["client_secret"] != first["client_secret"]
+    )
+    application = Application.objects.get()
+    assert (application.name, application.redirect_uris, application.everyone) == (
+        "pc",
+        ["https://pc/api/session/ponistra/callback"],
+        False,
+    )
+
+    answer = _asked(staff, again, "pc")
+    assert answer.status_code == 200, answer.json()
+    assert _exchanged(first, answer, "pc").status_code == 401
+    token = _exchanged(again, answer, "pc").json()["access_token"]
+    userinfo = Client(HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert userinfo.get("/api/identity/userinfo").json()["email"] == "admin@example.com"
+    # An administrator who does not manage it is turned away, and so is a manager no longer one.
+    other = person("ana@example.com", is_staff=True)
+    confirmed(other)
+    assert _asked(other, again, "pc").json() == {"error": "not_allowed"}
+    found = Computer.objects.get(name="pc")
+    found.managers.add(other.user)
+    assert _asked(other, again, "pc").status_code == 200
+    found.managers.remove(staff.user)
+    assert userinfo.get("/api/identity/userinfo").status_code == 401
+
+    listed = staff.get("/api/identity/applications").json()["applications"]
+    assert [each["computer"] for each in listed] == [True]
+    changed = staff.patch(
+        f"/api/identity/applications/{application.pk}",
+        {"name": "x", "redirect_uris": ["https://x/"]},
+        content_type=JSON,
+    )
+    assert (changed.status_code, changed.json()) == (409, {"error": "computer_application"})
+    assert staff.delete(f"/api/identity/applications/{application.pk}").status_code == 409
+
+    desk = Client(**signed(machine["token"]))
+    assert desk.put("/api/computers/self", {"name": "desk-2"}, content_type=JSON).status_code == 204
+    assert Application.objects.get().name == "desk-2"
+    assert desk.delete("/api/computers/self").status_code == 204
+    assert not Application.objects.exists()
+
+    kept = enrolled(staff, "kept")
+    assert _sign_in_of(kept["token"], "kept").status_code == 200
+    removed = staff.delete(f"/api/computers/{Computer.objects.get(name='kept').pk}")
+    assert removed.status_code == 204
+    assert not Application.objects.exists()
 
 
 @pytest.mark.django_db

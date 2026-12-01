@@ -23,7 +23,8 @@ Conversations are short messages among the installation's users: with one collea
 - {t:meeting.now} in a channel opens a meeting without ringing and posts the message {t:chat.meetingOpened} with the button {t:meeting.join}; whoever joins becomes a member of the channel.
 - Beside a direct conversation a dot and {t:chat.online} show that the colleague has Ponistra open, and in a group the header says how many are online.
 - {t:meeting.now} in the page's header opens a new meeting without a conversation.
-- The menu of a group or a meeting's conversation holds {t:invite.add}, {t:tree.rename} (for a group only, in the {t:chat.renameGroup} window) and {t:chat.leave}. The same menu opens on a right click or a long press on the conversation in the list.
+- The menu of a group or a meeting's conversation holds {t:invite.add}, {t:tree.rename} (for a group only, in the {t:chat.renameGroup} window) and {t:chat.leave}. The same menu opens on a right click on the conversation in the list, and for a channel you may remove it also offers {t:channel.remove}.
+- For several conversations at once long-press a conversation in the list or press it with {k:Mod}, then add the others with a tap or click. The choice bar offers {t:chat.markRead} and {t:chat.leave}; a one-to-one conversation cannot be left.
 
 ## How it works
 

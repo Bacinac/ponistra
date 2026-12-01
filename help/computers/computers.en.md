@@ -19,6 +19,7 @@ The Ponistra OS computers you manage are run from Ponistra: their pages, alerts,
 4. Under {t:computers.secret.recovery_key} and {t:computers.secret.backup_password} stands {t:computers.secret.kept} with the time the computer handed them over. Press {t:computers.secret.show} and confirm it is you. The key stands large in groups of four characters; {t:computers.secret.copy} copies it.
 5. {t:computers.openings} lists who opened which secret, when and from which address.
 6. Under {t:computers.remove}, press {t:computers.remove.button}. While Ponistra keeps the recovery key, the dialog offers {t:computers.remove.openKey}: open it and keep it before you confirm the removal.
+7. Right-clicking a computer in the left column offers {t:computers.manage} and {t:computers.remove.button}. For several computers at once long-press a computer or press it with {k:Mod}, add the others and choose {t:computers.remove.button} on the choice bar. The confirmation reads: {t:computers.remove.many} Several computers are removed at once only while Ponistra keeps a recovery key for none of them; remove a computer with a key on its own, so that you keep the key first.
 
 ### Workstation: user and taskbar
 
@@ -48,6 +49,8 @@ Only a manager sees the list. The first manager is the administrator who made th
 An alert that arises, changes its level or clears is sent to every active manager as a [notification](help:account/notifications) that opens the computer. An alert of level {t:computers.severity.critical} is sent with the highest urgency. Alerts are not sent by email.
 
 The computer hands over its recovery key and backup password by itself, and Ponistra keeps them encrypted. Every opening asks you to [confirm it is you](help:account/confirm) and is recorded on the computer with the person, time and address; the list shows the latest 100. A deleted person stands as {t:computers.someone}. An opened secret stays on the screen until you leave the page.
+
+Managers sign in to the computer's own page with their Ponistra account through an application Ponistra keeps for the computer under its name. A rename renames it too; when the computer leaves Ponistra or is removed, the application goes and nobody signs in through Ponistra any more.
 
 Removing deletes the computer from Ponistra with its key and password and ends its link; the computer can then enroll again only with a new code. The recovery key in Ponistra is its only copy: the computer deletes it as soon as it hands it over, and when it replaces it, it hands over the new one. Without it the disk does not open when the TPM refuses, such as after a change of Secure Boot or the BIOS, or another mainboard. On the computer's screen the key is typed with dashes, without them or with spaces. A computer that left Ponistra from its own page stays on the list with its key and password, but its pages no longer open.
 

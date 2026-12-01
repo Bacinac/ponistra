@@ -21,7 +21,7 @@ Administrator za novo računalo izrađuje datoteku `install.conf` s jednokratnim
 
 Kod vrijedi 7 dana i samo za jedno računalo, a prikazuje se samo jednom; Ponistra pamti samo njegov sažetak, a u popisu {t:computers.codes} pokazuje njegov završetak. Datoteka nosi javnu adresu ove Ponistre, kod i lozinku računa admin kao argon2id sažetak, nikad samu lozinku. Lozinka Wi-Fi mreže zapisuje se u datoteku kakva jest, pa stick nakon instalacije čuvajte ili obrišite.
 
-Računalo se pri prvom pokretanju upiše u Ponistru tim kodom i preda joj ključ za oporavak diska. Vi postajete njegov prvi upravitelj, a računalo se pojavljuje u {t:rail.computers}. Račun admin služi za vlastitu stranicu računala na njegovoj adresi u lokalnoj mreži.
+Računalo se pri prvom pokretanju upiše u Ponistru tim kodom i preda joj ključ za oporavak diska. Vi postajete njegov prvi upravitelj, a računalo se pojavljuje u {t:rail.computers}. Na vlastitu stranicu računala na njegovoj adresi u lokalnoj mreži upravitelji se prijavljuju Ponistrinim računom, a račun admin ostaje za kad Ponistra nije dostupna.
 
 Odgovori se provjeravaju kao što ih provjerava instalacija, pa stick ne staje zbog krive vrijednosti. Ono što ostane prazno, kao uloga ili naziv, instalacija pita u obrascu na mobitelu ili računalu u istoj mreži. {t:computers.install.network.dhcp} je zadana mreža, a disk se bez {t:computers.install.erase} briše samo ako je prazan ili na njemu već je Ponistra OS.
 

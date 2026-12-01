@@ -16,8 +16,8 @@
     "search.value.vault"
   ],
   "describes": {
-    "frontend/src/SearchPage.tsx#SearchPage": "fdace39a68bc",
-    "frontend/src/SearchPage.tsx#AddFilter": "d71acddc2ffe",
+    "frontend/src/SearchPage.tsx#SearchPage": "eaacdf0c3acf",
+    "frontend/src/SearchPage.tsx#AddFilter": "a23a46deb3ae",
     "frontend/src/search.tsx#FilterChips": "a258be1cb5a6",
     "frontend/src/search.tsx#FilterErrors": "afa923a6e4cd",
     "frontend/src/search.tsx#filterText": "7ad3fc024cc1",

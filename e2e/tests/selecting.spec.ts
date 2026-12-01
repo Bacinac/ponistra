@@ -75,7 +75,7 @@ const documents = (titles: string[]): [string, object][] =>
 
 const LISTS: {
   name: string;
-  url: string;
+  url: string | ((stamp: number) => string);
   fill: (page: Page, titles: string[], stamp: number) => Promise<unknown>;
   deleted: 'gone' | 'dialog';
 }[] = [
@@ -141,7 +141,54 @@ const LISTS: {
       ),
     deleted: 'dialog',
   },
+  {
+    name: 'tasks',
+    url: '/tasks',
+    fill: (page, titles) =>
+      sent(
+        page,
+        titles.map((text) => ['/api/tasks', { text }]),
+      ),
+    deleted: 'gone',
+  },
+  {
+    name: 'the agenda',
+    url: '/calendar/agenda',
+    fill: async (page, titles, stamp) => {
+      const [calendar] = await sent<{ id: number }>(page, [
+        ['/api/calendar', { name: `Kalendar ${stamp}` }],
+      ]);
+      const day = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+      await sent(
+        page,
+        titles.map((summary, at) => {
+          const time = (minutes: number) =>
+            `${day}T${String(8 + Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+          return [
+            '/api/calendar/events',
+            {
+              calendar: calendar.id,
+              summary,
+              all_day: false,
+              start: time(at * 15),
+              end: time(at * 15 + 10),
+            },
+          ];
+        }),
+      );
+    },
+    deleted: 'dialog',
+  },
+  {
+    name: 'search results',
+    url: (stamp) => `/search?q=Red${stamp}`,
+    fill: (page, titles) => sent(page, documents(titles)),
+    deleted: 'gone',
+  },
 ];
+
+const urlOf = (url: string | ((stamp: number) => string), stamp: number) =>
+  typeof url === 'string' ? url : url(stamp);
 
 const COUNT = 40;
 
@@ -180,7 +227,7 @@ for (const list of LISTS) {
 
     for (const width of [1500, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto(list.url);
+      await page.goto(urlOf(list.url, stamp));
       await expect(page.getByText(titles[0], { exact: true }).first()).toBeAttached();
       await page.waitForTimeout(200);
       const [pressed, other] = await lowest(page, titles);
@@ -212,7 +259,7 @@ for (const list of LISTS) {
     }
 
     await page.setViewportSize({ width: 1500, height: 800 });
-    await page.goto(list.url);
+    await page.goto(urlOf(list.url, stamp));
     await expect(page.getByText(titles[0], { exact: true }).first()).toBeAttached();
     const [doomed] = await lowest(page, titles);
     const row = page.getByText(doomed, { exact: true }).first();

@@ -39,6 +39,7 @@ Novu poruku, odgovor ili prosljeđivanje pišete u istom obrascu, koji sam čuva
 1. Zatvorite obrazac. Poruka ostaje spremljena.
 2. Otvorite {t:mail.role.drafts}. Na vrhu mape nalazi se {t:mail.unsentTitle}.
 3. Pritisnite je i nastavite pisati, ili u obrascu pritisnite {t:mail.discard} pa potvrdite ({t:mail.discardTitle}).
+4. Više nedovršenih poruka odbacujete odjednom: dugo pritisnite poruku ili je pritisnite uz {k:Mod}, dodajte ostale, pa na traci odabira odaberite {t:mail.discard} ili pritisnite {k:Delete} i potvrdite.
 
 ## Kako radi
 

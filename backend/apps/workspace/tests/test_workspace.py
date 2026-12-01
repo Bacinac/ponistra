@@ -397,6 +397,7 @@ def test_a_message_carries_no_file_but_an_image_of_its_own(owner, workspace):
             "invalid_when",
         ),
         ({"kind": "cancel", "text": "x"}, "invalid_text"),
+        ({"kind": "restart", "text": "later"}, "invalid_text"),
     ],
 )
 def test_a_command_is_asked_only_what_it_knows(owner, workspace, given, error):
@@ -443,6 +444,24 @@ def test_a_push_or_restart_waits_for_the_owner_to_confirm_within_a_working_day(
     session[CONFIRMED] = (timezone.now() - sessions.CONFIRMED_FOR * 6).isoformat()
     session.save()
     assert owner.post("/api/workspace/commands", given, JSON).json()["state"] == "taken"
+
+
+@pytest.mark.parametrize("how", ["finish", "force"])
+def test_a_restart_says_how_it_goes_while_chats_work_and_one_waiting_is_cancelled(
+    owner, workspace, how
+):
+    session = owner.session
+    session[CONFIRMED] = timezone.now().isoformat()
+    session.save()
+    workspace.answer = (200, {"state": "waiting"})
+    restart = owner.post("/api/workspace/commands", {"kind": "restart", "text": how}, JSON).json()
+    assert json.loads(workspace.asked[-1].content)["text"] == how
+    assert restart["state"] == "waiting"
+    workspace.answer = (200, {"state": "done"})
+    cancel = {"kind": "cancel", "text": str(restart["id"])}
+    assert owner.post("/api/workspace/commands", cancel, JSON).json()["state"] == "done"
+    cancelled = Command.objects.get(pk=restart["id"])
+    assert (cancelled.state, cancelled.error) == ("failed", "cancelled")
 
 
 def test_nobody_but_the_owner_asks_the_workspace(api, settings, workspace):

@@ -29,7 +29,7 @@ While it is off, it reads: {t:offline.off}
 1. Open Mail on the marked device and read recent messages with their attachments.
 2. Write, reply and forward as usual, then press {t:mail.send}. The message waits under {t:mail.laterTitle} marked {t:mail.queuedWaiting}; a message closed unfinished waits marked {t:mail.queuedUnsent}. While you write, what is written is saved on the device, and the composer reads {t:mail.keptOnDevice}.
 3. When the network is back, the messages leave by themselves and the unfinished ones are saved to drafts.
-4. To keep a message from leaving, open its menu under {t:mail.laterTitle} with the right mouse button or a long press and choose {t:mail.discard}.
+4. To keep a message from leaving, open its menu under {t:mail.laterTitle} with the right mouse button, or choose it with a long press, then choose {t:mail.discard}.
 
 ### Turning it off
 
@@ -44,7 +44,7 @@ Changes made without the network are kept on the device and, once the network is
 
 Of the mail the device saves your accounts, the first page of each folder, the messages of the last month (the 200 latest at most) with their attachments up to 25 MB and the replies begun to them, and the messages waiting to be sent. A message the device saves this way does not count as opened. Saving the mail is also repeated a minute after mail arrives or changes.
 
-A message written without the network leaves through the same queue as [messages sent later](help:mail/later), and leaves only once, even when the connection breaks while it is handed over. If the server refuses it, the reason shows under {t:mail.laterTitle}, and in the message's menu you can choose {t:mail.queuedAgain} or {t:mail.discard}.
+A message written without the network leaves through the same queue as [messages sent later](help:mail/later), and leaves only once, even when the connection breaks while it is handed over. If the server refuses it, the reason shows under {t:mail.laterTitle}, and in the message's menu or on the choice bar you can choose {t:mail.queuedAgain} or {t:mail.discard}.
 
 Without the network everything the server does is disabled: search (the search field reads {t:offline.needed}), actions and AI on a document, a new document, a new note, moving, renaming and deleting in folders, and in mail moving, deleting, flags, snoozing, waiting for an answer, reactions, rules, account settings, attaching files from the computer, scanning and images in a message's text. It is enabled again by itself as soon as the connection to the server is back.
 

@@ -20,6 +20,7 @@ import {
 import { useEffect, useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
+import { ChoiceList, useChoice, type RowAction } from './choice';
 import { ContextMenuArea, MenuItem } from './menu';
 import { useMenuPress } from './press';
 import { Recipients } from './recipients';
@@ -52,7 +53,7 @@ import {
   type Resource,
   type Window,
 } from './calendarData';
-import { Cancel, Labelled, Modal, Picker } from './dialogs';
+import { Cancel, ConfirmDialog, Labelled, Modal, Picker } from './dialogs';
 import { Frame, Loading, PrimaryAction, useWide } from './frame';
 import { lastDay } from './away';
 import { useI18n } from './i18n';
@@ -881,6 +882,80 @@ interface Placed {
   lanes: number;
 }
 
+/** An event deleted from a list: of a recurring one the occurrence shown, or the whole series where
+    the row stands for it, as a search's hit does. */
+export interface Doomed {
+  event: number;
+  summary: string;
+  occurrence?: { master: number; recurrence_id: string | null };
+  series?: boolean;
+}
+
+export const doomed = (each: Occurrence): Doomed => ({
+  event: each.event,
+  summary: each.summary,
+  ...(each.recurring
+    ? { occurrence: { master: each.master, recurrence_id: each.recurrence_id } }
+    : {}),
+});
+
+/** Deleting the events chosen in a list, asked first. */
+export function useEventsDeleted() {
+  const { t, language, formatNumber } = useI18n();
+  const changed = useChanged();
+  const [deleting, setDeleting] = useState<{ on: Doomed[]; done: () => void } | null>(null);
+  const remove = useMutation({
+    mutationFn: (on: Doomed[]) =>
+      Promise.all(
+        on.map((each) => {
+          const query = new URLSearchParams({ zone: ZONE, language });
+          if (each.occurrence) {
+            query.set('scope', 'this');
+            if (each.occurrence.recurrence_id)
+              query.set('recurrence_id', each.occurrence.recurrence_id);
+          }
+          return deleteJson(
+            `/api/calendar/events/${each.occurrence?.master ?? each.event}?${query}`,
+          );
+        }),
+      ),
+    onSettled: () => changed(),
+  });
+  const note = deleting?.on.some((each) => each.occurrence)
+    ? t('calendar.deleteChosen')
+    : deleting?.on.some((each) => each.series)
+      ? t('calendar.deleteSeries')
+      : '';
+  const dialog = deleting && (
+    <ConfirmDialog
+      heading={t('calendar.deleteChosenTitle')}
+      confirmLabel={t('calendar.delete')}
+      onConfirm={() =>
+        remove.mutate(deleting.on, {
+          onSuccess: () => {
+            setDeleting(null);
+            deleting.done();
+          },
+        })
+      }
+      onClose={() => setDeleting(null)}
+    >
+      {deleting.on.length === 1 ? (
+        <strong>{deleting.on[0].summary || '—'}</strong>
+      ) : (
+        `${t('explorer.selected')}: ${formatNumber(deleting.on.length)}.`
+      )}
+      {note && ` ${note}`}
+    </ConfirmDialog>
+  );
+  return {
+    ask: (on: Doomed[], done: () => void) => setDeleting({ on, done }),
+    pending: remove.isPending,
+    error: remove.error,
+    dialog,
+  };
+}
+
 /** Timed occurrences of one day laid side by side where they overlap. */
 function placed(day: string, events: Occurrence[]): Placed[] {
   const start = fromDay(day).getTime();
@@ -1127,74 +1202,135 @@ function Agenda({
       birthdays: window.birthdays.filter((each) => each.date === day),
     }))
     .filter((each) => each.events.length || each.holidays.length || each.birthdays.length);
-  if (shown.length === 0) {
+  const entries: Entry[] = shown.flatMap(({ day, events: listed, holidays, birthdays }) => [
+    ...holidays.map((holiday) => ({ day, holiday })),
+    ...birthdays.map((birthday) => ({ day, birthday })),
+    ...listed.map((occurrence) => ({ day, occurrence })),
+  ]);
+  const choice = useChoice(entries.filter((each) => each.occurrence).map(entryKey));
+  const removal = useEventsDeleted();
+  if (entries.length === 0) {
     return <p className="text-sm text-muted">{t('calendar.nothingAhead')}</p>;
   }
+  const changeable = (each: Occurrence) =>
+    each.task === undefined &&
+    each.resource === undefined &&
+    !(byId.get(each.calendar)?.read_only ?? true);
+  const occurrences = (on: Entry[]) => {
+    const seen = new Map<string, Occurrence>();
+    for (const each of on)
+      if (each.occurrence)
+        seen.set(
+          `${each.occurrence.event}:${each.occurrence.recurrence_id ?? ''}`,
+          each.occurrence,
+        );
+    return [...seen.values()];
+  };
+  const done = () => choice.choose([]);
+  const remove = (on: Entry[]) => removal.ask(occurrences(on).map(doomed), done);
+  const actionsOf = (on: Entry[]): RowAction[] => [
+    {
+      icon: Trash2,
+      label: t('calendar.delete'),
+      disabled: removal.pending || !occurrences(on).every(changeable),
+      onSelect: () => remove(on),
+    },
+  ];
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-      {shown.map(({ day, events: listed, holidays, birthdays }) => (
-        <section key={day} className="flex flex-col gap-1">
+    <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      {removal.error && <p className="text-sm text-danger">{errorMessage(removal.error, t)}</p>}
+      <ChoiceList
+        items={entries}
+        idOf={entryKey}
+        choice={choice}
+        label={t('calendar.view.agenda')}
+        className="gap-1"
+        rowClass="rounded"
+        choosable={(each) => each.occurrence !== undefined}
+        groupOf={(each) => each.day}
+        groupLabel={(day) => formatDay(fromDay(day))}
+        heading={(day) => (
           <h3
-            className={`text-sm font-semibold first-letter:uppercase ${
-              day === today ? 'text-link' : ''
-            }`}
+            className={`text-sm font-semibold first-letter:uppercase ${day === today ? 'text-link' : ''}`}
           >
             {formatDay(fromDay(day))}
           </h3>
-          {holidays.map((each) => (
-            <p key={each.hr} className="px-2 text-sm text-link">
-              {each[language]}
-            </p>
-          ))}
-          {birthdays.map((each) => (
+        )}
+        actions={actionsOf}
+        onRemove={(chosen) => {
+          if (occurrences(chosen).every(changeable)) remove(chosen);
+        }}
+      >
+        {(each, { opener }) =>
+          each.holiday ? (
+            <p className="px-2 text-sm text-link">{each.holiday[language]}</p>
+          ) : each.birthday ? (
             <Link
-              key={each.contact}
-              to={`/contacts/${each.contact}`}
-              className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-hover"
+              to={`/contacts/${each.birthday.contact}`}
+              className="flex flex-1 items-center gap-2 rounded px-2 py-1 text-sm hover:bg-hover"
             >
               <Cake size={14} aria-hidden className="text-muted" />
-              {t('calendar.birthday')}: {each.name}
-              {each.age !== null && ` (${each.age})`}
+              {t('calendar.birthday')}: {each.birthday.name}
+              {each.birthday.age !== null && ` (${each.birthday.age})`}
             </Link>
-          ))}
-          {listed.map((occurrence) => (
+          ) : (
             <button
-              key={`${occurrence.event}:${occurrence.recurrence_id ?? ''}`}
               type="button"
-              onClick={() => onOpen(occurrence)}
-              className="flex min-w-0 items-center gap-3 rounded px-2 py-1.5 text-left hover:bg-hover"
+              {...opener}
+              onClick={(event) => {
+                opener.onClick(event);
+                if (!event.defaultPrevented) onOpen(each.occurrence);
+              }}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded px-2 py-1.5 text-left"
             >
               <span
                 aria-hidden
                 className="size-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: colorOf(byId.get(occurrence.calendar), dark) }}
+                style={{ backgroundColor: colorOf(byId.get(each.occurrence.calendar), dark) }}
               />
               <span className="w-28 shrink-0 text-sm text-muted">
-                {occurrence.all_day
+                {each.occurrence.all_day
                   ? t('calendar.allDay')
-                  : `${formatTime(new Date(occurrence.start))}–${formatTime(new Date(occurrence.end))}`}
+                  : `${formatTime(new Date(each.occurrence.start))}–${formatTime(new Date(each.occurrence.end))}`}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span
-                  className={`truncate text-sm ${occurrence.status === 'cancelled' ? 'line-through' : ''}`}
+                  className={`truncate text-sm ${each.occurrence.status === 'cancelled' ? 'line-through' : ''}`}
                 >
-                  {occurrence.summary || '—'}
+                  {each.occurrence.summary || '—'}
                 </span>
-                {occurrence.location && (
+                {each.occurrence.location && (
                   <span className="flex items-center gap-1 truncate text-xs text-muted">
                     <MapPin size={10} aria-hidden />
-                    {occurrence.location}
+                    {each.occurrence.location}
                   </span>
                 )}
               </span>
-              {occurrence.recurring && <RepeatIcon size={12} aria-hidden className="text-muted" />}
+              {each.occurrence.recurring && (
+                <RepeatIcon size={12} aria-hidden className="text-muted" />
+              )}
             </button>
-          ))}
-        </section>
-      ))}
+          )
+        }
+      </ChoiceList>
+      {removal.dialog}
     </div>
   );
 }
+
+/** A row of the agenda: an event on one of its days, or a holiday or birthday on its day. */
+type Entry = { day: string } & (
+  | { occurrence: Occurrence; holiday?: never; birthday?: never }
+  | { holiday: Window['holidays'][number]; occurrence?: never; birthday?: never }
+  | { birthday: Window['birthdays'][number]; occurrence?: never; holiday?: never }
+);
+
+const entryKey = (each: Entry) =>
+  each.occurrence
+    ? `${each.day}:${each.occurrence.event}:${each.occurrence.recurrence_id ?? ''}`
+    : each.holiday
+      ? `${each.day}:holiday:${each.holiday.hr}`
+      : `${each.day}:birthday:${each.birthday.contact}`;
 
 export function EventDialog({
   calendars,

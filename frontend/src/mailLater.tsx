@@ -9,8 +9,7 @@ import { useI18n } from './i18n';
 import { dequeue, queue, queued, type Queued, subscribeKeeping, subscribeQueue } from './kept';
 import { useReachable } from './live';
 import { inBox, type Person, person, useBox } from './mailData';
-import { ContextMenuArea, MenuItem } from './menu';
-import { useMenuPress } from './press';
+import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
 import { sideRow } from './styles';
 import { codeText, errorMessage } from './tree';
 import { WhenDialog } from './when';
@@ -79,19 +78,177 @@ function recipients(people: { to?: unknown; cc?: unknown }): Person[] {
   return [people.to, people.cc].flatMap((each) => (Array.isArray(each) ? (each as Person[]) : []));
 }
 
-/** A message written without the network: it leaves, or is kept unsent on the server, once the
- * server is reached; one the server refused says why. */
-function QueuedRow({ entry }: { entry: Queued }) {
+/** A row of the list: a message written without the network, which leaves or is kept unsent on
+ * the server once the server is reached, or one the server keeps for its moment. */
+type Row = { queued: Queued; unsent?: never } | { unsent: Unsent; queued?: never };
+
+const keyOf = (row: Row) => (row.queued ? `queued:${row.queued.key}` : `later:${row.unsent.id}`);
+
+/** The messages waiting for their moment to leave, the soonest first; opening one takes it off
+ * its moment, so that it does not leave while the user is changing it. */
+export function LaterList({ onEdit }: { onEdit: (unsent: Unsent) => void }) {
   const { t, formatDate } = useI18n();
   const reachable = useReachable();
-  const press = useMenuPress();
-  const [discarding, setDiscarding] = useState(false);
+  const queryClient = useQueryClient();
+  const later = useLater();
+  const waiting = useQueued();
+  const rows: Row[] = [
+    ...waiting.map((queued) => ({ queued })),
+    ...(later.data ?? []).map((unsent) => ({ unsent })),
+  ];
+  const choice = useChoice(rows.map(keyOf));
+  const [asking, setAsking] = useState<{ when: Row[] } | { discard: Row[] } | null>(null);
+  const settled = () => {
+    void queryClient.invalidateQueries({ queryKey: LATER });
+    void queryClient.invalidateQueries({ queryKey: UNSENT });
+  };
+  const moved = useMutation({
+    mutationFn: ({ on, at }: { on: Unsent[]; at: Date | null }) =>
+      Promise.all(
+        on.map((each) =>
+          patchJson<Unsent>(`/api/mail/later/${each.id}`, { at: at && at.toISOString() }),
+        ),
+      ),
+    onSuccess: (changed) => {
+      setAsking(null);
+      choice.choose([]);
+      if (changed.length === 1 && changed[0].send_at === null) onEdit(changed[0]);
+    },
+    onSettled: settled,
+  });
+  const discarded = useMutation({
+    mutationFn: (on: Row[]) =>
+      Promise.all(
+        on.map((row) =>
+          row.queued ? dequeue(row.queued.key) : deleteJson(`/api/mail/unsent/${row.unsent.id}`),
+        ),
+      ),
+    onSuccess: () => choice.choose([]),
+    onSettled: settled,
+  });
   const again = useMutation({
-    mutationFn: async () => {
-      await queue({ ...entry, failed: undefined });
+    mutationFn: async (on: Queued[]) => {
+      for (const entry of on) await queue({ ...entry, failed: undefined });
       await sendQueued();
     },
+    onSuccess: () => choice.choose([]),
   });
+  if (later.data?.length === 0 && waiting.length === 0)
+    return <p className="p-4 text-sm text-muted">{t('mail.laterNone')}</p>;
+  const kept = (on: Row[]) => on.flatMap((row) => (row.unsent ? [row.unsent] : []));
+  const failedHere = (on: Row[]) => on.flatMap((row) => (row.queued?.failed ? [row.queued] : []));
+  const actionsOf = (on: Row[]): RowAction[] => {
+    const server = kept(on);
+    const away = !reachable || server.length < on.length;
+    return [
+      {
+        icon: Pencil,
+        label: t('mail.laterEdit'),
+        disabled: away || on.length !== 1,
+        onSelect: () => moved.mutate({ on: server, at: null }),
+      },
+      {
+        icon: Send,
+        label: t('mail.laterNow'),
+        disabled: away,
+        onSelect: () => moved.mutate({ on: server, at: new Date() }),
+      },
+      {
+        icon: CalendarClock,
+        label: t('mail.laterMove'),
+        disabled: away,
+        onSelect: () => setAsking({ when: on }),
+      },
+      ...(failedHere(on).length > 0
+        ? [
+            {
+              icon: RotateCw,
+              label: t('mail.queuedAgain'),
+              disabled: !reachable || again.isPending,
+              onSelect: () => again.mutate(failedHere(on)),
+            },
+          ]
+        : []),
+      {
+        icon: Trash2,
+        label: t('mail.discard'),
+        disabled: discarded.isPending || (!reachable && server.length > 0),
+        onSelect: () => setAsking({ discard: on }),
+      },
+    ];
+  };
+  const failure = moved.error ?? discarded.error ?? again.error;
+  return (
+    <>
+      {failure && <p className="px-2 text-sm text-danger">{errorMessage(failure, t)}</p>}
+      <ChoiceList
+        items={rows}
+        idOf={keyOf}
+        choice={choice}
+        label={t('mail.laterTitle')}
+        rowClass="rounded-md border-b border-line"
+        actions={actionsOf}
+        onRemove={(chosen) => setAsking({ discard: chosen })}
+      >
+        {(row, { opener }) =>
+          row.queued ? (
+            <QueuedRow entry={row.queued} opener={opener} />
+          ) : (
+            <button
+              type="button"
+              disabled={row.unsent.sending || !reachable}
+              {...opener}
+              onClick={(event) => {
+                opener.onClick(event);
+                if (!event.defaultPrevented) moved.mutate({ on: [row.unsent], at: null });
+              }}
+              className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  {[...row.unsent.to, ...row.unsent.cc].map(person).join(', ') ||
+                    t('mail.noRecipients')}
+                </span>
+                <span className="shrink-0 text-xs text-muted">
+                  {row.unsent.sending
+                    ? t('mail.sending')
+                    : row.unsent.send_at && formatDate(row.unsent.send_at)}
+                </span>
+              </span>
+              <span className="truncate text-sm">{row.unsent.subject || t('mail.noSubject')}</span>
+              {row.unsent.failed && (
+                <span className="text-sm text-danger">{codeText(row.unsent.failed, t)}</span>
+              )}
+            </button>
+          )
+        }
+      </ChoiceList>
+      {asking && 'when' in asking && (
+        <WhenDialog
+          heading={t('mail.laterMove')}
+          confirmLabel={t('mail.later')}
+          pending={moved.isPending}
+          error={moved.error}
+          onChoose={(at) => moved.mutate({ on: kept(asking.when), at })}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking && 'discard' in asking && (
+        <ConfirmDialog
+          heading={t('mail.discardTitle')}
+          confirmLabel={t('mail.discard')}
+          onConfirm={() => discarded.mutate(asking.discard)}
+          onClose={() => setAsking(null)}
+        >
+          {t('mail.discardWarning')}
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+function QueuedRow({ entry, opener }: { entry: Queued; opener: ChoiceRow['opener'] }) {
+  const { t, formatDate } = useI18n();
   const status = entry.failed
     ? null
     : entry.send
@@ -100,172 +257,19 @@ function QueuedRow({ entry }: { entry: Queued }) {
         : t('mail.queuedWaiting')
       : t('mail.queuedUnsent');
   return (
-    <li className="rounded-md border-b border-line hover:bg-hover">
-      <ContextMenuArea
-        items={
-          <>
-            {entry.failed && (
-              <MenuItem
-                icon={RotateCw}
-                label={t('mail.queuedAgain')}
-                disabled={!reachable || again.isPending}
-                onSelect={() => again.mutate()}
-              />
-            )}
-            <MenuItem
-              icon={Trash2}
-              label={t('mail.discard')}
-              onSelect={() => setDiscarding(true)}
-            />
-          </>
-        }
-      >
-        <div {...press} className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate">
-              {recipients(entry.message).map(person).join(', ') || t('mail.noRecipients')}
-            </span>
-            {status && <span className="shrink-0 text-xs text-muted">{status}</span>}
-          </span>
-          <span className="truncate text-sm">{entry.message.subject || t('mail.noSubject')}</span>
-          {entry.failed && <span className="text-sm text-danger">{codeText(entry.failed, t)}</span>}
-          {again.error && (
-            <span className="text-sm text-danger">{errorMessage(again.error, t)}</span>
-          )}
-        </div>
-      </ContextMenuArea>
-      {discarding && (
-        <ConfirmDialog
-          heading={t('mail.discardTitle')}
-          confirmLabel={t('mail.discard')}
-          onConfirm={() => void dequeue(entry.key)}
-          onClose={() => setDiscarding(false)}
-        >
-          {t('mail.discardWarning')}
-        </ConfirmDialog>
-      )}
-    </li>
-  );
-}
-
-function LaterRow({ unsent, onEdit }: { unsent: Unsent; onEdit: (unsent: Unsent) => void }) {
-  const { t, formatDate } = useI18n();
-  const reachable = useReachable();
-  const queryClient = useQueryClient();
-  const press = useMenuPress();
-  const [asking, setAsking] = useState<'when' | 'discard' | null>(null);
-  const settled = () => {
-    void queryClient.invalidateQueries({ queryKey: LATER });
-    void queryClient.invalidateQueries({ queryKey: UNSENT });
-  };
-  const moved = useMutation({
-    mutationFn: (at: Date | null) =>
-      patchJson<Unsent>(`/api/mail/later/${unsent.id}`, { at: at && at.toISOString() }),
-    onSuccess: (changed) => {
-      setAsking(null);
-      settled();
-      if (changed.send_at === null) onEdit(changed);
-    },
-  });
-  const discarded = useMutation({
-    mutationFn: () => deleteJson(`/api/mail/unsent/${unsent.id}`),
-    onSuccess: settled,
-  });
-  const failure = moved.error ?? discarded.error;
-  return (
-    <li className="rounded-md border-b border-line hover:bg-hover">
-      <ContextMenuArea
-        items={
-          <>
-            <MenuItem
-              icon={Pencil}
-              label={t('mail.laterEdit')}
-              disabled={!reachable}
-              onSelect={() => moved.mutate(null)}
-            />
-            <MenuItem
-              icon={Send}
-              label={t('mail.laterNow')}
-              disabled={!reachable}
-              onSelect={() => moved.mutate(new Date())}
-            />
-            <MenuItem
-              icon={CalendarClock}
-              label={t('mail.laterMove')}
-              disabled={!reachable}
-              onSelect={() => setAsking('when')}
-            />
-            <MenuItem
-              icon={Trash2}
-              label={t('mail.discard')}
-              disabled={!reachable}
-              onSelect={() => setAsking('discard')}
-            />
-          </>
-        }
-      >
-        <button
-          type="button"
-          disabled={unsent.sending || !reachable}
-          {...press}
-          onClick={() => moved.mutate(null)}
-          className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate">
-              {[...unsent.to, ...unsent.cc].map(person).join(', ') || t('mail.noRecipients')}
-            </span>
-            <span className="shrink-0 text-xs text-muted">
-              {unsent.sending ? t('mail.sending') : unsent.send_at && formatDate(unsent.send_at)}
-            </span>
-          </span>
-          <span className="truncate text-sm">{unsent.subject || t('mail.noSubject')}</span>
-          {unsent.failed && (
-            <span className="text-sm text-danger">{codeText(unsent.failed, t)}</span>
-          )}
-          {failure && <span className="text-sm text-danger">{errorMessage(failure, t)}</span>}
-        </button>
-      </ContextMenuArea>
-      {asking === 'when' && (
-        <WhenDialog
-          heading={t('mail.laterMove')}
-          confirmLabel={t('mail.later')}
-          pending={moved.isPending}
-          error={moved.error}
-          onChoose={(at) => moved.mutate(at)}
-          onClose={() => setAsking(null)}
-        />
-      )}
-      {asking === 'discard' && (
-        <ConfirmDialog
-          heading={t('mail.discardTitle')}
-          confirmLabel={t('mail.discard')}
-          onConfirm={() => discarded.mutate()}
-          onClose={() => setAsking(null)}
-        >
-          {t('mail.discardWarning')}
-        </ConfirmDialog>
-      )}
-    </li>
-  );
-}
-
-/** The messages waiting for their moment to leave, the soonest first; opening one takes it off
- * its moment, so that it does not leave while the user is changing it. */
-export function LaterList({ onEdit }: { onEdit: (unsent: Unsent) => void }) {
-  const { t } = useI18n();
-  const later = useLater();
-  const waiting = useQueued();
-  if (later.data?.length === 0 && waiting.length === 0)
-    return <p className="p-4 text-sm text-muted">{t('mail.laterNone')}</p>;
-  return (
-    <ul aria-label={t('mail.laterTitle')} className="flex flex-col">
-      {waiting.map((each) => (
-        <QueuedRow key={each.key} entry={each} />
-      ))}
-      {later.data?.map((each) => (
-        <LaterRow key={each.id} unsent={each} onEdit={onEdit} />
-      ))}
-    </ul>
+    <div
+      {...opener}
+      tabIndex={0}
+      className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1 truncate">
+          {recipients(entry.message).map(person).join(', ') || t('mail.noRecipients')}
+        </span>
+        {status && <span className="shrink-0 text-xs text-muted">{status}</span>}
+      </span>
+      <span className="truncate text-sm">{entry.message.subject || t('mail.noSubject')}</span>
+      {entry.failed && <span className="text-sm text-danger">{codeText(entry.failed, t)}</span>}
+    </div>
   );
 }

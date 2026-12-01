@@ -4,10 +4,17 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ## Kako se koristi
 
+### Prijava
+
+1. Otvorite adresu poslužitelja. Kad je u Ponistri, pritisnite {t:machine.signIn.ponistra}: Ponistra prijavljuje upravitelje poslužitelja bez ponovnog pitanja.
+2. Dok Ponistra nije dostupna, pritisnite {t:machine.signIn.local} i prijavite se vlastitim računom poslužitelja, na primjer admin.
+3. Zaglavlje pokazuje račun uz {t:machine.via.ponistra} ili {t:machine.via.local}. Kad sesija kroz Ponistru istekne, stranica se sama vraća kroz Ponistru.
+
 ### Gosti
 
 1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.services} i {t:machine.recipes.build}.
 2. Ispod naziva gosta piše što na njemu radi i, za radno okruženje, čije je. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
+3. Desni klik na gosta nudi {t:machine.guest.start}, {t:machine.guest.restart} i {t:machine.guest.stop}. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i radnju odaberite na traci odabira.
 
 ### Kopije
 
@@ -18,6 +25,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 5. {t:machine.backup.run} kopira sve odmah. Pod {t:machine.backup.coverage} je svaki gost i skup podataka sa zadnjom i sljedećom kopijom.
 6. Na stranici gosta pod {t:machine.backup.exceptionEdit} upišite drugačiji raspored snimki ili koliko često se kopira (`6h`, `1d`, `never`). Prazno polje vraća pravilo razreda.
 7. Pod {t:machine.backup.copies} pritisnite {t:machine.backup.restore} i upišite slobodan naziv, ili otvorite kopiju spremnika ili skupa podataka i vratite pojedinu datoteku.
+8. Više kopija brišete odjednom: dugo pritisnite kopiju ili je pritisnite uz {k:Mod}, dodajte ostale, pa na traci odabira odaberite {t:machine.backup.deleteCopy} ili pritisnite {k:Delete} i potvrdite.
 
 ### Diskovi
 

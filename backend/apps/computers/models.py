@@ -1,6 +1,7 @@
 """Machines running Ponistra OS that joined the installation (C4.8): each enrolled with a one-time
 code an administrator made, dials out to Ponistra and keeps that link up, and is managed by the
-people its managers name. Its recovery key and backup password are kept sealed for them."""
+people its managers name. Its recovery key and backup password are kept sealed for them, and its
+page signs them in with their accounts here through an application of its own."""
 
 import uuid
 
@@ -45,6 +46,10 @@ class Computer(models.Model):
     )
     # The apps of its taskbar when they differ from the office's; null follows the office.
     taskbar = models.JSONField(null=True)
+    # The client its page signs Ponistra's accounts in with (C4.20), its managers alone let in.
+    application = models.OneToOneField(
+        "identity.Application", null=True, on_delete=models.DB_SET_NULL, related_name="computer"
+    )
 
     objects = Computers()
 

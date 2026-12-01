@@ -9,7 +9,7 @@
     "trash.purgeChosen"
   ],
   "describes": {
-    "frontend/src/TrashPage.tsx#TrashPage": "637f406426d3",
+    "frontend/src/TrashPage.tsx#TrashPage": "9877b70da179",
     "backend/apps/documents/views.py#trash": "1aba1d76777f",
     "backend/apps/documents/views.py#trash_list": "188ac34b4a31"
   }

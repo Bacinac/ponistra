@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { deleteJson, getJson, patchJson, postJson } from './api';
+import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
 import { Cancel, ConfirmDialog, Modal, NumberField, Picker } from './dialogs';
 import { Loading } from './frame';
 import { Headed } from './headed';
@@ -270,16 +271,19 @@ function RecordDialog({
   );
 }
 
-function RecordRow({ record, scope }: { record: MemoryRecord; scope: string }) {
+function RecordRow({
+  record,
+  opener,
+  onEdit,
+  onRemove,
+}: {
+  record: MemoryRecord;
+  opener: ChoiceRow['opener'];
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
   const { t, formatDay, formatDays, formatNumber } = useI18n();
-  const refresh = useRefresh();
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const removed = useMutation({
-    mutationFn: () => deleteJson(`/api/memory/records/${record.id}`),
-    onSettled: refresh,
-  });
   const fixed = record.held || record.whole;
   const said = [
     t(ORIGINS[record.origin]),
@@ -287,11 +291,15 @@ function RecordRow({ record, scope }: { record: MemoryRecord; scope: string }) {
     record.cause,
   ].filter(Boolean);
   return (
-    <li className="border-b border-line py-2 last:border-b-0">
+    <div className="flex min-w-0 flex-1 flex-col">
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        {...opener}
+        onClick={(event) => {
+          opener.onClick(event);
+          if (!event.defaultPrevented) setOpen(!open);
+        }}
         className="flex w-full min-w-0 items-baseline gap-2 text-left text-sm"
       >
         {open ? (
@@ -342,43 +350,24 @@ function RecordRow({ record, scope }: { record: MemoryRecord; scope: string }) {
             </p>
           )}
           <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={fixed}
-              onClick={() => setEditing(true)}
-              className={button}
-            >
+            <button type="button" disabled={fixed} onClick={onEdit} className={button}>
               {t('memory.records.edit')}
             </button>
-            <button
-              type="button"
-              disabled={fixed || removed.isPending}
-              onClick={() => setRemoving(true)}
-              className={dangerButton}
-            >
+            <button type="button" disabled={fixed} onClick={onRemove} className={dangerButton}>
               {t('memory.records.remove')}
             </button>
           </div>
-          {removed.isError && <p className="text-danger">{errorMessage(removed.error, t)}</p>}
         </div>
       )}
-      {editing && <RecordDialog scope={scope} record={record} onClose={() => setEditing(false)} />}
-      {removing && (
-        <ConfirmDialog
-          heading={t('memory.records.removeHeading')}
-          confirmLabel={t('memory.records.remove')}
-          onConfirm={() => removed.mutate()}
-          onClose={() => setRemoving(false)}
-        >
-          {record.name}
-        </ConfirmDialog>
-      )}
-    </li>
+    </div>
   );
 }
 
+const fixedRecord = (record: MemoryRecord) => record.held || record.whole;
+
 function Listed({ scope }: { scope: string }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
+  const refresh = useRefresh();
   const query = useQuery({
     queryKey: ['memory', 'records', scope],
     queryFn: () =>
@@ -387,16 +376,74 @@ function Listed({ scope }: { scope: string }) {
       ),
     retry: false,
   });
+  const records = query.data?.records ?? [];
+  const choice = useChoice(records.map((record) => record.id));
+  const [editing, setEditing] = useState<MemoryRecord | null>(null);
+  const [removing, setRemoving] = useState<MemoryRecord[] | null>(null);
+  const removed = useMutation({
+    mutationFn: (gone: MemoryRecord[]) =>
+      Promise.all(gone.map((record) => deleteJson(`/api/memory/records/${record.id}`))),
+    onSuccess: () => {
+      setRemoving(null);
+      choice.choose([]);
+    },
+    onSettled: refresh,
+  });
   if (query.isPending) return <Loading />;
   if (query.isError) return <p className="text-sm text-danger">{errorMessage(query.error, t)}</p>;
-  if (!query.data.records.length)
-    return <p className="text-sm text-muted">{t('memory.records.none')}</p>;
+  if (!records.length) return <p className="text-sm text-muted">{t('memory.records.none')}</p>;
+  const actionsOf = (on: MemoryRecord[]): RowAction[] => [
+    {
+      icon: Pencil,
+      label: t('memory.records.edit'),
+      disabled: on.length !== 1 || fixedRecord(on[0]),
+      onSelect: () => setEditing(on[0]),
+    },
+    {
+      icon: Trash2,
+      label: t('memory.records.remove'),
+      disabled: removed.isPending || on.some(fixedRecord),
+      onSelect: () => setRemoving(on),
+    },
+  ];
   return (
-    <ul className="flex flex-col">
-      {query.data.records.map((record) => (
-        <RecordRow key={record.id} record={record} scope={scope} />
-      ))}
-    </ul>
+    <>
+      {removed.isError && <p className="text-sm text-danger">{errorMessage(removed.error, t)}</p>}
+      <ChoiceList
+        items={records}
+        idOf={(record) => record.id}
+        choice={choice}
+        label={t('memory.records')}
+        rowClass="border-b border-line py-2 last:border-b-0"
+        boxClass="mt-0.5 mr-2 self-start"
+        actions={actionsOf}
+        onRemove={(chosen) => {
+          if (!chosen.some(fixedRecord)) setRemoving(chosen);
+        }}
+      >
+        {(record, { opener }) => (
+          <RecordRow
+            record={record}
+            opener={opener}
+            onEdit={() => setEditing(record)}
+            onRemove={() => setRemoving([record])}
+          />
+        )}
+      </ChoiceList>
+      {editing && <RecordDialog scope={scope} record={editing} onClose={() => setEditing(null)} />}
+      {removing && (
+        <ConfirmDialog
+          heading={t('memory.records.removeHeading')}
+          confirmLabel={t('memory.records.remove')}
+          onConfirm={() => removed.mutate(removing)}
+          onClose={() => setRemoving(null)}
+        >
+          {removing.length === 1
+            ? removing[0].name
+            : `${t('explorer.selected')}: ${formatNumber(removing.length)}`}
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
 
