@@ -96,7 +96,7 @@ bucket of your choice.
 
 ## Technology
 
-Python 3.14, Django 6.1 and Postgres 18; React 19, Vite, Tailwind 4 and
+Python 3.14, Django 6.1 and Postgres 19; React 19, Vite, Tailwind 4 and
 TypeScript; ProseMirror and Yjs for editing, pdf.js for PDF, ECharts for
 charts. LiveKit for meetings, with a recorder of Ponistra's own in Go. The
 Claude API for the actions that need language. Everything runs in containers,

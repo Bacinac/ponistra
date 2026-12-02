@@ -18,7 +18,10 @@
 #                                    pointing straight at this host, or none
 #
 # update takes a snapshot first and, if the new version does not start, puts the old one back
-# with the database as that snapshot left it. Each release restores its own snapshots.
+# with the database as that snapshot left it. Each release restores its own snapshots. A release
+# on a newer major of Postgres upgrades the cluster into one beside it and takes a snapshot of that
+# before it opens; if anything of it fails, the old release starts again on the old cluster as it
+# was left.
 #
 # install asks for the domain, for where TLS ends and for the owner of the code workspace (D34);
 # PONISTRA_DOMAIN, PONISTRA_TLS (here, or front for a proxy or tunnel in front that ends it),
@@ -110,6 +113,112 @@ answering() {
 
 started() {
 	docker compose up -d --wait --quiet-pull --remove-orphans && answering
+}
+
+# Postgres's major version in an image.
+major() {
+	found=$(docker image inspect "$1" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^PG_MAJOR=//p')
+	[ -n "$found" ] || fail "$1 names no major version of Postgres"
+	echo "$found"
+}
+
+# Run in a container of the newer image, as root, with the older one's binaries copied in. The
+# cluster is made as the older one was, and pg_upgrade copies the files with copy_file_range: the
+# older cluster stays as it was, the filesystem clones where it can, and the WAL goes on past the
+# segments the archive holds. Text search and trigram indexes are rebuilt, as Postgres 19 classifies
+# characters by the database's locale provider. On any failure the new cluster is removed.
+UPGRADE=$(cat <<'EOF'
+set -eu
+old=/var/lib/postgresql/$FROM/docker
+new=/var/lib/postgresql/$TO/docker
+IFS='|'
+# shellcheck disable=SC2086
+set -- $MADE
+unset IFS
+case $1 in
+	c) provider=--locale-provider=libc ;;
+	i) provider="--locale-provider=icu --icu-locale=$4" ;;
+	b) provider="--locale-provider=builtin --builtin-locale=$4" ;;
+	*) echo "template0 has the locale provider $1, which this upgrade does not know" >&2; exit 1 ;;
+esac
+[ "$6" = on ] && checksums=--data-checksums || checksums=--no-data-checksums
+rm -rf "/var/lib/postgresql/$TO"
+trap 'status=$?
+if [ "$status" != 0 ]; then
+	for said in "$new"/pg_upgrade_output.d/*/*.txt "$new"/pg_upgrade_output.d/*/log/* "/var/lib/postgresql/$TO/started.log"; do
+		[ -f "$said" ] && { echo "== $said"; tail -n 40 "$said"; }
+	done
+	cd /
+	rm -rf "/var/lib/postgresql/$TO"
+fi' EXIT
+install -d -o postgres -g postgres -m 700 "/var/lib/postgresql/$TO" "$new"
+need=$(du -sk "$old" | cut -f1)
+free=$(df -Pk /var/lib/postgresql | awk 'NR == 2 { print $4 }')
+[ "$free" -gt "$need" ] || { echo "the upgrade needs $need kB free beside the cluster, and $free kB are" >&2; exit 1; }
+cd "/var/lib/postgresql/$TO"
+as() { gosu postgres "$@"; }
+# shellcheck disable=SC2086
+as initdb -D "$new" --username=ponistra --auth-local=trust --auth-host=scram-sha-256 \
+	--encoding="$5" --lc-collate="$2" --lc-ctype="$3" $provider $checksums >/dev/null
+as cp "$old/postgresql.auto.conf" "$new/"
+upgrade() {
+	as pg_upgrade --old-bindir="/usr/lib/postgresql/$FROM/bin" --new-bindir="/usr/lib/postgresql/$TO/bin" \
+		--old-datadir="$old" --new-datadir="$new" --username=ponistra --socketdir="$PWD" "$@"
+}
+upgrade --check
+upgrade --copy-file-range
+rm -f delete_old_cluster.sh
+as pg_ctl -D "$new" -w -l "$PWD/started.log" -o "-c listen_addresses= -c unix_socket_directories=$PWD" start >/dev/null
+as vacuumdb -h "$PWD" -U ponistra --all --analyze-in-stages --missing-stats-only
+as psql -h "$PWD" -U ponistra -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn" > databases
+while read -r db; do
+	as psql -h "$PWD" -U ponistra -d "$db" -Atc "SELECT DISTINCT format('REINDEX INDEX %I.%I;', n.nspname, c.relname)
+		FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+		JOIN pg_opclass o ON o.oid = ANY (i.indclass::oid[]) WHERE o.opcname ~ 'tsvector_ops|trgm_ops'" > reindexed.sql
+	as psql -h "$PWD" -U ponistra -d "$db" -q -v ON_ERROR_STOP=1 -f reindexed.sql
+done < databases
+as pg_ctl -D "$new" -w stop >/dev/null
+rm -f started.log databases reindexed.sql
+EOF
+)
+
+# The cluster of Postgres image $1 carried over to one of image $2 beside it, with Postgres and the
+# services that use it stopped.
+upgraded() {
+	from=$(major "$1") || return 1
+	to=$(major "$2") || return 1
+	made=$(docker compose exec -T postgres psql -U ponistra -d postgres -AtF '|' -c "SELECT datlocprovider,
+		datcollate, datctype, coalesce(datlocale, ''), pg_encoding_to_char(encoding), current_setting('data_checksums')
+		FROM pg_database WHERE datname = 'template0'") || return 1
+	docker compose stop -t 300 frontend backend postgres || return 1
+	held=$(docker create "$1") || return 1
+	box=$(docker create -e FROM="$from" -e TO="$to" -e MADE="$made" -v "$PWD/volumes/postgres:/var/lib/postgresql" \
+		--entrypoint sh "$2" -c "$UPGRADE") || { docker rm -f "$held" >/dev/null; return 1; }
+	for part in lib share; do
+		docker cp -q "$held:/usr/$part/postgresql/$from" - | docker cp -q - "$box:/usr/$part/postgresql/"
+	done
+	docker rm -f "$held" >/dev/null
+	status=0
+	docker start -a "$box" || status=$?
+	docker rm -f "$box" >/dev/null
+	return "$status"
+}
+
+# A cluster of Postgres $1 removed from volumes/postgres.
+dropped() {
+	docker compose run --rm --no-deps -T --entrypoint rm postgres -rf "/var/lib/postgresql/$1"
+}
+
+# The segments a dropped upgraded cluster archived after the last of the cluster in place, which
+# would write them again under the same names and find the archive refusing them.
+# shellcheck disable=SC2016
+forgotten() {
+	docker compose run --rm --no-deps -T --entrypoint sh postgres -c '
+		set -eu
+		last=$(pg_controldata "$PGDATA" | sed -n "s/^Latest checkpoint.s REDO WAL file: *//p")
+		[ -n "$last" ] || exit 1
+		ls /wal | sed -n "s/^\([0-9A-F]\{24\}\)\.gz$/\1/p" | awk -v last="$last" "substr(\$0, 1, 8) == substr(last, 1, 8) && \$0 > last" |
+			while read -r segment; do rm "/wal/$segment.gz"; done'
 }
 
 ready() {
@@ -266,6 +375,14 @@ update() {
 		docker compose start frontend
 		fail "the snapshot before the update failed, so $old stays"
 	}
+	was=$(docker compose config --images postgres)
+	next=$(PONISTRA_VERSION=$version docker compose -f compose.next.yaml config --images postgres)
+	from=$(major "$was")
+	to=$(major "$next")
+	if [ "$from" != "$to" ]; then
+		across "$was" "$next"
+		return 0
+	fi
 	unpack "$version"
 	settle "$version"
 	if started; then
@@ -279,6 +396,35 @@ update() {
 	settle "$old"
 	sh ponistra restore "$snapshot" || fail "$old did not start again either; docker compose logs backend"
 	fail "the update to $version failed and $old is back; its log is in update-$version.log"
+}
+
+# The rest of an update to a release on another major of Postgres, image $2 in place of $1: the
+# release runs on the upgraded cluster once it has migrated it and a snapshot holds it, and the
+# old cluster is removed. Until then $old can start again on the old cluster as it was left.
+across() {
+	echo "Upgrading the database from Postgres $from to $to"
+	if ! upgraded "$1" "$2" > "update-$version.log" 2>&1; then
+		started || fail "Postgres $from could not be upgraded to $to, and $old did not start again either; update-$version.log, docker compose logs postgres backend"
+		fail "Postgres $from could not be upgraded to $to, and $old runs on the cluster as it was; the reasons are in update-$version.log"
+	fi
+	unpack "$version"
+	settle "$version"
+	if docker compose up -d --wait --quiet-pull postgres >> "update-$version.log" 2>&1 &&
+		docker compose run --rm --no-deps -T backend python manage.py backup --tag "after-$version" >> "update-$version.log" 2>&1 &&
+		started; then
+		dropped "$from" || fail "Ponistra $version runs on Postgres $to, and the cluster of Postgres $from could not be removed from volumes/postgres/$from"
+		rm -f "update-$version.log"
+		echo "Ponistra $version is running on Postgres $to"
+		return 0
+	fi
+	docker compose logs --no-color postgres backend >> "update-$version.log" 2>&1
+	docker compose stop -t 300 frontend backend postgres
+	dropped "$to" || echo "ponistra: volumes/postgres/$to stays, and the next update replaces it" >&2
+	unpack "$old"
+	settle "$old"
+	forgotten || fail "$version did not start on Postgres $to, and the WAL it archived could not be told from that of Postgres $from in volumes/wal; $old stays down, update-$version.log"
+	started || fail "$version did not start on Postgres $to, and $old did not start again on the cluster of Postgres $from either; update-$version.log, docker compose logs postgres backend"
+	fail "$version did not start on Postgres $to, and $old runs again on the cluster of Postgres $from as it was left; the log is in update-$version.log"
 }
 
 backup() {
@@ -296,16 +442,13 @@ restore() {
 	found=${found#* }
 	version=${found% *}
 	kind=${found#* }
-	case "${1:-latest}" in
-		*[!0-9a-f]*) named= ;;
-		*) named=$snapshot ;;
-	esac
-	if [ "$kind" = dump ] || { [ -n "$named" ] && [ "$version" != "$(setting PONISTRA_VERSION)" ]; }; then
+	# The release that took the snapshot replays it, with its own Postgres.
+	if [ "$kind" = dump ] || [ "$version" != "$(setting PONISTRA_VERSION)" ]; then
 		[ "$version" != "$(setting PONISTRA_VERSION)" ] || fail "snapshot $snapshot holds a dump of the database, which $version restores no more"
 		fetched "$version" >/dev/null
 		unpack "$version"
 		settle "$version"
-		exec sh ponistra restore "$snapshot"
+		exec sh ponistra restore "${1:-latest}"
 	fi
 	docker compose stop frontend backend
 	rebuilt "${1:-latest}"

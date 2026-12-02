@@ -1,4 +1,4 @@
-FROM node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 AS node
+FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS node
 RUN npm install -g npm@12.2.2 --no-audit --no-fund
 
 FROM node AS deps
@@ -30,13 +30,13 @@ COPY --from=shots . /shots
 COPY . ./
 RUN npm run build && mkdir /maps && find dist -name '*.map' -exec mv {} /maps/ \;
 
-FROM caddy:2-builder-alpine@sha256:a0fde94c08a09fc31a8f2aeb42d0c2003807a325f04efeb98fa6cc89e25682e0 AS layer4
+FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS layer4
 # Meetings' relay shares 443 with the app through layer4 (S2-2), pinned as it still changes
 # between versions. A commit past v0.1.2: v0.1.2 handed a connection's prefetched bytes to
 # another one (#483), so a proxy keeping connections open got answers to its other requests.
 RUN xcaddy build --with github.com/mholt/caddy-l4@eafc300ef23bcb2a28cc329a18e1e98bcd2b7cee
 
-FROM caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9 AS caddy
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy
 COPY --from=layer4 /usr/bin/caddy /usr/bin/caddy
 # The container opens ports 80 and 443 to its unprivileged user by sysctl and drops every
 # capability, and the kernel refuses to start a binary that asks for one it cannot have.

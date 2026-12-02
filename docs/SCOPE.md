@@ -117,7 +117,7 @@ included.
 | Layer | Choice | Licence |
 |---|---|---|
 | Backend | Django 6.1, ASGI under uvicorn | BSD |
-| Database | Postgres 18 | PostgreSQL |
+| Database | Postgres 19 | PostgreSQL |
 | Frontend | React 19, Vite 8, Tailwind 4, TanStack Query, React Router, Radix UI, Lucide icons, TypeScript 7; a Radix menu stays modal, so the release of a long press does not click the row beneath it, but no longer hides the page behind it with `aria-hidden`, which WCAG refuses while the page holds what takes focus (`frontend/patches/` drops its `hideOthers`) | MIT, ISC (Lucide) |
 | Collaboration | Yjs + y-websocket in the browser; pycrdt-websocket rooms inside the backend's ASGI app, updates in Postgres (D2). A room is one tab, and each document has one more for what its tabs share (theme and styles); trashing the document or deleting the tab closes its open sessions | MIT |
 | Login | Django sessions, email as the user name, passkeys through py_webauthn; django-axes locks an account on one address after 5 failures for 15 minutes, an address after 30 across every account, and an account after 30 from everywhere, though only for addresses it never signed in from, so nobody outside can lock its owner out (`apps/users/throttle.py`) | BSD, MIT |
@@ -763,7 +763,7 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
   the rest fail the licence rule (ParadeDB pg_search AGPL, Typesense GPL-3,
   Elasticsearch AGPL/SSPL/ELv2).
   - *Language.* A text search configuration `hr`: `unaccent`, then Snowball's
-    `serbian` stemmer, both shipped with Postgres 18 (PostgreSQL, BSD-3).
+    `serbian` stemmer, both shipped with Postgres 19 (PostgreSQL, BSD-3).
     Postgres has no Croatian stemmer; the Serbian one reads Latin script and
     folds ijekavian to ekavian. Tested on 18.4: ugovor/ugovora/ugovorima,
     rijeka/rijekama, mlijeko/mlijekom and kuća/kući/kuca each meet in one

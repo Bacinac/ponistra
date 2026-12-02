@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # The owner's code workspace (D34): code-server, VS Code in the browser, on Debian with git, the
 # SSH client, GitHub's CLI and Docker's, in PONISTRA's colours.
-FROM docker:29.9.3-cli@sha256:2357639ad1ea7d0194134bf3292622fd4e562483966ed674e5d7c945b5f3b28d AS docker
+FROM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker
 
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS fetch
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS fetch
 ARG CODE_SERVER=4.145.2
 ARG GH=2.103.3
 ARG COMPOSE=5.7.0
@@ -65,7 +65,7 @@ RUN cd code-server/lib/vscode/out \
 		sed "1s/<svg /<svg $faint /" /fetch/mark.svg > "$press"; \
 	done
 
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ENV LANG=C.UTF-8 HOME=/home/owner
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git openssh-client \
 	&& rm -rf /var/lib/apt/lists/* \

@@ -251,6 +251,13 @@ the snapshot left it, and the new one's log stays in `update-<version>.log`.
 Each release updates to itself, so a jump over many releases is one command.
 Going back to an older release is a restore, not an update.
 
+A release on a newer major version of Postgres upgrades the database with
+`pg_upgrade` into a cluster beside the old one, which it leaves as it was, and
+needs as much free disk as the database takes. Once the new release has started
+on it, it takes a snapshot and removes the old cluster. If the upgrade or the
+start fails, the update stops with the reason in `update-<version>.log` and the
+old release runs again on the old cluster.
+
 ## Everyday commands
 
 ```bash

@@ -38,7 +38,7 @@ HOST = "scriptor"
 BETWEEN = "ponistra-wal"
 BASE = Path("/tmp/backup/database")
 SPOOL = Path("/wal")
-SERVER = Path("/usr/lib/postgresql/18/bin")
+SERVER = Path("/usr/lib/postgresql/19/bin")
 KEEP = ["--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12"]
 NO_REPOSITORY = 10
 VERSION = "version:"
@@ -181,9 +181,10 @@ def when(snapshot: dict) -> datetime:
 
 def found(host: str, *ids: str, env: dict | None = None, options: tuple = ()) -> list[dict]:
     """restic's own record of the snapshots a host took, oldest first."""
-    # Read without a lock, so a listing does not wait for a prune.
+    # Read without a lock, so a listing does not wait for a prune. restic refuses a host filter
+    # beside explicit ids, so the ids' host is checked here.
     listed = subprocess.run(
-        ["restic", "--no-lock", *options, "snapshots", "--json", f"--host={host}", *ids],
+        ["restic", "--no-lock", *options, "snapshots", "--json", *(ids or (f"--host={host}",))],
         capture_output=True,
         text=True,
         env=env,
@@ -192,7 +193,10 @@ def found(host: str, *ids: str, env: dict | None = None, options: tuple = ()) ->
         return []
     if listed.returncode:
         raise Failed(f"restic snapshots: {listed.stderr.strip()}")
-    return sorted(json.loads(listed.stdout or "[]"), key=when)
+    taken = [
+        snapshot for snapshot in json.loads(listed.stdout or "[]") if snapshot["hostname"] == host
+    ]
+    return sorted(taken, key=when)
 
 
 def snapshots(*ids: str) -> list[dict]:

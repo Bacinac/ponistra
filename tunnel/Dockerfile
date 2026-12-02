@@ -1,6 +1,6 @@
 # The VPN tunnels (D54): WireGuard in user space and SoftEther's client, offered to the backend
 # as one SOCKS5 port.
-FROM golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9 AS build
+FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -10,7 +10,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /tunnel .
 
 # SoftEther VPN (Apache 2.0) from its source, its console against BSD libedit rather than GNU
 # readline; with OpenSSL 3.5 it leaves liboqs out by itself.
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS softether
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS softether
 ARG SOFTETHER=5.2.5190
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git cmake make gcc g++ pkgconf \
@@ -27,7 +27,7 @@ RUN cmake .. -DCMAKE_BUILD_TYPE=Release -DSE_PIDDIR=/run/softether -DSE_DBDIR=/r
     && mkdir /opt/softether \
     && cp vpnclient vpncmd hamcore.se2 libcedar.so libmayaqua.so /opt/softether/
 
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates libssl3t64 libsodium23 zlib1g \
        libedit2 \

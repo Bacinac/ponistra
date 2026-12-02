@@ -406,7 +406,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:18@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     container_name: ponistra_postgres
     logging: *log
     mem_limit: 2g
@@ -417,6 +417,7 @@ services:
     # Every WAL segment goes to volumes/wal once full, or after five minutes with anything written,
     # and the backend takes it into the snapshots; new segments start zeroed rather than recycled,
     # so one closed early compresses to almost nothing.
+    entrypoint: [sh, /etc/postgresql/start]
     command:
       - postgres
       - -c
@@ -434,6 +435,8 @@ services:
         target: /etc/postgresql/pg_hba.conf
       - source: archive
         target: /etc/postgresql/archive
+      - source: start
+        target: /etc/postgresql/start
     volumes:
       - ./volumes/postgres:/var/lib/postgresql
       - ./volumes/wal:/wal
@@ -456,6 +459,19 @@ configs:
       host replication all ::1/128 trust
       host all all all scram-sha-256
       host replication ponistra all scram-sha-256
+  # Postgres's own start, but not on a volume holding only another major's cluster: it would make an
+  # empty cluster beside it, where ponistra update upgrades that one instead.
+  start:
+    content: |
+      if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+        for other in /var/lib/postgresql/*/docker/PG_VERSION; do
+          if [ -s "$$other" ]; then
+            echo "postgres: $$other names Postgres $$(cat "$$other") and $$PGDATA holds no cluster; ponistra update upgrades it" >&2
+            exit 1
+          fi
+        done
+      fi
+      exec docker-entrypoint.sh "$$@"
   # A segment is written whole under its name, readable by the backend, and only once: Postgres
   # recycles it as soon as this succeeds, so the file must be on disk first.
   archive:

@@ -4,11 +4,11 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/backend:/w" -w /w ghcr.io/astral-sh/uv:0.13.5-python3.14-trixie-slim sh -c '
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/backend:/w" -w /w ghcr.io/astral-sh/uv:0.13.12-python3.14-trixie-slim sh -c '
     uv pip compile -q --generate-hashes --python-version 3.14 --overrides overrides.txt requirements.in -o requirements.lock
     uv pip compile -q --generate-hashes --python-version 3.14 --overrides overrides.txt requirements-dev.in -o requirements-dev.lock'
 # Debian trixie's python3, which the ocr image builds its venv from.
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/ocr:/w" -w /w ghcr.io/astral-sh/uv:0.13.5-python3.14-trixie-slim sh -c '
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/ocr:/w" -w /w ghcr.io/astral-sh/uv:0.13.12-python3.14-trixie-slim sh -c '
     uv pip compile -q --generate-hashes --python-version 3.13 requirements.in -o requirements.lock'
 # The frontend image's own npm, so that the locks are written by the npm that installs them.
 node=$(docker build -q --target node frontend)

@@ -111,7 +111,7 @@ def test_a_restore_builds_the_database_as_the_snapshot_left_it_and_puts_back_its
     assert backups.restore(snapshot, into) == "0.1.99"
     assert store.path_of(blob.sha256).read_bytes() == b"bytes the snapshot keeps"
     assert emails == [["ana@example.com"]]
-    assert (into / "data" / "PG_VERSION").read_text().strip() == "18"
+    assert (into / "data" / "PG_VERSION").read_text().strip() == backups.SERVER.parent.name
     assert not (into / "data" / "recovery.signal").exists()
 
 

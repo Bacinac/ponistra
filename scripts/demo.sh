@@ -164,7 +164,7 @@ if [[ $SHOTS == 1 ]]; then
   echo "demo: pictures"
   spec=shots.spec.ts browse -v "$run/shots:/shots"
   # libwebp's own tools (BSD), as the browser encodes no animation.
-  docker run --rm -v "$run/shots:/shots" -w /shots -e OWNER="$(id -u):$(id -g)" alpine:3.22 sh -euc '
+  docker run --rm -v "$run/shots:/shots" -w /shots -e OWNER="$(id -u):$(id -g)" alpine:3.24 sh -euc '
     apk add --no-cache -q libwebp-tools
     frames=""
     for each in "$@"; do
