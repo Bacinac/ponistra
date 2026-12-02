@@ -592,10 +592,13 @@ const keptCoordinators = () =>
       .map(({ round }) => round.coordinator),
   );
 
-const dismissedBy = (session) => {
+// Archiving a coordinator ends its round even before the round was closed, which would otherwise
+// keep it, and its coordinator with it, on the page.
+const dismissedBy = (session, archiving) => {
   const now = new Date().toISOString();
   for (const { file, round } of roundFiles())
-    if (round.closed && !round.dismissed && round.coordinator === session) writeJson(file, { ...round, dismissed: now });
+    if ((round.closed || archiving) && !round.dismissed && round.coordinator === session)
+      writeJson(file, { ...round, closed: round.closed ?? now, dismissed: now });
 };
 
 // Only an open chat's changes are read: its transcript is read whole, once and then as it grows.
@@ -1441,7 +1444,7 @@ const ordered = async (given) => {
     if (kind === 'open') await released(session);
     else {
       console.log(`the owner's ${kind} ends the chat ${session}`);
-      dismissedBy(session);
+      dismissedBy(session, kind === 'archive');
       if (kind === 'archive') archive([{ id: session, label: command.label }]);
       await ended(session);
     }
