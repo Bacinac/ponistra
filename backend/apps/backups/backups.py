@@ -291,6 +291,24 @@ def trim() -> None:
             (SPOOL / name).unlink()
 
 
+def forget_after(which: str) -> list[str]:
+    """Forgets the snapshots taken after snapshot which and the snapshots between taken since the
+    first of them: an update that put the release before it back leaves them of a database no
+    longer in place, and runs this before that release starts taking its own."""
+    named = found(HOST, which)
+    if len(named) != 1:
+        raise Failed(f"no snapshot {which}")
+    later = [snapshot for snapshot in found(HOST) if when(snapshot) > when(named[0])]
+    if not later:
+        return []
+    since = when(later[0])
+    gone = [snapshot["short_id"] for snapshot in later] + [
+        snapshot["short_id"] for snapshot in found(BETWEEN) if when(snapshot) >= since
+    ]
+    restic("forget", *gone)
+    return gone
+
+
 def between() -> None:
     with alone():
         repository()

@@ -180,6 +180,19 @@ def test_a_snapshot_with_a_dump_of_the_database_is_not_restored_here(into, tmp_p
         backups.restore(snapshot["id"], into)
 
 
+def test_an_update_put_back_forgets_the_snapshots_taken_after_the_one_before_it():
+    before = backups.backup()
+    after = backups.backup("after-9.9.9")
+    [taken] = [s for s in backups.found(backups.HOST) if s["short_id"] == after]
+    forgotten = backups.forget_after(before)
+    assert after in forgotten
+    assert [snapshot["id"] for snapshot in backups.snapshots()] == [before]
+    assert all(backups.when(s) < backups.when(taken) for s in backups.found(backups.BETWEEN))
+    assert backups.forget_after(before) == []
+    with pytest.raises(backups.Failed, match="0123abcd"):
+        backups.forget_after("0123abcd")
+
+
 def test_the_archived_segments_stay_until_the_snapshot_before_the_newest_needs_none(repository):
     old = repository / "000000010000000000000001.gz"
     history = repository / "00000002.history.gz"

@@ -217,8 +217,14 @@ forgotten() {
 		set -eu
 		last=$(pg_controldata "$PGDATA" | sed -n "s/^Latest checkpoint.s REDO WAL file: *//p")
 		[ -n "$last" ] || exit 1
-		ls /wal | sed -n "s/^\([0-9A-F]\{24\}\)\.gz$/\1/p" | awk -v last="$last" "substr(\$0, 1, 8) == substr(last, 1, 8) && \$0 > last" |
-			while read -r segment; do rm "/wal/$segment.gz"; done'
+		ls /wal | awk -v last="$last" "length(\$0) > 24 && substr(\$0, 1, 24) ~ /^[0-9A-F]+\$/ && substr(\$0, 1, 8) == substr(last, 1, 8) && substr(\$0, 1, 24) > last" |
+			while read -r name; do rm "/wal/$name"; done'
+}
+
+# The repository's locks let go of while no backend runs: a restic the stop cut short leaves its
+# lock behind, which restic takes for a live one for half an hour.
+unlocked() {
+	docker compose run --rm --no-deps -T --entrypoint restic backend unlock --remove-all
 }
 
 ready() {
@@ -410,6 +416,7 @@ across() {
 	unpack "$version"
 	settle "$version"
 	if docker compose up -d --wait --quiet-pull postgres >> "update-$version.log" 2>&1 &&
+		unlocked >> "update-$version.log" 2>&1 &&
 		docker compose run --rm --no-deps -T backend python manage.py backup --tag "after-$version" >> "update-$version.log" 2>&1 &&
 		started; then
 		dropped "$from" || fail "Ponistra $version runs on Postgres $to, and the cluster of Postgres $from could not be removed from volumes/postgres/$from"
@@ -419,12 +426,15 @@ across() {
 	fi
 	docker compose logs --no-color postgres backend >> "update-$version.log" 2>&1
 	docker compose stop -t 300 frontend backend postgres
+	left=
+	{ unlocked && docker compose run --rm --no-deps -T --entrypoint python backend manage.py snapshots --forget-after "$snapshot"; } >> "update-$version.log" 2>&1 ||
+		left="; the snapshots taken after $snapshot hold the database of Postgres $to and must be forgotten before a restore"
 	dropped "$to" || echo "ponistra: volumes/postgres/$to stays, and the next update replaces it" >&2
 	unpack "$old"
 	settle "$old"
 	forgotten || fail "$version did not start on Postgres $to, and the WAL it archived could not be told from that of Postgres $from in volumes/wal; $old stays down, update-$version.log"
 	started || fail "$version did not start on Postgres $to, and $old did not start again on the cluster of Postgres $from either; update-$version.log, docker compose logs postgres backend"
-	fail "$version did not start on Postgres $to, and $old runs again on the cluster of Postgres $from as it was left; the log is in update-$version.log"
+	fail "$version did not start on Postgres $to, and $old runs again on the cluster of Postgres $from as it was left; the log is in update-$version.log$left"
 }
 
 backup() {

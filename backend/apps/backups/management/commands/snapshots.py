@@ -9,14 +9,19 @@ class Command(BaseCommand):
     help = (
         "Lists the snapshots kept, or prints for a snapshot, latest or a moment the one a restore "
         "starts from, the version that took it and whether it holds a base or a dump of the "
-        "database."
+        "database, or forgets those taken after a snapshot."
     )
 
     def add_arguments(self, parser):
         parser.add_argument("--which", metavar="SNAPSHOT")
+        parser.add_argument("--forget-after", metavar="SNAPSHOT")
 
-    def handle(self, *args, which, **options):
+    def handle(self, *args, which, forget_after, **options):
         try:
+            if forget_after:
+                for forgotten in backups.forget_after(forget_after):
+                    self.stdout.write(f"forgot {forgotten}")
+                return
             if which:
                 self.which(which)
                 return
