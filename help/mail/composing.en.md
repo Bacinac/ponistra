@@ -10,7 +10,7 @@ You write a new message, a reply or a forward in the same form, which keeps what
 
 1. In Mail press {t:mail.compose}.
 2. Under {t:mail.sender} check the account you are sending from.
-3. Under {t:mail.to} type a name or address and choose a suggestion. You remove a recipient with {t:mail.removeRecipient}.
+3. Under {t:mail.to} choose one of the people you write to most, offered as soon as you click the field, or type a name or address and choose a suggestion. You remove a recipient with {t:mail.removeRecipient}.
 4. For further recipients press {t:mail.copies} and type them under {t:mail.cc} or {t:mail.bcc}.
 5. Type the {t:mail.subject} and the {t:mail.text}.
 6. Press {t:mail.send}. Meanwhile the button shows: {t:mail.sending}

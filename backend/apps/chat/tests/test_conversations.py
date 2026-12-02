@@ -339,4 +339,7 @@ def test_the_colleagues_a_conversation_may_start_with_are_found_by_name_or_addre
         "unanswered": [],
     }
     assert mine.get("/api/conversations/people?q=ivo").json()["people"] == []
-    assert mine.get("/api/conversations/people").json()["people"] == []
+    assert [each["address"] for each in mine.get("/api/conversations/people").json()["people"]] == [
+        "ana@example.com",
+        "marko@example.com",
+    ]

@@ -11,16 +11,19 @@ moved and how much of it they have not read: {…, "changed": <ISO time>, "unrea
 import json
 
 from anyio import CancelScope
+from django.db.models import Q
 
 from apps.chat.models import Member
 from apps.collab import live
 from apps.collab.server import same_origin
 from apps.core.asyncdb import database
+from apps.users.models import User
 
 from . import talk
 from .models import Guest, Meeting
 
 PATH = "/api/lobby"
+NAME = 200
 
 
 def waiting(user: int) -> list[dict]:
@@ -38,6 +41,31 @@ def told(meeting: Meeting) -> None:
     """Wakes the pages of everyone who may let the meeting's guests in."""
     people = Member.objects.filter(conversation_id=meeting.conversation_id)
     live.tell(*people.values_list("user_id", flat=True))
+
+
+def colleague(address: str) -> User | None:
+    """The user of the installation at the address, by their own or one of their accounts'."""
+    return (
+        User.objects.filter(is_active=True)
+        .filter(Q(email__iexact=address) | Q(mail_accounts__address__iexact=address))
+        .first()
+    )
+
+
+def asked(meeting: Meeting, user, name: str, address: str) -> Guest:
+    """The guest asked at the address, by a link of their own that an earlier one stays."""
+    found = meeting.guests.filter(address__iexact=address).first()
+    if found is None:
+        return Guest.objects.create(
+            meeting=meeting,
+            name=name[:NAME],
+            address=address.lower(),
+            state=Guest.State.ADMITTED,
+            by=user,
+        )
+    if found.state != Guest.State.ADMITTED:
+        answered(found, user, Guest.State.ADMITTED)
+    return found
 
 
 def answered(guest: Guest, by, state: str) -> None:

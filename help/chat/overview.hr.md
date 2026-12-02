@@ -7,7 +7,7 @@ Razgovori su kratke poruke među korisnicima instalacije: s jednim kolegom, u sk
 ### Novi razgovor
 
 1. Otvorite [razgovore](/chat) na traci s lijeve strane i pritisnite {t:chat.new}.
-2. U polje {t:chat.people} upišite kolege.
+2. U polju {t:chat.people} odaberite kolege, ponuđene po imenu čim kliknete u polje, ili upišite njihova imena.
 3. Za skupinu po želji upišite {t:chat.groupTitle}.
 4. Pritisnite {t:chat.start}. Razgovor se otvara.
 

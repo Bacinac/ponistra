@@ -4,17 +4,19 @@ answer, a change or a cancellation reaches the meeting it names, an attendee's a
 meeting the user called; and the user's answer goes back, by mail to the organizer, or through
 the organisation's server for a meeting of its calendar."""
 
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
 from logging import getLogger
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core.api import Refused
 from apps.core.asyncdb import database, waited
-from apps.mail import sending, signin
+from apps.mail import correspondents, sending, signin, translating
 from apps.mail.activesync import sync as activesync_sync
 from apps.mail.imap import Failed
 from apps.mail.models import Account, Message
@@ -390,18 +392,51 @@ def given(data: dict) -> list[dict] | None:
     return list(found.values())
 
 
+def _sending(user):
+    return user.mail_accounts.exclude(protocol=Account.Protocol.ACTIVESYNC).order_by(
+        "-default", "pk"
+    )
+
+
 def sender_of(user, email: str = "") -> Account:
     """The account the organizer's mail goes out from: the one with the address, else the
     default; Refused where the user has none that sends."""
-    accounts = user.mail_accounts.exclude(protocol=Account.Protocol.ACTIVESYNC).order_by(
-        "-default", "pk"
-    )
+    accounts = _sending(user)
     found = next((each for each in accounts if each.address.lower() == email.lower()), None)
     if found is None:
         found = accounts.first()
     if found is None:
         raise Refused(400, "no_account")
     return found
+
+
+def writer(user, addresses: list[str], among=None) -> Account:
+    """The account the people at the addresses are written from, of those given or else those
+    that send a calendar's invitation: one of the user's at their domain, so that the mail stays
+    on the organisation's own server, past no filter of mail from outside; else the one the user
+    last wrote to one of them from, or was last written to at; else the default."""
+    accounts = list(_sending(user) if among is None else among)
+    for address in addresses:
+        domain = address.rpartition("@")[2].lower()
+        same = next(
+            (each for each in accounts if each.address.lower().endswith(f"@{domain}")), None
+        )
+        if same is not None:
+            return same
+    for address in addresses:
+        last = correspondents.last_from(user, address)
+        found = next((each for each in accounts if each.pk == last), None)
+        if found is not None:
+            return found
+    return sender_of(user)
+
+
+def language_for(owner_id: int, address: str, fallback: str, known) -> str:
+    """The language of the user's newest mail with the address, among those known, else the
+    fallback."""
+    message = correspondents.latest(owner_id, address)
+    found = translating.language_of(message) if message is not None else None
+    return found if found in known else fallback
 
 
 def arranged(user, found: Found, before: Event | None, attendees: list[dict] | None) -> None:
@@ -426,7 +461,12 @@ def arranged(user, found: Found, before: Event | None, attendees: list[dict] | N
         )
     found.attendees = listed
     if listed:
-        account = sender_of(user, found.organizer.get("email", ""))
+        held_by = found.organizer.get("email", "")
+        account = (
+            sender_of(user, held_by)
+            if held_by
+            else writer(user, [each["email"] for each in listed])
+        )
         found.organizer = {
             "email": account.address,
             "name": user.get_full_name() or account.name or account.address,
@@ -507,35 +547,81 @@ def _when(event: Event, language: str) -> str:
     return f"{starts:{shape}} – {tail} ({event.zone or 'UTC'})"
 
 
+@dataclass
+class _Letter:
+    """One mail of a notice: the people who read it in one language, with one link to join."""
+
+    to: list[dict]
+    language: str
+    conference: str
+    ics: str
+
+
+def _meeting_of(conference: str):
+    from apps.meetings.models import Meeting
+
+    prefix = f"{settings.PUBLIC_URL}/meet/"
+    if not conference.startswith(prefix):
+        return None
+    try:
+        return Meeting.objects.filter(pk=uuid.UUID(conference[len(prefix) :])).first()
+    except ValueError:
+        return None
+
+
+def _letters(notice: Notice, fallback: str) -> list[_Letter]:
+    """The mails a notice goes out in: each person in the language of the organizer's mail with
+    them, and each guest from outside the installation with a link of their own into the meeting,
+    which lets them in without waiting at its door."""
+    from apps.meetings import lobby
+
+    owner = notice.account.owner
+    fallback = fallback if fallback in INVITING else "en"
+    meeting = _meeting_of(notice.event.conference) if notice.kind != "cancel" else None
+    letters: dict[tuple[str, str], _Letter] = {}
+    for each in notice.to:
+        email = each["email"]
+        language = language_for(owner.pk, email, fallback, INVITING)
+        if meeting is not None and lobby.colleague(email) is None:
+            link = lobby.asked(meeting, owner, each.get("name", ""), email).link
+            key = (language, email)
+            letter = _Letter([], language, link, ical.conferenced(notice.ics, link))
+        else:
+            key = (language, "")
+            letter = _Letter([], language, notice.event.conference, notice.ics)
+        letters.setdefault(key, letter).to.append(each)
+    return list(letters.values())
+
+
 async def told(language: str, notices: list[Notice]) -> None:
     """Sends each notice through the organizer's account and keeps a copy in their Sent folder;
     Refused where the server would not take it."""
-    words = INVITING.get(language, INVITING["en"])
     for notice in notices:
-        word, text = words[notice.kind]
-        lines = [
-            text.format(name=notice.event.organizer.get("name") or notice.account.address),
-            "",
-            notice.event.summary,
-            _when(notice.event, language),
-        ]
-        if notice.event.location:
-            lines.append(notice.event.location)
-        if notice.event.conference and notice.kind != "cancel":
-            lines.append(notice.event.conference)
-        if notice.event.description and notice.kind != "cancel":
-            lines += ["", notice.event.description]
-        to = [sending.address(each.get("name", ""), each["email"]) for each in notice.to]
-        message = sending.imip(
-            notice.account,
-            to,
-            f"{word}: {notice.event.summary}",
-            "\n".join(lines),
-            notice.ics,
-            "CANCEL" if notice.kind == "cancel" else "REQUEST",
-        )
-        try:
-            await sending.delivered(notice.account, message)
-        except Failed as failed:
-            raise Refused(502, failed.code) from None
-        await database(sending.recorded)(notice.account, message, None)
+        for letter in await database(_letters)(notice, language):
+            word, text = INVITING[letter.language][notice.kind]
+            lines = [
+                text.format(name=notice.event.organizer.get("name") or notice.account.address),
+                "",
+                notice.event.summary,
+                _when(notice.event, letter.language),
+            ]
+            if notice.event.location:
+                lines.append(notice.event.location)
+            if letter.conference and notice.kind != "cancel":
+                lines.append(letter.conference)
+            if notice.event.description and notice.kind != "cancel":
+                lines += ["", notice.event.description]
+            to = [sending.address(each.get("name", ""), each["email"]) for each in letter.to]
+            message = sending.imip(
+                notice.account,
+                to,
+                f"{word}: {notice.event.summary}",
+                "\n".join(lines),
+                letter.ics,
+                "CANCEL" if notice.kind == "cancel" else "REQUEST",
+            )
+            try:
+                await sending.delivered(notice.account, message)
+            except Failed as failed:
+                raise Refused(502, failed.code) from None
+            await database(sending.recorded)(notice.account, message, None)

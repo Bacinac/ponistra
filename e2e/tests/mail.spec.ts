@@ -436,9 +436,7 @@ test('an account is connected through its server settings, its mail kept once it
   await calling.getByLabel('Naziv', { exact: true }).fill(called);
   await calling.getByLabel('Pozvani').fill('Ana Kovač <ana@example.org>');
   await calling.getByLabel('Pozvani').press('Enter');
-  await expect(
-    calling.getByText('Pozvanima stiže pozivnica e-poštom', { exact: false }),
-  ).toBeVisible();
+  await expect(calling.getByText('Ana Kovač', { exact: true })).toBeVisible();
   await calling.getByRole('button', { name: 'Spremi' }).click();
   await expect(calling).toBeHidden({ timeout: 20_000 });
   await page.getByRole('button', { name: new RegExp(called) }).click();

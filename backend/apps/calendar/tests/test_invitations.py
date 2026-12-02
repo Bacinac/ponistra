@@ -1,16 +1,22 @@
+import io
 import json
+import secrets
 from email import policy
 from email.message import EmailMessage
 from itertools import count
 
 import pytest
+from django.utils import timezone
 
+from apps.blobs import store
 from apps.calendar import events, ical
 from apps.calendar.models import Calendar, Event, Invitation
 from apps.calendar.tests.test_sources import zone_blob
 from apps.mail import sending, taking
-from apps.mail.models import Account, Source
+from apps.mail.models import Account, Correspondent, Message, Source
 from apps.mail.tests.eas import appointment, everything
+from apps.meetings.models import Guest, Meeting
+from apps.users.models import User
 
 pytestmark = pytest.mark.django_db
 
@@ -401,3 +407,65 @@ def test_one_occurrence_of_the_series_called_is_changed_and_another_taken_back(
     text, method = carried(delivered[0][1])
     assert (method, "RECURRENCE-ID;TZID=Europe/Zagreb:20261117T090000" in text) == ("CANCEL", True)
     assert "STATUS:CANCELLED" in text
+
+
+def test_a_guest_is_invited_in_the_account_and_language_of_their_mail_with_a_link_of_their_own(
+    signed_in, owner, inbox, own, delivered, settings
+):
+    settings.PUBLIC_URL = "https://ponistra.example"
+    work = Account.objects.create(
+        owner=owner,
+        address="ivo@tvrtka.test",
+        username="ivo@tvrtka.test",
+        secret=b"",
+        imap_host="imap.tvrtka.test",
+        smtp_host="smtp.tvrtka.test",
+    )
+    key = secrets.token_hex(8)
+    Message.objects.create(
+        owner=owner,
+        folder=taking.folder(work, "sent", ["Sent"]),
+        account=work,
+        key=key,
+        raw=store.put(io.BytesIO(key.encode())),
+        message_id=f"<{key}@tvrtka.test>",
+        subject="Kratki sastanak sutra",
+        sender={"name": "Ivo", "address": "ivo@tvrtka.test"},
+        to=[{"name": "Max", "address": "Max@Moneo.test"}],
+        date=timezone.now(),
+        text="Pozdrav,\n\nnemam ništa fiksno zakazano za sutra, tako da može u bilo koje vrijeme. "
+        "Ako možete samo poslati natuknice o te dvije teme s kojima bismo se bavili.\n\nlp,",
+    )
+    Correspondent.objects.create(
+        owner=owner, address="max@moneo.test", written=1, last=timezone.now(), sent_from=work
+    )
+    User.objects.create_user("ana@kolege.test", "Kamen-Most-Rijeka-72", first_name="Ana")
+    meeting = Meeting.objects.made("Moneo", owner)
+    made = kept_event(
+        signed_in,
+        language="en",
+        calendar=own.pk,
+        summary="Moneo",
+        start="2026-12-02T10:15",
+        end="2026-12-02T10:30",
+        conference=meeting.link,
+        attendees=[{"email": "max@moneo.test", "name": "Max"}, {"email": "ana@kolege.test"}],
+    )
+    assert made.status_code == 201, made.content
+    assert Event.objects.get(pk=made.json()["id"]).organizer["email"] == "ivo@tvrtka.test"
+    guest = Guest.objects.get(meeting=meeting)
+    assert (guest.address, guest.state) == ("max@moneo.test", Guest.State.ADMITTED)
+    told = {message["To"]: (account, message) for account, message in delivered}
+    assert sorted(told) == ["Max <max@moneo.test>", "ana@kolege.test"]
+
+    account, message = told["Max <max@moneo.test>"]
+    body = message.get_body(("plain",)).get_content()
+    assert (account, message["Subject"]) == (work, "Poziv: Moneo")
+    assert "vas poziva na sastanak" in body and guest.link in body
+    assert guest.link in carried(message)[0].replace("\r\n ", "")
+
+    account, message = told["ana@kolege.test"]
+    body = message.get_body(("plain",)).get_content()
+    assert (account, message["Subject"]) == (work, "Invitation: Moneo")
+    assert meeting.link in body and "guest=" not in body
+    assert "guest=" not in carried(message)[0].replace("\r\n ", "")

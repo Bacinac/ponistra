@@ -1882,9 +1882,6 @@ function EventForm({
                       .join(', ')}
                   </p>
                 )}
-                {form.attendees.length > 0 && (
-                  <p className="text-xs text-muted">{t('calendar.inviteNote')}</p>
-                )}
               </div>
             )}
           </Labelled>

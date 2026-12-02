@@ -4631,8 +4631,6 @@ export const en: Record<MessageKey, string> = {
   'calendar.attendees': 'Attendees',
   'calendar.organizer': 'Organiser',
   'calendar.field.attendees': 'Invited',
-  'calendar.inviteNote':
-    'The invited get an invitation by mail from your account; changes and a cancellation are told the same way.',
   'calendar.resources': 'Rooms and resources',
   'calendar.seats': 'seats',
   'calendar.taken': 'taken',

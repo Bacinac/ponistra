@@ -204,9 +204,10 @@ def shown(found: Conversation, user) -> dict:
 
 @api("GET")
 def people(request):
-    """The colleagues a conversation may be started with, by the start of a name or address."""
+    """The colleagues a conversation may be started with, by the start of a name or address, and
+    the first of them by name before anything is typed."""
     typed = request.GET.get("q", "").strip()[:200]
-    found = search.colleagues(request.user, typed)[:OFFERED] if typed else []
+    found = search.colleagues(request.user, typed)[:OFFERED]
     return JsonResponse(
         {
             "people": [{"name": each.get_full_name(), "address": each.email} for each in found],

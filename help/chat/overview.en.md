@@ -7,7 +7,7 @@ Conversations are short messages among the installation's users: with one collea
 ### A new conversation
 
 1. Open [conversations](/chat) on the rail on the left and press {t:chat.new}.
-2. In the {t:chat.people} field type your colleagues.
+2. In the {t:chat.people} field choose your colleagues, offered by name as soon as you click the field, or type their names.
 3. For a group, type the {t:chat.groupTitle} if you wish.
 4. Press {t:chat.start}. The conversation opens.
 

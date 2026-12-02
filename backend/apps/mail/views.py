@@ -1687,10 +1687,12 @@ def _colleagues(user, typed: str) -> list[dict]:
 async def people(request):
     """Whom the user may be writing to as they type: their contacts, then their colleagues in
     the installation, then the people of their mail, whom they wrote to most first, then those the
-    directories of their organisations find; and the accounts whose directory did not answer."""
+    directories of their organisations find; and the accounts whose directory did not answer.
+    Before they type, the people they wrote to most."""
     typed = request.GET.get("q", "").strip()[:200]
     if not typed:
-        return JsonResponse({"people": [], "unanswered": []})
+        found = await database(correspondents.frequent)(request.user)
+        return JsonResponse({"people": found, "unanswered": []})
     found = await database(contacts.addresses)(request.user, typed, correspondents.MOST)
     found += await database(_colleagues)(request.user, typed)
     found += await database(correspondents.matching)(request.user, typed)
@@ -1717,16 +1719,9 @@ async def people(request):
 def sender(request):
     """The account a new message to the address goes from: the one the user last wrote to them
     from, else the one they last wrote to; none where the mail knows neither."""
-    return JsonResponse({"account": _last_from(request.user, request.GET.get("to", ""))})
-
-
-def _last_from(user, address: str) -> int | None:
-    found = (
-        Correspondent.objects.filter(owner=user, address=address.strip().lower())
-        .values_list("sent_from", "reached")
-        .first()
+    return JsonResponse(
+        {"account": correspondents.last_from(request.user, request.GET.get("to", ""))}
     )
-    return found and (found[0] or found[1])
 
 
 @api("POST")
@@ -1908,7 +1903,7 @@ def described_unsent(unsent: Unsent) -> dict:
 def _agent_sends_from(user, chosen: int | None, address: str) -> Account:
     if chosen is not None:
         return _mine(user, chosen)
-    last = Account.objects.filter(owner=user, pk=_last_from(user, address)).first()
+    last = Account.objects.filter(owner=user, pk=correspondents.last_from(user, address)).first()
     found = last or Account.objects.filter(owner=user).order_by("-default", "pk").first()
     if found is None:
         raise Refused(404, "not_found")

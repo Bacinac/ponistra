@@ -10,7 +10,7 @@ Novu poruku, odgovor ili prosljeđivanje pišete u istom obrascu, koji sam čuva
 
 1. U Pošti pritisnite {t:mail.compose}.
 2. Pod {t:mail.sender} provjerite račun s kojeg šaljete.
-3. Pod {t:mail.to} upišite ime ili adresu i odaberite prijedlog. Primatelja uklanjate pomoću {t:mail.removeRecipient}.
+3. Pod {t:mail.to} odaberite jednu od osoba kojima najčešće pišete, ponuđenih čim kliknete u polje, ili upišite ime ili adresu i odaberite prijedlog. Primatelja uklanjate pomoću {t:mail.removeRecipient}.
 4. Za dodatne primatelje pritisnite {t:mail.copies} pa ih upišite pod {t:mail.cc} ili {t:mail.bcc}.
 5. Upišite {t:mail.subject} i {t:mail.text}.
 6. Pritisnite {t:mail.send}. Dok traje, gumb prikazuje: {t:mail.sending}

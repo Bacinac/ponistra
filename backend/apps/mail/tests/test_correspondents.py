@@ -103,7 +103,8 @@ def test_addresses_are_completed_by_the_start_of_a_word_colleagues_and_whom_the_
     assert completed("đurđa") == completed("Durda") == ["durda@x.test"]
     assert completed("ivo hor") == ["ivo.horvat@x.test"]
     assert completed("ana") == ["ana@example.com", "ana.bosko@x.test"]
-    assert completed("vat") == completed("  ") == []
+    assert completed("vat") == []
+    assert completed("  ") == ["ivo.horvat@x.test", "ana.bosko@x.test", "durda@x.test"]
 
 
 def test_a_message_to_someone_goes_from_the_account_the_user_last_wrote_to_them_from(

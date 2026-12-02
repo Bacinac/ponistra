@@ -7,13 +7,12 @@ from urllib.parse import urlsplit
 
 from asgiref.sync import async_to_sync
 from django.db import transaction
-from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from apps.calendar.invitations import sender_of
+from apps.calendar import invitations
 from apps.calendar.models import Event
 from apps.chat import conversations
 from apps.chat.models import Conversation, Member
@@ -24,7 +23,6 @@ from apps.documents.models import Node
 from apps.documents.views import board_frame, board_page, file_name
 from apps.mail import sending
 from apps.mail.imap import Failed
-from apps.mail.models import Account
 from apps.users.models import User
 
 from . import livekit, lobby, recordings, rings, rooms, stage
@@ -37,8 +35,8 @@ TITLE = 1000
 TABS = 20
 TAB = 2000
 WEB = {"http", "https"}
-# What the people asked into a meeting from outside the installation read, in the language the
-# user reads PONISTRA in.
+# What the people asked into a meeting from outside the installation read, in the language of the
+# user's mail with them, else the one the user reads PONISTRA in.
 ASKED = {
     "hr": (
         "{name} vas zove u sastanak",
@@ -208,50 +206,31 @@ def _people(given) -> list:
     return found
 
 
-def _writer(user, address) -> Account:
-    """The account a person outside is written from: one of the user's at their domain, so that
-    the mail stays on the organisation's own server, past no filter of mail from outside; else
-    the one the user's mail goes out from."""
-    domain = address.domain.lower()
-    same = user.mail_accounts.filter(address__iendswith=f"@{domain}").order_by("-default", "pk")
-    return same.first() or sender_of(user)
-
-
-def _asked(user, pk: uuid.UUID, people: list) -> tuple[Meeting, dict, list]:
+def _asked(user, pk: uuid.UUID, people: list, language: str) -> tuple[Meeting, dict, list]:
     """The meeting, the colleagues among the people by the address they asked, and those outside
-    the installation each with the link that lets them in and the account they are written
-    from."""
+    the installation each with the link that lets them in, the account they are written from and
+    the language they read."""
     found = _found(pk)
     colleagues, outside = {}, []
     for each in people:
         address = each.addr_spec.lower()
-        colleague = (
-            User.objects.filter(is_active=True)
-            .filter(Q(email__iexact=address) | Q(mail_accounts__address__iexact=address))
-            .first()
-        )
+        colleague = lobby.colleague(address)
         if colleague is None:
             outside.append(each)
         elif colleague.pk != user.pk:
             colleagues[address] = colleague
-    written = [(each, _let_in(found, user, each).link, _writer(user, each)) for each in outside]
-    return found, colleagues, written
-
-
-def _let_in(meeting: Meeting, user, address) -> Guest:
-    """The guest asked at the address, by a link of their own that an earlier one stays."""
-    asked = meeting.guests.filter(address__iexact=address.addr_spec).first()
-    if asked is None:
-        return Guest.objects.create(
-            meeting=meeting,
-            name=address.display_name[:NAME],
-            address=address.addr_spec.lower(),
-            state=Guest.State.ADMITTED,
-            by=user,
+    written = [
+        (
+            each,
+            lobby.asked(found, user, each.display_name, each.addr_spec).link,
+            invitations.writer(
+                user, [each.addr_spec], user.mail_accounts.order_by("-default", "pk")
+            ),
+            invitations.language_for(user.pk, each.addr_spec, language, ASKED),
         )
-    if asked.state != Guest.State.ADMITTED:
-        lobby.answered(asked, user, Guest.State.ADMITTED)
-    return asked
+        for each in outside
+    ]
+    return found, colleagues, written
 
 
 @transaction.atomic
@@ -269,11 +248,11 @@ async def invite(request, pk):
     data = body(request)
     user = request.user
     people = _people(data.get("people"))
-    found, colleagues, outside = await database(_asked)(user, pk, people)
+    language = data.get("language") if data.get("language") in ASKED else "en"
+    found, colleagues, outside = await database(_asked)(user, pk, people, language)
     if outside:
-        language = data.get("language") if data.get("language") in ASKED else "en"
-        title, text = ASKED[language]
-        for address, link, account in outside:
+        for address, link, account, read in outside:
+            title, text = ASKED[read]
             name = user.get_full_name() or account.name or account.address
             message = sending.composed(
                 account,
@@ -294,7 +273,7 @@ async def invite(request, pk):
     return JsonResponse(
         {
             "rung": sorted(each.get_full_name() or each.email for each in colleagues.values()),
-            "written": [address.addr_spec for address, _, _ in outside],
+            "written": [address.addr_spec for address, *_ in outside],
         }
     )
 

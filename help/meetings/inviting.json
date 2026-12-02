@@ -13,11 +13,13 @@
     "frontend/src/invite.tsx#Rings": "46622909b06e",
     "frontend/src/ringing.tsx#Ringing": "1e983ec357aa",
     "frontend/src/ringing.tsx#useRingTone": "d94f5b3fbb7f",
-    "backend/apps/meetings/views.py#invite": "231724685010",
-    "backend/apps/meetings/views.py#_let_in": "8bfb46aa8cc4",
+    "backend/apps/meetings/views.py#invite": "657a9dea60a3",
     "backend/apps/meetings/views.py#_rung": "79f7052960db",
     "backend/apps/meetings/views.py#decline": "1e0116a65c61",
     "backend/apps/meetings/rings.py#ring": "80a2bb1cd572",
-    "backend/apps/meetings/rings.py#RINGING": "68cf783896d8"
+    "backend/apps/meetings/rings.py#RINGING": "68cf783896d8",
+    "backend/apps/meetings/lobby.py#asked": "d32e4e96b795",
+    "backend/apps/calendar/invitations.py#writer": "fb44919845a0",
+    "backend/apps/calendar/invitations.py#language_for": "2472ec2eeb0c"
   }
 }

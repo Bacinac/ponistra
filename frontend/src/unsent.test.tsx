@@ -53,6 +53,7 @@ function mailbox(waiting = new Map<number, Record<string, unknown>>()) {
     }),
     'GET /api/translation': () => ({ languages: null, automatic: false, known: ['hr', 'en'] }),
     'GET /api/mail/sender': () => ({ account: null }),
+    'GET /api/mail/people': () => ({ people: [], unanswered: [] }),
     'GET /api/mail/drafts': () => ({ drafts: [] }),
     'GET /api/mail/unsent': () => ({ unsent: [...kept.values()].reverse() }),
     'GET /api/mail/later': () => ({ later: [...waiting.values()] }),

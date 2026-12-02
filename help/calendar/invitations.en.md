@@ -29,7 +29,7 @@ You can also answer an invitation in the message itself, as [reading a message](
 
 ## How it works
 
-The invitation goes by email from your account: the one with the organiser's address or, if there is none, the default one. If you change the time, the place or anything else that matters, everyone invited gets a new invitation; people you only added get the invitation alone, and those removed, and everyone when you delete the event, are told of the cancellation.
+The invitation goes by email from your account: the one with the organiser's address; for a new meeting, one at the domain of someone invited, else the one you last wrote to them from, else the default one. Each person gets it in the language of your last mail with them, else in the language you read Ponistra in. With a Ponistra meeting, someone invited from outside the installation gets a link of their own, in the mail and in the calendar part, that lets them in without waiting at the door. If you change the time, the place or anything else that matters, everyone invited gets a new invitation; people you only added get the invitation alone, and those removed, and everyone when you delete the event, are told of the cancellation.
 
 An invitation that reaches you by mail goes into your calendar and awaits your answer. Your answer goes to the organiser by email, and for an event of an organisation calendar through the organisation's server. The answers of those invited arrive by mail and are written beside their names, and the organiser's change or cancellation changes the event in your calendar.
 

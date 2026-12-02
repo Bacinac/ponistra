@@ -688,6 +688,18 @@ def requested(master: Event, parts: list[Event], now: datetime) -> str:
     )
 
 
+def conferenced(text: str, link: str) -> str:
+    """The iCalendar with the link to join in place of the one its events carry."""
+    calendar = Calendar.from_ical(text)
+    for component in calendar.walk("VEVENT"):
+        if "CONFERENCE" in component:
+            del component["CONFERENCE"]
+            component.add(
+                "CONFERENCE", link, parameters={"VALUE": "URI", "FEATURE": ["AUDIO", "VIDEO"]}
+            )
+    return calendar.to_ical().decode()
+
+
 def cancelled(event: Event, master: Event, to: list[dict], now: datetime) -> str:
     """The meeting, or its one occurrence, as iMIP takes it back from the attendees named: the
     organizer's next sequence, so that it outranks what they hold."""

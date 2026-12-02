@@ -29,7 +29,7 @@ Na pozivnicu možete odgovoriti i u samoj poruci, kako opisuje [čitanje poruke]
 
 ## Kako radi
 
-Pozivnica odlazi e-poštom s vašeg računa, i to s onoga s adresom organizatora ili, ako takvog nema, sa zadanog. Promijenite li vrijeme, mjesto ili drugo bitno, svi pozvani dobivaju novu pozivnicu; osobe koje ste samo dodali dobivaju pozivnicu same, a uklonjenima i svima kad događaj obrišete javlja se otkazivanje.
+Pozivnica odlazi e-poštom s vašeg računa, i to s onoga s adresom organizatora; za novi sastanak s računa na domeni nekoga od pozvanih, inače s onoga s kojeg ste mu zadnji put pisali, inače sa zadanog. Svaka je osoba dobiva na jeziku vaše zadnje poruke s njom, inače na jeziku na kojem čitate Ponistru. Uz sastanak u Ponistri pozvani izvan instalacije dobiva, u poruci i u dijelu za kalendar, poveznicu samo za sebe koja ga pušta u sastanak bez čekanja na ulazu. Promijenite li vrijeme, mjesto ili drugo bitno, svi pozvani dobivaju novu pozivnicu; osobe koje ste samo dodali dobivaju pozivnicu same, a uklonjenima i svima kad događaj obrišete javlja se otkazivanje.
 
 Pozivnica koja vam stigne poštom ulazi u vaš kalendar i čeka odgovor. Vaš odgovor odlazi organizatoru e-poštom, a za događaj kalendara organizacije preko poslužitelja organizacije. Odgovori pozvanih stižu poštom i upisuju se uz njihova imena, a promjena ili otkazivanje organizatora mijenja događaj u vašem kalendaru.
 

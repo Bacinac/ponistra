@@ -4623,8 +4623,6 @@ export const hr = {
   'calendar.attendees': 'Sudionici',
   'calendar.organizer': 'Organizator',
   'calendar.field.attendees': 'Pozvani',
-  'calendar.inviteNote':
-    'Pozvanima stiže pozivnica e-poštom s vašeg računa; promjena i otkazivanje javljaju se isto.',
   'calendar.resources': 'Sobe i resursi',
   'calendar.seats': 'mjesta',
   'calendar.taken': 'zauzeto',

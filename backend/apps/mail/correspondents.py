@@ -5,7 +5,8 @@ import re
 from collections.abc import Iterable
 
 from django.db import connection
-from django.db.models import F, TextField, Value
+from django.db.models import BooleanField, F, Q, TextField, Value
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import Concat
 
 from apps.search.pdf import folded
@@ -16,6 +17,11 @@ from .models import Account, Message, Role
 # Most whom the user may mean, whom they wrote to most first.
 MOST = 8
 UNCOUNTED = {Role.DRAFTS, Role.JUNK}
+# Whether the message went to the address, whatever case its headers wrote it in.
+WENT_TO = (
+    'EXISTS (SELECT 1 FROM jsonb_array_elements(mail_message."to") AS each'
+    " WHERE lower(each->>'address') = %s)"
+)
 # Addresses that take no answer, however much of the user's mail comes from them.
 UNANSWERED = r"^(no-?reply|do-?not-?reply|mailer-daemon)\M"
 
@@ -122,3 +128,34 @@ def matching(user, typed: str) -> list[dict]:
         found = found.filter(words__regex=rf"\m{re.escape(word)}")
     found = found.exclude(address__regex=UNANSWERED).order_by("-written", "-heard", "-last")
     return [{"name": each.name, "address": each.address} for each in found[:MOST]]
+
+
+def frequent(user) -> list[dict]:
+    """The people the user wrote to most, offered before they type anything."""
+    found = user.mail_correspondents.exclude(address__regex=UNANSWERED).order_by(
+        "-written", "-heard", "-last"
+    )
+    return [{"name": each.name, "address": each.address} for each in found[:MOST]]
+
+
+def latest(owner_id: int, address: str) -> Message | None:
+    """The newest message the user wrote to the address or had from it."""
+    address = address.strip().lower()
+    return (
+        Message.objects.filter(owner_id=owner_id)
+        .exclude(folder__role__in=UNCOUNTED)
+        .alias(went=RawSQL(WENT_TO, [address], output_field=BooleanField()))
+        .filter(Q(sender__address__iexact=address) | Q(went=True))
+        .order_by("-date")
+        .first()
+    )
+
+
+def last_from(user, address: str) -> int | None:
+    """The account the user last wrote to the address from, else the one it last wrote to."""
+    found = (
+        user.mail_correspondents.filter(address=address.strip().lower())
+        .values_list("sent_from", "reached")
+        .first()
+    )
+    return found and (found[0] or found[1])

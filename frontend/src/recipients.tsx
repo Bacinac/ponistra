@@ -75,9 +75,10 @@ function reachable(address: string): boolean {
   return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address);
 }
 
-/** The people a message goes to, each a chip: chosen as the user types from the people of their
- * mail and the directory of their organisation, or written out whole; `source` offers others,
- * such as the installation's colleagues alone. */
+/** The people a message goes to, each a chip: chosen from those the user writes to most as the
+ * field opens, then as they type from the people of their mail and the directory of their
+ * organisation, or written out whole; `source` offers others, such as the installation's
+ * colleagues alone. */
 export function Recipients({
   id,
   people,
@@ -100,15 +101,15 @@ export function Recipients({
   const found = useQuery({
     queryKey: ['people', source, settled],
     queryFn: () => getJson<Found>(`${source}?${new URLSearchParams({ q: settled })}`),
-    enabled: settled.length > 0,
+    enabled: open,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
   const chosen = new Set(people.map((each) => each.address.toLowerCase()));
-  const offered = typed.trim()
-    ? (found.data?.people ?? []).filter((each) => !chosen.has(each.address.toLowerCase()))
-    : [];
-  const unanswered = typed.trim() ? (found.data?.unanswered ?? []) : [];
+  const offered = (found.data?.people ?? []).filter(
+    (each) => !chosen.has(each.address.toLowerCase()),
+  );
+  const unanswered = found.data?.unanswered ?? [];
   const shown = open && (offered.length > 0 || unanswered.length > 0);
 
   function add(given: Person[]) {
@@ -116,6 +117,7 @@ export function Recipients({
     if (fresh.length > 0) onChange([...people, ...fresh]);
     setTyped('');
     setActive(-1);
+    setOpen(false);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -194,6 +196,7 @@ export function Recipients({
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
