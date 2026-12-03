@@ -1,0 +1,211 @@
+// What Ponistra's tools ask of the workspace for a chat (SA3): projects.mjs run as the workspace runs
+// it, over a stand-in for Claude Code, and asked over HTTP as Ponistra asks it. It runs from a copy
+// beside the image's node_modules, as the image runs it. Run: node --test workspace/
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test';
+
+const MODULES = '/etc/ponistra/node_modules';
+const HOME = mkdtempSync(join(tmpdir(), 'ponistra-projects-'));
+const ROOT = join(HOME, 'code');
+const FOLDER = join(ROOT, 'project');
+const SERVICE = join(HOME, 'service');
+const LOG = join(HOME, 'log');
+const SESSIONS = join(HOME, '.claude', 'sessions');
+const ROUNDS = join(HOME, '.claude', 'ponistra-rounds');
+const HOSTED = join(HOME, '.claude', 'ponistra-hosted.json');
+const BINARY = join(HOME, '.local/share/claude/versions/9.9.9');
+const TOKEN = 'workspace-token';
+const URL_OF = 'http://127.0.0.1:8081/ponistra';
+for (const folder of [join(FOLDER, '.git'), join(HOME, '.claude', 'projects'), SERVICE, LOG, SESSIONS, dirname(BINARY), join(HOME, '.local/bin')]) mkdirSync(folder, { recursive: true });
+writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistra: { type: 'http', url: 'http://ponistra.invalid/api/mcp', headers: { Authorization: 'Bearer owner' } } } }));
+
+// Claude Code as far as these paths need it: it registers idle, answers each message and keeps
+// what it was told.
+writeFileSync(
+  BINARY,
+  `#!${process.execPath}
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const args = process.argv.slice(2);
+const named = args.find((each) => each.startsWith('--session-id=') || each.startsWith('--resume='));
+const session = named ? named.split('=')[1] : 'measure';
+const log = join(${JSON.stringify(LOG)}, session + '.jsonl');
+appendFileSync(log, JSON.stringify({ args }) + '\\n');
+if (named) {
+  const stat = readFileSync('/proc/self/stat', 'latin1');
+  writeFileSync(join(${JSON.stringify(SESSIONS)}, process.pid + '.json'), JSON.stringify({
+    pid: process.pid, sessionId: session, cwd: process.cwd(), startedAt: Date.now(),
+    procStart: stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19], status: 'idle', updatedAt: Date.now(),
+  }));
+}
+const out = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
+let rest = '';
+process.stdin.on('data', (part) => {
+  rest += part;
+  let at;
+  while ((at = rest.indexOf('\\n')) >= 0) {
+    const line = rest.slice(0, at);
+    rest = rest.slice(at + 1);
+    appendFileSync(log, line + '\\n');
+    const message = JSON.parse(line);
+    const subtype = message.request?.subtype;
+    if (message.type === 'user') {
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: 'heard' }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, result: 'done', session_id: session });
+    } else if (subtype === 'get_usage') {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: '2026-12-04T03:00:00Z' }, seven_day: { utilization: 1, resets_at: '2026-12-08T09:00:00Z' } } } } });
+    } else if (subtype === 'initialize') {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { models: [] } } });
+    } else if (subtype) {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {} } });
+    }
+  }
+});
+`,
+  { mode: 0o755 },
+);
+symlinkSync(BINARY, join(HOME, '.local/bin/claude'));
+// Where the editor's extension kept it, until the workspace runs without the editor (SA5).
+const EXTENSION = join(HOME, '.local/share/code-server/extensions/anthropic.claude-code-9.9.9/resources/native-binary');
+mkdirSync(EXTENSION, { recursive: true });
+symlinkSync(BINARY, join(EXTENSION, 'claude'));
+
+const here = dirname(fileURLToPath(import.meta.url));
+for (const name of readdirSync(here)) if (name.endsWith('.mjs') && !name.endsWith('.test.mjs')) copyFileSync(join(here, name), join(SERVICE, name));
+symlinkSync(MODULES, join(SERVICE, 'node_modules'));
+
+let service;
+let errors = '';
+// Ponistra, which hears what changed and takes it.
+const ponistra = createServer((request, response) => {
+  request.resume();
+  request.on('end', () => {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(request.url === '/api/workspace/worked' ? '{"read": {}, "last": {}, "removal": null}' : '{}');
+  });
+});
+
+const asked = async (method, path, body) => {
+  const answer = await fetch(`${URL_OF}/${path}`, {
+    method,
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    ...(body && { body: JSON.stringify(body) }),
+  });
+  return { status: answer.status, body: await answer.json() };
+};
+
+const until = async (what, within = 10000) => {
+  const since = Date.now();
+  for (;;) {
+    const found = await what();
+    if (found) return found;
+    if (Date.now() - since > within) throw new Error(`not within ${within} ms: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+};
+
+const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+const markOf = (session) => readJson(HOSTED)?.find((each) => each.session === session)?.mark;
+const told = (session) =>
+  existsSync(join(LOG, `${session}.jsonl`))
+    ? readFileSync(join(LOG, `${session}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    : [];
+const saidTo = (session) =>
+  told(session)
+    .filter((each) => each.type === 'user')
+    .map((each) => each.message.content.find((part) => part.type === 'text')?.text ?? '');
+
+before(async () => {
+  assert.ok(existsSync(MODULES), `the workspace's image keeps its modules in ${MODULES}`);
+  await new Promise((resolve) => ponistra.listen(0, '127.0.0.1', resolve));
+  service = spawn(process.execPath, [join(SERVICE, 'projects.mjs')], {
+    cwd: SERVICE,
+    env: { ...process.env, HOME, PONISTRA_ROOT: ROOT, PONISTRA_WORKSPACE_TOKEN: TOKEN, PONISTRA_PUBLIC_URL: `http://127.0.0.1:${ponistra.address().port}` },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  service.stderr.on('data', (part) => {
+    errors = (errors + part).slice(-4000);
+  });
+  await until(async () => {
+    try {
+      return (await asked('GET', 'projects')).status === 200;
+    } catch {
+      return false;
+    }
+  }).catch((error) => {
+    throw new Error(`the service did not start: ${errors}`, { cause: error });
+  });
+});
+
+after(() => {
+  service?.kill();
+  ponistra.close();
+});
+
+test('a chat opens a round it coordinates, its chats report to it, and messages reach each chat', async (t) => {
+  let passed = false;
+  t.after(() => {
+    if (!passed && errors) console.error(errors);
+  });
+  const begun = await asked('POST', 'commands', { id: 1, kind: 'chat', folder: FOLDER, text: 'divide the work' });
+  assert.equal(begun.status, 200);
+  const coordinator = begun.body.session;
+  const lead = await until(() => markOf(coordinator));
+  const [{ args }] = await until(() => told(coordinator).length && told(coordinator));
+  const server = JSON.parse(args.find((each) => each.startsWith('--mcp-config=')).slice('--mcp-config='.length)).mcpServers.ponistra;
+  assert.equal(server.headers['X-Ponistra-Chat'], lead);
+
+  assert.deepEqual(await asked('POST', 'agents/chats', {}), { status: 403, body: { error: 'not_a_chat' } });
+  const alone = await asked('POST', 'agents/chats', { caller: lead });
+  assert.equal(alone.body.me.id, coordinator);
+  assert.deepEqual(alone.body.rounds, []);
+
+  const opened = await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Two tasks', chats: ['Task one', 'Task two'], start: true });
+  assert.equal(opened.status, 200);
+  assert.equal(opened.body.round, 'project-1');
+  assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Again', chats: ['x'] })).body.error, 'round_exists');
+  assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-2', title: 'None', chats: [] })).body.error, 'invalid_chats');
+  const round = await until(() => {
+    const kept = readJson(join(ROUNDS, 'project-1.json'));
+    return kept?.chats.every((chat) => chat.sessionId && markOf(chat.sessionId)) && kept;
+  });
+  assert.equal(round.coordinator, coordinator);
+  assert.equal(round.folder, FOLDER);
+  const [one, two] = round.chats.map((chat) => chat.sessionId);
+  await until(() => saidTo(one).includes('Task one') && saidTo(two).includes('Task two'));
+
+  const reported = await asked('POST', 'agents/report', { caller: markOf(one), state: 'done', text: 'branch one, all green' });
+  assert.equal(reported.body.state, 'done');
+  await until(() => saidTo(coordinator).some((text) => text.includes(`from="${one}"`) && text.includes('DONE: branch one, all green')));
+  assert.equal((await asked('POST', 'agents/report', { caller: lead, state: 'done', text: 'x' })).body.error, 'not_in_round');
+  assert.equal((await asked('POST', 'agents/report', { caller: markOf(two), state: 'over', text: 'x' })).body.error, 'invalid_state');
+
+  const seen = await asked('POST', 'agents/chats', { caller: lead });
+  const byId = new Map(seen.body.chats.map((chat) => [chat.id, chat]));
+  assert.deepEqual([byId.get(one).round, byId.get(one).role], ['project-1', 'chat']);
+  assert.equal(seen.body.me.role, 'coordinator');
+  const [shown] = seen.body.rounds;
+  assert.deepEqual(shown.chats.map(({ task, report }) => [task, report?.state ?? null]), [
+    ['Task one', 'done'],
+    ['Task two', null],
+  ]);
+
+  assert.deepEqual((await asked('POST', 'agents/message', { caller: lead, to: two, text: 'how far?' })).body, { to: two });
+  await until(() => saidTo(two).some((text) => text.startsWith(`<cross-session-message from="${coordinator}"`) && text.includes('how far?')));
+  assert.equal((await asked('POST', 'agents/message', { caller: lead, to: 'nobody', text: 'x' })).body.error, 'no_chat');
+  assert.equal((await asked('POST', 'agents/message', { caller: lead, to: coordinator, text: 'x' })).body.error, 'own_chat');
+
+  assert.equal((await asked('POST', 'agents/round', { caller: markOf(one), round: 'project-1', mark: 'close' })).body.error, 'not_coordinator');
+  assert.equal((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'start' })).body.error, 'round_started');
+  assert.ok((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'close' })).body.closed);
+  assert.ok((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'done' })).body.done);
+  const closed = readJson(join(ROUNDS, 'project-1.json'));
+  assert.ok(closed.closed && closed.done);
+  passed = true;
+});

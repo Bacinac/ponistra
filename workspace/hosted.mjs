@@ -2,15 +2,25 @@
 // (acp.mjs): what the owner says, answers, renames or stops goes to the engine as ACP has it, and
 // what the engine asks the owner waits here until they answer. Which chats ran is kept, and they
 // start again when this service starts after a restart.
-import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { contentOf, Engine, paired, reasonOf } from './acp.mjs';
 import { serve } from './chats.mjs';
 
-// What this service runs, [{session, folder, model}], started again when it starts after a restart.
+// What this service runs, [{session, folder, model, mark}], started again when it starts after a restart.
 const HOSTED = join(homedir(), '.claude', 'ponistra-hosted.json');
+// Where the owner's key to Ponistra's MCP server is kept (agent.mjs), and the header that tells
+// Ponistra's tools which chat calls them: a mark of the chat's own, as an engine may name its
+// session only once it has started it.
+const AGENT_CONFIG = join(homedir(), '.claude.json');
+const SERVER = 'ponistra';
+export const MARK_HEADER = 'X-Ponistra-Chat';
+// What a chat says when it answered or waits on its owner, read by projects.mjs (heard.mjs writes
+// the same through Claude Code's hooks for an engine that announces `heard`).
+const HEARD = join(homedir(), '.claude', 'ponistra-heard');
+const HEARD_MESSAGE = 500;
 const SESSION = /^[0-9a-f-]{36}$/;
 const MEASURED_EVERY = 5 * 60 * 1000;
 const MEASURED_AFTER_TURN = 60 * 1000;
@@ -41,9 +51,10 @@ const refusalOf = (error) => (reasonOf(error) ? new Refusal(409, reasonOf(error)
 
 // A chat run here and what it last asked its owner.
 class Chat {
-  constructor(session, folder, model, configOptions) {
+  constructor(session, folder, model, configOptions, mark) {
     this.session = session;
     this.folder = folder;
+    this.mark = mark;
     // The model the owner chose for it here, which a start after a restart keeps.
     this.model = model;
     this.configOptions = configOptions ?? null;
@@ -64,6 +75,7 @@ class Chat {
   waits(asked, reply) {
     this.asked = { at: new Date().toISOString(), ...asked };
     this.reply = reply;
+    heard(this, 'notification', asked.waitingFor);
   }
 
   answered() {
@@ -80,7 +92,41 @@ let changed = () => {};
 let engine = null;
 let ready = null;
 
-const kept = () => writeJson(HOSTED, [...hosted.values()].map(({ session, folder, model }) => ({ session, folder, model })));
+const kept = () =>
+  writeJson(HOSTED, [...hosted.values()].map(({ session, folder, model, mark }) => ({ session, folder, model, mark })));
+
+const MARK = /^[A-Za-z0-9_-]{43}$/;
+const marked = () => randomBytes(32).toString('base64url');
+
+// Ponistra's MCP server as the chat of this mark reaches it, over HTTP where the engine can.
+const serversFor = (mark) => {
+  const server = readJson(AGENT_CONFIG)?.mcpServers?.[SERVER];
+  if (!engine.mcpServes('http') || typeof server?.url !== 'string' || typeof server.headers?.Authorization !== 'string') return [];
+  return [
+    {
+      type: 'http',
+      name: SERVER,
+      url: server.url,
+      headers: [
+        { name: 'Authorization', value: server.headers.Authorization },
+        { name: MARK_HEADER, value: mark },
+      ],
+    },
+  ];
+};
+
+/** The chat run here that bears this mark, as Ponistra's tools name their caller. */
+export const markedChat = (mark) => (MARK.test(mark ?? '') ? ([...hosted.values()].find((chat) => chat.mark === mark) ?? null) : null);
+
+const heard = (chat, event, message = null) => {
+  if (engine.serves('heard')) return;
+  mkdirSync(HEARD, { recursive: true });
+  writeJson(join(HEARD, `${chat.session}.json`), {
+    event,
+    message: typeof message === 'string' ? message.slice(0, HEARD_MESSAGE) : null,
+    at: new Date().toISOString(),
+  });
+};
 
 const forget = (session) => {
   if (!hosted.delete(session)) return;
@@ -177,6 +223,9 @@ const sent = (chat, prompt, messageId) => {
   chat.prompts++;
   engine
     .prompt(chat.session, prompt, messageId)
+    .then((answer) => {
+      if (answer?.stopReason === 'end_turn' && chat.prompts === 1) heard(chat, 'stop');
+    })
     .catch((error) => {
       if (reasonOf(error) !== 'ended') console.error(`the chat ${chat.session} did not take a message`, error);
     })
@@ -187,8 +236,8 @@ const sent = (chat, prompt, messageId) => {
     });
 };
 
-const adopted = (session, folder, model, configOptions) => {
-  const chat = hosted.get(session) ?? new Chat(session, folder, model, configOptions);
+const adopted = (session, folder, model, configOptions, mark) => {
+  const chat = hosted.get(session) ?? new Chat(session, folder, model, configOptions, mark);
   hosted.set(session, chat);
   kept();
   changed();
@@ -205,8 +254,9 @@ export const takenOver = async (session, folder) => {
       (async () => {
         await ready;
         try {
-          const answer = await engine.resumeSession(session, folder);
-          return adopted(session, folder, null, answer?.configOptions);
+          const mark = marked();
+          const answer = await engine.resumeSession(session, folder, { mcpServers: serversFor(mark) });
+          return adopted(session, folder, null, answer?.configOptions, mark);
         } catch (error) {
           if (reasonOf(error) === 'working_elsewhere') return null;
           throw refusalOf(error);
@@ -222,14 +272,15 @@ export const begun = async (session, folder, text, images = [], model = null) =>
   if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
   if (model !== null && !offered(model)) throw new Refusal(400, 'invalid_model');
   await ready;
+  const mark = marked();
   let answer;
   try {
-    answer = await engine.newSession(folder, { sessionId: session, model });
+    answer = await engine.newSession(folder, { sessionId: session, model, mcpServers: serversFor(mark) });
   } catch (error) {
     throw refusalOf(error);
   }
   if (answer.sessionId !== session) throw new Error(`the engine named the chat ${session} ${answer.sessionId}`);
-  const chat = adopted(session, folder, model, answer.configOptions);
+  const chat = adopted(session, folder, model, answer.configOptions, mark);
   say(chat, text, images);
   return chat;
 };
@@ -311,19 +362,6 @@ export const ended = async (session) => {
   forget(session);
 };
 
-/** Lets the chat go for the editor to open, unless it works or waits on its owner. */
-export const released = async (session) => {
-  const chat = hosted.get(session);
-  if (!chat) return;
-  if (chat.asked) throw new Refusal(409, 'chat_working');
-  try {
-    await engine.close(session, { ifIdle: true });
-  } catch (error) {
-    throw refusalOf(error);
-  }
-  forget(session);
-};
-
 /** What the chat waits on here, which the register cannot know: a tool or a question asked through
     this service rather than a panel. */
 export const askedOf = (session) => hosted.get(session)?.asked ?? null;
@@ -375,13 +413,14 @@ export const resumed = (onChange) => {
   changed = onChange;
   connected();
   const before = readJson(HOSTED) ?? [];
-  const starting = before.flatMap(({ session, folder, model }) => {
+  const starting = before.flatMap(({ session, folder, model, mark: was }) => {
     if (typeof session !== 'string' || !SESSION.test(session) || typeof folder !== 'string' || !existsSync(folder)) return [];
     const chosen = typeof model === 'string' ? model : null;
+    const mark = MARK.test(was ?? '') ? was : marked();
     return [
       ready
-        .then(() => engine.resumeSession(session, folder, { model: chosen, takeOver: false }))
-        .then((answer) => adopted(session, folder, chosen, answer?.configOptions))
+        .then(() => engine.resumeSession(session, folder, { model: chosen, takeOver: false, mcpServers: serversFor(mark) }))
+        .then((answer) => adopted(session, folder, chosen, answer?.configOptions, mark))
         .catch((error) => {
           if (reasonOf(error) !== 'running_elsewhere') console.error(`the chat ${session} was not started again`, error);
         }),

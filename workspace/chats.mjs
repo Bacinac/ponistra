@@ -349,9 +349,24 @@ const environment = () => {
   return { ...env, ...ENV };
 };
 
-const started = (id, folder, fresh, model = null) => {
+// ACP's MCP servers as Claude Code's --mcp-config has them, which win over the owner's own of the
+// same name, so that Ponistra's server reaches each session with that session's own mark.
+const mcpConfigOf = (servers) => {
+  const pairs = (list) => Object.fromEntries((list ?? []).map(({ name, value }) => [name, value]));
+  const config = {};
+  for (const server of servers ?? []) {
+    if (typeof server?.name !== 'string' || !server.name) throw refused('invalid_mcp_server');
+    if (server.type === 'http') config[server.name] = { type: 'http', url: server.url, headers: pairs(server.headers) };
+    else if (server.type === undefined || server.type === 'stdio')
+      config[server.name] = { type: 'stdio', command: server.command, args: server.args ?? [], env: pairs(server.env) };
+    else throw refused('invalid_mcp_server');
+  }
+  return Object.keys(config).length ? [`--mcp-config=${JSON.stringify({ mcpServers: config })}`] : [];
+};
+
+const started = (id, folder, fresh, model = null, servers = []) => {
   const chosen = model ? [`--model=${model}`] : [];
-  const child = spawn(agent(), [...ARGS, ...chosen, fresh ? `--session-id=${id}` : `--resume=${id}`], {
+  const child = spawn(agent(), [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`], {
     cwd: folder,
     env: environment(),
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -534,44 +549,39 @@ const initialize = () => {
     agentCapabilities: {
       loadSession: false,
       promptCapabilities: { image: true, audio: false, embeddedContext: false },
-      mcpCapabilities: { http: false, sse: false },
+      mcpCapabilities: { http: true, sse: false },
       sessionCapabilities: { resume: {}, close: {}, title: {} },
-      _meta: { ponistra: { queue: true, withdraw: true, limits: true } },
+      _meta: { ponistra: { queue: true, withdraw: true, limits: true, heard: true } },
     },
     agentInfo: { name: 'claude-code', title: 'Claude Code', version: version ? versionOf(version).join('.') : 'none' },
     authMethods: [],
   };
 };
 
-const newSession = ({ cwd, _meta }) => {
+const newSession = ({ cwd, mcpServers, _meta }) => {
   const { sessionId = randomUUID(), model = null } = _meta?.ponistra ?? {};
   if (!SESSION.test(sessionId)) throw refused('invalid_session');
   if (sessions.has(sessionId)) throw refused('already_hosted');
-  const session = started(sessionId, cwd, true, model);
+  const session = started(sessionId, cwd, true, model, mcpServers);
   return { sessionId, configOptions: configOptionsOf(session) };
 };
 
 // A session resumed here is taken over from wherever it runs idle; asked not to take over, it is
 // refused while it runs anywhere.
-const resumeSession = async ({ sessionId, cwd, _meta }) => {
+const resumeSession = async ({ sessionId, cwd, mcpServers, _meta }) => {
   const { model = null, takeOver = true } = _meta?.ponistra ?? {};
   if (!SESSION.test(sessionId ?? '')) throw refused('invalid_session');
   if (!sessions.has(sessionId)) {
     if (!takeOver && registered().has(sessionId)) throw refused('running_elsewhere');
     if (!(await freed(sessionId))) throw refused('working_elsewhere');
   }
-  const session = sessions.get(sessionId) ?? started(sessionId, cwd, false, model);
+  const session = sessions.get(sessionId) ?? started(sessionId, cwd, false, model, mcpServers);
   return { configOptions: configOptionsOf(session) };
 };
 
-/** Ends the session wherever it runs, here or elsewhere; asked only when idle, it is refused while
-    it works or waits on its owner. */
-const closeSession = async ({ sessionId, _meta }) => {
+/** Ends the session wherever it runs, here or elsewhere. */
+const closeSession = async ({ sessionId }) => {
   const session = sessions.get(sessionId);
-  if (_meta?.ponistra?.ifIdle && session) {
-    if (session.asked || registered().get(sessionId)?.find((entry) => entry.pid === session.child.pid)?.status !== 'idle')
-      throw refused('chat_working');
-  }
   const pids = [...(session ? [session.child.pid] : []), ...others(sessionId).map(({ pid }) => pid)];
   for (const pid of pids) {
     try {

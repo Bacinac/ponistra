@@ -75,7 +75,9 @@ WORKING = ("wip", "local", "staging", "blocked")
 NEXT = 8
 TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
 TIER_TITLES = [title for _, title in TIERS]
-# The workspace's name for the files every session reads, wherever the owner keeps them.
+# The workspace's name for the files every session reads, wherever the owner keeps them: Claude
+# Code its CLAUDE.md, Codex and Antigravity the one AGENTS.md through links in their homes
+# (workspace/memory.mjs), as both read ~/.<their folder>/AGENTS.md.
 GLOBAL = "global"
 GLOBAL_FILES = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
 SETTINGS = ".claude/settings.local.json"

@@ -12,10 +12,13 @@
 //              unread, named by `_meta.ponistra.messageId` of its `session/prompt`
 //   limits     `_ponistra/limits` {} → {models, windows, credits, error}: the plan's limits and the
 //              models a session may run on, known before any session
+//   heard      it tells Ponistra itself when a session has answered or waits on its owner (Claude
+//              Code through its hooks, heard.mjs); without it Ponistra tells it from the turn's end
+//              and from what the engine asks
 //
 // and it may send `_ponistra/ended` {sessionId, error} when a session ends without being closed.
 // `session/new` takes `_meta.ponistra` {sessionId, model}, `session/resume` {model, takeOver},
-// `session/close` {ifIdle}, and a rejected permission `_meta.ponistra.message`, what the owner said
+// and a rejected permission `_meta.ponistra.message`, what the owner said
 // instead; an engine may ignore each of them, and Ponistra reads back what it did.
 import { PassThrough } from 'node:stream';
 
@@ -231,26 +234,31 @@ export class Engine {
     return this.capabilities?._meta?.ponistra?.[extension] === true;
   }
 
+  /** Whether the engine reaches an MCP server over this transport; every engine reaches stdio. */
+  mcpServes(transport) {
+    return this.capabilities?.mcpCapabilities?.[transport] === true;
+  }
+
   sessionServes(capability) {
     return this.capabilities?.sessionCapabilities?.[capability] != null;
   }
 
-  async newSession(cwd, { sessionId = null, model = null } = {}) {
+  async newSession(cwd, { sessionId = null, model = null, mcpServers = [] } = {}) {
     const answer = await this.peer.request(METHODS.newSession, {
       cwd,
-      mcpServers: [],
+      mcpServers,
       _meta: { ponistra: { ...(sessionId && { sessionId }), ...(model && { model }) } },
     });
     await this.modelled(answer.sessionId, answer.configOptions, model);
     return answer;
   }
 
-  async resumeSession(sessionId, cwd, { model = null, takeOver = true } = {}) {
+  async resumeSession(sessionId, cwd, { model = null, takeOver = true, mcpServers = [] } = {}) {
     if (!this.sessionServes('resume')) throw refused('no_resume');
     const answer = await this.peer.request(METHODS.resumeSession, {
       sessionId,
       cwd,
-      mcpServers: [],
+      mcpServers,
       _meta: { ponistra: { takeOver, ...(model && { model }) } },
     });
     await this.modelled(sessionId, answer?.configOptions, model);
@@ -290,9 +298,9 @@ export class Engine {
     return this.peer.request(METHODS.setTitle, { sessionId, title });
   }
 
-  async close(sessionId, { ifIdle = false } = {}) {
+  async close(sessionId) {
     if (!this.sessionServes('close')) throw refused('no_close');
-    return this.peer.request(METHODS.closeSession, { sessionId, ...(ifIdle && { _meta: { ponistra: { ifIdle } } }) });
+    return this.peer.request(METHODS.closeSession, { sessionId });
   }
 
   async limits() {

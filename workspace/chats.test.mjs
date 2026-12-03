@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -161,8 +161,38 @@ test('a new chat starts on its session with its first message and ends its turn'
   assert.equal(message.session_id, session);
   assert.deepEqual(message.message.content, [{ type: 'text', text: 'hello' }]);
   await until(() => hosted(session) && !hosted(session).answering);
-  assert.deepEqual(JSON.parse(readFileSync(HOSTED, 'utf8')).find((each) => each.session === session), { session, folder: FOLDER, model: null });
+  const { mark, ...kept } = JSON.parse(readFileSync(HOSTED, 'utf8')).find((each) => each.session === session);
+  assert.deepEqual(kept, { session, folder: FOLDER, model: null });
+  assert.match(mark, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(!args.some((each) => each.startsWith('--mcp-config')));
 });
+
+test("each chat reaches Ponistra's MCP server with the owner's key and a mark of its own", async () => {
+  const config = join(HOME, '.claude.json');
+  const url = 'https://ponistra.example/api/mcp';
+  writeFileSync(config, JSON.stringify({ mcpServers: { ponistra: { type: 'http', url, headers: { Authorization: 'Bearer owner' } } } }));
+  try {
+    const one = await start('hello');
+    const other = await start('hello');
+    const serverOf = async (session) => {
+      await until(() => told(session).length);
+      const given = told(session)[0].args.find((each) => each.startsWith('--mcp-config='));
+      return JSON.parse(given.slice('--mcp-config='.length)).mcpServers.ponistra;
+    };
+    const first = await serverOf(one.session);
+    const second = await serverOf(other.session);
+    assert.equal(first.type, 'http');
+    assert.equal(first.url, url);
+    assert.equal(first.headers.Authorization, 'Bearer owner');
+    const mark = first.headers['X-Ponistra-Chat'];
+    assert.notEqual(mark, second.headers['X-Ponistra-Chat']);
+    assert.equal(chats.markedChat(mark).session, one.session);
+    assert.equal(chats.markedChat('not a mark'), null);
+  } finally {
+    rmSync(config);
+  }
+});
+
 
 test('a chat begun on a model starts on it and is known by its full name', async () => {
   const { session } = await start('hello', 'haiku');
@@ -254,18 +284,12 @@ test('a chat is given another model, renamed, and images go along', async () => 
   assert.deepEqual(looked.message.content[1], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGk=' } });
 });
 
-test('a chat let go or ended leaves, and one that dies is forgotten', async () => {
-  const { session: released } = await start('hello');
-  await until(() => !hosted(released).answering);
-  await chats.released(released);
-  assert.equal(chats.isHosted(released), false);
-  assert.ok(!JSON.parse(readFileSync(HOSTED, 'utf8')).some((each) => each.session === released));
-
+test('a chat ended leaves, and one that dies is forgotten', async () => {
   const { session: waiting } = await start('ask');
   await until(() => chats.askedOf(waiting));
-  await assert.rejects(chats.released(waiting), { status: 409, message: 'chat_working' });
   await chats.ended(waiting);
   assert.equal(chats.isHosted(waiting), false);
+  assert.ok(!JSON.parse(readFileSync(HOSTED, 'utf8')).some((each) => each.session === waiting));
 
   const { session: dying } = await start('die');
   await until(() => !chats.isHosted(dying));

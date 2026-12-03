@@ -35,6 +35,13 @@ Agent može upisivati:
 - poveznicu na vašu stranicu poveznica, u grupu koju imenuje;
 - ploču, stranicu HTML-a koju otvarate u Ponistri, s podacima koje ploča čuva.
 
+Chat koji [Projekti](help:agents/projects) vode u vašem radnom prostoru za kod može još, koji god ga agent vodio:
+
+- vidjeti ostale chatove svog projekta, što koji radi i otvorene krugove projekta;
+- poslati drugom chatu poruku, koju taj chat pročita čim ne čeka na vas;
+- otvoriti krug chatova koji koordinira, pokrenuti ga, zatvoriti ga i javiti da je sve u njemu napravio;
+- javiti koordinatoru svog kruga je li mu zadatak gotov, još u radu ili čeka vašu odluku.
+
 ## Ograničenja
 
 - Agent ništa ne briše, osim podataka koje čuva ploča.

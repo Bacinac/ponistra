@@ -9,12 +9,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   watch,
   writeFileSync,
 } from 'node:fs';
@@ -43,6 +45,11 @@ const STORE = /^-[A-Za-z0-9._-]+$/;
 // The global instructions, which an analysis may propose a rule for (MEM4).
 const GLOBAL = 'global';
 const INSTRUCTIONS = join(homedir(), '.claude', 'CLAUDE.md');
+// Every engine but Claude Code reads the global AGENTS.md written beside CLAUDE.md, each where it
+// looks for its own: Codex in ~/.codex, Antigravity in ~/.gemini. Each is a link to the one file,
+// and a file of the owner's own there is left as it is.
+const GLOBAL_AGENTS = 'AGENTS.md';
+const AGENTS_READ = [join(homedir(), '.codex', GLOBAL_AGENTS), join(homedir(), '.gemini', GLOBAL_AGENTS)];
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
 
 const FRONTMATTER = /^---\s*\n([\s\S]*?)\n---\s*\n/;
@@ -584,7 +591,7 @@ export const memoryRead = () => {
 // A store's file by the names PONISTRA gives, refused unless it is one of the store's own.
 const fileAt = (store, file) => {
   if (store === GLOBAL && file === 'CLAUDE.md') return realpathSync(INSTRUCTIONS);
-  if (store === GLOBAL && file === 'AGENTS.md') return join(dirname(realpathSync(INSTRUCTIONS)), file);
+  if (store === GLOBAL && file === GLOBAL_AGENTS) return join(dirname(realpathSync(INSTRUCTIONS)), file);
   if (typeof store !== 'string' || !STORE.test(store) || typeof file !== 'string' || !FILE.test(file))
     throw new Refusal(400, 'invalid_file');
   const directory = join(STORES, store, 'memory');
@@ -613,7 +620,24 @@ const written = ({ store, file, hash, text }) => {
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}`);
   writeFileSync(temporary, text, { mode: existsSync(path) ? statSync(path).mode : 0o644 });
   renameSync(temporary, path);
+  if (store === GLOBAL && file === GLOBAL_AGENTS) linked();
   return { hash: hashOf(text) };
+};
+
+const linked = () => {
+  if (!existsSync(INSTRUCTIONS)) return;
+  const target = join(dirname(realpathSync(INSTRUCTIONS)), GLOBAL_AGENTS);
+  if (!existsSync(target)) return;
+  for (const link of AGENTS_READ) {
+    try {
+      lstatSync(link);
+      continue;
+    } catch {
+      // Not there yet.
+    }
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link);
+  }
 };
 
 export const memoryAnswered = async (request, path, address, bodyOf) => {
@@ -653,6 +677,7 @@ const followStores = () => {
 };
 
 export const followMemory = () => {
+  linked();
   followStores();
   setInterval(followStores, 60 * 1000).unref();
 };
