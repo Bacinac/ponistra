@@ -162,11 +162,27 @@ export interface Places {
   remote: boolean;
 }
 
-/** An answer of the seat's agent other than success: its status and the reason it wrote. */
+/** Who sits at the screen: `local` before the machine joined a Ponistra, nobody signed in there. */
+export interface SeatPerson {
+  account: string;
+  name: string;
+  profile: string;
+  home: string;
+  downloads: string;
+}
+
+export interface PersonState {
+  mode: 'ponistra' | 'local';
+  person: SeatPerson | null;
+}
+
+/** An answer of the seat's agent other than success: its status and the reason it wrote, and
+ * whether a right password still waits for its second factor. */
 export class SeatError extends Error {
   constructor(
     readonly status: number,
     readonly reason: string,
+    readonly secondFactor = false,
   ) {
     super(reason || `HTTP ${status}`);
   }
@@ -176,7 +192,11 @@ async function answered(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/v1/seat/${path}`, { credentials: 'same-origin', ...init });
   if (response.ok) return response;
   const body = await response.json().catch(() => null);
-  throw new SeatError(response.status, typeof body?.error === 'string' ? body.error : '');
+  throw new SeatError(
+    response.status,
+    typeof body?.error === 'string' ? body.error : '',
+    body?.second_factor === true,
+  );
 }
 
 export async function read<T>(path: string): Promise<T> {

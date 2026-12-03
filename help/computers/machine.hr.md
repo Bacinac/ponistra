@@ -32,6 +32,13 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 1. Otvorite {t:machine.page.disks}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, a diskovi SMART.
 2. Pod {t:machine.pool.scrubEvery} odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} pokreće provjeru odmah.
 
+### Pomoć na daljinu
+
+1. Na stranici radne stanice otvorite {t:computers.manage} i pod {t:computers.help} pritisnite {t:computers.help.ask}. Uz aplikaciju se otvara sastanak napravljen za to.
+2. Osobu za radnom stanicom ondje se pita smijete li vidjeti zaslon. U međuvremenu stranica pokazuje {t:computers.help.asking} i preostalo vrijeme; {t:computers.help.cancel} povlači pitanje.
+3. Kad osoba dopusti, sastanak se otvara na njezinoj radnoj stanici, a njezin zaslon ispunjava pozornicu vašeg sastanka. {t:meeting.join} vraća vas u sastanak.
+4. Izlazak iz sastanka ili {t:computers.help.end} završava pomoć, a radna stanica prestaje dijeliti zaslon.
+
 ### Poslužitelj bez Ponistre
 
 1. Na vlastitoj stranici poslužitelja otvorite {t:machine.page.ponistra}. Pod {t:machine.ponistra.here} pritisnite {t:machine.ponistra.setUp}.
@@ -47,6 +54,8 @@ Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Ko
 
 Vraćena kopija nikad ne prepisuje postojeće: gost dolazi pod novim nazivom, zaustavljen, a datoteka na isto mjesto, dok ono što je ondje stajalo dobiva novi naziv.
 
+Pomoć na daljinu pokazuje zaslon tek kad osoba za radnom stanicom to dopusti tada i ondje, i samo dok sastanak traje. Na radnoj stanici sastanak ulazi s isključenom kamerom i uključenim mikrofonom, da možete razgovarati, i izlazi čim bilo koja strana završi pomoć. Pitanje na koje nitko ne odgovori završava nakon dvije minute. Svaki zahtjev je zadatak računa koji ga je postavio, među zadacima radne stanice. Na radnoj stanici {t:meeting.help.stop} završava pomoć; ako preglednik nije sam podijelio zaslon, {t:meeting.help.share} ga traži ponovno.
+
 Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i kopija otvara samo vlasnik.
 
 ## Ograničenja
@@ -56,6 +65,8 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 - Datoteke kopije virtualnog stroja ne otvaraju se; vraća se cijeli gost.
 - Poslužitelj se u Ponistru upisuje samo sa svoje stranice, ne kroz Ponistru.
 - {t:machine.ponistra.enroll} pod {t:machine.ponistra.here} odbija se dok netko ne upiše pokazani kod i postane administrator. Gost koji je postavila starija inačica poslužitelja pokazuje samo tekst svog rezultata; upišite ga kodom iz {t:computers.title} gumbom na vrhu.
+- Pomoć na daljinu doseže samo radnu stanicu povezanu s Ponistrom na kojoj je netko prijavljen.
+- Ponovno učitavanje sastanka na radnoj stanici završava pomoć; traži se ponovno.
 
 ## Povezano
 

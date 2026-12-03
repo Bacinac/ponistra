@@ -23,9 +23,9 @@ import {
   useComputer,
   useComputers,
   useInstall,
-  useManagerAdded,
-  useManagerRemoved,
   useOfficeTaskbar,
+  usePersonAdded,
+  usePersonRemoved,
   usePressures,
   useRemoved,
   useSecretOpened,
@@ -39,9 +39,12 @@ import {
   type Detail,
   type Listed,
   type Made,
+  type People,
+  type Person,
   type Secret,
   type Sent,
 } from './data';
+import { RemoteHelp } from './RemoteHelp';
 import { TaskbarApps, workstation } from './taskbar';
 
 const tab =
@@ -424,7 +427,8 @@ function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
           </ul>
         </Headed>
       )}
-      <Managers detail={detail} />
+      {workstation(detail) && <RemoteHelp detail={detail} />}
+      <PeopleList detail={detail} people="managers" />
       {workstation(detail) && <Workstation detail={detail} listed={listed} />}
       <Secrets detail={detail} />
       <Removal detail={detail} />
@@ -432,14 +436,34 @@ function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
   );
 }
 
-function Managers({ detail }: { detail: Detail }) {
+const PEOPLE: Record<
+  People,
+  { heading: MessageKey; add: MessageKey; remove: MessageKey; keepsOne: boolean }
+> = {
+  managers: {
+    heading: 'computers.managers',
+    add: 'computers.manager.add',
+    remove: 'computers.manager.remove',
+    keepsOne: true,
+  },
+  persons: {
+    heading: 'computers.persons',
+    add: 'computers.person.add',
+    remove: 'computers.person.remove',
+    keepsOne: false,
+  },
+};
+
+function PeopleList({ detail, people }: { detail: Detail; people: People }) {
   const { t } = useI18n();
-  const people = usePeople();
-  const added = useManagerAdded(detail.id);
-  const removed = useManagerRemoved(detail.id);
+  const everyone = usePeople();
+  const added = usePersonAdded(detail.id, people);
+  const removed = usePersonRemoved(detail.id, people);
   const [chosen, setChosen] = useState('');
-  const others = (people.data?.users ?? []).filter(
-    (person) => !detail.managers.some((manager) => manager.id === person.id),
+  const listed: Person[] = detail[people];
+  const words = PEOPLE[people];
+  const others = (everyone.data?.users ?? []).filter(
+    (person) => !listed.some((each) => each.id === person.id),
   );
   const failed = added.error ?? removed.error;
   const add = (event: FormEvent) => {
@@ -447,20 +471,20 @@ function Managers({ detail }: { detail: Detail }) {
     if (chosen) added.mutate(Number(chosen), { onSuccess: () => setChosen('') });
   };
   return (
-    <Headed heading={t('computers.managers')}>
+    <Headed heading={t(words.heading)}>
       <ul className="flex flex-col gap-1 text-sm">
-        {detail.managers.map((manager) => (
-          <li key={manager.id} className="flex items-center gap-2">
+        {listed.map((person) => (
+          <li key={person.id} className="flex items-center gap-2">
             <span className="flex-1 truncate">
-              {manager.name} <span className="text-muted">{manager.email}</span>
+              {person.name} <span className="text-muted">{person.email}</span>
             </span>
             <button
               type="button"
               className={iconButton}
-              aria-label={`${t('computers.manager.remove')}: ${manager.name}`}
-              title={t('computers.manager.remove')}
-              disabled={detail.managers.length === 1 || removed.isPending}
-              onClick={() => removed.mutate(manager.id)}
+              aria-label={`${t(words.remove)}: ${person.name}`}
+              title={t(words.remove)}
+              disabled={(words.keepsOne && listed.length === 1) || removed.isPending}
+              onClick={() => removed.mutate(person.id)}
             >
               <Trash2 size={14} aria-hidden />
             </button>
@@ -469,7 +493,7 @@ function Managers({ detail }: { detail: Detail }) {
       </ul>
       <form onSubmit={add} className={inline}>
         <div className={inlineField}>
-          <Labelled label={t('computers.manager.add')}>
+          <Labelled label={t(words.add)}>
             {(labelled) => (
               <select
                 id={labelled}
@@ -508,6 +532,7 @@ function Workstation({ detail, listed }: { detail: Detail; listed: Listed }) {
   const taskbar = (apps: App[] | null) => changed.mutate({ taskbar: apps });
   return (
     <>
+      <PeopleList detail={detail} people="persons" />
       <Headed heading={t('computers.user')}>
         <select
           aria-label={t('computers.user')}

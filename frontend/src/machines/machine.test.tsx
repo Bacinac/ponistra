@@ -330,6 +330,25 @@ test('a workspace takes an owner and names what its firewall opens; a staged wor
           inputs: [
             { name: 'wan', title: 'WAN', type: 'port' },
             { name: 'domain', title: 'Domain', type: 'text', pattern: '[a-z.]+', default: '' },
+            {
+              name: 'tls',
+              title: 'TLS',
+              type: 'choice',
+              options: [
+                { value: 'here', title: 'On this guest' },
+                { value: 'front', title: 'At a proxy or tunnel in front' },
+              ],
+              default: 'here',
+            },
+            {
+              name: 'dhcp',
+              title: 'DHCP',
+              type: 'choice',
+              options: [
+                { value: 'no', title: 'No' },
+                { value: 'yes', title: 'Yes' },
+              ],
+            },
           ],
         },
       ],
@@ -347,12 +366,20 @@ test('a workspace takes an owner and names what its firewall opens; a staged wor
   await user.selectOptions(await within(dialog).findByLabelText('WAN'), 'eno2');
   expect(create).toHaveProperty('disabled', true);
   await user.clear(within(dialog).getByLabelText('Domain'));
+  expect(within(dialog).getByLabelText('TLS')).toHaveProperty('value', 'here');
+  expect(create).toHaveProperty('disabled', true);
+  await user.selectOptions(within(dialog).getByLabelText('DHCP'), 'Yes');
   await user.type(within(dialog).getByLabelText('Owner'), 'ana@example.com');
   await user.click(create);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(
     calls.find((call) => call.method === 'POST' && call.path === '/api/v1/guests')?.body,
-  ).toEqual({ name: 'desk-1', recipe: 'desk', inputs: { wan: 'eno2' }, owner: 'ana@example.com' });
+  ).toEqual({
+    name: 'desk-1',
+    recipe: 'desk',
+    inputs: { wan: 'eno2', tls: 'here', dhcp: 'yes' },
+    owner: 'ana@example.com',
+  });
 
   stub({
     ...signedIn('base'),

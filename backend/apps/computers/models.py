@@ -44,6 +44,10 @@ class Computer(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
+    # Who may sign in at the workstation's screen with their Ponistra password (W13).
+    persons = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, through="Person", related_name="workstations"
+    )
     # The apps of its taskbar when they differ from the office's; null follows the office.
     taskbar = models.JSONField(null=True)
     # The client its page signs Ponistra's accounts in with (C4.20), its managers alone let in.
@@ -81,6 +85,37 @@ class Manager(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id} manages {self.computer_id}"
+
+
+class Person(models.Model):
+    computer = models.ForeignKey(Computer, on_delete=models.DB_CASCADE, related_name="+")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["computer", "user"], name="one_person_per_computer")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} uses {self.computer_id}"
+
+
+class SeatCode(models.Model):
+    """A one-time code a workstation hands the browser of the person who just signed in at its
+    screen, kept as its sha256: it opens their Ponistra session once, within minutes."""
+
+    digest = models.CharField(max_length=64, unique=True)
+    computer = models.ForeignKey(Computer, on_delete=models.DB_CASCADE, related_name="+")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    expires_at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return f"{self.user_id} at {self.computer_id}"
 
 
 class Taskbar(models.Model):

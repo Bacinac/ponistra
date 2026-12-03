@@ -13,7 +13,13 @@ from apps.chat.models import Conversation
 
 
 class Meetings(models.Manager):
-    def made(self, title: str, organizer=None, conversation: Conversation | None = None) -> Meeting:
+    def made(
+        self,
+        title: str,
+        organizer=None,
+        conversation: Conversation | None = None,
+        help: dict | None = None,
+    ) -> Meeting:
         """A meeting in the conversation given, or with one of its own, which its people keep once
         the call ends."""
         with transaction.atomic():
@@ -21,7 +27,9 @@ class Meetings(models.Manager):
                 conversation = Conversation.objects.create(
                     kind=Conversation.Kind.MEETING, title=title
                 )
-            made = self.create(title=title, organizer=organizer, conversation=conversation)
+            made = self.create(
+                title=title, organizer=organizer, conversation=conversation, help=help
+            )
             if organizer is not None:
                 conversations.added(conversation, [organizer])
         return made
@@ -46,6 +54,9 @@ class Meeting(models.Model):
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
     live = models.BooleanField(default=False)
+    # A workstation's remote help (RC33): {"computer", "by", "id"}, the machine, the manager who
+    # asked and the machine's request, which ends as that manager leaves.
+    help = models.JSONField(null=True, blank=True)
 
     objects = Meetings()
 

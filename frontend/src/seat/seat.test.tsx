@@ -56,6 +56,16 @@ const LOCALE = {
   keyboards: ['us', 'hr'],
 };
 
+const LOCAL = { mode: 'local', person: null };
+
+const ANA = {
+  account: 'ana@example.com',
+  name: 'Ana Horvat',
+  profile: 'Person-0123456789ab',
+  home: '/var/home/ponistra/Persons/ana@example.com',
+  downloads: '/var/home/ponistra/Persons/ana@example.com/Downloads',
+};
+
 function show(path = '/') {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -71,6 +81,7 @@ test('the seat says why Ponistra is missing and joins a Wi-Fi network with its p
   localStorage.clear();
   const sent: unknown[] = [];
   serve({
+    'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': () => NETWORK,
     'GET /v1/seat/locale': () => LOCALE,
     'GET /v1/seat/wifi': () => WIFI,
@@ -113,6 +124,7 @@ test('the seat says why Ponistra is missing and joins a Wi-Fi network with its p
 test('a device that asks for a PIN is refused with the reason', async () => {
   localStorage.clear();
   serve({
+    'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': () => ({
       ...NETWORK,
       cause: 'portal',
@@ -140,6 +152,7 @@ test('a screen without the session cookie says it has no access', async () => {
   localStorage.clear();
   const refused = () => Response.json({ error: 'unauthorized' }, { status: 401 });
   serve({
+    'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': refused,
     'GET /v1/seat/locale': refused,
     'GET /v1/seat/wifi': refused,
@@ -194,6 +207,7 @@ test('a second screen is turned on beside the first and kept once confirmed', as
   let pending: { expires_at: string } | null = null;
   const sent: unknown[] = [];
   serve({
+    'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => LOCALE,
     'GET /v1/seat/display': () => ({ outputs: [PANEL, MONITOR], auto_rotate: 'auto', pending }),
@@ -239,6 +253,7 @@ test('the lock comes before sleep, and the files are reached only once allowed',
   localStorage.clear();
   const sent: unknown[] = [];
   serve({
+    'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => LOCALE,
     'GET /v1/seat/power': () => ({
@@ -271,6 +286,7 @@ test('the lock comes before sleep, and the files are reached only once allowed',
 test('a printer without IPP Everywhere is refused, and the screen speaks the machine language', async () => {
   localStorage.clear();
   serve({
+    'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => ({ ...LOCALE, language: 'hr' }),
     'GET /v1/seat/printers': () => ({ printers: [] }),
@@ -284,4 +300,59 @@ test('a printer without IPP Everywhere is refused, and the screen speaks the mac
   await user.type(screen.getByLabelText('Adresa pisača'), '192.0.2.40');
   await user.click(screen.getByRole('button', { name: 'Dodaj' }));
   expect(await screen.findByText(/ne podržava IPP Everywhere/)).toBeTruthy();
+});
+
+test('a joined machine opens for a Ponistra password and its second factor', async () => {
+  localStorage.clear();
+  const sent: unknown[] = [];
+  let person: typeof ANA | null = null;
+  serve({
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person }),
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/wifi': () => [],
+    'POST /v1/seat/person': async (request) => {
+      const body = await request.json();
+      sent.push(body);
+      if (body.password !== 'right one') {
+        return Response.json({ error: 'wrong account or password' }, { status: 403 });
+      }
+      if (body.otp !== '123456') {
+        return Response.json({ error: 'second factor', second_factor: true }, { status: 403 });
+      }
+      person = ANA;
+      return { mode: 'ponistra', person };
+    },
+    'POST /v1/seat/lock': () => new Response(null, { status: 204 }),
+    'DELETE /v1/seat/person': () => {
+      person = null;
+      return new Response(null, { status: 204 });
+    },
+  });
+  const user = show();
+
+  await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+  await user.type(screen.getByLabelText('Password'), 'wrong one');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByText('Wrong email or password.')).toBeTruthy();
+  expect(screen.queryByLabelText('Code from the authenticator app')).toBeNull();
+
+  await user.clear(screen.getByLabelText('Password'));
+  await user.type(screen.getByLabelText('Password'), 'right one');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  const code = await screen.findByLabelText('Code from the authenticator app');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.type(code, '000000');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(await screen.findByText('The code is not correct.')).toBeTruthy();
+  await user.clear(code);
+  await user.type(code, '123456');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+  await user.click(await screen.findByRole('link', { name: 'Ana Horvat' }));
+  expect(await screen.findByRole('heading', { name: 'Ana Horvat' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Lock' }));
+  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  expect(sent.at(-1)).toEqual({ account: 'ana@example.com', password: 'right one', otp: '123456' });
 });

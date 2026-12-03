@@ -23,7 +23,7 @@ from apps.users.models import User
 from apps.users.sessions import client_ip
 
 from . import link, machine, seat, streams
-from .models import Code, Computer, Manager, Opening, Taskbar
+from .models import Code, Computer, Manager, Opening, Person, Taskbar
 
 CHANGES = ("POST", "DELETE")
 # How long the list waits for a machine's last minute before it shows none.
@@ -143,10 +143,14 @@ def _detail(user, pk) -> dict:
     people = User.objects.filter(
         pk__in=Manager.objects.filter(computer=found).values("user")
     ).order_by("first_name", "last_name", "email")
+    persons = User.objects.filter(
+        pk__in=Person.objects.filter(computer=found).values("user")
+    ).order_by("first_name", "last_name", "email")
     openings = Opening.objects.filter(computer=found).select_related("by")[:100]
     return {
         **_described(found),
         "managers": [_person(each) for each in people],
+        "persons": [_person(each) for each in persons],
         "openings": [
             {
                 "secret": each.secret,
@@ -300,6 +304,28 @@ def manager(request, pk, user: int):
         if len(held) == 1:
             raise Refused(409, "last_manager")
         Manager.objects.filter(computer=found, user_id=user).delete()
+    return HttpResponse(status=204)
+
+
+@api("POST")
+def persons(request, pk):
+    """Someone who may sign in at the workstation's screen; the machine asks at each sign-in, so
+    a change holds from the next one without being sent."""
+    found = managed(request.user, pk)
+    if not seat.workstation(found):
+        raise Refused(409, "not_workstation")
+    person = _person_of(body(request).get("user"))
+    if person is None:
+        raise Refused(400, "invalid_user")
+    Person.objects.get_or_create(computer=found, user=person)
+    return HttpResponse(status=204)
+
+
+@api("DELETE")
+def person(request, pk, user: int):
+    found = managed(request.user, pk)
+    if not Person.objects.filter(computer=found, user_id=user).delete()[0]:
+        raise Refused(404, "not_found")
     return HttpResponse(status=204)
 
 

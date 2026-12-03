@@ -12,8 +12,10 @@ from apps.calendar import views as calendar
 from apps.chat import views as chat
 from apps.collecting import views as collecting
 from apps.comments import views as comments
+from apps.computers import help as computer_help
 from apps.computers import install as computer_install
 from apps.computers import machine as computer_machine
+from apps.computers import persons as computer_persons
 from apps.computers import views as computers
 from apps.contacts import carddav
 from apps.contacts import views as contacts
@@ -318,12 +320,17 @@ urlpatterns = [
     path("api/computers/self/recovery-key", computer_machine.recovery_key),
     path("api/computers/self/backup-password", computer_machine.backup_password),
     path("api/computers/self/sign-in", computer_machine.sign_in),
+    path("api/computers/self/seat/verify", computer_persons.verify),
+    path("api/computers/seat/session", computer_persons.session),
     path("api/computers/<uuid:pk>", computers.computer),
     path("api/computers/<uuid:pk>/take", computers.taken_over),
     path("api/computers/<uuid:pk>/managers", computers.managers),
     path("api/computers/<uuid:pk>/managers/<int:user>", computers.manager),
+    path("api/computers/<uuid:pk>/persons", computers.persons),
+    path("api/computers/<uuid:pk>/persons/<int:user>", computers.person),
     path("api/computers/<uuid:pk>/secrets/<str:which>", computers.secret),
     path("api/computers/<uuid:pk>/agent/<path:rest>", computers.agent),
+    path("api/computers/<uuid:pk>/help", computer_help.remote_help),
     path("api/computers/<uuid:pk>/upload/<path:rest>", computers.uploaded),
     path("api/containers/hosts", containers.hosts),
     path("api/containers/hosts/<uuid:pk>", containers.host),

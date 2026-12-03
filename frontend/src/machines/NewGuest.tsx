@@ -138,7 +138,13 @@ function RecipeForm({
   const [disk, setDisk] = useState('');
   const [network, setNetwork] = useState(RECIPE_NETWORK);
   const [vlan, setVlan] = useState('');
-  const [given, setGiven] = useState<Record<string, string>>({});
+  const [given, setGiven] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      inputs
+        .filter((input) => input.type === 'choice' && input.default)
+        .map((input) => [input.name, input.default as string]),
+    ),
+  );
   const create = useMachineWrite(
     (api, body: object) => api.send('POST', '/v1/guests', body),
     onClose,
@@ -316,7 +322,14 @@ function InputField({
       ? isos.map((name) => [name, name] as const)
       : input.type === 'port'
         ? ports.map((port) => [port.name, `${port.name} (${port.mac})`] as const)
-        : null;
+        : input.type === 'choice'
+          ? (input.options ?? []).map((option) => [option.value, option.title] as const)
+          : null;
+  const prompt = {
+    iso: choices?.length ? 'machine.iso.choose' : 'machine.iso.none',
+    port: choices?.length ? 'machine.port.choose' : 'machine.port.none',
+    choice: 'machine.choice.choose',
+  } as const;
   return (
     <Labelled label={input.title}>
       {(id) =>
@@ -327,11 +340,11 @@ function InputField({
             onChange={(event) => set(event.target.value)}
             className={field}
           >
-            <option value="" disabled={input.default === undefined}>
-              {choices.length
-                ? t(input.type === 'iso' ? 'machine.iso.choose' : 'machine.port.choose')
-                : t(input.type === 'iso' ? 'machine.iso.none' : 'machine.port.none')}
-            </option>
+            {!(input.type === 'choice' && input.default) && (
+              <option value="" disabled={input.default === undefined}>
+                {t(prompt[input.type as keyof typeof prompt])}
+              </option>
+            )}
             {choices.map(([choice, label]) => (
               <option key={choice} value={choice}>
                 {label}

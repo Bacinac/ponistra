@@ -100,6 +100,7 @@ export interface Opening {
 
 export interface Detail extends Computer {
   managers: Person[];
+  persons: Person[];
   openings: Opening[];
 }
 
@@ -188,11 +189,14 @@ export const useRemoved = () => useChanged((id: string) => deleteJson(`/api/comp
 export const useTakenOver = () =>
   useChanged((id: string) => postJson<void>(`/api/computers/${id}/take`));
 
-export const useManagerAdded = (id: string) =>
-  useChanged((user: number) => postJson<void>(`/api/computers/${id}/managers`, { user }));
+/** The people a computer lists: its managers, or those who sign in at a workstation's screen. */
+export type People = 'managers' | 'persons';
 
-export const useManagerRemoved = (id: string) =>
-  useChanged((user: number) => deleteJson(`/api/computers/${id}/managers/${user}`));
+export const usePersonAdded = (id: string, people: People) =>
+  useChanged((user: number) => postJson<void>(`/api/computers/${id}/${people}`, { user }));
+
+export const usePersonRemoved = (id: string, people: People) =>
+  useChanged((user: number) => deleteJson(`/api/computers/${id}/${people}/${user}`));
 
 export const useOfficeTaskbar = () =>
   useChanged((apps: App[]) => putJson<Sent>('/api/computers/taskbar', { apps }));

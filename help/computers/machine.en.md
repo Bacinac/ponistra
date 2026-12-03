@@ -32,6 +32,13 @@ A server with Ponistra OS has the same page at its address on the local network 
 1. Open {t:machine.page.disks}. Pools show their use, errors and last scrub, disks their SMART state.
 2. Under {t:machine.pool.scrubEvery} choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
 
+### Remote help
+
+1. On a workstation's page open {t:computers.manage} and under {t:computers.help} press {t:computers.help.ask}. A meeting made for it opens beside the app.
+2. The person at the workstation is asked there whether you may see the screen. Meanwhile the page shows {t:computers.help.asking} and the time left; {t:computers.help.cancel} withdraws the question.
+3. Once they allow it, the meeting opens on their workstation and their screen fills the stage of your meeting. {t:meeting.join} brings you back to the meeting.
+4. Leaving the meeting, or pressing {t:computers.help.end}, ends the help, and the workstation stops sharing its screen.
+
 ### A server without Ponistra
 
 1. On the server's own page open {t:machine.page.ponistra}. Under {t:machine.ponistra.here} press {t:machine.ponistra.setUp}.
@@ -47,6 +54,8 @@ One rule copies every guest from its first start, without adding it. How often c
 
 A restore never overwrites: a guest comes back under a new name, stopped, a file to the same place, and what stood there gets a new name.
 
+Remote help shows the screen only once the person at the workstation allows it there and then, and only for as long as the meeting lasts. On the workstation the meeting comes in with the camera off and the microphone on, so that you can talk, and leaves as soon as either side ends the help. A question nobody answers ends after two minutes. Every request is a task of the account that asked, among the workstation's tasks. On the workstation, {t:meeting.help.stop} ends the help; where the browser did not share the screen by itself, {t:meeting.help.share} asks for it again.
+
 Another account's guest stays on the list, but only its owner opens its console and the files of its snapshots and copies.
 
 ## Limits
@@ -56,6 +65,8 @@ Another account's guest stays on the list, but only its owner opens its console 
 - A virtual machine's copy does not open as files; the whole guest is restored.
 - A server enrolls in Ponistra only from its own page, not through Ponistra.
 - {t:machine.ponistra.enroll} under {t:machine.ponistra.here} is refused until someone has entered the code shown and become the administrator. A guest set up by an older version of the server shows only the text of its result; enroll it with a code from {t:computers.title} through the button at the top.
+- Remote help reaches only a workstation connected to Ponistra with someone signed in on its screen.
+- Reloading the meeting on the workstation ends the help; it is asked for again.
 
 ## Related
 

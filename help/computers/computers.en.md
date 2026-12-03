@@ -21,17 +21,18 @@ The Ponistra OS computers you manage are run from Ponistra: their pages, alerts,
 6. Under {t:computers.remove}, press {t:computers.remove.button}. While Ponistra keeps the recovery key, the dialog offers {t:computers.remove.openKey}: open it and keep it before you confirm the removal.
 7. Right-clicking a computer in the left column offers {t:computers.manage} and {t:computers.remove.button}. For several computers at once long-press a computer or press it with {k:Mod}, add the others and choose {t:computers.remove.button} on the choice bar. The confirmation reads: {t:computers.remove.many} Several computers are removed at once only while Ponistra keeps a recovery key for none of them; remove a computer with a key on its own, so that you keep the key first.
 
-### Workstation: user and taskbar
+### Workstation: users and taskbar
 
 1. Open a workstation and press {t:computers.manage}.
-2. Under {t:computers.user}, choose the person who works at that computer or {t:computers.user.none}. The choice is saved at once.
-3. Under {t:computers.taskbar} stands {t:computers.taskbar.following} and the office's apps. {t:computers.taskbar.own} gives the computer a list of its own, which starts as the office's; {t:computers.taskbar.followOffice} brings it back to the office's list.
-4. On a list of its own, press {t:computers.app.add}, choose the {t:computers.app.kind} and press {t:computers.app.addButton}:
+2. Under {t:computers.persons}, choose a person in {t:computers.person.add} and press {t:computers.manager.addButton}. Only these people sign in at the computer's screen. {t:computers.person.remove} beside a name removes a person.
+3. Under {t:computers.user}, choose the person who works at that computer or {t:computers.user.none}. The choice is saved at once.
+4. Under {t:computers.taskbar} stands {t:computers.taskbar.following} and the office's apps. {t:computers.taskbar.own} gives the computer a list of its own, which starts as the office's; {t:computers.taskbar.followOffice} brings it back to the office's list.
+5. On a list of its own, press {t:computers.app.add}, choose the {t:computers.app.kind} and press {t:computers.app.addButton}:
    - {t:computers.app.kind.ponistra-path}: a {t:computers.app.page} of Ponistra, such as Mail or Files.
    - {t:computers.app.kind.guest}: a {t:computers.app.server} you manage and a {t:computers.app.guest} on it; the app opens the guest's console.
    - {t:computers.app.kind.url} and {t:computers.app.kind.player}: a {t:computers.app.name} and an {t:computers.app.address} that starts with https://.
-5. {t:computers.app.up} and {t:computers.app.down} change the order, {t:computers.app.remove} removes an app. Every change is saved at once.
-6. An administrator makes the office's list in the left column under {t:computers.taskbar.office}, the same way.
+6. {t:computers.app.up} and {t:computers.app.down} change the order, {t:computers.app.remove} removes an app. Every change is saved at once.
+7. An administrator makes the office's list in the left column under {t:computers.taskbar.office}, the same way.
 
 ### Codes and computers without a manager
 
@@ -56,6 +57,8 @@ Removing deletes the computer from Ponistra with its key and password and ends i
 
 A workstation's taskbar holds the apps Ponistra sends the computer over its link, at most 12 and one OPUS Player. The office's list holds for every workstation without a list of its own; until an administrator changes it, it is Ponistra and Files. Ponistra sends the list right after every change and each time the computer connects, and a computer that is not connected keeps the last list it got. The computer gets the workstation's user the same way; another user closes the computer's files until the person at it allows them again. The message {t:computers.taskbar.unsent} names the connected computers that did not take the list.
 
+On a workstation enrolled in Ponistra, one Ponistra password opens the screen, its lock and Ponistra, for the people under {t:computers.persons} alone; no local password does. The computer asks Ponistra at every sign-in and unlock, which checks the password as its own sign-in does, directory passwords included, and counts a wrong one as a failed sign-in. An account with an authenticator app also gives its code when signing in after the computer starts or after a sign-out, never at the lock. The browser of the person who signed in opens in Ponistra without another sign-in, in a browser profile and a folder of their own. While Ponistra cannot be reached, the lock opens with the password last checked on that computer, and someone who never signed in there cannot sign in. A person removed from the list is signed out the next time the computer asks. The journal records such a sign-in as {t:journal.way.workstation}.
+
 The congestion mark comes from the computer's last minute of measurements and is read again every minute; its description says what slows the computer.
 
 The list and the state are read again as soon as they change, without reloading the page.
@@ -75,7 +78,8 @@ The list and the state are read again as soon as they change, without reloading 
 - {t:computers.error.secret_unreadable} The key the secret was encrypted with no longer exists on the installation; tell the administrator.
 - {t:computers.error.invalid_upload} The file's upload did not finish; upload it again.
 - {t:computers.error.invalid_taskbar} An app lacks a name of up to 40 characters or an https:// address, or the list has more than 12 apps or two OPUS Players.
-- {t:computers.error.not_workstation} Only a workstation has a user and a taskbar.
+- {t:computers.error.not_workstation} Only a workstation has users and a taskbar.
+- A workstation's screen takes no passkey: someone whose sign-in needs a passkey, or whose only second factor is one, does not sign in there.
 - Only an administrator makes the office's list.
 
 ## Related

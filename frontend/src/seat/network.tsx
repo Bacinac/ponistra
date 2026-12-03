@@ -70,7 +70,7 @@ function Link({ link }: { link: Interface }) {
 }
 
 /** Why Ponistra has not opened, with what the person at the seat can do about it. */
-function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
+export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   const { t } = useI18n();
   if (status.error && !status.data) {
     return (

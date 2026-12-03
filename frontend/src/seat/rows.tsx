@@ -55,7 +55,7 @@ export function Row({
 export interface Action {
   path: string;
   body: object;
-  method?: 'POST' | 'PUT';
+  method?: 'POST' | 'PUT' | 'DELETE';
   /** What a status means for this action, where it says more than the general words. */
   own?: Partial<Record<number, MessageKey>>;
 }

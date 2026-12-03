@@ -58,7 +58,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
       can_add: false,
       taskbar: office,
     }),
-    'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], openings: [] }),
+    'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'POST /api/computers/:id/secrets/recovery-key': () => ({
@@ -156,7 +156,7 @@ test("a machine's tabs lead to its pages from any of them", async () => {
       can_add: false,
       taskbar: office,
     }),
-    'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], openings: [] }),
+    'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
   });
@@ -181,9 +181,10 @@ test('the list says what each computer is and what slows it; removing it offers 
     'GET /api/computers/pressure': () => ({
       [ID]: [{ resource: 'cpu', level: 'congested', text: 'CPU waits' }],
     }),
-    'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], openings: [] }),
+    'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/computers/:id/agent/v1/seat/help': () => ({ version: 0, request: null }),
     'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
     'POST /api/computers/:id/secrets/recovery-key': () => ({
       value: '12345678901234567890',
@@ -206,8 +207,9 @@ test('the list says what each computer is and what slows it; removing it offers 
   expect(within(dialog).getByText('7890')).toBeTruthy();
 });
 
-test("a manager names a workstation's user and gives it a taskbar of its own", async () => {
+test("a manager names a workstation's users and gives it a taskbar of its own", async () => {
   const sent: unknown[] = [];
+  const seated: unknown[] = [];
   serve({
     'GET /api/computers': () => ({
       computers: [desk],
@@ -217,9 +219,16 @@ test("a manager names a workstation's user and gives it a taskbar of its own", a
       taskbar: office,
     }),
     'GET /api/computers/pressure': () => ({}),
-    'GET /api/computers/:id': () => ({ ...desk, user: null, managers: [ivo], openings: [] }),
+    'GET /api/computers/:id': () => ({
+      ...desk,
+      user: null,
+      managers: [ivo],
+      persons: [],
+      openings: [],
+    }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/computers/:id/agent/v1/seat/help': () => ({ version: 0, request: null }),
     'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
     'PATCH /api/computers/:id': async (request) => {
       sent.push(await request.json());
@@ -229,8 +238,18 @@ test("a manager names a workstation's user and gives it a taskbar of its own", a
       sent.push(await request.json());
       return { unsent: ['recepcija'] };
     },
+    'POST /api/computers/:id/persons': async (request) => {
+      seated.push(await request.json());
+      return new Response(null, { status: 204 });
+    },
   });
   const { user } = open(`/computers/${ID}/manage`);
+
+  const newUser = await screen.findByRole('combobox', { name: 'Novi korisnik' });
+  await within(newUser).findByRole('option', { name: 'Ana Horvat' });
+  await user.selectOptions(newUser, 'Ana Horvat');
+  await user.click(within(newUser.closest('form')!).getByRole('button', { name: 'Dodaj' }));
+  await waitFor(() => expect(seated).toEqual([{ user: 2 }]));
 
   const chooser = await screen.findByRole('combobox', { name: 'Korisnik radne stanice' });
   await within(chooser).findByRole('option', { name: 'Ana Horvat' });

@@ -16,7 +16,7 @@
     "frontend/src/computers/page.tsx#ComputersPage": "9c46198ed599",
     "frontend/src/computers/page.tsx#Side": "72e0ca39fe8d",
     "frontend/src/computers/page.tsx#Pages": "2d0bea51d09f",
-    "frontend/src/computers/page.tsx#Managers": "40bfd806a519",
+    "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "5e841bfe8663",
     "frontend/src/computers/page.tsx#Removal": "ed8462636c2a",
     "frontend/src/computers/data.ts#computerApi": "b09e1dc756db",
@@ -31,13 +31,17 @@
     "backend/apps/computers/machine.py#itself": "5e9c9e37a938",
     "backend/apps/computers/alerts.py#received": "04103e6227f6",
     "frontend/src/computers/page.tsx#OfficeTaskbar": "6cc410798e2d",
-    "frontend/src/computers/page.tsx#Workstation": "4b649fbbd44b",
+    "frontend/src/computers/page.tsx#Workstation": "a2424f26cb64",
     "frontend/src/computers/page.tsx#SecretValue": "c33921259a2a",
     "frontend/src/computers/taskbar.tsx#TaskbarApps": "fdc6f648357f",
     "frontend/src/computers/taskbar.tsx#Adding": "ab04214fa3c6",
     "backend/apps/computers/views.py#taskbar": "7fe4a5531734",
     "backend/apps/computers/views.py#pressure": "394122f83845",
     "backend/apps/computers/seat.py#sent": "8ec5f775a4d9",
-    "backend/apps/computers/seat.py#checked": "4187bcc255d4"
+    "backend/apps/computers/seat.py#checked": "4187bcc255d4",
+    "backend/apps/computers/views.py#persons": "4a9d3d9b4003",
+    "backend/apps/computers/views.py#person": "afa0224ff8e3",
+    "backend/apps/computers/persons.py#verify": "e22ee7b5a85d",
+    "backend/apps/computers/persons.py#session": "6161e974937d"
   }
 }

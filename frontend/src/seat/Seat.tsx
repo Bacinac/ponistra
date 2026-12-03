@@ -7,6 +7,7 @@ import {
   Power,
   Printer,
   RefreshCw,
+  UserRound,
   Volume2,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import { unauthorised } from './failure';
 import { FilesPage } from './files';
 import { LanguagePage } from './language';
 import { NetworkPage, useStatus } from './network';
+import { PersonPage, SignIn, usePerson } from './person';
 import { PowerPage } from './power';
 import { PrintersPage } from './printers';
 import { useSetting } from './rows';
@@ -58,16 +60,19 @@ export const SEAT_ROUTES: RouteObject[] = [
         path: `settings/${path}`,
         element: <Page />,
       })),
+      { path: 'settings/person', element: <PersonPage /> },
       { path: '*', element: <Navigate to="/settings/network" replace /> },
     ],
   },
 ];
 
-/** The desktop's settings, and its screen while Ponistra does not answer: the session opens it at
- * `/`, the network's page, and leaves it for Ponistra once the network says `ok`. */
+/** The desktop's settings, and its screen while Ponistra does not answer or nobody sits at a
+ * machine joined to one: the session opens it at `/` and leaves it for Ponistra once the network
+ * says `ok` and someone signed in. */
 export function Seat() {
   const { t } = useI18n();
   const status = useStatus();
+  const person = usePerson();
   if (unauthorised(status.error)) {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center gap-4 px-6">
@@ -77,6 +82,8 @@ export function Seat() {
       </main>
     );
   }
+  if (person.data?.mode === 'ponistra' && !person.data.person) return <SignIn />;
+  const signedIn = person.data?.person;
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
@@ -87,6 +94,12 @@ export function Seat() {
           aria-label={t('seat.pages')}
           className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap"
         >
+          {signedIn && (
+            <NavLink to="/settings/person" className={sideRow}>
+              <UserRound size={16} aria-hidden className="shrink-0" />
+              <span className="truncate">{signedIn.name}</span>
+            </NavLink>
+          )}
           {SEAT_PAGES.map(({ path, label, icon: Icon }) => (
             <NavLink key={path} to={`/settings/${path}`} className={sideRow}>
               <Icon size={16} aria-hidden className="shrink-0" />

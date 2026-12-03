@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { getJson, postJson } from './api';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
@@ -13,6 +13,7 @@ import { useTitle } from './title';
 import { errorMessage } from './tree';
 
 const Call = lazy(() => import('./call'));
+const HelpCall = lazy(() => import('./helpCall'));
 
 export interface Shown extends Meeting {
   /** The names of those in the meeting now. */
@@ -21,6 +22,8 @@ export interface Shown extends Meeting {
   planned: boolean;
   /** What its people mean to share, named for this user where Ponistra knows the name. */
   tabs: PreparedTab[];
+  /** Whether it was made for a workstation's remote help, whose screen fills the stage. */
+  help?: boolean;
 }
 
 export interface PreparedTab {
@@ -103,17 +106,25 @@ function Joinable({ id }: { id: string }) {
   const make = useMade();
   // Who is in is asked again only until the user is in too.
   const [inside, setInside] = useState(false);
+  // A workstation opens its remote help's meeting with the machine's request (RC34).
+  const help = useSearchParams()[0].get('help');
   const shown = useQuery({
     queryKey: ['meeting', id],
     queryFn: () => getJson<Shown>(`/api/meetings/${id}`),
     enabled: !unmade,
-    refetchInterval: inside ? false : 5000,
+    refetchInterval: inside || help ? false : 5000,
   });
   const meeting = unmade ? UNMADE : shown.data;
   const title = meeting && (meeting.title || t('meeting.untitled'));
   useTitle(title);
   if (shown.error) return <Trouble error={shown.error} />;
   if (!meeting) return <Centered />;
+  if (help && !unmade)
+    return (
+      <Suspense fallback={<Centered />}>
+        <HelpCall meeting={meeting} help={help} />
+      </Suspense>
+    );
   return (
     <Suspense fallback={<Centered />}>
       <Call meeting={meeting} make={unmade ? make : undefined} onInside={setInside} />

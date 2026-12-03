@@ -25,7 +25,7 @@ from apps.mail import sending
 from apps.mail.imap import Failed
 from apps.users.models import User
 
-from . import livekit, lobby, recordings, rings, rooms, stage
+from . import helping, livekit, lobby, recordings, rings, rooms, stage
 from .models import Guest, Meeting, Recording, Ring
 from .tabs import named
 
@@ -126,6 +126,7 @@ def _shown(user, pk: uuid.UUID) -> dict:
         **describe(found, _titled(user, found)),
         "planned": planned,
         "tabs": named(user, found.tabs),
+        "help": found.help is not None,
     }
 
 
@@ -579,6 +580,7 @@ async def told(request):
     if event is None:
         return JsonResponse({"error": "invalid"}, status=401)
     await rooms.heard(event)
+    await helping.heard(event)
     return HttpResponse(status=204)
 
 

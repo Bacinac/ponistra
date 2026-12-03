@@ -691,12 +691,14 @@ function Inside({
             )
           )}
           {mine && <BoardChanges meeting={meeting.id} />}
-          <Tiles
-            everyone={everyone}
-            beside={presented}
-            wide={wide}
-            speakers={room.activeSpeakers}
-          />
+          {!(meeting.help && presented) && (
+            <Tiles
+              everyone={everyone}
+              beside={presented}
+              wide={wide}
+              speakers={room.activeSpeakers}
+            />
+          )}
           {shared?.track && ownShare && (
             <OwnShare
               track={shared.track as LocalTrack}

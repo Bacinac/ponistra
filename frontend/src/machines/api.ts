@@ -215,13 +215,14 @@ export interface Recipe {
 }
 
 /** `iso` takes an ISO's name, `path` a directory of the host mounted into the guest, `port` a
- * wired port set aside for guests, `text` and `secret` one line matching `pattern`. An input with
- * a `default`, even an empty one, may be left out. */
+ * wired port set aside for guests, `text` and `secret` one line matching `pattern`, `choice` the
+ * `value` of one of its `options`. An input with a `default`, even an empty one, may be left out. */
 export interface RecipeInput {
   name: string;
   title: string;
-  type: 'iso' | 'path' | 'port' | 'text' | 'secret';
+  type: 'iso' | 'path' | 'port' | 'text' | 'secret' | 'choice';
   pattern?: string;
+  options?: { value: string; title: string }[];
   default?: string;
 }
 
