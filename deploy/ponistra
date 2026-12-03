@@ -115,6 +115,19 @@ started() {
 	docker compose up -d --wait --quiet-pull --remove-orphans && answering
 }
 
+# Each release leaves its images on the host. Those of $1, running, and of $2, the one before,
+# stay for a failed next update to start again; an older release a restore pulls anew.
+forget() {
+	docker image ls --filter "reference=$REGISTRY/ponistra*" --format '{{.Repository}}:{{.Tag}}' |
+		while IFS= read -r image; do
+			case ${image##*:} in
+			"$1" | "$2" | latest) ;;
+			*) docker image rm -f "$image" >/dev/null || echo "ponistra: $image could not be removed" >&2 ;;
+			esac
+		done
+	docker image prune -f >/dev/null
+}
+
 # Postgres's major version in an image.
 major() {
 	found=$(docker image inspect "$1" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^PG_MAJOR=//p')
@@ -392,6 +405,7 @@ update() {
 	unpack "$version"
 	settle "$version"
 	if started; then
+		forget "$version" "$old"
 		echo "Ponistra $version is running"
 		return 0
 	fi
@@ -421,6 +435,7 @@ across() {
 		started; then
 		dropped "$from" || fail "Ponistra $version runs on Postgres $to, and the cluster of Postgres $from could not be removed from volumes/postgres/$from"
 		rm -f "update-$version.log"
+		forget "$version" "$old"
 		echo "Ponistra $version is running on Postgres $to"
 		return 0
 	fi

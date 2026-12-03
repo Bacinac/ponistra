@@ -95,7 +95,7 @@ UNTESTED = re.compile(
     r"(android|docs|deploy|workspace|help|help-shots|e2e/shots|\.claude)/.*|e2e/shots\.config\.ts|[^/]*\.md|NOTICE|VERSION|\.gitignore"
     r"|\.env\.example|compose\.docker\.yaml|backend/\.dockerignore"
     r"|scripts/(brand\.mjs|gen-revision\.sh|install-hooks\.sh|lock\.sh|release\.sh|git-hooks/.*)"
-    r"|scripts/(check\.sh|check-full\.sh|select\.py|help\.py|help\.sh)"
+    r"|scripts/(check\.sh|check-remote\.sh|check-full\.sh|select\.py|help\.py|help\.sh)"
 )
 STATIC_ONLY = re.compile(r"frontend/\.prettierrc\.json")
 MESSAGES = re.compile(r"frontend/src/i18n/(hr|en)\.ts")

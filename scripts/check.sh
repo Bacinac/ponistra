@@ -31,6 +31,13 @@ browser | full | shots) ;;
   ;;
 esac
 
+# The gate runs on the host `git config ponistra.checkHost` names (scripts/check-remote.sh);
+# PONISTRA_CHECK_HERE=1 runs it here instead.
+if [ -z "${PONISTRA_CHECK_REMOTE:-}" ] && [ "${PONISTRA_CHECK_HERE:-0}" != 1 ] &&
+  host=$(git config --get ponistra.checkHost); then
+  exec scripts/check-remote.sh "$host" "$@"
+fi
+
 store="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ponistra-check"
 mkdir -p "$store"
 # The stack is named after the tree: two checks of one tree would take each other's containers.
