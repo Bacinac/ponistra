@@ -58,18 +58,17 @@ import {
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
+import { culled, registered } from './chats.mjs';
 import {
   answer as answered,
   askedOf,
   begun,
   choose,
   chosenOf,
-  culled,
   ended,
   hostedChats,
   isHosted,
   Refusal,
-  registered,
   released,
   rename,
   resumed,
@@ -80,7 +79,7 @@ import {
   modelsOf,
   takenOver,
   usageOf,
-} from './chats.mjs';
+} from './hosted.mjs';
 import { projectFolders } from './folders.mjs';
 import { hostOf } from './host.mjs';
 import { FILES, filesAnswered } from './files.mjs';
@@ -962,11 +961,9 @@ const led = () => {
     writeJson(file, round);
     if (naming) named(round);
     for (const chat of starting) {
-      try {
-        begun(chat.sessionId, round.folder, chat.prompt.trim());
-      } catch (error) {
-        console.error(`a chat of ${round.round} did not start`, error);
-      }
+      begun(chat.sessionId, round.folder, chat.prompt.trim()).catch((error) =>
+        console.error(`a chat of ${round.round} did not start`, error),
+      );
     }
   }
 };
@@ -1345,22 +1342,16 @@ const awaited = () => {
     if (!holds(command.when, command.folder, now)) continue;
     moved = true;
     const session = randomUUID();
-    try {
-      begun(session, command.folder, command.text, command.images ?? [], command.model ?? null);
-    } catch (error) {
-      settle(command, 'failed', error instanceof Refusal ? error.message : 'unread');
-      continue;
-    }
     const sessions = [...(command.sessions ?? []), session];
-    if (command.when.every)
-      writeJson(commandAt(command.id), {
-        ...command,
-        session,
-        sessions,
-        when: { ...command.when, at: nextOf(command.when.at, command.when.every, now), since: at },
-        at,
-      });
+    const next = command.when.every
+      ? { ...command, session, sessions, when: { ...command.when, at: nextOf(command.when.at, command.when.every, now), since: at }, at }
+      : null;
+    if (next) writeJson(commandAt(command.id), next);
     else settle({ ...command, session, sessions }, 'done');
+    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null).catch((error) => {
+      if (!(error instanceof Refusal)) console.error(`the chat of the command ${command.id} did not start`, error);
+      settle(next ?? { ...command, session, sessions }, 'failed', error instanceof Refusal ? error.message : 'unread');
+    });
   }
   return guarded() || moved;
 };
@@ -1400,7 +1391,7 @@ const ordered = async (given) => {
       return { state: 'waiting', error: null, session: null };
     }
     const session = randomUUID();
-    begun(session, given.folder, text, images, model);
+    await begun(session, given.folder, text, images, model);
     command = { ...command, folder: given.folder, session, text, images, model, state: 'done' };
   } else if (kind === 'cancel' && given.round === undefined) {
     const waiting = /^\d{1,18}$/.test(text ?? '') ? readJson(commandAt(Number(text))) : null;

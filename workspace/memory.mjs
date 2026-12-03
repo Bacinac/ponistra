@@ -20,7 +20,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { Refusal } from './chats.mjs';
+import { Refusal } from './hosted.mjs';
 import { projectFolders as folders } from './folders.mjs';
 
 const ROOT = process.env.PONISTRA_ROOT;

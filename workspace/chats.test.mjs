@@ -1,0 +1,296 @@
+// The chats this service runs, through the contract to the Claude engine, over a stand-in for Claude
+// Code that speaks its stream-json and keeps what it was told. Run: node --test workspace/
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+
+const HOME = mkdtempSync(join(tmpdir(), 'ponistra-chats-'));
+process.env.HOME = HOME;
+const FOLDER = join(HOME, 'project');
+const LOG = join(HOME, 'log');
+const SESSIONS = join(HOME, '.claude', 'sessions');
+const HOSTED = join(HOME, '.claude', 'ponistra-hosted.json');
+const BINARY = join(HOME, '.local/share/code-server/extensions/anthropic.claude-code-9.9.9/resources/native-binary/claude');
+for (const folder of [FOLDER, LOG, SESSIONS, join(BINARY, '..')]) mkdirSync(folder, { recursive: true });
+
+// Claude Code as the engine sees it: a turn for each message, a tool asked before it runs when the
+// message says `ask`, a question when it says `question`, no end of the turn for `slow`, an exit
+// for `die`; it registers as idle and answers its control requests as Claude Code does.
+writeFileSync(
+  BINARY,
+  `#!${process.execPath}
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const args = process.argv.slice(2);
+const named = args.find((each) => each.startsWith('--session-id=') || each.startsWith('--resume='));
+const session = named ? named.split('=')[1] : 'measure';
+const log = join(${JSON.stringify(LOG)}, session + '.jsonl');
+appendFileSync(log, JSON.stringify({ args }) + '\\n');
+if (named) {
+  const stat = readFileSync('/proc/self/stat', 'latin1');
+  writeFileSync(join(${JSON.stringify(SESSIONS)}, process.pid + '.json'), JSON.stringify({
+    pid: process.pid, sessionId: session, cwd: process.cwd(), startedAt: Date.now(),
+    procStart: stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19], status: 'idle', updatedAt: Date.now(),
+  }));
+}
+const out = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
+const usage = { five_hour: { utilization: 12, resets_at: '2026-12-04T03:00:00.123Z' }, seven_day: { utilization: 40, resets_at: '2026-12-08T09:00:00.456Z' } };
+const models = [
+  { value: 'default', displayName: 'Default', resolvedModel: 'claude-opus-5-5' },
+  { value: 'opus', displayName: 'Opus', resolvedModel: 'claude-opus-5-5' },
+  { value: 'haiku', displayName: 'Haiku', resolvedModel: 'claude-haiku-5-5' },
+];
+let asking = null;
+const ended = () => out({ type: 'result', subtype: 'success', is_error: false, result: 'done', session_id: session });
+let rest = '';
+process.stdin.on('data', (part) => {
+  rest += part;
+  let at;
+  while ((at = rest.indexOf('\\n')) >= 0) {
+    const line = rest.slice(0, at);
+    rest = rest.slice(at + 1);
+    appendFileSync(log, line + '\\n');
+    const message = JSON.parse(line);
+    const subtype = message.request?.subtype;
+    if (message.type === 'user') {
+      const text = message.message.content.find((each) => each.type === 'text')?.text ?? '';
+      if (text === 'die') process.exit(3);
+      if (text === 'ask') {
+        out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tool-1', name: 'Bash', input: { command: 'ls', description: 'list files' } }] } });
+        asking = 'ask-' + Date.now();
+        out({ type: 'control_request', request_id: asking, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls', description: 'list files' }, tool_use_id: 'tool-1' } });
+      } else if (text === 'question') {
+        asking = 'question-' + Date.now();
+        out({ type: 'control_request', request_id: asking, request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [
+          { question: 'Go on?', header: 'Next', options: [{ label: 'Yes', description: 'go on' }, { label: 'No', description: 'stop' }], multiSelect: false },
+          { question: 'Where?', header: 'Place', options: [{ label: 'Here', description: '' }], multiSelect: false },
+        ] } } });
+      } else if (text !== 'slow' && message.message.content.length) {
+        out({ type: 'assistant', message: { content: [{ type: 'text', text: 'heard ' + text }] } });
+        ended();
+      }
+    } else if (message.type === 'control_response' && message.response.request_id === asking) {
+      asking = null;
+      ended();
+    } else if (subtype === 'interrupt') {
+      if (asking) out({ type: 'control_cancel_request', request_id: asking });
+      asking = null;
+      ended();
+    } else if (subtype === 'set_model' || subtype === 'rename_session') {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {} } });
+    } else if (subtype === 'cancel_async_message') {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { cancelled: true } } });
+    } else if (subtype === 'initialize') {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { models } } });
+    } else if (subtype === 'get_usage') {
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { rate_limits_available: true, rate_limits: usage } } });
+    }
+  }
+});
+`,
+  { mode: 0o755 },
+);
+
+const told = (session) =>
+  existsSync(join(LOG, `${session}.jsonl`))
+    ? readFileSync(join(LOG, `${session}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    : [];
+
+const until = async (what, within = 5000) => {
+  const since = Date.now();
+  for (;;) {
+    const found = what();
+    if (found) return found;
+    if (Date.now() - since > within) throw new Error(`not within ${within} ms: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
+
+let chats;
+let changes = 0;
+const begun = [];
+
+before(async () => {
+  chats = await import('./hosted.mjs');
+  chats.resumed(() => changes++);
+  await chats.measured();
+});
+
+after(async () => {
+  for (const session of begun) if (chats.isHosted(session)) await chats.ended(session);
+});
+
+const start = async (text, model = null) => {
+  const session = randomUUID();
+  begun.push(session);
+  const chat = await chats.begun(session, FOLDER, text, [], model);
+  return { session, chat };
+};
+
+const hosted = (session) => chats.hostedChats().find((chat) => chat.session === session);
+
+test('the plan and its models are read before any chat', () => {
+  assert.deepEqual(
+    chats.modelsOf().map(({ value, standard }) => [value, standard]),
+    [
+      ['opus', true],
+      ['haiku', false],
+    ],
+  );
+  const usage = chats.usageOf();
+  assert.equal(usage.error, null);
+  assert.deepEqual(
+    usage.windows.map(({ kind, percent, resets }) => [kind, percent, resets]),
+    [
+      ['session', 12, '2026-12-04T03:00:00.000Z'],
+      ['week', 40, '2026-12-08T09:00:00.000Z'],
+    ],
+  );
+});
+
+test('a new chat starts on its session with its first message and ends its turn', async () => {
+  const { session } = await start('hello');
+  await until(() => told(session).some((each) => each.type === 'user'));
+  const [{ args }, message] = told(session);
+  assert.ok(args.includes(`--session-id=${session}`));
+  assert.ok(args.includes('--permission-prompt-tool=stdio'));
+  assert.equal(message.session_id, session);
+  assert.deepEqual(message.message.content, [{ type: 'text', text: 'hello' }]);
+  await until(() => hosted(session) && !hosted(session).answering);
+  assert.deepEqual(JSON.parse(readFileSync(HOSTED, 'utf8')).find((each) => each.session === session), { session, folder: FOLDER, model: null });
+});
+
+test('a chat begun on a model starts on it and is known by its full name', async () => {
+  const { session } = await start('hello', 'haiku');
+  await until(() => told(session).length);
+  assert.ok(told(session)[0].args.includes('--model=haiku'));
+  assert.equal(chats.chosenOf(session), 'claude-haiku-5-5');
+  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'x', [], 'sonnet'), { status: 400, message: 'invalid_model' });
+  await assert.rejects(chats.begun('not-a-session', FOLDER, 'x'), { status: 400, message: 'invalid_session' });
+});
+
+test('a tool waits on its owner, Yes lets it run and a word refuses it with the word', async () => {
+  const { session, chat } = await start('ask');
+  const asked = await until(() => chats.askedOf(session));
+  assert.equal(asked.waitingFor, 'Bash: list files');
+  assert.equal(asked.questions, null);
+  assert.equal(hosted(session).answering, true);
+  chats.answer(session, true);
+  assert.equal(chats.askedOf(session), null);
+  const allowed = await until(() => told(session).find((each) => each.type === 'control_response'));
+  assert.deepEqual(allowed.response.response, { behavior: 'allow', updatedInput: { command: 'ls', description: 'list files' } });
+  await until(() => !hosted(session).answering);
+
+  chats.say(chat, 'ask');
+  await until(() => chats.askedOf(session));
+  chats.say(chat, 'not now');
+  const refused = await until(() => told(session).filter((each) => each.type === 'control_response')[1]);
+  assert.deepEqual(refused.response.response, { behavior: 'deny', message: 'not now' });
+  assert.throws(() => chats.answer(session, true), { status: 409, message: 'not_waiting' });
+});
+
+test('questions are answered each on its own, or all by the owner’s words', async () => {
+  const { session, chat } = await start('question');
+  const asked = await until(() => chats.askedOf(session));
+  assert.equal(asked.waitingFor, 'Go on? (Yes / No) Where? (Here)');
+  assert.deepEqual(asked.questions[0], {
+    question: 'Go on?',
+    header: 'Next',
+    options: [
+      { label: 'Yes', description: 'go on' },
+      { label: 'No', description: 'stop' },
+    ],
+    multiSelect: false,
+  });
+  assert.throws(() => chats.answer(session, true), { status: 409, message: 'questions' });
+  assert.throws(() => chats.answer(session, true, { 'Go on?': 'Yes' }), { status: 400, message: 'invalid_text' });
+  chats.answer(session, true, { 'Go on?': ' Yes ', 'Where?': 'Here' });
+  const answered = await until(() => told(session).find((each) => each.type === 'control_response'));
+  assert.deepEqual(answered.response.response.updatedInput.answers, { 'Go on?': 'Yes', 'Where?': 'Here' });
+  await until(() => !hosted(session).answering);
+
+  chats.say(chat, 'question');
+  await until(() => chats.askedOf(session));
+  chats.say(chat, 'later');
+  const worded = await until(() => told(session).filter((each) => each.type === 'control_response')[1]);
+  assert.deepEqual(worded.response.response.updatedInput.answers, { 'Go on?': 'later', 'Where?': 'later' });
+});
+
+test('a stop ends the turn and what it waited on', async () => {
+  const { session } = await start('ask');
+  await until(() => chats.askedOf(session));
+  chats.interrupt(session);
+  assert.equal(chats.askedOf(session), null);
+  await until(() => told(session).some((each) => each.request?.subtype === 'interrupt'));
+  await until(() => !hosted(session).answering);
+  assert.ok(!told(session).some((each) => each.type === 'control_response'));
+  assert.throws(() => chats.interrupt(randomUUID()), { status: 409, message: 'not_hosted' });
+});
+
+test('a message not yet read is withdrawn by the command that carried it', async () => {
+  const { session, chat } = await start('slow');
+  chats.say(chat, 'second', [], 41);
+  const second = await until(() => told(session).find((each) => each.message?.content?.[0]?.text === 'second'));
+  await chats.withdraw(session, 41);
+  const asked = told(session).find((each) => each.request?.subtype === 'cancel_async_message');
+  assert.equal(asked.request.message_uuid, second.uuid);
+  await assert.rejects(chats.withdraw(session, 41), { status: 409, message: 'already_read' });
+});
+
+test('a chat is given another model, renamed, and images go along', async () => {
+  const { session, chat } = await start('hello');
+  chats.choose(chat, 'opus');
+  await until(() => hosted(session).model === 'opus');
+  assert.ok(told(session).some((each) => each.request?.subtype === 'set_model' && each.request.model === 'opus'));
+  assert.throws(() => chats.choose(chat, 'sonnet'), { status: 400, message: 'invalid_model' });
+  chats.rename(chat, 'The name');
+  await until(() => told(session).some((each) => each.request?.subtype === 'rename_session' && each.request.title === 'The name'));
+  chats.say(chat, 'look', [{ media_type: 'image/png', data: 'aGk=' }]);
+  const looked = await until(() => told(session).find((each) => each.message?.content?.[0]?.text === 'look'));
+  assert.deepEqual(looked.message.content[1], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGk=' } });
+});
+
+test('a chat let go or ended leaves, and one that dies is forgotten', async () => {
+  const { session: released } = await start('hello');
+  await until(() => !hosted(released).answering);
+  await chats.released(released);
+  assert.equal(chats.isHosted(released), false);
+  assert.ok(!JSON.parse(readFileSync(HOSTED, 'utf8')).some((each) => each.session === released));
+
+  const { session: waiting } = await start('ask');
+  await until(() => chats.askedOf(waiting));
+  await assert.rejects(chats.released(waiting), { status: 409, message: 'chat_working' });
+  await chats.ended(waiting);
+  assert.equal(chats.isHosted(waiting), false);
+
+  const { session: dying } = await start('die');
+  await until(() => !chats.isHosted(dying));
+});
+
+test('a chat idle elsewhere is taken over, one working there is left', async () => {
+  const session = randomUUID();
+  begun.push(session);
+  const elsewhere = spawn('sleep', ['30'], { stdio: 'ignore' });
+  const stat = readFileSync(`/proc/${elsewhere.pid}/stat`, 'latin1');
+  const entry = {
+    pid: elsewhere.pid,
+    sessionId: session,
+    cwd: FOLDER,
+    startedAt: Date.now(),
+    procStart: stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19],
+    status: 'busy',
+  };
+  writeFileSync(join(SESSIONS, `${elsewhere.pid}.json`), JSON.stringify(entry));
+  assert.equal(await chats.takenOver(session, FOLDER), null);
+  writeFileSync(join(SESSIONS, `${elsewhere.pid}.json`), JSON.stringify({ ...entry, status: 'idle' }));
+  const [one, other] = await Promise.all([chats.takenOver(session, FOLDER), chats.takenOver(session, FOLDER)]);
+  assert.equal(one, other);
+  assert.equal(elsewhere.exitCode ?? elsewhere.signalCode, 'SIGTERM');
+  await until(() => told(session).length);
+  assert.equal(told(session).filter((each) => each.args).length, 1);
+  assert.ok(told(session)[0].args.includes(`--resume=${session}`));
+});

@@ -24,7 +24,7 @@ import {
 } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
-import { Refusal } from './chats.mjs';
+import { Refusal } from './hosted.mjs';
 
 export const FILES = /^\/ponistra\/files(\/(read|raw|write|folder|rename|remove|put|stat|mode|owner))?$/;
 // Larger than this a file is only downloaded; the editor would hold it all in the page.
