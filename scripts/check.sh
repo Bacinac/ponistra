@@ -248,6 +248,13 @@ shots() {
 }
 
 failed=
+# The workspace's node tests in its dev image, outside its compose service, whose /tmp is a
+# noexec tmpfs that the tests' stand-in Claude Code is written to and run from.
+workspace_tests() {
+  docker compose build -q workspace &&
+    docker run --rm -v "$PWD/workspace:/w:ro" -w /w --entrypoint /usr/lib/code-server/lib/node ponistra/workspace:dev --test
+}
+
 stage() {
   name=$1
   shift
@@ -264,7 +271,7 @@ full)
   stage pytest timed pytest docker compose exec -T backend pytest -q -n 3 --dist loadgroup --durations=25
   stage frontend timed frontend docker compose exec -T frontend sh -c 'npx prettier --check src && npm run typecheck'
   stage vitest timed vitest docker compose exec -T frontend npm test
-  stage workspace timed workspace docker compose run --rm --no-deps -T -v "$PWD/workspace:/w:ro" -w /w --entrypoint /usr/lib/code-server/lib/node workspace --test
+  stage workspace timed workspace workspace_tests
   [ -n "$failed" ] || echo "$tree tested $(now)" >>"$store/full"
   stage browser timed browser browser
   stage shots timed shots shots
@@ -327,7 +334,7 @@ push)
       sh "$VITEST" $(cat "$run/vitest.txt")
   fi
   if [ "$WORKSPACE" = 1 ]; then
-    timed workspace docker compose run --rm --no-deps -T -v "$PWD/workspace:/w:ro" -w /w --entrypoint /usr/lib/code-server/lib/node workspace --test
+    timed workspace workspace_tests
   fi
   if [ "$PYTEST" != 0 ] || [ "$CORPUS" != 0 ] || [ "$STACK" = 1 ]; then
     # The stack a full run notes them in: they reach the meetings' server and the printer.
