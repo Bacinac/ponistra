@@ -127,6 +127,12 @@ def test_a_coordinator_cut_short_is_not_asked_to_consolidate():
     assert due({}, listed(member(CHAT, "idle"), lead=lead)) == []
 
 
+def test_a_round_its_coordinator_has_done_is_not_asked_to_consolidate():
+    finished = member(CHAT, "idle")
+    assert due({}, listed(finished, done="2026-11-11T16:05:00Z")) == []
+    assert [each["id"] for each in due({}, listed(finished, done=None))] == [ROUND]
+
+
 def test_a_round_gone_from_the_list_was_consolidated():
     shown, _ = compared({}, listed(member(CHAT, "idle")))
     assert events(shown, listed(rounds=False)) == [

@@ -131,9 +131,10 @@ def limited(before: dict, usage: dict | None) -> tuple[list[str], list[tuple[dic
 
 def due(before: dict, projects: list[dict]) -> list[dict]:
     """The rounds to consolidate by themselves: every chat of each has finished, its coordinator
-    is free and not cut short, nothing is asked of it, its owner left it to consolidate itself
-    and it was not yet asked to since its chats last finished. A coordinator still busy when the
-    chats finish is asked once it is free."""
+    is free and not cut short, nothing is asked of it, its owner left it to consolidate itself,
+    its coordinator has not said it has done the round, which being asked would undo, and it was
+    not yet asked to since its chats last finished. A coordinator still busy when the chats
+    finish is asked once it is free."""
     asked = set(before.get("consolidating", []))
     return [
         round
@@ -146,6 +147,7 @@ def due(before: dict, projects: list[dict]) -> list[dict]:
         and round["coordinator"]["state"] == "idle"
         and not round["coordinator"].get("cut")
         and round.get("auto", True)
+        and not round.get("done")
         and not round.get("asked")
     ]
 
