@@ -264,6 +264,7 @@ full)
   stage pytest timed pytest docker compose exec -T backend pytest -q -n 3 --dist loadgroup --durations=25
   stage frontend timed frontend docker compose exec -T frontend sh -c 'npx prettier --check src && npm run typecheck'
   stage vitest timed vitest docker compose exec -T frontend npm test
+  stage workspace timed workspace docker compose run --rm --no-deps -T -v "$PWD/workspace:/w:ro" -w /w --entrypoint /usr/lib/code-server/lib/node workspace --test
   [ -n "$failed" ] || echo "$tree tested $(now)" >>"$store/full"
   stage browser timed browser browser
   stage shots timed shots shots
@@ -303,7 +304,7 @@ browser)
 push)
   if [ -n "$everything" ]; then
     echo "check: every test but the browser's, as $everything"
-    BACKEND=1 FRONTEND=1 STACK=0 PYTEST=all VITEST=all CORPUS=all LANGUAGES=all FINGERPRINT=-
+    BACKEND=1 FRONTEND=1 WORKSPACE=1 STACK=0 PYTEST=all VITEST=all CORPUS=all LANGUAGES=all FINGERPRINT=-
     select=
     : >"$run/vitest.txt"
   else
@@ -324,6 +325,9 @@ push)
     timed frontend docker compose run --rm --no-deps -T --entrypoint sh frontend -c \
       'sh packages.sh && npx prettier --check src && npm run typecheck && if [ "$1" = all ]; then npm test; else shift; [ "$#" = 0 ] || npx vitest related --run --passWithNoTests "$@"; fi' \
       sh "$VITEST" $(cat "$run/vitest.txt")
+  fi
+  if [ "$WORKSPACE" = 1 ]; then
+    timed workspace docker compose run --rm --no-deps -T -v "$PWD/workspace:/w:ro" -w /w --entrypoint /usr/lib/code-server/lib/node workspace --test
   fi
   if [ "$PYTEST" != 0 ] || [ "$CORPUS" != 0 ] || [ "$STACK" = 1 ]; then
     # The stack a full run notes them in: they reach the meetings' server and the printer.
