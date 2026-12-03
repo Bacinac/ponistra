@@ -78,7 +78,7 @@ test('an account is connected through its server settings, its mail kept once it
   expect(empty).toHaveLength(1);
   problems.splice(0, problems.length, ...problems.filter((problem) => !empty.includes(problem)));
   const subject = `Proba ${Date.now()}`;
-  await compose.getByLabel('Za').fill('Ana Kovač <ana@example.com>');
+  await compose.getByRole('combobox', { name: 'Za' }).fill('Ana Kovač <ana@example.com>');
   await compose.getByLabel('Predmet').fill(subject);
   await compose.getByLabel('Poruka').fill('Pozdrav iz ');
   await compose.getByRole('button', { name: 'Podebljano' }).click();
@@ -241,10 +241,10 @@ test('an account is connected through its server settings, its mail kept once it
   const other = `Druga ${Date.now()}`;
   await page.getByRole('button', { name: 'Nova poruka' }).click();
   await expect(compose.getByLabel('Poruka').locator('strong')).toHaveText('Ivo Proba');
-  await compose.getByLabel('Za').fill('kov');
+  await compose.getByRole('combobox', { name: 'Za' }).fill('kov');
   await compose.getByRole('option', { name: /ana@example\.com/ }).click();
   await expect(compose.getByTitle('Ana Kovač <ana@example.com>')).toBeVisible();
-  await expect(compose.getByLabel('Za')).toHaveValue('');
+  await expect(compose.getByRole('combobox', { name: 'Za' })).toHaveValue('');
   await compose.getByLabel('Predmet').fill(other);
   await compose.getByLabel('Poruka').fill('Još jedna.');
   await compose.getByRole('button', { name: 'Pošalji', exact: true }).click();
@@ -391,7 +391,7 @@ test('an account is connected through its server settings, its mail kept once it
     '',
   ].join('\r\n');
   await page.getByRole('button', { name: 'Nova poruka' }).click();
-  await compose.getByLabel('Za').fill('Ana Kovač <ana@example.org>');
+  await compose.getByRole('combobox', { name: 'Za' }).fill('Ana Kovač <ana@example.org>');
   await compose.getByLabel('Predmet').fill(`Poziv: ${invited}`);
   await compose.getByLabel('Poruka').fill('Pozivnica u privitku.');
   await compose.locator('input[type="file"][accept=""]').setInputFiles({

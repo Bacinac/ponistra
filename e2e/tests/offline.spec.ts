@@ -110,7 +110,7 @@ test('a device marked to work offline reads its recent mail with the files it ca
   const subject = `Izvještaj bez mreže ${Date.now()}`;
   await page.getByRole('button', { name: 'Nova poruka' }).click();
   const compose = page.getByRole('dialog', { name: 'Nova poruka' });
-  await compose.getByLabel('Za').fill('Ana Kovač <ana@example.com>');
+  await compose.getByRole('combobox', { name: 'Za' }).fill('Ana Kovač <ana@example.com>');
   await compose.getByLabel('Predmet').fill(subject);
   await compose.getByLabel('Poruka').fill('U privitku.');
   await compose.getByRole('button', { name: 'Priloži datoteke' }).click();

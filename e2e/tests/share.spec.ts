@@ -117,7 +117,7 @@ test('a shared link goes out in a new message, with the files shared beside it',
   await expect(compose.getByLabel('Predmet')).toHaveValue('Članak');
   await expect(compose.getByLabel('Poruka')).toHaveText('https://example.com/clanak');
   await expect(compose.getByRole('list', { name: 'Privitci' })).toContainText('Popis.txt');
-  await compose.getByLabel('Za').fill('Ivo <ivo@example.com>');
+  await compose.getByRole('combobox', { name: 'Za' }).fill('Ivo <ivo@example.com>');
   await compose.getByRole('button', { name: 'Pošalji', exact: true }).click();
   await expect(page).toHaveURL(/\/mail$/);
   expect(sent).toMatchObject({
