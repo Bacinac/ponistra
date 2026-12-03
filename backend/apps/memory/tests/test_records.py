@@ -207,6 +207,23 @@ def test_an_import_again_writes_only_what_changed_and_removes_what_is_gone(owner
     assert link.target == Imported.objects.get(file="feedback_nova.md").record
 
 
+def test_a_published_scope_whose_store_is_emptied_keeps_its_records(owner, workspace):
+    importing.imported(owner.pk)
+    Scope.objects.filter(owner=owner, key="ponistra").update(published=True)
+    held = set(
+        Record.objects.filter(owner=owner, scope__key="ponistra").values_list("pk", flat=True)
+    )
+    for gone in [key for key in workspace.files if key[0] == PONISTRA]:
+        del workspace.files[gone]
+
+    done = importing.imported(owner.pk)
+
+    assert done["gone"] == 0
+    assert held and held == set(
+        Record.objects.filter(owner=owner, scope__key="ponistra").values_list("pk", flat=True)
+    )
+
+
 def test_the_command_reports_each_store_against_its_files(owner, workspace):
     out = StringIO()
     call_command("import_memory", stdout=out)

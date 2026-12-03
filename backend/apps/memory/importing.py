@@ -251,6 +251,13 @@ def imported(owner_id: int) -> dict:
                         sensitivity=Record.Sensitivity.PUBLIC,
                     )
         hosted(owner_id)
+        # A published scope's records are the memory, not an import of its files: a store or
+        # folder of it the listing leaves out, emptied or gone, takes none of them.
+        skipped |= set(
+            Imported.objects.filter(owner_id=owner_id, record__scope__published=True)
+            .values_list("store", flat=True)
+            .distinct()
+        )
         kept = {store for store, _file in texts} | set(folders) | skipped
         for store in (
             Imported.objects.filter(owner_id=owner_id)
