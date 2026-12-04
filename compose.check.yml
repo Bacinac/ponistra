@@ -73,6 +73,10 @@ services:
   frontend:
     # Only prettier, tsc and vitest run here; nothing loads the app from it.
     container_name: !reset null
+    # As the tree's owner, who on another host than dev is not the image's node (check-remote.sh).
+    user: "${PONISTRA_APP_UID:-1000}:${PONISTRA_APP_GID:-1000}"
+    environment:
+      HOME: /tmp
     ports: !reset []
     restart: "no"
     init: true
@@ -192,4 +196,4 @@ volumes:
     driver_opts:
       type: tmpfs
       device: tmpfs
-      o: uid=1000,gid=999,mode=0770
+      o: uid=${PONISTRA_APP_UID:-1000},gid=999,mode=0770

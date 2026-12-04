@@ -139,6 +139,6 @@ docker compose --profile check config --services |
 COMPOSE_FILE=\$COMPOSE_FILE:\$slice docker compose --profile check build -q
 unset PONISTRA_RUN
 echo \$\$ >../$name.pid
-exec env PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_SHOTS=\$HOME/$shots \
+exec env PONISTRA_APP_UID=\$(id -u) PONISTRA_APP_GID=\$(id -g) PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_SHOTS=\$HOME/$shots \
   PONISTRA_CHECK_BROWSERS=8 PONISTRA_CHECK_PYTEST=8 \
   COMPOSE_FILE=compose.yaml:compose.override.yaml:\$slice sh scripts/check.sh$arguments"
