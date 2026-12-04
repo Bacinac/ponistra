@@ -211,6 +211,10 @@ DIRECT_NAMES = [
     for name in (TURN, os.environ.get("PONISTRA_SITE", "").strip())
     if name and not name.startswith(":")
 ]
+# What the app's own name is pointed at while this installation is the primary where a proxy or
+# tunnel in front ends its TLS, such as a Cloudflare tunnel's <id>.cfargotunnel.com: each of a
+# standby pair has its own, and promoting the standby points the name at its own (apps.backups).
+FRONT = os.environ.get("PONISTRA_FRONT", "").strip()
 
 # The one user whose code workspace this installation keeps (D34), that workspace's home while it
 # runs here, and its address when it runs elsewhere behind a door of its own.

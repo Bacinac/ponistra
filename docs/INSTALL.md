@@ -238,6 +238,89 @@ directory with the `ponistra` command of any release:
 brings back the installation as the copy left it; then point the domain at the
 new server.
 
+## Standby
+
+A standby is a second installation on another server that follows this one
+continuously, the database within seconds and the files within a minute, and
+takes over by one command when this one is lost. Its Postgres is a hot standby
+streaming this one's log through a replication slot; its follower fetches every
+file the replicated database names. Nothing runs there but those two until it is
+promoted, and promoting it is always a person's decision.
+
+The standby reaches the primary's Postgres, published on port 5432
+(`PONISTRA_POSTGRES_PORT` in `.env` moves it), and the primary reaches the
+standby's at the same port to ask whether it was promoted. Both connections are
+TLS, with a password derived from the installation's secret and bound to the
+channel; allow the port only from the other server all the same.
+
+On the primary, with the address its standby is reached at from there:
+
+```bash
+./ponistra pair 10.0.0.7
+```
+
+On the standby, in an empty directory holding a copy of the primary's `.env`
+and its `ponistra` command, with the address the primary is reached at from
+there:
+
+```bash
+sh ponistra standby 10.0.0.6
+```
+
+It asks what the domain points at once the standby takes over: the
+`<id>.cfargotunnel.com` of a Cloudflare tunnel of the standby's own, or empty
+where TLS ends on the standby or the names are pointed by hand
+(`PONISTRA_FRONT=` ahead answers it). The standby's tunnel routes the same
+domain to `http://localhost:80`, but its DNS record is left to the primary's
+until a promotion takes it. The command installs the release the primary's
+database runs, copies the database, starts Postgres and the follower and waits
+until the log streams.
+
+**System health** on the primary shows **Standby installation**: its address,
+the last moment its database and its files hold and how far each is behind.
+A standby disconnected, more than five minutes behind on the database or thirty
+on the files is reported as a problem after ten minutes, as a failed snapshot
+is. The primary keeps up to 16 GB of log for a standby that does not receive
+it; one further behind has to be set up again with `ponistra standby`.
+
+`./ponistra update` on the standby takes the release the primary's database was
+migrated to, so update the primary first. A release on a newer major version of
+Postgres makes the standby copy the database again. `./ponistra pair none` on
+the primary lets the standby go.
+
+### Promotion
+
+On the standby:
+
+```bash
+./ponistra promote
+```
+
+promotes its database, starts the release on it and takes its first snapshot.
+With a Cloudflare token under **Network**, it points the direct names at its
+own public address and the domain at its `PONISTRA_FRONT`; it prints any name
+left to point by hand. The off-site copy continues in the bucket's current
+generation, whose snapshots of the old primary stay restorable.
+
+The old primary, once it is back, asks its peer, finds it was promoted past
+it and stops serving; it remembers that through later restarts, reachable peer
+or not. One that comes back while it cannot reach the new primary cannot know,
+and serves whoever still reaches it: stop the old primary before you promote,
+where you can, since what is written to it then is lost at failback.
+
+### Failback
+
+On the old primary, with the address of the new one:
+
+```bash
+./ponistra standby 10.0.0.7
+```
+
+rewinds its database onto the new primary's with `pg_rewind`, or copies it
+anew where that cannot be done, and makes it the new primary's standby. To have
+the original roles back, promote it in turn and run `ponistra standby` on the
+other.
+
 ## Update
 
 ```bash
@@ -263,6 +346,8 @@ old release runs again on the old cluster.
 ```bash
 ./ponistra status              # each service and the version that answers
 ./ponistra access <email>      # a new password for someone locked out, printed once
+./ponistra pair <address>      # let a standby follow this installation (Standby)
+./ponistra promote             # on a standby: take over as the primary
 docker compose logs -f backend
 docker compose down            # stops the stack; the data stays
 ```

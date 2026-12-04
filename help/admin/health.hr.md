@@ -16,7 +16,7 @@ Na vrhu stranice piše {t:status.version} instalacije. Stranica se sama ponovno 
 
 ### Problemi
 
-Dok radi, Ponistra svakih 5 minuta sama provjerava isto što prikazuje ova stranica. Problem se prijavljuje tek kada potraje: usluga koja ne odgovara nakon 10 minuta, red čekanja nakon sat vremena u kojem stavke čekaju, a nijedna nije gotova, a zakašnjele sigurnosne kopije ({t:health.problem.snapshots}) i arhiviranje izmjena baze ({t:health.problem.archive}) nakon sat vremena, jer toliko može trajati prva kopija nakon ažuriranja. [Izvor korisnika](help:admin/sources) koji se ne može pročitati ({t:health.problem.source}) prijavljuje se nakon 2 sata, uz njegov naziv. Zakašnjela {t:health.offsite} ({t:health.problem.offsite}) i disk s manje od 10 % slobodnog prostora prijavljuju se odmah.
+Dok radi, Ponistra svakih 5 minuta sama provjerava isto što prikazuje ova stranica. Problem se prijavljuje tek kada potraje: usluga koja ne odgovara nakon 10 minuta, red čekanja nakon sat vremena u kojem stavke čekaju, a nijedna nije gotova, a zakašnjele sigurnosne kopije ({t:health.problem.snapshots}) i arhiviranje izmjena baze ({t:health.problem.archive}) nakon sat vremena, jer toliko može trajati prva kopija nakon ažuriranja. [Izvor korisnika](help:admin/sources) koji se ne može pročitati ({t:health.problem.source}) prijavljuje se nakon 2 sata, uz njegov naziv. [Pričuvna instalacija](help:admin/standby) koja ne prati ({t:health.problem.standby}) prijavljuje se nakon 10 minuta. Zakašnjela {t:health.offsite} ({t:health.problem.offsite}) i disk s manje od 10 % slobodnog prostora prijavljuju se odmah.
 
 Prijavljeni problem stoji pod {t:health.problems} uz vrijeme kada je prvi put uočen ({t:health.problems.since}), upisuje se u [dnevnik](help:admin/journal) i stiže kao obavijest u preglednike svih administratora koji su uključili obavijesti. Red koji stoji opisan je riječima {t:health.problem.queue}, a disk riječima {t:health.problem.disk}. Kada problem prestane, nestaje sa stranice, a u dnevnik se upisuje da je riješen.
 
@@ -48,5 +48,6 @@ Pod {t:health.queues} piše koliko stavki čeka u svakom redu: {t:health.queue.j
 ## Povezano
 
 - [Kopija izvan poslužitelja](help:admin/offsite)
+- [Pričuvna instalacija](help:admin/standby)
 - [Dnevnik](help:admin/journal)
 - [Obavijesti](help:account/notifications)

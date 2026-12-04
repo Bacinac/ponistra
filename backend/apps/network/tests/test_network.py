@@ -41,6 +41,13 @@ def test_the_network_says_where_the_installation_is_seen_and_what_reaches_it(adm
     }
 
 
+def test_a_domain_pointed_at_a_tunnel_is_among_the_names_its_token_keeps(admin, settings):
+    settings.DIRECT_NAMES = []
+    settings.FRONT = "b.cfargotunnel.com"
+    settings.PUBLIC_URL = "https://files.example.org"
+    assert admin.get("/api/network").json()["names"] == ["files.example.org"]
+
+
 def test_no_public_address_means_not_reached(admin, monkeypatch):
     def unseen(timeout=None):
         raise OSError("timed out")

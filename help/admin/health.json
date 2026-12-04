@@ -10,7 +10,7 @@
     "health.disk.freeOf"
   ],
   "describes": {
-    "frontend/src/health.tsx#Report": "a7fa5159bc5f",
+    "frontend/src/health.tsx#Report": "4340bdd7c68c",
     "frontend/src/health.tsx#HealthPage": "408808f1e03d",
     "frontend/src/health.tsx#diskLabel": "181e5161a019",
     "backend/apps/health/views.py#services": "cfad7c608957",
@@ -23,6 +23,6 @@
     "backend/apps/backups/backups.py#take": "43cac2bcaaf0",
     "backend/apps/backups/backups.py#chosen": "3c78bfeed6cf",
     "backend/apps/blobs/store.py#collect": "f6ab0b636572",
-    "frontend/src/problems.ts#problemText": "d7aac1ccc7f6"
+    "frontend/src/problems.ts#problemText": "84f11e04cfc3"
   }
 }

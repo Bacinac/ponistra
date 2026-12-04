@@ -33,6 +33,8 @@ interface Health {
   stored: { database: number; files: number; dead: number };
   queues: Record<Queue, number>;
   offsite: { locked: number; setting: Offsite | null };
+  /** Only where the installation names a peer. */
+  standby: Standby | null;
   /** What the watch found wrong for longer than its grace, oldest first. */
   problems: { key: string; since: string }[];
 }
@@ -58,6 +60,24 @@ interface Offsite {
   /** What the last trial restore brought back from the bucket. */
   trial: { snapshot: string; time: string; nodes: number; files: number } | null;
   trial_error: string;
+}
+
+type StandbyProblem =
+  | 'no_slot'
+  | 'slot_lost'
+  | 'disconnected'
+  | 'database_late'
+  | 'slot_unreserved'
+  | 'files_silent'
+  | 'files_failed'
+  | 'files_late';
+
+/** The standby as the primary sees it: lags in seconds, `at` the last moment the standby holds. */
+interface Standby {
+  peer: string;
+  database: { at: string | null; lag: number; behind: number } | null;
+  files: { at: string; reported: string; lag: number; missing: number; error: string } | null;
+  problem: StandbyProblem | '';
 }
 
 /** Everything a new server needs to bring the installation back from the bucket, shown once. */
@@ -425,6 +445,31 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
   );
 }
 
+function StandbySection({ standby }: { standby: Standby }) {
+  const { t, formatDate, formatDuration, formatNumber } = useI18n();
+  const { database, files, problem } = standby;
+  return (
+    <Section heading={t('health.standby')}>
+      {problem && (
+        <p className="text-sm text-danger">
+          {t(`health.standby.problem.${problem}`)}
+          {problem === 'files_failed' && files ? ` ${files.error}` : ''}
+        </p>
+      )}
+      <Rows
+        rows={[
+          [t('health.standby.peer'), standby.peer],
+          [t('health.standby.database'), database?.at ? formatDate(database.at) : '–'],
+          [t('health.standby.databaseLag'), database ? formatDuration(database.lag * 1000) : '–'],
+          [t('health.standby.files'), files ? formatDate(files.at) : '–'],
+          [t('health.standby.filesLag'), files ? formatDuration(files.lag * 1000) : '–'],
+          [t('health.standby.missing'), files ? formatNumber(files.missing) : '–'],
+        ]}
+      />
+    </Section>
+  );
+}
+
 function diskLabel(holds: Health['disks'][number]['holds']): MessageKey {
   if (holds.length > 1) return 'health.disk.both';
   return holds[0] === 'files' ? 'health.disk.files' : 'health.disk.snapshots';
@@ -503,6 +548,7 @@ function Report({ health }: { health: Health }) {
           )}
         </Section>
         <OffsiteSection offsite={health.offsite} />
+        {health.standby && <StandbySection standby={health.standby} />}
         <Section heading={t('health.storage')}>
           <Rows
             rows={[

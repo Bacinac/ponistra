@@ -19,7 +19,7 @@ from django.db.models import Sum
 from django.http import JsonResponse
 
 from apps.actions.models import RunItem
-from apps.backups import backups, offsite
+from apps.backups import backups, offsite, standby
 from apps.blobs import store
 from apps.blobs.models import Blob
 from apps.core.api import api
@@ -154,6 +154,7 @@ def health(request):
                 "locked": offsite.LOCKED,
                 "setting": offsite.describe(offsite.offsite(), local.get("newest")),
             },
+            "standby": standby.state(),
             "disks": disks(),
             "stored": stored(),
             "queues": queues(),

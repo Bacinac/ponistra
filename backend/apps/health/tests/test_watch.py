@@ -144,3 +144,11 @@ def test_a_user_source_that_cannot_be_read_is_raised_after_its_grace_and_resolve
     ]
     notice = Notice(kind=Notice.Kind.HEALTH, data={"problem": "source:AD"})
     assert notices.worded(notice, "hr", 0)["body"] == "Izvor korisnika se ne može pročitati: AD"
+
+
+def test_a_standby_that_stopped_following_is_a_problem(installation, monkeypatch):
+    following = {"peer": "standby.example.org:5432", "problem": "slot_lost"}
+    monkeypatch.setattr(watch.standby, "state", lambda: following)
+    assert watch.found() == {"standby": {"error": "slot_lost"}}
+    following["problem"] = ""
+    assert watch.found() == {}

@@ -205,6 +205,28 @@ def files(root: Path, part: str) -> list[Path]:
     return sorted(found for found in path.rglob("*") if found.is_file())
 
 
+def adopted() -> bool:
+    """A repository where there is none, as the bucket's generation last mirrored to holds it: its
+    config and keys, without which the mirror would find another installation's repository
+    there. A promoted standby, or a server whose repository was lost, adds to that generation, and
+    the snapshots it holds stay restorable from the bucket. Whether it was taken."""
+    found = offsite()
+    if found is None or not found.generation or opened(found) is None:
+        return False
+    target = bucket(found)
+    config = target.read(f"{found.generation}/config")
+    if config is None:
+        return False
+    root = Path(os.environ["RESTIC_REPOSITORY"])
+    (root / "keys").mkdir(parents=True, exist_ok=True)
+    for item in target.listed(f"{found.generation}/keys/")[0]:
+        (root / "keys" / item.key.rsplit("/", 1)[1]).write_bytes(target.read(item.key))
+    # The config last: restic takes the directory for a repository once it is there.
+    (root / "config").write_bytes(config)
+    log.info("offsite: the repository was taken from generation %s", found.generation)
+    return True
+
+
 def current(target: Bucket) -> str:
     """The generation the mirror adds to, a new one once the newest is PERIOD old. Its canary is
     the first object written to it, which the lock must still hold when the generation ends."""

@@ -140,11 +140,15 @@ def alone(wait: bool = True):
 
 
 def repository() -> None:
-    """The repository, made on first use and freed of the locks a killed restic left behind,
-    which would refuse every exclusive command after it."""
+    """The repository, made on first use, or taken from the off-site copy where the installation
+    has one, and freed of the locks a killed restic left behind, which would refuse every
+    exclusive command after it."""
+    from . import offsite
+
     probe = subprocess.run(["restic", "--no-lock", "cat", "config"], capture_output=True, text=True)
     if probe.returncode == NO_REPOSITORY:
-        restic("init")
+        if not offsite.adopted():
+            restic("init")
     elif probe.returncode:
         raise Failed(f"restic cat: {probe.stderr.strip()}")
     else:

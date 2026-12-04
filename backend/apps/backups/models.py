@@ -47,3 +47,22 @@ class Migrated(models.Model):
 
     def __str__(self) -> str:
         return self.version
+
+
+class Standby(models.Model):
+    """This installation's side of a standby pair (standby.py), in one row: what its standby last
+    told of the files it still lacks, and, on an installation its standby was promoted past, when
+    it found that out, which keeps it from serving until it is made the new primary's standby."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    files_at = models.DateTimeField(null=True)
+    files_missing = models.PositiveIntegerField(default=0)
+    files_behind = models.DateTimeField(null=True)
+    files_error = models.TextField(blank=True)
+    replaced_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_standby")]
+
+    def __str__(self) -> str:
+        return "replaced" if self.replaced_at else "standby"

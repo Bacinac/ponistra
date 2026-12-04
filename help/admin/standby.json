@@ -1,0 +1,17 @@
+{
+  "order": 140,
+  "audience": "admin",
+  "covers": [],
+  "quiet": [],
+  "describes": {
+    "frontend/src/health.tsx#StandbySection": "c76a24c7dd64",
+    "backend/apps/backups/standby.py#state": "1ce886aca385",
+    "backend/apps/backups/standby.py#problem": "d26a3f00001a",
+    "backend/apps/backups/standby.py#checked": "55da4f0d0753",
+    "backend/apps/backups/standby.py#Follower": "e6e31dd51b67",
+    "backend/apps/backups/standby.py#promoted": "a9229c2506ff",
+    "backend/apps/backups/offsite.py#adopted": "7144b6a44918",
+    "backend/apps/network/address.py#taken": "bd725a5cb867",
+    "backend/apps/network/address.py#follow": "e76ec915c4b5"
+  }
+}

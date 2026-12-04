@@ -108,3 +108,44 @@ test('the problems the watch raised stand first, each with when it began', async
     expect.stringMatching(/^Pretvaranje datoteka: Ne odgovara/),
   ]);
 });
+
+test('the primary shows its standby, how far behind it is and why it is late', async () => {
+  serve({
+    'GET /api/health': () => ({
+      ...health,
+      offsite: { locked: 30, setting },
+      problems: [{ key: 'standby', since: '2026-12-04T09:00:00Z' }],
+      standby: {
+        peer: '10.0.0.7:5432',
+        database: { at: '2026-12-04T09:59:58Z', lag: 2, behind: 4096 },
+        files: {
+          at: '2026-12-04T09:20:00Z',
+          reported: '2026-12-04T10:00:00Z',
+          lag: 2400,
+          missing: 3,
+          error: 'the primary’s file abc does not match its name',
+        },
+        problem: 'files_failed',
+      },
+    }),
+  });
+  open('/health', { is_admin: true });
+
+  const section = await screen.findByRole('region', { name: 'Pričuvna instalacija' });
+  expect(screen.getByText('Pričuvna instalacija zaostaje')).toBeTruthy();
+  expect(section.textContent).toContain(
+    'Pričuvna instalacija ne uspijeva preuzeti datoteke: the primary’s file abc does not match its name',
+  );
+  expect(within(section).getByText('10.0.0.7:5432')).toBeTruthy();
+  expect(within(section).getByText('0:40:00')).toBeTruthy();
+  expect(within(section).getByText('3')).toBeTruthy();
+});
+
+test('an installation without a peer shows no standby', async () => {
+  serve({
+    'GET /api/health': () => ({ ...health, offsite: { locked: 30, setting }, standby: null }),
+  });
+  open('/health', { is_admin: true });
+  await screen.findByRole('heading', { name: 'Kopija izvan poslužitelja' });
+  expect(screen.queryByRole('heading', { name: 'Pričuvna instalacija' })).toBeNull();
+});

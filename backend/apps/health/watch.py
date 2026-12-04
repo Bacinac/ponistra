@@ -12,7 +12,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.actions.models import ActionRun, RunItem
-from apps.backups import offsite
+from apps.backups import offsite, standby
 from apps.core.asyncdb import database
 from apps.identity.models import Provider
 from apps.jobs.models import Job
@@ -39,6 +39,7 @@ GRACE = {
     "queue": STALL,
     "snapshots": timedelta(hours=1),
     "archive": timedelta(hours=1),
+    "standby": timedelta(minutes=10),
     "source": timedelta(hours=2),
 }
 # The least share of a disk left free.
@@ -82,6 +83,9 @@ def found() -> dict[str, dict]:
     setting = offsite.describe(offsite.offsite(), local.get("newest"))
     if setting is not None and (setting["late"] or setting["lost"]):
         problems["offsite"] = {"error": setting["error"]}
+    following = standby.state()
+    if following is not None and following["problem"]:
+        problems["standby"] = {"error": following["problem"]}
     for disk in views.disks():
         if disk["free"] < disk["total"] * FREE:
             problems[f"disk:{'+'.join(disk['holds'])}"] = {

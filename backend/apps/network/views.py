@@ -27,7 +27,7 @@ def _described(found: Dns) -> dict:
         "reached": address.reached() if public else False,
         "ports": {"udp": settings.LIVEKIT_UDP_PORT, "tcp": settings.LIVEKIT_TCP_PORT},
         "relay": settings.TURN,
-        "names": settings.DIRECT_NAMES,
+        "names": [*settings.DIRECT_NAMES, *([address.own_name()] if settings.FRONT else [])],
         "dns": {
             "hint": found.hint,
             "lost": bool(found.token) and address.opened(found) is None,

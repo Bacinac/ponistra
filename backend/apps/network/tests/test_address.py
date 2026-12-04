@@ -64,14 +64,18 @@ def cloudflare(monkeypatch):
                 return self.answer([{"id": "z1"}] if query["name"] == "example.org" else [])
             if url.path == "/zones/z1/dns_records" and method == "GET":
                 kept = records.get(query["name"])
-                return self.answer([kept] if kept and kept["type"] == query["type"] else [])
+                wanted = query.get("type", kept and kept["type"])
+                return self.answer([kept] if kept and kept["type"] == wanted else [])
             if url.path == "/zones/z1/dns_records" and method == "POST":
-                records[body["name"]] = {**body, "id": "r1"}
+                records[body["name"]] = {**body, "id": f"r{len(records) + 1}"}
                 return self.answer(records[body["name"]])
-            if url.path == "/zones/z1/dns_records/r1" and method == "PATCH":
-                record = next(each for each in records.values() if each["id"] == "r1")
-                record.update(body)
-                return self.answer(record)
+            kept = url.path.removeprefix("/zones/z1/dns_records/")
+            name = next((name for name, each in records.items() if each["id"] == kept), None)
+            if name and method == "PATCH":
+                records[name].update(body)
+                return self.answer(records[name])
+            if name and method == "DELETE":
+                return self.answer(records.pop(name))
             return self.answer(None, 404)
 
         def do_GET(self):
@@ -82,6 +86,9 @@ def cloudflare(monkeypatch):
 
         def do_PATCH(self):
             self.handle_one("PATCH")
+
+        def do_DELETE(self):
+            self.handle_one("DELETE")
 
         def log_message(self, format, *args):
             pass
@@ -148,7 +155,7 @@ async def test_a_broken_answer_leaves_the_names_to_be_followed_at_the_next_look(
             raise _Stopped
 
     monkeypatch.setattr(address, "public", public)
-    monkeypatch.setattr(address, "point", lambda token, name, at: token == "token")
+    monkeypatch.setattr(address, "point", lambda token, name, at, only_from: token == "token")
     monkeypatch.setattr(address, "sleep", slept)
     with pytest.raises(_Stopped):
         await address.follow()
@@ -181,3 +188,78 @@ def test_livekit_is_reached_at_the_public_address(settings, monkeypatch):
     assert address.reached() is True
     listening.close()
     assert address.reached() is False
+
+
+def test_a_name_on_another_address_is_moved_only_from_one_given(cloudflare):
+    records, asked = cloudflare
+    address.point("token", "turn.example.org", "203.0.113.81")
+    assert address.point("token", "turn.example.org", "203.0.113.139", set()) is False
+    assert address.point("token", "turn.example.org", "203.0.113.139", {"203.0.113.7"}) is False
+    assert records["turn.example.org"]["content"] == "203.0.113.81"
+    assert address.point("token", "turn.example.org", "203.0.113.139", {"203.0.113.81"}) is True
+    assert records["turn.example.org"]["content"] == "203.0.113.139"
+
+
+def test_the_own_name_is_aimed_at_the_front_only_where_it_is_free_or_taken(cloudflare):
+    records, asked = cloudflare
+    assert address.aim("token", "files.example.org", "a.cfargotunnel.com") is True
+    assert records["files.example.org"] == {
+        "type": "CNAME",
+        "name": "files.example.org",
+        "content": "a.cfargotunnel.com",
+        "ttl": 1,
+        "proxied": True,
+        "id": "r1",
+    }
+    assert address.aim("token", "files.example.org", "a.cfargotunnel.com") is False
+    assert address.aim("token", "files.example.org", "b.cfargotunnel.com") is False
+    assert records["files.example.org"]["content"] == "a.cfargotunnel.com"
+    assert address.aim("token", "files.example.org", "b.cfargotunnel.com", take=True) is True
+    assert records["files.example.org"]["content"] == "b.cfargotunnel.com"
+    records.clear()
+    address.point("token", "files.example.org", "203.0.113.81")
+    assert address.aim("token", "files.example.org", "b.cfargotunnel.com") is False
+    assert records["files.example.org"]["type"] == "A"
+
+
+@pytest.mark.django_db
+def test_a_promoted_standby_takes_every_name_from_its_peer(cloudflare, settings, monkeypatch):
+    records, asked = cloudflare
+    settings.DIRECT_NAMES = ["turn.example.org"]
+    settings.FRONT = "b.cfargotunnel.com"
+    settings.PUBLIC_URL = "https://files.example.org"
+    assert address.taken() == ["turn.example.org", "files.example.org"]
+    Dns.objects.create(token=sealed.seal(address.SEALED, "token"), hint="oken")
+    address.point("token", "turn.example.org", "203.0.113.81")
+    address.aim("token", "files.example.org", "a.cfargotunnel.com")
+    monkeypatch.setattr(address, "public", lambda: "203.0.113.139")
+    assert address.taken() == []
+    assert records["turn.example.org"]["content"] == "203.0.113.139"
+    assert records["files.example.org"]["content"] == "b.cfargotunnel.com"
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("vouched, moved", [(True, None), (False, set())])
+async def test_one_of_a_pair_takes_no_name_while_its_peer_is_silent(
+    settings, monkeypatch, vouched, moved
+):
+    settings.DIRECT_NAMES = ["turn.example.org"]
+    settings.FRONT = "b.cfargotunnel.com"
+    settings.PUBLIC_URL = "https://files.example.org"
+    monkeypatch.setenv("PONISTRA_PEER", "10.0.0.7")
+    await Dns.objects.acreate(token=sealed.seal(address.SEALED, "token"), hint="oken")
+    pointed, aimed = [], []
+
+    async def slept(seconds):
+        raise _Stopped
+
+    monkeypatch.setattr(address.standby, "vouched", lambda: vouched)
+    monkeypatch.setattr(address, "public", lambda: "203.0.113.139")
+    monkeypatch.setattr(address, "point", lambda *given: pointed.append(given))
+    monkeypatch.setattr(address, "aim", lambda *given, **taking: aimed.append((given, taking)))
+    monkeypatch.setattr(address, "sleep", slept)
+    with pytest.raises(_Stopped):
+        await address.follow()
+    assert pointed == [("token", "turn.example.org", "203.0.113.139", moved)]
+    assert aimed == [(("token", "files.example.org", "b.cfargotunnel.com"), {})]

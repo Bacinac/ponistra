@@ -40,7 +40,7 @@ scripts/gen-revision.sh --shipped "$tree/backend/revision.json" "$commit"
 version=$(sed -n 's/^ *"version": "\(.*\)",$/\1/p' "$tree/backend/revision.json")
 [ -n "$version" ] || { echo "release: no version in revision.json" >&2; exit 1; }
 sed -i "s/@RELEASE@/$version/" "$tree/deploy/ponistra"
-cp "$tree/compose.yaml" "$tree/compose.docker.yaml" "$tree/deploy/"
+cp "$tree/compose.yaml" "$tree/compose.docker.yaml" "$tree/compose.standby.yaml" "$tree/deploy/"
 # The phone app is signed only here, where its keystore is, and rides in the frontend's image, which
 # serves it to the installation's phones (D26).
 cp -R "$main/android/keystore" "$tree/android/"

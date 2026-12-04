@@ -367,6 +367,35 @@ services:
       - MKNOD
     restart: unless-stopped
 
+  follower:
+    # On a standby only, started by ponistra standby: fetches from the primary the files the
+    # replicated database names and reports how far behind they are (apps/backups/standby.py).
+    profiles: [standby]
+    image: ghcr.io/bacinac/ponistra-backend:${PONISTRA_VERSION:?set in .env}
+    container_name: ponistra_follower
+    logging: *log
+    init: true
+    user: "${PONISTRA_APP_UID:-1000}:${PONISTRA_APP_GID:-1000}"
+    entrypoint: ["python", "manage.py", "standby", "follow"]
+    env_file: .env
+    environment:
+      PONISTRA_ENV: prod
+      PONISTRA_LIVEKIT: *livekit
+    volumes:
+      - ./volumes/blobs:/data/blobs
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   workspace:
     # The owner's code workspace (D34), on with COMPOSE_PROFILES=workspace and PONISTRA_WORKSPACE
     # naming its owner: VS Code in the browser, reached only through the frontend, which asks the
@@ -430,6 +459,19 @@ services:
       - wal_recycle=off
       - -c
       - archive_command=sh /etc/postgresql/archive %p %f
+      # A standby (compose.standby.yaml) reaches it over TLS; a slot never holds more WAL than
+      # this for a standby that stopped, which then needs a new base backup; and pg_rewind can
+      # make a replaced primary the standby of the new one though its cluster has no checksums.
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/var/lib/postgresql/tls/server.crt
+      - -c
+      - ssl_key_file=/var/lib/postgresql/tls/server.key
+      - -c
+      - max_slot_wal_keep_size=16GB
+      - -c
+      - wal_log_hints=on
     configs:
       - source: hba
         target: /etc/postgresql/pg_hba.conf
@@ -448,7 +490,8 @@ services:
     restart: unless-stopped
 
 configs:
-  # The image's own rules, and the backend's base backups over the network as the one user.
+  # The image's own rules, the backend's base backups over the network as the one user, and the
+  # peer of a standby pair over TLS only (apps/backups/standby.py).
   hba:
     content: |
       local all all trust
@@ -457,6 +500,10 @@ configs:
       local replication all trust
       host replication all 127.0.0.1/32 trust
       host replication all ::1/128 trust
+      hostnossl all standby all reject
+      hostnossl replication standby all reject
+      hostssl replication standby all scram-sha-256
+      hostssl ponistra standby all scram-sha-256
       host all all all scram-sha-256
       host replication ponistra all scram-sha-256
   # Postgres's own start, but not on a volume holding only another major's cluster: it would make an
@@ -470,6 +517,15 @@ configs:
             exit 1
           fi
         done
+      fi
+      # A certificate of its own, made once: the peer's password, bound to the TLS channel, is
+      # what proves each side to the other.
+      tls=/var/lib/postgresql/tls
+      if [ ! -s "$$tls/server.key" ]; then
+        install -d -o postgres -g postgres -m 700 "$$tls"
+        openssl req -new -x509 -nodes -days 36500 -subj /CN=ponistra -keyout "$$tls/server.key" -out "$$tls/server.crt" 2>/dev/null
+        chown postgres:postgres "$$tls/server.key" "$$tls/server.crt"
+        chmod 600 "$$tls/server.key"
       fi
       exec docker-entrypoint.sh "$$@"
   # A segment is written whole under its name, readable by the backend, and only once: Postgres

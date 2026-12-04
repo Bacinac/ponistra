@@ -424,6 +424,10 @@ def shared() -> None:
 def kept(path: Path, sha256: str, size: int, head: bytes) -> Blob:
     target = path_of(sha256)
     target.parent.mkdir(parents=True, exist_ok=True)
+    # Readable by others below the store's own closed top: the Postgres of a standby pair's
+    # primary reads the files for the standby (apps/backups/standby.py), the top opened to its
+    # group only there (deploy/ponistra).
+    path.chmod(0o644)
     os.replace(path, target)
     # The rename must be on disk before the row commits, or a crash leaves a
     # row whose bytes are gone.

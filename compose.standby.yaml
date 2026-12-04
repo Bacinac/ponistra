@@ -1,0 +1,9 @@
+# One of a standby pair (apps/backups/standby.py), laid over compose.yaml by COMPOSE_FILE once
+# ponistra pair or ponistra standby made it one: Postgres on the port the peer reaches it at, and
+# the files where the peer's follower reads them through it.
+services:
+  postgres:
+    ports:
+      - "${PONISTRA_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ./volumes/blobs:/data/blobs:ro

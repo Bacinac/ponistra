@@ -17,6 +17,7 @@ from apps.actions.runs import interrupted  # noqa: E402
 from apps.agents import server as agents  # noqa: E402
 from apps.backups.backups import nightly  # noqa: E402
 from apps.backups.offsite import follow as offsite  # noqa: E402
+from apps.backups.standby import watch as standby  # noqa: E402
 from apps.blobs.edits import follow as edit  # noqa: E402
 from apps.blobs.previews import draw  # noqa: E402
 from apps.blobs.store import collecting  # noqa: E402
@@ -130,6 +131,7 @@ async def lifespan(receive, send) -> None:
             background.start_soon(work)
             background.start_soon(nightly)
             background.start_soon(offsite)
+            background.start_soon(standby)
             background.start_soon(mail)
             background.start_soon(later)
             background.start_soon(contacts)

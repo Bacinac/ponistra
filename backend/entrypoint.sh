@@ -6,5 +6,6 @@ for kept in blobs:/data/blobs backup:/backup wal:/wal; do
 		exit 1
 	fi
 done
+python manage.py standby fence
 python manage.py migrate --noinput
 exec "$@"

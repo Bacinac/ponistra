@@ -11,11 +11,12 @@ import struct
 import urllib.error
 import urllib.request
 from logging import getLogger
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from anyio import sleep, to_thread
 from django.conf import settings
 
+from apps.backups import standby
 from apps.core import sealed
 from apps.core.asyncdb import database
 
@@ -79,19 +80,72 @@ def _zone(token: str, name: str) -> str:
     raise OSError(f"Cloudflare keeps no zone of {name} for this token")
 
 
-def point(token: str, name: str, address: str) -> bool:
-    """Points the name's A record at the address, making one where there is none; whether it
-    changed."""
+def _records(token: str, name: str) -> tuple[str, list[dict]]:
     records = f"/zones/{_zone(token, name)}/dns_records"
-    found = _cloudflare(token, "GET", records + "?" + urlencode({"type": "A", "name": name}))
+    return records, _cloudflare(token, "GET", records + "?" + urlencode({"name": name}))
+
+
+def point(token: str, name: str, address: str, only_from: set[str] | None = None) -> bool:
+    """Points the name's A record at the address, making one where there is none; where only_from
+    is given, a record is moved only from one of those addresses. Whether it changed."""
+    records, found = _records(token, name)
+    found = [record for record in found if record["type"] == "A"]
     if not found:
         record = {"type": "A", "name": name, "content": address, "ttl": TTL, "proxied": False}
         _cloudflare(token, "POST", records, record)
         return True
     if found[0]["content"] == address:
         return False
+    if only_from is not None and found[0]["content"] not in only_from:
+        return False
     _cloudflare(token, "PATCH", f"{records}/{found[0]['id']}", {"content": address})
     return True
+
+
+def aim(token: str, name: str, target: str, take: bool = False) -> bool:
+    """Makes the name a proxied CNAME of the target, as a Cloudflare tunnel's name is, where it
+    has no record; where it points elsewhere, only when told to take it, in place of whatever
+    record it has. Whether it changed."""
+    records, found = _records(token, name)
+    found = [record for record in found if record["type"] in {"A", "AAAA", "CNAME"}]
+    if any(record["type"] == "CNAME" and record["content"] == target for record in found):
+        return False
+    if found and not take:
+        return False
+    for record in found:
+        _cloudflare(token, "DELETE", f"{records}/{record['id']}")
+    record = {"type": "CNAME", "name": name, "content": target, "ttl": 1, "proxied": True}
+    _cloudflare(token, "POST", records, record)
+    return True
+
+
+def own_name() -> str:
+    return urlparse(settings.PUBLIC_URL).hostname or ""
+
+
+def taken() -> list[str]:
+    """Points every name of the installation at it, from wherever they point: the direct names at
+    its public address and its own name at FRONT. A standby promoted by hand does so once, the one
+    time a name is taken from the other of a pair; what is left to point by hand, by name."""
+    token = opened(setting())
+    names = [*settings.DIRECT_NAMES, *([own_name()] if settings.FRONT else [])]
+    if not token:
+        return names
+    left = []
+    address = public() if settings.DIRECT_NAMES else ""
+    for name in settings.DIRECT_NAMES:
+        try:
+            point(token, name, address)
+        except OSError:
+            log.exception("address: %s could not be pointed at %s", name, address)
+            left.append(name)
+    if settings.FRONT:
+        try:
+            aim(token, own_name(), settings.FRONT, take=True)
+        except OSError:
+            log.exception("address: %s could not be pointed at %s", own_name(), settings.FRONT)
+            left.append(own_name())
+    return left
 
 
 def setting() -> Dns:
@@ -131,19 +185,30 @@ def _followed(error: str) -> None:
 
 async def follow() -> None:
     """Keeps the direct names on the installation's address while the server runs, with the token
-    as it is at each look, so a token given or changed takes effect without a restart."""
-    if not settings.DIRECT_NAMES:
+    as it is at each look, so a token given or changed takes effect without a restart, and gives
+    its own name to FRONT where it has no record. One of a standby pair whose peer does not answer
+    moves a name only from the address it pointed it at itself: it cannot know whether the peer
+    was promoted past it and took the name (taken), which it must not take back."""
+    if not settings.DIRECT_NAMES and not settings.FRONT:
         return
+    paired = standby.peer() is not None
     pointed = None
     while True:
         try:
             token = await database(lambda: opened(setting()), own_thread=True)()
             if token:
-                address = await to_thread.run_sync(public)
+                address = await to_thread.run_sync(public) if settings.DIRECT_NAMES else ""
                 if (address, token) != pointed:
+                    only_from = None
+                    if paired and not await database(standby.vouched, own_thread=True)():
+                        only_from = {pointed[0]} if pointed else set()
                     for name in settings.DIRECT_NAMES:
-                        if await to_thread.run_sync(point, token, name, address):
+                        if await to_thread.run_sync(point, token, name, address, only_from):
                             log.info("address: %s now points at %s", name, address)
+                    if settings.FRONT and await to_thread.run_sync(
+                        aim, token, own_name(), settings.FRONT
+                    ):
+                        log.info("address: %s now points at %s", own_name(), settings.FRONT)
                     pointed = (address, token)
                 await database(_followed, own_thread=True)("")
         except Exception as failed:

@@ -16,6 +16,10 @@
 #   ponistra workspace               the code workspace for one user, here or elsewhere, where there is none
 #   ponistra relay <name>|none       meetings' relay for networks that let out only HTTPS, under a name
 #                                    pointing straight at this host, or none
+#   ponistra pair <address>|none     lets a standby at that address follow this installation, or none
+#   ponistra standby <address>       this installation as the standby of the primary at that address, in
+#                                    a directory holding a copy of the primary's .env, or the one it was
+#   ponistra promote                 the standby as the primary, in place of one that is lost
 #
 # update takes a snapshot first and, if the new version does not start, puts the old one back
 # with the database as that snapshot left it. Each release restores its own snapshots. A release
@@ -28,6 +32,13 @@
 # PONISTRA_WORKSPACE (an e-mail, or none), PONISTRA_WORKSPACE_URL (here, or the https:// address
 # of one the owner runs elsewhere) and PONISTRA_WORKSPACE_DOCKER (yes or no) in the environment
 # answer them ahead.
+#
+# A standby is a second installation on another machine whose database streams the primary's
+# changes and whose files follow them, ready for a person to promote when the primary is lost:
+# with two machines there is no third to judge, so nothing promotes it by itself. A primary back
+# after its standby was promoted serves nothing until ponistra standby makes it the new one's.
+# PONISTRA_FRONT is what the domain is pointed at when an installation behind a proxy or tunnel
+# takes over, each of the pair its own, and Postgres is published on PONISTRA_POSTGRES_PORT.
 set -eu
 
 RELEASE=@RELEASE@
@@ -65,6 +76,7 @@ copy_out() {
 unpack() {
 	copy_out "$1" compose.yaml compose.yaml
 	copy_out "$1" compose.docker.yaml compose.docker.yaml
+	copy_out "$1" compose.standby.yaml compose.standby.yaml
 	copy_out "$1" ponistra ponistra
 }
 
@@ -245,11 +257,16 @@ ready() {
 	docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is not installed"
 }
 
-# The app's own user writes the volumes and reads .env, which every snapshot keeps.
+# The app's own user writes the volumes and reads .env, which every snapshot keeps. One of a standby
+# pair opens the files to Postgres's group, as its Postgres reads them for the standby.
 volumes() {
 	mkdir -p volumes/postgres
+	files='install -d -o 1000 -g 1000 -m 700 /i/volumes/blobs'
+	if [ -f .env ] && [ -n "$(setting PONISTRA_PEER)" ]; then
+		files='install -d -o 1000 -g 999 -m 750 /i/volumes/blobs && find /i/volumes/blobs -mindepth 1 ! -perm -o+r -exec chmod o+rX {} +'
+	fi
 	docker run --rm -v "$PWD:/i" "$REGISTRY/ponistra:$RELEASE" sh -c \
-		'install -d -o 1000 -g 1000 -m 700 /i/volumes/blobs /i/volumes/caddy /i/volumes/backup /i/volumes/workspace && install -d -o 1000 -g 999 -m 770 /i/volumes/wal && chown 1000:1000 /i/.env'
+		"$files && install -d -o 1000 -g 1000 -m 700 /i/volumes/caddy /i/volumes/backup /i/volumes/workspace && install -d -o 1000 -g 999 -m 770 /i/volumes/wal && { [ ! -f /i/.env ] || chown 1000:1000 /i/.env; }"
 }
 
 # The code workspace's settings that name this host: its home at the same path inside as here, and
@@ -369,6 +386,10 @@ install() {
 }
 
 update() {
+	if [ "$(setting PONISTRA_STANDBY)" = yes ]; then
+		standby_update
+		return 0
+	fi
 	old=$(setting PONISTRA_VERSION)
 	version=$(fetched "${1:-latest}")
 	[ "$version" != "$old" ] || { echo "Ponistra $version is already installed"; return 0; }
@@ -452,7 +473,13 @@ across() {
 	fail "$version did not start on Postgres $to, and $old runs again on the cluster of Postgres $from as it was left; the log is in update-$version.log$left"
 }
 
+# What a standby does not do: its primary takes the snapshots, and promoted it runs as one.
+primary_only() {
+	[ "$(setting PONISTRA_STANDBY)" != yes ] || fail "this installation is the standby of $(setting PONISTRA_PEER); ponistra $1 runs on a primary"
+}
+
 backup() {
+	primary_only backup
 	snapshot=$(docker compose exec -T backend python manage.py backup)
 	echo "snapshot $snapshot"
 }
@@ -462,6 +489,7 @@ backups() {
 }
 
 restore() {
+	primary_only restore
 	found=$(manage snapshots --which "${1:-latest}")
 	snapshot=${found%% *}
 	found=${found#* }
@@ -571,9 +599,181 @@ relay() {
 	echo "where Cloudflare keeps $name, its token on Administration, Network keeps it there as the address changes"
 }
 
+# compose.standby.yaml laid over compose.yaml or taken away, beside whatever else COMPOSE_FILE lays.
+overlaid() {
+	laid=$(setting COMPOSE_FILE)
+	laid=$(printf '%s\n' "${laid:-compose.yaml}" | tr ':' '\n' | grep -vx compose.standby.yaml | paste -s -d: -)
+	[ "$1" = without ] || laid="$laid:compose.standby.yaml"
+	sed -i '/^COMPOSE_FILE=/d' .env
+	[ "$laid" = compose.yaml ] || printf 'COMPOSE_FILE=%s\n' "$laid" >> .env
+}
+
+paired() {
+	sed -i '/^PONISTRA_PEER=/d' .env
+	[ -z "$1" ] || printf 'PONISTRA_PEER=%s\n' "$1" >> .env
+}
+
+# The backend's command on this side of the pair, in a container of its own beside Postgres.
+standing() {
+	docker compose run --rm --no-deps -T --entrypoint python backend manage.py standby "$@"
+}
+
+pair() {
+	[ -n "$1" ] || fail "ponistra pair <address>|none: where the standby's Postgres is reached from here, or none"
+	primary_only pair
+	ready
+	if [ "$1" = none ]; then
+		[ -n "$(setting PONISTRA_PEER)" ] || fail "no standby follows this installation"
+		docker compose exec -T backend python manage.py standby forget || fail "the standby's slot and role could not be dropped"
+		paired ""
+		overlaid without
+		volumes
+		started || fail "Ponistra did not start without its standby; docker compose logs postgres backend"
+		echo "No standby follows this installation any more"
+		return 0
+	fi
+	paired "$1"
+	overlaid with
+	volumes
+	started || fail "Ponistra did not start with Postgres published for its standby; docker compose logs postgres backend"
+	docker compose exec -T backend python manage.py standby allow || fail "the standby's slot and role could not be made"
+	echo "Postgres is published on port $(setting PONISTRA_POSTGRES_PORT | grep . || echo 5432); on $1, in a directory holding a copy"
+	echo "of this .env and the ponistra command: sh ponistra standby <the address this server is reached at from there>"
+}
+
+# Run in Postgres's image as root, with CONN the primary's: the cluster rewound onto the primary's
+# timeline where it was the primary the standby replaced, else a new base backup in its place, and
+# made the primary's standby. A cluster of another major goes once the new one stands.
+SEED=$(cat <<'EOF'
+set -eu
+data=$PGDATA
+as() { gosu postgres "$@"; }
+if [ -s "$data/PG_VERSION" ] && [ ! -f "$data/standby.signal" ] && as pg_rewind --target-pgdata="$data" --source-server="$CONN" --progress; then
+	echo "rewound onto the primary"
+else
+	find "$data" -mindepth 1 -delete 2>/dev/null || true
+	install -d -o postgres -g postgres -m 700 "$data"
+	as pg_basebackup --pgdata="$data" --dbname="$CONN" --wal-method=stream --slot=standby --checkpoint=fast --progress
+fi
+sed -i '/^primary_conninfo/d; /^primary_slot_name/d' "$data/postgresql.auto.conf"
+printf "primary_conninfo = '%s'\nprimary_slot_name = 'standby'\n" "$CONN" >> "$data/postgresql.auto.conf"
+as touch "$data/standby.signal"
+for other in /var/lib/postgresql/*/docker; do
+	[ "$other" = "$data" ] || find "${other%/docker}" -delete
+done
+EOF
+)
+
+# The standby's Postgres and follower running and the rest of the installation not, which starts
+# once the standby is promoted; waits until the database streams from the primary.
+following() {
+	docker compose rm -f -s frontend backend converter reader ocr printer livekit recorder tunnel workspace >/dev/null 2>&1 || true
+	docker compose up -d --wait --quiet-pull postgres follower || return 1
+	for _ in $(seq 60); do
+		[ "$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT status FROM pg_stat_wal_receiver")" = streaming ] && return 0
+		sleep 2
+	done
+	echo "ponistra: the standby's database does not stream from $(setting PONISTRA_PEER); docker compose logs postgres" >&2
+	return 1
+}
+
+standby() {
+	[ -n "$1" ] || fail "ponistra standby <address>: where the primary's Postgres is reached from here"
+	[ -f .env ] || fail "a standby starts from a copy of its primary's .env in this directory"
+	ready
+	if [ ! -e compose.yaml ]; then
+		# The copy names the primary's own front, not this machine's.
+		sed -i '/^PONISTRA_FRONT=/d' .env
+		if [ -z "${PONISTRA_FRONT+set}" ]; then
+			printf 'What %s is pointed at once this standby takes over: its tunnel'\''s <id>.cfargotunnel.com, or empty where TLS ends here or you point it yourself: ' "$(setting PONISTRA_ALLOWED_HOSTS)"
+			read -r PONISTRA_FRONT
+		fi
+		[ -z "$PONISTRA_FRONT" ] || printf 'PONISTRA_FRONT=%s\n' "$PONISTRA_FRONT" >> .env
+		placed
+	fi
+	paired "$1"
+	sed -i '/^PONISTRA_STANDBY=/d' .env
+	printf 'PONISTRA_STANDBY=yes\n' >> .env
+	overlaid with
+	release=$(fetched "$RELEASE")
+	unpack "$release"
+	settle "$release"
+	volumes
+	upstream=$(standing upstream) || fail "the primary at $1 does not let this installation in; ponistra pair <this server's address> on it first"
+	if [ "$upstream" != "$RELEASE" ]; then
+		# The primary's release knows what its database needs.
+		fetched "$upstream" >/dev/null
+		copy_out "$upstream" ponistra ponistra.next
+		exec sh ponistra.next standby "$1"
+	fi
+	trap 'rm -f ponistra.next' EXIT
+	docker compose down --remove-orphans >/dev/null 2>&1 || true
+	conninfo=$(standing conninfo)
+	docker compose run --rm --no-deps -T -e CONN="$conninfo" --entrypoint sh postgres -c "$SEED" ||
+		fail "the database could not be copied from the primary at $1; docker compose logs postgres"
+	following || exit 1
+	echo "Ponistra $upstream is the standby of $1: its database and its files follow, and ponistra promote makes it the primary"
+}
+
+# A standby takes the release its primary migrated the database to, read from the database itself.
+standby_update() {
+	upstream=$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT version FROM backups_migrated")
+	[ -n "$upstream" ] || fail "the standby's database names no release"
+	if [ "$upstream" != "$RELEASE" ]; then
+		fetched "$upstream" >/dev/null
+		copy_out "$upstream" ponistra ponistra.next
+		exec sh ponistra.next update
+	fi
+	trap 'rm -f ponistra.next' EXIT
+	was=$(docker compose config --images postgres)
+	unpack "$upstream"
+	settle "$upstream"
+	if [ "$(major "$was")" != "$(major "$(docker compose config --images postgres)")" ]; then
+		# A cluster of another major cannot stream from the primary's: a new copy replaces it.
+		standby "$(setting PONISTRA_PEER)"
+		return 0
+	fi
+	following || fail "the standby of $(setting PONISTRA_PEER) did not start again on $upstream"
+	echo "The standby follows on Ponistra $upstream"
+}
+
+promote() {
+	[ "$(setting PONISTRA_STANDBY)" = yes ] || fail "this installation is no standby"
+	ready
+	version=$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT version FROM backups_migrated") ||
+		fail "the standby's Postgres does not answer; docker compose logs postgres"
+	if [ "$version" != "$RELEASE" ]; then
+		fetched "$version" >/dev/null
+		copy_out "$version" ponistra ponistra.next
+		exec sh ponistra.next promote
+	fi
+	trap 'rm -f ponistra.next' EXIT
+	docker compose rm -f -s follower >/dev/null
+	[ "$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT pg_promote(true, 300)")" = t ] ||
+		fail "Postgres was not promoted; docker compose logs postgres"
+	# The checkpoint writes the new timeline into the control file, where pg_rewind of the primary
+	# this one replaces looks for it.
+	docker compose exec -T postgres psql -U ponistra -qc CHECKPOINT
+	sed -i '/^PONISTRA_STANDBY=/d' .env
+	unpack "$version"
+	settle "$version"
+	started || fail "the promoted database is the primary's now, but Ponistra $version did not start on it; docker compose logs backend"
+	left=$(docker compose exec -T backend python manage.py standby promoted) || left=$(setting PONISTRA_ALLOWED_HOSTS)
+	echo "Ponistra $version runs here as the primary in place of $(setting PONISTRA_PEER), which serves nothing once it is back;"
+	echo "ponistra standby <this server's address> there makes it this one's standby"
+	[ -z "$left" ] || echo "Point these at this server yourself: $left"
+	# A standby keeps no snapshots: the promoted installation restores to nothing until its first.
+	backup || echo "ponistra: the first snapshot of the promoted installation failed; ponistra backup tries again" >&2
+}
+
 status() {
 	docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 	echo "installed $(setting PONISTRA_VERSION)"
+	if [ "$(setting PONISTRA_STANDBY)" = yes ]; then
+		echo "the standby of $(setting PONISTRA_PEER)"
+	elif [ -n "$(setting PONISTRA_PEER)" ]; then
+		echo "followed by the standby at $(setting PONISTRA_PEER)"
+	fi
 }
 
 case "${1:-}" in
@@ -587,5 +787,8 @@ case "${1:-}" in
 	status) status ;;
 	workspace) add_workspace ;;
 	relay) relay "${2:-}" ;;
+	pair) pair "${2:-}" ;;
+	standby) standby "${2:-}" ;;
+	promote) promote ;;
 	*) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$(basename "$0")"; exit 2 ;;
 esac

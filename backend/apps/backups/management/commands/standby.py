@@ -1,0 +1,57 @@
+from django.core.management.base import BaseCommand, CommandError
+from django.db.utils import ProgrammingError
+from django.utils import timezone
+
+from apps.backups import standby
+
+
+class Command(BaseCommand):
+    help = (
+        "The installation's side of a standby pair: fence refuses to start one its standby was "
+        "promoted past, allow lets the peer in, forget lets it out again, conninfo prints how the "
+        "peer is reached, upstream names the release the primary runs, follow runs the standby's "
+        "follower and promoted settles a promoted standby, printing the names left to point."
+    )
+    requires_system_checks = []
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "action",
+            choices=["fence", "allow", "forget", "conninfo", "upstream", "follow", "promoted"],
+        )
+
+    def handle(self, *args, action, **options):
+        if action == "fence":
+            self.fence()
+        elif action == "allow":
+            standby.allowed()
+        elif action == "forget":
+            standby.forgotten()
+        elif action == "conninfo":
+            found = standby.peer()
+            if found is None:
+                raise CommandError("PONISTRA_PEER names no peer")
+            self.stdout.write(standby.conninfo(*found))
+        elif action == "upstream":
+            self.stdout.write(standby.upstream())
+        elif action == "follow":
+            standby.follow()
+        else:
+            for name in standby.promoted():
+                self.stdout.write(name)
+
+    def fence(self) -> None:
+        if standby.peer() is None:
+            return
+        try:
+            found = standby.checked()
+        except ProgrammingError:
+            # A database the release that keeps the note has not migrated yet holds none.
+            return
+        if found is not None:
+            at = timezone.localtime(found.replaced_at)
+            raise CommandError(
+                f"this installation's standby at {standby.shown(standby.peer())} was promoted "
+                f"past it on {at:%d.%m.%Y. %H:%M}, so it serves nothing; "
+                "ponistra standby <that address> makes it that installation's standby"
+            )

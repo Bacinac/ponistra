@@ -271,6 +271,35 @@ def test_a_second_mirror_adds_only_what_is_new(fake):
     assert not any(key.endswith("/config") or "/keys/" in key for key in fake.puts)
 
 
+def test_an_installation_without_its_repository_takes_the_one_the_bucket_holds(fake, tmp_path):
+    configured()
+    first = backups.backup()
+    offsite.mirrored()
+    today = timezone.localdate().isoformat()
+    # A promoted standby: the database says where the copy is, but no repository is here.
+    root = os.environ["RESTIC_REPOSITORY"]
+    os.rename(root, tmp_path / "primary's")
+    fake.puts.clear()
+    second = backups.backup()
+    assert os.path.exists(os.path.join(root, "config"))
+    offsite.mirrored()
+    assert any("/snapshots/" in key for key in fake.puts)
+    assert not any(key.endswith("/config") or "/keys/" in key for key in fake.puts)
+    assert Offsite.objects.get().error == ""
+    into = tmp_path / "fetched"
+    into.mkdir()
+    target = bucket.Bucket(ENDPOINT, NAME, ACCESS, SECRET, transport=httpx2.MockTransport(fake))
+    assert bucket.fetch(target, into) == today
+    assert sorted(opens(into, "test")) == sorted([first, second])
+
+
+def test_without_a_mirrored_copy_a_repository_is_made(fake):
+    configured()
+    assert offsite.adopted() is False
+    backups.backup()
+    assert fake.puts == []
+
+
 def test_a_new_kit_reaches_the_bucket_before_the_next_snapshot(fake, tmp_path):
     found = configured()
     snapshot = backups.backup()
