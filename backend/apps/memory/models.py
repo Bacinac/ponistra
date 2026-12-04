@@ -178,6 +178,11 @@ class General(models.Model):
         return "general"
 
 
+# The kind of a rule that is a skill of its own, as Agent Skills hold one: its hook the skill's
+# description, its body the SKILL.md after it and its files beside that.
+SKILL = "skill"
+
+
 class Record(models.Model):
     """One thing an owner's agents keep knowing (MB1), the store of it being this table alone:
     for everything (no scope), a host or a project. A rule is given to every session within the
@@ -220,6 +225,8 @@ class Record(models.Model):
     body = models.TextField(blank=True)
     why = models.TextField(blank=True)
     how = models.TextField(blank=True)
+    # A skill's files beside its SKILL.md, each a text by its path within the skill's folder.
+    files = models.JSONField(default=dict, blank=True)
     priority = models.SmallIntegerField(default=0)
     valid_until = models.DateField(null=True, blank=True)
     verified_on = models.DateField(null=True, blank=True)

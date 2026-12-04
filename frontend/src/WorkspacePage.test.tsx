@@ -961,8 +961,9 @@ test('a right click pastes into the message where the caret stands, and says whe
 test('the chat shows its model, and a click on it chooses another for its next answer', async () => {
   const asked: Asked[] = [];
   const models = [
-    { value: 'opus', name: 'Opus 5.5', resolved: 'claude-opus-5-5' },
-    { value: 'sonnet', name: 'Sonnet 5.5', resolved: 'claude-sonnet-5-5' },
+    { engine: 'claude', value: 'opus', name: 'Opus 5.5', resolved: 'claude-opus-5-5' },
+    { engine: 'claude', value: 'sonnet', name: 'Sonnet 5.5', resolved: 'claude-sonnet-5-5' },
+    { engine: 'codex', value: 'gpt-a', name: 'GPT A', resolved: 'gpt-a' },
   ];
   const lead = { ...ROUND.coordinator, model: 'claude-opus-5-5' };
   served({
@@ -980,8 +981,97 @@ test('the chat shows its model, and a click on it chooses another for its next a
     'ariaChecked',
     'true',
   );
+  expect(screen.queryByRole('menuitemradio', { name: 'GPT A' })).toBeNull();
   await user.click(screen.getByRole('menuitemradio', { name: 'Sonnet 5.5' }));
   await waitFor(() => expect(asked).toEqual([{ kind: 'model', session: 'lead', text: 'sonnet' }]));
+});
+
+const ENGINE = {
+  installed: true,
+  signedIn: true,
+  plan: null,
+  usage: null,
+  signing: null,
+  refused: null,
+};
+const CLAUDE = { ...ENGINE, name: 'claude', title: 'Claude', vendor: 'Anthropic', signsIn: false };
+const CODEX = { ...ENGINE, name: 'codex', title: 'Codex', vendor: 'OpenAI', signsIn: true };
+
+test('a new chat starts on the model of any engine signed in, offered by engine', async () => {
+  const asked: Asked[] = [];
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      models: [
+        {
+          engine: 'claude',
+          value: 'opus',
+          name: 'Opus 5.5',
+          resolved: 'claude-opus-5-5',
+          standard: true,
+        },
+        { engine: 'codex', value: 'gpt-a', name: 'GPT A', resolved: 'gpt-a', standard: true },
+      ],
+      engines: [CLAUDE, CODEX],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.click(within(alpha).getByRole('button', { name: 'Novi chat' }));
+  const form = screen.getByRole('region', { name: 'Novi chat' });
+  await user.click(within(form).getByRole('button', { name: 'Model: Opus 5.5' }));
+  screen.getByRole('menuitem', { name: 'Codex' }).focus();
+  await user.keyboard('{ArrowRight}');
+  (await screen.findByRole('menuitemradio', { name: 'GPT A' })).focus();
+  await user.keyboard('{Enter}');
+  await within(form).findByRole('button', { name: 'Model: Codex · GPT A' });
+  await user.click(within(form).getByRole('textbox', { name: 'Prva poruka chatu' }));
+  await user.keyboard('pregledaj');
+  await user.click(within(form).getByRole('button', { name: 'Započni chat' }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { kind: 'chat', folder: '/work/alpha', text: 'pregledaj', model: 'gpt-a', engine: 'codex' },
+    ]),
+  );
+});
+
+test('an engine signs in beside the limits: its page opens in the browser and takes back what it gave', async () => {
+  const asked: Asked[] = [];
+  let codex: Omit<typeof CODEX, 'signing'> & {
+    signing: { url: string | null; finishing: boolean } | null;
+  } = {
+    ...CODEX,
+    signedIn: false,
+  };
+  served({
+    'POST /api/workspace/commands': async (request: Request) => {
+      const given = (await request.json()) as Asked;
+      asked.push(given);
+      if (given.address === 'x y')
+        return { ...COMMAND, ...given, id: 2, state: 'failed', error: 'invalid_address' };
+      codex = {
+        ...codex,
+        signing: { url: 'https://auth.openai.example/authorize', finishing: false },
+      };
+      return { ...COMMAND, ...given, id: 1, state: 'done' };
+    },
+    'GET /api/workspace/projects': () => ({ ...PROJECTS, engines: [CLAUDE, codex] }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const openai = await screen.findByRole('region', { name: 'OpenAI' });
+  expect(screen.getAllByRole('button', { name: 'Prijava' })).toHaveLength(1);
+  await user.click(within(openai).getByRole('button', { name: 'Prijava' }));
+  await waitFor(() => expect(asked).toEqual([{ kind: 'signin', text: 'codex' }]));
+  const link = await within(openai).findByRole('link', { name: 'Otvorite stranicu prijave' });
+  expect(link.getAttribute('href')).toBe('https://auth.openai.example/authorize');
+  await user.type(
+    within(openai).getByRole('textbox', { name: 'Adresa ili kôd iz preglednika' }),
+    'x y',
+  );
+  await user.click(within(openai).getByRole('button', { name: 'Dovrši' }));
+  await within(openai).findByText('To nije adresa ni kôd prijave.');
+  expect(asked.at(-1)).toEqual({ kind: 'signin', text: 'codex', address: 'x y' });
 });
 
 test('a started round is offered neither to start again nor to consolidate while it works', async () => {
@@ -1788,8 +1878,20 @@ test('a new chat is set to start every day, waits under its project and is calle
 });
 
 const OFFERED = [
-  { value: 'opus', name: 'Opus 5.5', resolved: 'claude-opus-5-5', standard: true },
-  { value: 'fable', name: 'Fable 5.1', resolved: 'claude-fable-5-1', standard: false },
+  {
+    engine: 'claude',
+    value: 'opus',
+    name: 'Opus 5.5',
+    resolved: 'claude-opus-5-5',
+    standard: true,
+  },
+  {
+    engine: 'claude',
+    value: 'fable',
+    name: 'Fable 5.1',
+    resolved: 'claude-fable-5-1',
+    standard: false,
+  },
 ];
 
 test('a new round starts its coordinator on the model chosen in the form', async () => {

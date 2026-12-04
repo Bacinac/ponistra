@@ -20,6 +20,7 @@
 // `session/new` takes `_meta.ponistra` {sessionId, model}, `session/resume` {model, takeOver},
 // and a rejected permission `_meta.ponistra.message`, what the owner said
 // instead; an engine may ignore each of them, and Ponistra reads back what it did.
+import { spawn } from 'node:child_process';
 import { PassThrough } from 'node:stream';
 
 export const PROTOCOL_VERSION = 1;
@@ -28,6 +29,7 @@ export const METHODS = {
   initialize: 'initialize',
   newSession: 'session/new',
   resumeSession: 'session/resume',
+  loadSession: 'session/load',
   closeSession: 'session/close',
   prompt: 'session/prompt',
   cancel: 'session/cancel',
@@ -49,7 +51,8 @@ export const CODES = {
   invalidParams: -32602,
   internal: -32603,
   cancelled: -32800,
-  // What a request was refused for, named in `data.reason`.
+  // What a request was refused for, named in `data.reason`. ACP answers the same code without a
+  // reason when the engine is not signed in.
   refused: -32000,
 };
 
@@ -195,14 +198,49 @@ export const paired = () => {
   return [new Peer(toClient, toAgent), new Peer(toAgent, toClient)];
 };
 
+/** The client's peer of an engine that speaks ACP on its stdio, with its process; what the
+    process says on stderr is logged under its name. */
+export const spawned = (name, command, args, { cwd, env }) => {
+  const child = spawn(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  child.stdin.on('error', () => {});
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (part) => {
+    for (const line of part.split('\n')) if (line.trim()) console.error(`${name}: ${line}`);
+  });
+  child.once('error', (error) => console.error(`${name} did not start`, error));
+  // The engine lives no longer than this service, which it alone does not keep running: it ends
+  // once its input closes with this process.
+  for (const each of [child, child.stdin, child.stdout, child.stderr]) each.unref?.();
+  return { peer: new Peer(child.stdout, child.stdin), child };
+};
+
 /** Ponistra's own content, text and images {media_type, data}, as ACP's content blocks. */
 export const contentOf = (text, images = []) => [
   ...(text ? [{ type: 'text', text }] : []),
   ...images.map(({ media_type, data }) => ({ type: 'image', mimeType: media_type, data })),
 ];
 
-// The engine's model option, by ACP's category of it.
-const modelOptionOf = (configOptions) => (configOptions ?? []).find((option) => option?.category === 'model' && option.type === 'select') ?? null;
+// The engine's option of a category of ACP's (`model`, `mode`).
+const optionOf = (configOptions, category) =>
+  (configOptions ?? []).find((option) => option?.category === category && option.type === 'select') ?? null;
+
+/** The models a session's options offer, as Ponistra lists them, the current one `standard`. */
+export const modelsIn = (configOptions) => {
+  const option = optionOf(configOptions, 'model');
+  return (option?.options ?? [])
+    .filter(({ value }) => typeof value === 'string' && value)
+    .map(({ value, name }) => ({ value, name: String(name ?? value), resolved: value, standard: value === option.currentValue }));
+};
+
+/** The model a session's options say it runs on. */
+export const modelIn = (configOptions) => {
+  const current = optionOf(configOptions, 'model')?.currentValue;
+  return typeof current === 'string' ? current : null;
+};
+
+// ACP's refusal of an engine not signed in carries no reason of Ponistra's.
+const signedOut = (error) =>
+  error instanceof RpcError && error.code === CODES.refused && error.data?.reason === undefined ? refused('not_signed_in') : error;
 
 /** An engine as Ponistra speaks to it, the client's side of the contract. What the engine asks of
     the owner and tells of a session comes to the handlers given: `permission(params, signal)` and
@@ -211,6 +249,7 @@ export class Engine {
   constructor(peer, { permission, elicitation, update = () => {}, ended = () => {} }) {
     this.peer = peer;
     this.capabilities = null;
+    this.info = null;
     peer
       .handle(METHODS.requestPermission, permission)
       .handle(METHODS.elicitation, elicitation)
@@ -226,7 +265,14 @@ export class Engine {
     });
     if (answer?.protocolVersion !== PROTOCOL_VERSION) throw new RpcError(CODES.invalidRequest, `protocol ${answer?.protocolVersion} is not ${PROTOCOL_VERSION}`);
     this.capabilities = answer.agentCapabilities ?? {};
+    this.info = answer.agentInfo ?? null;
     return this;
+  }
+
+  request(method, params, signal = null) {
+    return this.peer.request(method, params, signal).catch((error) => {
+      throw signedOut(error);
+    });
   }
 
   /** What the engine serves of Ponistra's own extensions. */
@@ -243,45 +289,57 @@ export class Engine {
     return this.capabilities?.sessionCapabilities?.[capability] != null;
   }
 
-  async newSession(cwd, { sessionId = null, model = null, mcpServers = [] } = {}) {
-    const answer = await this.peer.request(METHODS.newSession, {
+  /** A new session, on the model and in the mode asked for; its options as they then stand. */
+  async newSession(cwd, { sessionId = null, model = null, mode = null, mcpServers = [] } = {}) {
+    const answer = await this.request(METHODS.newSession, {
       cwd,
       mcpServers,
       _meta: { ponistra: { ...(sessionId && { sessionId }), ...(model && { model }) } },
     });
-    await this.modelled(answer.sessionId, answer.configOptions, model);
-    return answer;
+    return { ...answer, configOptions: await this.configured(answer.sessionId, answer.configOptions, { model, mode }) };
   }
 
-  async resumeSession(sessionId, cwd, { model = null, takeOver = true, mcpServers = [] } = {}) {
+  async resumeSession(sessionId, cwd, { model = null, mode = null, takeOver = true, mcpServers = [] } = {}) {
     if (!this.sessionServes('resume')) throw refused('no_resume');
-    const answer = await this.peer.request(METHODS.resumeSession, {
+    const answer = await this.request(METHODS.resumeSession, {
       sessionId,
       cwd,
       mcpServers,
       _meta: { ponistra: { takeOver, ...(model && { model }) } },
     });
-    await this.modelled(sessionId, answer?.configOptions, model);
-    return answer;
+    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }) };
   }
 
-  // An engine that left the model asked for at start unset is given it as ACP sets a model.
-  async modelled(sessionId, configOptions, model) {
-    const option = modelOptionOf(configOptions);
-    if (model && option && option.currentValue !== model) await this.setConfigOption(sessionId, option.id, model);
+  /** A session started again with what was said in it told anew through `session/update`. */
+  async loadSession(sessionId, cwd, { model = null, mode = null, mcpServers = [] } = {}) {
+    if (this.capabilities?.loadSession !== true) throw refused('no_load');
+    const answer = await this.request(METHODS.loadSession, { sessionId, cwd, mcpServers });
+    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }) };
+  }
+
+  // An engine that left the model or the mode asked for unset, or set its own anew on a resume, is
+  // given them as ACP sets an option.
+  async configured(sessionId, configOptions, wanted) {
+    let options = configOptions ?? null;
+    for (const [category, value] of Object.entries(wanted)) {
+      const option = optionOf(options, category);
+      if (value && option && option.currentValue !== value)
+        options = (await this.setConfigOption(sessionId, option.id, value))?.configOptions ?? options;
+    }
+    return options;
   }
 
   setModel(sessionId, model, configOptions = null) {
-    return this.setConfigOption(sessionId, modelOptionOf(configOptions)?.id ?? 'model', model);
+    return this.setConfigOption(sessionId, optionOf(configOptions, 'model')?.id ?? 'model', model);
   }
 
   setConfigOption(sessionId, configId, value) {
-    return this.peer.request(METHODS.setConfigOption, { sessionId, configId, value });
+    return this.request(METHODS.setConfigOption, { sessionId, configId, value });
   }
 
   /** A turn: resolves with ACP's stop reason once the engine ends it. */
   prompt(sessionId, prompt, messageId = null) {
-    return this.peer.request(METHODS.prompt, { sessionId, prompt, ...(messageId && { _meta: { ponistra: { messageId } } }) });
+    return this.request(METHODS.prompt, { sessionId, prompt, ...(messageId && { _meta: { ponistra: { messageId } } }) });
   }
 
   cancel(sessionId) {
@@ -290,21 +348,21 @@ export class Engine {
 
   async withdraw(sessionId, messageId) {
     if (!this.serves('withdraw')) return false;
-    return (await this.peer.request(METHODS.withdraw, { sessionId, messageId }))?.withdrawn === true;
+    return (await this.request(METHODS.withdraw, { sessionId, messageId }))?.withdrawn === true;
   }
 
   async setTitle(sessionId, title) {
     if (!this.sessionServes('title')) throw refused('no_title');
-    return this.peer.request(METHODS.setTitle, { sessionId, title });
+    return this.request(METHODS.setTitle, { sessionId, title });
   }
 
   async close(sessionId) {
     if (!this.sessionServes('close')) throw refused('no_close');
-    return this.peer.request(METHODS.closeSession, { sessionId });
+    return this.request(METHODS.closeSession, { sessionId });
   }
 
   async limits() {
     if (!this.serves('limits')) throw refused('no_limits');
-    return this.peer.request(METHODS.limits, {});
+    return this.request(METHODS.limits, {});
   }
 }

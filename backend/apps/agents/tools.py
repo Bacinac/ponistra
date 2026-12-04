@@ -1045,12 +1045,23 @@ async def memory_search(query: str, scope: str | None = None, limit: int = 10) -
 
 
 @server.tool()
-async def memory_read(scope: str, name: str) -> dict[str, Any]:
+async def memory_read(scope: str, name: str, file: str | None = None) -> dict[str, Any]:
     """One record of the user's memory whole, by its scope (a project's or host's key, or
     `general`) and name: its body, why and how to apply it, its grade, priority, sensitivity, the
-    day it was last found true, what replaced it, and the records it links to."""
+    day it was last found true, what replaced it, and the records it links to. A skill (kind
+    `skill`) names the files beside its text with their size; `file` reads one of them."""
     grant = await _signed()
-    return await call(recall.read, grant.user, grant.client_id, scope, name)
+    return await call(recall.read, grant.user, grant.client_id, scope, name, file)
+
+
+@server.tool()
+async def list_skills(scope: str | None = None) -> dict[str, Any]:
+    """The user's skills, each a way of doing one kind of task: its scope, its name, the line
+    that says when it holds and the files beside it. With `scope`, a project's key, those of
+    that project and its host as well as those for everything. When a task is a skill's topic,
+    read the skill whole with memory_read and follow it."""
+    grant = await _signed()
+    return {"skills": await call(recall.skills, grant.user, grant.client_id, scope)}
 
 
 @server.tool()
@@ -1071,6 +1082,7 @@ async def memory_write(
     said_on: str | None = None,
     cause: str = "",
     reason: str = "",
+    files: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Writes one record of the user's memory for everything (`general`), a host or a project
     (its key); a record of that name is changed, kept as a revision. One imported where the files
@@ -1087,7 +1099,11 @@ async def memory_write(
     or in a rule's text, or who said it anywhere in the text, is refused. `replaces` names a
     record it makes obsolete, `step` the key of the step of the project's plan it belongs to. A
     new record like one already there is refused with their names: change that one instead, or
-    pass `new` true. A published scope's instruction files are written again at once."""
+    pass `new` true. A skill is a rule of `kind` `skill` loaded by `topic`: its name the one it
+    is called by (at most 64 characters), its hook the skill's description (at most 1,024), its
+    body the text after the description, `why` not required; `files` sets the files beside it,
+    each a text by its path within the skill's folder, null removing one. A published scope's
+    instruction files are written again at once."""
     grant = await _signed()
     given = {
         "grade": grade,
@@ -1103,6 +1119,8 @@ async def memory_write(
     }
     if said_on:
         given["said_on"] = said_on
+    if files is not None:
+        given["files"] = files
     return await call(
         recall.written,
         grant.user,

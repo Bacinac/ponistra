@@ -59,8 +59,11 @@ SNIFFED = 1024
 ROUND = re.compile(r"[A-Za-z0-9._-]{1,100}")
 SESSION = re.compile(r"[0-9a-f-]{36}")
 PLACE = re.compile(r"\d{1,15}")
-# Claude Code's short name of a model, which the workspace checks against those it offers.
-MODEL = re.compile(r"[a-z0-9.-]{1,40}")
+# An engine's name of a model, which the workspace checks against those its engine offers.
+MODEL = re.compile(r"[A-Za-z0-9._:/-]{1,60}")
+ENGINE = re.compile(r"[a-z]{1,20}")
+# What the browser brought back from an engine's sign-in: the address it was sent to, or a code.
+ADDRESS = re.compile(r"[\x21-\x7e]{1,4096}")
 HASH = re.compile(r"[0-9a-f]{64}")
 BY_NAME = icu.Collator.createInstance(icu.Locale("hr"))
 LISTED = 50
@@ -692,7 +695,8 @@ def _when(given, repeats: bool) -> dict:
 
 def _asked_of(user, given: dict) -> tuple[dict, dict]:
     """The fields of a command of its kind, each checked before it reaches the workspace, and what
-    only goes with it there: the images, and the model a new chat starts on."""
+    only goes with it there: the images, the engine and model a new chat starts on, and what the
+    browser brought back from an engine's sign-in, which Ponistra does not keep."""
     kind = given.get("kind")
     if kind not in Kind.values:
         raise Refused(400, "invalid_command")
@@ -723,6 +727,15 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
         fields.update(folder=folder, text=_text(given))
         if given.get("model") is not None:
             carried["model"] = _model(given["model"])
+        if given.get("engine") is not None:
+            carried["engine"] = _engine(given["engine"])
+    elif kind == Kind.SIGNIN:
+        fields["text"] = _engine(given.get("text"))
+        address = given.get("address")
+        if address is not None:
+            if not isinstance(address, str) or not ADDRESS.fullmatch(address.strip()):
+                raise Refused(400, "invalid_address")
+            carried["address"] = address.strip()
     elif kind == Kind.SAY:
         fields["text"] = _text(given)
     elif kind == Kind.ANSWER:
@@ -750,6 +763,12 @@ def _model(model) -> str:
     if not isinstance(model, str) or not MODEL.fullmatch(model):
         raise Refused(400, "invalid_model")
     return model
+
+
+def _engine(engine) -> str:
+    if not isinstance(engine, str) or not ENGINE.fullmatch(engine):
+        raise Refused(400, "invalid_engine")
+    return engine
 
 
 def _round_of(given: dict) -> str:

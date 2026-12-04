@@ -23,6 +23,7 @@ WRITTEN = (
     "body",
     "why",
     "how",
+    "files",
     "priority",
     "sensitivity",
     "step",
@@ -68,6 +69,8 @@ def rendered(values: dict | None) -> str:
     for name, label in (("why", "Why"), ("how", "How to apply")):
         if values.get(name):
             parts += ["", f"{label}: {values[name]}"]
+    for path, text in sorted((values.get("files") or {}).items()):
+        parts += ["", f"file: {path}", "", text.rstrip("\n")]
     return "\n".join(parts) + "\n"
 
 

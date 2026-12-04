@@ -248,3 +248,32 @@ def test_duplicates_of_several_scopes_give_way_to_one_general_rule_and_come_back
         ledger.reverted(made[0].pk)
     assert not Record.objects.filter(replaced_by__isnull=False).exists()
     assert "feedback-jedan-oprez" in files.files[(FOLDER, "CLAUDE.local.md")]
+
+
+def test_a_skill_is_a_rule_of_a_topic_with_a_longer_description_and_its_files():
+    skill = {
+        "grade": "rule",
+        "load": "topic",
+        "kind": "skill",
+        "hook": "h" * 1024,
+        "body": "Koraci.",
+    }
+
+    done = checked(skill | {"files": {"b.md": "b", "page.html": "<p>"}}, name="plan")
+
+    assert done["why"] == "" and list(done["files"]) == ["b.md", "page.html"]
+    for wrong, code in (
+        ({"hook": "h" * 1025}, "invalid_record_hook"),
+        ({"load": "always"}, "invalid_skill"),
+        ({"files": {"../x": "x"}}, "invalid_skill_files"),
+        ({"files": {"SKILL.md": "x"}}, "invalid_skill_files"),
+        ({"files": {".git/x": "x"}}, "invalid_skill_files"),
+        ({"files": {"x": 1}}, "invalid_skill_files"),
+        ({"files": {"x": "x" * (1024 * 1024 + 1)}}, "skill_too_large"),
+    ):
+        with pytest.raises(Refused, match=code):
+            checked(skill | wrong, name="plan")
+    with pytest.raises(Refused, match="invalid_skill"):
+        checked(skill, name="n" * 65)
+    with pytest.raises(Refused, match="invalid_skill_files"):
+        checked({"grade": "fact", "hook": "h", "files": {"a": "b"}}, name="a")

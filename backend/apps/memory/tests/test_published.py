@@ -7,9 +7,9 @@ from apps.core.api import Refused
 from apps.documents.models import BoardEntry
 from apps.documents.tests.test_boards import board
 from apps.memory import entry, ledger, published, recall
-from apps.memory.models import Record, Revision, Scope
+from apps.memory.models import General, Imported, Record, Revision, Scope
 from apps.memory.records import linked
-from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule, _written
+from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule, _written, hash_of
 
 pytestmark = pytest.mark.django_db
 
@@ -498,3 +498,79 @@ def test_a_scope_publishes_once_switched_on_and_only_when_taken_apart(owner, sco
     assert files.files[(FOLDER, ".claude/settings.local.json")] == '{\n  "permissions": {}\n}\n'
     project.refresh_from_db()
     assert not project.published
+
+
+def test_the_skills_of_everything_stand_in_each_engines_home_and_keep_the_owners_own(
+    owner, scopes, files
+):
+    _, project = scopes
+    General.objects.create(owner=owner, published=True)
+    plan = _rule(owner, None, "plan", "Plan aplikacije; pitaj {{ask}}.", load="topic", kind="skill")
+    plan.body, plan.files = (
+        "# Plan\n\nPitaj {{ask}}.",
+        {"page.html": "<p>{{ask}}</p>\n", "a.md": "{{ask}}"},
+    )
+    plan.save()
+    _rule(owner, None, "vrijeme", "Kad se piše vrijeme: CET.", load="topic", why="Ivo je u CET.")
+    taken = _rule(owner, None, "objedini", "Završetak kruga.", load="topic", kind="skill")
+    own = "---\nname: objedini\n---\nIvin tekst.\n"
+    files.files[("home", ".claude/skills/objedini/SKILL.md")] = own
+    files.files[("home", ".agents/skills/objedini/SKILL.md")] = own + "drugi"
+    Imported.objects.create(
+        owner=owner,
+        store="home",
+        file=".claude/skills/objedini/SKILL.md",
+        record=taken,
+        hash=published.folder_hash({"SKILL.md": hash_of(own)}),
+        bytes=len(own),
+    )
+    files.files[("home", ".claude/skills/stara/SKILL.md")] = (
+        "---\nname: stara\n---\n<!-- Published from the memory in Ponistra; -->\n"
+    )
+    files.files[("home", ".claude/skills/moja/SKILL.md")] = "---\nname: moja\n---\nMoja.\n"
+
+    with pytest.raises(Refused, match="skills_kept: .agents/skills/objedini$"):
+        published.published(owner, None)
+
+    home = {path: text for (store, path), text in files.files.items() if store == "home"}
+    claude = home[".claude/skills/plan/SKILL.md"]
+    assert claude.startswith(
+        '---\nname: plan\ndescription: "Plan aplikacije; pitaj `AskUserQuestion`."'
+    )
+    assert "# Plan\n\nPitaj `AskUserQuestion`." in claude
+    assert home[".claude/skills/plan/page.html"] == "<p>{{ask}}</p>\n"
+    assert home[".claude/skills/plan/a.md"] == "`AskUserQuestion`"
+    for root in (".agents/skills", ".gemini/config/skills"):
+        assert "Pitaj a question at the end of the reply." in home[f"{root}/plan/SKILL.md"]
+        assert home[f"{root}/memory-vrijeme/SKILL.md"].startswith("---\nname: memory-vrijeme\n")
+    assert "Završetak kruga" in home[".claude/skills/objedini/SKILL.md"]
+    assert home[".agents/skills/objedini/SKILL.md"] == own + "drugi"
+    assert "Završetak kruga" in home[".gemini/config/skills/objedini/SKILL.md"]
+    assert ".claude/skills/stara/SKILL.md" not in home
+    assert home[".claude/skills/moja/SKILL.md"] == "---\nname: moja\n---\nMoja.\n"
+    assert not any("skills/" in path and "plan" in path for path in _texts(owner, project))
+
+    del files.files[("home", ".agents/skills/objedini/SKILL.md")]
+    plan.files = {"page.html": "<p>novo</p>\n"}
+    plan.save()
+    assert set(published.published(owner, None)) == {
+        "~/.claude/skills/plan/page.html",
+        "~/.agents/skills/plan/page.html",
+        "~/.gemini/config/skills/plan/page.html",
+        "~/.agents/skills/objedini/SKILL.md",
+        "~/.claude/skills/plan/a.md",
+        "~/.agents/skills/plan/a.md",
+        "~/.gemini/config/skills/plan/a.md",
+    }
+    assert ("home", ".claude/skills/plan/a.md") not in files.files
+    skills = recall.skills(owner, None, "ponistra")
+    assert sorted((each["scope"], each["name"], each["files"]) for each in skills) == [
+        ("general", "objedini", []),
+        ("general", "plan", ["page.html"]),
+        ("general", "vrijeme", []),
+    ]
+    read = recall.read(owner, None, "general", "plan")
+    assert read["files"] == [{"path": "page.html", "bytes": 12}]
+    assert recall.read(owner, None, "general", "plan", "page.html")["text"] == "<p>novo</p>\n"
+    with pytest.raises(Refused, match="no_file"):
+        recall.read(owner, None, "general", "plan", "nema.html")

@@ -38,6 +38,7 @@ class Command(models.Model):
         STOP = "stop"
         MOVE = "move"
         CANCEL = "cancel"
+        SIGNIN = "signin"
 
     class State(models.TextChoices):
         SENT = "sent"

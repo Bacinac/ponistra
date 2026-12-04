@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { METHODS, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
+import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
@@ -646,6 +646,20 @@ export const serve = (peer) => {
         asking = null;
       })),
     );
+};
+
+/** The Claude engine as hosted.mjs runs it: this adapter, in this process. */
+export const claude = {
+  name: 'claude',
+  title: 'Claude',
+  vendor: 'Anthropic',
+  mode: null,
+  installed,
+  connect: () => {
+    const [client, agent] = paired();
+    serve(agent);
+    return { peer: client, child: null };
+  },
 };
 
 // Two processes of one session write one transcript: the older goes once it is idle, whichever

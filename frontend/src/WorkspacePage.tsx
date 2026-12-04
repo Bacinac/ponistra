@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
+  Bot,
   Brain,
   CalendarClock,
   Check,
@@ -59,6 +60,7 @@ import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
 import { type Host, Limits, Machine, type Usage } from './workspaceLimits';
+import { type Engine, EngineAccount, refusedText, STANDARD } from './workspaceEngines';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
@@ -117,14 +119,16 @@ interface Chat {
   questions?: Question[] | null;
   context: number | null;
   model: string | null;
+  engine?: string;
   changes: Changes | null;
   coordinator: string | null;
   done: string | null;
   kept: boolean;
 }
 
-/** A model a chat may run on: Claude Code's short name for it, its name and the model it means. */
+/** A model a chat may run on: its engine's short name for it, its name and the model it means. */
 interface Model {
+  engine: string;
   value: string;
   name: string;
   resolved: string;
@@ -154,6 +158,7 @@ interface Member {
   at: string | null;
   context: number | null;
   model: string | null;
+  engine?: string;
   changes: Changes | null;
   heard: Heard | null;
 }
@@ -224,6 +229,7 @@ interface Listed {
   restart: Restart | null;
   usage: Usage | null;
   models: Model[];
+  engines: Engine[];
   host: Host | null;
 }
 
@@ -243,7 +249,8 @@ type Kind =
   | 'restart'
   | 'stop'
   | 'move'
-  | 'cancel';
+  | 'cancel'
+  | 'signin';
 
 type Progress = 'sent' | 'waiting' | 'taken' | 'done' | 'failed';
 
@@ -272,6 +279,9 @@ interface Asked {
   text?: string;
   images?: string[];
   when?: When;
+  engine?: string;
+  model?: string;
+  address?: string;
 }
 
 type Said =
@@ -319,6 +329,7 @@ interface Known {
   waitingFor: string | null;
   questions?: Question[] | null;
   model: string | null;
+  engine: string;
 }
 
 const STATES: Record<Look, { label: MessageKey; look: string }> = {
@@ -1078,6 +1089,7 @@ function NewChat({
   round,
   prompt = '',
   models,
+  engines,
   onStarted,
   onClose,
 }: {
@@ -1086,14 +1098,16 @@ function NewChat({
   round: boolean;
   prompt?: string;
   models: Model[];
+  engines: Engine[];
   onStarted: (session: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const [said, setSaid] = useState(prompt);
-  const standard = models.find((model) => model.standard);
-  const [model, setModel] = useState<string | null>(null);
-  const chosen = models.find((each) => each.value === model) ?? standard;
+  const standard = models.find((model) => model.engine === STANDARD && model.standard);
+  const [model, setModel] = useState<Model | null>(null);
+  const chosen = model ?? standard;
+  const engine = engines.find((each) => each.name === chosen?.engine);
   const typed = useRef<HTMLTextAreaElement>(null);
   useEffect(() => typed.current?.focus(), []);
   const pictures = usePictures();
@@ -1110,7 +1124,8 @@ function NewChat({
         folder,
         text: round ? (text ? `nastavi: ${text}` : 'nastavi') : text,
         ...(pictures.items.length && { images: pictures.given() }),
-        ...(chosen && chosen.value !== standard?.value && { model: chosen.value }),
+        ...(chosen && chosen !== standard && { model: chosen.value }),
+        ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
         ...(when && { when }),
       },
       {
@@ -1154,7 +1169,7 @@ function NewChat({
         {started.isError && !timing && (
           <p className="text-sm text-danger">{errorMessage(started.error, t)}</p>
         )}
-        {failed && <p className="text-sm text-danger">{codeText(failed, t)}</p>}
+        {failed && <p className="text-sm text-danger">{refusedText(failed, t)}</p>}
         {timing && (
           <StartWhen
             heading={t('workspace.startWhen')}
@@ -1171,11 +1186,17 @@ function NewChat({
             onText={(text) => setSaid((now) => (now.trim() ? `${now.trimEnd()} ${text}` : text))}
           />
           <PictureButton pictures={pictures} />
-          {standard && (
+          {chosen && (
             <ModelMenu
               models={models}
-              value={chosen?.value ?? ''}
-              name={chosen?.name ?? null}
+              engines={engines}
+              engine={chosen.engine}
+              value={chosen.value}
+              name={
+                chosen.engine === STANDARD
+                  ? chosen.name
+                  : `${engine?.title ?? chosen.engine} · ${chosen.name}`
+              }
               disabled={started.isPending}
               onChange={setModel}
             />
@@ -2349,35 +2370,57 @@ function Conversation({
 /** The model the chat runs on, which a click changes for its next answer. */
 function ModelChoice({ chat, models }: { chat: Known; models: Model[] }) {
   const command = useCommand();
-  const current = models.find((model) => model.resolved === chat.model);
+  const own = models.filter((model) => model.engine === chat.engine);
+  const current = own.find((model) => model.resolved === chat.model);
   const name = current?.name ?? chat.model;
-  if (!name && !models.length) return null;
+  if (!name && !own.length) return null;
   return (
     <ModelMenu
-      models={models}
+      models={own}
+      engine={chat.engine}
       value={current?.value ?? ''}
       name={name}
       disabled={command.isPending}
-      onChange={(value) => command.mutate({ kind: 'model', session: chat.id, text: value })}
+      onChange={(model) => command.mutate({ kind: 'model', session: chat.id, text: model.value })}
     />
   );
 }
 
-/** The models a chat may run on, behind the name of the one it runs or starts on. */
+/** The models a chat may run on, behind the name of the one it runs or starts on; a new chat's
+    by engine once more than one engine is signed in. */
 function ModelMenu({
   models,
+  engines = [],
+  engine,
   value,
   name,
   disabled,
   onChange,
 }: {
   models: Model[];
+  engines?: Engine[];
+  engine: string;
   value: string;
   name: string | null;
   disabled: boolean;
-  onChange: (value: string) => void;
+  onChange: (model: Model) => void;
 }) {
   const { t } = useI18n();
+  const offered = engines.filter(
+    (each) => each.signedIn && models.some((model) => model.engine === each.name),
+  );
+  const choices = (of: string) => (
+    <MenuChoices
+      value={of === engine ? value : ''}
+      choices={models
+        .filter((model) => model.engine === of)
+        .map((model) => ({ value: model.value, label: model.name }))}
+      onChange={(next) => {
+        const found = models.find((model) => model.engine === of && model.value === next);
+        if (found) onChange(found);
+      }}
+    />
+  );
   return (
     <Menu
       trigger={
@@ -2392,11 +2435,13 @@ function ModelMenu({
         </button>
       }
     >
-      <MenuChoices
-        value={value}
-        choices={models.map((model) => ({ value: model.value, label: model.name }))}
-        onChange={onChange}
-      />
+      {offered.length > 1
+        ? offered.map((each) => (
+            <MenuSub key={each.name} icon={Bot} label={each.title}>
+              {choices(each.name)}
+            </MenuSub>
+          ))
+        : choices(engine)}
     </Menu>
   );
 }
@@ -2463,6 +2508,7 @@ function knownOf(projects: Project[]): Map<string, Known> {
           waitingFor: member.waitingFor,
           questions: member.questions ?? null,
           model: member.model ?? null,
+          engine: member.engine ?? STANDARD,
         });
       }
     }
@@ -2479,6 +2525,7 @@ function knownOf(projects: Project[]): Map<string, Known> {
         waitingFor: chat.waitingFor,
         questions: chat.questions ?? null,
         model: chat.model,
+        engine: chat.engine ?? STANDARD,
       });
     }
   }
@@ -2587,6 +2634,7 @@ function Pult({
   restart,
   usage,
   models,
+  engines,
   host,
   beside = false,
 }: {
@@ -2594,6 +2642,7 @@ function Pult({
   restart: Restart | null;
   usage: Usage | null;
   models: Model[];
+  engines: Engine[];
   host: Host | null;
   beside?: boolean;
 }) {
@@ -2612,6 +2661,7 @@ function Pult({
     mutationFn: () => read(),
     onSuccess: (data) => queryClient.setQueryData(['workspace', 'projects'], data),
   });
+  const signing = useCommand();
   const arrived = useLocation().state as { blocked?: boolean } | null;
   const [blocked, setBlocked] = useState(Boolean(arrived?.blocked));
   const names = useMemo(
@@ -2717,6 +2767,21 @@ function Pult({
             onMeasure={() => measured.mutate()}
             measuring={measured.isPending}
           />
+          {engines
+            .filter((engine) => engine.name !== STANDARD)
+            .map((engine) => (
+              <EngineAccount
+                key={engine.name}
+                engine={engine}
+                onSignIn={(name, address) =>
+                  signing
+                    .mutateAsync({ kind: 'signin', text: name, ...(address && { address }) })
+                    .finally(() => void queryClient.invalidateQueries({ queryKey: PROJECTS }))
+                }
+                onMeasure={() => measured.mutate()}
+                measuring={measured.isPending}
+              />
+            ))}
         </div>
         <Waiting known={known} onChoose={choose} />
         {projects
@@ -2849,6 +2914,7 @@ function Pult({
           round={begun.round}
           prompt={begun.prompt}
           models={models}
+          engines={engines}
           onStarted={(session) => {
             setStarting(null);
             choose(session);
@@ -3091,6 +3157,7 @@ function listed(given: Listed): Listed {
     restart: given.restart ?? null,
     usage: given.usage ?? null,
     models: given.models ?? [],
+    engines: given.engines ?? [],
     host: given.host ?? null,
     projects: given.projects.map((project) => ({
       ...project,

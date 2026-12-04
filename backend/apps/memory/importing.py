@@ -17,8 +17,8 @@ from apps.core.api import Refused
 from apps.workspace.remote import FILES_PASSED, asked
 
 from . import ledger
-from .models import Imported, Record, Scope
-from .published import publishes
+from .models import SKILL, Imported, Record, Scope
+from .published import HOME, HOME_SKILLS, folder_hash, publishes
 from .records import fields_of, linked, removed, revised
 from .scopes import hosted, made
 
@@ -153,7 +153,15 @@ class Run:
         self.added = self.changed = self.unchanged = self.gone = 0
         self.touched: list[Record] = []
 
-    def place(self, scope: Scope | None, store: str, file: str, text: str, **fixed) -> None:
+    def place(
+        self,
+        scope: Scope | None,
+        store: str,
+        file: str,
+        text: str,
+        digest: str | None = None,
+        **fixed,
+    ) -> None:
         front, said, body = parsed(text)
         values = {**values_of(file, said, body), **fixed}
         held = (
@@ -161,7 +169,7 @@ class Run:
             .filter(owner_id=self.owner_id, store=store, file=file)
             .first()
         )
-        digest = hash_of(text)
+        digest = digest or hash_of(text)
         if held and held.hash == digest:
             self.unchanged += 1
             return
@@ -204,6 +212,64 @@ class Run:
         linked(self.owner_id, self.touched)
 
 
+def _skills(owner_id: int) -> tuple[list[dict], dict]:
+    """The owner's own skills in the engines' roots of the home, each name once, the first root's
+    where two hold it, and the text of each of their files; a folder without a SKILL.md is no
+    skill, and one holding a file that is not text cannot be kept as records."""
+    listed = async_to_sync(asked)("GET", "memory/skills")["skills"]
+    order = [skills for skills, _ in HOME_SKILLS]
+    chosen: dict[str, dict] = {}
+    for each in sorted(listed, key=lambda each: order.index(each["root"])):
+        if each["ours"] or "SKILL.md" not in each["files"] or each["name"] in chosen:
+            continue
+        if each["binary"]:
+            raise ImportFailed(
+                f"~/{each['root']}/{each['name']} holds files that are not text: "
+                + ", ".join(each["binary"])
+            )
+        chosen[each["name"]] = each
+    for name, each in chosen.items():
+        standing = Record.objects.filter(owner_id=owner_id, scope=None, name=name).first()
+        if (
+            standing is not None
+            and not Imported.objects.filter(record=standing, store=HOME).exists()
+        ):
+            raise ImportFailed(
+                f"general/{name} already stands beside the skill ~/{each['root']}/{name}"
+            )
+    wanted = [
+        (HOME, f"{each['root']}/{each['name']}/{path}")
+        for each in chosen.values()
+        for path in each["files"]
+    ]
+    return list(chosen.values()), async_to_sync(_fetched)(wanted)
+
+
+def _skill_file(skill: dict) -> str:
+    return f"{skill['root']}/{skill['name']}/SKILL.md"
+
+
+def _skill_placed(run: Run, skill: dict, texts: dict) -> None:
+    folder = f"{skill['root']}/{skill['name']}"
+    file = f"{folder}/SKILL.md"
+    run.place(
+        None,
+        HOME,
+        file,
+        texts[(HOME, file)],
+        folder_hash(skill["files"]),
+        grade=Record.Grade.RULE,
+        load=Record.Load.TOPIC,
+        kind=SKILL,
+        name=skill["name"],
+        files={
+            path: texts[(HOME, f"{folder}/{path}")]
+            for path in sorted(skill["files"])
+            if path != "SKILL.md"
+        },
+    )
+
+
 def imported(owner_id: int) -> dict:
     """The owner's memory as the workspace keeps it now, taken into records, and the comparison
     of each store with what the records give back."""
@@ -217,16 +283,23 @@ def imported(owner_id: int) -> dict:
         if digest
     ]
     texts = async_to_sync(_fetched)(wanted)
+    general = publishes(owner_id, None)
+    skills, skill_texts = ([], {}) if general else _skills(owner_id)
+    texts |= skill_texts
     folders = sorted({store["folder"] for store in stores if store.get("folder")})
     instructions = async_to_sync(_instructions)(folders)
     run = Run(owner_id)
     skipped: set[str] = set()
     with transaction.atomic():
-        if publishes(owner_id, None):
-            skipped.add(GLOBAL)
+        if general:
+            skipped |= {GLOBAL, HOME}
         else:
             run.drop_missing(GLOBAL, {INSTRUCTIONS})
             run.place(None, GLOBAL, INSTRUCTIONS, texts[(GLOBAL, INSTRUCTIONS)], **_layer())
+            # A skill gone from one root before its name is placed again from another's.
+            run.drop_missing(HOME, {_skill_file(skill) for skill in skills})
+            for skill in skills:
+                _skill_placed(run, skill, texts)
         for store in stores:
             scope = scope_of(owner_id, store["store"], root, store.get("folder"))
             if scope.published:
@@ -258,7 +331,7 @@ def imported(owner_id: int) -> dict:
             .values_list("store", flat=True)
             .distinct()
         )
-        kept = {store for store, _file in texts} | set(folders) | skipped
+        kept = {store for store, _file in texts} | set(folders) | skipped | {HOME}
         for store in (
             Imported.objects.filter(owner_id=owner_id)
             .exclude(store__in=kept)
@@ -320,4 +393,10 @@ def compared(owner_id: int, sources: dict, skipped: set[str] = frozenset()) -> l
         source = sources.get((held.store, held.file))
         if source is None or given != source:
             row["differ"].append(held.file)
+        folder = held.file.removesuffix("/SKILL.md")
+        for path, text in held.record.files.items():
+            row["records"] += 1
+            row["kept"] += len(text.encode())
+            if sources.get((held.store, f"{folder}/{path}")) != text:
+                row["differ"].append(f"{folder}/{path}")
     return sorted(by_store.values(), key=lambda row: row["store"])

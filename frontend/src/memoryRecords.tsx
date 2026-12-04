@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
 import { Cancel, ConfirmDialog, Modal, NumberField, Picker } from './dialogs';
+import { formatSize } from './explorer';
 import { Loading } from './frame';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
@@ -31,6 +32,7 @@ interface MemoryRecord {
   name: string;
   grade: Grade;
   load: Load;
+  kind: string;
   hook: string;
   body: string;
   why: string;
@@ -40,11 +42,13 @@ interface MemoryRecord {
   origin: Origin;
   said_on: string | null;
   cause: string;
+  files: { path: string; bytes: number }[];
   held: boolean;
   whole: boolean;
   use: { served: number; fetched: number; last: string | null };
 }
 
+const SKILL = 'skill';
 const GRADES: Record<Grade, MessageKey> = {
   rule: 'memory.grade.rule',
   fact: 'memory.grade.fact',
@@ -108,6 +112,7 @@ function RecordDialog({
   const [saidOn, setSaidOn] = useState(record ? (record.said_on ?? '') : today());
   const [cause, setCause] = useState(record?.cause ?? '');
   const rule = grade === 'rule';
+  const skill = record?.kind === SKILL;
   const origins = options(ORIGINS, t).filter(
     ([each]) => each !== 'import' || record?.origin === 'import',
   );
@@ -159,13 +164,15 @@ function RecordDialog({
           </label>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Picker
-            label={t('memory.records.grade')}
-            value={grade}
-            options={options(GRADES, t)}
-            onChange={setGrade}
-          />
-          {rule && (
+          {!skill && (
+            <Picker
+              label={t('memory.records.grade')}
+              value={grade}
+              options={options(GRADES, t)}
+              onChange={setGrade}
+            />
+          )}
+          {rule && !skill && (
             <Picker
               label={t('memory.records.load')}
               value={load}
@@ -185,7 +192,7 @@ function RecordDialog({
           <input
             type="text"
             required
-            maxLength={300}
+            maxLength={skill ? 1024 : 300}
             value={hook}
             onChange={(event) => setHook(event.target.value)}
             className={field}
@@ -205,7 +212,7 @@ function RecordDialog({
             {t('memory.records.why')}
             <textarea
               rows={3}
-              required={rule}
+              required={rule && !skill}
               value={why}
               onChange={(event) => setWhy(event.target.value)}
               className={field}
@@ -307,7 +314,9 @@ function RecordRow({
         ) : (
           <ChevronRight size={14} aria-hidden className="shrink-0 self-center" />
         )}
-        <span className="w-20 shrink-0 text-muted">{t(GRADES[record.grade])}</span>
+        <span className="w-20 shrink-0 text-muted">
+          {t(record.kind === SKILL ? 'memory.records.skill' : GRADES[record.grade])}
+        </span>
         <span className="shrink-0 font-mono text-xs">{record.name}</span>
         <span className="min-w-0 truncate">{record.hook}</span>
         <span className="ml-auto flex shrink-0 gap-2 text-xs">
@@ -348,6 +357,19 @@ function RecordRow({
             <p>
               <span className="text-muted">{t('memory.records.how')}:</span> {record.how}
             </p>
+          )}
+          {record.files.length > 0 && (
+            <div>
+              <span className="text-muted">{t('memory.records.files')}:</span>
+              <ul className="ml-4 list-disc">
+                {record.files.map((file) => (
+                  <li key={file.path}>
+                    <span className="font-mono text-xs">{file.path}</span>{' '}
+                    <span className="text-muted">{formatSize(file.bytes, formatNumber)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className="flex gap-2">
             <button type="button" disabled={fixed} onClick={onEdit} className={button}>

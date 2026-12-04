@@ -164,7 +164,7 @@ test('a new chat starts on its session with its first message and ends its turn'
   assert.deepEqual(message.message.content, [{ type: 'text', text: 'hello' }]);
   await until(() => hosted(session) && !hosted(session).answering);
   const { mark, ...kept } = JSON.parse(readFileSync(HOSTED, 'utf8')).find((each) => each.session === session);
-  assert.deepEqual(kept, { session, folder: FOLDER, model: null });
+  assert.deepEqual(kept, { session, folder: FOLDER, model: null, engine: 'claude' });
   assert.match(mark, /^[A-Za-z0-9_-]{43}$/);
   assert.ok(!args.some((each) => each.startsWith('--mcp-config')));
 });

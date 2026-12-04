@@ -37,7 +37,7 @@ const NAMED: Record<'session' | 'week', MessageKey> = {
 // As the owner's push says the weekly limit runs out (`notices.LIMITED`).
 const NEAR = 80;
 
-const HEADING = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
+export const HEADING = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
 
 function useWhen() {
   const { formatTime, formatDay } = useI18n();
@@ -51,10 +51,12 @@ function useWhen() {
 
 export function Limits({
   usage,
+  heading: named,
   onMeasure,
   measuring = false,
 }: {
   usage: Usage | null;
+  heading?: string;
   onMeasure?: () => void;
   measuring?: boolean;
 }) {
@@ -71,7 +73,7 @@ export function Limits({
     <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
       <div className="flex items-baseline justify-between gap-2">
         <h3 id={heading} className={HEADING}>
-          {t('workspace.limits')}
+          {named ?? t('workspace.limits')}
         </h3>
         <button
           type="button"

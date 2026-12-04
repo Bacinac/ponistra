@@ -31,7 +31,7 @@ from apps.mail.models import Account, Attachment, Draft, Folder, Message, Unsent
 from apps.mail.models import Grant as MailGrant
 from apps.mail.tests.mox import letter
 from apps.mail.tests.test_views import kept
-from apps.memory.models import Reader, Record, Scope
+from apps.memory.models import Proposal, Reader, Record, Scope
 from apps.search.models import BlobText, PdfOcr
 from apps.search.tests.test_search import extract_all, pdf_bytes
 from apps.users.models import User
@@ -530,6 +530,57 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     )
     replaced = Record.objects.filter(replaced_by__name="gate-and-deploy").values_list("name")
     assert sorted([name async for (name,) in replaced]) == ["project-gate", "samo-codex"]
+
+
+async def test_an_agent_lists_its_users_skills_reads_their_files_and_proposes_a_change(
+    doors, monkeypatch
+):
+    monkeypatch.setattr("apps.memory.entry.published", lambda owner, scope: [])
+    user, browser = await signed_in()
+    await doors.register()
+    verifier = secrets.token_urlsafe(48)
+    await doors.exchange((await let_in(doors, browser, verifier))["code"], verifier)
+    await Record.objects.acreate(
+        owner=user,
+        name="plan",
+        grade="rule",
+        load="topic",
+        kind="skill",
+        hook="Plan aplikacije na ploči.",
+        body="Stranica je page.html.",
+        files={"page.html": "<main></main>"},
+    )
+
+    listed = await doors.call("list_skills")
+    assert listed == {
+        "skills": [
+            {
+                "scope": "general",
+                "name": "plan",
+                "hook": "Plan aplikacije na ploči.",
+                "files": ["page.html"],
+            }
+        ]
+    }
+    read = await doors.call("memory_read", scope="general", name="plan")
+    assert read["files"] == [{"path": "page.html", "bytes": 13}]
+    page = await doors.call("memory_read", scope="general", name="plan", file="page.html")
+    assert page["text"] == "<main></main>"
+    asked = await doors.call(
+        "memory_write",
+        scope="general",
+        name="plan",
+        hook="Plan aplikacije na ploči.",
+        body="Stranica je page.html.",
+        grade="rule",
+        load="topic",
+        kind="skill",
+        files={"page.html": None, "upute.md": "Pitaj {{ask}}."},
+        reason="Stranica odlazi.",
+    )
+    proposal = await Proposal.objects.aget(pk=asked["proposal"])
+    assert proposal.values["files"] == {"upute.md": "Pitaj {{ask}}."}
+    assert "file: upute.md" in proposal.after and "<main>" in proposal.before
 
 
 def _carrying(message: Message, part: str, name: str, content: bytes, inline: bool = False) -> None:

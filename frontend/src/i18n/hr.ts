@@ -1049,6 +1049,8 @@ export const hr = {
   'memory.records.fromFiles': 'iz datoteka',
   'memory.records.unused': 'nikad korišten',
   'memory.records.edit': 'Uredi',
+  'memory.records.skill': 'Vještina',
+  'memory.records.files': 'Datoteke',
   'memory.records.remove': 'Obriši',
   'memory.records.removeHeading': 'Obrisati zapis?',
   'memory.grade.rule': 'Pravilo',
@@ -4931,7 +4933,13 @@ export const hr = {
   'error.memory_attributed': 'Tko je što rekao ne ide u tekst, nego u polja Odlučio i Povod.',
   'error.invalid_record_name':
     'Ime zapisa piše se malim slovima, brojkama i crticama (najviše 100 znakova).',
-  'error.invalid_record_hook': 'Sažetak je jedan redak od najviše 300 znakova.',
+  'error.invalid_record_hook':
+    'Sažetak je jedan redak od najviše 300 znakova, a sažetak vještine od najviše 1024.',
+  'error.invalid_skill':
+    'Vještina je pravilo koje se učitava na temu, a ime joj ima najviše 64 znaka.',
+  'error.invalid_skill_files': 'Datoteke ima samo vještina, svaka s putom unutar svoje mape.',
+  'error.skill_too_large': 'Datoteke vještine zajedno prelaze 1 MB.',
+  'error.no_file': 'Vještina nema te datoteke.',
   'error.invalid_record_origin': 'Zapis može odlučiti vlasnik ili agent.',
   'error.record_too_large': 'Tekst zapisa je predug.',
   'error.invalid_cause': 'Povod je jedan redak od najviše 300 znakova.',

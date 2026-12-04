@@ -201,6 +201,30 @@ def test_the_owner_reads_a_chat_on_from_a_place_in_its_transcript(owner, workspa
             {
                 "kind": "chat",
                 "folder": "/work/alpha",
+                "text": "nastavi",
+                "engine": "codex",
+                "model": "gpt-5.5-codex",
+            },
+            {
+                "folder": "/work/alpha",
+                "text": "nastavi",
+                "engine": "codex",
+                "model": "gpt-5.5-codex",
+            },
+        ),
+        ({"kind": "signin", "text": "codex"}, {"text": "codex"}),
+        (
+            {
+                "kind": "signin",
+                "text": "codex",
+                "address": " http://localhost:1455/auth/callback?code=a&state=b ",
+            },
+            {"text": "codex", "address": "http://localhost:1455/auth/callback?code=a&state=b"},
+        ),
+        (
+            {
+                "kind": "chat",
+                "folder": "/work/alpha",
                 "text": "pregledaj",
                 "when": {"on": "time", "at": "2026-11-16T03:30:00+01:00", "every": "day"},
             },
@@ -308,6 +332,13 @@ def test_a_message_carries_no_file_but_an_image_of_its_own(owner, workspace):
         ({"kind": "rename", "session": SESSION, "text": "x" * 101}, "invalid_text"),
         ({"kind": "auto", "round": ROUND, "text": "sometimes"}, "invalid_text"),
         ({"kind": "model", "session": SESSION, "text": "Opus 5.5"}, "invalid_model"),
+        (
+            {"kind": "chat", "folder": "/work/alpha", "text": "x", "engine": "Codex"},
+            "invalid_engine",
+        ),
+        ({"kind": "signin"}, "invalid_engine"),
+        ({"kind": "signin", "text": "codex", "address": "dva dijela"}, "invalid_address"),
+        ({"kind": "signin", "text": "codex", "address": 5}, "invalid_address"),
         ({"kind": "model", "text": "opus"}, "invalid_session"),
         ({"kind": "move", "session": SESSION}, "invalid_round"),
         ({"kind": "move", "round": ROUND}, "invalid_session"),

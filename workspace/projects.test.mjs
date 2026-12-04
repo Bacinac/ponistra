@@ -205,3 +205,20 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   assert.ok(closed.closed && closed.done);
   passed = true;
 });
+
+test('the engines are listed with their state, and one not installed or unknown is refused by name', async () => {
+  const listed = (await asked('GET', 'projects')).body;
+  assert.deepEqual(
+    listed.engines.map(({ name, installed }) => [name, installed]),
+    [
+      ['claude', true],
+      ['codex', false],
+      ['antigravity', false],
+    ],
+  );
+  assert.deepEqual(await asked('POST', 'commands', { id: 101, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'nothing' }), { status: 400, body: { error: 'invalid_engine' } });
+  assert.deepEqual(await asked('POST', 'commands', { id: 102, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'codex' }), { status: 409, body: { error: 'not_installed' } });
+  assert.deepEqual(await asked('POST', 'commands', { id: 103, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'codex', model: 'gpt-a' }), { status: 400, body: { error: 'invalid_model' } });
+  assert.deepEqual(await asked('POST', 'commands', { id: 104, kind: 'signin', text: 'claude' }), { status: 409, body: { error: 'no_sign_in' } });
+  assert.deepEqual(await asked('POST', 'commands', { id: 105, kind: 'signin', text: 'codex', address: 'http://localhost:1455/auth/callback?code=x' }), { status: 409, body: { error: 'not_signing_in' } });
+});

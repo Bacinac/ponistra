@@ -10,6 +10,14 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 2. Agent koji čita datoteke, poput Claude Codea, Codexa ili Antigravityja, upute projekta nalazi u mapi projekta i ne traži ništa.
 3. Agent koji ne čita mapu projekta traži upute alatom `memory_prompt`, s ključem projekta, alatom za koji su pisane (`claude` ili `codex`) i brojem tokena koliko smije potrošiti. Pravila na temu tada dobiva kao popis sažetaka i čita ih alatom `memory_read`.
 
+### Vještine
+
+1. Vještina je pravilo vrste `skill` koje se učitava na temu: način na koji se radi jedna vrsta zadatka, poput otvaranja kruga chatova ili pisanja plana projekta. Njezin sažetak je opis vještine, koji agentu kaže kad vrijedi, tekst su koraci, a uz njih može nositi datoteke teksta, poput stranice koju vještina piše na ploču.
+2. Claude Code, Codex i Antigravity vještine za sve nalaze u svojoj mapi u domu i učitaju vještinu kad zadatak dođe na njezinu temu; u Claude Codeu je vlasnik pozove i imenom, npr. `/plan`.
+3. Svaki drugi agent vještine navodi alatom `list_skills`, za sve ili, s ključem projekta, i one projekta i njegova domaćina. Cijelu vještinu čita alatom `memory_read`, a jednu njezinu datoteku alatom `memory_read` s `file`.
+4. Izmjenu vještine agent predlaže alatom `memory_write`, s `kind` `skill`, `load` `topic` i datotekama koje mijenja u `files`, gdje `null` briše datoteku. Kao za svako pravilo, vlasnik prijedlog prihvaća ili odbija, a prijedlog pokazuje i datoteke.
+5. Na kartici {t:workspace.view.memory} redak vještine umjesto razreda kaže {t:memory.records.skill}, a otvoreni redak navodi {t:memory.records.files} s veličinom. Obrazac vještine nema razreda ni načina učitavanja, jer se oni ne mijenjaju.
+
 ### Traženje i čitanje zapisa
 
 1. Agent alatom `memory_search` traži zapise po riječima, u cijeloj memoriji ili u jednom projektu.
@@ -31,8 +39,8 @@ Obrazac ima polja:
 - {t:memory.records.grade}: {t:memory.grade.rule} ili {t:memory.grade.fact}.
 - {t:memory.records.load}, samo za pravilo: {t:memory.load.always}, {t:memory.load.topic} ili {t:memory.load.demand}.
 - {t:memory.records.sensitivity}: {t:memory.sensitivity.public} (ulazi u `CLAUDE.md` u gitu), {t:memory.sensitivity.internal} ili {t:memory.sensitivity.secret} (nikad u datotekama).
-- {t:memory.records.hook}: jedan redak od najviše 300 znakova.
-- {t:memory.records.body}, {t:memory.records.why} i {t:memory.records.how}. Pravilo se piše u zapovjednom načinu i mora imati razlog.
+- {t:memory.records.hook}: jedan redak od najviše 300 znakova, a vještine od najviše 1.024.
+- {t:memory.records.body}, {t:memory.records.why} i {t:memory.records.how}. Pravilo se piše u zapovjednom načinu i mora imati razlog; vještina ne mora.
 - {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, a za uvezeni zapis {t:memory.origin.import}), {t:memory.records.saidOn} i {t:memory.records.cause}: tko je zapis odlučio, kojeg dana i nakon čega (incident, sesija).
 - {t:memory.records.priority}: od -100 do 100; viši stoji ranije. Pravila s prioritetom 100 su tvrde granice, od 50 radna pravila, ostala su dodatna.
 
@@ -77,7 +85,11 @@ Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne ure�
 - `CLAUDE.local.md` nosi interna pravila, kazalo činjenica i izvod iz plana.
 - `AGENTS.override.md` nosi sve slojeve u jednoj datoteci do 32 KiB, jer Codex čita jednu datoteku po mapi.
 - `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, izvod iz plana i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
-- `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu, iz projekta, njegova domaćina i općih uputa, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
+- `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu iz projekta i njegova domaćina, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
+
+Pravila na temu za sve, a među njima i vještine, izdaju se jednom u dom, gdje svaki pogon čita vještine za svaku mapu: `~/.claude/skills` za Claude Code, `~/.agents/skills` za Codex i `~/.gemini/config/skills` za Antigravityjev CLI, svaki s riječima svog alata. Vještina zadržava svoje ime, a svako drugo pravilo dobiva prefiks `memory-`; datoteke vještine stoje pokraj njezina `SKILL.md`, a one u Markdownu također s riječima alata. Mapa ondje je Ponistrina dok njezin `SKILL.md` kaže da je izdan iz baze, i samo se takva mapa ili njezine datoteke ikad mijenjaju ili brišu. Vlasnikova mapa istog imena ostaje kakva jest i izdavanje je tada imenuje porukom `skills_kept`, osim ako ju je uvoz uzeo i otad se nije promijenila: tada se zamijeni.
+
+Dok se opće upute ne izdaju iz baze, uvoz iz te tri mape uzima i vlasnikove vještine, svako ime jednom, najprije iz mape Claudea, pa Codexa, pa Antigravityja: jedan zapis po vještini, s njezinim `SKILL.md` i datotekama, uspoređen s njima do bajta. Mapa bez `SKILL.md` nije vještina. Vještina s datotekom koja nije tekst zaustavlja uvoz uz svoje ime, jer zapis čuva samo tekst.
 
 Svaka mapa koju stranica {t:rail.projects} navodi ima svoj opseg: korijen radnog prostora je domaćin, a svaka mapa projekta projekt pod imenom mape, s pločom svog plana i domaćinom čija ga mapa drži. Projekt započet nakon toga dobiva opseg prvi put kad kartica {t:workspace.view.memory} navede opsege ili ga agent imenuje, neizdan dok se izdavanje ne uključi.
 
@@ -93,14 +105,19 @@ Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazal
 
 ## Ograničenja
 
-Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred i način učitavanja te osjetljivost, prioritet i porijeklo kad nisu uobičajeni (interno, 0, vlasnik). Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi.
+Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred i način učitavanja te osjetljivost, prioritet i porijeklo kad nisu uobičajeni (interno, 0, vlasnik). Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi. Ime vještine ima najviše 64 znaka, a njezine datoteke su najviše 64 teksta od ukupno najviše 1 MB, svaki najviše četiri mape duboko u mapi vještine.
 
 Poruke koje agent može dobiti:
 
 - `memory_dated`: datum stoji u sažetku ili u tekstu pravila; ide u `said_on`.
 - `memory_attributed`: tekst kaže tko je što rekao; to ide u `origin` i `cause`.
 - `memory_why`: pravilo nema razlog (`why`).
-- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: ime nije od malih slova, brojki i crtica, sažetak nije jedan redak do 300 znakova, porijeklo nije `owner` ili `agent`, dan nije datum do danas, povod nije jedan redak ili prioritet nije između -100 i 100.
+- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: ime nije od malih slova, brojki i crtica, sažetak nije jedan redak do 300 znakova (vještine do 1.024), porijeklo nije `owner` ili `agent`, dan nije datum do danas, povod nije jedan redak ili prioritet nije između -100 i 100.
+- `invalid_skill`: vještina nije pravilo koje se učitava na temu ili joj je ime dulje od 64 znaka.
+- `invalid_skill_files`: datoteke na zapisu koji nije vještina, ili put datoteke izlazi iz mape vještine, imenuje `SKILL.md` ili nije tekst.
+- `skill_too_large`: datoteke vještine zajedno prelaze 1 MB.
+- `no_file`: vještina nema datoteke tog puta.
+- `skills_kept`: mapa vještine u domu je vlasnikova i uvoz je nije uzeo ovakvu kakva je sad; ostalo se izdaje, a ta mapa ostaje.
 - `kept_whole`: upute uvezene u cjelini ne mijenjaju se kao zapis.
 - `invalid_reason`: prijedlog pravila nema razlog.
 - `unchanged`: prijedlog ne mijenja ništa.

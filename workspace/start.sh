@@ -13,6 +13,12 @@ if [ ! -x "$HOME/.local/bin/claude" ]; then
 	{ curl -fsSL https://claude.ai/install.sh | bash >/dev/null; } \
 		|| echo "start: Claude Code did not install; chats are refused with no_agent until the next start installs it" >&2
 fi
+# Codex and its ACP adapter do not update themselves: once the owner has signed in to Codex, each
+# start brings them to their latest releases before any chat of theirs starts again.
+if [ -x "$HOME/.local/bin/codex-acp" ]; then
+	npm install --global --prefix "$HOME/.local" --no-audit --no-fund @openai/codex@latest @zed-industries/codex-acp@latest >/dev/null \
+		|| echo "start: Codex did not update; its chats run on the release already installed" >&2
+fi
 [ $# -gt 0 ] || set -- "$HOME"
 for root; do :; done
 export PONISTRA_ROOT="$root"

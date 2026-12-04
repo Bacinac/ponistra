@@ -69,6 +69,8 @@ import {
   choose,
   chosenOf,
   ended,
+  engineFound,
+  enginesOf,
   hostedChats,
   isHosted,
   markedChat,
@@ -76,6 +78,9 @@ import {
   rename,
   resumed,
   say,
+  signedIn,
+  signIn,
+  STANDARD,
   withdraw,
   interrupt,
   measured,
@@ -84,6 +89,7 @@ import {
   usageOf,
 } from './hosted.mjs';
 import { projectFolders } from './folders.mjs';
+import { recordedIn, recordFound } from './recorded.mjs';
 import { hostOf } from './host.mjs';
 import { FILES, filesAnswered } from './files.mjs';
 import { followMemory, MEMORY, memoryAnswered } from './memory.mjs';
@@ -121,7 +127,7 @@ const ASKED = { consolidate: 'objedini', push: 'pushaj' };
 const RESTARTS = new Set(['finish', 'force']);
 // What goes into a chat's process, which waits while the chat works in a terminal.
 const CARRIED = new Set(['say', 'rename', 'model', ...Object.keys(ASKED)]);
-const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel']);
+const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel', 'signin']);
 const HOUR = 60 * 60 * 1000;
 // What Claude Code writes as a compaction begins, the hook that announced it among it.
 const COMPACTION_WRITES = 5000;
@@ -449,7 +455,11 @@ const changesOf = (path, transcript, trees) => {
 };
 
 const keptIn = (path) => join(AGENT, 'projects', path.replace(/[^a-zA-Z0-9]/g, '-'));
-const transcriptOf = (folder, id) => join(keptIn(folder), `${id}.jsonl`);
+// Claude Code keeps a chat's transcript itself; another engine's chat is recorded by hosted.mjs.
+const transcriptOf = (folder, id) => {
+  const own = join(keptIn(folder), `${id}.jsonl`);
+  return existsSync(own) ? own : (recordFound(folder, id)?.file ?? own);
+};
 
 // Each running session by its latest process; what a chat run here waits on, the register does not
 // know, nor that a chat just started here works before it has registered or read its message.
@@ -526,11 +536,11 @@ const running = () => {
       hosted: here.has(session),
     });
   }
-  for (const { session, folder, asked } of here.values()) {
+  for (const { session, folder, asked, answering } of here.values()) {
     if (found.has(session)) continue;
     found.set(session, {
       name: null,
-      state: asked ? 'waiting' : 'working',
+      state: asked ? 'waiting' : answering ? 'working' : 'idle',
       waitingFor: asked?.waitingFor ?? null,
       questions: asked?.questions ?? null,
       at: asked?.at ?? new Date().toISOString(),
@@ -615,6 +625,7 @@ const chatOf = (path, id, live, trees, led, kept = new Set()) => {
   return {
     id,
     title,
+    engine: engineFound(path, id),
     at: stat.mtime.toISOString(),
     open: Boolean(session),
     hosted: session?.hosted ?? false,
@@ -645,15 +656,18 @@ const doneBy = () => {
 // with its chats. A chat that stopped is archived, so that a window bringing back its tab does not
 // bring it back to the page.
 const chatsOf = (path, live, trees, held) => {
-  const kept = keptIn(path);
-  if (!existsSync(kept)) return [];
+  const kept = [keptIn(path), ...recordedIn(path).map((each) => each.kept)].filter((each) => existsSync(each));
+  if (!kept.length) return [];
   const gone = archivedIn(path, live);
   const led = coordinators();
   const leading = keptCoordinators();
   const settled = Date.now() - SETTLED;
-  const found = readdirSync(kept)
-    .filter((name) => TRANSCRIPT.test(name))
-    .map((name) => ({ id: name.slice(0, -'.jsonl'.length), at: statSync(join(kept, name)).mtimeMs }))
+  const found = kept
+    .flatMap((each) =>
+      readdirSync(each)
+        .filter((name) => TRANSCRIPT.test(name))
+        .map((name) => ({ id: name.slice(0, -'.jsonl'.length), at: statSync(join(each, name)).mtimeMs })),
+    )
     .sort((one, other) => other.at - one.at);
   const stopped = found
     .slice(0, TRIED)
@@ -702,7 +716,7 @@ const memberOf = (folder, live, trees, id, prompt) => {
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
   if (typeof id !== 'string' || !SESSION.test(id))
-    return { id: null, name: null, title: told, task, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, changes: null, heard: null };
+    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, changes: null, heard: null };
   const transcript = transcriptOf(folder, id);
   const stat = existsSync(transcript) ? statSync(transcript) : null;
   const lines = stat ? tailOf(transcript, stat.size) : [];
@@ -710,6 +724,7 @@ const memberOf = (folder, live, trees, id, prompt) => {
     id,
     title: titleOf(lines) || told,
     task,
+    engine: engineFound(folder, id),
     context: contextOf(lines),
     model: modelOf(id, lines),
     changes: changesOf(folder, transcript, trees),
@@ -895,7 +910,7 @@ const projects = () => {
     return { name, path, gate: gateOf(path), chats: chatsOf(path, live, trees, held), rounds: own };
   };
   const found = folders().map(({ name, path }) => entry(name, path));
-  return { projects: [entry(null, ROOT), ...found], restart: restartOf(live, scripts), usage: usageOf(), models: modelsOf(), host: hostOf(ROOT) };
+  return { projects: [entry(null, ROOT), ...found], restart: restartOf(live, scripts), usage: usageOf(), models: modelsOf(), engines: enginesOf(), host: hostOf(ROOT) };
 };
 
 const roundAt = (id) => {
@@ -1150,11 +1165,18 @@ const answersGiven = (text) => {
   return answers;
 };
 
-// A model the owner chose, one of those Claude Code offers; none leaves the chat on its own.
-const modelGiven = (model) => {
+// A model the owner chose, one of those the chat's engine offers; none leaves the chat on its own.
+const modelGiven = (model, engine) => {
   if (model == null) return null;
-  if (!modelsOf().some(({ value }) => value === model)) throw new Refusal(400, 'invalid_model');
+  if (!modelsOf().some((each) => each.engine === engine && each.value === model)) throw new Refusal(400, 'invalid_model');
   return model;
+};
+
+const ENGINE_NAME = /^[a-z]{1,20}$/;
+const engineGiven = (engine) => {
+  if (engine == null) return STANDARD;
+  if (typeof engine !== 'string' || !ENGINE_NAME.test(engine) || !enginesOf().some(({ name }) => name === engine)) throw new Refusal(400, 'invalid_engine');
+  return engine;
 };
 
 const titleGiven = (text) => {
@@ -1555,10 +1577,20 @@ const awaited = () => {
       : null;
     if (next) writeJson(commandAt(command.id), next);
     else settle({ ...command, session, sessions }, 'done');
-    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null).catch((error) => {
-      if (!(error instanceof Refusal)) console.error(`the chat of the command ${command.id} did not start`, error);
-      settle(next ?? { ...command, session, sessions }, 'failed', error instanceof Refusal ? error.message : 'unread');
-    });
+    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD).then(
+      (chat) => {
+        if (chat.session === session) return;
+        // An engine that names its own session: the command names that one.
+        const now = readJson(commandAt(command.id));
+        if (!now) return;
+        const named = (now.sessions ?? []).map((each) => (each === session ? chat.session : each));
+        writeJson(commandAt(command.id), { ...now, ...(now.session === session && { session: chat.session }), sessions: named });
+      },
+      (error) => {
+        if (!(error instanceof Refusal)) console.error(`the chat of the command ${command.id} did not start`, error);
+        settle(next ?? { ...command, session, sessions }, 'failed', error instanceof Refusal ? error.message : 'unread');
+      },
+    );
   }
   return guarded() || moved;
 };
@@ -1590,16 +1622,21 @@ const ordered = async (given) => {
     if (!knownFolders().includes(given.folder)) throw new Refusal(404, 'no_project');
     if (!text) throw new Refusal(400, 'invalid_text');
     const images = imagesGiven(given.images);
-    const model = modelGiven(given.model);
+    const engine = engineGiven(given.engine);
+    const model = modelGiven(given.model, engine);
     if (given.when != null) {
       const when = whenGiven(given.when, now, true);
-      command = { ...command, folder: given.folder, text, images, model, when, sessions: [], paused: [], state: 'waiting' };
+      command = { ...command, folder: given.folder, text, images, model, engine, when, sessions: [], paused: [], state: 'waiting' };
       writeJson(commandAt(id), command);
       return { state: 'waiting', error: null, session: null };
     }
-    const session = randomUUID();
-    await begun(session, given.folder, text, images, model);
-    command = { ...command, folder: given.folder, session, text, images, model, state: 'done' };
+    const chat = await begun(randomUUID(), given.folder, text, images, model, engine);
+    command = { ...command, folder: given.folder, session: chat.session, text, images, model, engine, state: 'done' };
+  } else if (kind === 'signin') {
+    const engine = engineGiven(text);
+    if (typeof given.address === 'string') signedIn(engine, given.address);
+    else signIn(engine);
+    command = { ...command, text: engine, state: 'done' };
   } else if (kind === 'cancel' && given.round === undefined) {
     const waiting = /^\d{1,18}$/.test(text ?? '') ? readJson(commandAt(Number(text))) : null;
     const said = waiting?.kind === 'say' && (waiting.state === 'sent' || waiting.state === 'done');
@@ -1612,7 +1649,7 @@ const ordered = async (given) => {
     const session = sessionGiven(given.session);
     const folder = folderOf(session, live);
     if (kind === 'rename') titleGiven(text);
-    if (kind === 'model' && modelGiven(text || null) === null) throw new Refusal(400, 'invalid_model');
+    if (kind === 'model' && modelGiven(text || null, engineFound(folder, session)) === null) throw new Refusal(400, 'invalid_model');
     if (!text) throw new Refusal(400, 'invalid_text');
     command = { ...command, folder, session, text, images: kind === 'say' ? imagesGiven(given.images) : [] };
     if (kind === 'say') undone(session);
@@ -1922,6 +1959,7 @@ const shown = (live) =>
     scriptsOf(processes()),
     { ...usageOf(), at: null },
     modelsOf(),
+    enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
     hostedChats().map(({ session, model }) => [session, model]),
   ]);
 

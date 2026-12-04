@@ -1053,6 +1053,8 @@ export const en: Record<MessageKey, string> = {
   'memory.records.fromFiles': 'from files',
   'memory.records.unused': 'never used',
   'memory.records.edit': 'Edit',
+  'memory.records.skill': 'Skill',
+  'memory.records.files': 'Files',
   'memory.records.remove': 'Delete',
   'memory.records.removeHeading': 'Delete the record?',
   'memory.grade.rule': 'Rule',
@@ -3978,7 +3980,8 @@ export const en: Record<MessageKey, string> = {
     'The folder the workspace was started from no longer exists; start it once by hand from its new folder.',
   'error.restart_failed': "The workspace's restart failed; the reason is in the workspace's log.",
   'error.no_chat': 'That chat was not found.',
-  'error.chat_working': 'The chat is working or waiting for your answer; write to it once it is done.',
+  'error.chat_working':
+    'The chat is working or waiting for your answer; write to it once it is done.',
   'error.chat_busy':
     'The chat worked in the editor for a whole hour, so the message was not handed over.',
   'error.no_agent': 'Claude Code is not installed in the workspace.',
@@ -4942,7 +4945,13 @@ export const en: Record<MessageKey, string> = {
     'Who said what goes in the Decided by and Cause fields, not in the text.',
   'error.invalid_record_name':
     "A record's name is lower-case letters, digits and hyphens (at most 100 characters).",
-  'error.invalid_record_hook': 'The summary is one line of at most 300 characters.',
+  'error.invalid_record_hook':
+    "The summary is one line of at most 300 characters, a skill's of at most 1,024.",
+  'error.invalid_skill':
+    'A skill is a rule loaded by topic, and its name has at most 64 characters.',
+  'error.invalid_skill_files': 'Only a skill has files, each by its path within its folder.',
+  'error.skill_too_large': "A skill's files together exceed 1 MB.",
+  'error.no_file': 'The skill has no such file.',
   'error.invalid_record_origin': 'A record is decided by the owner or an agent.',
   'error.record_too_large': "The record's text is too long.",
   'error.invalid_cause': 'The cause is one line of at most 300 characters.',

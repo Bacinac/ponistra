@@ -10,6 +10,14 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 2. An agent that reads files, such as Claude Code, Codex or Antigravity, finds the project's instructions in the project's folder and asks for nothing.
 3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude` or `codex`) and how many tokens they may take. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool.
 
+### Skills
+
+1. A skill is a rule of the kind `skill`, loaded by topic: a way of doing one kind of task, such as opening a round of chats or writing a project's plan. Its summary is the skill's description, which tells the agent when it holds, its text the steps, and beside them it can carry files of text, such as the page a skill writes onto a board.
+2. Claude Code, Codex and Antigravity find the skills for everything in their own folder in the home and load one when a task comes to its topic; in Claude Code the owner also calls one by its name, such as `/plan`.
+3. Any other agent lists the skills with the `list_skills` tool, for everything or, with a project's key, also those of the project and its host. It reads one whole with `memory_read`, and one of its files with `memory_read` and `file`.
+4. The agent proposes a change of a skill with `memory_write`, with `kind` `skill`, `load` `topic` and the files it changes in `files`, `null` removing one. As for every rule, the owner accepts or rejects the proposal, which shows the files too.
+5. On the {t:workspace.view.memory} tab a skill's row says {t:memory.records.skill} instead of its grade, and the opened row lists {t:memory.records.files} with their size. The form of a skill leaves out the grade and the way of loading, which do not change.
+
 ### Finding and reading records
 
 1. The agent finds records by their words with the `memory_search` tool, in the whole memory or in one project.
@@ -31,8 +39,8 @@ The form has the fields:
 - {t:memory.records.grade}: {t:memory.grade.rule} or {t:memory.grade.fact}.
 - {t:memory.records.load}, for a rule only: {t:memory.load.always}, {t:memory.load.topic} or {t:memory.load.demand}.
 - {t:memory.records.sensitivity}: {t:memory.sensitivity.public} (reaches `CLAUDE.md` in git), {t:memory.sensitivity.internal} or {t:memory.sensitivity.secret} (never in the files).
-- {t:memory.records.hook}: one line of at most 300 characters.
-- {t:memory.records.body}, {t:memory.records.why} and {t:memory.records.how}. A rule is written in the imperative and needs a reason.
+- {t:memory.records.hook}: one line of at most 300 characters, a skill's of at most 1,024.
+- {t:memory.records.body}, {t:memory.records.why} and {t:memory.records.how}. A rule is written in the imperative and needs a reason; a skill does not.
 - {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, or {t:memory.origin.import} for an imported record), {t:memory.records.saidOn} and {t:memory.records.cause}: who decided the record, on which day and after what (an incident, a session).
 - {t:memory.records.priority}: from -100 to 100; a higher one stands earlier. Rules of priority 100 are hard limits, from 50 working rules, the rest further rules.
 
@@ -77,7 +85,11 @@ A project gets five files, each saying it was published from the database and is
 - `CLAUDE.local.md` carries the internal rules, the index of facts and the excerpt of the plan.
 - `AGENTS.override.md` carries every layer in one file of at most 32 KiB, as Codex reads one file a folder.
 - `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, the excerpt of the plan and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
-- `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic, the project's, its host's and the general ones, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
+- `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic of the project and its host, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
+
+The rules of a topic for everything, skills among them, are published once into the home, where each engine reads the skills of every folder: `~/.claude/skills` for Claude Code, `~/.agents/skills` for Codex and `~/.gemini/config/skills` for Antigravity's CLI, each in its tool's words. A skill keeps its own name, every other rule the prefix `memory-`; a skill's files stand beside its `SKILL.md`, those of Markdown in the tool's words too. A folder there is Ponistra's while its `SKILL.md` says it was published from the database, and only such a folder or its files are ever changed or removed. A folder of the owner's own of the same name stays as it is and publishing then names it with `skills_kept`, unless the import took it and it has not changed since: then it is replaced.
+
+While the general instructions are not published from the database, the import takes the owner's own skills from those three folders as well, each name once, from Claude's folder first, then Codex's, then Antigravity's: one record a skill, with its `SKILL.md` and its files, compared with them to the byte. A folder without a `SKILL.md` is no skill. A skill holding a file that is not text stops the import with its name, as a record keeps only text.
 
 Each folder the {t:rail.projects} page lists has its scope: the workspace's root is the host, and each project folder a project of its own under the folder's name, with its plan board and the host whose folder holds it. A project begun since gets its scope the first time the {t:workspace.view.memory} tab lists the scopes or an agent names it, unpublished until publishing is switched on.
 
@@ -93,14 +105,19 @@ A write through `memory_write` checks whether a record with a similar index line
 
 ## Limits
 
-A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade and the way it is loaded, and its sensitivity, priority and origin where they are not the usual (internal, 0, owner). An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them.
+A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade and the way it is loaded, and its sensitivity, priority and origin where they are not the usual (internal, 0, owner). An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them. A skill's name has at most 64 characters, and its files are at most 64 texts of together at most 1 MB, each at most four folders deep within the skill's folder.
 
 Messages an agent can get:
 
 - `memory_dated`: a date stands in the summary or a rule's text; it goes in `said_on`.
 - `memory_attributed`: the text says who said what; that goes in `origin` and `cause`.
 - `memory_why`: a rule has no reason (`why`).
-- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: the name is not lower-case letters, digits and hyphens, the summary is not one line of up to 300 characters, the origin is not `owner` or `agent`, the day is not a date up to today, the cause is not one line, or the priority is not between -100 and 100.
+- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: the name is not lower-case letters, digits and hyphens, the summary is not one line of up to 300 characters (a skill's 1,024), the origin is not `owner` or `agent`, the day is not a date up to today, the cause is not one line, or the priority is not between -100 and 100.
+- `invalid_skill`: a skill is not a rule loaded by topic, or its name is longer than 64 characters.
+- `invalid_skill_files`: files on a record that is no skill, or a file's path leaves the skill's folder, names `SKILL.md` or is not text.
+- `skill_too_large`: the skill's files together exceed 1 MB.
+- `no_file`: the skill has no file of that path.
+- `skills_kept`: a skill's folder in the home is the owner's own and was not taken by the import as it is now; the rest is published, that folder stays.
 - `kept_whole`: instructions imported whole are not changed as a record.
 - `invalid_reason`: a proposed rule has no reason.
 - `unchanged`: the proposal changes nothing.

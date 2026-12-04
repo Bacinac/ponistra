@@ -1,0 +1,127 @@
+// The Antigravity engine (SA4): Google's Antigravity CLI `agy`, which serves personal Google
+// accounts since Gemini CLI stopped doing so. It comes under Google's own terms, so, as Claude Code,
+// its own installer puts it into the owner's home when the owner first signs in, and from there it
+// updates itself. A chat runs in `agy acp`, which speaks ACP on its stdio.
+//
+// It signs in by its own flow for a machine without a browser, `agy acp --login`: it says the
+// address to open, and takes back the code Google shows, or the address the browser lands on, on
+// its input. It keeps the credentials itself; Ponistra only carries what the owner brings back.
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { refused, spawned } from './acp.mjs';
+
+const BINARY = join(homedir(), '.local', 'bin', 'agy');
+const INSTALLER = 'https://antigravity.google/cli/install.sh';
+const INSTALL_WITHIN = 10 * 60 * 1000;
+const STARTED_WITHIN = 30 * 1000;
+const SIGN_IN_WITHIN = 15 * 60 * 1000;
+const ADDRESS = /https:\/\/accounts\.google\.com\/\S+/;
+const ANSWER = /^[\x21-\x7e]{1,4096}$/;
+
+const env = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
+
+const installed = () => (existsSync(BINARY) ? 'installed' : undefined);
+
+let installing = null;
+
+const install = () =>
+  (installing ??= new Promise((resolve, reject) => {
+    const child = spawn('sh', ['-c', `curl -fsSL ${INSTALLER} | bash`], { cwd: homedir(), env: env(), stdio: ['ignore', 'ignore', 'pipe'] });
+    let said = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (part) => {
+      said = (said + part).slice(-2000);
+    });
+    const late = setTimeout(() => child.kill('SIGTERM'), INSTALL_WITHIN);
+    child.once('error', (error) => {
+      clearTimeout(late);
+      reject(error);
+    });
+    child.once('exit', (code) => {
+      clearTimeout(late);
+      if (code === 0 && installed()) resolve();
+      else {
+        console.error(`Antigravity CLI did not install (${code}): ${said}`);
+        reject(refused('not_installed'));
+      }
+    });
+  }).finally(() => {
+    installing = null;
+  }));
+
+const connect = () => {
+  if (!installed()) throw refused('not_installed');
+  return spawned('antigravity', BINARY, ['acp'], { cwd: homedir(), env: env() });
+};
+
+let signing = null;
+
+/** Starts the sign-in: the address to open, the login waiting here for what the browser brings. */
+const signIn = async () => {
+  if (!installed()) await install();
+  signing?.child.kill('SIGTERM');
+  const child = spawn(BINARY, ['acp', '--login'], { cwd: homedir(), env: env(), stdio: ['pipe', 'pipe', 'pipe'] });
+  child.stdin.on('error', () => {});
+  let said = '';
+  const own = { child };
+  own.done = new Promise((resolve, reject) => {
+    const late = setTimeout(() => child.kill('SIGTERM'), SIGN_IN_WITHIN);
+    child.once('exit', (code) => {
+      clearTimeout(late);
+      if (signing === own) signing = null;
+      if (code === 0) resolve();
+      else {
+        console.error(`Antigravity CLI did not sign in (${code}): ${said.trim().split('\n').at(-1) ?? ''}`);
+        reject(refused('not_signed_in'));
+      }
+    });
+  });
+  own.done.catch(() => {});
+  signing = own;
+  return new Promise((resolve, reject) => {
+    const late = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(refused('not_started'));
+    }, STARTED_WITHIN);
+    const heard = (part) => {
+      said = (said + part).slice(-8000);
+      const url = ADDRESS.exec(said)?.[0];
+      if (!url) return;
+      clearTimeout(late);
+      resolve({ url });
+    };
+    child.stdout.setEncoding('utf8').on('data', heard);
+    child.stderr.setEncoding('utf8').on('data', heard);
+    child.once('exit', () => {
+      clearTimeout(late);
+      reject(refused('not_started'));
+    });
+  });
+};
+
+/** Gives the login what the browser brought back, and waits until it has signed in. */
+const signedIn = async (answer) => {
+  const given = String(answer ?? '').trim();
+  if (!ANSWER.test(given)) throw refused('invalid_address');
+  const own = signing;
+  if (!own) throw refused('not_signing_in');
+  own.child.stdin.write(`${given}\n`);
+  await own.done;
+};
+
+const signingIn = () => Boolean(signing);
+
+export const antigravity = {
+  name: 'antigravity',
+  title: 'Antigravity',
+  vendor: 'Google',
+  mode: null,
+  installed,
+  install,
+  connect,
+  signIn,
+  signedIn,
+  signingIn,
+};
