@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { downloads, open, serve } from '../testing';
 
 const ID = '7d4b0f9e-58a3-4d7b-9a8e-3b1f0c2d9e10';
+const OLD = '2c1e8f4a-0b9d-4e7c-8a6f-5d3b2a1c0e9f';
 const ivo = { id: 1, name: 'Ivo Bošković', email: 'ivo@example.com' };
 const ana = { id: 2, name: 'Ana Horvat', email: 'ana@example.com' };
 
@@ -27,8 +28,9 @@ const computer = {
   enrolled_at: '2026-11-20T10:00:00Z',
   left_at: null,
   recovery_key_at: '2026-11-20T10:01:00Z',
+  recovery_key_disk: '0b7c4a5e-2f3d-4c1b-9a8e-6d5f4e3c2b1a',
+  replaced_by: null,
   backup_password_at: null,
-  user: null,
   taskbar: null,
 };
 
@@ -41,7 +43,6 @@ const desk = {
   ...computer,
   connected: true,
   alerts: [],
-  user: ana,
   facts: {
     machine: { os: { variant: 'desktop' } },
     image: { role: 'workstation', channel: 'stable', booted: { version: '0.3.4' } },
@@ -77,6 +78,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
   expect(await screen.findByText('Disk se puni')).toBeTruthy();
   expect(screen.getByText(/Nije povezano · zadnji put/)).toBeTruthy();
   expect(screen.getByText('Računalo ga još nije predalo.')).toBeTruthy();
+  expect(screen.getByText(computer.recovery_key_disk)).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'Prikaži' }));
   expect(await screen.findByText('5555')).toBeTruthy();
@@ -194,9 +196,7 @@ test('the list says what each computer is and what slows it; removing it offers 
   const { user } = open(`/computers/${ID}/manage`);
 
   const side = await screen.findByRole('navigation', { name: 'Računala' });
-  expect(
-    await within(side).findByText('Radna stanica · Ana Horvat · 0.3.4 · stabilni'),
-  ).toBeTruthy();
+  expect(await within(side).findByText('Radna stanica · 0.3.4 · stabilni')).toBeTruthy();
   expect(await within(side).findByText('Zagušeno')).toBeTruthy();
 
   await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
@@ -221,7 +221,6 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
     'GET /api/computers/pressure': () => ({}),
     'GET /api/computers/:id': () => ({
       ...desk,
-      user: null,
       managers: [ivo],
       persons: [],
       openings: [],
@@ -251,20 +250,73 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
   await user.click(within(newUser.closest('form')!).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(seated).toEqual([{ user: 2 }]));
 
-  const chooser = await screen.findByRole('combobox', { name: 'Korisnik radne stanice' });
-  await within(chooser).findByRole('option', { name: 'Ana Horvat' });
-  await user.selectOptions(chooser, 'Ana Horvat');
+  expect(screen.queryByRole('combobox', { name: 'Korisnik radne stanice' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Vlastiti popis' }));
-  await waitFor(() => expect(sent).toEqual([{ user: 2 }, { taskbar: office }]));
+  await waitFor(() => expect(sent).toEqual([{ taskbar: office }]));
 
   await user.click(screen.getByRole('link', { name: 'Traka radnih stanica' }));
   await user.click(await screen.findByRole('button', { name: 'Dodaj aplikaciju' }));
   await user.selectOptions(screen.getByLabelText('Stranica'), 'Pošta');
   await user.click(screen.getByRole('button', { name: 'Dodaj' }));
   await waitFor(() =>
-    expect(sent[2]).toEqual({
+    expect(sent[1]).toEqual({
       apps: [...office, { id: 'mail', name: 'Pošta', kind: 'ponistra-path', target: '/mail' }],
     }),
   );
   expect(await screen.findByText(/recepcija/, { selector: '[role=alert]' })).toBeTruthy();
+});
+
+test('a computer installed anew shows its old record replaced', async () => {
+  const old = { ...desk, id: OLD, name: 'stari-stol', connected: false, replaced_by: 'recepcija' };
+  serve({
+    'GET /api/computers': () => ({
+      computers: [desk, old],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      taskbar: office,
+    }),
+    'GET /api/computers/pressure': () => ({}),
+    'GET /api/computers/:id': () => ({ ...old, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id/agent/v1/machine': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/computers/:id/agent/v1/seat/help': () => ({ version: 0, request: null }),
+    'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
+  });
+  open(`/computers/${OLD}/manage`);
+
+  const side = await screen.findByRole('navigation', { name: 'Računala' });
+  expect(await within(side).findByText('Zamijenjeno računalom recepcija')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'stari-stol' })).toBeTruthy();
+  expect(screen.getAllByText('Zamijenjeno računalom recepcija')).toHaveLength(2);
+});
+
+test('removing the last computer from its page leaves an empty list, not a refusal', async () => {
+  let removed = false;
+  serve({
+    'GET /api/computers': () => ({
+      computers: removed ? [] : [{ ...computer, recovery_key_at: null }],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      taskbar: office,
+    }),
+    'GET /api/computers/:id': () =>
+      removed
+        ? Response.json({ error: 'not_found' }, { status: 404 })
+        : { ...computer, recovery_key_at: null, managers: [ivo], persons: [], openings: [] },
+    'GET /api/computers/:id/agent/v1/machine': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
+    'DELETE /api/computers/:id': () => {
+      removed = true;
+    },
+  });
+  const { user } = open(`/computers/${ID}/manage`);
+
+  await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Ukloni' }));
+  expect(await screen.findByText('Nema računala kojima upravljate.')).toBeTruthy();
+  expect(screen.queryByText('Računalo nije pronađeno.')).toBeNull();
 });

@@ -116,12 +116,13 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 }
 
 /** A setting of the machine as the agent reads it again from its home on every request. */
-export function useSetting<T>(path: string, every: number | false = EVERY) {
+export function useSetting<T>(path: string, every: number | false = EVERY, enabled = true) {
   return useQuery({
     queryKey: ['seat', path],
     queryFn: () => read<T>(path),
     refetchInterval: every,
     retry: false,
+    enabled,
   });
 }
 

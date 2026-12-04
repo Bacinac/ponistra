@@ -13,6 +13,7 @@ import {
   useMachineApi,
   useMachineWrite,
   usePonistra,
+  type Guest,
   type LinkState,
   type PonistraLink,
 } from './api';
@@ -59,6 +60,11 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
   const [leaving, setLeaving] = useState(false);
   const leave = useMachineWrite((api) => api.send('DELETE', '/v1/ponistra'));
   const enrolled = link.state !== 'not-enrolled' && link.state !== 'revoked';
+  const here = local && base && !enrolled;
+  const guests = useGuests();
+  const guest = here ? guests.data?.find((each) => each.recipe === PONISTRA_RECIPE) : undefined;
+  const ready = !!guest && !underway(guest) && guest.status !== 'Error';
+  const joinable = ready && !!guest.outputs?.url;
   return (
     <Headed
       heading={t('machine.ponistra')}
@@ -74,13 +80,15 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
             {t('machine.ponistra.leave')}
           </button>
         ) : (
-          <button
-            type="button"
-            className={primaryButton}
-            onClick={() => setEnrolling(link.url ?? '')}
-          >
-            {t('machine.ponistra.enroll')}
-          </button>
+          !joinable && (
+            <button
+              type="button"
+              className={primaryButton}
+              onClick={() => setEnrolling(link.url ?? '')}
+            >
+              {t('machine.ponistra.enroll')}
+            </button>
+          )
         ))
       }
     >
@@ -120,7 +128,7 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
         <p className="text-sm text-muted">{t('machine.ponistra.passwordOnMachine')}</p>
       )}
       <Failure error={leave.error} />
-      {local && base && !enrolled && <PonistraHere />}
+      {here && <PonistraHere guest={guest} ready={ready} />}
       {enrolling !== null && <Enroll url={enrolling} onClose={() => setEnrolling(null)} />}
       {leaving && (
         <ConfirmDialog
@@ -140,17 +148,25 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
 const PONISTRA_RECIPE = 'ponistra';
 
 /** An unenrolled server with no Ponistra to join sets one up in a guest of its own, then joins
- * it: the guest's outputs give its address and the code that makes the first person there the
- * administrator, and once someone is, the machine takes a code from that Ponistra itself. */
-function PonistraHere() {
+ * it: the guest's outputs give its address and, until someone claimed it, the code that makes
+ * the first person there the administrator; once someone is, the machine takes a code from that
+ * Ponistra itself. */
+function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boolean }) {
   const { t } = useI18n();
-  const guests = useGuests();
   const [creating, setCreating] = useState(false);
-  const guest = guests.data?.find((each) => each.recipe === PONISTRA_RECIPE);
-  const ready = guest && !underway(guest) && guest.status !== 'Error';
-  const made = ready ? guest.outputs : undefined;
+  const made = ready ? guest?.outputs : undefined;
   const enroll = useMachineWrite((api, name: string) =>
     api.send('POST', '/v1/ponistra/enroll', { guest: name }),
+  );
+  const join = guest && (
+    <button
+      type="button"
+      className={primaryButton}
+      disabled={enroll.isPending}
+      onClick={() => enroll.mutate(guest.name)}
+    >
+      {t('machine.ponistra.enroll')}
+    </button>
   );
   return (
     <section className={card} aria-label={t('machine.ponistra.here')}>
@@ -161,7 +177,7 @@ function PonistraHere() {
             {t('machine.ponistra.setUp')}
           </button>
         </div>
-      ) : !ready ? (
+      ) : !made?.url ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Link
             to={`../guests/${encodeURIComponent(guest.name)}`}
@@ -173,42 +189,30 @@ function PonistraHere() {
           <Pill tone={guest.status === 'Error' ? 'bad' : 'quiet'}>{guest.status}</Pill>
           {guest.error && <span className="text-danger">{guest.error}</span>}
         </p>
-      ) : made?.url ? (
+      ) : (
         <>
-          <ol className="flex list-inside list-decimal flex-col gap-2 text-sm">
-            <li>
-              {t('machine.ponistra.open')}{' '}
-              <a
-                href={made.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-link hover:underline"
-              >
-                {made.url}
-              </a>
-              {made.setup_code && (
-                <>
-                  {' '}
-                  {t('machine.ponistra.setupCode')}{' '}
-                  <span className="font-mono font-medium select-all">{made.setup_code}</span>
-                </>
-              )}
-            </li>
-            <li>
-              <button
-                type="button"
-                className={primaryButton}
-                disabled={enroll.isPending}
-                onClick={() => enroll.mutate(guest.name)}
-              >
-                {t('machine.ponistra.enroll')}
-              </button>
-            </li>
-          </ol>
+          {made.setup_code ? (
+            <ol className="flex list-inside list-decimal flex-col gap-2 text-sm">
+              <li>
+                {t('machine.ponistra.open')}{' '}
+                <a
+                  href={made.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-link hover:underline"
+                >
+                  {made.url}
+                </a>{' '}
+                {t('machine.ponistra.setupCode')}{' '}
+                <span className="font-mono font-medium select-all">{made.setup_code}</span>
+              </li>
+              <li>{join}</li>
+            </ol>
+          ) : (
+            <div>{join}</div>
+          )}
           <Failure error={enroll.error} />
         </>
-      ) : (
-        <p className="text-sm break-words whitespace-pre-wrap">{guest.result}</p>
       )}
       {creating && <NewGuest preset={PONISTRA_RECIPE} onClose={() => setCreating(false)} />}
     </section>

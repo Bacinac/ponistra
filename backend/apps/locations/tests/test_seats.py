@@ -7,7 +7,7 @@ from apps.access.models import Role
 from apps.access.tests.test_access import JSON, person
 from apps.blobs.tests.uploads import uploaded
 from apps.computers import link, streams
-from apps.computers.models import Computer
+from apps.computers.models import Computer, Person
 from apps.core.api import Refused
 from apps.files.sources import source
 
@@ -17,7 +17,9 @@ from .test_streamed import Piped
 pytestmark = pytest.mark.django_db
 
 DESKTOP = {"machine": {"os": {"variant": "desktop"}}}
-OFF = "the machine's user does not let Ponistra reach its files"
+OFF = "the person on the machine's screen does not let Ponistra reach their files"
+ELSEWHERE = "the machine's files are the person's signed in on its screen"
+NOBODY = "nobody is signed in on the machine's screen"
 
 
 @pytest.fixture
@@ -32,7 +34,9 @@ def folder():
 
 @pytest.fixture
 def desk(api):
-    return Computer.objects.create(name="stol", token="t" * 64, facts=DESKTOP, user=api.user)
+    found = Computer.objects.create(name="stol", token="t" * 64, facts=DESKTOP)
+    Person.objects.create(computer=found, user=api.user)
+    return found
 
 
 @pytest.fixture
@@ -91,7 +95,7 @@ def at(desk, place: str = "home") -> str:
     return f"/api/seats/{desk.pk}/{place}"
 
 
-def test_the_workstations_user_is_offered_its_home_downloads_and_sticks(api, desk, agent):
+def test_the_person_on_the_screen_is_offered_its_home_downloads_and_sticks(api, desk, agent):
     listed = api.get("/api/seats").json()["computers"]
     assert listed == [
         {
@@ -148,16 +152,27 @@ def test_without_the_consent_at_the_machine_the_files_say_why(api, desk, agent):
     assert (refused.status_code, refused.json()["error"]) == (403, "seat_files_off")
 
 
-def test_a_machine_off_its_link_is_listed_with_why(api, desk, monkeypatch):
+@pytest.mark.parametrize(
+    ("status", "error", "refused"),
+    [
+        (403, ELSEWHERE, "seat_not_person"),
+        (403, NOBODY, "seat_nobody"),
+        (503, "computer_offline", "seat_offline"),
+    ],
+)
+def test_a_machine_the_person_is_not_at_now_is_left_out(
+    api, desk, monkeypatch, status, error, refused
+):
     async def requested(computer, method, path, account, body=None):
-        return 503, "application/json", b'{"error":"computer_offline"}'
+        return status, "application/json", json.dumps({"error": error}).encode()
 
     monkeypatch.setattr(link, "requested", requested)
-    listed = api.get("/api/seats").json()["computers"]
-    assert listed == [{"id": str(desk.pk), "name": "stol", "places": [], "error": "seat_offline"}]
+    assert api.get("/api/seats").json() == {"computers": []}
+    opened = api.get(f"{at(desk)}/files")
+    assert (opened.status_code, opened.json()["error"]) == (status, refused)
 
 
-def test_only_the_workstations_user_reaches_its_files(api, desk, agent):
+def test_only_the_workstations_persons_reach_its_files(api, desk, agent):
     ana = person("ana@example.com")
     assert ana.get("/api/seats").json() == {"computers": []}
     assert ana.get(f"{at(desk)}/files").status_code == 404

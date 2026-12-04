@@ -19,6 +19,7 @@ import {
   type Coverage,
   type Guest,
   type GuestAction,
+  type Recipe,
 } from './api';
 import { LastCopy } from './Backups';
 import { Isos } from './Isos';
@@ -91,6 +92,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const backup = useBackup();
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
+  const ruled = !!backup.data?.rule;
   const shown = GROUPS.flatMap((group) =>
     guests.filter((guest) => guestGroup(guest, list) === group),
   );
@@ -146,6 +148,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               <th>{t('machine.guest.class')}</th>
               <th>{t('machine.memory')}</th>
               <th>{t('machine.addresses')}</th>
+              <th>{t('machine.guest.opens')}</th>
               <th>{t('machine.snapshots')}</th>
               <th>{t('machine.backup.last')}</th>
             </>
@@ -156,8 +159,9 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
             <GuestRow
               guest={guest}
               opener={opener}
-              runs={list.find((each) => each.id === guest.recipe)?.title}
+              recipe={list.find((each) => each.id === guest.recipe)}
               coverage={coverage(guest.name)}
+              ruled={ruled}
             />
           )}
         </ChoiceList>
@@ -169,13 +173,15 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
 function GuestRow({
   guest,
   opener,
-  runs,
+  recipe,
   coverage,
+  ruled,
 }: {
   guest: Guest;
   opener: ChoiceRow['opener'];
-  runs: string | undefined;
+  recipe: Recipe | undefined;
   coverage: Coverage | undefined;
+  ruled: boolean;
 }) {
   const { t } = useI18n();
   const format = useFormats();
@@ -191,7 +197,7 @@ function GuestRow({
           {guest.name}
         </Link>
         <span className="block text-xs text-muted">
-          {[guest.kind, runs || guest.description || guest.recipe, guest.owner]
+          {[guest.kind, recipe?.title || guest.description || guest.recipe, guest.owner]
             .filter(Boolean)
             .join(' · ')}
         </span>
@@ -208,14 +214,19 @@ function GuestRow({
       <td>{kind ? t(`machine.class.${kind}`) : '—'}</td>
       <td className="tabular-nums">
         {guest.memory ? format.bytes(guest.memory) : '—'}
-        {guest.memory_limit && <span className="text-xs text-muted"> / {guest.memory_limit}</span>}
+        {guest.memory_limit && (
+          <span className="text-xs text-muted"> / {format.size(guest.memory_limit)}</span>
+        )}
       </td>
       <td className="font-mono text-xs">
         {guest.addresses?.map((each) => each.address).join(', ') || '—'}
       </td>
+      <td className="font-mono text-xs">
+        {recipe?.open === 'any' ? t('machine.firewall.any') : recipe?.open || '—'}
+      </td>
       <td className="tabular-nums">{format.number(guest.snapshots)}</td>
       <td>
-        <LastCopy coverage={coverage} />
+        <LastCopy coverage={coverage} ruled={ruled} />
       </td>
     </>
   );

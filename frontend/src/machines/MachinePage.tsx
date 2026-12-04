@@ -60,16 +60,19 @@ function Session() {
   const via = useRef<Via | null>(null);
 
   const check = useCallback(() => {
+    const out = (ponistra: unknown) =>
+      setSigned({ ponistra: typeof ponistra === 'string' && ponistra ? ponistra : null });
+    // Nobody signed in is `200 {"account": null}`, or a 401 from an agent older than that.
     machineApi('/api')
-      .get<Account>('/session')
+      .get<Account | { account: null; ponistra?: string }>('/session')
       .then((found) => {
+        if (!('name' in found)) return out(found.ponistra);
         via.current = found.via;
         setSigned(found);
       })
       .catch((error: Error) => {
         if (!(error instanceof MachineError && error.status === 401)) return setFailed(error);
-        const ponistra = error.answer?.ponistra;
-        setSigned({ ponistra: typeof ponistra === 'string' && ponistra ? ponistra : null });
+        out(error.answer?.ponistra);
       });
   }, []);
 

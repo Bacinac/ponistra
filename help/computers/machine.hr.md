@@ -54,7 +54,7 @@ Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Ko
 
 Vraćena kopija nikad ne prepisuje postojeće: gost dolazi pod novim nazivom, zaustavljen, a datoteka na isto mjesto, dok ono što je ondje stajalo dobiva novi naziv.
 
-Pomoć na daljinu pokazuje zaslon tek kad osoba za radnom stanicom to dopusti tada i ondje, i samo dok sastanak traje. Na radnoj stanici sastanak ulazi s isključenom kamerom i uključenim mikrofonom, da možete razgovarati, i izlazi čim bilo koja strana završi pomoć. Pitanje na koje nitko ne odgovori završava nakon dvije minute. Svaki zahtjev je zadatak računa koji ga je postavio, među zadacima radne stanice. Na radnoj stanici {t:meeting.help.stop} završava pomoć; ako preglednik nije sam podijelio zaslon, {t:meeting.help.share} ga traži ponovno.
+Pomoć na daljinu pokazuje zaslon tek kad osoba za radnom stanicom to dopusti tada i ondje, i samo dok sastanak traje. Na radnoj stanici sastanak ulazi s isključenom kamerom i uključenim mikrofonom, da možete razgovarati, i izlazi čim bilo koja strana završi pomoć. Kad izađete iz sastanka i ne vratite se u nekoliko sekundi, radna stanica sama završava pomoć, i kad joj veza s Ponistrom upravo tada ne radi. Pitanje na koje nitko ne odgovori završava nakon dvije minute. Svaki zahtjev je zadatak računa koji ga je postavio, među zadacima radne stanice. Na radnoj stanici {t:meeting.help.stop} završava pomoć; ako preglednik nije sam podijelio zaslon, {t:meeting.help.share} ga traži ponovno.
 
 Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i kopija otvara samo vlasnik.
 
@@ -64,7 +64,7 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 - {t:machine.backup.showPassword} postoji samo na vlastitoj stranici poslužitelja; u Ponistri je lozinka pod tajnama računala.
 - Datoteke kopije virtualnog stroja ne otvaraju se; vraća se cijeli gost.
 - Poslužitelj se u Ponistru upisuje samo sa svoje stranice, ne kroz Ponistru.
-- {t:machine.ponistra.enroll} pod {t:machine.ponistra.here} odbija se dok netko ne upiše pokazani kod i postane administrator. Gost koji je postavila starija inačica poslužitelja pokazuje samo tekst svog rezultata; upišite ga kodom iz {t:computers.title} gumbom na vrhu.
+- {t:machine.ponistra.enroll} pod {t:machine.ponistra.here} odbija se dok netko ne upiše pokazani kod i postane administrator. Gost koji je postavila starija inačica poslužitelja ovdje ne pokazuje adresu; upišite ga kodom iz {t:computers.title} gumbom na vrhu.
 - Pomoć na daljinu doseže samo radnu stanicu povezanu s Ponistrom na kojoj je netko prijavljen.
 - Ponovno učitavanje sastanka na radnoj stanici završava pomoć; traži se ponovno.
 

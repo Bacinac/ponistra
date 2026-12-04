@@ -658,7 +658,7 @@ test('guests stand by kind with what they run, their owner and their last copy',
     'GET /api/v1/backup': { body: backup },
   });
   open('/guests');
-  const group = async (name: string) => within(await screen.findByRole('region', { name }));
+  const group = async (name: string) => within(await screen.findByRole('rowgroup', { name }));
   const services = await group('Services');
   expect(services.getByText('lxc · Docker host')).toBeTruthy();
   const workspaces = await group('Workspaces');
@@ -792,29 +792,6 @@ test('a server without Ponistra sets one up in a guest and enrolls in it without
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('a Ponistra guest made by an older agent shows its result as text', async () => {
-  stub({
-    ...signedIn('base'),
-    'GET /api/v1/ponistra': { body: { state: 'not-enrolled' } },
-    'GET /api/v1/guests': {
-      body: [
-        guest('ponistra', {
-          recipe: 'ponistra',
-          result: 'Open https://ponistra.office.example/ and enter the code K7X2-9QPA.',
-        }),
-      ],
-    },
-  });
-  open('/ponistra');
-  const here = await screen.findByRole('region', { name: 'No Ponistra here' });
-  expect(
-    await within(here).findByText(
-      'Open https://ponistra.office.example/ and enter the code K7X2-9QPA.',
-    ),
-  ).toBeTruthy();
-  expect(within(here).queryByRole('button', { name: 'Enroll in Ponistra' })).toBeNull();
-});
-
 test('a pool is scrubbed now or set to a longer interval', async () => {
   const user = userEvent.setup();
   stub({
@@ -902,4 +879,115 @@ test('a session through Ponistra that ends goes back through Ponistra without as
   await waitFor(() => expect(assign).toHaveBeenCalled());
   expect(assign.mock.calls[0][0]).toMatch(/^\/api\/session\/ponistra\?next=/);
   assign.mockRestore();
+});
+
+test('a claimed Ponistra guest offers only its one enrolment, without the spent code', async () => {
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/ponistra': { body: { state: 'not-enrolled' } },
+    'GET /api/v1/guests': {
+      body: [
+        guest('ponistra', {
+          recipe: 'ponistra',
+          outputs: { url: 'https://ponistra.office.example/' },
+        }),
+      ],
+    },
+  });
+  open('/ponistra');
+  const here = await screen.findByRole('region', { name: 'No Ponistra here' });
+  expect(await within(here).findByRole('button', { name: 'Enroll in Ponistra' })).toBeTruthy();
+  expect(within(here).queryByRole('link', { name: 'https://ponistra.office.example/' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Enroll in Ponistra' })).toHaveLength(1);
+});
+
+test('a disk whose SMART cannot be read shows a dash, and temperatures are whole degrees', async () => {
+  const unread = 'smartctl: /dev/sda: Unknown USB bridge [0x0930:0x6544 (0x001)]';
+  stub({
+    ...signedIn('desktop'),
+    'GET /api/v1/hardware': {
+      body: {
+        temperatures: [{ name: 'Composite', celsius: 32.85, critical: 84.85 }],
+        disks: [
+          {
+            name: 'sda',
+            size: 32e9,
+            model: 'TransMemory',
+            transport: 'usb',
+            rotational: false,
+            smart: { passed: null, error: unread },
+          },
+        ],
+        batteries: [],
+        errors: [],
+      },
+    },
+  });
+  open('/disks');
+  expect((await screen.findByTitle(unread)).textContent).toBe('—');
+  expect(screen.queryByText(unread)).toBeNull();
+  cleanup();
+  open('/');
+  expect(await screen.findByText('33 °C')).toBeTruthy();
+  expect(screen.getByText('85 °C')).toBeTruthy();
+});
+
+test('a recipe on the LAN goes to the first network of a machine with no br0', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [] },
+    'GET /api/v1/isos': { body: [] },
+    'GET /api/v1/network': {
+      body: {
+        config: {
+          uplink: '',
+          bridge: false,
+          address: { mode: 'dhcp' },
+          vlans: [],
+          guest_ports: [],
+        },
+        links: [],
+      },
+    },
+    'GET /api/v1/guest-networks': {
+      body: [
+        { name: 'incusbr0', type: 'bridge', managed: true },
+        { name: 'enx00e04c', type: 'physical', managed: false },
+      ],
+    },
+    'GET /api/v1/recipes': {
+      body: [
+        {
+          id: 'ponistra',
+          title: 'Ponistra',
+          description: 'Ponistra for the whole organisation on this machine.',
+          group: 'services',
+          kind: 'lxc',
+          class: 'production',
+          memory: '4GiB',
+          cpus: 2,
+          disk: '40GiB',
+          inputs: null,
+          network: 'lan',
+        },
+      ],
+    },
+    'POST /api/v1/guests': { status: 202, body: {} },
+  });
+  open('/guests');
+  await user.click(await screen.findByRole('button', { name: 'New guest' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: /Ponistra/ }));
+  const network = within(dialog).getByLabelText<HTMLSelectElement>('Network');
+  await waitFor(() => expect(network.value).toBe('incusbr0'));
+  expect(within(network).queryByRole('option', { name: /br0\)$/ })).toBeNull();
+  expect(within(dialog).queryByText(/whole organisation/)).toBeNull();
+  await user.type(within(dialog).getByLabelText('Name'), 'ponistra');
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.method === 'POST' && call.path === '/api/v1/guests')?.body,
+    ).toEqual({ name: 'ponistra', recipe: 'ponistra', network: 'incusbr0' }),
+  );
 });

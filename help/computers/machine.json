@@ -22,15 +22,15 @@
     "meeting.help.sharing"
   ],
   "describes": {
-    "frontend/src/machines/Guests.tsx#GuestGroups": "b4493b54359e",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "5b3e09f362b0",
     "frontend/src/machines/Backups.tsx#BackupParts": "dd691cc0d3a2",
-    "frontend/src/machines/Backups.tsx#GuestBackup": "f3cb10a03a73",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "f46d83c31803",
     "frontend/src/machines/Backups.tsx#RuleForm": "1aacdce17d0f",
     "frontend/src/machines/Backups.tsx#CopyList": "c7c6322dceea",
-    "frontend/src/machines/Disks.tsx#Pools": "d153bae678f0",
-    "frontend/src/machines/Ponistra.tsx#PonistraHere": "2dc5dd2d8be3",
+    "frontend/src/machines/Disks.tsx#Pools": "b68edc9b0479",
+    "frontend/src/machines/Ponistra.tsx#PonistraHere": "5d2e1bbe2d92",
     "frontend/src/machines/MachinePage.tsx#SignIn": "e45c02f21e40",
-    "frontend/src/machines/MachinePage.tsx#Session": "02c96fb8e134",
+    "frontend/src/machines/MachinePage.tsx#Session": "d0470048466f",
     "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "279123ad52af",
     "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de"
   }

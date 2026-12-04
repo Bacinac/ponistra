@@ -7,7 +7,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihove strani
 ### Otvaranje računala
 
 1. Na traci modula pritisnite {t:rail.computers}. Na mobitelu je u izborniku računa. Administrator dolazi i kroz {t:admin.title}, {t:computers.title}.
-2. U lijevom stupcu su računala kojima upravljate. Uz naziv je oznaka {t:computers.connected} ili {t:computers.offline}, broj upozorenja koja traju i, dok računalo nešto usporava, {t:machine.pressure.busy} ili {t:machine.pressure.congested}. Ispod naziva su uloga ({t:computers.install.role.workstation} ili {t:computers.install.role.server}), korisnik radne stanice, inačica Ponistra OS-a i kanal ažuriranja ({t:computers.channel.stable} ili {t:computers.channel.test}).
+2. U lijevom stupcu su računala kojima upravljate. Uz naziv je oznaka {t:computers.connected} ili {t:computers.offline}, broj upozorenja koja traju i, dok računalo nešto usporava, {t:machine.pressure.busy} ili {t:machine.pressure.congested}. Ispod naziva su uloga ({t:computers.install.role.workstation} ili {t:computers.install.role.server}), inačica Ponistra OS-a i kanal ažuriranja ({t:computers.channel.stable} ili {t:computers.channel.test}). Računalo koje je ponovno instalirano i upisano pod drugim nazivom umjesto toga pokazuje Zamijenjeno računalom s nazivom svog novog zapisa, ondje i uz svoj naziv na svojoj stranici.
 3. Pritisnite računalo. Ispod naziva su stranice računala, iste kao na njegovoj vlastitoj stranici, i {t:computers.manage}.
 4. Dok nijedno računalo ne vodite, stranica piše: {t:computers.none}
 
@@ -16,7 +16,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihove strani
 1. Otvorite računalo i pritisnite {t:computers.manage}.
 2. Pod {t:computers.alerts} su upozorenja koja traju, s razinom {t:computers.severity.info}, {t:computers.severity.warning} ili {t:computers.severity.critical} i vremenom kad su nastala.
 3. Pod {t:computers.managers} odaberite osobu u polju {t:computers.manager.add} i pritisnite {t:computers.manager.addButton}. Upravitelja uklanjate gumbom {t:computers.manager.remove} uz njegovo ime.
-4. Pod {t:computers.secret.recovery_key} i {t:computers.secret.backup_password} piše {t:computers.secret.kept} s vremenom kad ih je računalo predalo. Pritisnite {t:computers.secret.show} i potvrdite da ste to vi. Ključ stoji krupno u skupinama od četiri znaka; {t:computers.secret.copy} ga kopira.
+4. Pod {t:computers.secret.recovery_key} i {t:computers.secret.backup_password} piše {t:computers.secret.kept} s vremenom kad ih je računalo predalo, a ispod ključa {t:computers.secret.disk} s oznakom šifriranog diska koji otvara. Pritisnite {t:computers.secret.show} i potvrdite da ste to vi. Ključ stoji krupno u skupinama od četiri znaka; {t:computers.secret.copy} ga kopira.
 5. Pod {t:computers.openings} je tko je i kada otvorio koju tajnu i s koje adrese.
 6. Pod {t:computers.remove} pritisnite {t:computers.remove.button}. Dok Ponistra čuva ključ za oporavak, dijalog nudi {t:computers.remove.openKey}: otvorite ga i spremite prije nego potvrdite uklanjanje.
 7. Desni klik na računalo u lijevom stupcu nudi {t:computers.manage} i {t:computers.remove.button}. Za više računala odjednom dugo pritisnite računalo ili ga pritisnite uz {k:Mod}, dodajte ostala i na traci odabira odaberite {t:computers.remove.button}. Potvrda kaže: {t:computers.remove.many} Više računala uklanja se odjednom samo dok Ponistra nijednome ne čuva ključ za oporavak; računalo s ključem uklonite samo, da ključ prvo spremite.
@@ -24,15 +24,14 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihove strani
 ### Radna stanica: korisnici i traka
 
 1. Otvorite radnu stanicu i pritisnite {t:computers.manage}.
-2. Pod {t:computers.persons} odaberite osobu u {t:computers.person.add} i pritisnite {t:computers.manager.addButton}. Samo se te osobe prijavljuju na zaslonu računala. {t:computers.person.remove} uz ime uklanja osobu.
-3. Pod {t:computers.user} odaberite osobu koja radi za tim računalom ili {t:computers.user.none}. Izbor se sprema odmah.
-4. Pod {t:computers.taskbar} piše {t:computers.taskbar.following} i popis aplikacija ureda. {t:computers.taskbar.own} daje računalu vlastiti popis, koji počinje kao popis ureda; {t:computers.taskbar.followOffice} ga vraća na popis ureda.
-5. Na vlastitom popisu pritisnite {t:computers.app.add}, odaberite {t:computers.app.kind} i pritisnite {t:computers.app.addButton}:
+2. Pod {t:computers.persons} odaberite osobu u {t:computers.person.add} i pritisnite {t:computers.manager.addButton}. Samo se te osobe prijavljuju na zaslonu računala, a datoteke računala pripadaju onoj od njih koja je na njemu prijavljena. {t:computers.person.remove} uz ime uklanja osobu.
+3. Pod {t:computers.taskbar} piše {t:computers.taskbar.following} i popis aplikacija ureda. {t:computers.taskbar.own} daje računalu vlastiti popis, koji počinje kao popis ureda; {t:computers.taskbar.followOffice} ga vraća na popis ureda.
+4. Na vlastitom popisu pritisnite {t:computers.app.add}, odaberite {t:computers.app.kind} i pritisnite {t:computers.app.addButton}:
    - {t:computers.app.kind.ponistra-path}: {t:computers.app.page} Ponistre, na primjer Pošta ili Datoteke.
    - {t:computers.app.kind.guest}: {t:computers.app.server} kojim upravljate i {t:computers.app.guest} na njemu; aplikacija otvara konzolu gosta.
    - {t:computers.app.kind.url} i {t:computers.app.kind.player}: {t:computers.app.name} i {t:computers.app.address} koja počinje s https://.
-6. {t:computers.app.up} i {t:computers.app.down} mijenjaju redoslijed, {t:computers.app.remove} uklanja aplikaciju. Svaka promjena sprema se odmah.
-7. Administrator popis ureda slaže u lijevom stupcu pod {t:computers.taskbar.office}, na isti način.
+5. {t:computers.app.up} i {t:computers.app.down} mijenjaju redoslijed, {t:computers.app.remove} uklanja aplikaciju. Svaka promjena sprema se odmah.
+6. Administrator popis ureda slaže u lijevom stupcu pod {t:computers.taskbar.office}, na isti način.
 
 ### Kodovi i računala bez upravitelja
 
@@ -53,9 +52,11 @@ Ključ za oporavak i lozinku sigurnosnih kopija računalo predaje samo, a Ponist
 
 Upravitelji se na vlastitu stranicu računala prijavljuju Ponistrinim računom, kroz aplikaciju koju Ponistra za računalo čuva pod njegovim nazivom. Preimenovanje mijenja i nju; kad računalo napusti Ponistru ili se ukloni, aplikacija nestaje i kroz Ponistru se više nitko ne prijavljuje.
 
-Uklanjanje briše računalo iz Ponistre zajedno s ključem i lozinkom i prekida njegovu vezu, a računalo se zatim može ponovno upisati samo novim kodom. Ključ za oporavak u Ponistri jedina je kopija: računalo ga briše čim ga preda, a zamijeni li ga novim, predaje novi. Bez njega se disk ne otvara kad TPM odbije, na primjer nakon promjene Secure Boota ili BIOS-a ili druge matične ploče. Ključ se na zaslonu računala upisuje s crticama, bez njih ili s razmacima. Računalo koje je sa svoje stranice izašlo iz Ponistre ostaje na popisu s ključem i lozinkom, ali mu se stranice više ne otvaraju.
+Uklanjanje briše računalo iz Ponistre zajedno s ključem i lozinkom i prekida njegovu vezu, a računalo se zatim može ponovno upisati samo novim kodom. Ključ za oporavak u Ponistri jedina je kopija: računalo ga briše čim ga preda, a zamijeni li ga novim, predaje novi. Bez njega se disk ne otvara kad TPM odbije, na primjer nakon promjene Secure Boota ili BIOS-a ili druge matične ploče. Ključ se na zaslonu računala upisuje s crticama, bez njih ili s razmacima. Računalo koje je sa svoje stranice izašlo iz Ponistre ostaje na popisu s ključem i lozinkom, ali mu se stranice više ne otvaraju. Ključ stiže s diskom koji otvara, a računalo pri svakom spajanju pita Ponistru koji disk otvara njezin ključ: kad Ponistra nema nijedan, na primjer nakon što je računalo napustilo drugu Ponistru i upisalo se ovdje, ili ima ključ drugog diska, računalo napravi novi ključ, preda ga i tek tada stari briše s diska. Ključ predan prije nego što je Ponistra pamtila disk tako se jednom obnovi.
 
-Traka radne stanice ima aplikacije koje Ponistra pošalje računalu kroz vezu, najviše 12 i jedan OPUS Player. Popis ureda vrijedi za svaku radnu stanicu bez vlastitog popisa; dok ga administrator ne promijeni, to su Ponistra i Datoteke. Ponistra popis šalje odmah nakon svake promjene i pri svakom spajanju računala, a računalo koje nije spojeno zadržava zadnji popis koji je dobilo. Na isti način računalo dobiva korisnika radne stanice; drugi korisnik zatvara pristup datotekama računala dok ga osoba za računalom ponovno ne dopusti. Poruka {t:computers.taskbar.unsent} navodi po nazivu spojena računala koja popis nisu prihvatila.
+Kad se računalo ponovno instalira i ponovno upiše, njegov stari zapis ostaje s ključem koji više ništa ne otvara. Ponistra isto računalo prepoznaje po proizvođaču, modelu i serijskom broju: zapis koji nije spojen, a upisan je prije drugog zapisa istog računala čiji najnoviji ključ otvara drugi disk, pokazuje Zamijenjeno računalom s nazivom tog zapisa i uklanja se gumbom {t:computers.remove.button} kao svaki drugi. Računalo čiji firmver ne daje pravi serijski broj nikad se tako ne označava.
+
+Traka radne stanice ima aplikacije koje Ponistra pošalje računalu kroz vezu, najviše 12 i jedan OPUS Player. Popis ureda vrijedi za svaku radnu stanicu bez vlastitog popisa; dok ga administrator ne promijeni, to su Ponistra i Datoteke. Ponistra popis šalje odmah nakon svake promjene i pri svakom spajanju računala, a računalo koje nije spojeno zadržava zadnji popis koji je dobilo. Poruka {t:computers.taskbar.unsent} navodi po nazivu spojena računala koja popis nisu prihvatila.
 
 Na radnoj stanici upisanoj u Ponistru jedna Ponistrina lozinka otvara zaslon, njegovo zaključavanje i Ponistru, i to samo osobama pod {t:computers.persons}; lokalna lozinka ne otvara ništa. Računalo pri svakoj prijavi i otključavanju pita Ponistru, koja lozinku provjerava kao vlastita prijava, uključujući lozinke iz imenika, a krivu broji kao neuspjelu prijavu. Račun s aplikacijom za autentifikaciju daje i njezin kôd pri prijavi nakon pokretanja računala ili nakon odjave, nikad pri otključavanju. Preglednik osobe koja se prijavila otvara Ponistru bez nove prijave, u vlastitom profilu preglednika i vlastitoj mapi. Dok Ponistra nije dostupna, zaključani zaslon otvara lozinka zadnji put provjerena na tom računalu, a tko se ondje nikad nije prijavio, ne može se prijaviti. Osoba uklonjena s popisa odjavljuje se kad računalo sljedeći put pita. Dnevnik takvu prijavu bilježi kao {t:journal.way.workstation}.
 

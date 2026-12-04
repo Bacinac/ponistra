@@ -371,7 +371,8 @@ export function ChoiceList<T, Id extends string | number>({
   lead?: ReactNode;
   /** The group a row falls in, the rows of a group following each other, each group a list of
       its own under its heading, all chosen from together; a group without a label stands as the
-      list itself. */
+      list itself. A table keeps its groups in one table, each a row group under a heading row,
+      so that their columns line up. */
   groupOf?: (item: T) => string;
   groupLabel?: (group: string) => string | null;
   /** What a group's section takes besides, as the handlers of a drop onto it and their look. */
@@ -488,7 +489,36 @@ export function ChoiceList<T, Id extends string | number>({
           {actions && <ActionButtons actions={actions(chosen)} />}
         </ChoiceBar>
       )}
-      {groupOf ? (
+      {groupOf && shape === 'table' ? (
+        <table aria-label={label} className={`${look.list} ${className}`}>
+          {head && (
+            <thead>
+              <tr>
+                {choosing && <th className="w-8" />}
+                {head}
+              </tr>
+            </thead>
+          )}
+          {segments.map(({ group, items: rows }, at) => {
+            const name = groupLabel!(group!);
+            const shown = heading?.(group!);
+            return (
+              <tbody key={group} {...groupProps?.(group!)} aria-label={name ?? undefined}>
+                {name !== null && shown && (
+                  <tr>
+                    {/* A colSpan past the last column spans the row whatever the head holds. */}
+                    <th colSpan={1000} scope="rowgroup" className="pt-3">
+                      {shown}
+                    </th>
+                  </tr>
+                )}
+                {at === 0 && lead}
+                {rows.map(rowOf)}
+              </tbody>
+            );
+          })}
+        </table>
+      ) : groupOf ? (
         <div className="flex flex-col gap-4">
           {segments.map(({ group, items: rows }, at) => {
             const name = groupLabel!(group!);

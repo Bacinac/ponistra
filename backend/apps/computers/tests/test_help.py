@@ -26,8 +26,7 @@ ASKING = {"id": "h1", "state": "asking", "account": "admin@example.com"}
 
 
 async def _caught_up(agent) -> None:
-    """The taskbar and the user every workstation is sent as it links."""
-    await _answered(agent)
+    """The taskbar every workstation is sent as it links."""
     await _answered(agent)
 
 

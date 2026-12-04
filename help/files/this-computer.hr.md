@@ -16,7 +16,7 @@ Otvaranje, uređivanje, nove mape, učitavanje, preuzimanje, preimenovanje, prem
 
 Ponistra ne otvara vezu prema računalu nego traži od njega da je otvori: računalo je stalno povezano s Ponistrom i kroz tu vezu šalje svoje datoteke. Zato računalo ne treba ni SSH ni javnu adresu i može biti iza NAT-a.
 
-Datoteke vidi samo korisnik radne stanice, Ponistrin račun koji upravitelj računala postavi u Računalima. Računalo ih otvara samo tom računu i samo dok je na samom računalu uključeno {t:seat.files.allow}. Upravitelj računala ih ne vidi. Kad upravitelj postavi drugog korisnika, računalo isključi dopuštenje, pa ga novi korisnik mora ponovno uključiti na računalu.
+Datoteke vidi samo osoba prijavljena na zaslonu računala, jedna od osoba koje upravitelj računala navede pod {t:computers.persons} u Računalima. Računalo ih otvara samo tom računu i samo dok je na samom računalu uključeno {t:seat.files.allow}. Upravitelj računala ih ne vidi. Dopuštenje je svačije vlastito: sljedeća osoba koja se prijavi na zaslonu počinje bez njega.
 
 Datoteke se otvaraju pod korisnikom zaslona računala i s njegovim pravima. Vide se samo kućna mapa i spojeni USB diskovi; ostatak sustava računalo ne otvara.
 
@@ -30,11 +30,11 @@ Brisanje na računalu je trajno: Ponistrino smeće ga ne čuva. Prva promjena mo
 
 ## Ograničenja
 
-- {t:files.thisComputer} vidi samo korisnik radne stanice, i to na računalima s Ponistra OS-om za radne stanice. Imate li više takvih računala, svako stoji pod svojim nazivom.
+- {t:files.thisComputer} navodi samo radne stanice s Ponistra OS-om na kojima ste upravo prijavljeni. Radna stanica na kojoj je prijavljen netko drugi ili nitko, ili koja nije spojena, nije navedena. Ako ste prijavljeni na više njih, svaka stoji pod svojim nazivom.
 - {t:error.seat_files_off} Dopuštenje se uključuje samo na računalu, nikad iz Ponistre.
 - {t:error.seat_offline} Računalo je ugašeno ili nema mrežu; pokušajte kad se ponovno poveže.
-- {t:error.seat_not_user} Korisnika radne stanice postavlja upravitelj u Računalima.
-- {t:error.seat_no_user} Upravitelj računala još nije postavio korisnika radne stanice.
+- {t:error.seat_not_person} Na zaslonu računala prijavljen je netko drugi.
+- {t:error.seat_nobody} Najprije se prijavite na zaslonu računala.
 - {t:error.seat_unavailable} Računalo trenutačno ne može čitati svoje diskove; pokušajte ponovno.
 - {t:error.seat_volume_missing} Disk je izvađen; osvježite popis.
 - {t:error.seat_volume_busy}

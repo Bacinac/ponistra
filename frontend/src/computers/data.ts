@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
+import { useNavigate } from 'react-router';
 import {
   ApiError,
   deleteJson,
@@ -50,8 +52,11 @@ export interface Computer {
   enrolled_at: string;
   left_at: string | null;
   recovery_key_at: string | null;
+  /** The LUKS UUID of the root the key opens, empty for a key handed over without it. */
+  recovery_key_disk: string;
+  /** The name of the machine's later record, once it was installed anew on another disk. */
+  replaced_by: string | null;
   backup_password_at: string | null;
-  user: Person | null;
   taskbar: App[] | null;
 }
 
@@ -136,46 +141,61 @@ export interface Sticks {
 
 const LIST = ['computers'] as const;
 
+const AppClient = createContext<QueryClient | null>(null);
+/** The app's client, given to a computer's page, which keeps the machine's answers in a client of
+ * its own: the list and the detail stay in the app's. */
+export const AppClientProvider = AppClient.Provider;
+
+function useClient(): QueryClient {
+  const own = useQueryClient();
+  return useContext(AppClient) ?? own;
+}
+
 export function useComputers(enabled = true) {
-  return useQuery({
-    queryKey: LIST,
-    queryFn: () => getJson<Listed>('/api/computers'),
-    enabled,
-  });
+  return useQuery(
+    { queryKey: LIST, queryFn: () => getJson<Listed>('/api/computers'), enabled },
+    useClient(),
+  );
 }
 
 export function useComputer(id: string) {
-  return useQuery({
-    queryKey: ['computers', id],
-    queryFn: () => getFreshJson<Detail>(`/api/computers/${id}`),
-  });
+  return useQuery(
+    { queryKey: [...LIST, id], queryFn: () => getFreshJson<Detail>(`/api/computers/${id}`) },
+    useClient(),
+  );
 }
 
 /** The agent's samples change by the minute and announce nothing, so the list asks each minute. */
 export function usePressures(enabled: boolean) {
-  return useQuery({
-    queryKey: ['computers', 'pressure'],
-    queryFn: () => getFreshJson<Pressures>('/api/computers/pressure'),
-    enabled,
-    refetchInterval: 60_000,
-  });
+  return useQuery(
+    {
+      queryKey: [...LIST, 'pressure'],
+      queryFn: () => getFreshJson<Pressures>('/api/computers/pressure'),
+      enabled,
+      refetchInterval: 60_000,
+    },
+    useClient(),
+  );
 }
 
 export function useSticks(enabled: boolean) {
-  return useQuery({
-    queryKey: ['computers', 'sticks'],
-    queryFn: () => getFreshJson<Sticks>('/api/computers/sticks'),
-    enabled,
-    staleTime: 10 * 60_000,
-  });
+  return useQuery(
+    {
+      queryKey: [...LIST, 'sticks'],
+      queryFn: () => getFreshJson<Sticks>('/api/computers/sticks'),
+      enabled,
+      staleTime: 10 * 60_000,
+    },
+    useClient(),
+  );
 }
 
 function useChanged<A, R>(change: (given: A) => Promise<R>) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: change,
-    onSuccess: () => client.invalidateQueries({ queryKey: LIST }),
-  });
+  const client = useClient();
+  return useMutation(
+    { mutationFn: change, onSuccess: () => client.invalidateQueries({ queryKey: LIST }) },
+    client,
+  );
 }
 
 export const useInstall = () =>
@@ -184,7 +204,32 @@ export const useInstall = () =>
 export const useCodeDeleted = () =>
   useChanged((id: number) => deleteJson(`/api/computers/codes/${id}`));
 
-export const useRemoved = () => useChanged((id: string) => deleteJson(`/api/computers/${id}`));
+/** Removing a computer drops it from the list and leaves its page before anything is asked
+ * again: a refresh would otherwise ask for the computer just removed, whose refusal replaces the
+ * page and drops the dialog that removed it, and the list would open it again as its first. */
+export function useRemoved() {
+  const client = useClient();
+  const navigate = useNavigate();
+  return useMutation(
+    {
+      mutationFn: (id: string) => deleteJson(`/api/computers/${id}`),
+      onSuccess: (_, id) => {
+        client.setQueryData<Listed>(
+          LIST,
+          (listed) =>
+            listed && { ...listed, computers: listed.computers.filter((each) => each.id !== id) },
+        );
+        void navigate('/computers', { replace: true });
+        client.removeQueries({ queryKey: [...LIST, id], exact: true });
+        return client.invalidateQueries({
+          queryKey: LIST,
+          predicate: (query) => query.queryKey[1] !== id,
+        });
+      },
+    },
+    client,
+  );
+}
 
 export const useTakenOver = () =>
   useChanged((id: string) => postJson<void>(`/api/computers/${id}/take`));
@@ -202,7 +247,7 @@ export const useOfficeTaskbar = () =>
   useChanged((apps: App[]) => putJson<Sent>('/api/computers/taskbar', { apps }));
 
 export const useWorkstation = (id: string) =>
-  useChanged((change: { user?: number | null; taskbar?: App[] | null }) =>
+  useChanged((change: { taskbar: App[] | null }) =>
     patchJson<Sent>(`/api/computers/${id}`, change),
   );
 

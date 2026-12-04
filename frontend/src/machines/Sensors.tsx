@@ -35,10 +35,10 @@ function SensorParts({ hardware }: { hardware: HardwareState }) {
                   <td
                     className={`tabular-nums ${each.critical !== undefined && each.celsius >= each.critical - 5 ? 'text-danger' : ''}`}
                   >
-                    {format.number(each.celsius)} °C
+                    {format.celsius(each.celsius)}
                   </td>
                   <td className="tabular-nums text-muted">
-                    {each.critical !== undefined ? `${format.number(each.critical)} °C` : '—'}
+                    {each.critical !== undefined ? format.celsius(each.critical) : '—'}
                   </td>
                 </tr>
               ))}

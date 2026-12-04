@@ -118,7 +118,9 @@ function Now({ now }: { now: PressureNow }) {
                     <td className="tabular-nums">{format.percent(guest.share.disk)}</td>
                     <td className="tabular-nums">{format.percent(guest.share.network)}</td>
                     <td className="text-xs text-muted">
-                      {[guest.cpu_limit, guest.memory_limit].filter(Boolean).join(' · ') || '—'}
+                      {[guest.cpu_limit, guest.memory_limit && format.size(guest.memory_limit)]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
                     </td>
                   </tr>
                 ))}

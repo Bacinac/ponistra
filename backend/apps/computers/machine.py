@@ -5,6 +5,7 @@ the client its page signs Ponistra's accounts in with."""
 import json
 import re
 import secrets
+import uuid
 from functools import wraps
 
 from django.db import IntegrityError, transaction
@@ -138,10 +139,14 @@ def enroll(request):
     return JsonResponse({"id": str(made.pk), "token": token}, status=201)
 
 
-@answering("PUT", "DELETE")
+@answering("GET", "PUT", "DELETE")
 def itself(request, computer: Computer):
-    """PUT renames the computer, which the machine then takes as its hostname; DELETE is the
-    machine leaving: its record, key and password stay for its managers."""
+    """GET is the disk the key Ponistra keeps opens, so the machine makes a new one when it is
+    another (C3.9); PUT renames the computer, which the machine then takes as its hostname;
+    DELETE is the machine leaving: its record, key and password stay for its managers."""
+    if request.method == "GET":
+        disk = computer.recovery_key_disk if computer.recovery_key is not None else ""
+        return JsonResponse({"recovery_key_disk": disk})
     if request.method == "DELETE":
         with transaction.atomic():
             computer.left_at = timezone.now()
@@ -208,11 +213,26 @@ def sign_in(request, computer: Computer):
     )
 
 
+def _disk(given: dict) -> str:
+    """The LUKS UUID of the root the key opens, empty from an agent that does not send it yet."""
+    value = given.get("disk")
+    if value is None or value == "":
+        return ""
+    if isinstance(value, str):
+        try:
+            return str(uuid.UUID(value))
+        except ValueError:
+            pass
+    raise Refusal(400, "invalid_disk")
+
+
 @answering("PUT")
 def recovery_key(request, computer: Computer):
-    computer.recovery_key = seal(RECOVERY_KEY, _secret(_given(request), "key"))
+    given = _given(request)
+    computer.recovery_key = seal(RECOVERY_KEY, _secret(given, "key"))
+    computer.recovery_key_disk = _disk(given)
     computer.recovery_key_at = timezone.now()
-    computer.save(update_fields=["recovery_key", "recovery_key_at"])
+    computer.save(update_fields=["recovery_key", "recovery_key_disk", "recovery_key_at"])
     return HttpResponse(status=204)
 
 

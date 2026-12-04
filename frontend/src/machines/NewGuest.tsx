@@ -127,8 +127,8 @@ function RecipeForm({
   const networks = useNetworks();
   const isos = useIsos();
   const inputs = recipe.inputs ?? [];
-  const ports = inputs.some((input) => input.type === 'port');
-  const machineNetwork = useNetwork(ports);
+  const machineNetwork = useNetwork();
+  const bridged = machineNetwork.data?.config.bridge;
   const owned = recipe.group === OWNED;
   const [owner, setOwner] = useState('');
   const [name, setName] = useState('');
@@ -136,7 +136,11 @@ function RecipeForm({
   const [memory, setMemory] = useState('');
   const [cpus, setCpus] = useState('');
   const [disk, setDisk] = useState('');
-  const [network, setNetwork] = useState(RECIPE_NETWORK);
+  const [picked, setNetwork] = useState(RECIPE_NETWORK);
+  // A recipe on the LAN goes, on a machine with no br0, to the first network the machine has.
+  const unbridged = recipe.network === LAN && bridged === false;
+  const fallback = unbridged ? networks.data?.[0]?.name : undefined;
+  const network = unbridged && picked === RECIPE_NETWORK ? (fallback ?? RECIPE_NETWORK) : picked;
   const [vlan, setVlan] = useState('');
   const [given, setGiven] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -153,6 +157,7 @@ function RecipeForm({
     GUEST_NAME.test(name) &&
     (cpus === '' || /^[1-9]\d*$/.test(cpus)) &&
     (vlan === '' || (/^\d+$/.test(vlan) && Number(vlan) >= 1 && Number(vlan) <= 4094)) &&
+    !(unbridged && network === RECIPE_NETWORK) &&
     inputs.every((input) => fits(input, given[input.name]));
 
   const submit = (event: FormEvent) => {
@@ -201,7 +206,6 @@ function RecipeForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      {recipe.description && <p className="text-sm text-muted">{recipe.description}</p>}
       <Labelled label={t('machine.guest.name')}>
         {(id) => (
           <input
@@ -249,7 +253,7 @@ function RecipeForm({
         />
       ))}
       <Failure error={isos.error} />
-      {ports && <Failure error={machineNetwork.error} />}
+      <Failure error={machineNetwork.error} />
       {owned && (
         <>
           {text(t('machine.guest.owner'), owner, setOwner)}
@@ -266,15 +270,18 @@ function RecipeForm({
               onChange={(event) => setNetwork(event.target.value)}
               className={field}
             >
-              <option value={RECIPE_NETWORK}>
-                {recipe.network
-                  ? `${t('machine.network.recipe')} (${recipe.network})`
-                  : t('machine.network.nat')}
-              </option>
-              <option value={LAN}>{t('machine.network.lan')}</option>
+              {!unbridged && (
+                <option value={RECIPE_NETWORK}>
+                  {recipe.network
+                    ? `${t('machine.network.recipe')} (${recipe.network})`
+                    : t('machine.network.nat')}
+                </option>
+              )}
+              {bridged && <option value={LAN}>{t('machine.network.lan')}</option>}
               {networks.data?.map((each) => (
                 <option key={each.name} value={each.name}>
                   {each.name} ({each.type})
+                  {each.name === fallback && ` · ${t('machine.network.noLan')}`}
                 </option>
               ))}
             </select>

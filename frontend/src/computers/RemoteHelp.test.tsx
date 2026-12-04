@@ -25,8 +25,9 @@ const desk = {
   enrolled_at: '2026-11-20T10:00:00Z',
   left_at: null,
   recovery_key_at: null,
+  recovery_key_disk: '',
+  replaced_by: null,
   backup_password_at: null,
-  user: null,
   taskbar: null,
 };
 

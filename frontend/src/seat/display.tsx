@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { primaryButton } from '../styles';
@@ -95,7 +95,20 @@ function DisplayParts({ display }: { display: Display }) {
       body: { outputs: changes },
       own: { 409: 'seat.display.waiting' },
     });
-  const internal = outputs.some((each) => each.internal);
+  const autoRotate = (
+    <Check
+      label={t('seat.display.rotation')}
+      checked={display.auto_rotate === 'auto'}
+      disabled={save.isPending}
+      onChange={(on) =>
+        save.mutate({
+          path: 'display',
+          method: 'PUT',
+          body: { auto_rotate: on ? 'auto' : 'off' },
+        })
+      }
+    />
+  );
   return (
     <>
       {display.pending && <Keep expiresAt={display.pending.expires_at} />}
@@ -107,24 +120,9 @@ function DisplayParts({ display }: { display: Display }) {
           outputs={outputs}
           busy={busy}
           apply={(edited) => apply(arranged(outputs, edited))}
+          autoRotate={output.internal ? autoRotate : null}
         />
       ))}
-      {internal && (
-        <Headed heading={t('seat.display.rotation')}>
-          <Check
-            label={t('seat.display.autoRotate')}
-            checked={display.auto_rotate === 'auto'}
-            disabled={save.isPending}
-            onChange={(on) =>
-              save.mutate({
-                path: 'display',
-                method: 'PUT',
-                body: { auto_rotate: on ? 'auto' : 'off' },
-              })
-            }
-          />
-        </Headed>
-      )}
     </>
   );
 }
@@ -134,11 +132,13 @@ function Screen({
   outputs,
   busy,
   apply,
+  autoRotate,
 }: {
   output: Output;
   outputs: Output[];
   busy: boolean;
   apply: (edited: Change) => void;
+  autoRotate: ReactNode;
 }) {
   const { t, formatNumber } = useI18n();
   const modes = output.modes ?? [];
@@ -179,6 +179,7 @@ function Screen({
         disabled={busy || (output.enabled && others.length === 0)}
         onChange={turnOn}
       />
+      {autoRotate}
       {output.enabled && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Choice
