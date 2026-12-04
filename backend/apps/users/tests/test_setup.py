@@ -41,7 +41,7 @@ def test_the_code_makes_an_administrator_and_signs_them_in_to_add_a_passkey(clie
         "name": "Ivo Bošković",
         "is_admin": True,
         "visitor": False,
-        "workspace": None,
+        "workspace": False,
         "language": "",
         "theme": "",
         "projects_theme": "",
