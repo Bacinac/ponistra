@@ -1,6 +1,7 @@
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import type { Places } from './api';
+import { EVERY, type Places } from './api';
+import { usePerson } from './person';
 import { Check, Page, Problem, Unread, useAction, useSetting } from './rows';
 
 const FILES = ['seat', 'files'] as const;
@@ -9,11 +10,18 @@ const FILES = ['seat', 'files'] as const;
  * the machine allows it, and Ponistra naming another user takes the consent back. */
 export function FilesPage() {
   const { t } = useI18n();
-  const places = useSetting<Places>('files');
+  // The agent refuses the files while nobody sits at the screen; asking anyway logs a failure.
+  const person = usePerson();
+  const seated = person.data?.mode === 'local' || !!person.data?.person;
+  const places = useSetting<Places>('files', EVERY, seated);
   const change = useAction(FILES);
   return (
     <Page title={t('seat.page.files')}>
-      {places.data ? (
+      {person.data && !seated ? (
+        <p className="text-sm text-muted">{t('seat.error.noSession')}</p>
+      ) : !person.data ? (
+        <Unread error={person.error} />
+      ) : places.data ? (
         <Headed heading={t('seat.files.remote')}>
           <Check
             label={t('seat.files.allow')}

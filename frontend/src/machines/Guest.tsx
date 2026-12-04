@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { button, dangerButton } from '../styles';
-import { GuestBackup } from './Backups';
+import { GuestBackup, useKeeps } from './Backups';
 import {
   foreign,
   guestClass,
@@ -46,6 +46,7 @@ export function Guest() {
 function GuestParts({ guest }: { guest: GuestData }) {
   const { t } = useI18n();
   const format = useFormats();
+  const keeps = useKeeps();
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const act = useMachineWrite((api, { action, force }: { action: GuestAction; force: boolean }) =>
@@ -193,7 +194,10 @@ function GuestParts({ guest }: { guest: GuestData }) {
             )}
           </Fact>
           <Fact label="machine.limits">
-            {[guest.cpu_limit && `${guest.cpu_limit} ${t('machine.cpus')}`, guest.memory_limit]
+            {[
+              guest.cpu_limit && `${guest.cpu_limit} ${t('machine.cpus')}`,
+              guest.memory_limit && format.size(guest.memory_limit),
+            ]
               .filter(Boolean)
               .join(' · ') || '—'}
           </Fact>
@@ -209,7 +213,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
             </span>
           </Fact>
           {running && <Fact label="machine.guest.processes">{format.number(guest.processes)}</Fact>}
-          <Fact label="machine.guest.snapshotPolicy">{guest.snapshot_policy || '—'}</Fact>
+          <Fact label="machine.guest.snapshotPolicy">{keeps(guest.snapshot_policy) || '—'}</Fact>
           <Fact label="machine.guest.createdAt">{format.date(guest.created_at)}</Fact>
           <Fact label="machine.guest.lastUsedAt">{format.date(guest.last_used_at)}</Fact>
         </Facts>

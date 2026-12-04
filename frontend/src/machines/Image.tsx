@@ -59,7 +59,6 @@ function ImageParts({ image }: { image: ImageStatus }) {
             ))}
           </div>
         </div>
-        <p className="text-sm text-muted">{t('machine.image.nextRestart')}</p>
         <Failure error={start.error} />
         {job && (
           <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
@@ -101,15 +100,12 @@ function ImageParts({ image }: { image: ImageStatus }) {
         }
       >
         <p className="text-sm">
-          {t(`machine.role.${image.role}`)}
+          {t(`machine.role.name.${image.role}`)}
           {image.staged_role && image.staged_role !== image.role && (
-            <span className="font-medium">
+            <span>
               {' '}
-              ·{' '}
-              {t('machine.role.staged').replace(
-                '{role}',
-                t(`machine.role.name.${image.staged_role}`),
-              )}
+              · <span className="text-muted">{t('machine.image.staged')}</span>{' '}
+              <span className="font-medium">{t(`machine.role.name.${image.staged_role}`)}</span>
             </span>
           )}
         </p>

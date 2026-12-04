@@ -30,8 +30,8 @@ export function NetworkPage() {
   );
 }
 
-const CAUSES: Record<Cause, [MessageKey, MessageKey]> = {
-  ok: ['seat.cause.ok', 'seat.cause.ok.text'],
+const CAUSES: Record<Cause, [MessageKey, MessageKey?]> = {
+  ok: ['seat.cause.ok'],
   'not-configured': ['seat.cause.notConfigured', 'seat.cause.notConfigured.text'],
   'no-link': ['seat.cause.noLink', 'seat.cause.noLink.text'],
   'no-address': ['seat.cause.noAddress', 'seat.cause.noAddress.text'],
@@ -89,7 +89,7 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   return (
     <section className="flex flex-col gap-3" aria-live="polite">
       <h2 className="text-lg font-semibold">{t(heading)}</h2>
-      <p>{t(text).replace('{address}', host(ponistra) || 'Ponistra')}</p>
+      {text && <p>{t(text).replace('{address}', host(ponistra) || 'Ponistra')}</p>}
       {cause === 'portal' && portal_url && (
         <a
           className={`${primaryButton} self-start`}

@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
@@ -17,6 +17,7 @@ import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
 import {
+  AppClientProvider,
   computerApi,
   refusalText,
   useCodeDeleted,
@@ -116,20 +117,24 @@ const CHANNELS: Record<string, MessageKey> = {
   test: 'computers.channel.test',
 };
 
-/** What sets one computer apart in the list: its role, the person at it, the version it runs and
- * the channel it follows. */
+/** What sets one computer apart in the list: its role, the version it runs and the channel it
+ * follows, or the record that replaced it. */
 function described(computer: Computer, t: (key: MessageKey) => string) {
+  if (computer.replaced_by) return replacedBy(computer.replaced_by, t);
   const image = computer.facts.image;
   const role = image?.role || VARIANT_ROLES[computer.facts.machine?.os?.variant ?? ''];
   const channel = image?.channel;
   return [
     role && ROLES[role] ? t(ROLES[role]) : role,
-    computer.user?.name,
     image?.booted?.version,
     channel && CHANNELS[channel] ? t(CHANNELS[channel]) : channel,
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+function replacedBy(name: string, t: (key: MessageKey) => string) {
+  return t('computers.replacedBy').replace('{name}', name);
 }
 
 function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
@@ -187,10 +192,7 @@ function Side({ listed }: { listed: Listed }) {
           onClose={() => setRemoving(null)}
           onConfirm={() =>
             void Promise.all(removing.map((computer) => removed.mutateAsync(computer.id))).then(
-              () => {
-                choice.choose([]);
-                void navigate('/computers', { replace: true });
-              },
+              () => choice.choose([]),
             )
           }
         >
@@ -341,6 +343,7 @@ function Opened({ listed }: { listed: Listed }) {
 
 function ComputerView({ id, listed }: { id: string; listed: Listed }) {
   const { t } = useI18n();
+  const app = useQueryClient();
   const [client] = useState(newMachineQueryClient);
   const api = useMemo(() => computerApi(id, t), [id, t]);
   const detail = useComputer(id);
@@ -355,11 +358,13 @@ function ComputerView({ id, listed }: { id: string; listed: Listed }) {
   if (!detail.data) return <p className="text-sm text-muted">{t('computers.loading')}</p>;
   return (
     <QueryClientProvider client={client}>
-      <MachineContext value={api}>
-        <MachineAccount value={account}>
-          <Pages detail={detail.data} listed={listed} />
-        </MachineAccount>
-      </MachineContext>
+      <AppClientProvider value={app}>
+        <MachineContext value={api}>
+          <MachineAccount value={account}>
+            <Pages detail={detail.data} listed={listed} />
+          </MachineAccount>
+        </MachineContext>
+      </AppClientProvider>
     </QueryClientProvider>
   );
 }
@@ -382,6 +387,9 @@ function Pages({ detail, listed }: { detail: Detail; listed: Listed }) {
               ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(detail.seen_at)}`
               : t('computers.offline')}
         </span>
+        {detail.replaced_by && (
+          <span className="text-sm text-danger">{replacedBy(detail.replaced_by, t)}</span>
+        )}
       </div>
       <nav
         aria-label={t('machine.pages')}
@@ -526,34 +534,12 @@ function PeopleList({ detail, people }: { detail: Detail; people: People }) {
 
 function Workstation({ detail, listed }: { detail: Detail; listed: Listed }) {
   const { t } = useI18n();
-  const people = usePeople();
   const changed = useWorkstation(detail.id);
   const own = detail.taskbar;
   const taskbar = (apps: App[] | null) => changed.mutate({ taskbar: apps });
   return (
     <>
       <PeopleList detail={detail} people="persons" />
-      <Headed heading={t('computers.user')}>
-        <select
-          aria-label={t('computers.user')}
-          value={detail.user?.id ?? ''}
-          disabled={changed.isPending}
-          onChange={(event) =>
-            changed.mutate({ user: event.target.value ? Number(event.target.value) : null })
-          }
-          className={`${field} max-w-sm`}
-        >
-          <option value="">{t('computers.user.none')}</option>
-          {detail.user && !people.data?.users.some((each) => each.id === detail.user?.id) && (
-            <option value={detail.user.id}>{detail.user.name}</option>
-          )}
-          {(people.data?.users ?? []).map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-        </select>
-      </Headed>
       <Headed
         heading={t('computers.taskbar')}
         action={
@@ -645,6 +631,11 @@ function SecretPart({ detail, secret, at }: { detail: Detail; secret: Secret; at
       <p className="text-sm text-muted">
         {at ? `${t('computers.secret.kept')} ${formatDate(at)}` : t('computers.secret.none')}
       </p>
+      {at && secret === 'recovery_key' && detail.recovery_key_disk && (
+        <p className="text-sm text-muted">
+          {t('computers.secret.disk')} <span className="font-mono">{detail.recovery_key_disk}</span>
+        </p>
+      )}
       {opened.data && <SecretValue secret={secret} value={opened.data.value} />}
       {opened.error && (
         <p role="alert" className="text-sm text-danger">
@@ -703,20 +694,12 @@ function RemoveDialog({
   const { t } = useI18n();
   const removed = useRemoved();
   const opened = useSecretOpened(computer.id);
-  const navigate = useNavigate();
   return (
     <ConfirmDialog
       heading={t('computers.remove')}
       confirmLabel={t('computers.remove.button')}
       onClose={onClose}
-      onConfirm={() =>
-        removed.mutate(computer.id, {
-          onSuccess: () => {
-            onRemoved?.();
-            void navigate('/computers', { replace: true });
-          },
-        })
-      }
+      onConfirm={() => removed.mutate(computer.id, { onSuccess: onRemoved })}
     >
       {t('computers.remove.text').replace('{name}', computer.name)}
       {computer.recovery_key_at && (

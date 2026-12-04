@@ -1,4 +1,4 @@
-import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client';
+import { Room, RoomEvent, Track, type Participant, type RemoteTrack } from 'livekit-client';
 import { Mic, MicOff, MonitorUp, PhoneOff, Volume2 } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { postJson } from './api';
@@ -18,7 +18,14 @@ export function bridgeAddress(help: string): string {
     policy that lets the page ask without a click within 2 to 8 seconds of the help allowed. */
 const RETRYING = 15_000;
 
+/** How long the help outlasts the people who called it: Ponistra ends it as the manager leaves,
+    through the machine's link, which may be down just then; a manager back within it goes on. */
+const ORPHANED = 10_000;
+
 type Phase = 'joining' | 'asking' | 'refused' | 'sharing' | 'ended';
+
+/** Whom a participant's identity names, the mark of the device after the dot left out. */
+const person = (participant: Participant) => participant.identity.split('.', 1)[0];
 
 function signalling(): string {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/livekit`;
@@ -30,6 +37,9 @@ class Helping {
   private ended = false;
   private firstAsked = 0;
   private audio: HTMLElement[] = [];
+  /** The people in the room as the help began (the manager), or the first to come after. */
+  private callers = new Set<string>();
+  private orphaned: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private meeting: string,
@@ -75,8 +85,14 @@ class Helping {
       }
     });
     room.on(RoomEvent.AudioPlaybackStatusChanged, this.redraw);
+    room.on(RoomEvent.ParticipantConnected, (participant) => this.came(participant));
+    room.on(RoomEvent.ParticipantDisconnected, () => this.watch());
     await room.connect(signalling(), token);
     if (!this.open) return this.end();
+    const own = person(room.localParticipant);
+    for (const participant of room.remoteParticipants.values())
+      if (person(participant) !== own) this.callers.add(person(participant));
+    this.watch();
     // Without a microphone the manager is still shown the screen.
     await room.localParticipant.setMicrophoneEnabled(true).catch(() => undefined);
     this.redraw();
@@ -109,7 +125,27 @@ class Helping {
     }
   }
 
-  /** The person stopped the share. */
+  private came(participant: Participant) {
+    const room = this.room;
+    if (room && this.callers.size === 0 && person(participant) !== person(room.localParticipant))
+      this.callers.add(person(participant));
+    this.watch();
+  }
+
+  /** Ends the help once none of its callers has been in the room for ORPHANED. */
+  private watch() {
+    const room = this.room;
+    if (!room || this.callers.size === 0) return;
+    const there = [...room.remoteParticipants.values()].some((each) =>
+      this.callers.has(person(each)),
+    );
+    if (there) {
+      clearTimeout(this.orphaned);
+      this.orphaned = undefined;
+    } else this.orphaned ??= setTimeout(() => this.stopped(), ORPHANED);
+  }
+
+  /** The person stopped the share, or the help outlasted its callers. */
   stopped() {
     if (this.open) this.bridge.send(JSON.stringify({ cmd: 'stopped' }));
     this.end();
@@ -118,6 +154,7 @@ class Helping {
   end() {
     if (this.ended) return;
     this.ended = true;
+    clearTimeout(this.orphaned);
     this.changed('ended');
     if (this.bridge.readyState <= WebSocket.OPEN) this.bridge.close(1000);
     const room = this.room;

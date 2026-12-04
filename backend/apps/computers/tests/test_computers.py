@@ -147,6 +147,72 @@ def test_the_machine_renames_hands_over_its_secrets_and_leaves():
     enrolled(staff, "third")
 
 
+DISK = "0b7c4a5e-2f3d-4c1b-9a8e-6d5f4e3c2b1a"
+OTHER_DISK = "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a"
+
+
+@pytest.mark.django_db
+def test_the_key_names_the_disk_it_opens_which_the_machine_asks_after():
+    staff = administrator()
+    made = enrolled(staff)
+    machine = Client(**signed(made["token"]))
+    assert machine.get("/api/computers/self").json() == {"recovery_key_disk": ""}
+    old = machine.put("/api/computers/self/recovery-key", {"key": "1111"}, content_type=JSON)
+    assert old.status_code == 204
+    # A key from an agent that does not send the disk yet is renewed once it does.
+    assert machine.get("/api/computers/self").json() == {"recovery_key_disk": ""}
+    for wrong in ("sda2", 7, ["x"]):
+        sent = {"key": "2222", "disk": wrong}
+        answer = machine.put("/api/computers/self/recovery-key", sent, content_type=JSON)
+        assert (answer.status_code, answer.json()) == (400, {"error": "invalid_disk"}), wrong
+    sent = {"key": "3333", "disk": DISK.upper()}
+    assert (
+        machine.put("/api/computers/self/recovery-key", sent, content_type=JSON).status_code == 204
+    )
+    assert machine.get("/api/computers/self").json() == {"recovery_key_disk": DISK}
+    assert Client().get("/api/computers/self").status_code == 401
+    detail = staff.get(f"/api/computers/{made['id']}").json()
+    assert (detail["recovery_key_disk"], detail["replaced_by"]) == (DISK, None)
+
+
+def _installed(client: Client, name: str, disk: str, serial: str = "PF4ABCDE") -> Computer:
+    made = enrolled(client, name)
+    hardware = {"vendor": "LENOVO", "product": "21JK", "serial": serial}
+    Computer.objects.filter(pk=made["id"]).update(
+        facts={**DESKTOP, "machine": {**DESKTOP["machine"], "hardware": hardware}}
+    )
+    machine = Client(**signed(made["token"]))
+    sent = {"key": "1234", "disk": disk}
+    assert (
+        machine.put("/api/computers/self/recovery-key", sent, content_type=JSON).status_code == 204
+    )
+    return Computer.objects.get(pk=made["id"])
+
+
+@pytest.mark.django_db
+def test_a_machine_installed_anew_shows_its_old_record_replaced():
+    staff = administrator()
+    old = _installed(staff, "old-office-pc", DISK)
+    new = _installed(staff, "office-pc", OTHER_DISK)
+    _installed(staff, "other-pc", DISK, serial="To Be Filled By O.E.M.")
+    _installed(staff, "twin-pc", OTHER_DISK, serial="To Be Filled By O.E.M.")
+    listed = {
+        each["name"]: each["replaced_by"]
+        for each in staff.get("/api/computers").json()["computers"]
+    }
+    assert listed == {
+        "office-pc": None,
+        "other-pc": None,
+        "old-office-pc": "office-pc",
+        "twin-pc": None,
+    }
+    assert staff.get(f"/api/computers/{old.pk}").json()["replaced_by"] == "office-pc"
+    assert staff.get(f"/api/computers/{new.pk}").json()["replaced_by"] is None
+    # The same disk again is the same install that renewed its key, not another.
+    Computer.objects.filter(pk=new.pk).update(recovery_key_disk=DISK)
+    assert staff.get(f"/api/computers/{old.pk}").json()["replaced_by"] is None
+
+
 def _sign_in_of(token: str, *hosts: str):
     callbacks = [f"https://{host}/api/session/ponistra/callback" for host in hosts]
     return Client(**signed(token)).put(
@@ -286,19 +352,19 @@ def test_alert_changes_are_a_raise_a_severity_and_a_clear():
 
 
 @pytest.mark.django_db
-def test_a_workstation_gets_its_user_and_a_taskbar_of_its_own_or_the_offices():
+def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices():
     staff = administrator()
     made = enrolled(staff)
     ana = person("Ana@Example.com")
     address = f"/api/computers/{made['id']}"
-    assert staff.patch(address, {"user": ana.user.pk}, content_type=JSON).json() == {
+    assert staff.patch(address, {"taskbar": None}, content_type=JSON).json() == {
         "error": "not_workstation"
     }
     Computer.objects.update(facts=DESKTOP)
-    assert staff.patch(address, {"user": ana.user.pk}, content_type=JSON).json() == {"unsent": []}
-    assert staff.patch(address, {"user": "ana"}, content_type=JSON).status_code == 400
+    assert staff.patch(address, {"taskbar": None}, content_type=JSON).json() == {"unsent": []}
+    assert staff.patch(address, {"user": ana.user.pk}, content_type=JSON).status_code == 400
     listed = staff.get("/api/computers").json()
-    assert listed["computers"][0]["user"]["email"] == "ana@example.com"
+    assert "user" not in listed["computers"][0]
     assert listed["computers"][0]["taskbar"] is None
     assert listed["taskbar"] == seat.default()
 
@@ -533,8 +599,6 @@ async def _answered(agent: Agent, status: int = 204) -> dict:
 async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
     staff = await sync_to_async(administrator)()
     made = await sync_to_async(enrolled)(staff)
-    ana = await sync_to_async(person)("Ana@Example.com")
-    await sync_to_async(Computer.objects.update)(user=ana.user)
     browser = AsyncClient()
     await browser.aforce_login(staff.user)
     async with create_task_group() as tg:
@@ -543,8 +607,6 @@ async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
         assert (taskbar["method"], taskbar["path"]) == ("PUT", seat.TASKBAR)
         assert taskbar["body"] == {"apps": seat.default()}
         assert taskbar["account"] == "admin@example.com"
-        user = await _answered(agent)
-        assert (user["path"], user["body"]) == (seat.USER, {"account": "ana@example.com"})
 
         async def refusing():
             await _answered(agent, 400)

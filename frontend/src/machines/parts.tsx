@@ -4,13 +4,35 @@ import { formatSize } from '../explorer';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 
+const SIZE_UNITS: Record<string, number> = {
+  '': 1,
+  B: 1,
+  kB: 1e3,
+  KB: 1e3,
+  MB: 1e6,
+  GB: 1e9,
+  TB: 1e12,
+  KiB: 2 ** 10,
+  MiB: 2 ** 20,
+  GiB: 2 ** 30,
+  TiB: 2 ** 40,
+};
+
 export function useFormats() {
   const { formatNumber, formatDate } = useI18n();
+  const bytes = (value: number) => formatSize(value, formatNumber);
   return {
-    bytes: (value: number) => formatSize(value, formatNumber),
+    bytes,
+    /** A size as Incus keeps a limit, `512MiB` or `2GB`, in the page's own units. */
+    size: (value: string) => {
+      const [, amount, unit] = /^(\d+(?:\.\d+)?)\s*([kKMGT]i?B|B)?$/.exec(value.trim()) ?? [];
+      const factor = amount && SIZE_UNITS[unit ?? ''];
+      return factor ? bytes(Number(amount) * factor) : value;
+    },
     rate: (value: number) => `${formatSize(value, formatNumber)}/s`,
     percent: (value: number) => `${formatNumber(Math.round(value * 10) / 10)} %`,
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),
+    celsius: (value: number) => `${formatNumber(Math.round(value))} °C`,
     date: (iso: string | null | undefined) => (iso ? formatDate(iso) : '—'),
   };
 }

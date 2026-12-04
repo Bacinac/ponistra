@@ -1,6 +1,6 @@
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { field, iconButton } from '../styles';
+import { button, field } from '../styles';
 import {
   SCRUB_EVERY,
   useHardware,
@@ -70,7 +70,7 @@ function Pools({ states }: { states: PoolState[] }) {
                 <tr>
                   <th>{t('machine.pool')}</th>
                   <th className="w-1/4">{t('machine.used')}</th>
-                  <th>{t('machine.pool.errors')}</th>
+                  <th>{t('machine.pool.errorsHeading')}</th>
                   <th>{t('machine.pool.scrub')}</th>
                   <th>{t('machine.pool.scrubEvery')}</th>
                   <th>
@@ -170,7 +170,7 @@ function PoolRow({
         )}
       </td>
       <td className="text-right">
-        <button type="button" className={iconButton} disabled={busy || scanning} onClick={scrub}>
+        <button type="button" className={button} disabled={busy || scanning} onClick={scrub}>
           {t('machine.scrub.now')}
         </button>
       </td>
@@ -221,7 +221,9 @@ function DiskTable({ disks }: { disks: HardwareState['disks'] }) {
                   <td className="tabular-nums">{format.bytes(disk.size)}</td>
                   <td>
                     {smart.error ? (
-                      <span className="text-xs text-danger">{smart.error}</span>
+                      <span className="text-muted" title={smart.error}>
+                        —
+                      </span>
                     ) : smart.passed === null ? (
                       <Pill tone="quiet">{t('machine.smart.unknown')}</Pill>
                     ) : (
@@ -231,9 +233,7 @@ function DiskTable({ disks }: { disks: HardwareState['disks'] }) {
                     )}
                   </td>
                   <td className="tabular-nums">
-                    {smart.temperature !== undefined
-                      ? `${format.number(smart.temperature)} °C`
-                      : '—'}
+                    {smart.temperature !== undefined ? format.celsius(smart.temperature) : '—'}
                   </td>
                   <td className="text-xs">{wear.join(' · ') || '—'}</td>
                 </tr>

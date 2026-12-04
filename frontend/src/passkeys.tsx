@@ -28,6 +28,7 @@ export const passkeysWork =
 export function passkeyMessage(error: Error, t: (key: MessageKey) => string): string {
   if (error.name === 'NotAllowedError') return t('passkeys.cancelled');
   if (error.name === 'InvalidStateError') return t('passkeys.kept');
+  if (error.name === 'NotSupportedError') return t('passkeys.unsupported');
   return errorMessage(error, t);
 }
 
@@ -69,9 +70,19 @@ export async function passkeyOffered<T>(withdrawn: AbortSignal): Promise<T | nul
   if (withdrawn.aborted || !(await PublicKeyCredential.isConditionalMediationAvailable())) {
     return null;
   }
-  return signedInBy<T>(
-    await answered('/api/auth/passkey/options', { mediation: 'conditional', signal: withdrawn }),
-  );
+  let answer: PublicKeyCredential;
+  try {
+    answer = await answered('/api/auth/passkey/options', {
+      mediation: 'conditional',
+      signal: withdrawn,
+    });
+  } catch (error) {
+    // Chromium says it can offer passkeys and then refuses the offer where no authenticator keeps
+    // them (Linux without a security key): the page offers none, as nobody asked for one.
+    if (error instanceof DOMException && error.name === 'NotSupportedError') return null;
+    throw error;
+  }
+  return signedInBy<T>(answer);
 }
 
 async function signedInBy<T>(answer: PublicKeyCredential): Promise<T> {

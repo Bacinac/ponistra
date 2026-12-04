@@ -1,5 +1,6 @@
-import type { Page, WebSocketRoute } from '@playwright/test';
-import { expect, test } from './fixtures';
+import type { Browser, Page, WebSocketRoute } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+import { expect, sessions, test } from './fixtures';
 
 // Chromium's own microphone and a screen granted without asking, as the seat's policy grants it.
 test.use({
@@ -22,6 +23,27 @@ async function meetingMade(page: Page): Promise<string> {
     if (!response.ok) throw new Error(`POST /api/meetings: ${response.status}`);
     return (await response.json()).id as string;
   });
+}
+
+/** The manager's own device, signed in with the colleague's session. */
+async function manager(browser: Browser, baseURL: string, problems: string[]) {
+  const context = await browser.newContext({
+    baseURL,
+    locale: 'hr-HR',
+    permissions: ['microphone'],
+  });
+  await context.addCookies([
+    { name: 'sessionid', value: sessions().colleague, url: baseURL },
+    { name: 'csrftoken', value: randomBytes(16).toString('hex'), url: baseURL },
+  ]);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => problems.push(`${page.url()} ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') {
+      problems.push(`${page.url()} ${message.type()}: ${message.text()}`);
+    }
+  });
+  return page;
 }
 
 /** Counts the page's asks for the screen. */
@@ -105,4 +127,37 @@ test('a screen the browser refuses before it takes the policy is asked again eac
   await expect(page.getByRole('status')).toHaveText('Vaš je zaslon podijeljen', {
     timeout: 30_000,
   });
+});
+
+test('the help ends on the workstation itself once the manager left and did not come back', async ({
+  page,
+  browser,
+  baseURL,
+  problems,
+}) => {
+  test.setTimeout(120_000);
+  const id = await meetingMade(page);
+  const said: string[] = [];
+  await page.routeWebSocket(BRIDGE, (route) => {
+    route.onMessage((text) => said.push(String(text)));
+  });
+  await page.goto(`/meet/${id}?help=h5`);
+  await expect(page.getByRole('status')).toHaveText('Vaš je zaslon podijeljen', {
+    timeout: 30_000,
+  });
+
+  const helper = await manager(browser, baseURL!, problems);
+  await helper.goto(`/meet/${id}`);
+  await helper.getByRole('button', { name: 'Pridruži se' }).click();
+  // In the room once it shows the workstation beside the manager's own tile.
+  await expect(helper.getByRole('main').getByRole('group').nth(1)).toBeVisible({
+    timeout: 30_000,
+  });
+  // The machine's link is down: Ponistra's end of the help never reaches the bridge.
+  await helper.context().close();
+
+  await expect(page.getByRole('status')).toHaveText('Pomoć na daljinu je završila', {
+    timeout: 60_000,
+  });
+  expect(said).toEqual(['{"cmd":"sharing"}', '{"cmd":"stopped"}']);
 });

@@ -1,8 +1,9 @@
 """A workstation's own files as a source of Files (DT8): the home, the downloads and the USB
-volumes of the machine whose workstation user the person is (ponistra-os `agent/API.md`, Seat →
-Machine files). The agent opens them only for that account and only while the person at the
-machine allows it, so a refusal is shown, never worked around. One SFTP session per machine and
-account carries every place; each place is a source of its own, rooted at its path."""
+volumes of the machine the person is signed in at (ponistra-os `agent/API.md`, Seat → Machine
+files). Ponistra asks only the workstations the person may sign in at; the agent opens the files
+only for the person on its screen and only while they allow it, so a refusal is shown, never
+worked around. One SFTP session per machine and account carries every place; each place is a
+source of its own, rooted at its path."""
 
 import json
 import logging
@@ -11,7 +12,7 @@ import re
 import uuid
 
 from apps.computers import link, streams
-from apps.computers.models import Computer
+from apps.computers.models import Computer, Person
 from apps.computers.seat import workstation
 from apps.core.api import Refused
 from apps.core.asyncdb import database
@@ -27,18 +28,23 @@ HOME, DOWNLOADS, USB = "home", "downloads", "usb-"
 VOLUME = re.compile(r"[A-Za-z0-9_]{1,64}")
 # The agent's refusals of the files, by their sentences (seat.Files.RemoteFor, files.eject).
 REFUSALS = [
-    ("has no workstation user", Failed("seat_no_user", 403)),
-    ("are its workstation user's", Failed("seat_not_user", 403)),
+    ("nobody is signed in on the machine's screen", Failed("seat_nobody", 403)),
+    ("the person's signed in on its screen", Failed("seat_not_person", 403)),
     ("does not let Ponistra reach", Failed("seat_files_off", 403)),
 ]
+# A machine someone else or nobody is signed in at, or one that cannot say who is: not this
+# person's computer now.
+ELSEWHERE = ("seat_nobody", "seat_not_person", "seat_offline")
 
 
 def _used(user):
-    return Computer.objects.filter(user=user, left_at__isnull=True)
+    return Computer.objects.filter(
+        pk__in=Person.objects.filter(user=user).values("computer"), left_at__isnull=True
+    )
 
 
 def used(user, pk: object) -> Computer:
-    """The workstation the request names, where the user is its workstation user."""
+    """The workstation the request names, one the user may sign in at."""
     try:
         key = uuid.UUID(str(pk))
     except ValueError:
@@ -106,8 +112,9 @@ def shown(found: dict) -> list[dict]:
 
 
 async def listed(user) -> list[dict]:
-    """Every workstation the user is the workstation user of, with its places, as each answers
-    now; one that refuses says why, and the rest are listed all the same."""
+    """Every workstation the user is signed in at now, with its places, as each answers; one the
+    user may sign in at but someone else or nobody is, or one not linked, is left out, and one
+    that refuses for another reason says why."""
     account = link.account(user)
     computers = await database(
         lambda: [each for each in _used(user).order_by("name") if workstation(each)]
@@ -118,6 +125,8 @@ async def listed(user) -> list[dict]:
         try:
             row["places"] = shown(await places(computer, account))
         except Failed as refused:
+            if refused.error in ELSEWHERE:
+                continue
             row["error"] = refused.error
         found.append(row)
     return found

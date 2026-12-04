@@ -8,6 +8,7 @@ import asyncio
 import json
 import re
 import secrets
+from collections import defaultdict
 from datetime import timedelta
 
 from django.db import transaction
@@ -45,6 +46,20 @@ OWNED = [
     ("GET", re.compile(GUEST + r"/snapshots/[^/?]+/files(\?.*)?")),
     ("POST", re.compile(GUEST + r"/snapshots/[^/?]+/files/restore")),
 ]
+# What firmware leaves in the serial when the maker set none: no two machines told apart by it.
+NO_SERIAL = {
+    "",
+    "0",
+    "0123456789",
+    "123456789",
+    "default string",
+    "n/a",
+    "none",
+    "not applicable",
+    "not specified",
+    "system serial number",
+    "to be filled by o.e.m.",
+}
 
 
 def _person(user) -> dict:
@@ -53,10 +68,53 @@ def _person(user) -> dict:
 
 def _orphaned():
     living = Manager.objects.filter(user__is_active=True).values("computer")
-    return Computer.objects.exclude(pk__in=living).select_related("user")
+    return Computer.objects.exclude(pk__in=living)
 
 
-def _described(found: Computer) -> dict:
+def _machine_of(found: Computer) -> tuple[str, str, str] | None:
+    machine = found.facts.get("machine")
+    hardware = machine.get("hardware") if isinstance(machine, dict) else None
+    if not isinstance(hardware, dict):
+        return None
+    serial = str(hardware.get("serial") or "").strip()
+    if serial.lower() in NO_SERIAL:
+        return None
+    return str(hardware.get("vendor") or ""), str(hardware.get("product") or ""), serial
+
+
+def _replaced(computers) -> dict:
+    """The name of the record that took over each computer installed anew and enrolled again:
+    the same machine's later record, whose newest key opens another disk. A linked record is the
+    machine itself, never replaced."""
+    machines = defaultdict(list)
+    for each in computers:
+        if (machine := _machine_of(each)) is not None:
+            machines[machine].append(each)
+    replaced = {}
+    for same in machines.values():
+        keyed = [each for each in same if each.recovery_key_disk and each.recovery_key_at]
+        if not keyed:
+            continue
+        newest = max(keyed, key=lambda each: each.recovery_key_at)
+        for each in same:
+            if (
+                each.enrolled_at < newest.enrolled_at
+                and each.recovery_key_disk != newest.recovery_key_disk
+                and not link.connected(each)
+            ):
+                replaced[each.pk] = newest.name
+    return replaced
+
+
+def _alike(user, found: Computer) -> list[Computer]:
+    """The computer and the others the person sees that could be the same machine."""
+    seen = {each.pk: each for each in Computer.objects.managed(user)}
+    if user.is_staff:
+        seen.update((each.pk, each) for each in _orphaned())
+    return list({**seen, found.pk: found}.values())
+
+
+def _described(found: Computer, replaced: dict) -> dict:
     return {
         "id": str(found.pk),
         "name": found.name,
@@ -69,8 +127,9 @@ def _described(found: Computer) -> dict:
         "enrolled_at": found.enrolled_at,
         "left_at": found.left_at,
         "recovery_key_at": found.recovery_key_at,
+        "recovery_key_disk": found.recovery_key_disk,
+        "replaced_by": replaced.get(found.pk),
         "backup_password_at": found.backup_password_at,
-        "user": found.user and _person(found.user),
         "taskbar": found.taskbar,
     }
 
@@ -85,11 +144,13 @@ def _code(found: Code) -> dict:
 
 
 def _listed(user) -> dict:
-    managed = Computer.objects.managed(user).select_related("user")
+    managed = list(Computer.objects.managed(user))
+    orphaned = list(_orphaned()) if user.is_staff else []
+    replaced = _replaced(managed + orphaned)
     codes = Code.objects.filter(made_by=user, used_at__isnull=True, expires_at__gt=timezone.now())
     return {
-        "computers": [_described(each) for each in managed],
-        "orphaned": [_described(each) for each in _orphaned()] if user.is_staff else [],
+        "computers": [_described(each, replaced) for each in managed],
+        "orphaned": [_described(each, replaced) for each in orphaned],
         "codes": [_code(each) for each in codes],
         "can_add": user.is_staff,
         "taskbar": seat.office(),
@@ -148,7 +209,7 @@ def _detail(user, pk) -> dict:
     ).order_by("first_name", "last_name", "email")
     openings = Opening.objects.filter(computer=found).select_related("by")[:100]
     return {
-        **_described(found),
+        **_described(found, _replaced(_alike(user, found))),
         "managers": [_person(each) for each in people],
         "persons": [_person(each) for each in persons],
         "openings": [
@@ -183,40 +244,31 @@ def _person_of(given) -> User | None:
     return person
 
 
-def _changed(user, pk, given: dict) -> tuple[Computer, list[dict] | None, str | None]:
-    """The workstation's user and its own taskbar (null back to the office's) as given; what
-    the machine is to be sent of them."""
+def _changed(user, pk, given: dict) -> tuple[Computer, list[dict]]:
+    """The workstation's own taskbar as given, null back to the office's; what the machine is to
+    be sent of it."""
     found = managed(user, pk)
-    apps = user_account = None
-    fields = []
-    if "user" in given:
-        found.user = _person_of(given["user"])
-        user_account = link.account(found.user) if found.user else ""
-        fields.append("user")
-    if "taskbar" in given:
-        found.taskbar = None if given["taskbar"] is None else seat.checked(given["taskbar"])
-        apps = found.taskbar if found.taskbar is not None else seat.office()
-        fields.append("taskbar")
-    if not fields:
+    if "taskbar" not in given:
         raise Refused(400, "invalid_request")
+    found.taskbar = None if given["taskbar"] is None else seat.checked(given["taskbar"])
     if not seat.workstation(found):
         raise Refused(409, "not_workstation")
-    found.save(update_fields=fields)
-    return found, apps, user_account
+    found.save(update_fields=["taskbar"])
+    return found, found.taskbar if found.taskbar is not None else seat.office()
 
 
 @api("GET", "PATCH", "DELETE", confirmed=("DELETE",))
 async def computer(request, pk):
-    """The computer, its managers and who opened its secrets; PATCH sets a workstation's user and
-    taskbar and sends them to it; DELETE removes it from Ponistra with its key and password,
+    """The computer, its managers and who opened its secrets; PATCH sets a workstation's taskbar
+    and sends it to it; DELETE removes it from Ponistra with its key and password,
     which ends its link."""
     if request.method == "DELETE":
         await database(_removed)(request.user, pk)
         await link.dropped(pk)
         return HttpResponse(status=204)
     if request.method == "PATCH":
-        found, apps, user = await database(_changed)(request.user, pk, body(request))
-        refused = await seat.sent(found, apps, user, link.account(request.user))
+        found, apps = await database(_changed)(request.user, pk, body(request))
+        refused = await seat.sent(found, apps, link.account(request.user))
         return JsonResponse({"unsent": [found.name] if refused else []})
     return JsonResponse(await database(_detail)(request.user, pk))
 

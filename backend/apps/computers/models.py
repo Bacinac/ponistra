@@ -38,12 +38,10 @@ class Computer(models.Model):
     left_at = models.DateTimeField(null=True)
     recovery_key = models.BinaryField(null=True)
     recovery_key_at = models.DateTimeField(null=True)
+    # The LUKS UUID of the root the key opens, empty for a key handed over before Ponistra kept it.
+    recovery_key_disk = models.CharField(max_length=36, blank=True)
     backup_password = models.BinaryField(null=True)
     backup_password_at = models.DateTimeField(null=True)
-    # The workstation's user, the person at it: the account its files open to (D21).
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
-    )
     # Who may sign in at the workstation's screen with their Ponistra password (W13).
     persons = models.ManyToManyField(
         settings.AUTH_USER_MODEL, through="Person", related_name="workstations"

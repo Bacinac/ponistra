@@ -141,7 +141,6 @@ LEFT: dict[tuple[str, str], str] = {
     ("computers.SeatCode", "user"): "a sign-in code living two minutes, gone once used",
     ("documents.Node", "updated_by"): "the last to change a node, replaced by the next",
     ("computers.Taskbar", "changed_by"): "the last to change the taskbar, replaced by the next",
-    ("computers.Computer", "user"): "who sits at a workstation, the computer's record",
     ("meetings.Meeting", "board_by"): "who has a board on the stage, gone when it is taken down",
     ("blobs.Upload", "user"): "a file arriving, gone once it has",
     ("access.OutsideLink", "visitor"): "whom a link signs in, exported as the link's own",

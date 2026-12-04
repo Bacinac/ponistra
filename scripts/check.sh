@@ -38,7 +38,10 @@ if [ -z "${PONISTRA_CHECK_REMOTE:-}" ] && [ "${PONISTRA_CHECK_HERE:-0}" != 1 ] &
   exec scripts/check-remote.sh "$host" "$@"
 fi
 
-store="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ponistra-check"
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+# scripts/check-remote.sh keeps a run's record and pictures beside its host's worktree, whose
+# common dir every worktree there shares.
+store=${PONISTRA_CHECK_STORE:-$common/ponistra-check}
 mkdir -p "$store"
 # The stack is named after the tree: two checks of one tree would take each other's containers.
 exec 9>"$store/tree-$(basename "$PWD").lock"
@@ -200,7 +203,7 @@ browser() {
   # The browser's mail tests read mox@localhost whole, so what the backend's tests left there
   # in a full run would be theirs; restarting empties its tmpfs.
   docker compose restart mox >/dev/null || return
-  session=$(docker compose exec -T backend python manage.py e2e_session start --workers=4 --retries=1) || return
+  session=$(docker compose exec -T backend python manage.py e2e_session start --workers="${PONISTRA_CHECK_BROWSERS:-4}" --retries=1) || return
   docker compose build -q e2e || return
   mkdir -p "$store/$mode-results"
   chmod 777 "$store/$mode-results"
@@ -242,7 +245,7 @@ shots() {
   docker compose run --rm --no-deps -T -v "$run/shots:/shots" -e PONISTRA_SHOTS="$session" \
     e2e node_modules/.bin/playwright test --config shots.config.ts "$@" || taken=$?
   for each in "$run/shots/"*.webp; do
-    [ -e "$each" ] && cp "$each" "$(dirname "$(dirname "$store")")/help-shots/"
+    [ -e "$each" ] && cp "$each" "${PONISTRA_CHECK_SHOTS:-${common%/.git}/help-shots}/"
   done
   return "$taken"
 }
@@ -261,7 +264,7 @@ full)
   timed stack stack backend frontend printer livekit
   stage help timed help docker compose run --rm --no-deps -T --entrypoint python -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/tree:ro" backend /tree/scripts/help.py check
   stage ruff timed ruff docker compose exec -T backend sh -c 'ruff check . && ruff format --check .'
-  stage pytest timed pytest docker compose exec -T backend pytest -q -n 3 --dist loadgroup --durations=25
+  stage pytest timed pytest docker compose exec -T backend pytest -q -n "${PONISTRA_CHECK_PYTEST:-3}" --dist loadgroup --durations=25
   stage frontend timed frontend docker compose exec -T frontend sh -c 'npx prettier --check src && npm run typecheck'
   stage vitest timed vitest docker compose exec -T frontend npm test
   [ -n "$failed" ] || echo "$tree tested $(now)" >>"$store/full"
@@ -336,7 +339,7 @@ push)
     [ "$languages" != all ] || languages=
     # 5: none of the tests chosen is left, their files deleted.
     timed pytest docker compose exec -T -e PONISTRA_SELECT="$select" -e PONISTRA_LANGUAGES="$languages" \
-      backend pytest -q -n 3 --dist loadgroup $ignore || [ "$?" = 5 ]
+      backend pytest -q -n "${PONISTRA_CHECK_PYTEST:-3}" --dist loadgroup $ignore || [ "$?" = 5 ]
     [ "$CORPUS" = 0 ] || [ "$FINGERPRINT" = - ] || echo "$FINGERPRINT $ICU $LANGUAGES $(now)" >>"$store/corpus"
   fi
   clear_night pytest

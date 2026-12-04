@@ -16,7 +16,7 @@ Opening, editing, new folders, uploading, downloading, renaming, moving, deletin
 
 Ponistra does not open a connection to the computer but asks it to open one: the computer is always connected to Ponistra and sends its files over that link. So the computer needs neither SSH nor a public address, and it may be behind NAT.
 
-Only the workstation's user sees the files, the Ponistra account the computer's manager sets in Computers. The computer opens them for that account alone, and only while {t:seat.files.allow} is turned on at the computer itself. The computer's manager does not see them. When the manager sets another user, the computer turns the permission off, so the new user must turn it on again at the computer.
+Only the person signed in on the computer's screen sees the files, one of the people the computer's manager lists under {t:computers.persons} in Computers. The computer opens them for that account alone, and only while {t:seat.files.allow} is turned on at the computer itself. The computer's manager does not see them. The permission is each person's own: the next person who signs in on the screen starts without it.
 
 The files open as the computer's screen user, with its permissions. Only the home folder and the mounted USB drives are seen; the computer opens nothing else of its system.
 
@@ -30,11 +30,11 @@ Deleting on the computer is permanent: Ponistra's trash does not keep it. The fi
 
 ## Limits
 
-- Only the workstation's user sees {t:files.thisComputer}, and only on computers with Ponistra OS for workstations. With several such computers, each stands under its own name.
+- {t:files.thisComputer} lists only the workstations with Ponistra OS you are signed in on right now. A workstation someone else or nobody is signed in on, or one that is not connected, is not listed. Signed in on several, each stands under its own name.
 - {t:error.seat_files_off} The permission is turned on only at the computer, never from Ponistra.
 - {t:error.seat_offline} The computer is off or has no network; try again once it is connected.
-- {t:error.seat_not_user} The manager sets the workstation's user in Computers.
-- {t:error.seat_no_user} The computer's manager has not set a workstation user yet.
+- {t:error.seat_not_person} Someone else is signed in on the computer's screen.
+- {t:error.seat_nobody} Sign in on the computer's screen first.
 - {t:error.seat_unavailable} The computer cannot read its drives right now; try again.
 - {t:error.seat_volume_missing} The drive was pulled out; refresh the list.
 - {t:error.seat_volume_busy}

@@ -28,11 +28,29 @@ import { FileBrowser } from './SnapshotFiles';
 /** Go's zero time, which the agent sends for a moment that has not come yet. */
 const when = (iso: string | undefined) => (iso && !iso.startsWith('0001-') ? iso : undefined);
 
-/** A guest's last copy in a word: failed, when, or why it waits. */
-export function LastCopy({ coverage }: { coverage: Coverage | undefined }) {
+/** A policy as the agent keeps it, `hourly=24 daily=14`, in words: `24 hourly · 14 daily`. */
+export function useKeeps() {
   const { t } = useI18n();
   const format = useFormats();
-  if (!coverage) return <>—</>;
+  return (value: string) =>
+    value
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => {
+        const [kind, count] = part.split('=');
+        return (KEEPS as readonly string[]).includes(kind) && /^\d+$/.test(count ?? '')
+          ? `${format.number(Number(count))} ${t(`machine.backup.keep.${kind as (typeof KEEPS)[number]}`)}`
+          : part;
+      })
+      .join(' · ');
+}
+
+/** A guest's last copy in a word: failed, when, or why it waits; nothing while the machine has
+ * no rule to copy by. */
+export function LastCopy({ coverage, ruled }: { coverage: Coverage | undefined; ruled: boolean }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  if (!coverage || !ruled) return <>—</>;
   if (coverage.backup === 'never')
     return <span className="text-muted">{t('machine.backup.never')}</span>;
   const last = coverage.last;
@@ -274,7 +292,7 @@ function Coverages({ status }: { status: BackupStatus }) {
                     <Policy value={each.backup} exception={each.backup_exception} />
                   </td>
                   <td>
-                    <LastCopy coverage={each} />
+                    <LastCopy coverage={each} ruled />
                   </td>
                   <td>{format.date(when(each.next_at))}</td>
                 </tr>
@@ -321,9 +339,10 @@ function Coverages({ status }: { status: BackupStatus }) {
 
 function Policy({ value, exception }: { value: string; exception: boolean }) {
   const { t } = useI18n();
+  const keeps = useKeeps();
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span className="font-mono text-xs">{value || '—'}</span>
+      <span>{keeps(value) || '—'}</span>
       {exception && <Pill tone="quiet">{t('machine.backup.exception')}</Pill>}
     </span>
   );
@@ -359,7 +378,7 @@ export function GuestBackup({ guest }: { guest: Guest }) {
                   <Policy value={coverage.backup} exception={coverage.backup_exception} />
                 </Fact>
                 <Fact label="machine.backup.last">
-                  <LastCopy coverage={coverage} />
+                  <LastCopy coverage={coverage} ruled={!!status.rule} />
                   {coverage.last?.error && (
                     <span className="block text-xs text-danger">{coverage.last.error}</span>
                   )}

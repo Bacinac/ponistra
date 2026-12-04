@@ -12,15 +12,41 @@ const AUDIO = ['seat', 'audio'] as const;
 // A slider moves through many values; the agent hears the one it rests on.
 const SETTLE = 150;
 
+const fullName = (device: AudioDevice) => device.description || device.name;
+
+/** Each device by its port alone where all are of one card, which PipeWire names in front of
+ * every port: `… Audio Controller Speaker` is `Speaker`. With more cards the names stay whole. */
+function portNames(devices: AudioDevice[]): Map<number, string> {
+  const words = devices.map((device) => fullName(device).split(/\s+/));
+  let shared = 0;
+  if (words.length > 1)
+    while (words.every((each) => each.length > shared + 1 && each[shared] === words[0][shared]))
+      shared += 1;
+  return new Map(
+    devices.map((device, at) => [
+      device.id,
+      shared > 1
+        ? words[at]
+            .slice(shared)
+            .join(' ')
+            .replace(/ (Output|Input)$/, '')
+        : fullName(device),
+    ]),
+  );
+}
+
 export function SoundPage() {
   const { t } = useI18n();
   const audio = useSetting<Audio>('audio');
+  const outputs = audio.data?.outputs ?? [];
+  const inputs = audio.data?.inputs ?? [];
+  const names = portNames([...outputs, ...inputs]);
   return (
     <Page title={t('seat.page.sound')}>
       {audio.data ? (
         <>
-          <Devices heading="seat.sound.outputs" devices={audio.data.outputs ?? []} />
-          <Devices heading="seat.sound.inputs" devices={audio.data.inputs ?? []} />
+          <Devices heading="seat.sound.outputs" devices={outputs} names={names} />
+          <Devices heading="seat.sound.inputs" devices={inputs} names={names} />
         </>
       ) : (
         <Unread error={audio.error} />
@@ -29,7 +55,15 @@ export function SoundPage() {
   );
 }
 
-function Devices({ heading, devices }: { heading: MessageKey; devices: AudioDevice[] }) {
+function Devices({
+  heading,
+  devices,
+  names,
+}: {
+  heading: MessageKey;
+  devices: AudioDevice[];
+  names: Map<number, string>;
+}) {
   const { t } = useI18n();
   const change = useAction(AUDIO);
   return (
@@ -42,6 +76,7 @@ function Devices({ heading, devices }: { heading: MessageKey; devices: AudioDevi
             <Device
               key={device.id}
               device={device}
+              name={names.get(device.id) ?? fullName(device)}
               group={heading}
               choose={() => change.mutate({ path: 'audio/default', body: { id: device.id } })}
               set={(body) =>
@@ -58,11 +93,13 @@ function Devices({ heading, devices }: { heading: MessageKey; devices: AudioDevi
 
 function Device({
   device,
+  name,
   group,
   choose,
   set,
 }: {
   device: AudioDevice;
+  name: string;
   group: string;
   choose: () => void;
   set: (body: { volume?: number; muted?: boolean }) => void;
@@ -77,7 +114,6 @@ function Device({
     setMoving(null);
   }
   const volume = Math.round((moving ?? device.volume) * 100);
-  const name = device.description || device.name;
   const Mute = device.muted ? VolumeX : Volume2;
   const move = (value: number) => {
     setMoving(value / 100);

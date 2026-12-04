@@ -54,7 +54,7 @@ One rule copies every guest from its first start, without adding it. How often c
 
 A restore never overwrites: a guest comes back under a new name, stopped, a file to the same place, and what stood there gets a new name.
 
-Remote help shows the screen only once the person at the workstation allows it there and then, and only for as long as the meeting lasts. On the workstation the meeting comes in with the camera off and the microphone on, so that you can talk, and leaves as soon as either side ends the help. A question nobody answers ends after two minutes. Every request is a task of the account that asked, among the workstation's tasks. On the workstation, {t:meeting.help.stop} ends the help; where the browser did not share the screen by itself, {t:meeting.help.share} asks for it again.
+Remote help shows the screen only once the person at the workstation allows it there and then, and only for as long as the meeting lasts. On the workstation the meeting comes in with the camera off and the microphone on, so that you can talk, and leaves as soon as either side ends the help. Once you have left the meeting and not come back within a few seconds, the workstation ends the help itself, also when its link to Ponistra is down just then. A question nobody answers ends after two minutes. Every request is a task of the account that asked, among the workstation's tasks. On the workstation, {t:meeting.help.stop} ends the help; where the browser did not share the screen by itself, {t:meeting.help.share} asks for it again.
 
 Another account's guest stays on the list, but only its owner opens its console and the files of its snapshots and copies.
 
@@ -64,7 +64,7 @@ Another account's guest stays on the list, but only its owner opens its console 
 - {t:machine.backup.showPassword} is only on the server's own page; in Ponistra the password is among the computer's secrets.
 - A virtual machine's copy does not open as files; the whole guest is restored.
 - A server enrolls in Ponistra only from its own page, not through Ponistra.
-- {t:machine.ponistra.enroll} under {t:machine.ponistra.here} is refused until someone has entered the code shown and become the administrator. A guest set up by an older version of the server shows only the text of its result; enroll it with a code from {t:computers.title} through the button at the top.
+- {t:machine.ponistra.enroll} under {t:machine.ponistra.here} is refused until someone has entered the code shown and become the administrator. A guest set up by an older version of the server shows no address here; enroll it with a code from {t:computers.title} through the button at the top.
 - Remote help reaches only a workstation connected to Ponistra with someone signed in on its screen.
 - Reloading the meeting on the workstation ends the help; it is asked for again.
 

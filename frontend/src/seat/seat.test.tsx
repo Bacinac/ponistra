@@ -356,3 +356,29 @@ test('a joined machine opens for a Ponistra password and its second factor', asy
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
   expect(sent.at(-1)).toEqual({ account: 'ana@example.com', password: 'right one', otp: '123456' });
 });
+
+test('sound devices of one card go by their port alone', async () => {
+  localStorage.clear();
+  const card = 'Ice Lake-LP Smart Sound Technology Audio Controller';
+  const device = (id: number, port: string, chosen = false) => ({
+    id,
+    name: `alsa.${id}`,
+    description: `${card} ${port}`,
+    default: chosen,
+    volume: 0.5,
+    muted: false,
+  });
+  serve({
+    'GET /v1/seat/person': () => LOCAL,
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/audio': () => ({
+      outputs: [device(1, 'Speaker', true), device(2, 'HDMI / DisplayPort 3 Output')],
+      inputs: [device(3, 'Stereo Microphone', true), device(4, 'Digital Microphone')],
+    }),
+  });
+  show('/settings/sound');
+  for (const port of ['Speaker', 'HDMI / DisplayPort 3', 'Stereo Microphone', 'Digital Microphone'])
+    expect(await screen.findByRole('radio', { name: port })).toBeTruthy();
+  expect(screen.queryByText(new RegExp(card))).toBeNull();
+});
