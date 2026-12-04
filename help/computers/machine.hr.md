@@ -19,7 +19,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 ### Kopije
 
 1. Otvorite {t:machine.page.backups} i pritisnite {t:machine.backup.set}.
-2. Upišite {t:machine.backup.repository}, na primjer `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` ili `rclone:onedrive:kopije`. Za `sftp:` u `authorized_keys` odredišta dodajte {t:machine.backup.sshKey}.
+2. Upišite {t:machine.backup.repository}, na primjer `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` ili `rclone:onedrive:kopije`. Za `sftp:` kopirajte {t:machine.backup.sshKey} s {t:publicKey.copy} i dodajte ga u `authorized_keys` odredišta.
 3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}, upišite {t:machine.backup.env} kao `NAZIV=vrijednost` u retku, {t:machine.backup.cacert} ili {t:machine.backup.rclone}, i dodajte {t:machine.backup.datasets} s njihovim razmakom (`6h`, `2d`).
 4. Pritisnite {t:machine.backup.save}. Prvi put se pojavljuje {t:machine.backup.password}; spremite je izvan poslužitelja.
 5. {t:machine.backup.run} kopira sve odmah. Pod {t:machine.backup.coverage} je svaki gost i skup podataka sa zadnjom i sljedećom kopijom.

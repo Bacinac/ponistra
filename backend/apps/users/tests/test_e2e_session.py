@@ -64,6 +64,8 @@ def test_start_clears_what_an_interrupted_run_left():
     assert User.objects.filter(email__endswith="@e2e.invalid").count() == 3
 
 
-def test_start_refuses_more_accounts_than_it_has_colleagues_for():
+def test_start_has_a_colleague_for_each_worker_and_try_of_the_gate_on_sx50_and_no_more():
+    started = json.loads(e2e("start", "--workers=8", "--retries=1"))
+    assert len({account["name"] for tries in started["workers"] for account in tries}) == 16
     with pytest.raises(CommandError):
-        e2e("start", "--workers=5", "--retries=1")
+        e2e("start", "--workers=9", "--retries=1")

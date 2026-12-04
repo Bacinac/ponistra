@@ -22,7 +22,7 @@ A network location is a folder on a server, together with the account Ponistra s
 5. If the server is reached only through another one, enter that one under {t:locations.jump} as `user@server:port`.
 6. If the server stands in another network, choose under {t:locations.tunnel} the tunnel that reaches it.
 7. Press {t:tree.save}.
-8. With a key, the public key appears below the location. Press {t:locations.copyKey} and add it to `~/.ssh/authorized_keys` of the account on the server and, if the location goes through another server, of the account on that one too.
+8. With a key, the public key appears below the location. Press {t:publicKey.copy} and add it to `~/.ssh/authorized_keys` of the account on the server and, if the location goes through another server, of the account on that one too.
 
 ### Changing, sharing and removing
 

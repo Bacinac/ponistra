@@ -24,6 +24,7 @@ import {
 } from './api';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
+import { PublicKey } from '../vault/parts';
 
 /** Go's zero time, which the agent sends for a moment that has not come yet. */
 const when = (iso: string | undefined) => (iso && !iso.startsWith('0001-') ? iso : undefined);
@@ -172,9 +173,7 @@ function BackupParts({ status }: { status: BackupStatus }) {
         {status.ssh_public_key && (
           <Facts>
             <Fact label="machine.backup.sshKey">
-              <span className="font-mono text-xs break-all select-all">
-                {status.ssh_public_key}
-              </span>
+              <PublicKey value={status.ssh_public_key} />
             </Fact>
           </Facts>
         )}

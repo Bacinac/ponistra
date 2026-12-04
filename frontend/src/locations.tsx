@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AddGrant } from './access';
@@ -28,7 +28,7 @@ import { Badge, granteeName } from './people';
 import { ContainersAside } from './containers/aside';
 import { button, field, primaryButton } from './styles';
 import { errorMessage, type Grantee, type Role } from './tree';
-import { CopyButton } from './vault/parts';
+import { PublicKey } from './vault/parts';
 
 interface Grant {
   id: number;
@@ -327,18 +327,6 @@ function LocationForm({
   );
 }
 
-/** The key a location signs in with, for its server's authorized_keys. */
-function PublicKey({ location }: { location: Location }) {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <KeyRound size={14} aria-hidden className="shrink-0 text-muted" />
-      <code className="min-w-0 flex-1 truncate font-mono text-xs">{location.public_key}</code>
-      <CopyButton text={location.public_key!} label={t('locations.copyKey')} />
-    </div>
-  );
-}
-
 type Open =
   | { type: 'add' }
   | { type: 'edit'; id: string }
@@ -408,7 +396,7 @@ export function LocationSettings() {
                   </ActionsMenu>
                 )}
               </div>
-              {mine && each.auth === 'key' && <PublicKey location={each} />}
+              {mine && each.auth === 'key' && <PublicKey value={each.public_key!} />}
               {open?.type === 'edit' && open.id === each.id && (
                 <LocationForm location={each} onDone={close} onClose={close} />
               )}

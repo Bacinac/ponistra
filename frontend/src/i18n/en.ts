@@ -2557,7 +2557,6 @@ export const en: Record<MessageKey, string> = {
   'locations.jump': 'Through server',
   'locations.tunnel': 'Tunnel',
   'locations.tunnelNone': 'No tunnel',
-  'locations.copyKey': 'Copy public key',
   'files.refresh': 'Refresh',
   'files.delete': 'Delete',
   'files.deleteHeading': 'Delete permanently?',
@@ -3692,6 +3691,7 @@ export const en: Record<MessageKey, string> = {
   'find.none': 'No results',
   'shortcuts.space': 'Space',
   'slash.none': 'No command matches',
+  'publicKey.copy': 'Copy public key',
   'clipboard.denied':
     'The browser did not allow access to the clipboard. Use the keyboard shortcuts to copy and paste.',
   'table.cell': 'Cell',

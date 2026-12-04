@@ -17,7 +17,10 @@ DOMAIN = "e2e.invalid"
 LIFETIME = 3 * 60 * 60
 ROOM = "Dvorana (e2e)"
 # Told apart by the first name alone, which is what a colleague is searched by; none holds another.
-COLLEAGUES = ["Ana", "Bruno", "Cvita", "Dino", "Ema", "Filip", "Goran", "Iva"]
+COLLEAGUES = [
+    *["Ana", "Bruno", "Cvita", "Dino", "Ema", "Filip", "Goran", "Iva"],
+    *["Hrvoje", "Jure", "Klara", "Lovro", "Marta", "Nikola", "Olga", "Petar"],
+]
 
 
 def stop() -> None:

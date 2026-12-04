@@ -19,7 +19,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 ### Backups
 
 1. Open {t:machine.page.backups} and press {t:machine.backup.set}.
-2. Enter the {t:machine.backup.repository}, such as `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` or `rclone:onedrive:backups`. For `sftp:`, add the {t:machine.backup.sshKey} to the target's `authorized_keys`.
+2. Enter the {t:machine.backup.repository}, such as `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` or `rclone:onedrive:backups`. For `sftp:`, copy the {t:machine.backup.sshKey} with {t:publicKey.copy} and add it to the target's `authorized_keys`.
 3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}, enter {t:machine.backup.env} as `NAME=value` one per line, a {t:machine.backup.cacert} or {t:machine.backup.rclone}, and add {t:machine.backup.datasets} with their interval (`6h`, `2d`).
 4. Press {t:machine.backup.save}. The first time, the {t:machine.backup.password} appears; keep it away from the server.
 5. {t:machine.backup.run} copies everything at once. Under {t:machine.backup.coverage} is every guest and dataset with its last and next copy.

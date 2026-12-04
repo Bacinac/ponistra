@@ -67,6 +67,20 @@ export function CopyButton({
   );
 }
 
+/** A public key for a server's authorized_keys: one line, cut short, copied whole. */
+export function PublicKey({ value }: { value: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-sm">
+      <KeyRound size={14} aria-hidden className="shrink-0 text-muted" />
+      <code className="min-w-0 flex-1 truncate font-mono text-xs" title={value}>
+        {value}
+      </code>
+      <CopyButton text={value} label={t('publicKey.copy')} />
+    </div>
+  );
+}
+
 export function RevealButton({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   return (

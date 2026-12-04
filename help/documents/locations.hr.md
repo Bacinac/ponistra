@@ -22,7 +22,7 @@ Mrežna lokacija je mapa na poslužitelju, zajedno s računom kojim se Ponistra 
 5. Ako se do poslužitelja dolazi samo preko drugoga, upišite ga pod {t:locations.jump} u obliku `korisnik@poslužitelj:port`.
 6. Stoji li poslužitelj u drugoj mreži, pod {t:locations.tunnel} odaberite tunel kroz koji se do nje dolazi.
 7. Pritisnite {t:tree.save}.
-8. Uz prijavu ključem ispod lokacije se pojavljuje javni ključ. Pritisnite {t:locations.copyKey} i dodajte ga u `~/.ssh/authorized_keys` računa na poslužitelju, a ako lokacija ide preko drugog poslužitelja, i računa na njemu.
+8. Uz prijavu ključem ispod lokacije se pojavljuje javni ključ. Pritisnite {t:publicKey.copy} i dodajte ga u `~/.ssh/authorized_keys` računa na poslužitelju, a ako lokacija ide preko drugog poslužitelja, i računa na njemu.
 
 ### Izmjena, dijeljenje i uklanjanje
 

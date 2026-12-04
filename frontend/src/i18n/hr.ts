@@ -2545,7 +2545,6 @@ export const hr = {
   'locations.jump': 'Preko poslužitelja',
   'locations.tunnel': 'Tunel',
   'locations.tunnelNone': 'Bez tunela',
-  'locations.copyKey': 'Kopiraj javni ključ',
   'files.refresh': 'Osvježi',
   'files.delete': 'Obriši',
   'files.deleteHeading': 'Obrisati trajno?',
@@ -3683,6 +3682,7 @@ export const hr = {
   'find.none': 'Nema rezultata',
   'shortcuts.space': 'razmak',
   'slash.none': 'Nema naredbe za',
+  'publicKey.copy': 'Kopiraj javni ključ',
   'clipboard.denied':
     'Preglednik nije dopustio pristup međuspremniku. Za kopiranje i lijepljenje koristite tipkovničke prečace.',
   'table.cell': 'Ćelija',
