@@ -1290,7 +1290,7 @@ function ChatLine({
         state={
           chat.open
             ? {
-                label: t(chat.state === 'idle' ? 'workspace.inUse' : state.label),
+                label: t(state.label),
                 look: state.look,
               }
             : undefined

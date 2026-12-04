@@ -388,7 +388,7 @@ test('an earlier chat is read here, and so is one at work', async () => {
   const chat = screen.getByRole('region', { name: 'Razgovor' });
   await within(chat).findByRole('heading', { name: /Popravak izvoza/ });
   const busy = screen.getByRole('button', { name: /Nova tablica/ });
-  within(busy).getByText('U radu');
+  within(busy).getByText('Gotov');
   await user.click(busy);
   await within(chat).findByRole('heading', { name: /Nova tablica/ });
 });

@@ -711,7 +711,6 @@ export const en: Record<MessageKey, string> = {
   'computers.error.invalid_upload': 'The uploaded file was not found.',
   'workspace.general': 'General',
   'workspace.newChat': 'New chat',
-  'workspace.inUse': 'In use',
   'workspace.round': 'Round {name}',
   'workspace.coordinator': 'Coordinator',
   'workspace.start': 'Start chats',

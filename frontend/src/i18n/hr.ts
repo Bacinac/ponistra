@@ -707,7 +707,6 @@ export const hr = {
   'computers.error.invalid_upload': 'Učitana datoteka nije pronađena.',
   'workspace.general': 'Općenito',
   'workspace.newChat': 'Novi chat',
-  'workspace.inUse': 'U radu',
   'workspace.round': 'Krug {name}',
   'workspace.coordinator': 'Koordinator',
   'workspace.start': 'Pokreni chatove',
