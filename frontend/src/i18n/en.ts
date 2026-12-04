@@ -784,7 +784,6 @@ export const en: Record<MessageKey, string> = {
   'workspace.moveUnder': 'Move under',
   'workspace.close': 'Close',
   'workspace.openPlan': 'Open the plan',
-  'workspace.openChat': 'Open chat',
   'workspace.newChatText': 'First message to the chat',
   'workspace.startChat': 'Start chat',
   'workspace.addImage': 'Add image',
@@ -3981,7 +3980,7 @@ export const en: Record<MessageKey, string> = {
     'The folder the workspace was started from no longer exists; start it once by hand from its new folder.',
   'error.restart_failed': "The workspace's restart failed; the reason is in the workspace's log.",
   'error.no_chat': 'That chat was not found.',
-  'error.chat_working': 'The chat is working or waiting for your answer; open it once it is done.',
+  'error.chat_working': 'The chat is working or waiting for your answer; write to it once it is done.',
   'error.chat_busy':
     'The chat worked in the editor for a whole hour, so the message was not handed over.',
   'error.no_agent': 'Claude Code is not installed in the workspace.',

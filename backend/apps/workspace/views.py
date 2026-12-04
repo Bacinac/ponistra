@@ -1,11 +1,10 @@
-"""The owner's code workspace (D34): where it is, opening the one here, and the door Caddy and
-Vite ask before every request and WebSocket that reaches it. One elsewhere has a door of its own.
-The workspace lists its projects, chats and rounds of chats when asked, shows a chat's transcript,
-carries out what the owner asks of it from the page of code (each a `Command` it reports on as it
-goes, D52), shows and changes the files of its projects in the file browser Documents shows a
-network location in (PJ6, ML6), and says when what it lists changed, which reaches the owner's
-tabs as the area `workspace`. Each project it lists is matched here with
-the board of its plan, `Plan <name>`."""
+"""The owner's code workspace (D34), here or at an address of its own. The workspace
+lists its projects, chats and rounds of chats when asked, shows a chat's transcript, carries out
+what the owner asks of it from the page of code (each a `Command` it reports on as it goes,
+D52), shows and changes the files of its projects in the file browser Documents shows a network
+location in (PJ6, ML6), and says when what it lists changed, which reaches the owner's tabs as
+the area `workspace`. Each project it lists is matched here with the board of its plan, `Plan
+<name>`."""
 
 import asyncio
 import base64
@@ -48,13 +47,9 @@ from . import plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
 from .models import Aside, Command, Limits, Removal, Sheet
-from .remote import kept_here
 
 logger = logging.getLogger(__name__)
 
-OPENED = "workspace_opened_at"
-# A window reconnecting through a closed door cannot sign in, its WebSocket only fails.
-OPEN_FOR = timedelta(days=7)
 AREA = "workspace"
 REMOVED = 1000
 ZIPPED = 1000
@@ -89,7 +84,6 @@ BY_SESSION = {
     Kind.ANSWER,
     Kind.RENAME,
     Kind.MODEL,
-    Kind.OPEN,
     Kind.CLOSE,
     Kind.ARCHIVE,
     Kind.STOP,
@@ -128,20 +122,6 @@ AFTER = {
 
 def owns(user) -> bool:
     return bool(settings.WORKSPACE) and user.is_active and user.email.lower() == settings.WORKSPACE
-
-
-def workspace_of(user) -> dict | None:
-    if not owns(user):
-        return None
-    return {"url": settings.WORKSPACE_URL or "/code/", "here": kept_here()}
-
-
-@api("POST", confirmed=("POST",), confirmed_for=CONFIRMED_FOR)
-def opened(request):
-    if not owns(request.user) or not kept_here():
-        return JsonResponse({"error": "not_the_owner"}, status=403)
-    request.session[OPENED] = timezone.now().isoformat()
-    return JsonResponse({"ok": True})
 
 
 @api("POST", confirmed=("POST",), confirmed_for=CONFIRMED_FOR)
@@ -1205,19 +1185,6 @@ def hours(request):
     if month is not None and not MONTH.fullmatch(month):
         raise Refused(400, "invalid_month")
     return JsonResponse(measured.hours(month))
-
-
-def door(request):
-    since = request.session.get(OPENED)
-    if (
-        request.user.is_authenticated
-        and owns(request.user)
-        and kept_here()
-        and since is not None
-        and timezone.now() - datetime.fromisoformat(since) < OPEN_FOR
-    ):
-        return HttpResponse(status=204)
-    return HttpResponse(status=403)
 
 
 SHEET_KINDS = {kind.value for kind in Sheet.Kind}

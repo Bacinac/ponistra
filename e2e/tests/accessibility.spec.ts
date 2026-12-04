@@ -287,7 +287,7 @@ test('the Projects page meets WCAG 2.2 AA, in the app and beside it', async ({ p
   await context.route('**/api/auth/session', async (route) => {
     const response = await route.fetch();
     const session = await response.json();
-    const user = session.user && { ...session.user, workspace: { url: '/code/', here: false } };
+    const user = session.user && { ...session.user, workspace: true };
     await route.fulfill({ response, json: { ...session, user } });
   });
   await page.goto('/workspace');

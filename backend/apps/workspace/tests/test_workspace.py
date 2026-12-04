@@ -22,7 +22,7 @@ from apps.users import sessions
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
 from apps.workspace.models import Aside, Command
-from apps.workspace.views import CONFIRMED_FOR, OPEN_FOR, OPENED
+from apps.workspace.views import CONFIRMED_FOR
 
 pytestmark = pytest.mark.django_db
 
@@ -35,75 +35,15 @@ def owner(api, settings):
     return api
 
 
-def test_the_owner_opens_the_workspace_and_the_door_lets_them_through(owner):
-    assert owner.get("/api/workspace/door").status_code == 403
-    assert owner.post("/api/workspace/opened", {}, JSON).json() == {"ok": True}
-    assert owner.get("/api/workspace/door").status_code == 204
-
-
-def test_the_workspace_opens_under_a_confirmation_of_the_working_day(owner):
-    session = owner.session
-    session[CONFIRMED] = (timezone.now() - CONFIRMED_FOR).isoformat()
-    session.save()
-    refused = owner.post("/api/workspace/opened", {}, JSON)
-    assert (refused.status_code, refused.json()) == (403, {"error": "confirm_required"})
-    session = owner.session
-    session[CONFIRMED] = (timezone.now() - sessions.CONFIRMED_FOR * 6).isoformat()
-    session.save()
-    assert owner.post("/api/workspace/opened", {}, JSON).json() == {"ok": True}
-
-
-def test_an_opened_workspace_closes_after_its_hours(owner):
-    owner.post("/api/workspace/opened", {}, JSON)
-    session = owner.session
-    session[OPENED] = (timezone.now() - OPEN_FOR).isoformat()
-    session.save()
-    assert owner.get("/api/workspace/door").status_code == 403
-
-
-def test_signing_out_closes_the_workspace(owner):
-    owner.post("/api/workspace/opened", {}, JSON)
-    owner.post("/api/auth/logout", {}, JSON)
-    assert owner.get("/api/workspace/door").status_code == 403
-
-
-def test_nobody_but_the_owner_opens_it_administrators_included(api, settings):
-    api.user.is_staff = api.user.is_superuser = True
-    api.user.save()
-    settings.WORKSPACE = "owner@example.com"
-    refused = api.post("/api/workspace/opened", {}, JSON)
-    assert (refused.status_code, refused.json()) == (403, {"error": "not_the_owner"})
-    assert api.get("/api/workspace/door").status_code == 403
-
-
-def test_without_a_workspace_nobody_opens_it(api, settings):
-    settings.WORKSPACE = ""
-    assert api.post("/api/workspace/opened", {}, JSON).status_code == 403
-
-
-def test_the_door_refuses_a_browser_signed_out(client):
-    assert client.get("/api/workspace/door").status_code == 403
-
-
-def test_the_app_knows_whether_the_user_holds_the_workspace_and_where(owner, settings):
+def test_the_app_knows_whether_the_user_holds_the_workspace(owner, settings):
     def workspace():
         return owner.get("/api/auth/session").json()["user"]["workspace"]
 
-    assert workspace() == {"url": "/code/", "here": True}
+    assert workspace() is True
     settings.WORKSPACE_URL = "https://code.example.com"
-    assert workspace() == {"url": "https://code.example.com", "here": False}
+    assert workspace() is True
     settings.WORKSPACE = "owner@example.com"
-    assert workspace() is None
-
-
-def test_a_workspace_elsewhere_is_not_opened_through_this_door(owner, settings):
-    settings.WORKSPACE_URL = "https://code.example.com"
-    refused = owner.post("/api/workspace/opened", {}, JSON)
-    assert (refused.status_code, refused.json()) == (403, {"error": "not_the_owner"})
-    session = owner.session
-    session[OPENED] = timezone.now().isoformat()
-    session.save()
-    assert owner.get("/api/workspace/door").status_code == 403
+    assert workspace() is False
 
 
 LISTED = {
@@ -237,7 +177,6 @@ def test_the_owner_reads_a_chat_on_from_a_place_in_its_transcript(owner, workspa
             {"session": SESSION, "round": ROUND},
         ),
         ({"kind": "close", "session": SESSION}, {"session": SESSION}),
-        ({"kind": "open", "session": SESSION}, {"session": SESSION}),
         (
             {"kind": "rename", "session": SESSION, "text": " Izvoz "},
             {"session": SESSION, "text": "Izvoz"},

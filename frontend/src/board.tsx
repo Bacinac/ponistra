@@ -12,7 +12,7 @@ import { useMenuPress } from './press';
 import { covers, errorMessage, TREE, useTreeChange, type Role, type TreeNode } from './tree';
 import { button, primaryButton } from './styles';
 import type { Version } from './versions';
-import { useOpenWorkspace } from './workspace';
+import { useStartChat } from './workspace';
 
 /** A version of a board (D36): who wrote it, and through which outside agent. */
 interface BoardVersion extends Version {
@@ -148,9 +148,9 @@ interface WorkspaceProject {
   path: string;
 }
 
-/** The board's agent (S7): a new chat in the owner's code workspace, in the folder the board's
- * owner chose for it, with the task of carrying out the answers written on the board waiting for
- * the owner's Enter. The page itself opens nothing, as its sandbox lets it go nowhere. */
+/** The board's agent (S7): a new chat on Projects, in the folder the board's owner chose for it,
+ * with the task of carrying out the answers written on the board waiting for the owner's Enter.
+ * The page itself opens nothing, as its sandbox lets it go nowhere. */
 export function useBoardAgent(
   node: Pick<TreeNode, 'id' | 'title' | 'agent_folder'>,
   role: Role,
@@ -158,25 +158,20 @@ export function useBoardAgent(
 ): { button: ReactNode; item: ReactNode } {
   const { t } = useI18n();
   const held = Boolean(useSession().data?.user?.workspace);
-  const workspace = useOpenWorkspace();
+  const startChat = useStartChat();
   const [choosing, setChoosing] = useState<'send' | 'choose' | null>(null);
   const choosable = covers(role, 'edit');
   if (!board || !held || !(node.agent_folder || choosable)) return { button: null, item: null };
   const send = (folder: string) =>
-    workspace.open({
-      query: `?${new URLSearchParams({
-        folder,
-        chat: 'new',
-        prompt: t('board.agentPrompt').replace('{title}', node.title).replace('{id}', node.id),
-      })}`,
-      name: `ponistra-code-${folder.split('/').findLast(Boolean) ?? 'general'}`,
-    });
+    startChat(
+      folder,
+      t('board.agentPrompt').replace('{title}', node.title).replace('{id}', node.id),
+    );
   return {
     button: (
       <>
         <button
           type="button"
-          disabled={workspace.isPending}
           onClick={() => (node.agent_folder ? send(node.agent_folder) : setChoosing('send'))}
           className={button}
         >

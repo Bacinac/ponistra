@@ -17,7 +17,7 @@ from apps.core.api import Refused, api, body
 from apps.identity.models import Identity, Provider
 from apps.journal import entries
 from apps.journal.entries import Kind
-from apps.workspace.views import workspace_of
+from apps.workspace.views import owns
 
 from . import factors, sessions
 from .ceremony import answered, asking
@@ -42,7 +42,7 @@ def describe_me(user) -> dict | None:
         **described,
         "is_admin": user.is_staff,
         "visitor": user.visitor,
-        "workspace": workspace_of(user),
+        "workspace": owns(user),
         "language": user.language,
         "theme": user.theme,
         "projects_theme": user.projects_theme,

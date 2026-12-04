@@ -190,7 +190,7 @@ function session(user: Partial<Me> = {}) {
       email: 'ja@example.com',
       name: 'Ja',
       is_admin: false,
-      workspace: null,
+      workspace: false,
       language: '' as const,
       theme: '' as const,
       projects_theme: '' as const,

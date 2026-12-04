@@ -500,7 +500,7 @@ test('what is dictated beside a field is written into it, and nothing is run', a
       'GET /api/memory/waiting': () => ({ count: 0 }),
     },
   );
-  const { user } = open('/workspace', { workspace: { url: '/code/', here: true } });
+  const { user } = open('/workspace', { workspace: true });
   const alpha = await screen.findByRole('region', { name: 'Alpha' });
   await user.click(within(alpha).getByRole('button', { name: 'Novi krug' }));
   const form = screen.getByRole('region', { name: 'Novi krug' });

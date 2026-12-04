@@ -12,7 +12,6 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   ClipboardList,
-  ExternalLink,
   ImagePlus,
   LoaderCircle,
   Pencil,
@@ -70,7 +69,7 @@ import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
 import { useFilePicker } from './upload';
 import { DictateButton } from './voice';
-import { setAside, useOpenWorkspace } from './workspace';
+import { FOLDER, PROMPT, setAside } from './workspace';
 import { Hours } from './workspaceHours';
 import { Spend } from './workspaceSpend';
 import { type Compaction, Compacting } from './workspaceCompacting';
@@ -390,14 +389,6 @@ function useAside() {
       postJson<void>('/api/workspace/projects', moved),
     onSettled: () => client.invalidateQueries({ queryKey: PROJECTS }),
   });
-}
-
-function tabOf(project: Project): string {
-  return `ponistra-code-${project.name ?? 'general'}`;
-}
-
-function queryOf(path: string, chat: string): string {
-  return `?${new URLSearchParams({ folder: path, chat })}`;
 }
 
 /** What a chat's model reads as a picture: no more than four, each fitted to the longest side the
@@ -728,7 +719,7 @@ const TITLE = 100;
 
 type Choose = (session: string) => void;
 
-/** A chat the editor may not take over yet: the workspace's process is in the middle of a turn. */
+/** A chat in the middle of a turn, or waiting on its owner within one. */
 const AT_WORK = new Set<State>(['working', 'waiting']);
 
 /** A chat that has done its part. */
@@ -1085,6 +1076,7 @@ function NewChat({
   folder,
   name,
   round,
+  prompt = '',
   models,
   onStarted,
   onClose,
@@ -1092,12 +1084,13 @@ function NewChat({
   folder: string;
   name: string;
   round: boolean;
+  prompt?: string;
   models: Model[];
   onStarted: (session: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState(prompt);
   const standard = models.find((model) => model.standard);
   const [model, setModel] = useState<string | null>(null);
   const chosen = models.find((each) => each.value === model) ?? standard;
@@ -1316,7 +1309,6 @@ function ProjectSection({
   const dropped = useCommand();
   const commands = useCommands();
   const rounds = useContext(OpenRounds);
-  const opened = useContext(Opening);
   const [sent, setSent] = useState<readonly number[]>([]);
   const [droppedOn, setDroppedOn] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -1381,7 +1373,6 @@ function ProjectSection({
   const refusal = dropped.data
     ? commands.data?.commands.find((each) => each.id === dropped.data.id && each.state === 'failed')
     : undefined;
-  if (!opened) throw new Error('ProjectSection needs the Opening of the Pult');
   const tell = (each: Asked[]) => {
     choice.choose([]);
     for (const one of each)
@@ -1420,12 +1411,6 @@ function ProjectSection({
     const targets = project.rounds.filter((round) => joins(round, session));
     return (
       <>
-        <MenuItem
-          icon={ExternalLink}
-          label={t('workspace.openChat')}
-          disabled={AT_WORK.has(entry.state)}
-          onSelect={() => opened(session)}
-        />
         <MenuItem icon={Pencil} label={t('tree.rename')} onSelect={() => setRenaming(entry)} />
         {targets.length > 0 && (
           <MenuSub icon={FolderInput} label={t('workspace.moveUnder')}>
@@ -1830,29 +1815,6 @@ function Answers({ session }: { session: string }) {
   );
 }
 
-function OpenChat({
-  chat,
-  onOpen,
-  look = button,
-}: {
-  chat: Known;
-  onOpen: (chat: Known) => void;
-  look?: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      disabled={AT_WORK.has(chat.state)}
-      onClick={() => onOpen(chat)}
-      className={look}
-    >
-      <ExternalLink size={look === button ? 16 : 14} aria-hidden />
-      {t('workspace.openChat')}
-    </button>
-  );
-}
-
 type Shown = { tools: false; said: Said } | { tools: true; said: Said[] };
 
 /** The transcript with each run of tool calls folded into one line. */
@@ -2070,12 +2032,10 @@ function Conversation({
   chat,
   commands,
   models,
-  onOpen,
 }: {
   chat: Known | null;
   commands: Command[];
   models: Model[];
-  onOpen: (chat: Known) => void;
 }) {
   const { t, formatNumber } = useI18n();
   const [text, setText] = useState('');
@@ -2191,7 +2151,6 @@ function Conversation({
             {t(chat.compacting ? 'workspace.state.compacting' : STATES[shownOf(chat)].label)}
           </span>
         </h2>
-        <OpenChat chat={chat} onOpen={onOpen} look={`${small} shrink-0`} />
       </div>
       {chat.compacting && <Compacting compaction={chat.compacting} />}
       {transcript.isError && (
@@ -2288,13 +2247,11 @@ function Conversation({
                   : answered(command.text ?? '')
                 : command.kind === 'close' || command.kind === 'archive' || command.kind === 'stop'
                   ? t(`workspace.${command.kind}`)
-                  : command.kind === 'open'
-                    ? t('workspace.openChat')
-                    : command.kind === 'rename'
-                      ? `${t('tree.rename')}: ${command.text}`
-                      : command.kind === 'model'
-                        ? `${t('workspace.model')}: ${models.find((model) => model.value === command.text)?.name ?? command.text}`
-                        : command.text}{' '}
+                  : command.kind === 'rename'
+                    ? `${t('tree.rename')}: ${command.text}`
+                    : command.kind === 'model'
+                      ? `${t('workspace.model')}: ${models.find((model) => model.value === command.text)?.name ?? command.text}`
+                      : command.text}{' '}
               <span className={PROGRESS[command.state].look}>
                 {command.state === 'failed' && command.error
                   ? codeText(command.error, t)
@@ -2597,6 +2554,7 @@ interface Starting {
   folder: string;
   name: string;
   round: boolean;
+  prompt?: string;
 }
 
 const LINKED = ['memory', 'hours', 'spend'] as const;
@@ -2623,9 +2581,6 @@ const VIEWS: Record<Tab, MessageKey> = {
 };
 
 const TerminalPanel = lazily(() => import('./Terminal'), 'TerminalPanel');
-
-/** Opens a chat in the editor by its session, for the menu of every chat's line. */
-const Opening = createContext<((session: string) => void) | null>(null);
 
 function Pult({
   projects,
@@ -2659,8 +2614,6 @@ function Pult({
   });
   const arrived = useLocation().state as { blocked?: boolean } | null;
   const [blocked, setBlocked] = useState(Boolean(arrived?.blocked));
-  const workspace = useOpenWorkspace();
-  const released = useCommand();
   const names = useMemo(
     () =>
       new Map(
@@ -2677,7 +2630,7 @@ function Pult({
     return found ? (titled(found) ?? project) : project.charAt(0).toUpperCase() + project.slice(1);
   };
   const commands = useCommands();
-  const [asked] = useSearchParams();
+  const [asked, setAsked] = useSearchParams();
   const askedView = LINKED.find((each) => each === asked.get('view')) ?? null;
   const [view, setView] = useState<View>(askedView ?? 'overview');
   useEffect(() => {
@@ -2692,6 +2645,29 @@ function Pult({
   }, [asked]);
   const [terminal, setTerminal] = useState<{ folder: string; name: string } | null>(null);
   const [starting, setStarting] = useState<Starting | null>(null);
+  // The board's agent asks for a new chat with its task written in (useStartChat); the ask is
+  // taken off the address, or every reload would ask again.
+  useEffect(() => {
+    const folder = asked.get(FOLDER);
+    const prompt = asked.get(PROMPT);
+    if (!folder || prompt === null) return;
+    const project = projects.find((each) => each.path === folder);
+    setStarting({
+      folder,
+      name: project ? named(project.name ?? '') : (folder.split('/').findLast(Boolean) ?? folder),
+      round: false,
+      prompt,
+    });
+    setView('start');
+    setAsked(
+      (now) => {
+        now.delete(FOLDER);
+        now.delete(PROMPT);
+        return now;
+      },
+      { replace: true },
+    );
+  }, [asked, named, projects, setAsked]);
   // Wide, the list stands beside the page, which shows the chat in its place.
   const shown = wide && view === 'overview' ? 'chat' : view;
   const known = knownOf(projects);
@@ -2724,24 +2700,6 @@ function Pult({
     const href = filesHref(`workspace:${folder}`);
     if (beside) window.open(href, '_blank', 'noopener');
     else void navigate(href);
-  };
-  // The workspace lets the chat's process go first, as a session never runs in two.
-  const open = (chat: Known) =>
-    released.mutate(
-      { kind: 'open', session: chat.id },
-      {
-        onSuccess: (command) => {
-          if (command.state !== 'failed')
-            workspace.open({
-              query: queryOf(chat.project.path, chat.id),
-              name: tabOf(chat.project),
-            });
-        },
-      },
-    );
-  const opening = (session: string) => {
-    const chat = known.get(session);
-    if (chat) open(chat);
   };
   const openRounds = projects.flatMap((project) =>
     project.rounds.map((round) => ({
@@ -2855,18 +2813,15 @@ function Pult({
           </Menu>
         )}
       </div>
-      {(released.isError || commands.isError || measured.isError) && (
+      {(commands.isError || measured.isError) && (
         <p className="mb-2 text-sm text-danger">
-          {errorMessage((released.error ?? commands.error ?? measured.error) as Error, t)}
+          {errorMessage((commands.error ?? measured.error) as Error, t)}
         </p>
       )}
       {blocked && (
         <p role="alert" className="mb-2 text-sm text-danger">
           {t('workspace.beside.blocked')}
         </p>
-      )}
-      {released.data?.state === 'failed' && released.data.error && (
-        <p className="mb-2 text-sm text-danger">{codeText(released.data.error, t)}</p>
       )}
       {terminal && (
         <div className={shown === 'terminal' ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'hidden'}>
@@ -2888,10 +2843,11 @@ function Pult({
         <Spend named={named} />
       ) : begun ? (
         <NewChat
-          key={`${begun.folder} ${begun.round}`}
+          key={`${begun.folder} ${begun.round} ${begun.prompt ?? ''}`}
           folder={begun.folder}
           name={begun.name}
           round={begun.round}
+          prompt={begun.prompt}
           models={models}
           onStarted={(session) => {
             setStarting(null);
@@ -2904,7 +2860,7 @@ function Pult({
           aria-label={t('workspace.view.chat')}
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <Conversation chat={chosen} commands={listed} models={models} onOpen={open} />
+          <Conversation chat={chosen} commands={listed} models={models} />
         </section>
       ) : (
         list
@@ -2912,7 +2868,7 @@ function Pult({
     </div>
   );
   return (
-    <Opening value={opening}>
+    <>
       {beside ? (
         <div className="flex h-dvh flex-col bg-surface text-ink">
           <header className="flex items-center gap-2 border-b border-line px-4 py-2">
@@ -2980,7 +2936,7 @@ function Pult({
           {page}
         </Frame>
       )}
-    </Opening>
+    </>
   );
 }
 

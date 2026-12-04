@@ -35,7 +35,7 @@ Limite radni prostor javlja Ponistri pri svakoj promjeni petosatnog ili tjednog 
 
 ## Ograničenja
 
-Stranicu vidi samo vlasnik radnog prostora ({t:error.not_the_owner}). Broje se samo razgovori čiji su zapisi u radnom prostoru, u njemu i u uređivaču; razgovori iste pretplate na drugim računalima troše limite, ali ovdje ne stoje. Tokeni razgovora čiji je zapis obrisan prije nego što ga je radni prostor pročitao nisu izbrojeni. Dani su po hrvatskom vremenu. Bez ploče `Plan <ime projekta>` analiza ne pokazuje korake, samo commite i vrijeme. Ako sesija usred kruga dobije novo ime, zadrži korake s imenom pod kojim je prvi put nađena; razgovor koji nikad nije nađen stoji pod {t:workspace.spend.withoutStep}. Razgovori izvan zapisa radnog prostora nisu ni u tjednima, pa je dio tjednog prozora gornja procjena. Zapisi obrisani prije nadogradnje zadržavaju svoje tokene, ali bez oblika potrošnje.
+Stranicu vidi samo vlasnik radnog prostora ({t:error.not_the_owner}). Broje se samo razgovori čiji su zapisi u radnom prostoru, oni pokrenuti na stranici i oni pokrenuti u njegovu terminalu; razgovori iste pretplate na drugim računalima troše limite, ali ovdje ne stoje. Tokeni razgovora čiji je zapis obrisan prije nego što ga je radni prostor pročitao nisu izbrojeni. Dani su po hrvatskom vremenu. Bez ploče `Plan <ime projekta>` analiza ne pokazuje korake, samo commite i vrijeme. Ako sesija usred kruga dobije novo ime, zadrži korake s imenom pod kojim je prvi put nađena; razgovor koji nikad nije nađen stoji pod {t:workspace.spend.withoutStep}. Razgovori izvan zapisa radnog prostora nisu ni u tjednima, pa je dio tjednog prozora gornja procjena. Zapisi obrisani prije nadogradnje zadržavaju svoje tokene, ali bez oblika potrošnje.
 
 ## Povezano
 

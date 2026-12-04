@@ -2,19 +2,19 @@
   "cleanupPeriodDays": 36500,
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "/usr/lib/code-server/lib/node /etc/ponistra/guarded.mjs" }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "/usr/local/bin/node /etc/ponistra/guarded.mjs" }] }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "/usr/lib/code-server/lib/node /etc/ponistra/heard.mjs" }] }
+      { "hooks": [{ "type": "command", "command": "/usr/local/bin/node /etc/ponistra/heard.mjs" }] }
     ],
     "Notification": [
-      { "hooks": [{ "type": "command", "command": "/usr/lib/code-server/lib/node /etc/ponistra/heard.mjs" }] }
+      { "hooks": [{ "type": "command", "command": "/usr/local/bin/node /etc/ponistra/heard.mjs" }] }
     ],
     "PreCompact": [
-      { "hooks": [{ "type": "command", "command": "/usr/lib/code-server/lib/node /etc/ponistra/heard.mjs" }] }
+      { "hooks": [{ "type": "command", "command": "/usr/local/bin/node /etc/ponistra/heard.mjs" }] }
     ],
     "PostCompact": [
-      { "hooks": [{ "type": "command", "command": "/usr/lib/code-server/lib/node /etc/ponistra/heard.mjs" }] }
+      { "hooks": [{ "type": "command", "command": "/usr/local/bin/node /etc/ponistra/heard.mjs" }] }
     ]
   }
 }

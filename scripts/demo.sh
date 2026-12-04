@@ -110,7 +110,7 @@ docker compose exec -T backend python -c 'import sys, pycrdt; pycrdt.Doc().apply
 docker compose build -q workspace
 docker compose up -d --wait --quiet-pull workspace
 measured() {
-  docker compose exec -T workspace /usr/lib/code-server/lib/node -e "
+  docker compose exec -T workspace node -e "
     fetch('http://127.0.0.1:8081/ponistra/projects', { headers: { Authorization: 'Bearer demo' } })
       .then((answer) => answer.json())
       .then((listed) => process.exit(listed.usage?.at ? 0 : 1), () => process.exit(1))"

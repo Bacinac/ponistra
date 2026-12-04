@@ -252,7 +252,7 @@ failed=
 # noexec tmpfs that the tests' stand-in Claude Code is written to and run from.
 workspace_tests() {
   docker compose build -q workspace &&
-    docker run --rm -v "$PWD/workspace:/w:ro" -w /w --entrypoint /usr/lib/code-server/lib/node ponistra/workspace:dev --test
+    docker run --rm -v "$PWD/workspace:/w:ro" -w /w --entrypoint node ponistra/workspace:dev --test
 }
 
 stage() {

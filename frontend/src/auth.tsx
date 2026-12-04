@@ -34,7 +34,7 @@ export interface Me extends User {
   visitor: boolean;
   /** The installation's code workspace (D34) when the user holds it: here, behind PONISTRA's own
       door, or elsewhere at an address with a door of its own. */
-  workspace: { url: string; here: boolean } | null;
+  workspace: boolean;
   language: Language | '';
   theme: Theme | '';
   projects_theme: PageTheme | '';

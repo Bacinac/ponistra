@@ -1,6 +1,6 @@
 # Sending a board to an agent
 
-The {t:board.agent} button above a board opens a new chat with an agent in your code workspace, with the task of carrying out the answers written on the board.
+The {t:board.agent} button above a board opens a new chat with an agent on the {t:rail.projects} page, with the task of carrying out the answers written on the board.
 
 ## How to use it
 
@@ -9,7 +9,7 @@ The {t:board.agent} button above a board opens a new chat with an agent in your 
 1. Open the board.
 2. Press {t:board.agent} on the bar above the board.
 3. In the {t:board.agentProject} field choose the project the agent works in and press {t:board.agent}.
-4. A new chat opens in the workspace with the task written in. Look it over and start it with Enter.
+4. {t:rail.projects} opens with a new chat in that project and the task written in. Look it over and press {t:workspace.startChat} or Enter.
 
 ### After that
 
@@ -22,7 +22,7 @@ The {t:board.agent} button above a board opens a new chat with an agent in your 
 
 ## How it works
 
-The task the button writes names the board and asks the agent to carry out the decisions that have an answer written in. Nothing is sent until you press Enter in the chat.
+The task the button writes names the board and asks the agent to carry out the decisions that have an answer written in. Nothing is sent until you start the chat. On a computer {t:rail.projects} opens in its own window beside the app, or comes forward if it is already open; on a phone it opens in place of the board.
 
 The project is kept with the board, so anyone you share the board with sees it too. Only someone who may edit the board may choose it. The board's own page can neither open a chat nor change the project, as it is closed in a frame of its own.
 

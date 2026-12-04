@@ -11,7 +11,7 @@ function answer(given: object) {
       email: 'a@b.c',
       name: 'A',
       is_admin: false,
-      workspace: null,
+      workspace: false,
       language: '',
       theme: '',
       projects_theme: '',

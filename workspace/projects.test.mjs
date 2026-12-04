@@ -71,10 +71,6 @@ process.stdin.on('data', (part) => {
   { mode: 0o755 },
 );
 symlinkSync(BINARY, join(HOME, '.local/bin/claude'));
-// Where the editor's extension kept it, until the workspace runs without the editor (SA5).
-const EXTENSION = join(HOME, '.local/share/code-server/extensions/anthropic.claude-code-9.9.9/resources/native-binary');
-mkdirSync(EXTENSION, { recursive: true });
-symlinkSync(BINARY, join(EXTENSION, 'claude'));
 
 const here = dirname(fileURLToPath(import.meta.url));
 for (const name of readdirSync(here)) if (name.endsWith('.mjs') && !name.endsWith('.test.mjs')) copyFileSync(join(here, name), join(SERVICE, name));

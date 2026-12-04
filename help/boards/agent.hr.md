@@ -1,6 +1,6 @@
 # Slanje ploče agentu
 
-Gumb {t:board.agent} iznad ploče otvara novi razgovor s agentom u vašem radnom prostoru za kod, sa zadatkom da provede odgovore upisane na ploči.
+Gumb {t:board.agent} iznad ploče otvara novi razgovor s agentom na stranici {t:rail.projects}, sa zadatkom da provede odgovore upisane na ploči.
 
 ## Kako se koristi
 
@@ -9,7 +9,7 @@ Gumb {t:board.agent} iznad ploče otvara novi razgovor s agentom u vašem radnom
 1. Otvorite ploču.
 2. Pritisnite {t:board.agent} na traci iznad ploče.
 3. U polju {t:board.agentProject} odaberite projekt u kojem agent radi i pritisnite {t:board.agent}.
-4. U radnom prostoru otvara se novi razgovor s upisanim zadatkom. Pregledajte ga i pokrenite tipkom Enter.
+4. Otvara se stranica {t:rail.projects} s novim razgovorom u tom projektu i upisanim zadatkom. Pregledajte ga i pritisnite {t:workspace.startChat} ili Enter.
 
 ### Sljedeća slanja
 
@@ -22,7 +22,7 @@ Gumb {t:board.agent} iznad ploče otvara novi razgovor s agentom u vašem radnom
 
 ## Kako radi
 
-Zadatak koji gumb upisuje imenuje ploču i traži od agenta da provede odluke na koje je upisan odgovor. Ništa se ne šalje dok ne pritisnete Enter u razgovoru.
+Zadatak koji gumb upisuje imenuje ploču i traži od agenta da provede odluke na koje je upisan odgovor. Ništa se ne šalje dok razgovor ne pokrenete. Na računalu se stranica {t:rail.projects} otvara u vlastitom prozoru pokraj aplikacije, ili dolazi naprijed ako je već otvorena; na telefonu se otvara umjesto ploče.
 
 Projekt se pamti uz ploču, pa ga vidi i svatko s kim ploču dijelite. Odabrati ga smije samo onaj tko ploču smije uređivati. Sama stranica ploče ne može otvoriti razgovor ni promijeniti projekt, jer je zatvorena u vlastitom okviru.
 

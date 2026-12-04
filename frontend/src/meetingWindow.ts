@@ -63,9 +63,11 @@ function features(): string {
 }
 
 /** Shows the app's page at `path` in a window opened beside the app and brings it forward; a
-    window already on that page keeps it, a meeting its call. */
+    window already on that page keeps it, a meeting its call, unless `path` asks it for more. */
 function shown(beside: Window, path: string) {
-  if (beside.location.pathname !== new URL(path, location.origin).pathname)
+  const asked = new URL(path, location.origin);
+  const at = beside.location;
+  if (at.pathname !== asked.pathname || (asked.search && at.search !== asked.search))
     beside.location.href = path;
   beside.focus();
 }

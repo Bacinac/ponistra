@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -25,17 +24,6 @@ const PACKAGED_TYPES: Record<string, string> = {
   '.js': 'text/javascript',
   '.svg': 'image/svg+xml',
 };
-
-/** The owner's code workspace (D34) opens only through the backend's door, which Caddy asks in an
- * installation: a reader it turns away goes back to the app, a WebSocket is refused. */
-async function workspaceDoor(req: IncomingMessage, res: ServerResponse | undefined) {
-  const door = await fetch('http://backend:8030/api/workspace/door', {
-    headers: { cookie: req.headers.cookie ?? '' },
-  }).catch(() => null);
-  if (door?.status === 204 && req.url !== '/code') return undefined;
-  res?.writeHead(302, { Location: door?.status === 204 ? '/code/' : '/' }).end();
-  return false;
-}
 
 /** Files a package fetches by URL as it runs, served from the package as they are, under its
  * version: pdf.js its character maps, standard fonts, decoders, colour profiles and annotation
@@ -662,17 +650,6 @@ export default defineConfig(({ command, mode }) => ({
         target: `http://${process.env.PONISTRA_LIVEKIT}`,
         ws: true,
         rewrite: (path) => path.replace(/^\/livekit/, ''),
-      },
-      '^/code/ponistra/': {
-        target: 'http://workspace:8081',
-        bypass: workspaceDoor,
-        rewrite: (path) => path.replace(/^\/code/, ''),
-      },
-      '^/code(/|$)': {
-        target: 'http://workspace:8080',
-        ws: true,
-        bypass: workspaceDoor,
-        rewrite: (path) => path.replace(/^\/code/, ''),
       },
     },
   },

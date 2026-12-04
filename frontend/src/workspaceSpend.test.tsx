@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { open, serve } from './testing';
 
-const OWNER = { workspace: { url: '/code/', here: true } };
+const OWNER = { workspace: true };
 
 const TOKENS = {
   turns: 40,
@@ -91,7 +91,6 @@ function served() {
       ],
       restart: { sessions: 0, working: [], scripts: [], pending: null },
     }),
-    'POST /api/workspace/opened': () => ({ ok: true }),
     'GET /api/workspace/commands': () => ({ commands: [] }),
     'GET /api/memory/waiting': () => ({ count: 0 }),
     'GET /api/workspace/spend': (request) => {

@@ -369,8 +369,8 @@ services:
 
   workspace:
     # The owner's code workspace (D34), on with COMPOSE_PROFILES=workspace and PONISTRA_WORKSPACE
-    # naming its owner: VS Code in the browser, reached only through the frontend, which asks the
-    # backend's door first; out to the internet for the agent, its extensions and git. Its home
+    # naming its owner: the service behind Projects, its chats, terminal and files, reached only
+    # through the backend; out to the internet for the agent, its installer and git. Its home
     # sits at the same path as on the host, so what the agent mounts into a container
     # (compose.docker.yaml) is found there.
     profiles: [workspace]
@@ -394,7 +394,7 @@ services:
     mem_limit: 4g
     pids_limit: 2048
     healthcheck:
-      test: ["CMD", "/usr/lib/code-server/lib/node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/').then(() => process.exit(0), () => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3

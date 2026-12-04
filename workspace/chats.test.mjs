@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -14,8 +14,9 @@ const FOLDER = join(HOME, 'project');
 const LOG = join(HOME, 'log');
 const SESSIONS = join(HOME, '.claude', 'sessions');
 const HOSTED = join(HOME, '.claude', 'ponistra-hosted.json');
-const BINARY = join(HOME, '.local/share/code-server/extensions/anthropic.claude-code-9.9.9/resources/native-binary/claude');
-for (const folder of [FOLDER, LOG, SESSIONS, join(BINARY, '..')]) mkdirSync(folder, { recursive: true });
+const BINARY = join(HOME, '.local/share/claude/versions/9.9.9');
+const COMMAND = join(HOME, '.local/bin/claude');
+for (const folder of [FOLDER, LOG, SESSIONS, join(BINARY, '..'), join(COMMAND, '..')]) mkdirSync(folder, { recursive: true });
 
 // Claude Code as the engine sees it: a turn for each message, a tool asked before it runs when the
 // message says `ask`, a question when it says `question`, no end of the turn for `slow`, an exit
@@ -94,6 +95,7 @@ process.stdin.on('data', (part) => {
 `,
   { mode: 0o755 },
 );
+symlinkSync(BINARY, COMMAND);
 
 const told = (session) =>
   existsSync(join(LOG, `${session}.jsonl`))
@@ -192,7 +194,6 @@ test("each chat reaches Ponistra's MCP server with the owner's key and a mark of
     rmSync(config);
   }
 });
-
 
 test('a chat begun on a model starts on it and is known by its full name', async () => {
   const { session } = await start('hello', 'haiku');

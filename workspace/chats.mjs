@@ -1,21 +1,20 @@
 // The Claude engine behind the contract (acp.mjs): an ACP agent of ours over Claude Code's CLI in
-// stream-json, one process for each session, started as the editor's own panel starts it (KR19), so
-// that a chat needs no browser. The transcript stays where Claude Code keeps it, and the same chat
-// opens in the editor once it is closed here. A session never runs in two processes: one started
+// stream-json, one process for each session, started as Claude Code's own editor panel starts it
+// (KR19), so that a chat needs no browser. The transcript stays where Claude Code keeps it, and the
+// same chat goes on in a terminal's `claude --resume` once it is closed here. A session never runs in two processes: one started
 // elsewhere is ended once it is idle, before a session is resumed here, and of two of the same
 // session found running the older goes once it is idle. Claude Code's register of sessions and the
 // plan's limits are its own, and so are read here.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { METHODS, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
-const EXTENSIONS = join(homedir(), '.local', 'share', 'code-server', 'extensions');
-const BINARY = join('resources', 'native-binary', 'claude');
+const BINARY = join(homedir(), '.local', 'bin', 'claude');
 const SESSION = /^[0-9a-f-]{36}$/;
 const ENDED_WITHIN = 10 * 1000;
 // What Claude Code exits with when ended by SIGTERM, as this service ends it.
@@ -32,10 +31,7 @@ const ARGS = [
   '--setting-sources=user,project,local',
   '--permission-mode', 'auto',
 ];
-// As the editor's panel runs a chat, so that it registers as one and its hooks and messages to
-// other sessions work alike.
 const ENV = {
-  CLAUDE_CODE_ENTRYPOINT: 'claude-vscode',
   CLAUDE_CODE_SDK_READS_SESSION_STATE: '1',
   CLAUDE_CODE_EMIT_USER_PROMPT_SUBMIT_HOOK_EVENTS: '1',
   CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: 'true',
@@ -70,27 +66,18 @@ const readJson = (file) => {
   }
 };
 
-const versionOf = (name) => (/-(\d+)\.(\d+)\.(\d+)/.exec(name) ?? []).slice(1).map(Number);
-
-const newer = (one, other) => {
-  const [a, b] = [versionOf(one), versionOf(other)];
-  for (let at = 0; at < 3; at++) if (a[at] !== b[at]) return (b[at] ?? 0) - (a[at] ?? 0);
-  return 0;
+// Claude Code's installer links the command to the version it runs, a file named by its number.
+const installed = () => {
+  try {
+    return basename(realpathSync(BINARY));
+  } catch {
+    return undefined;
+  }
 };
 
-// The agent the editor's extension brings, its latest version, as the panel runs the same.
-const installed = () =>
-  existsSync(EXTENSIONS)
-    ? readdirSync(EXTENSIONS)
-        .filter((name) => name.startsWith('anthropic.claude-code-'))
-        .sort(newer)
-        .find((name) => existsSync(join(EXTENSIONS, name, BINARY)))
-    : undefined;
-
 const agent = () => {
-  const found = installed();
-  if (!found) throw refused('no_agent');
-  return join(EXTENSIONS, found, BINARY);
+  if (!installed()) throw refused('no_agent');
+  return BINARY;
 };
 
 const startOf = (pid) => {
@@ -553,7 +540,7 @@ const initialize = () => {
       sessionCapabilities: { resume: {}, close: {}, title: {} },
       _meta: { ponistra: { queue: true, withdraw: true, limits: true, heard: true } },
     },
-    agentInfo: { name: 'claude-code', title: 'Claude Code', version: version ? versionOf(version).join('.') : 'none' },
+    agentInfo: { name: 'claude-code', title: 'Claude Code', version: version ?? 'none' },
     authMethods: [],
   };
 };
@@ -603,7 +590,7 @@ const prompt = ({ sessionId, prompt: given, _meta }) => {
   });
 };
 
-// As Esc in the editor: the turn ends, a tool waiting on its owner is refused, the process stays.
+// As Esc in a terminal's claude: the turn ends, a tool waiting on its owner is refused, the process stays.
 const cancel = ({ sessionId }) => {
   const session = sessions.get(sessionId);
   if (!session) return;
