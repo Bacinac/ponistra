@@ -69,7 +69,7 @@ Instructions imported from a `CLAUDE.md` file stay one record and are published 
 
 Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, the index 1,500 and the excerpt of the plan 800. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
 
-The general instructions are published as two files beside the workspace's global `CLAUDE.md`: `CLAUDE.md` for Claude and `AGENTS.md` for Codex, the same records in each tool's words. Antigravity, Google's CLI, reads the same `AGENTS.md` once its global `AGENTS.md` points at it.
+The general instructions are published as two files beside the workspace's global `CLAUDE.md`: `CLAUDE.md` for Claude and `AGENTS.md` for Codex and Antigravity, Google's CLI, the same records in each tool's words. The workspace points `~/.codex/AGENTS.md` and `~/.gemini/AGENTS.md` at that `AGENTS.md`, unless a file of the owner's already stands there.
 
 A project gets five files, each saying it was published from the database and is never edited by hand:
 

@@ -22,6 +22,6 @@
     "backend/apps/memory/ledger.py#analyse": "6ee5f8b810c8",
     "backend/apps/memory/ledger.py#tell_owner": "001fb3a0dd08",
     "backend/apps/memory/night.py#passed": "8fada925848b",
-    "workspace/memory.mjs": "d61e300e88ea"
+    "workspace/memory.mjs": "c3265a77e376"
   }
 }

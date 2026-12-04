@@ -317,7 +317,7 @@ export const answer = (session, yes, answers = null) => {
 export const rename = (chat, title) =>
   engine.setTitle(chat.session, title).catch((error) => console.error(`the chat ${chat.session} was not renamed`, error));
 
-/** Stops what the chat run here is doing; it waits for its next message. A chat the editor runs
+/** Stops what the chat run here is doing; it waits for its next message. A chat a terminal runs
     is stopped there, as this service cannot reach its process. */
 export const interrupt = (session) => {
   const chat = hosted.get(session);

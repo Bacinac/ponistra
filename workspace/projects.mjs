@@ -12,9 +12,9 @@
 //
 // What the owner asks from PONISTRA's page of code is a command (D52), a file
 // `~/.claude/ponistra-commands/<id>.json` {id, kind, folder, round, session, text, images, label,
-// auto, state, error, created, at}, which this service carries out itself (KR19): a chat runs here,
-// without the editor. What goes into a chat running in the editor waits there until it is idle,
-// and is then taken over here. Each command moves from sent to done or failed, and PONISTRA hears
+// auto, state, error, created, at}, which this service carries out itself (KR19): a chat runs here.
+// What goes into a chat running in a terminal (`claude --resume`) waits there until it is idle, and
+// is then taken over here. Each command moves from sent to done or failed, and PONISTRA hears
 // every move with the next change. A chat says when it answered or waits on its owner through
 // Claude Code's hooks (heard.mjs), kept in `~/.claude/ponistra-heard/<session>.json`.
 //
@@ -119,7 +119,7 @@ const STATES = { busy: 'working', waiting: 'waiting', idle: 'idle' };
 const ASKED = { consolidate: 'objedini', push: 'pushaj' };
 // How a restart goes while chats work: once they finish, or at once.
 const RESTARTS = new Set(['finish', 'force']);
-// What goes into a chat's process, which waits while the chat works in the editor.
+// What goes into a chat's process, which waits while the chat works in a terminal.
 const CARRIED = new Set(['say', 'rename', 'model', ...Object.keys(ASKED)]);
 const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel']);
 const HOUR = 60 * 60 * 1000;
@@ -134,7 +134,7 @@ const AWAITED_EVERY = 60 * 1000;
 const RESUMED = 'Tjedni limit je opet ispod praga. Dovrši zadatak od mjesta gdje si stao.';
 const CONTINUED = 'Radni prostor je ponovno pokrenut usred tvog posla. Nastavi zadatak od mjesta gdje si stao.';
 const COMMAND = /^(\d{1,18})\.json$/;
-// A command for a chat that works in the editor all this long fails.
+// A command for a chat that works in a terminal all this long fails.
 const UNTAKEN = 60 * 60 * 1000;
 const KEPT_SETTLED = 24 * 60 * 60 * 1000;
 // How far back one page of a conversation reads to reach its owner's words, a chat's tools'
@@ -750,7 +750,7 @@ const heardOf = (id, lines) => {
   };
 };
 
-// The word a round's coordinator was asked and has not yet been sent, while it works in the editor.
+// The word a round's coordinator was asked and has not yet been sent, while it works in a terminal.
 const wordOf = (round, pending) =>
   pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind))?.text ?? null;
 
@@ -1001,7 +1001,7 @@ const commandFiles = () =>
     .map((name) => readJson(join(COMMANDS, name)))
     .filter((command) => command && Number.isSafeInteger(command.id) && KINDS.has(command.kind));
 
-// What waits for its chat to stop working in the editor.
+// What waits for its chat to stop working in a terminal.
 const deferred = () => commandFiles().filter((command) => command.state === 'sent' && CARRIED.has(command.kind));
 
 // What a command carried leaves behind is its outcome, not its images.
@@ -1012,7 +1012,7 @@ const settle = (command, state, error = null) => {
   return settled;
 };
 
-// A command waits no longer than this for its chat to stop working in the editor.
+// A command waits no longer than this for its chat to stop working in a terminal.
 const swept = () => {
   const now = Date.now();
   for (const { file, round } of roundFiles())
@@ -1184,7 +1184,7 @@ const folderOf = (session, live) => {
   return folder;
 };
 
-// What goes into a chat waits while it works in the editor, and is tried again with each change.
+// What goes into a chat waits while it works in a terminal, and is tried again with each change.
 const carrying = new Set();
 
 const carry = async (command) => {
@@ -1563,7 +1563,7 @@ const awaited = () => {
   return guarded() || moved;
 };
 
-// Carries out what the owner asked, at once or, for a chat working in the editor, once it is idle.
+// Carries out what the owner asked, at once or, for a chat working in a terminal, once it is idle.
 const ordered = async (given) => {
   const { id, kind } = given;
   if (!Number.isSafeInteger(id) || id < 1 || !KINDS.has(kind)) throw new Refusal(400, 'invalid_command');
@@ -1797,7 +1797,7 @@ const FINISH =
   'Radni prostor se restarta čim svi chatovi stanu. Dovrši korak na kojem si, upiši stanje u bilješku koraka plana i stani; pozadinske naredbe završi ili zaustavi. Ništa novo ne počinji dok ti se nakon restarta ne javim.';
 
 // Each chat this service runs that works or waits on its owner is told to finish; one waiting is
-// answered with it. A chat in the editor cannot be told, and is waited for.
+// answered with it. A chat in a terminal cannot be told, and is waited for.
 const toldToFinish = (working) => {
   for (const { id, project } of working) {
     if (!isHosted(id)) continue;

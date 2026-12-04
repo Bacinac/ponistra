@@ -69,7 +69,7 @@ Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se c
 
 Svaki sloj ima proračun tokena: opće upute 4.000, domaćin 2.500, projekt 7.500, kazalo 1.500 i izvod iz plana 800. Pravila preko proračuna se ne režu, nego se izdavanje odbija dok se pravila ne skrate. Kazalo uzima onoliko redaka koliko stane i na kraju kaže koliko ih je još.
 
-Opće upute izdaju se u dvije datoteke pokraj globalnog `CLAUDE.md` radnog prostora: `CLAUDE.md` za Claude i `AGENTS.md` za Codex, isti zapisi s riječima svakog alata. Antigravity, Googleov CLI, čita isti `AGENTS.md` kad njegov globalni `AGENTS.md` pokazuje na nj.
+Opće upute izdaju se u dvije datoteke pokraj globalnog `CLAUDE.md` radnog prostora: `CLAUDE.md` za Claude i `AGENTS.md` za Codex i Antigravity, Googleov CLI, isti zapisi s riječima svakog alata. Radni prostor usmjeri `~/.codex/AGENTS.md` i `~/.gemini/AGENTS.md` na taj `AGENTS.md`, osim ako ondje već stoji vlasnikova datoteka.
 
 Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne uređuju ručno:
 
