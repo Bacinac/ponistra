@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { contentOf, Engine, modelIn, modelsIn, reasonOf } from './acp.mjs';
 import { antigravity } from './antigravity.mjs';
 import { claude } from './chats.mjs';
@@ -30,6 +31,8 @@ const HOSTED = join(homedir(), '.claude', 'ponistra-hosted.json');
 const AGENT_CONFIG = join(homedir(), '.claude.json');
 const SERVER = 'ponistra';
 export const MARK_HEADER = 'X-Ponistra-Chat';
+// What carries Ponistra's MCP server to an engine that reaches MCP servers only over stdio.
+const BRIDGE = fileURLToPath(new URL('./mcp-stdio.mjs', import.meta.url));
 // What a chat says when it answered or waits on its owner, read by projects.mjs (heard.mjs writes
 // the same through Claude Code's hooks for an engine that announces `heard`).
 const HEARD = join(homedir(), '.claude', 'ponistra-heard');
@@ -176,21 +179,25 @@ const kept = () =>
 const MARK = /^[A-Za-z0-9_-]{43}$/;
 const marked = () => randomBytes(32).toString('base64url');
 
-// Ponistra's MCP server as the chat of this mark reaches it, over HTTP where the engine can.
-const serversFor = (engine, mark) => {
+// Ponistra's MCP server as the chat of this mark reaches it: over HTTP where the engine can, else
+// over stdio through mcp-stdio.mjs, which every ACP agent must take.
+export const serversFor = (engine, mark) => {
   const server = readJson(AGENT_CONFIG)?.mcpServers?.[SERVER];
-  if (!engine.mcpServes('http') || typeof server?.url !== 'string' || typeof server.headers?.Authorization !== 'string') return [];
-  return [
-    {
-      type: 'http',
-      name: SERVER,
-      url: server.url,
-      headers: [
-        { name: 'Authorization', value: server.headers.Authorization },
-        { name: MARK_HEADER, value: mark },
-      ],
-    },
-  ];
+  if (typeof server?.url !== 'string' || typeof server.headers?.Authorization !== 'string') return [];
+  const headers = { Authorization: server.headers.Authorization, [MARK_HEADER]: mark };
+  if (!engine.mcpServes('http'))
+    return [
+      {
+        name: SERVER,
+        command: process.execPath,
+        args: [BRIDGE],
+        env: [
+          { name: 'PONISTRA_MCP_URL', value: server.url },
+          { name: 'PONISTRA_MCP_HEADERS', value: JSON.stringify(headers) },
+        ],
+      },
+    ];
+  return [{ type: 'http', name: SERVER, url: server.url, headers: Object.entries(headers).map(([name, value]) => ({ name, value })) }];
 };
 
 /** The chat run here that bears this mark, as Ponistra's tools name their caller. */

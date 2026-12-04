@@ -537,12 +537,22 @@ test('a move the workspace refuses says why under the round it was dropped on', 
   await within(target).findByText('Koordinatoru je naredba već poslana.');
 });
 
+const DONE = { state: 'done', text: 'Grana sa8, sve zeleno.', at: '2026-11-11T14:00:00Z' };
+
 const FINISHED_ROUND = {
   ...ROUND,
   started: '2026-11-11T13:29:00Z',
+  finished: true,
   chats: [
-    { ...ROUND.chats[0], state: 'idle', at: '2026-11-11T14:00:00Z' },
-    { ...ROUND.chats[1], state: 'closed', waitingFor: null, at: '2026-11-11T14:10:00Z' },
+    { ...ROUND.chats[0], state: 'idle', at: '2026-11-11T14:00:00Z', report: DONE, shown: 'done' },
+    {
+      ...ROUND.chats[1],
+      state: 'closed',
+      waitingFor: null,
+      at: '2026-11-11T14:10:00Z',
+      report: DONE,
+      shown: 'done',
+    },
   ],
 };
 
@@ -620,7 +630,11 @@ test('a round with a chat cut short is not finished: the chat shows so and no pu
   const cut = {
     ...FINISHED_ROUND,
     coordinator: { ...FINISHED_ROUND.coordinator, at: '2026-11-11T16:05:00Z' },
-    chats: [FINISHED_ROUND.chats[0], { ...FINISHED_ROUND.chats[1], cut: true }],
+    finished: false,
+    chats: [
+      FINISHED_ROUND.chats[0],
+      { ...FINISHED_ROUND.chats[1], cut: true, report: null, shown: 'cut' },
+    ],
   };
   served({
     'GET /api/workspace/projects': () => ({
@@ -643,6 +657,35 @@ test('a round with a chat cut short is not finished: the chat shows so and no pu
   open('/workspace', OWNER);
   const round = await screen.findByRole('region', { name: /^Krug / });
   within(within(round).getByRole('button', { name: /Grupe u panelu/ })).getByText('Prekinut');
+  expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
+});
+
+test('a chat of a round at rest shows what it reported, and one that did not report says so', async () => {
+  const reporting = {
+    ...FINISHED_ROUND,
+    finished: false,
+    chats: [
+      {
+        ...FINISHED_ROUND.chats[0],
+        report: { state: 'waiting', text: 'Koja grana?', at: '2026-11-11T14:00:00Z' },
+        shown: 'waiting',
+      },
+      { ...FINISHED_ROUND.chats[1], report: null, shown: 'unreported' },
+    ],
+  };
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [{ ...PROJECTS.projects[1], gate: UNPUSHED, chats: [], rounds: [reporting] }],
+    }),
+  });
+  open('/workspace', OWNER);
+  const round = await screen.findByRole('region', { name: /^Krug / });
+  const asking = within(round).getByRole('button', { name: /Kod → Krugovi/ });
+  const silent = within(round).getByRole('button', { name: /Grupe u panelu/ });
+  within(asking).getByText('Čeka vas');
+  within(asking).getByText('Koja grana?');
+  within(silent).getByText('Nije javio');
   expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
 });
 

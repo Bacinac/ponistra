@@ -95,8 +95,15 @@ interface Changes {
 type State = 'new' | 'working' | 'background' | 'waiting' | 'idle' | 'closed';
 
 /** A state as shown: a chat at rest whose last turn was cut short before it answered is no longer
- * done. */
-type Look = State | 'cut';
+ * done, and a chat of a round at rest is as it reported, or has not reported. */
+type Look = State | 'cut' | 'done' | 'unreported';
+
+/** Where a chat of a round said its task stands, which stands while it rests. */
+interface Report {
+  state: 'done' | 'working' | 'waiting';
+  text: string;
+  at: string;
+}
 
 /** A question a waiting chat asks its owner, with the choices it offers. */
 interface Question {
@@ -161,6 +168,8 @@ interface Member {
   engine?: string;
   changes: Changes | null;
   heard: Heard | null;
+  report: Report | null;
+  shown: Look;
 }
 
 interface Round {
@@ -174,6 +183,7 @@ interface Round {
   done?: string | null;
   auto: boolean;
   asked: string | null;
+  finished: boolean;
   coordinator: Member;
   chats: Member[];
 }
@@ -323,6 +333,7 @@ interface Known {
   title: string;
   project: Project;
   state: State;
+  shown: Look;
   cut?: boolean;
   compacting: Compaction | null;
   hosted: boolean;
@@ -340,6 +351,8 @@ const STATES: Record<Look, { label: MessageKey; look: string }> = {
   idle: { label: 'workspace.state.idle', look: 'text-ink' },
   closed: { label: 'workspace.state.closed', look: 'text-muted' },
   cut: { label: 'workspace.state.cut', look: 'text-danger' },
+  done: { label: 'workspace.state.done', look: 'text-ink' },
+  unreported: { label: 'workspace.state.unreported', look: 'text-danger' },
 };
 
 const COMMANDS = ['workspace', 'commands'];
@@ -733,9 +746,6 @@ type Choose = (session: string) => void;
 /** A chat in the middle of a turn, or waiting on its owner within one. */
 const AT_WORK = new Set<State>(['working', 'waiting']);
 
-/** A chat that has done its part. */
-const FINISHED = new Set<Look>(['idle', 'closed']);
-
 const shownOf = ({ state, cut }: { state: State; cut?: boolean }): Look => (cut ? 'cut' : state);
 
 /** A tree the gate found green that no push has carried yet. */
@@ -924,9 +934,11 @@ function MemberLine({
   onChoose: Choose;
 }) {
   const { t } = useI18n();
-  const state = STATES[shownOf(member)];
+  const state = STATES[member.shown];
   const name = member.name !== member.title ? member.name : null;
-  const known = coordinator || name || member.context !== null || Boolean(member.changes?.files);
+  const report = member.report?.text;
+  const known =
+    coordinator || name || report || member.context !== null || Boolean(member.changes?.files);
   const line = (
     <Line
       title={member.title}
@@ -938,6 +950,11 @@ function MemberLine({
           <>
             {coordinator && <span>{t('workspace.coordinator')}</span>}
             {name && <span>{name}</span>}
+            {report && (
+              <span className="min-w-0 truncate" title={report}>
+                {report}
+              </span>
+            )}
             <Measures context={member.context} changes={member.changes} />
           </>
         )
@@ -1005,10 +1022,6 @@ function RoundOffers({ round, green }: { round: Round; green: boolean }) {
   const asked = (kind: Kind, text?: string) =>
     command.mutate({ kind, round: round.id, ...(text && { text }) });
   const lead = round.coordinator;
-  const finished =
-    Boolean(round.started) &&
-    round.chats.length > 0 &&
-    round.chats.every((chat) => FINISHED.has(shownOf(chat)));
   const consolidated = commands.data?.commands.some(
     (each) =>
       each.kind === 'consolidate' &&
@@ -1018,7 +1031,7 @@ function RoundOffers({ round, green }: { round: Round; green: boolean }) {
       Date.parse(each.changed_at) < Date.parse(lead.at),
   );
   const waiting = !round.started && round.chats.some((chat) => !chat.id);
-  const pushable = finished && lead.state === 'idle' && !round.asked && consolidated && green;
+  const pushable = round.finished && lead.state === 'idle' && !round.asked && consolidated && green;
   return (
     <>
       {waiting &&
@@ -2168,8 +2181,8 @@ function Conversation({
       <div className="flex min-w-0 items-center gap-1">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
           {chat.title}
-          <span className={`ml-2 text-xs font-normal ${STATES[shownOf(chat)].look}`}>
-            {t(chat.compacting ? 'workspace.state.compacting' : STATES[shownOf(chat)].label)}
+          <span className={`ml-2 text-xs font-normal ${STATES[chat.shown].look}`}>
+            {t(chat.compacting ? 'workspace.state.compacting' : STATES[chat.shown].label)}
           </span>
         </h2>
       </div>
@@ -2502,6 +2515,7 @@ function knownOf(projects: Project[]): Map<string, Known> {
           title: member.title,
           project,
           state: member.state,
+          shown: member.shown,
           cut: member.cut,
           compacting: member.compacting ?? null,
           hosted: member.hosted,
@@ -2519,6 +2533,7 @@ function knownOf(projects: Project[]): Map<string, Known> {
         title: chat.title,
         project,
         state: chat.state,
+        shown: shownOf(chat),
         cut: chat.cut,
         compacting: chat.compacting ?? null,
         hosted: chat.hosted,
@@ -3151,6 +3166,11 @@ function RestartButton({
   );
 }
 
+/** A chat of a round as an older workspace image lists it, which knows no reports. */
+function reported(member: Member): Member {
+  return { ...member, report: member.report ?? null, shown: member.shown ?? shownOf(member) };
+}
+
 /** The workspace's answer with what an older workspace image leaves out made empty. */
 function listed(given: Listed): Listed {
   return {
@@ -3163,7 +3183,13 @@ function listed(given: Listed): Listed {
       ...project,
       gate: project.gate ?? null,
       plan: project.plan ?? null,
-      rounds: (project.rounds ?? []).map((round) => ({ ...round, auto: round.auto ?? true })),
+      rounds: (project.rounds ?? []).map((round) => ({
+        ...round,
+        auto: round.auto ?? true,
+        finished: round.finished ?? false,
+        coordinator: reported(round.coordinator),
+        chats: round.chats.map(reported),
+      })),
       chats: (project.chats ?? []).map((chat) => ({
         ...chat,
         state: chat.state ?? (chat.open ? 'idle' : 'closed'),

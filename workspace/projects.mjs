@@ -4,7 +4,7 @@
 // running sessions; when that or a round changes, PONISTRA is told, and its page reads again.
 //
 // A round is a file `~/.claude/ponistra-rounds/<round>.json` (`nastavi` makes it, `objedini` closes
-// it): {round, folder, coordinator, created, started, closed, chats: [{prompt, sessionId}], named,
+// it): {round, folder, coordinator, created, started, closed, chats: [{prompt, sessionId, report}], named,
 // ended, archived, auto, when, fired, paused, done}. Between the two this service alone writes it,
 // but for `done`, which its coordinator writes: once the round is started it starts each chat
 // (chats.mjs) and names its session, and ends them once its owner closes its coordinator (`dismissed`),
@@ -769,10 +769,25 @@ const heardOf = (id, lines) => {
 const wordOf = (round, pending) =>
   pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind))?.text ?? null;
 
+// A chat of a round at rest says through its report whether its task is done or waits on its
+// owner, whichever engine runs it, as only the chat knows (SA8); what it reported before it went
+// back to work or was cut short no longer stands. The page shows what stands, and the owner's
+// notices and the round consolidating itself go by it.
+const reportedOn = (member, given) => {
+  const stands = AT_REST.has(member.state) && !member.cut && REPORTS.has(given?.state) && typeof given.at === 'string';
+  const report = stands ? { state: given.state, text: typeof given.text === 'string' ? given.text : '', at: given.at } : null;
+  const shown = member.cut ? 'cut' : !AT_REST.has(member.state) ? member.state : report ? (report.state === 'done' ? 'done' : report.state) : 'unreported';
+  return { ...member, report, shown };
+};
+
+const membersOf = (round, live, trees) =>
+  round.chats.map((chat) => reportedOn(memberOf(round.folder, live, trees, chat?.sessionId, chat?.prompt), chat?.report));
+
 const roundsOf = (live, trees, pending) =>
   roundFiles()
     .filter(({ round }) => !round.closed)
-    .map(({ id, round }) => ({
+    .map(({ id, round }) => ({ id, round, chats: membersOf(round, live, trees) }))
+    .map(({ id, round, chats }) => ({
       id,
       folder: round.folder,
       created: round.created ?? null,
@@ -782,8 +797,9 @@ const roundsOf = (live, trees, pending) =>
       done: round.done ?? null,
       auto: round.auto !== false,
       asked: wordOf(id, pending),
+      finished: Boolean(round.started) && chats.length > 0 && chats.every((chat) => chat.report?.state === 'done'),
       coordinator: memberOf(round.folder, live, trees, round.coordinator, null),
-      chats: round.chats.map((chat) => memberOf(round.folder, live, trees, chat?.sessionId, chat?.prompt)),
+      chats,
     }))
     .sort((one, other) => String(other.created).localeCompare(String(one.created)));
 
@@ -979,7 +995,7 @@ const led = () => {
     writeJson(file, round);
     if (naming) named(round);
     for (const chat of starting) {
-      begun(chat.sessionId, round.folder, chat.prompt.trim()).catch((error) =>
+      begun(chat.sessionId, round.folder, `${chat.prompt.trim()}\n\n${REPORTING}`).catch((error) =>
         console.error(`a chat of ${round.round} did not start`, error),
       );
     }
@@ -1051,6 +1067,11 @@ const openRound = (id) => {
 
 const RULES = '`~/.claude/skills/nastavi/SKILL.md`, odjeljak „3. Zadatak svakog chata”';
 
+// What every chat of a round is told besides its task, whichever engine runs it: the page, the
+// owner's notices and the round consolidating itself go by what it reports.
+const REPORTING =
+  'Kad ti je zadatak gotov ili ti za nastavak treba vlasnikova odluka, javi to Ponistrinim alatom `report_to_round`: stanje `done` ili `waiting` i u jednom retku granu ako je imaš, što se promijenilo i što ostaje otvoreno.';
+
 const leaderOf = (round) => `sesija \`coordinator\` iz \`~/.claude/ponistra-rounds/${round}.json\``;
 
 const titleIn = (folder, id) => {
@@ -1087,7 +1108,7 @@ const moved = (session, target, live) => {
     const members = brought.map((chat) => chat?.sessionId).filter((id) => SESSION.test(id ?? ''));
     said(
       session,
-      `Tvoj krug \`${led.id}\` spojen je u krug \`${target}\`. Više ne koordiniraš ni ne objedinjuješ: od sada si chat kruga \`${target}\` po pravilima iz ${RULES}, s oznakom \`${target}\`, a koordinator ti je ${leaderOf(target)}. Jednom porukom mu predaj stanje: svoje korake i područje, i za svaki chat kruga \`${led.id}\` korake, područje i što čeka. Ispravi \`round\` na \`${target}\` u retku \`sessions/\` za sebe i za chatove kruga \`${led.id}\` na ploči plana.`,
+      `Tvoj krug \`${led.id}\` spojen je u krug \`${target}\`. Više ne koordiniraš ni ne objedinjuješ: od sada si chat kruga \`${target}\` po pravilima iz ${RULES}, s oznakom \`${target}\`, a koordinator ti je ${leaderOf(target)}. Jednom porukom mu predaj stanje: svoje korake i područje, i za svaki chat kruga \`${led.id}\` korake, područje i što čeka. Ispravi \`round\` na \`${target}\` u retku \`sessions/\` za sebe i za chatove kruga \`${led.id}\` na ploči plana. ${REPORTING}`,
     );
     for (const id of members)
       said(
@@ -1112,7 +1133,7 @@ const moved = (session, target, live) => {
     }
     said(
       session,
-      `Premješten si u krug \`${target}\`. Od sada radiš kao chat tog kruga po pravilima iz ${RULES}, s oznakom \`${target}\`; koordinator ti je ${leaderOf(target)}. Tvoji koraci i područje ostaju ono na čemu si dosad radio. Upiši ili ispravi \`sessions/<svoje ime iz ListAgents>\` na ploči plana s \`round: ${target}\`, pa koordinatoru porukom javi koje korake i područje držiš i što si dosad promijenio.`,
+      `Premješten si u krug \`${target}\`. Od sada radiš kao chat tog kruga po pravilima iz ${RULES}, s oznakom \`${target}\`; koordinator ti je ${leaderOf(target)}. Tvoji koraci i područje ostaju ono na čemu si dosad radio. Upiši ili ispravi \`sessions/<svoje ime iz ListAgents>\` na ploči plana s \`round: ${target}\`, pa koordinatoru porukom javi koje korake i područje držiš i što si dosad promijenio. ${REPORTING}`,
     );
     said(
       round.coordinator,

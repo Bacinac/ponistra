@@ -725,6 +725,8 @@ export const en: Record<MessageKey, string> = {
   'workspace.state.idle': 'Done',
   'workspace.state.closed': 'Closed',
   'workspace.state.cut': 'Cut short',
+  'workspace.state.done': 'Done',
+  'workspace.state.unreported': 'No report',
   'workspace.state.compacting': 'Compacting',
   'workspace.compacting.over': 'longer than usual',
   'workspace.push': 'Push',

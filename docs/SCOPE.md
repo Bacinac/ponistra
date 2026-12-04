@@ -4914,9 +4914,20 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
   - *A round* is the file `~/.claude/ponistra-rounds/<round>.json` the `nastavi` skill writes. The
     service names its coordinator once (`named`), starts its chats once it is `started`, each with a
     session id it assigns, and ends them once it is `closed` (`ended`). No window owns a round (KR14's `claim` is gone).
+  - *A chat's report* (SA8, 2026-12-04): each chat of a round is told with its task to report
+    through Ponistra's tool `report_to_round` (`done`, `working`, `waiting`), kept as `report` of
+    its chat in the round's file. `projects.mjs` alone decides what stands: a report holds while
+    the chat rests (idle or closed, not cut short); each member is listed with `report` and
+    `shown` (`done`, `waiting`, `working` from its report, `unreported` at rest without one, else
+    its live state), each round with `finished` (started, with chats, all reported `done`). The
+    page, `notices.py` and consolidating by itself only read these. A word to a chat does not
+    clear its report, so a round consolidating, which messages its chats, does not start again.
+    An engine without MCP over HTTP (Antigravity) reaches Ponistra's tools through
+    `workspace/mcp-stdio.mjs`, a stdio bridge to the Streamable HTTP server with the same key and
+    chat mark.
   - *Consolidate by itself* is on for each round unless switched off. When every chat of a round
-    is done and its coordinator idle, the backend sends the coordinator "objedini sam od sebe"
-    once; the `objedini` skill then runs without asking, and any question, error or chat still at
+    has reported it is done and its coordinator is idle, the backend sends the coordinator
+    "objedini sam od sebe" once; the `objedini` skill then runs without asking, and any question, error or chat still at
     work stops it with a notice, the round waiting for its owner. A push never goes by itself.
   - *The agent's memory* (MEM1–MEM5, 2026-11-12). The memory files stay the source; Postgres
     (`apps/memory`) keeps only proposals, their history and what was last analysed. The workspace

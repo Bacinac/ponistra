@@ -174,7 +174,8 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   assert.equal(round.coordinator, coordinator);
   assert.equal(round.folder, FOLDER);
   const [one, two] = round.chats.map((chat) => chat.sessionId);
-  await until(() => saidTo(one).includes('Task one') && saidTo(two).includes('Task two'));
+  const begins = (session, task) => saidTo(session).some((text) => text.startsWith(`${task}\n\n`) && text.includes('`report_to_round`'));
+  await until(() => begins(one, 'Task one') && begins(two, 'Task two'));
 
   const reported = await asked('POST', 'agents/report', { caller: markOf(one), state: 'done', text: 'branch one, all green' });
   assert.equal(reported.body.state, 'done');
@@ -191,6 +192,22 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
     ['Task one', 'done'],
     ['Task two', null],
   ]);
+
+  // The page and the owner's notices go by what stands of the reports of the chats at rest.
+  const listedRound = async () => (await asked('GET', 'projects')).body.projects.flatMap((project) => project.rounds).find((each) => each.id === 'project-1');
+  const resting = await until(async () => {
+    const found = await listedRound();
+    return found?.chats.every((chat) => chat.state === 'idle') && found;
+  });
+  assert.deepEqual(resting.chats.map(({ shown, report }) => [shown, report?.text ?? null]), [
+    ['done', 'branch one, all green'],
+    ['unreported', null],
+  ]);
+  assert.equal(resting.finished, false);
+  await asked('POST', 'agents/report', { caller: markOf(two), state: 'waiting', text: 'which branch?' });
+  assert.deepEqual((await listedRound()).chats[1].shown, 'waiting');
+  await asked('POST', 'agents/report', { caller: markOf(two), state: 'done', text: 'branch two' });
+  assert.equal((await listedRound()).finished, true);
 
   assert.deepEqual((await asked('POST', 'agents/message', { caller: lead, to: two, text: 'how far?' })).body, { to: two });
   await until(() => saidTo(two).some((text) => text.startsWith(`<cross-session-message from="${coordinator}"`) && text.includes('how far?')));
