@@ -123,8 +123,9 @@ def replaced(own: Side, other: Side) -> bool:
     return other.system == own.system and not other.recovering and other.timeline > own.timeline
 
 
-def asked() -> Side | None:
-    """The peer's side, none while it cannot be reached."""
+def asked(quiet: bool = False) -> Side | None:
+    """The peer's side, none while it cannot be reached; quiet for a caller asking often, which
+    tells of the peer only as it comes and goes."""
     found = peer()
     if found is None:
         return None
@@ -132,7 +133,8 @@ def asked() -> Side | None:
         with psycopg.connect(conninfo(*found)) as other, other.cursor() as cursor:
             return side(cursor)
     except psycopg.Error as failed:
-        log.warning("standby: the peer at %s:%s does not answer: %s", *found, failed)
+        if not quiet:
+            log.warning("standby: the peer at %s:%s does not answer: %s", *found, failed)
         return None
 
 
@@ -160,6 +162,11 @@ def checked() -> Standby | None:
         return None
     with connection.cursor() as cursor:
         own = side(cursor)
+    return fenced(own, other)
+
+
+def fenced(own: Side, other: Side) -> Standby | None:
+    """The note that this installation was replaced, written now if the peer's side says so."""
     if own.recovering or not replaced(own, other):
         return None
     log.critical("standby: the peer was promoted past this installation, which stops serving")
@@ -246,14 +253,22 @@ def forgotten() -> None:
 
 
 def promoted() -> list[str]:
-    """Settles a standby promoted by hand: drops the reports its follower wrote on its primary's
-    side, which are no longer of anything, and points the installation's names at it; returns
-    those left to point by hand. Its peer is now the primary it replaced, for which watch keeps a
-    slot here against when it comes back as this one's standby."""
+    """Settles a standby promoted by hand: drops the reports its follower and the primary's address
+    service wrote on its primary's side, which are no longer of anything, and points the
+    installation's names at it; returns those left to point by hand. Its peer is now the primary
+    it replaced, for which watch keeps a slot here against when it comes back as this one's
+    standby."""
     from apps.network import address
 
     Standby.objects.filter(pk=1).update(
-        files_at=None, files_missing=0, files_behind=None, files_error=""
+        files_at=None,
+        files_missing=0,
+        files_behind=None,
+        files_error="",
+        address_at=None,
+        address_held=False,
+        address_elsewhere="",
+        address_error="",
     )
     return address.taken()
 
@@ -270,8 +285,10 @@ def upstream() -> str:
 
 def state() -> dict | None:
     """What the health page shows of the standby, none where the installation names no peer: where
-    it is, when its database and its files were last as here and how far behind, and why it is
-    late, if it is."""
+    it is, when its database and its files were last as here and how far behind, why it is late,
+    if it is, and who holds the pair's address."""
+    from . import lan
+
     found = peer()
     if found is None:
         return None
@@ -318,6 +335,7 @@ def state() -> dict | None:
         "database": database,
         "files": files,
         "problem": problem(slot, database, files, now),
+        "address": lan.state(row),
     }
 
 

@@ -40,6 +40,7 @@ GRACE = {
     "snapshots": timedelta(hours=1),
     "archive": timedelta(hours=1),
     "standby": timedelta(minutes=10),
+    "address": timedelta(minutes=2),
     "source": timedelta(hours=2),
 }
 # The least share of a disk left free.
@@ -86,6 +87,8 @@ def found() -> dict[str, dict]:
     following = standby.state()
     if following is not None and following["problem"]:
         problems["standby"] = {"error": following["problem"]}
+    if following is not None and following["address"] and following["address"]["problem"]:
+        problems["address"] = {"error": following["address"]["problem"]}
     for disk in views.disks():
         if disk["free"] < disk["total"] * FREE:
             problems[f"disk:{'+'.join(disk['holds'])}"] = {

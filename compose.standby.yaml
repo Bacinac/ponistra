@@ -7,3 +7,59 @@ services:
       - "${PONISTRA_POSTGRES_PORT:-5432}:5432"
     volumes:
       - ./volumes/blobs:/data/blobs:ro
+      - socket:/var/run/postgresql
+
+  address:
+    # With PONISTRA_ADDRESS, the profile ponistra pair adds: holds the pair's address on the host's
+    # interface while this installation is the primary (apps/backups/lan.py). In the host's
+    # network, where it reaches its Postgres only through the socket, and as root, since Docker
+    # gives a capability to no other user; netlink takes NET_ADMIN and the ARP frames NET_RAW.
+    profiles: [address]
+    image: ghcr.io/bacinac/ponistra-backend:${PONISTRA_VERSION:?set in .env}
+    container_name: ponistra_address
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    init: true
+    user: "0:0"
+    network_mode: host
+    entrypoint: ["python", "manage.py", "standby", "address"]
+    # Only what it uses, not .env: ponistra promote rewrites .env, and a container made anew then
+    # would leave the address unheld for as long as it starts. The socket lets it in on trust, and
+    # the settings it does not use stand in only for the backend's to load.
+    environment:
+      PONISTRA_ENV: prod
+      PONISTRA_SECRET_KEY: ${PONISTRA_SECRET_KEY:?set in .env}
+      PONISTRA_PEER: ${PONISTRA_PEER:-}
+      PONISTRA_ADDRESS: ${PONISTRA_ADDRESS:-}
+      POSTGRES_HOST: /run/postgresql
+      POSTGRES_PASSWORD: unused
+      PONISTRA_ALLOWED_HOSTS: unused
+      PONISTRA_PUBLIC_URL: http://unused
+      PONISTRA_LIVEKIT: unused
+      PONISTRA_LIVEKIT_SECRET: unused
+    volumes:
+      - socket:/run/postgresql
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges=true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    # Long enough to let the address go before Docker kills it.
+    stop_grace_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  # Postgres's socket, the address service's way to it from the host's network.
+  socket:

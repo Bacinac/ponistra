@@ -52,7 +52,8 @@ class Migrated(models.Model):
 class Standby(models.Model):
     """This installation's side of a standby pair (standby.py), in one row: what its standby last
     told of the files it still lacks, and, on an installation its standby was promoted past, when
-    it found that out, which keeps it from serving until it is made the new primary's standby."""
+    it found that out, which keeps it from serving until it is made the new primary's standby, and
+    whether it holds the pair's address."""
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     files_at = models.DateTimeField(null=True)
@@ -60,6 +61,11 @@ class Standby(models.Model):
     files_behind = models.DateTimeField(null=True)
     files_error = models.TextField(blank=True)
     replaced_at = models.DateTimeField(null=True)
+    # The pair's address as this installation's address service (lan.py) last reported it.
+    address_at = models.DateTimeField(null=True)
+    address_held = models.BooleanField(default=False)
+    address_elsewhere = models.CharField(max_length=17, blank=True)
+    address_error = models.TextField(blank=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_standby")]

@@ -126,6 +126,7 @@ test('the primary shows its standby, how far behind it is and why it is late', a
           error: 'the primary’s file abc does not match its name',
         },
         problem: 'files_failed',
+        address: null,
       },
     }),
   });
@@ -139,6 +140,42 @@ test('the primary shows its standby, how far behind it is and why it is late', a
   expect(within(section).getByText('10.0.0.7:5432')).toBeTruthy();
   expect(within(section).getByText('0:40:00')).toBeTruthy();
   expect(within(section).getByText('3')).toBeTruthy();
+});
+
+test('the primary shows whether it holds the pair’s address and who does instead', async () => {
+  serve({
+    'GET /api/health': () => ({
+      ...health,
+      offsite: { locked: 30, setting },
+      problems: [{ key: 'address', since: '2026-12-04T09:00:00Z' }],
+      standby: {
+        peer: '10.0.0.7:5432',
+        database: null,
+        files: null,
+        problem: 'disconnected',
+        address: {
+          address: '10.0.0.10',
+          held: false,
+          at: '2026-12-04T10:00:00Z',
+          elsewhere: '02:00:00:00:02:12',
+          error: '',
+          problem: 'address_elsewhere',
+        },
+      },
+    }),
+  });
+  open('/health', { is_admin: true });
+
+  const section = await screen.findByRole('region', { name: 'Pričuvna instalacija' });
+  expect(screen.getByText('Adresa instalacije nije na glavnoj')).toBeTruthy();
+  expect(section.textContent).toContain(
+    'Adresu para drži drugi uređaj, a pričuvna instalacija ne potvrđuje da je ova glavna: 02:00:00:00:02:12',
+  );
+  const row = within(section).getByText('Adresa para').closest('tr')!;
+  expect(row.textContent).toContain('10.0.0.10');
+  expect(within(section).getByText('Na ovoj instalaciji').closest('tr')!.textContent).toContain(
+    'Ne',
+  );
 });
 
 test('an installation without a peer shows no standby', async () => {

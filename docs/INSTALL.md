@@ -259,6 +259,12 @@ On the primary, with the address its standby is reached at from there:
 ./ponistra pair 10.0.0.7
 ```
 
+It asks for the pair's address: an unused IPv4 address of the local network
+both servers stand in, which whichever of them is the primary holds, or empty
+for none (`PONISTRA_ADDRESS=` ahead answers it). Point what in that network
+leads to the installation, the router's forwarded ports and a local proxy's
+origin, at this address rather than at either server's own.
+
 On the standby, in an empty directory holding a copy of the primary's `.env`
 and its `ponistra` command, with the address the primary is reached at from
 there:
@@ -277,7 +283,8 @@ database runs, copies the database, starts Postgres and the follower and waits
 until the log streams.
 
 **System health** on the primary shows **Standby installation**: its address,
-the last moment its database and its files hold and how far each is behind.
+the last moment its database and its files hold and how far each is behind,
+and the pair's address and whether this installation holds it.
 A standby disconnected, more than five minutes behind on the database or thirty
 on the files is reported as a problem after ten minutes, as a failed snapshot
 is. The primary keeps up to 16 GB of log for a standby that does not receive
@@ -288,6 +295,20 @@ migrated to, so update the primary first. A release on a newer major version of
 Postgres makes the standby copy the database again. `./ponistra pair none` on
 the primary lets the standby go.
 
+### The pair's address
+
+The service `address` (`compose.standby.yaml`) runs on both servers in the
+host's network, with `NET_ADMIN` and `NET_RAW` only. It holds the pair's
+address on the interface of its network while its installation is the primary:
+its database not in recovery and not replaced (the fence below). It adds the
+address over netlink and announces it with gratuitous ARP, so the router's and
+the other devices' caches follow at once; the standby and a replaced primary
+let it go, as does the service when it stops. A primary that does not hold the
+address takes it when its peer vouches for it, or when no other device answers
+an ARP probe for it: an old primary back while it cannot reach the new one
+finds the address answered and leaves it, and **System health** says which
+hardware address holds it. Only IPv4, and both servers in one broadcast domain.
+
 ### Promotion
 
 On the standby:
@@ -297,6 +318,8 @@ On the standby:
 ```
 
 promotes its database, starts the release on it and takes its first snapshot.
+The pair's address follows within about two seconds of the command, before
+Ponistra itself has started.
 With a Cloudflare token under **Network**, it points the direct names at its
 own public address and the domain at its `PONISTRA_FRONT`; it prints any name
 left to point by hand. The off-site copy continues in the bucket's current
@@ -316,8 +339,9 @@ On the old primary, with the address of the new one:
 ./ponistra standby 10.0.0.7
 ```
 
-rewinds its database onto the new primary's with `pg_rewind`, or copies it
-anew where that cannot be done, and makes it the new primary's standby. To have
+rewinds its database onto the new primary's with `pg_rewind`, taking the log
+it has already archived from `volumes/wal`, or copies it anew where that cannot
+be done, and makes it the new primary's standby. To have
 the original roles back, promote it in turn and run `ponistra standby` on the
 other.
 

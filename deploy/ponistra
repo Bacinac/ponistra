@@ -39,6 +39,8 @@
 # after its standby was promoted serves nothing until ponistra standby makes it the new one's.
 # PONISTRA_FRONT is what the domain is pointed at when an installation behind a proxy or tunnel
 # takes over, each of the pair its own, and Postgres is published on PONISTRA_POSTGRES_PORT.
+# PONISTRA_ADDRESS, which ponistra pair asks for, is an IPv4 address of the local network both
+# servers stand in that the primary holds and the network's forwarded ports and proxies lead to.
 set -eu
 
 RELEASE=@RELEASE@
@@ -613,6 +615,36 @@ paired() {
 	[ -z "$1" ] || printf 'PONISTRA_PEER=%s\n' "$1" >> .env
 }
 
+# The pair's address in the local network, $1, or none, with the profile of the service that holds
+# it on the primary (compose.standby.yaml).
+addressed() {
+	sed -i '/^PONISTRA_ADDRESS=/d' .env
+	profiles=$(setting COMPOSE_PROFILES | tr ',' '\n' | grep -vx address | paste -s -d, -)
+	if [ -n "$1" ]; then
+		printf 'PONISTRA_ADDRESS=%s\n' "$1" >> .env
+		profiles="${profiles:+$profiles,}address"
+	fi
+	sed -i '/^COMPOSE_PROFILES=/d' .env
+	[ -z "$profiles" ] || printf 'COMPOSE_PROFILES=%s\n' "$profiles" >> .env
+}
+
+# Waits for the address service to report whether it holds the pair's address, and says so.
+holding() {
+	address=$(setting PONISTRA_ADDRESS)
+	[ -n "$address" ] || return 0
+	for _ in $(seq 15); do
+		held=$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT address_held, address_elsewhere, address_error FROM backups_standby WHERE address_at > now() - interval '1 minute'" 2>/dev/null) || held=
+		case "$held" in
+			t\|*) echo "This installation holds the pair's address $address"; return 0 ;;
+			f\|?*\|*) echo "ponistra: $address is answered by ${held#f|}, which keeps it while the peer does not vouch for this installation" >&2; return 1 ;;
+			f\|\|?*) echo "ponistra: $address could not be taken: ${held#f||}" >&2; return 1 ;;
+		esac
+		sleep 2
+	done
+	echo "ponistra: the address service did not take $address; docker compose logs address" >&2
+	return 1
+}
+
 # The backend's command on this side of the pair, in a container of its own beside Postgres.
 standing() {
 	docker compose run --rm --no-deps -T --entrypoint python backend manage.py standby "$@"
@@ -626,36 +658,56 @@ pair() {
 		[ -n "$(setting PONISTRA_PEER)" ] || fail "no standby follows this installation"
 		docker compose exec -T backend python manage.py standby forget || fail "the standby's slot and role could not be dropped"
 		paired ""
+		addressed ""
 		overlaid without
 		volumes
 		started || fail "Ponistra did not start without its standby; docker compose logs postgres backend"
 		echo "No standby follows this installation any more"
 		return 0
 	fi
+	if [ -z "${PONISTRA_ADDRESS+set}" ]; then
+		current=$(setting PONISTRA_ADDRESS)
+		printf 'The address of the pair in this network, which the primary holds and forwarded ports lead to: an unused IPv4 address of the network both servers stand in, or empty for none [%s]: ' "$current"
+		read -r PONISTRA_ADDRESS
+		PONISTRA_ADDRESS=${PONISTRA_ADDRESS:-$current}
+	fi
+	case "$PONISTRA_ADDRESS" in
+		*[!0-9.]*) fail "the pair's address is an IPv4 address, not $PONISTRA_ADDRESS" ;;
+	esac
 	paired "$1"
+	addressed "$PONISTRA_ADDRESS"
 	overlaid with
 	volumes
 	started || fail "Ponistra did not start with Postgres published for its standby; docker compose logs postgres backend"
 	docker compose exec -T backend python manage.py standby allow || fail "the standby's slot and role could not be made"
+	holding || fail "Ponistra runs and its standby may follow, but this installation does not hold the pair's address"
 	echo "Postgres is published on port $(setting PONISTRA_POSTGRES_PORT | grep . || echo 5432); on $1, in a directory holding a copy"
 	echo "of this .env and the ponistra command: sh ponistra standby <the address this server is reached at from there>"
 }
 
 # Run in Postgres's image as root, with CONN the primary's: the cluster rewound onto the primary's
 # timeline where it was the primary the standby replaced, else a new base backup in its place, and
-# made the primary's standby. A cluster of another major goes once the new one stands.
+# made the primary's standby. A cluster of another major goes once the new one stands. The rewind
+# reads the segments since the checkpoint the two clusters last shared from the cluster's own
+# archive in /wal, where they have gone from pg_wal once archived; ponistra's snapshots keep
+# /wal back to the base before the newest.
 SEED=$(cat <<'EOF'
 set -eu
 data=$PGDATA
 as() { gosu postgres "$@"; }
-if [ -s "$data/PG_VERSION" ] && [ ! -f "$data/standby.signal" ] && as pg_rewind --target-pgdata="$data" --source-server="$CONN" --progress; then
+rewound() {
+	[ -s "$data/PG_VERSION" ] && [ ! -f "$data/standby.signal" ] || return 1
+	echo "restore_command = '[ -f /wal/%f.gz ] && gunzip -c /wal/%f.gz > %p'" >> "$data/postgresql.auto.conf"
+	as pg_rewind --target-pgdata="$data" --source-server="$CONN" --restore-target-wal --progress
+}
+if rewound; then
 	echo "rewound onto the primary"
 else
 	find "$data" -mindepth 1 -delete 2>/dev/null || true
 	install -d -o postgres -g postgres -m 700 "$data"
 	as pg_basebackup --pgdata="$data" --dbname="$CONN" --wal-method=stream --slot=standby --checkpoint=fast --progress
 fi
-sed -i '/^primary_conninfo/d; /^primary_slot_name/d' "$data/postgresql.auto.conf"
+sed -i '/^primary_conninfo/d; /^primary_slot_name/d; /^restore_command/d' "$data/postgresql.auto.conf"
 printf "primary_conninfo = '%s'\nprimary_slot_name = 'standby'\n" "$CONN" >> "$data/postgresql.auto.conf"
 as touch "$data/standby.signal"
 for other in /var/lib/postgresql/*/docker; do
@@ -664,11 +716,13 @@ done
 EOF
 )
 
-# The standby's Postgres and follower running and the rest of the installation not, which starts
-# once the standby is promoted; waits until the database streams from the primary.
+# The standby's Postgres, follower and address service running and the rest of the installation
+# not, which starts once the standby is promoted; waits until the database streams from the
+# primary. The address service takes the pair's address as soon as the database is promoted.
 following() {
 	docker compose rm -f -s frontend backend converter reader ocr printer livekit recorder tunnel workspace >/dev/null 2>&1 || true
-	docker compose up -d --wait --quiet-pull postgres follower || return 1
+	# shellcheck disable=SC2046
+	docker compose up -d --wait --quiet-pull postgres follower $([ -z "$(setting PONISTRA_ADDRESS)" ] || echo address) || return 1
 	for _ in $(seq 60); do
 		[ "$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT status FROM pg_stat_wal_receiver")" = streaming ] && return 0
 		sleep 2
@@ -762,6 +816,7 @@ promote() {
 	echo "Ponistra $version runs here as the primary in place of $(setting PONISTRA_PEER), which serves nothing once it is back;"
 	echo "ponistra standby <this server's address> there makes it this one's standby"
 	[ -z "$left" ] || echo "Point these at this server yourself: $left"
+	holding || echo "ponistra: this installation runs as the primary without the pair's address; System health tells why" >&2
 	# A standby keeps no snapshots: the promoted installation restores to nothing until its first.
 	backup || echo "ponistra: the first snapshot of the promoted installation failed; ponistra backup tries again" >&2
 }
@@ -774,6 +829,8 @@ status() {
 	elif [ -n "$(setting PONISTRA_PEER)" ]; then
 		echo "followed by the standby at $(setting PONISTRA_PEER)"
 	fi
+	[ -z "$(setting PONISTRA_ADDRESS)" ] || echo "the pair's address $(setting PONISTRA_ADDRESS)"
+
 }
 
 case "${1:-}" in

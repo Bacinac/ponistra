@@ -7,10 +7,11 @@ A second installation on another server continuously follows the primary's datab
 ### Setting it up
 
 1. On the primary server, in the installation's directory, run `./ponistra pair <standby address>` with the address at which the primary server reaches the standby.
-2. On the standby server, open an empty directory and copy the primary installation's `.env` file and `ponistra` command into it.
-3. Run `sh ponistra standby <primary address>` with the address at which the standby server reaches the primary.
-4. When asked where the domain points after a takeover, enter the `<id>.cfargotunnel.com` address of the standby server's Cloudflare tunnel, or leave it empty if TLS ends on the standby or you point the names yourself.
-5. On the primary installation's {t:health.title} page, under {t:health.standby}, check that the standby reports.
+2. When asked for the pair's address, enter an unused IPv4 address of the local network both servers stand in, or leave it empty if the pair needs none. Point the ports forwarded on the router and the local proxy at this address instead of at the primary server's own.
+3. On the standby server, open an empty directory and copy the primary installation's `.env` file and `ponistra` command into it.
+4. Run `sh ponistra standby <primary address>` with the address at which the standby server reaches the primary.
+5. When asked where the domain points after a takeover, enter the `<id>.cfargotunnel.com` address of the standby server's Cloudflare tunnel, or leave it empty if TLS ends on the standby or you point the names yourself.
+6. On the primary installation's {t:health.title} page, under {t:health.standby}, check that the standby reports.
 
 ### Taking over
 
@@ -27,7 +28,7 @@ A second installation on another server continuously follows the primary's datab
 
 The standby's database receives the primary's database changes continuously, within a few seconds. Every 10 seconds the standby fetches from the primary the files the database names that it does not have yet, and checks each before keeping it. Once an hour it goes through all files, moves the deleted ones aside and keeps them for 7 days, as the primary does. Nothing else runs on the standby until it takes over, so nobody can sign in there. The connection between the servers goes over TLS, with a password derived from the installation's secret.
 
-Under {t:health.standby} stand the {t:health.standby.peer}, the last moment the standby's database and files hold ({t:health.standby.database}, {t:health.standby.files}), how far each is behind ({t:health.standby.databaseLag}, {t:health.standby.filesLag}) and the {t:health.standby.missing}. When the standby does not follow, the reason stands below the heading:
+Under {t:health.standby} stand the {t:health.standby.peer}, the last moment the standby's database and files hold ({t:health.standby.database}, {t:health.standby.files}), how far each is behind ({t:health.standby.databaseLag}, {t:health.standby.filesLag}) and the {t:health.standby.missing}. If the pair has an address, the {t:health.standby.address} and whether it is {t:health.standby.addressHere} stand there too. When the standby does not follow, the reason stands below the heading:
 
 - {t:health.standby.problem.no_slot}
 - {t:health.standby.problem.disconnected}
@@ -38,9 +39,18 @@ Under {t:health.standby} stand the {t:health.standby.peer}, the last moment the 
 - {t:health.standby.problem.files_failed} The reason follows.
 - {t:health.standby.problem.files_late} The oldest missing file is more than 30 minutes behind.
 
-If it lasts 10 minutes, the problem {t:health.problem.standby} stands under {t:health.problems} on the [System health](help:admin/health) page, is written to the journal and reaches the administrators as a notification.
+When the primary does not hold the pair's address, the reason stands there as well:
 
-On a takeover the standby becomes the primary, starts Ponistra and takes its first snapshot at once. If a Cloudflare token is saved under [Network](help:admin/network), it points the direct names at its own public address and the domain at its own tunnel. The off-site copy continues in the same bucket, so the old primary's snapshots stay available for a restore.
+- {t:health.standby.problem.address_silent} It has not reported for more than 3 minutes.
+- {t:health.standby.problem.address_failed} The reason follows.
+- {t:health.standby.problem.address_elsewhere} The hardware address of the device follows.
+- {t:health.standby.problem.address_free}
+
+If it lasts 2 minutes, the problem {t:health.problem.address} stands under {t:health.problems} too, and reaches the administrators the same way. If the standby's problem lasts 10 minutes, the problem {t:health.problem.standby} stands under {t:health.problems} on the [System health](help:admin/health) page, is written to the journal and reaches the administrators as a notification.
+
+The pair's address is held by the primary only: it adds the address to its network interface and announces it to the local network, so the router and the other devices send to it at once. The standby and an old primary that was replaced let it go. A primary that does not hold the address takes it when the standby confirms it is the primary, or when no other device in the network answers for it, so an old primary that comes back while it cannot reach the new one leaves the address to it.
+
+On a takeover the standby becomes the primary and holds the pair's address within a few seconds, then starts Ponistra and takes its first snapshot. If a Cloudflare token is saved under [Network](help:admin/network), it points the direct names at its own public address and the domain at its own tunnel. The off-site copy continues in the same bucket, so the old primary's snapshots stay available for a restore.
 
 The old primary, once back, asks the standby whether it took over and, if it did, stops working. It remembers that across restarts, whether or not it can reach the new primary. The `ponistra standby` command on it brings its database to the new primary's state and makes it the new primary's standby.
 
@@ -51,6 +61,8 @@ The old primary, once back, asks the standby whether it took over and, if it did
 - The standby runs the same version of Ponistra as the primary: `./ponistra update` on the standby takes the one the primary's database was updated to, so update the primary first.
 - Ponistra on the standby takes no snapshots until it takes over.
 - The standby server must reach the primary server's database port (5432), and the primary the same port of the standby.
+- The pair's address is an IPv4 address, and both servers must stand in the same local network.
+- If the old primary's server still answers for the pair's address but its database cannot be reached, the new primary does not take the address: stop the old server.
 
 ## Related
 

@@ -3455,6 +3455,7 @@ export const hr = {
   'health.problem.archive': 'Arhiviranje izmjena baze kasni',
   'health.problem.offsite': 'Kopija izvan poslužitelja kasni',
   'health.problem.standby': 'Pričuvna instalacija zaostaje',
+  'health.problem.address': 'Adresa instalacije nije na glavnoj',
   'health.problem.source': 'Izvor korisnika se ne može pročitati',
   'journal.title': 'Dnevnik',
   'journal.group': 'Vrsta',
@@ -3592,6 +3593,15 @@ export const hr = {
   'health.standby.problem.files_silent': 'Pričuvna instalacija ne javlja stanje datoteka.',
   'health.standby.problem.files_failed': 'Pričuvna instalacija ne uspijeva preuzeti datoteke:',
   'health.standby.problem.files_late': 'Datoteke pričuvne instalacije zaostaju.',
+  'health.standby.address': 'Adresa para',
+  'health.standby.addressHere': 'Na ovoj instalaciji',
+  'health.standby.addressHere.yes': 'Da',
+  'health.standby.addressHere.no': 'Ne',
+  'health.standby.problem.address_silent': 'Servis adrese para ne javlja stanje.',
+  'health.standby.problem.address_failed': 'Adresu para nije moguće postaviti:',
+  'health.standby.problem.address_elsewhere':
+    'Adresu para drži drugi uređaj, a pričuvna instalacija ne potvrđuje da je ova glavna:',
+  'health.standby.problem.address_free': 'Adresa para nije na ovoj instalaciji.',
   'health.kit.title': 'Paket za oporavak',
   'health.kit.note':
     'Ključ za nuždu prikazuje se samo sada. Spremite paket izvan ovog poslužitelja, primjerice u upravitelj lozinki ili ispisan u sef: s njim se instalacija naredbom ponistra recover vraća na novom poslužitelju i kad ovoga više nema.',

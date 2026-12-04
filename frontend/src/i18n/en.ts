@@ -3466,6 +3466,7 @@ export const en: Record<MessageKey, string> = {
   'health.problem.archive': "Archiving the database's changes is late",
   'health.problem.offsite': 'The off-site copy is late',
   'health.problem.standby': 'The standby installation is behind',
+  'health.problem.address': "The installation's address is not on the primary",
   'health.problem.source': 'The user source cannot be read',
   'journal.title': 'Journal',
   'journal.group': 'Kind',
@@ -3602,6 +3603,15 @@ export const en: Record<MessageKey, string> = {
   'health.standby.problem.files_silent': 'The standby installation does not report its files.',
   'health.standby.problem.files_failed': 'The standby installation fails to fetch files:',
   'health.standby.problem.files_late': "The standby installation's files are behind.",
+  'health.standby.address': "Pair's address",
+  'health.standby.addressHere': 'On this installation',
+  'health.standby.addressHere.yes': 'Yes',
+  'health.standby.addressHere.no': 'No',
+  'health.standby.problem.address_silent': "The pair's address service does not report.",
+  'health.standby.problem.address_failed': "The pair's address cannot be set:",
+  'health.standby.problem.address_elsewhere':
+    "Another device holds the pair's address, and the standby does not confirm this installation is the primary:",
+  'health.standby.problem.address_free': "The pair's address is not on this installation.",
   'health.kit.title': 'Recovery kit',
   'health.kit.note':
     'The emergency key is shown only now. Keep the kit away from this server, say in a password manager or printed in a safe: with it, ponistra recover brings the installation back on a new server even once this one is gone.',

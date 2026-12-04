@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db.utils import ProgrammingError
 from django.utils import timezone
 
-from apps.backups import standby
+from apps.backups import lan, standby
 
 
 class Command(BaseCommand):
@@ -10,14 +10,24 @@ class Command(BaseCommand):
         "The installation's side of a standby pair: fence refuses to start one its standby was "
         "promoted past, allow lets the peer in, forget lets it out again, conninfo prints how the "
         "peer is reached, upstream names the release the primary runs, follow runs the standby's "
-        "follower and promoted settles a promoted standby, printing the names left to point."
+        "follower, address holds the pair's address while this installation is the primary and "
+        "promoted settles a promoted standby, printing the names left to point."
     )
     requires_system_checks = []
 
     def add_arguments(self, parser):
         parser.add_argument(
             "action",
-            choices=["fence", "allow", "forget", "conninfo", "upstream", "follow", "promoted"],
+            choices=[
+                "fence",
+                "allow",
+                "forget",
+                "conninfo",
+                "upstream",
+                "follow",
+                "address",
+                "promoted",
+            ],
         )
 
     def handle(self, *args, action, **options):
@@ -36,6 +46,8 @@ class Command(BaseCommand):
             self.stdout.write(standby.upstream())
         elif action == "follow":
             standby.follow()
+        elif action == "address":
+            lan.hold()
         else:
             for name in standby.promoted():
                 self.stdout.write(name)

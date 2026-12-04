@@ -147,8 +147,22 @@ def test_a_user_source_that_cannot_be_read_is_raised_after_its_grace_and_resolve
 
 
 def test_a_standby_that_stopped_following_is_a_problem(installation, monkeypatch):
-    following = {"peer": "standby.example.org:5432", "problem": "slot_lost"}
+    following = {"peer": "standby.example.org:5432", "problem": "slot_lost", "address": None}
     monkeypatch.setattr(watch.standby, "state", lambda: following)
     assert watch.found() == {"standby": {"error": "slot_lost"}}
     following["problem"] = ""
     assert watch.found() == {}
+
+
+def test_a_pair_address_the_primary_does_not_hold_is_a_problem_of_its_own(
+    installation, monkeypatch
+):
+    address = {"address": "192.168.1.106", "held": False, "problem": "address_elsewhere"}
+    following = {"peer": "standby.example.org:5432", "problem": "", "address": address}
+    monkeypatch.setattr(watch.standby, "state", lambda: following)
+    assert watch.found() == {"address": {"error": "address_elsewhere"}}
+    assert watch.grace("address") == timedelta(minutes=2)
+    address["problem"] = ""
+    assert watch.found() == {}
+    notice = Notice(kind=Notice.Kind.HEALTH, data={"problem": "address"})
+    assert notices.worded(notice, "hr", 0)["body"] == "Adresa instalacije nije na glavnoj"

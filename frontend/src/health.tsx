@@ -72,12 +72,23 @@ type StandbyProblem =
   | 'files_failed'
   | 'files_late';
 
-/** The standby as the primary sees it: lags in seconds, `at` the last moment the standby holds. */
+type AddressProblem = 'address_silent' | 'address_failed' | 'address_elsewhere' | 'address_free';
+
+/** The standby as the primary sees it: lags in seconds, `at` the last moment the standby holds;
+    `address` the pair's own in the local network, where it has one. */
 interface Standby {
   peer: string;
   database: { at: string | null; lag: number; behind: number } | null;
   files: { at: string; reported: string; lag: number; missing: number; error: string } | null;
   problem: StandbyProblem | '';
+  address: {
+    address: string;
+    held: boolean;
+    at: string | null;
+    elsewhere: string;
+    error: string;
+    problem: AddressProblem | '';
+  } | null;
 }
 
 /** Everything a new server needs to bring the installation back from the bucket, shown once. */
@@ -447,13 +458,20 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
 
 function StandbySection({ standby }: { standby: Standby }) {
   const { t, formatDate, formatDuration, formatNumber } = useI18n();
-  const { database, files, problem } = standby;
+  const { database, files, problem, address } = standby;
   return (
     <Section heading={t('health.standby')}>
       {problem && (
         <p className="text-sm text-danger">
           {t(`health.standby.problem.${problem}`)}
           {problem === 'files_failed' && files ? ` ${files.error}` : ''}
+        </p>
+      )}
+      {address?.problem && (
+        <p className="text-sm text-danger">
+          {t(`health.standby.problem.${address.problem}`)}
+          {address.problem === 'address_failed' ? ` ${address.error}` : ''}
+          {address.problem === 'address_elsewhere' ? ` ${address.elsewhere}` : ''}
         </p>
       )}
       <Rows
@@ -464,6 +482,19 @@ function StandbySection({ standby }: { standby: Standby }) {
           [t('health.standby.files'), files ? formatDate(files.at) : '–'],
           [t('health.standby.filesLag'), files ? formatDuration(files.lag * 1000) : '–'],
           [t('health.standby.missing'), files ? formatNumber(files.missing) : '–'],
+          ...(address
+            ? ([
+                [t('health.standby.address'), address.address],
+                [
+                  t('health.standby.addressHere'),
+                  t(
+                    address.held
+                      ? 'health.standby.addressHere.yes'
+                      : 'health.standby.addressHere.no',
+                  ),
+                ],
+              ] as [string, string][])
+            : []),
         ]}
       />
     </Section>
