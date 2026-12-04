@@ -21,7 +21,7 @@ from apps.meetings.tests.test_rings import Tab, colleague_cookie
 from apps.users import sessions
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
-from apps.workspace.models import Aside, Command
+from apps.workspace.models import Aside, Command, Hidden
 from apps.workspace.views import CONFIRMED_FOR
 
 pytestmark = pytest.mark.django_db
@@ -88,6 +88,7 @@ def test_the_owner_reads_the_projects_with_the_workspaces_token(owner, workspace
     assert response.json() == {
         **LISTED,
         "projects": [{**project, "plan": None, "aside": False} for project in LISTED["projects"]],
+        "hidden": [],
     }
     [asked] = workspace.asked
     assert (asked.method, str(asked.url)) == ("GET", "http://workspace:8081/ponistra/projects")
@@ -594,6 +595,38 @@ def test_nobody_but_the_owner_moves_a_project(api, settings):
     moved = api.post("/api/workspace/projects", {"name": "alpha", "aside": True}, JSON)
     assert moved.status_code == 403
     assert not Aside.objects.exists()
+
+
+def test_the_owner_hides_an_engines_limits_and_shows_them_again(owner, workspace):
+    hidden = owner.post("/api/workspace/engines", {"name": "codex", "limits": False}, JSON)
+    assert hidden.status_code == 204
+    owner.post("/api/workspace/engines", {"name": "codex", "limits": False}, JSON)
+    owner.post("/api/workspace/engines", {"name": "antigravity", "limits": False}, JSON)
+    assert owner.get("/api/workspace/projects").json()["hidden"] == ["antigravity", "codex"]
+    shown = owner.post("/api/workspace/engines", {"name": "codex", "limits": True}, JSON)
+    assert shown.status_code == 204
+    assert owner.get("/api/workspace/projects").json()["hidden"] == ["antigravity"]
+
+
+@pytest.mark.parametrize(
+    ("given", "error"),
+    [
+        ({"limits": False}, "invalid_engine"),
+        ({"name": "Codex", "limits": False}, "invalid_engine"),
+        ({"name": "codex"}, "invalid_limits"),
+        ({"name": "codex", "limits": "no"}, "invalid_limits"),
+    ],
+)
+def test_only_an_engine_named_and_shown_or_hidden_is_changed(owner, given, error):
+    refused = owner.post("/api/workspace/engines", given, JSON)
+    assert (refused.status_code, refused.json()) == (400, {"error": error})
+
+
+def test_nobody_but_the_owner_hides_an_engines_limits(api, settings):
+    settings.WORKSPACE = "owner@example.com"
+    hidden = api.post("/api/workspace/engines", {"name": "codex", "limits": False}, JSON)
+    assert hidden.status_code == 403
+    assert not Hidden.objects.exists()
 
 
 @pytest.mark.parametrize("token", ["", "Bearer wrong", "token"])

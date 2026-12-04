@@ -56,7 +56,7 @@ export function Limits({
   measuring = false,
 }: {
   usage: Usage | null;
-  heading?: string;
+  heading: string;
   onMeasure?: () => void;
   measuring?: boolean;
 }) {
@@ -73,7 +73,7 @@ export function Limits({
     <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
       <div className="flex items-baseline justify-between gap-2">
         <h3 id={heading} className={HEADING}>
-          {named ?? t('workspace.limits')}
+          {named}
         </h3>
         <button
           type="button"

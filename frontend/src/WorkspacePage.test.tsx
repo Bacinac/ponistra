@@ -1037,8 +1037,8 @@ const ENGINE = {
   signing: null,
   refused: null,
 };
-const CLAUDE = { ...ENGINE, name: 'claude', title: 'Claude', vendor: 'Anthropic', signsIn: false };
-const CODEX = { ...ENGINE, name: 'codex', title: 'Codex', vendor: 'OpenAI', signsIn: true };
+const CLAUDE = { ...ENGINE, name: 'claude', title: 'Claude', vendor: 'Anthropic' };
+const CODEX = { ...ENGINE, name: 'codex', title: 'Codex', vendor: 'OpenAI' };
 
 test('a new chat starts on the model of any engine signed in, offered by engine', async () => {
   const asked: Asked[] = [];
@@ -1079,42 +1079,34 @@ test('a new chat starts on the model of any engine signed in, offered by engine'
   );
 });
 
-test('an engine signs in beside the limits: its page opens in the browser and takes back what it gave', async () => {
-  const asked: Asked[] = [];
-  let codex: Omit<typeof CODEX, 'signing'> & {
-    signing: { url: string | null; finishing: boolean } | null;
-  } = {
-    ...CODEX,
-    signedIn: false,
+test('the side bar shows alike the limits of each engine signed in whose owner did not hide them', async () => {
+  const usage = {
+    at: AT,
+    windows: [{ kind: 'week', name: null, percent: 20, resets: '2026-11-15T21:00:00Z' }],
+    credits: null,
+    error: null,
   };
   served({
-    'POST /api/workspace/commands': async (request: Request) => {
-      const given = (await request.json()) as Asked;
-      asked.push(given);
-      if (given.address === 'x y')
-        return { ...COMMAND, ...given, id: 2, state: 'failed', error: 'invalid_address' };
-      codex = {
-        ...codex,
-        signing: { url: 'https://auth.openai.example/authorize', finishing: false },
-      };
-      return { ...COMMAND, ...given, id: 1, state: 'done' };
-    },
-    'GET /api/workspace/projects': () => ({ ...PROJECTS, engines: [CLAUDE, codex] }),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      engines: [
+        { ...CLAUDE, usage },
+        { ...CODEX, usage },
+        { ...CODEX, name: 'antigravity', title: 'Antigravity', vendor: 'Google', usage },
+        { ...CODEX, name: 'other', vendor: 'Other', signedIn: false, usage },
+      ],
+      hidden: ['antigravity'],
+    }),
   });
-  const { user } = open('/workspace', OWNER);
-  const openai = await screen.findByRole('region', { name: 'OpenAI' });
-  expect(screen.getAllByRole('button', { name: 'Prijava' })).toHaveLength(1);
-  await user.click(within(openai).getByRole('button', { name: 'Prijava' }));
-  await waitFor(() => expect(asked).toEqual([{ kind: 'signin', text: 'codex' }]));
-  const link = await within(openai).findByRole('link', { name: 'Otvorite stranicu prijave' });
-  expect(link.getAttribute('href')).toBe('https://auth.openai.example/authorize');
-  await user.type(
-    within(openai).getByRole('textbox', { name: 'Adresa ili kôd iz preglednika' }),
-    'x y',
+  open('/workspace', OWNER);
+  const anthropic = await screen.findByRole('region', { name: 'Anthropic' });
+  const openai = screen.getByRole('region', { name: 'OpenAI' });
+  expect(screen.queryByRole('region', { name: 'Google' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Other' })).toBeNull();
+  expect(within(anthropic).getByRole('meter', { name: 'Tjedno' }).className).toBe(
+    within(openai).getByRole('meter', { name: 'Tjedno' }).className,
   );
-  await user.click(within(openai).getByRole('button', { name: 'Dovrši' }));
-  await within(openai).findByText('To nije adresa ni kôd prijave.');
-  expect(asked.at(-1)).toEqual({ kind: 'signin', text: 'codex', address: 'x y' });
+  expect(screen.queryByRole('button', { name: 'Prijava' })).toBeNull();
 });
 
 test('a started round is offered neither to start again nor to consolidate while it works', async () => {

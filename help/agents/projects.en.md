@@ -4,24 +4,9 @@ The desk of your code workspace: projects with their rounds and chats, a convers
 
 ## How to use it
 
-### Signing in to Claude Code
+### Signing in an engine
 
-The chats run Claude Code in the workspace, which signs in once, with a Claude subscription or a Console account.
-
-1. Open {t:rail.projects}: on a computer on the bar of modules, on a phone from the account menu.
-2. Press the {t:workspace.terminal.open} icon right of {t:workspace.general}.
-3. Type `claude auth login` and press Enter.
-4. Open the address the terminal prints, sign in and copy the code you are given.
-5. Paste the code into the terminal and press Enter.
-
-### Signing in to Codex or Antigravity
-
-A chat can also run on Codex (OpenAI, with a ChatGPT plan) or Antigravity (Google, with a personal Google account). Each signs in once, by its own sign-in in the browser; the engine keeps its sign-in itself in the workspace, and Ponistra holds none of its tokens.
-
-1. Open {t:rail.projects}. Below the limits, under the company's name (OpenAI for Codex, Google for Antigravity), press {t:workspace.engines.signIn}. The first time, the workspace then installs the engine, which takes a minute or two.
-2. When the link {t:workspace.engines.open} shows in the button's place, open it, sign in and allow access.
-3. After signing in, Codex sends you to an address starting with `http://127.0.0.1:1455/`, which the browser does not open; copy the whole address from the browser's bar. Antigravity shows a code instead; copy that.
-4. Paste the address or the code into the field {t:workspace.engines.address} and press {t:workspace.engines.finish}. Once signed in, Codex shows its plan's limits in that place, and Antigravity its name.
+The chats run on Claude Code (Anthropic), Codex (OpenAI) or Antigravity (Google). Each signs in once, in the settings under {t:settings.engines} ([Engines](help:agents/engines)).
 
 ### A new chat
 
@@ -179,7 +164,7 @@ Every chat has two lines. The first holds its title, state and the time of its l
 
 At the top of the list, under the heading {t:workspace.host}, stands the state of the server the workspace runs on, each value beside its icon and as a share: {t:workspace.host.cpu} (the load over the last minute against the server's processor threads), {t:workspace.host.memory}, {t:workspace.host.swap} (when the server has it) and the {t:workspace.host.disk} the projects are on. From 90% a value is red. Hold the pointer on a value to see how much of the whole is in use, and on the processor its load and number of threads. The workspace measures the server each time the page reads it: when it opens, at every change the page shows and when you return to it. A click on the values ({t:workspace.host.measure}) measures at once.
 
-Below it, under the heading {t:workspace.limits}, stand the limits of the plan Claude Code in the workspace uses, each as a bar with the share spent: {t:workspace.limits.session} (the five-hour window, when there is one), {t:workspace.limits.week} and the weekly limit of a single model, such as Fable. From 80% the bar is red. Hold the pointer on a bar to see when the limit resets. When credits paid apart from the plan are on, {t:workspace.limits.credits} stands below with the amount, and when a model past its limit runs on credits, {t:workspace.limits.spending} in red instead, with the amount. The workspace measures the limits itself, every five minutes and after a step of a chat it runs, with Claude Code's own program, spending no token and with no sign-in outside it, and the page refreshes itself after each measure. On the right of the heading's line stands {t:workspace.limits.measured} with the time of the last measure. A click on the bars or on the time ({t:workspace.limits.measure}) measures at once and shows the new state within a second or two. When Codex is signed in, below that, under the heading OpenAI, stand the five-hour and weekly limits of its ChatGPT plan the same way, as Codex itself reports them.
+Below it stand the plan limits of every engine signed in for which you did not untick {t:workspace.engines.limits} in the settings under {t:settings.engines}, each under its company's name (Anthropic, OpenAI) and in the same look, each limit as a bar with the share spent: {t:workspace.limits.session} (the five-hour window, when there is one), {t:workspace.limits.week} and the weekly limit of a single model, such as Fable. From 80% the bar is red. Hold the pointer on a bar to see when the limit resets. When credits paid apart from the plan are on, {t:workspace.limits.credits} stands below with the amount, and when a model past its limit runs on credits, {t:workspace.limits.spending} in red instead, with the amount. The workspace measures the limits itself, every five minutes and after a step of a chat it runs, with the engine's own program, spending no token and with no sign-in outside it, and the page refreshes itself after each measure. On the right of the heading's line stands {t:workspace.limits.measured} with the time of the last measure. A click on the bars or on the time ({t:workspace.limits.measure}) measures at once and shows the new state within a second or two. Codex reports the five-hour and weekly limits of its ChatGPT plan. An engine not signed in does not stand there.
 
 A project's plan is the board titled “Plan <name>” you can read. The plan “Plan OPUS” also belongs to the folders `opus-library` and `opus-player`, as a project's name also matches the beginning of a folder; such a project bears its folder's name.
 
@@ -246,7 +231,7 @@ The page exists only for the owner of the code workspace.
 - {t:error.chat_busy} A message to a chat working in a terminal, or to one whose agent takes no message in the middle of a step, waits for it to finish its step; if it does not within an hour, the message fails.
 - {t:error.no_agent} Claude Code, which runs the chats, is not installed in the workspace. The workspace installs it when it starts and tries again at every start while it is missing, so {t:workspace.restart} tries again.
 - {t:error.not_ended} The chat's process did not stop.
-- {t:workspace.refused.not_signed_in} Codex or Antigravity is not signed in in the workspace, or its sign-in did not succeed, so a chat on it does not start; sign it in below the limits.
+- {t:workspace.refused.not_signed_in} Codex or Antigravity is not signed in in the workspace, or its sign-in did not succeed, so a chat on it does not start; sign it in in the settings under {t:settings.engines}.
 - {t:workspace.refused.not_installed} The engine is not installed yet; the workspace installs it at the first sign-in.
 - {t:workspace.refused.not_signing_in} The sign-in has ended meanwhile or the workspace was restarted, so the address or code has nowhere to go; start the sign-in again.
 - {t:workspace.refused.invalid_address} Codex takes only the address the browser sent you to, `http://127.0.0.1:1455/auth/callback?…`, and Antigravity a code without spaces.
@@ -270,12 +255,13 @@ The page exists only for the owner of the code workspace.
 - {t:error.compose_moved} The folder holding the workspace's definition was moved after it started. Start it once from the new folder on the machine that runs it, outside the workspace (`docker compose up -d --force-recreate`), and the button works by itself again.
 - {t:error.restart_failed} Docker Compose could not make the workspace again; what it said stands in the workspace's log, and the workspace goes on running as before.
 
-A chat without a title, such as one with no answer yet, is not on the list. The limits are those of one plan, the one Claude Code in the workspace is signed in with, so chats outside it spend them too; the page shows the last measure, at most five minutes old. Claude Code gives this as an experimental figure, so a shape the workspace does not know shows as {t:workspace.limits.unread} rather than as a zero. When the workspace cannot read the server's state, {t:workspace.host.unread} stands in place of the values. Antigravity takes Ponistra's tools only through a program the workspace starts beside it, which carries them to Ponistra; a chat on it reaches them as the others do. Antigravity reports no plan limits, so the page shows none.
+A chat without a title, such as one with no answer yet, is not on the list. Each engine's limits are those of one plan, the one it is signed in with in the workspace, so chats outside it spend them too; the page shows the last measure, at most five minutes old. Claude Code gives this as an experimental figure, so a shape the workspace does not know shows as {t:workspace.limits.unread} rather than as a zero. When the workspace cannot read the server's state, {t:workspace.host.unread} stands in place of the values. Antigravity takes Ponistra's tools only through a program the workspace starts beside it, which carries them to Ponistra; a chat on it reaches them as the others do. Antigravity reports no plan limits, so the page shows none.
 
 ## Related
 
 - [Writing the time worked](help:agents/hours)
 - [Token spend](help:agents/spend)
+- [Engines](help:agents/engines)
 - [Agent's memory](help:agents/memory)
 - [Connecting an outside agent](help:agents/connecting)
 - [Spoken commands](help:start/voice)

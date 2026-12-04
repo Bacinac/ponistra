@@ -236,6 +236,6 @@ test('the engines are listed with their state, and one not installed or unknown 
   assert.deepEqual(await asked('POST', 'commands', { id: 101, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'nothing' }), { status: 400, body: { error: 'invalid_engine' } });
   assert.deepEqual(await asked('POST', 'commands', { id: 102, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'codex' }), { status: 409, body: { error: 'not_installed' } });
   assert.deepEqual(await asked('POST', 'commands', { id: 103, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'codex', model: 'gpt-a' }), { status: 400, body: { error: 'invalid_model' } });
-  assert.deepEqual(await asked('POST', 'commands', { id: 104, kind: 'signin', text: 'claude' }), { status: 409, body: { error: 'no_sign_in' } });
+  assert.deepEqual(await asked('POST', 'commands', { id: 104, kind: 'signin', text: 'claude', address: 'code#state' }), { status: 409, body: { error: 'not_signing_in' } });
   assert.deepEqual(await asked('POST', 'commands', { id: 105, kind: 'signin', text: 'codex', address: 'http://localhost:1455/auth/callback?code=x' }), { status: 409, body: { error: 'not_signing_in' } });
 });

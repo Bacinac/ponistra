@@ -648,6 +648,91 @@ export const serve = (peer) => {
     );
 };
 
+// Claude Code signs in by its own flow for a machine without a browser, `claude auth login`: it says
+// the address to open, and takes back on its input the code the sign-in page shows, `code#state`.
+// A code it cannot read it asks for again without a word to its caller but its prompt; a code it
+// reads and Anthropic refuses ends the login.
+const LOGIN = /https:\/\/\S+\/oauth\/authorize\?\S+/;
+const LOGIN_STARTED_WITHIN = 30 * 1000;
+const LOGIN_WITHIN = 15 * 60 * 1000;
+const ASKED_AGAIN_AFTER = 3000;
+const CODE = /^[\x21-\x7e]{1,4096}$/;
+
+let login = null;
+
+const signIn = async () => {
+  login?.child.kill('SIGTERM');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
+  const child = spawn(agent(), ['auth', 'login', '--claudeai'], { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
+  child.stdin.on('error', () => {});
+  const own = { child, said: '', heard: null };
+  own.done = new Promise((resolve, reject) => {
+    const late = setTimeout(() => child.kill('SIGTERM'), LOGIN_WITHIN);
+    child.once('exit', (code) => {
+      clearTimeout(late);
+      if (login === own) login = null;
+      if (code === 0) resolve();
+      else {
+        console.error(`Claude Code did not sign in (${code}): ${own.said.trim().split('\n').at(-1) ?? ''}`);
+        reject(refused('not_signed_in'));
+      }
+    });
+  });
+  own.done.catch(() => {});
+  login = own;
+  return new Promise((resolve, reject) => {
+    const late = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(refused('not_started'));
+    }, LOGIN_STARTED_WITHIN);
+    const heard = (part) => {
+      own.said = (own.said + part).slice(-8000);
+      own.heard?.();
+      const url = LOGIN.exec(own.said)?.[0];
+      if (!url) return;
+      clearTimeout(late);
+      resolve({ url });
+    };
+    child.stdout.setEncoding('utf8').on('data', heard);
+    child.stderr.setEncoding('utf8').on('data', heard);
+    child.once('exit', () => {
+      clearTimeout(late);
+      reject(refused('not_started'));
+    });
+  });
+};
+
+// The page the sign-in ends on may be brought back whole rather than the code it shows.
+const codeOf = (given) => {
+  try {
+    const address = new URL(given);
+    const code = address.searchParams.get('code');
+    const state = address.searchParams.get('state');
+    return code && state ? `${code}#${state}` : given;
+  } catch {
+    return given;
+  }
+};
+
+/** Gives the login the code the sign-in page showed, and waits until it has signed in. */
+const signedIn = async (answer) => {
+  const given = codeOf(String(answer ?? '').trim());
+  if (!CODE.test(given) || !given.includes('#')) throw refused('invalid_address');
+  const own = login;
+  if (!own) throw refused('not_signing_in');
+  const askedAgain = new Promise((_, reject) => {
+    own.heard = () => setTimeout(() => reject(refused('invalid_address')), ASKED_AGAIN_AFTER).unref();
+  });
+  own.child.stdin.write(`${given}\n`);
+  try {
+    await Promise.race([own.done, askedAgain]);
+  } finally {
+    own.heard = null;
+  }
+};
+
+const signingIn = () => Boolean(login);
+
 /** The Claude engine as hosted.mjs runs it: this adapter, in this process. */
 export const claude = {
   name: 'claude',
@@ -655,6 +740,9 @@ export const claude = {
   vendor: 'Anthropic',
   mode: null,
   installed,
+  signIn,
+  signedIn,
+  signingIn,
   connect: () => {
     const [client, agent] = paired();
     serve(agent);

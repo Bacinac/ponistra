@@ -561,9 +561,9 @@ export const usageOf = () => stateOf(STANDARD).usage;
 
 /** Each engine as the owner chooses among them. */
 export const enginesOf = () =>
-  [...ENGINES.values()].map(({ name, title, vendor, signIn }) => {
+  [...ENGINES.values()].map(({ name, title, vendor }) => {
     const { installed, signedIn, plan, usage, signing, refused } = stateOf(name);
-    return { name, title, vendor, signsIn: Boolean(signIn), installed, signedIn, plan, usage, signing, refused };
+    return { name, title, vendor, installed, signedIn, plan, usage, signing, refused };
   });
 
 const measureClaude = async () => {
@@ -627,12 +627,6 @@ export const measured = () =>
     measuring = null;
   }));
 
-const signable = (name) => {
-  const kind = kindOf(name);
-  if (!kind.signIn) throw new Refusal(409, 'no_sign_in');
-  return kind;
-};
-
 // A sign-in outlasts Ponistra's wait on a command, installing the engine first or trading the
 // browser's code for the account's tokens, so its command only starts it and the engine's state
 // tells how it went: the address to open, its end, or why it failed.
@@ -644,7 +638,7 @@ const failedIn = (kind, error, signing = null) => {
 
 /** Starts the engine's sign-in by its own flow, installing it first when it is not in the home. */
 export const signIn = (name) => {
-  const kind = signable(name);
+  const kind = kindOf(name);
   stated(kind.name, { signing: { url: null, finishing: false }, refused: null });
   kind.signIn().then(
     ({ url }) => stated(kind.name, { installed: true, signing: { url, finishing: false } }),
@@ -654,7 +648,7 @@ export const signIn = (name) => {
 
 /** Ends the engine's sign-in with what the browser was sent to, and measures it signed in. */
 export const signedIn = (name, address) => {
-  const kind = signable(name);
+  const kind = kindOf(name);
   const { signing } = stateOf(kind.name);
   if (!signing?.url) throw new Refusal(409, 'not_signing_in');
   stated(kind.name, { signing: { ...signing, finishing: true }, refused: null });

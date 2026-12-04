@@ -70,6 +70,27 @@ test('settings, the theme and the language stand in the box as commands on every
   await waitFor(() => expect(document.documentElement.dataset.theme).toBeUndefined());
 });
 
+test.each([
+  [false, 0],
+  [true, 1],
+])(
+  "a workspace's page of settings stands in the box only for its owner (%s)",
+  async (workspace, found) => {
+    serve({
+      'GET /api/tasks': () => ({ tasks: [] }),
+      'GET /api/calendar/days-off': () => ({ days_off: [] }),
+      'GET /api/search': () => NOTHING,
+      'GET /api/workspace/projects': () => ({ projects: [] }),
+    });
+    const { user, settled } = open('/tasks', { workspace });
+    await settled();
+    await user.type(screen.getByRole('combobox', { name: 'Pretraži' }), 'pogon');
+    if (found) await screen.findByRole('option', { name: 'Postavke: Pogoni' });
+    await settled();
+    expect(screen.queryAllByRole('option', { name: 'Postavke: Pogoni' })).toHaveLength(found);
+  },
+);
+
 test('events, tasks and people stand in the box in their groups, and a hit opens its event or task', async () => {
   const event: Detail = {
     id: 21,

@@ -4,24 +4,9 @@ Pult radnog prostora za kod: projekti s krugovima i razgovorima, razgovor s agen
 
 ## Kako se koristi
 
-### Prijava u Claude Code
+### Prijava pogona
 
-Razgovore vodi Claude Code u radnom prostoru, koji se prijavljuje jednom, pretplatom na Claude ili računom Console.
-
-1. Otvorite {t:rail.projects}: na računalu na traci modula, na telefonu iz izbornika računa.
-2. Pritisnite ikonu {t:workspace.terminal.open} desno od {t:workspace.general}.
-3. Upišite `claude auth login` i pritisnite Enter.
-4. Otvorite adresu koju terminal ispiše, prijavite se i kopirajte kod koji dobijete.
-5. Zalijepite kod u terminal i pritisnite Enter.
-
-### Prijava u Codex ili Antigravity
-
-Razgovor može voditi i Codex (OpenAI, pretplatom na ChatGPT) ili Antigravity (Google, osobnim Google računom). Svaki se prijavljuje jednom, svojim tokom prijave u pregledniku; prijavu čuva sam pogon u radnom prostoru, a Ponistra njegove tokene ne drži.
-
-1. Otvorite {t:rail.projects}. Ispod limita, pod imenom tvrtke (OpenAI za Codex, Google za Antigravity), pritisnite {t:workspace.engines.signIn}. Prvi put radni prostor tada instalira pogon, što potraje minutu ili dvije.
-2. Kad se na mjestu gumba pojavi poveznica {t:workspace.engines.open}, otvorite je, prijavite se i dopustite pristup.
-3. Codex vas nakon prijave pošalje na adresu koja počinje s `http://127.0.0.1:1455/` i koju preglednik ne otvara; kopirajte cijelu adresu iz trake preglednika. Antigravity umjesto toga pokaže kôd; kopirajte njega.
-4. Zalijepite adresu ili kôd u polje {t:workspace.engines.address} i pritisnite {t:workspace.engines.finish}. Kad prijava uspije, Codex na tom mjestu pokazuje limite svoje pretplate, a Antigravity svoje ime.
+Razgovore vodi Claude Code (Anthropic), Codex (OpenAI) ili Antigravity (Google). Svaki se prijavljuje jednom, u postavkama pod {t:settings.engines} ([Pogoni](help:agents/engines)).
 
 ### Novi razgovor
 
@@ -179,7 +164,7 @@ Svaki razgovor ima dva retka. U prvom su naslov, stanje i vrijeme zadnje promjen
 
 Na vrhu popisa, pod naslovom {t:workspace.host}, stoji stanje poslužitelja na kojem radi radni prostor, svaka vrijednost uz svoju ikonu i kao postotak: {t:workspace.host.cpu} (opterećenje u zadnjoj minuti prema broju procesorskih niti poslužitelja), {t:workspace.host.memory}, {t:workspace.host.swap} (kad ga poslužitelj ima) i {t:workspace.host.disk} na kojemu su projekti. Od 90 % vrijednost je crvena. Ako zadržite pokazivač na vrijednosti, piše koliko je zauzeto od ukupnog, a na procesoru opterećenje i broj niti. Radni prostor stanje mjeri svaki put kad ga stranica čita: pri otvaranju, pri svakoj promjeni koju stranica pokazuje i kad se vratite na nju. Klik na vrijednosti ({t:workspace.host.measure}) mjeri odmah.
 
-Ispod njega, pod naslovom {t:workspace.limits}, stoje limiti pretplate Claude Codea u radnom prostoru, svaki kao traka s postotkom potrošenog: {t:workspace.limits.session} (petosatni prozor, kad postoji), {t:workspace.limits.week} i tjedni limit pojedinog modela, primjerice Fable. Od 80 % traka je crvena. Ako zadržite pokazivač na traci, piše kad se limit obnavlja. Kad su uključeni krediti koji se plaćaju odvojeno od pretplate, ispod stoji {t:workspace.limits.credits} s iznosom, a kad model nakon svog limita radi na kreditima, umjesto toga crveno stoji {t:workspace.limits.spending} s iznosom. Radni prostor limite mjeri sam, svakih pet minuta i nakon koraka razgovora koji vodi, programom Claude Codea, bez ijednog tokena i bez prijave izvan njega, a stranica se nakon svakog mjerenja osvježi sama. Desno u retku naslova stoji {t:workspace.limits.measured} s vremenom zadnjeg mjerenja. Klik na trake ili na vrijeme ({t:workspace.limits.measure}) mjeri odmah i pokazuje novo stanje za sekundu ili dvije. Kad je prijavljen Codex, ispod toga, pod naslovom OpenAI, na isti način stoje petosatni i tjedni limit njegove pretplate na ChatGPT, kako ih javlja sam Codex.
+Ispod njega stoje limiti pretplate svakog prijavljenog pogona kojemu u postavkama pod {t:settings.engines} niste isključili {t:workspace.engines.limits}, svaki pod imenom tvrtke (Anthropic, OpenAI) i u istom obliku, svaki limit kao traka s postotkom potrošenog: {t:workspace.limits.session} (petosatni prozor, kad postoji), {t:workspace.limits.week} i tjedni limit pojedinog modela, primjerice Fable. Od 80 % traka je crvena. Ako zadržite pokazivač na traci, piše kad se limit obnavlja. Kad su uključeni krediti koji se plaćaju odvojeno od pretplate, ispod stoji {t:workspace.limits.credits} s iznosom, a kad model nakon svog limita radi na kreditima, umjesto toga crveno stoji {t:workspace.limits.spending} s iznosom. Radni prostor limite mjeri sam, svakih pet minuta i nakon koraka razgovora koji vodi, programom samog pogona, bez ijednog tokena i bez prijave izvan njega, a stranica se nakon svakog mjerenja osvježi sama. Desno u retku naslova stoji {t:workspace.limits.measured} s vremenom zadnjeg mjerenja. Klik na trake ili na vrijeme ({t:workspace.limits.measure}) mjeri odmah i pokazuje novo stanje za sekundu ili dvije. Codex javlja petosatni i tjedni limit svoje pretplate na ChatGPT. Pogon koji nije prijavljen ondje ne stoji.
 
 Plan projekta je ploča naslova „Plan <ime>” koju možete čitati. Plan „Plan OPUS” pripada i mapama `opus-library` i `opus-player`, jer se ime projekta poklapa i s početkom mape; takav projekt nosi ime svoje mape.
 
@@ -246,7 +231,7 @@ Stranica postoji samo za vlasnika radnog prostora za kod.
 - {t:error.chat_busy} Poruka razgovoru koji radi u terminalu, ili onome čiji agent ne prima poruku usred koraka, čeka da završi korak; ako ga ne završi unutar sata, poruka propada.
 - {t:error.no_agent} U radnom prostoru nije instaliran Claude Code, koji vodi razgovore. Radni prostor ga instalira kad se pokrene i pokušava ponovno pri svakom pokretanju dok nedostaje, pa {t:workspace.restart} pokušava ponovno.
 - {t:error.not_ended} Proces razgovora nije se zaustavio.
-- {t:workspace.refused.not_signed_in} Codex ili Antigravity nije prijavljen u radnom prostoru ili mu prijava nije uspjela, pa razgovor na njemu ne počinje; prijavite ga ispod limita.
+- {t:workspace.refused.not_signed_in} Codex ili Antigravity nije prijavljen u radnom prostoru ili mu prijava nije uspjela, pa razgovor na njemu ne počinje; prijavite ga u postavkama pod {t:settings.engines}.
 - {t:workspace.refused.not_installed} Pogon još nije instaliran; radni prostor ga instalira pri prvoj prijavi.
 - {t:workspace.refused.not_signing_in} Prijava je u međuvremenu završila ili je radni prostor restartan, pa adresa ili kôd nema kamo; pokrenite prijavu ponovno.
 - {t:workspace.refused.invalid_address} Codex prima samo adresu na koju vas je preglednik poslao, `http://127.0.0.1:1455/auth/callback?…`, a Antigravity kôd bez razmaka.
@@ -270,12 +255,13 @@ Stranica postoji samo za vlasnika radnog prostora za kod.
 - {t:error.compose_moved} Mapa s definicijom radnog prostora premještena je nakon što je pokrenut. Pokrenite ga jednom iz nove mape na računalu na kojem radi, izvan radnog prostora (`docker compose up -d --force-recreate`), a gumb poslije opet radi sam.
 - {t:error.restart_failed} Docker Compose nije mogao ponovno stvoriti radni prostor; što je javio stoji u logu radnog prostora, a radni prostor radi dalje kao prije.
 
-Razgovor bez naslova, primjerice onaj u kojemu još nije bilo odgovora, ne stoji na popisu. Limiti su jedne pretplate, one kojom je prijavljen Claude Code u radnom prostoru, pa ih troše i razgovori izvan njega; stranica pokazuje stanje zadnjeg mjerenja, najviše pet minuta staro. Claude Code taj podatak daje kao probni, pa oblik koji radni prostor ne prepozna javlja kao {t:workspace.limits.unread}, umjesto da pokaže nulu. Ne može li radni prostor pročitati stanje poslužitelja, umjesto vrijednosti stoji {t:workspace.host.unread}. Antigravity Ponistrine alate prima samo kroz program koji radni prostor pokrene uz njega i koji ih prenosi Ponistri; razgovor na njemu do njih dolazi kao i ostali. Antigravity limite pretplate ne javlja, pa ih stranica ne pokazuje.
+Razgovor bez naslova, primjerice onaj u kojemu još nije bilo odgovora, ne stoji na popisu. Limiti svakog pogona su jedne pretplate, one kojom je pogon prijavljen u radnom prostoru, pa ih troše i razgovori izvan njega; stranica pokazuje stanje zadnjeg mjerenja, najviše pet minuta staro. Claude Code taj podatak daje kao probni, pa oblik koji radni prostor ne prepozna javlja kao {t:workspace.limits.unread}, umjesto da pokaže nulu. Ne može li radni prostor pročitati stanje poslužitelja, umjesto vrijednosti stoji {t:workspace.host.unread}. Antigravity Ponistrine alate prima samo kroz program koji radni prostor pokrene uz njega i koji ih prenosi Ponistri; razgovor na njemu do njih dolazi kao i ostali. Antigravity limite pretplate ne javlja, pa ih stranica ne pokazuje.
 
 ## Povezano
 
 - [Upis vremena rada](help:agents/hours)
 - [Potrošnja tokena](help:agents/spend)
+- [Pogoni](help:agents/engines)
 - [Memorija agenta](help:agents/memory)
 - [Povezivanje vanjskog agenta](help:agents/connecting)
 - [Glasovne naredbe](help:start/voice)

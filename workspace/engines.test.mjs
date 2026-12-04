@@ -27,6 +27,20 @@ const CLAUDE = join(HOME, '.local/share/claude/versions/9.9.9');
 writeFileSync(
   CLAUDE,
   `#!${process.execPath}
+if (process.argv[2] === 'auth') {
+  process.stdout.write('If the browser did not open, visit:\\nhttps://claude.example/oauth/authorize?state=s\\nPaste code here if prompted > ');
+  let line = '';
+  process.stdin.on('data', (part) => {
+    line += part;
+    if (!line.includes('\\n')) return;
+    const code = line.trim();
+    line = '';
+    if (code === 'ok#s') process.exit(0);
+    if (code.length > 8) process.exit(1);
+    process.stdout.write('That does not look like the full code.\\nPaste code here if prompted > ');
+  });
+  return;
+}
 let rest = '';
 process.stdin.on('data', (part) => {
   rest += part;
@@ -196,7 +210,6 @@ test('an engine not signed in is said so, and refuses a chat by name', async () 
 
 test('Codex signs in through the browser, by the address the browser was sent back to', async () => {
   assert.throws(() => chats.signedIn('codex', 'http://localhost:1455/auth/callback?code=ok'), { status: 409, message: 'not_signing_in' });
-  assert.throws(() => chats.signIn('claude'), { status: 409, message: 'no_sign_in' });
   chats.signIn('codex');
   assert.deepEqual(codexOf().signing, { url: null, finishing: false });
   await until(() => codexOf().signing?.url);
@@ -231,6 +244,31 @@ test('Codex signs in through the browser, by the address the browser was sent ba
   );
   // The models were asked by a session closed at once, which is no chat of the owner's.
   assert.ok(told().some((each) => each.method === 'session/close'));
+});
+
+test('Claude signs in by its own login, with the code the sign-in page shows', async () => {
+  const claudeOf = () => chats.enginesOf().find(({ name }) => name === 'claude');
+  chats.signIn('claude');
+  await until(() => claudeOf().signing?.url);
+  const url = 'https://claude.example/oauth/authorize?state=s';
+  assert.deepEqual(claudeOf().signing, { url, finishing: false });
+  chats.signedIn('claude', 'no hash');
+  await until(() => claudeOf().refused);
+  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['invalid_address', { url, finishing: false }]);
+  // A code the login cannot read it asks for again, and the sign-in stays open.
+  chats.signedIn('claude', 'a#b');
+  await until(() => claudeOf().refused, 8000);
+  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['invalid_address', { url, finishing: false }]);
+  // The page the sign-in ends on, brought back whole, is its code.
+  chats.signedIn('claude', 'https://claude.example/oauth/code/callback?code=ok&state=s');
+  await until(() => claudeOf().signedIn && !claudeOf().signing);
+  assert.equal(claudeOf().refused, null);
+  // A code Anthropic refuses ends the login.
+  chats.signIn('claude');
+  await until(() => claudeOf().signing?.url);
+  chats.signedIn('claude', 'refused#code');
+  await until(() => claudeOf().refused);
+  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['not_signed_in', null]);
 });
 
 test('a chat on Codex runs on the session Codex names, in its auto preset, and is recorded', async () => {

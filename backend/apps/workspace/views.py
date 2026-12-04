@@ -46,7 +46,7 @@ from apps.users.sessions import fresh
 from . import plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
-from .models import Aside, Command, Limits, Removal, Sheet
+from .models import Aside, Command, Hidden, Limits, Removal, Sheet
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +198,30 @@ async def projects(request):
     for project in found:
         project["plan"] = plans.get(project.get("name"))
     await database(_aside)(request.user, found)
+    listed["hidden"] = await database(_hidden)(request.user)
     return JsonResponse(listed)
+
+
+def _hidden(user) -> list[str]:
+    return sorted(Hidden.objects.filter(owner=user).values_list("engine", flat=True))
+
+
+@api("POST")
+async def engines(request):
+    """Whether an engine's plan's limits stand in the side bar of Projects."""
+    if not owns(request.user):
+        return JsonResponse({"error": "not_the_owner"}, status=403)
+    given = body(request)
+    name, limits = given.get("name"), given.get("limits")
+    if not isinstance(name, str) or not ENGINE.fullmatch(name):
+        raise Refused(400, "invalid_engine")
+    if not isinstance(limits, bool):
+        raise Refused(400, "invalid_limits")
+    if limits:
+        await database(Hidden.objects.filter(owner=request.user, engine=name).delete)()
+    else:
+        await database(Hidden.objects.get_or_create)(owner=request.user, engine=name)
+    return HttpResponse(status=204)
 
 
 @api("GET")

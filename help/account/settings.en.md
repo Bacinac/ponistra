@@ -7,7 +7,7 @@ Settings gather in one place everything that applies to your account: signing in
 1. Press your initials in the top right corner, {t:frame.account}, and choose {t:settings.title}. Typing {t:settings.title} into the search box does the same.
 2. Choose a page in the left column. Under {t:settings.account} are {t:settings.signIn} ({t:signIn.choice}, {t:passkeys.title} and {t:password.title} on one page), {t:devices.mine}, {t:appPasswords.title} and {t:notifications.title}.
 3. Under {t:settings.mail} are {t:mail.accounts}, {t:mail.senders}, [{t:away.title}](help:mail/away) and [{t:collections.title}](help:mail/collections).
-4. Under {t:settings.ai} are {t:agents.title}, {t:consents.title} and {t:translation.title}.
+4. Under {t:settings.ai} are {t:agents.title}, [{t:settings.engines}](help:agents/engines) (only for the owner of the workspace), {t:consents.title} and {t:translation.title}.
 5. Under {t:settings.documents} are [{t:drive.title}](help:account/google-drive) and [{t:locations.settings}](help:documents/locations).
 6. On a phone the list of pages is a page of its own. An open page goes back to the list with {t:frame.close}.
 

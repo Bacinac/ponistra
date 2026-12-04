@@ -59,8 +59,8 @@ import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './fram
 import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
-import { type Host, Limits, Machine, type Usage } from './workspaceLimits';
-import { type Engine, EngineAccount, refusedText, STANDARD } from './workspaceEngines';
+import { type Host, Limits, Machine } from './workspaceLimits';
+import { type Engine, refusedText, shownLimits, STANDARD } from './workspaceEngines';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
@@ -237,9 +237,10 @@ interface Restart {
 interface Listed {
   projects: Project[];
   restart: Restart | null;
-  usage: Usage | null;
   models: Model[];
   engines: Engine[];
+  /** The engines whose plan's limits their owner took out of the side bar. */
+  hidden: string[];
   host: Host | null;
 }
 
@@ -291,7 +292,6 @@ interface Asked {
   when?: When;
   engine?: string;
   model?: string;
-  address?: string;
 }
 
 type Said =
@@ -2647,17 +2647,17 @@ const TerminalPanel = lazily(() => import('./Terminal'), 'TerminalPanel');
 function Pult({
   projects,
   restart,
-  usage,
   models,
   engines,
+  hidden,
   host,
   beside = false,
 }: {
   projects: Project[];
   restart: Restart | null;
-  usage: Usage | null;
   models: Model[];
   engines: Engine[];
+  hidden: string[];
   host: Host | null;
   beside?: boolean;
 }) {
@@ -2676,7 +2676,6 @@ function Pult({
     mutationFn: () => read(),
     onSuccess: (data) => queryClient.setQueryData(['workspace', 'projects'], data),
   });
-  const signing = useCommand();
   const arrived = useLocation().state as { blocked?: boolean } | null;
   const [blocked, setBlocked] = useState(Boolean(arrived?.blocked));
   const names = useMemo(
@@ -2777,26 +2776,15 @@ function Pult({
       <div className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-col gap-4">
           <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
-          <Limits
-            usage={usage}
-            onMeasure={() => measured.mutate()}
-            measuring={measured.isPending}
-          />
-          {engines
-            .filter((engine) => engine.name !== STANDARD)
-            .map((engine) => (
-              <EngineAccount
-                key={engine.name}
-                engine={engine}
-                onSignIn={(name, address) =>
-                  signing
-                    .mutateAsync({ kind: 'signin', text: name, ...(address && { address }) })
-                    .finally(() => void queryClient.invalidateQueries({ queryKey: PROJECTS }))
-                }
-                onMeasure={() => measured.mutate()}
-                measuring={measured.isPending}
-              />
-            ))}
+          {shownLimits(engines, hidden).map((engine) => (
+            <Limits
+              key={engine.name}
+              usage={engine.usage}
+              heading={engine.vendor}
+              onMeasure={() => measured.mutate()}
+              measuring={measured.isPending}
+            />
+          ))}
         </div>
         <Waiting known={known} onChoose={choose} />
         {projects
@@ -3175,9 +3163,9 @@ function reported(member: Member): Member {
 function listed(given: Listed): Listed {
   return {
     restart: given.restart ?? null,
-    usage: given.usage ?? null,
     models: given.models ?? [],
     engines: given.engines ?? [],
+    hidden: given.hidden ?? [],
     host: given.host ?? null,
     projects: given.projects.map((project) => ({
       ...project,

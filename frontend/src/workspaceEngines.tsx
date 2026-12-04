@@ -1,17 +1,20 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogIn } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
+import { getJson, postJson } from './api';
+import { Loading } from './frame';
+import { Headed, inline, inlineField } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { button, smallField } from './styles';
-import { codeText } from './tree';
-import { HEADING, Limits, type Usage } from './workspaceLimits';
+import { button, compactField, primaryButton } from './styles';
+import { codeText, errorMessage } from './tree';
+import type { Usage } from './workspaceLimits';
 
 /** An engine a chat may run on, as the workspace last found it (SA4). */
 export interface Engine {
   name: string;
   title: string;
   vendor: string;
-  signsIn: boolean;
   installed: boolean;
   /** Null until the workspace has asked it. */
   signedIn: boolean | null;
@@ -31,106 +34,229 @@ export function refusedText(code: string, t: (key: MessageKey) => string): strin
   return isMessageKey(key) ? t(key) : codeText(code, t);
 }
 
-type Asked = (name: string, address?: string) => Promise<{ state: string; error: string | null }>;
+/** The engines whose plan's limits stand in the side bar of Projects: signed in and not hidden
+    (SA9). */
+export function shownLimits(engines: Engine[], hidden: string[]): Engine[] {
+  return engines.filter((engine) => engine.signedIn && !hidden.includes(engine.name));
+}
 
-/** An engine's account beside the plan's limits: its limits once signed in, its sign-in till then. */
-export function EngineAccount({
+const ACCOUNTS = ['workspace', 'engines'];
+
+interface Accounts {
+  engines: Engine[];
+  hidden: string[];
+}
+
+interface Signed {
+  state: string;
+  error: string | null;
+}
+
+function useAccounts() {
+  return useQuery({
+    queryKey: ACCOUNTS,
+    queryFn: () =>
+      getJson<Partial<Accounts>>('/api/workspace/projects').then(
+        ({ engines, hidden }): Accounts => ({ engines: engines ?? [], hidden: hidden ?? [] }),
+      ),
+  });
+}
+
+/** Starts an engine's sign-in by its own flow, or ends it with what the browser brought back. */
+function useSignIn() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, address }: { name: string; address?: string }) =>
+      postJson<Signed>('/api/workspace/commands', {
+        kind: 'signin',
+        text: name,
+        ...(address && { address }),
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
+  });
+}
+
+function SignIn({
   engine,
-  onSignIn,
-  onMeasure,
-  measuring,
+  signIn,
+  onClose,
 }: {
   engine: Engine;
-  onSignIn: Asked;
-  onMeasure?: () => void;
-  measuring?: boolean;
+  signIn: ReturnType<typeof useSignIn>;
+  onClose: () => void;
 }) {
   const { t } = useI18n();
-  const heading = useId();
   const [address, setAddress] = useState('');
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  if (engine.signedIn && engine.usage)
-    return (
-      <Limits
-        usage={engine.usage}
-        heading={engine.vendor}
-        onMeasure={onMeasure}
-        measuring={measuring}
-      />
-    );
-  const ask = (given?: string) => {
-    setPending(true);
-    setFailed(null);
-    onSignIn(engine.name, given)
-      .then(
-        (command) => {
-          if (command.state === 'failed') setFailed(command.error ?? 'unexpected');
-        },
-        () => setFailed('unexpected'),
-      )
-      .finally(() => setPending(false));
-  };
-  const busy = pending || Boolean(engine.signing?.finishing);
+  const url = engine.signing?.url ?? null;
+  const starting = !url && (signIn.isPending || Boolean(engine.signing));
+  const busy = signIn.isPending || Boolean(engine.signing?.finishing);
+  const failed = signIn.data?.state === 'failed' ? (signIn.data.error ?? 'unexpected') : null;
   const refused = failed ?? engine.refused;
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
-      <h3 id={heading} className={HEADING}>
-        {engine.vendor}
-      </h3>
-      {engine.signedIn ? (
-        <p className="text-muted">
-          {engine.title}
-          {engine.plan && ` · ${engine.plan}`}
-        </p>
-      ) : engine.signing?.url ? (
-        <form
-          className="flex flex-col gap-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (address.trim()) ask(address.trim());
-          }}
-        >
-          <a
-            href={engine.signing.url}
-            target="_blank"
-            rel="noreferrer"
-            className="text-link underline"
-          >
-            {t('workspace.engines.open')}
-          </a>
-          <div className="flex gap-1.5">
-            <input
-              aria-label={t('workspace.engines.address')}
-              placeholder={t('workspace.engines.address')}
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              disabled={busy}
-              className={`${smallField} min-w-0 flex-1`}
-            />
-            <button
-              type="submit"
-              disabled={busy || !address.trim()}
-              aria-busy={busy}
-              className={button}
-            >
-              {t('workspace.engines.finish')}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button
-          type="button"
-          onClick={() => ask()}
-          disabled={busy || Boolean(engine.signing) || !engine.signsIn}
-          aria-busy={busy || Boolean(engine.signing)}
-          className={`${button} self-start`}
-        >
-          <LogIn size={14} aria-hidden />
-          {t('workspace.engines.signIn')}
-        </button>
+    <section
+      aria-label={engine.vendor}
+      className="flex flex-col gap-2 border-b border-line pb-3 text-sm"
+    >
+      <h3 className="font-medium">{engine.vendor}</h3>
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer" className="self-start text-link underline">
+          {t('workspace.engines.open')}
+        </a>
       )}
+      <form
+        className={inline}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (address.trim()) signIn.mutate({ name: engine.name, address: address.trim() });
+        }}
+      >
+        {url && (
+          <label className={inlineField}>
+            {t('workspace.engines.address')}
+            <input
+              required
+              autoFocus
+              spellCheck={false}
+              value={address}
+              disabled={busy}
+              onChange={(event) => setAddress(event.target.value)}
+              className={compactField}
+            />
+          </label>
+        )}
+        <button type="button" onClick={onClose} className={button}>
+          {t('tree.cancel')}
+        </button>
+        {url ? (
+          <button
+            type="submit"
+            disabled={busy || !address.trim()}
+            aria-busy={busy}
+            className={primaryButton}
+          >
+            {t('workspace.engines.finish')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => signIn.mutate({ name: engine.name })}
+            disabled={starting}
+            aria-busy={starting}
+            className={primaryButton}
+          >
+            <LogIn size={16} aria-hidden />
+            {t('workspace.engines.signIn')}
+          </button>
+        )}
+      </form>
       {refused && <p className="text-danger">{refusedText(refused, t)}</p>}
+      {signIn.isError && <p className="text-danger">{errorMessage(signIn.error, t)}</p>}
     </section>
+  );
+}
+
+function AccountList({ engines, hidden }: Accounts) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const signIn = useSignIn();
+  const others = engines.filter((engine) => !engine.signedIn);
+  const [adding, setAdding] = useState<string | null>(
+    () => others.find((engine) => engine.signing)?.name ?? null,
+  );
+  const shown = useMutation({
+    mutationFn: (asked: { name: string; limits: boolean }) =>
+      postJson<void>('/api/workspace/engines', asked),
+    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
+  });
+  const signed = engines.filter((engine) => engine.signedIn);
+  const added = others.find((engine) => engine.name === adding) ?? null;
+  const add = (name: string) => {
+    setAdding(name);
+    signIn.reset();
+    signIn.mutate({ name });
+  };
+  return (
+    <Headed
+      heading={t('settings.engines')}
+      action={
+        others.length > 0 && (
+          <select
+            value=""
+            aria-label={t('workspace.engines.add')}
+            disabled={Boolean(added)}
+            onChange={(event) => add(event.target.value)}
+            className={compactField}
+          >
+            <option value="" disabled>
+              {t('workspace.engines.add')}
+            </option>
+            {others.map((engine) => (
+              <option key={engine.name} value={engine.name}>
+                {engine.vendor}
+              </option>
+            ))}
+          </select>
+        )
+      }
+    >
+      {added && (
+        <SignIn
+          key={added.name}
+          engine={added}
+          signIn={signIn}
+          onClose={() => {
+            setAdding(null);
+            signIn.reset();
+          }}
+        />
+      )}
+      {signed.length === 0 ? (
+        <p className="text-sm text-muted">{t('workspace.engines.none')}</p>
+      ) : (
+        <ul aria-label={t('settings.engines')} className="flex flex-col">
+          {signed.map((engine) => (
+            <li
+              key={engine.name}
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 pl-2"
+            >
+              <span className="min-w-0 flex-1 truncate">{engine.vendor}</span>
+              <span className="truncate text-sm text-muted">
+                {[engine.title, engine.plan].filter(Boolean).join(' · ')}
+              </span>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(engine.name)}
+                  disabled={shown.isPending}
+                  onChange={(event) =>
+                    shown.mutate({ name: engine.name, limits: event.target.checked })
+                  }
+                />
+                {t('workspace.engines.limits')}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {shown.isError && <p className="text-sm text-danger">{errorMessage(shown.error, t)}</p>}
+    </Headed>
+  );
+}
+
+/** Settings → Engines: the engines' accounts, each added by its own sign-in, and whether its plan's
+    limits stand in the side bar of Projects (SA9). */
+export function EngineAccounts() {
+  const { t } = useI18n();
+  const accounts = useAccounts();
+  if (!accounts.data)
+    return accounts.isError ? (
+      <p className="text-sm text-danger">{errorMessage(accounts.error, t)}</p>
+    ) : (
+      <Loading />
+    );
+  return (
+    <div className="flex max-w-2xl flex-col gap-8">
+      <AccountList {...accounts.data} />
+    </div>
   );
 }
