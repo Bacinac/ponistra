@@ -84,9 +84,10 @@ finish() {
   rm -rf "$run"
 }
 trap finish EXIT
-# A check started over ssh ends by hangup when the caller goes (its container replaced), and a
-# signal sh does not trap skips the EXIT trap, leaving the stack and the guard behind.
-trap 'exit 130' INT TERM HUP
+# A check started over ssh ends when the caller goes (its container replaced): by hangup, or, with
+# no terminal, by a broken pipe at its next line of output. A signal sh does not trap skips the
+# EXIT trap, leaving the stack and the guard behind.
+trap 'exit 130' INT TERM HUP PIPE
 
 # The containers write here as users of their own.
 chmod 777 "$run"
