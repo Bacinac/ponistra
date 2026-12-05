@@ -1006,13 +1006,16 @@ const led = () => {
 // open round started, and its coordinator until it says it has done the round, unless its owner
 // stopped it or the weekly limit holds it.
 const continued = () => {
+  // A coordinator that led several rounds not yet done is told once.
+  const told = new Set();
   for (const { round } of roundFiles()) {
     if (round.closed && (round.done || round.dismissed)) continue;
     const chats = round.closed || !round.started ? [] : round.chats.map((chat) => chat?.sessionId);
     for (const id of [round.coordinator, ...chats]) {
-      if (!SESSION.test(id ?? '') || round.paused?.includes(id)) continue;
+      if (!SESSION.test(id ?? '') || round.paused?.includes(id) || told.has(id)) continue;
       const transcript = transcriptOf(round.folder, id);
       if (!existsSync(transcript) || cutOf(tailOf(transcript, statSync(transcript).size)) !== 'cut') continue;
+      told.add(id);
       console.log(`the chat ${id} of ${round.round} was cut short: telling it to go on`);
       takenOver(id, round.folder)
         .then((chat) => {
