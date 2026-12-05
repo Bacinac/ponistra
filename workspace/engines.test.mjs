@@ -86,6 +86,12 @@ process.stdin.on('data', (part) => {
     appendFileSync(join(LOG, 'codex-acp.jsonl'), JSON.stringify(message) + '\\n');
     const { id, method, params } = message;
     const answer = (result) => out({ id, result });
+    if (id === 9002 && !method) {
+      const [session, turn] = [...turns].at(-1);
+      turns.delete(session);
+      out({ id: turn, result: { stopReason: 'end_turn' } });
+      continue;
+    }
     if (method === 'initialize')
       answer({ protocolVersion: 1, agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, sessionCapabilities: { list: {}, resume: {}, close: {} } }, agentInfo: { name: 'codex-acp', version: '0.16.0' }, authMethods: [] });
     else if (method === 'session/new' || method === 'session/load' || method === 'session/resume') {
@@ -104,6 +110,13 @@ process.stdin.on('data', (part) => {
       const said = existsSync(kept(params.sessionId)) ? JSON.parse(readFileSync(kept(params.sessionId), 'utf8')) : [];
       said.push(['user_message_chunk', text]);
       if (text === 'slow') { turns.set(params.sessionId, id); writeFileSync(kept(params.sessionId), JSON.stringify(said)); continue; }
+      if (text === 'tools') {
+        turns.set(params.sessionId, id);
+        const offered = [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: 'Deny', kind: 'reject_once' }];
+        out({ id: 9001, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't2', name: 'mcp_ponistra_read_board_data', title: 'Run mcp_ponistra_read_board_data', kind: 'other' }, options: offered } });
+        out({ id: 9002, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't3', name: 'run_command', title: 'Run rm -rf build', kind: 'execute' }, options: offered } });
+        continue;
+      }
       if (text === 'wait') { writeFileSync(kept(params.sessionId), JSON.stringify(said)); setTimeout(() => answer({ stopReason: 'end_turn' }), 300); continue; }
       update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'heard ' } });
       update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: text } });
@@ -320,6 +333,17 @@ test('a message to Codex while it works waits for its turn to end, and may be wi
   await until(() => !hosted(stopped.session).answering);
   assert.deepEqual(prompted(stopped.session), ['slow']);
   assert.equal(recordLines(stopped.session).at(-1).message.content[0].text, '[Request interrupted by user]');
+});
+
+test("Ponistra's own tools run without asking, and any other tool still waits on the owner", async () => {
+  const chat = await chats.begun(randomUUID(), FOLDER, 'tools', [], null, 'codex');
+  begun.push(chat.session);
+  await until(() => chats.askedOf(chat.session));
+  assert.equal(chats.askedOf(chat.session).waitingFor, 'Run rm -rf build');
+  assert.deepEqual(told().find((each) => each.id === 9001 && !each.method).result, { outcome: { outcome: 'selected', optionId: 'allow' } });
+  chats.answer(chat.session, false);
+  await until(() => !hosted(chat.session).answering);
+  assert.equal(told().find((each) => each.id === 9002 && !each.method).result.outcome.optionId, 'deny');
 });
 
 test('a recorded chat started again is told anew, keeping the name its owner gave it', async () => {

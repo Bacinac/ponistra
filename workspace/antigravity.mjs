@@ -160,7 +160,9 @@ export const antigravity = {
   name: 'antigravity',
   title: 'Antigravity',
   vendor: 'Google',
-  mode: null,
+  // Antigravity's own mode that edits and runs safe commands, asking only before what cannot be
+  // undone, as Claude Code's auto mode does; its default asks before every tool.
+  mode: 'auto',
   installed,
   install,
   connect,

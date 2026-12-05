@@ -230,11 +230,18 @@ const updated = ({ sessionId, update }) => {
   record?.heard(update);
 };
 
+// Ponistra's own tools as an engine names them (`mcp_ponistra_…` in Antigravity), allowed without
+// asking: they act with the owner's rights, a draft waits for the owner and nothing deletes, as
+// Claude Code's auto mode lets them run. An engine whose own mode allows them never asks.
+const OWN_TOOL = new RegExp(`^mcp_{1,2}${SERVER}_{1,2}`);
+
 // A tool waits on the owner: Yes picks the engine's option to allow it once, No to refuse it once,
 // with the owner's words beside it.
 const permission = ({ sessionId, toolCall, options }, signal) => {
   const chat = hosted.get(sessionId);
   if (!chat) return { outcome: { outcome: 'cancelled' } };
+  const allowed = OWN_TOOL.test(toolCall?.name ?? '') && options.find((each) => each.kind === 'allow_once');
+  if (allowed) return { outcome: { outcome: 'selected', optionId: allowed.optionId } };
   return new Promise((resolve) => {
     const answer = (yes, answers, words) => {
       if (answers) throw new Refusal(409, 'not_questions');
