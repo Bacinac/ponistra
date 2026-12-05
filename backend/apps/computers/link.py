@@ -198,10 +198,13 @@ async def _heard(held: Link, text: str) -> None:
     match frame.get("type"):
         case "hello":
             await _hello(held.computer, frame)
-            # `seat` sends through this module, so it is imported where it is used.
+            # `seat` and `sites` send through this module, so they are imported where used.
+            from apps.network import sites
+
             from . import seat
 
             held.started(seat.caught_up(held.computer))
+            held.started(sites.caught_up(held.computer))
         case "alerts":
             given = frame.get("alerts")
             if isinstance(given, list):

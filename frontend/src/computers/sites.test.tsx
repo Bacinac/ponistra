@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from '@testing-library/react';
+import { expect, test } from 'vitest';
+import { open, serve } from '../testing';
+
+const PRD = '7d4b0f9e-58a3-4d7b-9a8e-3b1f0c2d9e10';
+const LIST = { computers: [], orphaned: [], codes: [], can_add: true, taskbar: [] };
+
+const site = {
+  id: 3,
+  name: 'Kuća',
+  revision: 2,
+  changed_at: '2026-12-05T10:00:00Z',
+  domain: 'home.arpa',
+  zone: 'example.org',
+  ipv6: false,
+  machines: [{ computer: PRD, priority: 150 }],
+  ports: [{ computer: PRD, mac: 'aa:00:00:00:00:01', role: 'trunk' }],
+  segments: [
+    {
+      name: 'lan',
+      vlan: 0,
+      subnet: '192.168.1.0/24',
+      gateway: '192.168.1.1',
+      addresses: { [PRD]: '192.168.1.252' },
+      trust: 'all',
+      dhcp: null,
+    },
+  ],
+  devices: [
+    {
+      name: 'nvr',
+      mac: 'cc:00:00:00:00:01',
+      segment: 'lan',
+      address: '192.168.1.20',
+      everywhere: false,
+    },
+  ],
+  names: [],
+  blocked: [],
+  services: [
+    {
+      name: 'nvr.example.org',
+      kind: 'web',
+      target: 'nvr',
+      port: 443,
+      scheme: '',
+      reach: 'home',
+      no_chunk: false,
+    },
+  ],
+  forwards: [],
+  floating: [],
+  witnesses: [],
+};
+
+test('a renamed device keeps its publication, and the site is saved whole', async () => {
+  const sent: Record<string, never>[] = [];
+  serve({
+    'GET /api/computers': () => LIST,
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    'PUT /api/network/sites/3': async (request) => {
+      const doc = await request.json();
+      sent.push(doc);
+      return {
+        site: { ...site, ...doc, revision: 3 },
+        refused: [{ computer: PRD, name: 'prd', error: 'no trunk' }],
+      };
+    },
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  const save = await screen.findByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+
+  const devices = screen.getByRole('region', { name: 'Uređaji' });
+  await user.click(within(devices).getByRole('button', { name: /nvr/ }));
+  const dialog = await screen.findByRole('dialog');
+  const name = within(dialog).getByLabelText('Naziv');
+  await user.clear(name);
+  await user.type(name, 'snimac');
+  await user.click(within(dialog).getByRole('button', { name: 'Gotovo' }));
+  expect(sent).toEqual([]);
+
+  await user.click(save);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({
+    name: 'Kuća',
+    devices: [{ name: 'snimac' }],
+    services: [{ target: 'snimac', port: 443 }],
+  });
+  expect(sent[0]).not.toHaveProperty('revision');
+  expect(await screen.findByText('prd: no trunk')).toBeTruthy();
+});
+
+test('a new site is built up and what the server refuses is said where it is', async () => {
+  const sent: unknown[] = [];
+  serve({
+    'GET /api/computers': () => LIST,
+    'GET /api/network/sites': () => ({ sites: [], computers: [{ id: PRD, name: 'prd' }] }),
+    'POST /api/network/sites': async (request) => {
+      sent.push(await request.json());
+      return Response.json({ error: 'site_machine_trunk', detail: 'prd' }, { status: 400 });
+    },
+  });
+  const { user } = open('/computers/sites/new', { is_admin: true });
+  await user.type(await screen.findByLabelText('Naziv'), 'Ured');
+  await user.click(screen.getByRole('button', { name: 'Pridruži računalo' }));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Dodaj' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Dodaj segment' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.type(within(dialog).getByLabelText('Podmreža'), '10.0.0.0/24');
+  await user.type(within(dialog).getByLabelText('Pristupnik'), '10.0.0.1');
+  await user.type(within(dialog).getByLabelText('Vlastita adresa: prd'), '10.0.0.2');
+  await user.click(within(dialog).getByLabelText('DHCP'));
+  await user.type(within(dialog).getByLabelText('Raspon od'), '10.0.0.10');
+  await user.type(within(dialog).getByLabelText('Raspon do'), '10.0.0.20');
+  await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  expect(await screen.findByText('Računalu treba trunk priključak. (prd)')).toBeTruthy();
+  expect(sent[0]).toMatchObject({
+    name: 'Ured',
+    machines: [{ computer: PRD, priority: 100 }],
+    segments: [
+      {
+        name: 'lan',
+        vlan: 0,
+        addresses: { [PRD]: '10.0.0.2' },
+        trust: 'all',
+        dhcp: { from: '10.0.0.10', to: '10.0.0.20', lease_time: 43200, dns: [], ntp: [] },
+      },
+    ],
+  });
+});

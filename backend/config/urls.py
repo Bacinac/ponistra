@@ -64,6 +64,8 @@ urlpatterns = [
     path("api/network", network.network),
     path("api/network/tunnels", network.tunnel_list),
     path("api/network/tunnels/<int:pk>", network.tunnel),
+    path("api/network/sites", network.site_list),
+    path("api/network/sites/<int:pk>", network.site),
     path("api/journal", journal.journal),
     path("api/retention/rules", retention.rules),
     path("api/retention/rules/<int:pk>", retention.rule),

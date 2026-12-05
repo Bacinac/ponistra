@@ -1,0 +1,86 @@
+# Site networks
+
+A site network is one document in Ponistra from which the Ponistra OS computers of that site make their network, router, DHCP and DNS.
+
+## How to use it
+
+1. Open [Computers](/computers) and press {t:sites.title} in the left column.
+2. Press {t:sites.add}, or a site on the list. Fill in {t:sites.name}, {t:sites.domain} and, if you publish anything, {t:sites.zone}. Turn {t:sites.ipv6} on only if the site uses it.
+3. Under {t:sites.machines} press {t:sites.machine.add}, choose the {t:sites.machine} and its {t:sites.priority}; the higher priority takes over first.
+4. Under {t:sites.ports} press {t:sites.port.add} and choose the computer, the {t:sites.mac} (while the computer is connected the field offers its ports) and the {t:sites.role}: {t:sites.role.trunk}, {t:sites.role.wan}, {t:sites.role.access}, {t:sites.role.direct} or {t:sites.role.guest}. {t:sites.role.access} takes a {t:sites.vlan}. {t:sites.role.wan} takes a {t:sites.mode}: {t:sites.mode.dhcp} or {t:sites.mode.static}, with {t:sites.addressPrefix}, {t:sites.gateway} and {t:sites.dns}.
+5. Under {t:sites.segments} press {t:sites.segment.add}: a name, the {t:sites.vlan} (0 is the untagged segment), {t:sites.subnet}, {t:sites.gateway}, each computer's {t:sites.ownAddress} and the {t:sites.trust}: {t:sites.trust.all} or {t:sites.trust.internet}. {t:sites.dhcp} takes {t:sites.dhcp.from}, {t:sites.dhcp.to}, {t:sites.dhcp.lease}, {t:sites.dns} and {t:sites.ntp}.
+6. Under {t:sites.devices} press {t:sites.device.add}: a name, the MAC address, the {t:sites.segment}, a {t:sites.fixedAddress} if wanted and {t:sites.everywhere}.
+7. Under {t:sites.services} press {t:sites.service.add}: the {t:sites.publicName}, the {t:sites.target} (an IP address or a device with a fixed address), the {t:sites.port}, the {t:sites.kind} and the {t:sites.reach}: {t:sites.reach.both}, {t:sites.reach.home} or {t:sites.reach.outside}. A web publication also takes the {t:sites.scheme} ({t:sites.scheme.found}, HTTP or HTTPS) and, where needed, {t:sites.noChunk}.
+8. Under {t:sites.forwards} press {t:sites.forward.add}: the {t:sites.protocol}, the {t:sites.publicPort} (one or a range), the {t:sites.target} and a {t:sites.targetPort} if wanted.
+9. Under {t:sites.names} add your own records with {t:sites.record.add} ({t:sites.address}), and under {t:sites.blocked} write one name a line.
+10. Under {t:sites.floating} press {t:sites.floating.add} and choose its use: {t:sites.float.ingress}, {t:sites.float.app} or {t:sites.float.token}. Under {t:sites.witnesses}, {t:sites.witness.add} adds addresses that have to answer before a computer takes over.
+11. Press {t:sites.save} and confirm it is you.
+
+A list item opens when pressed, and its dialog closes with {t:sites.done} (a new item: {t:sites.addItem}). A right click or long press offers {t:sites.edit} and {t:sites.delete}. A whole site is deleted from the list of sites: {t:sites.remove}.
+
+## How it works
+
+Until you press {t:sites.save} the changes live only on the page. A saved network gets a new {t:sites.revision} and is sent at once to each connected computer of the site; one that is not connected gets it when it connects. A computer keeps the new network on trial and holds on to it only if 90 seconds after the change it is still connected to Ponistra; otherwise it brings the previous one back. A computer taken out of a site, or one of a deleted site, forgets the model and its network stays as it is. While a site holds a computer, its network is not changed on the computer's own page. A renamed segment or device is renamed where it is mentioned, and a removed computer loses its ports and addresses.
+
+Adding, changing and deleting a site are written to the [journal](help:admin/journal) as {t:journal.setting.network_site} with the site's name.
+
+## Limits
+
+Only an administrator edits site networks, with a [confirmation that it is you](help:account/confirm). Only servers can be in a site, each in one. {t:sites.refused} lists the computers that did not take the network, with their reason. Saving is refused when something does not hold, with the item named in brackets:
+
+- {t:computers.error.site_name}
+- {t:computers.error.site_name_taken}
+- {t:computers.error.site_domain}
+- {t:computers.error.site_zone}
+- {t:computers.error.site_machine}
+- {t:computers.error.site_machine_elsewhere}
+- {t:computers.error.site_priority}
+- {t:computers.error.site_port_machine}
+- {t:computers.error.site_port_mac}
+- {t:computers.error.site_port_role}
+- {t:computers.error.site_port_vlan}
+- {t:computers.error.site_port_wan_twice}
+- {t:computers.error.site_port_trunk_twice}
+- {t:computers.error.site_direct_address}
+- {t:computers.error.site_wan_mode}
+- {t:computers.error.site_wan_address}
+- {t:computers.error.site_wan_gateway}
+- {t:computers.error.site_wan_dns}
+- {t:computers.error.site_segment_name}
+- {t:computers.error.site_segment_vlan}
+- {t:computers.error.site_subnet}
+- {t:computers.error.site_gateway}
+- {t:computers.error.site_own_address}
+- {t:computers.error.site_trust}
+- {t:computers.error.site_dhcp_range}
+- {t:computers.error.site_lease_time}
+- {t:computers.error.site_servers}
+- {t:computers.error.site_overlap}
+- {t:computers.error.site_no_lan}
+- {t:computers.error.site_machine_trunk}
+- {t:computers.error.site_machine_lan_address}
+- {t:computers.error.site_router_address}
+- {t:computers.error.site_device_name}
+- {t:computers.error.site_device_mac}
+- {t:computers.error.site_device_segment}
+- {t:computers.error.site_device_address}
+- {t:computers.error.site_record_name}
+- {t:computers.error.site_record_address}
+- {t:computers.error.site_blocked}
+- {t:computers.error.site_service_name}
+- {t:computers.error.site_service_kind}
+- {t:computers.error.site_service_target}
+- {t:computers.error.site_service_port}
+- {t:computers.error.site_service_scheme}
+- {t:computers.error.site_service_reach}
+- {t:computers.error.site_forward_port}
+- {t:computers.error.site_forward_protocol}
+- {t:computers.error.site_forward_target}
+- {t:computers.error.site_floating_address}
+- {t:computers.error.site_floating_role}
+- {t:computers.error.site_segment_ref}
+- {t:computers.error.site_witness_address}
+
+## Related
+
+- [Computers](help:computers/computers)

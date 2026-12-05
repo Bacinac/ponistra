@@ -33,6 +33,8 @@ The Ponistra OS computers you manage are run from Ponistra: their pages, alerts,
 5. {t:computers.app.up} and {t:computers.app.down} change the order, {t:computers.app.remove} removes an app. Every change is saved at once.
 6. An administrator makes the office's list in the left column under {t:computers.taskbar.office}, the same way.
 
+An administrator also has {t:sites.title} in the left column.
+
 ### Codes and computers without a manager
 
 1. {t:computers.codes} lists the one-time codes you made that no computer has used yet: the code's end and its deadline. {t:computers.code.delete} cancels a code.

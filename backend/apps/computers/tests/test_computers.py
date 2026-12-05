@@ -434,6 +434,9 @@ async def _linked(token: str, tg, facts: dict = FACTS) -> Agent:
     with fail_after(10):
         while not link.connected((await sync_to_async(Computer.objects.get)()).pk):
             await sleep(0.01)
+    if facts is FACTS:
+        forgets = await _answered(agent, 200)
+        assert (forgets["method"], forgets["path"]) == ("DELETE", "/v1/site")
     return agent
 
 

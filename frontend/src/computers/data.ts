@@ -258,6 +258,144 @@ export const useSecretOpened = (id: string) =>
     ),
   );
 
+export interface SiteMachine {
+  computer: string;
+  priority: number;
+}
+
+export interface SitePort {
+  computer: string;
+  mac: string;
+  role: 'wan' | 'trunk' | 'access' | 'direct' | 'guest';
+  vlan?: number;
+  mode?: 'dhcp' | 'static';
+  address?: string;
+  gateway?: string;
+  dns?: string[];
+}
+
+export interface SiteSegment {
+  name: string;
+  vlan: number;
+  subnet: string;
+  gateway: string;
+  /** Each machine's own address on the segment, by the computer's id. */
+  addresses: Record<string, string>;
+  trust: 'all' | 'internet';
+  dhcp: { from: string; to: string; lease_time: number; dns: string[]; ntp: string[] } | null;
+}
+
+export interface SiteDevice {
+  name: string;
+  mac: string;
+  segment: string;
+  address: string;
+  everywhere: boolean;
+}
+
+export interface SiteRecord {
+  name: string;
+  address: string;
+}
+
+export interface SiteService {
+  name: string;
+  kind: 'web' | 'ssh' | 'tcp';
+  /** An address, or the name of a device with a fixed one. */
+  target: string;
+  port: number;
+  scheme: '' | 'http' | 'https';
+  reach: 'home' | 'outside' | 'both';
+  no_chunk: boolean;
+}
+
+export interface SiteForward {
+  protocol: 'tcp' | 'udp';
+  port: string;
+  target: string;
+  target_port?: number;
+}
+
+export interface SiteFloating {
+  address: string;
+  segment: string;
+  role: 'ingress' | 'app' | 'token';
+}
+
+export interface SiteWitness {
+  address: string;
+  segment: string;
+}
+
+/** A site's network (N2) as one document. */
+export interface SiteDoc {
+  name: string;
+  domain: string;
+  zone: string;
+  ipv6: boolean;
+  machines: SiteMachine[];
+  ports: SitePort[];
+  segments: SiteSegment[];
+  devices: SiteDevice[];
+  names: SiteRecord[];
+  blocked: string[];
+  services: SiteService[];
+  forwards: SiteForward[];
+  floating: SiteFloating[];
+  witnesses: SiteWitness[];
+}
+
+export interface Site extends SiteDoc {
+  id: number;
+  revision: number;
+  changed_at: string;
+}
+
+export interface Sites {
+  sites: Site[];
+  computers: { id: string; name: string }[];
+}
+
+/** A saved site and the linked machines that refused it, with what they said. */
+export interface SiteSent {
+  site: Site;
+  refused: { computer: string; name: string; error: string }[];
+}
+
+const SITES = ['network', 'sites'];
+
+export function useSites() {
+  return useQuery(
+    { queryKey: SITES, queryFn: () => getFreshJson<Sites>('/api/network/sites') },
+    useClient(),
+  );
+}
+
+export function useSiteSaved(id: number | undefined) {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (doc: SiteDoc) =>
+        id === undefined
+          ? postJson<SiteSent>('/api/network/sites', doc)
+          : putJson<SiteSent>(`/api/network/sites/${id}`, doc),
+      onSuccess: () => client.invalidateQueries({ queryKey: SITES }),
+    },
+    client,
+  );
+}
+
+export function useSiteRemoved() {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (id: number) => deleteJson(`/api/network/sites/${id}`),
+      onSuccess: () => client.invalidateQueries({ queryKey: SITES }),
+    },
+    client,
+  );
+}
+
 /** The text of a refusal, in the module's own words where Ponistra's general ones would mislead,
  * as a name taken is a computer's here. */
 export function refusalText(error: Error, t: (key: MessageKey) => string): string {

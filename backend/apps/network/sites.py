@@ -1,0 +1,568 @@
+"""A site's network (N2), one document in Ponistra that every machine of the site makes its own
+network and router of (ponistra-os `agent/API.md`, Site). `checked` is the document's shape and
+everything that must hold of it; `machine_model` is what one machine is sent, the same document
+with its revision, the machine's id, the machines' names and every target as an address.
+
+Nothing is edited on a machine: a change goes to each linked machine at once, and each gets the
+site again at every link, so one that was away catches up. A machine taken out of the site, or of
+none, is told to forget it, and its network stays as it was."""
+
+import asyncio
+import ipaddress
+import json
+import logging
+import re
+
+from apps.computers import link, seat
+from apps.computers.models import Computer, Manager
+from apps.core.asyncdb import database
+
+from .models import Site
+
+log = logging.getLogger(__name__)
+
+PATH = "/v1/site"
+
+ROLES = ("wan", "trunk", "access", "direct", "guest")
+MODES = ("dhcp", "static")
+TRUSTS = ("all", "internet")
+KINDS = ("web", "ssh", "tcp")
+REACHES = ("home", "outside", "both")
+SCHEMES = ("", "http", "https")
+FLOATS = ("ingress", "app", "token")
+PROTOCOLS = ("tcp", "udp")
+
+SEGMENT = re.compile(r"[a-z][a-z0-9-]{0,14}")
+LABEL = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+HOST = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
+PORTS = re.compile(r"\d{1,5}(-\d{1,5})?")
+
+
+class Invalid(Exception):
+    """What does not hold of the document: `problem` names it for the interface, `at` the
+    item it is in, such as a segment's or device's name."""
+
+    def __init__(self, problem: str, at: str = ""):
+        super().__init__(problem)
+        self.problem = problem
+        self.at = at
+
+
+def _text(given, problem: str, at: str = "", most: int = 253) -> str:
+    if not isinstance(given, str) or len(given.strip()) > most:
+        raise Invalid(problem, at)
+    return given.strip()
+
+
+def _domain(given, problem: str, at: str = "", empty: bool = False) -> str:
+    value = _text(given, problem, at).lower().rstrip(".")
+    if not value and empty:
+        return ""
+    if not value or not all(LABEL.fullmatch(each) for each in value.split(".")):
+        raise Invalid(problem, at)
+    return value
+
+
+def _address(given, problem: str, at: str = "", empty: bool = False) -> str:
+    if empty and given in (None, ""):
+        return ""
+    try:
+        found = ipaddress.ip_address(_text(given, problem, at, 45))
+    except ValueError:
+        raise Invalid(problem, at) from None
+    if found.version != 4 or found.is_unspecified:
+        raise Invalid(problem, at)
+    return str(found)
+
+
+def _addresses(given, problem: str, at: str = "") -> list[str]:
+    if given is None:
+        return []
+    if not isinstance(given, list) or len(given) > 8:
+        raise Invalid(problem, at)
+    return [_address(each, problem, at) for each in given]
+
+
+def _number(given, problem: str, at: str, low: int, high: int) -> int:
+    if type(given) is not int or not low <= given <= high:
+        raise Invalid(problem, at)
+    return given
+
+
+def _choice(given, choices: tuple, problem: str, at: str = "") -> str:
+    if given not in choices:
+        raise Invalid(problem, at)
+    return given
+
+
+def _items(given, problem: str, most: int = 1000) -> list[dict]:
+    if given is None:
+        return []
+    if (
+        not isinstance(given, list)
+        or len(given) > most
+        or not all(isinstance(each, dict) for each in given)
+    ):
+        raise Invalid(problem)
+    return given
+
+
+def _host_in(address: str, network: ipaddress.IPv4Network) -> bool:
+    found = ipaddress.ip_address(address)
+    return found in network and found not in (network.network_address, network.broadcast_address)
+
+
+def _machines(given, computers: dict[str, Computer], site: Site | None) -> list[dict]:
+    machines, seen = [], set()
+    for each in _items(given, "machine", 16):
+        computer = str(each.get("computer", ""))
+        found = computers.get(computer)
+        if found is None or computer in seen or seat.workstation(found):
+            raise Invalid("machine", found.name if found else computer)
+        others = Site.objects.filter(model__machines__contains=[{"computer": computer}])
+        if site is not None:
+            others = others.exclude(pk=site.pk)
+        if others.exists():
+            raise Invalid("machine_elsewhere", found.name)
+        seen.add(computer)
+        machines.append(
+            {
+                "computer": computer,
+                "priority": _number(each.get("priority", 100), "priority", found.name, 0, 255),
+            }
+        )
+    return machines
+
+
+def _port(each: dict, machines: set[str], names: dict[str, str]) -> dict:
+    computer = str(each.get("computer", ""))
+    if computer not in machines:
+        raise Invalid("port_machine", computer)
+    mac = _text(each.get("mac"), "port_mac", names[computer], 17).lower().replace("-", ":")
+    if not MAC.fullmatch(mac):
+        raise Invalid("port_mac", names[computer])
+    port = {
+        "computer": computer,
+        "mac": mac,
+        "role": _choice(each.get("role"), ROLES, "port_role", mac),
+    }
+    match port["role"]:
+        case "access":
+            port["vlan"] = _number(each.get("vlan", 0), "port_vlan", mac, 0, 4094)
+        case "direct":
+            port["address"] = _interface(each.get("address"), "direct_address", mac)
+        case "wan":
+            port["mode"] = _choice(each.get("mode"), MODES, "wan_mode", mac)
+            if port["mode"] == "static":
+                port["address"] = _interface(each.get("address"), "wan_address", mac)
+                gateway = _address(each.get("gateway"), "wan_gateway", mac)
+                inside = ipaddress.ip_interface(port["address"]).network
+                if not _host_in(gateway, inside) or gateway == port["address"].split("/")[0]:
+                    raise Invalid("wan_gateway", mac)
+                port["gateway"] = gateway
+                port["dns"] = _addresses(each.get("dns"), "wan_dns", mac)
+                if not port["dns"]:
+                    raise Invalid("wan_dns", mac)
+    return port
+
+
+def _interface(given, problem: str, at: str) -> str:
+    try:
+        found = ipaddress.ip_interface(_text(given, problem, at, 49))
+    except ValueError:
+        raise Invalid(problem, at) from None
+    if (
+        found.version != 4
+        or not 8 <= found.network.prefixlen <= 30
+        or found.ip in (found.network.network_address, found.network.broadcast_address)
+    ):
+        raise Invalid(problem, at)
+    return str(found)
+
+
+def _segment(each: dict, machines: set[str]) -> dict:
+    name = _text(each.get("name"), "segment_name", "", 15)
+    if not SEGMENT.fullmatch(name):
+        raise Invalid("segment_name", name)
+    try:
+        subnet = ipaddress.ip_network(_text(each.get("subnet"), "subnet", name, 18))
+    except ValueError:
+        raise Invalid("subnet", name) from None
+    if subnet.version != 4 or not 8 <= subnet.prefixlen <= 30:
+        raise Invalid("subnet", name)
+    gateway = _address(each.get("gateway"), "gateway", name)
+    if not _host_in(gateway, subnet):
+        raise Invalid("gateway", name)
+    addresses = each.get("addresses") or {}
+    if not isinstance(addresses, dict):
+        raise Invalid("own_address", name)
+    own = {}
+    for computer, address in addresses.items():
+        if computer not in machines:
+            raise Invalid("own_address", name)
+        own[computer] = _address(address, "own_address", name)
+        if not _host_in(own[computer], subnet) or own[computer] == gateway:
+            raise Invalid("own_address", name)
+    if len(set(own.values())) != len(own):
+        raise Invalid("own_address", name)
+    segment = {
+        "name": name,
+        "vlan": _number(each.get("vlan", 0), "segment_vlan", name, 0, 4094),
+        "subnet": str(subnet),
+        "gateway": gateway,
+        "addresses": own,
+        "trust": _choice(each.get("trust"), TRUSTS, "trust", name),
+        "dhcp": None,
+    }
+    if (dhcp := each.get("dhcp")) is not None:
+        if not isinstance(dhcp, dict):
+            raise Invalid("dhcp_range", name)
+        first = _address(dhcp.get("from"), "dhcp_range", name)
+        last = _address(dhcp.get("to"), "dhcp_range", name)
+        low, high = ipaddress.ip_address(first), ipaddress.ip_address(last)
+        if not (_host_in(first, subnet) and _host_in(last, subnet) and low <= high):
+            raise Invalid("dhcp_range", name)
+        if any(low <= ipaddress.ip_address(each) <= high for each in (gateway, *own.values())):
+            raise Invalid("dhcp_range", name)
+        segment["dhcp"] = {
+            "from": first,
+            "to": last,
+            "lease_time": _number(
+                dhcp.get("lease_time", 43200), "lease_time", name, 120, 7 * 24 * 3600
+            ),
+            "dns": _addresses(dhcp.get("dns"), "servers", name),
+            "ntp": _addresses(dhcp.get("ntp"), "servers", name),
+        }
+    return segment
+
+
+def _target(given, devices: dict[str, dict], problem: str, at: str) -> str:
+    """An address, or the name of a device with a fixed address."""
+    name = _text(given, problem, at, 63).lower()
+    if name in devices:
+        if not devices[name].get("address"):
+            raise Invalid(problem, at)
+        return name
+    return _address(name, problem, at)
+
+
+def _on_segment(each: dict, segments: dict[str, dict], problem: str) -> dict:
+    address = _address(each.get("address"), problem)
+    segment = each.get("segment") or ""
+    if segment:
+        if segment not in segments:
+            raise Invalid("segment_ref", address)
+        if not _host_in(address, ipaddress.ip_network(segments[segment]["subnet"])):
+            raise Invalid(problem, address)
+    return {"address": address, "segment": segment}
+
+
+def checked(given, computers: dict[str, Computer], site: Site | None = None) -> tuple[str, dict]:
+    """The site's name and its document as given, in its one shape; `Invalid` for what does
+    not hold. `computers` are those a site may hold, by id."""
+    if not isinstance(given, dict):
+        raise Invalid("name")
+    name = _text(given.get("name"), "name", "", 150)
+    if not name:
+        raise Invalid("name")
+    machines = _machines(given.get("machines"), computers, site)
+    ids = {each["computer"] for each in machines}
+    names = {each: computers[each].name for each in ids}
+    ports, macs = [], set()
+    for each in _items(given.get("ports"), "port_mac", 128):
+        port = _port(each, ids, names)
+        if port["mac"] in macs:
+            raise Invalid("port_mac", port["mac"])
+        macs.add(port["mac"])
+        ports.append(port)
+    for role in ("wan", "trunk"):
+        for computer in ids:
+            if (
+                sum(1 for each in ports if each["computer"] == computer and each["role"] == role)
+                > 1
+            ):
+                raise Invalid(f"port_{role}_twice", names[computer])
+    segments: dict[str, dict] = {}
+    vlans = set()
+    for each in _items(given.get("segments"), "segment_name", 64):
+        segment = _segment(each, ids)
+        if segment["name"] in segments:
+            raise Invalid("segment_name", segment["name"])
+        if segment["vlan"] in vlans:
+            raise Invalid("segment_vlan", segment["name"])
+        net = ipaddress.ip_network(segment["subnet"])
+        for other in segments.values():
+            if net.overlaps(ipaddress.ip_network(other["subnet"])):
+                raise Invalid("overlap", segment["name"])
+        vlans.add(segment["vlan"])
+        segments[segment["name"]] = segment
+    if segments and 0 not in vlans:
+        raise Invalid("no_lan")
+    for port in ports:
+        if port["role"] == "access" and port.get("vlan") and port["vlan"] not in vlans:
+            raise Invalid("port_vlan", port["mac"])
+    lan = next((each for each in segments.values() if each["vlan"] == 0), None)
+    for computer in ids:
+        mine = {each["role"] for each in ports if each["computer"] == computer}
+        if "trunk" not in mine:
+            raise Invalid("machine_trunk", names[computer])
+        if lan is None or computer not in lan["addresses"]:
+            raise Invalid("machine_lan_address", names[computer])
+        if "wan" in mine:
+            for segment in segments.values():
+                if computer not in segment["addresses"]:
+                    raise Invalid("router_address", f"{names[computer]}, {segment['name']}")
+    devices: dict[str, dict] = {}
+    device_macs = set()
+    for each in _items(given.get("devices"), "device_name"):
+        device_name = _text(each.get("name"), "device_name", "", 63).lower()
+        if not HOST.fullmatch(device_name) or device_name in devices:
+            raise Invalid("device_name", device_name)
+        mac = _text(each.get("mac"), "device_mac", device_name, 17).lower().replace("-", ":")
+        if not MAC.fullmatch(mac) or mac in device_macs:
+            raise Invalid("device_mac", device_name)
+        segment = segments.get(each.get("segment"))
+        if segment is None:
+            raise Invalid("device_segment", device_name)
+        address = _address(each.get("address"), "device_address", device_name, empty=True)
+        if address and not _host_in(address, ipaddress.ip_network(segment["subnet"])):
+            raise Invalid("device_address", device_name)
+        device_macs.add(mac)
+        devices[device_name] = {
+            "name": device_name,
+            "mac": mac,
+            "segment": segment["name"],
+            "address": address,
+            "everywhere": each.get("everywhere") is True,
+        }
+    taken: dict[str, str] = {}
+    for device in devices.values():
+        if device["address"]:
+            if device["address"] in taken:
+                raise Invalid("device_address", device["name"])
+            taken[device["address"]] = device["name"]
+    records = [
+        {
+            "name": _domain(each.get("name"), "record_name"),
+            "address": _address(each.get("address"), "record_address", str(each.get("name"))),
+        }
+        for each in _items(given.get("names"), "record_name")
+    ]
+    blocked = given.get("blocked") or []
+    if not isinstance(blocked, list) or len(blocked) > 1000:
+        raise Invalid("blocked")
+    blocked = [_domain(each, "blocked", str(each)) for each in blocked]
+    services, service_names = [], set()
+    for each in _items(given.get("services"), "service_name", 500):
+        service_name = _domain(each.get("name"), "service_name")
+        if service_name in service_names:
+            raise Invalid("service_name", service_name)
+        service_names.add(service_name)
+        services.append(
+            {
+                "name": service_name,
+                "kind": _choice(each.get("kind"), KINDS, "service_kind", service_name),
+                "target": _target(each.get("target"), devices, "service_target", service_name),
+                "port": _number(each.get("port"), "service_port", service_name, 1, 65535),
+                "scheme": _choice(each.get("scheme", ""), SCHEMES, "service_scheme", service_name),
+                "reach": _choice(each.get("reach"), REACHES, "service_reach", service_name),
+                "no_chunk": each.get("no_chunk") is True,
+            }
+        )
+    forwards = []
+    for each in _items(given.get("forwards"), "forward_port", 200):
+        port = _text(each.get("port"), "forward_port", "", 11)
+        at = f"{each.get('protocol')}/{port}"
+        if not PORTS.fullmatch(port) or any(not 1 <= int(p) <= 65535 for p in port.split("-")):
+            raise Invalid("forward_port", at)
+        forward = {
+            "protocol": _choice(each.get("protocol"), PROTOCOLS, "forward_protocol", at),
+            "port": port,
+            "target": _target(each.get("target"), devices, "forward_target", at),
+        }
+        if each.get("target_port") is not None:
+            if "-" in port:
+                raise Invalid("forward_port", at)
+            forward["target_port"] = _number(each.get("target_port"), "forward_port", at, 1, 65535)
+        forwards.append(forward)
+    floating = []
+    for each in _items(given.get("floating"), "floating_address", 64):
+        found = _on_segment(each, segments, "floating_address")
+        found["role"] = _choice(each.get("role"), FLOATS, "floating_role", found["address"])
+        floating.append(found)
+    witnesses = [
+        _on_segment(each, segments, "witness_address")
+        for each in _items(given.get("witnesses"), "witness_address", 32)
+    ]
+    domain = _domain(given.get("domain"), "domain")
+    return name, {
+        "domain": domain,
+        "zone": _domain(given.get("zone", ""), "zone", empty=True),
+        "ipv6": given.get("ipv6") is True,
+        "machines": machines,
+        "ports": ports,
+        "segments": list(segments.values()),
+        "devices": list(devices.values()),
+        "names": records,
+        "blocked": blocked,
+        "services": services,
+        "forwards": forwards,
+        "floating": floating,
+        "witnesses": witnesses,
+    }
+
+
+def machine_model(site: Site, computer: Computer, names: dict[str, str]) -> dict:
+    """What `computer` is sent of the site: the agent's `site.Model`."""
+    doc = site.model
+    fixed = {each["name"]: each["address"] for each in doc["devices"] if each["address"]}
+
+    def address(target: str) -> str:
+        return fixed.get(target, target)
+
+    def port(each: dict) -> dict:
+        out = {key: value for key, value in each.items() if key != "computer"}
+        return {"machine": each["computer"], **out}
+
+    return {
+        "revision": site.revision,
+        "machine": str(computer.pk),
+        "site": {
+            "name": site.name,
+            "domain": doc["domain"],
+            "zone": doc["zone"],
+            "ipv6": doc["ipv6"],
+        },
+        "machines": [
+            {
+                "id": each["computer"],
+                "name": names.get(each["computer"], ""),
+                "priority": each["priority"],
+            }
+            for each in doc["machines"]
+        ],
+        "ports": [port(each) for each in doc["ports"]],
+        "segments": doc["segments"],
+        "devices": [
+            {key: value for key, value in each.items() if value != ""} for each in doc["devices"]
+        ],
+        "names": doc["names"],
+        "blocked": doc["blocked"],
+        "services": [
+            {
+                "name": each["name"],
+                "kind": each["kind"],
+                "target": f"{address(each['target'])}:{each['port']}",
+                "scheme": each["scheme"],
+                "reach": each["reach"],
+                "no_chunk": each["no_chunk"],
+            }
+            for each in doc["services"]
+        ],
+        "forwards": [{**each, "target": address(each["target"])} for each in doc["forwards"]],
+        "floating": doc["floating"],
+        "witnesses": doc["witnesses"],
+    }
+
+
+def candidates() -> dict[str, Computer]:
+    """The computers a site may hold, by id."""
+    return {str(each.pk): each for each in Computer.objects.filter(left_at__isnull=True)}
+
+
+def _refused(status: int, answer: bytes) -> str:
+    try:
+        return json.loads(answer).get("error") or str(status)
+    except ValueError, AttributeError:
+        return str(status)
+
+
+async def told(computer: Computer, site: Site | None, names: dict[str, str], account: str) -> str:
+    """Sends the machine its site, or tells it to forget one: empty when it took it or is not
+    linked (it gets it when it links), else what it refused with."""
+    if not link.connected(computer) or seat.workstation(computer):
+        return ""
+    if site is None:
+        status, _, answer = await link.requested(computer, "DELETE", PATH, account)
+        ok = status in (200, 404, 503)
+    else:
+        model = machine_model(site, computer, names)
+        status, _, answer = await link.requested(computer, "PUT", PATH, account, model)
+        ok = status in (202, 503)
+    if ok:
+        return ""
+    error = _refused(status, answer)
+    log.error("computer %s refused its site: %s", computer.pk, error)
+    return error
+
+
+def _account(computer: Computer) -> str:
+    """Whom Ponistra sends a machine its site as when nobody acts: its longest-standing manager."""
+    manager = (
+        Manager.objects.filter(computer=computer, user__is_active=True)
+        .select_related("user")
+        .order_by("added_at")
+        .first()
+    )
+    return link.account(manager.user) if manager else ""
+
+
+@database
+def _state(pk) -> tuple[Computer, Site | None, dict[str, str], str] | None:
+    found = Computer.objects.filter(pk=pk, left_at__isnull=True).first()
+    if found is None or seat.workstation(found):
+        return None
+    site = Site.objects.filter(model__machines__contains=[{"computer": str(found.pk)}]).first()
+    return found, site, _names(site), _account(found)
+
+
+def _names(site: Site | None) -> dict[str, str]:
+    if site is None:
+        return {}
+    ids = [each["computer"] for each in site.model.get("machines", [])]
+    return {
+        str(pk): name for pk, name in Computer.objects.filter(pk__in=ids).values_list("pk", "name")
+    }
+
+
+async def caught_up(pk) -> None:
+    """On every link: the machine gets its site, or forgets one it no longer belongs to."""
+    state = await _state(pk)
+    if state is None:
+        return
+    found, site, names, account = state
+    if not account:
+        log.error("computer %s has no manager to send its site as", pk)
+        return
+    await told(found, site, names, account)
+
+
+@database
+def _members(
+    site: Site, before: list[str]
+) -> tuple[list[Computer], list[Computer], dict[str, str]]:
+    now = [each["computer"] for each in site.model.get("machines", [])]
+    staying = list(Computer.objects.filter(pk__in=now, left_at__isnull=True))
+    gone = list(
+        Computer.objects.filter(
+            pk__in=[each for each in before if each not in now], left_at__isnull=True
+        )
+    )
+    return staying, gone, _names(site)
+
+
+async def spread(site: Site, before: list[str], account: str) -> list[dict]:
+    """The site sent to each of its linked machines, and forgotten by those taken out of it:
+    those that refused, with what they said."""
+    staying, gone, names = await _members(site, before)
+    sent = await asyncio.gather(
+        *(told(each, site, names, account) for each in staying),
+        *(told(each, None, {}, account) for each in gone),
+    )
+    every = [*staying, *gone]
+    return [
+        {"computer": str(each.pk), "name": each.name, "error": error}
+        for each, error in zip(every, sent, strict=True)
+        if error
+    ]

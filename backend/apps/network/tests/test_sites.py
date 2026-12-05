@@ -1,0 +1,259 @@
+import copy
+
+import pytest
+from asgiref.sync import sync_to_async
+
+from apps.access.tests.test_access import JSON, person
+from apps.computers import link
+from apps.computers.models import Computer, Manager
+from apps.computers.tests.test_computers import administrator, enrolled
+from apps.network import sites
+from apps.network.models import Site
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+SITES = "/api/network/sites"
+
+
+@pytest.fixture
+def agents(monkeypatch):
+    """Every machine linked; what each was asked, and the answer each gives by its id."""
+    asked: list[tuple[str, str, dict | None]] = []
+    answers: dict[str, tuple[int, bytes]] = {}
+
+    async def requested(computer, method, path, account, body=None):
+        asked.append((str(computer.pk), method, body))
+        status, answer = answers.get(str(computer.pk), (202 if method == "PUT" else 200, b"{}"))
+        return status, "application/json", answer
+
+    monkeypatch.setattr(link, "connected", lambda computer: True)
+    monkeypatch.setattr(link, "requested", requested)
+    return asked, answers
+
+
+def house(prd: str, dev: str) -> dict:
+    """The house: the pair prd and dev, the LAN and the cameras, Ponistra published."""
+    return {
+        "name": "Kuća",
+        "domain": "Home.Arpa.",
+        "zone": "example.org",
+        "machines": [{"computer": prd, "priority": 150}, {"computer": dev, "priority": 100}],
+        "ports": [
+            {"computer": prd, "mac": "AA-00-00-00-00-01", "role": "trunk"},
+            {
+                "computer": prd,
+                "mac": "aa:00:00:00:00:02",
+                "role": "wan",
+                "mode": "static",
+                "address": "192.168.100.5/24",
+                "gateway": "192.168.100.1",
+                "dns": ["1.1.1.1"],
+            },
+            {"computer": dev, "mac": "bb:00:00:00:00:01", "role": "trunk"},
+        ],
+        "segments": [
+            {
+                "name": "lan",
+                "vlan": 0,
+                "subnet": "192.168.1.0/24",
+                "gateway": "192.168.1.1",
+                "addresses": {prd: "192.168.1.252", dev: "192.168.1.253"},
+                "trust": "all",
+                "dhcp": {
+                    "from": "192.168.1.2",
+                    "to": "192.168.1.245",
+                    "lease_time": 43200,
+                    "ntp": ["161.53.78.71"],
+                },
+            },
+            {
+                "name": "cameras",
+                "vlan": 10,
+                "subnet": "192.168.10.0/24",
+                "gateway": "192.168.10.1",
+                "addresses": {prd: "192.168.10.252"},
+                "trust": "internet",
+            },
+        ],
+        "devices": [
+            {
+                "name": "Ponistra",
+                "mac": "cc:00:00:00:00:01",
+                "segment": "lan",
+                "address": "192.168.1.106",
+            },
+            {"name": "nvr", "mac": "cc:00:00:00:00:02", "segment": "cameras", "everywhere": True},
+        ],
+        "names": [{"name": "printer.home.arpa", "address": "192.168.1.30"}],
+        "blocked": ["cloudflareinsights.com"],
+        "services": [
+            {
+                "name": "ponistra.example.org",
+                "kind": "web",
+                "target": "ponistra",
+                "port": 443,
+                "scheme": "https",
+                "reach": "both",
+            }
+        ],
+        "forwards": [{"protocol": "udp", "port": "7882", "target": "ponistra"}],
+        "floating": [{"address": "192.168.100.2", "role": "token"}],
+        "witnesses": [{"address": "192.168.1.2", "segment": "lan"}],
+    }
+
+
+def machines(staff) -> tuple[str, str]:
+    prd, dev = enrolled(staff, "mlaka")["id"], enrolled(staff, "dev")["id"]
+    return str(prd), str(dev)
+
+
+def test_an_administrator_alone_keeps_sites_and_only_once_confirmed(agents):
+    ana = person("ana@example.com")
+    assert ana.get(SITES).status_code == 403
+    staff = administrator()
+    prd, dev = machines(staff)
+    listed = staff.get(SITES).json()
+    assert listed["sites"] == [] and {each["name"] for each in listed["computers"]} == {
+        "mlaka",
+        "dev",
+    }
+    assert ana.post(SITES, house(prd, dev), content_type=JSON).status_code == 403
+
+
+def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    answer = staff.post(SITES, house(prd, dev), content_type=JSON)
+    assert answer.status_code == 201, answer.json()
+    made = answer.json()
+    assert made["refused"] == []
+    site = made["site"]
+    assert site["domain"] == "home.arpa" and site["revision"] == 1
+    assert site["ports"][0]["mac"] == "aa:00:00:00:00:01"
+    assert site["devices"][0] == {
+        "name": "ponistra",
+        "mac": "cc:00:00:00:00:01",
+        "segment": "lan",
+        "address": "192.168.1.106",
+        "everywhere": False,
+    }
+    assert {each[0] for each in asked} == {prd, dev}
+    sent = next(body for pk, method, body in asked if pk == prd)
+    assert sent["revision"] == 1 and sent["machine"] == prd
+    assert sent["machines"][0] == {"id": prd, "name": "mlaka", "priority": 150}
+    assert sent["ports"][0] == {"machine": prd, "mac": "aa:00:00:00:00:01", "role": "trunk"}
+    # a device's name becomes its address, and a device without one has none
+    assert sent["services"][0]["target"] == "192.168.1.106:443"
+    assert sent["forwards"][0]["target"] == "192.168.1.106"
+    assert "address" not in sent["devices"][1]
+
+    asked.clear()
+    address = f"{SITES}/{site['id']}"
+    unchanged = staff.put(address, house(prd, dev), content_type=JSON).json()
+    assert unchanged["site"]["revision"] == 1
+    changed = house(prd, dev)
+    changed["blocked"].append("example.org")
+    asked.clear()
+    assert staff.put(address, changed, content_type=JSON).json()["site"]["revision"] == 2
+    assert all(body["revision"] == 2 for _, _, body in asked)
+
+
+def test_what_does_not_hold_is_refused_by_name(agents):
+    staff = administrator()
+    prd, dev = machines(staff)
+
+    def refused(change) -> dict:
+        given = copy.deepcopy(house(prd, dev))
+        change(given)
+        answer = staff.post(SITES, given, content_type=JSON)
+        assert answer.status_code == 400
+        return answer.json()
+
+    assert refused(lambda g: g["segments"][1].update(subnet="192.168.0.0/16")) == {
+        "error": "site_overlap",
+        "detail": "cameras",
+    }
+    cases = {
+        "no_lan": lambda g: g["segments"][0].update(vlan=20),
+        "gateway": lambda g: g["segments"][0].update(gateway="192.168.2.1"),
+        "dhcp_range": lambda g: g["segments"][0]["dhcp"].update({"from": "192.168.1.1"}),
+        "own_address": lambda g: g["segments"][0]["addresses"].update({dev: "192.168.1.1"}),
+        "machine_trunk": lambda g: g["ports"].pop(2),
+        "machine_lan_address": lambda g: g["segments"][0]["addresses"].pop(dev),
+        "router_address": lambda g: g["segments"][1]["addresses"].pop(prd),
+        "port_mac": lambda g: g["ports"][1].update(mac=g["ports"][0]["mac"]),
+        "wan_dns": lambda g: g["ports"][1].update(dns=[]),
+        "device_segment": lambda g: g["devices"][0].update(segment="dmz"),
+        "service_target": lambda g: g["services"][0].update(target="nvr"),
+        "service_reach": lambda g: g["services"][0].update(reach="inside"),
+        "forward_port": lambda g: g["forwards"][0].update(port="7000-7100", target_port=7000),
+        "floating_role": lambda g: g["floating"][0].update(role="gateway"),
+        "segment_ref": lambda g: g["witnesses"][0].update(segment="dmz"),
+        "machine": lambda g: g["machines"].append({"computer": prd, "priority": 1}),
+    }
+    for problem, change in cases.items():
+        assert refused(change)["error"] == f"site_{problem}", problem
+
+
+def test_a_machine_belongs_to_one_site_and_a_workstation_to_none(agents):
+    staff = administrator()
+    prd, dev = machines(staff)
+    assert staff.post(SITES, house(prd, dev), content_type=JSON).status_code == 201
+    other = house(prd, dev)
+    other["name"] = "Ured"
+    assert staff.post(SITES, other, content_type=JSON).json()["error"] == "site_machine_elsewhere"
+    Computer.objects.filter(pk=dev).update(facts={"machine": {"os": {"variant": "desktop"}}})
+    again = house(prd, dev)
+    assert (
+        staff.put(f"{SITES}/{Site.objects.get().pk}", again, content_type=JSON).json()["error"]
+        == "site_machine"
+    )
+
+
+def test_a_machine_that_refuses_is_named_and_one_taken_out_forgets(agents):
+    asked, answers = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    answers[dev] = (
+        400,
+        b'{"error": "invalid site model: this machine has no trunk port in the site"}',
+    )
+    made = staff.post(SITES, house(prd, dev), content_type=JSON).json()
+    assert made["refused"] == [
+        {
+            "computer": dev,
+            "name": "dev",
+            "error": "invalid site model: this machine has no trunk port in the site",
+        }
+    ]
+    asked.clear()
+    alone = house(prd, dev)
+    alone["machines"].pop(1)
+    alone["ports"].pop(2)
+    alone["segments"][0]["addresses"].pop(dev)
+    answers.pop(dev)
+    assert (
+        staff.put(f"{SITES}/{made['site']['id']}", alone, content_type=JSON).json()["refused"] == []
+    )
+    assert (dev, "DELETE", None) in asked and any(
+        pk == prd and method == "PUT" for pk, method, _ in asked
+    )
+    asked.clear()
+    assert staff.delete(f"{SITES}/{made['site']['id']}").status_code == 204
+    assert asked == [(prd, "DELETE", None)]
+
+
+@pytest.mark.anyio
+async def test_a_machine_that_links_gets_its_site_or_forgets_one(agents):
+    asked, _ = agents
+    staff = await sync_to_async(administrator)()
+    prd, dev = await sync_to_async(machines)(staff)
+    await sync_to_async(lambda: staff.post(SITES, house(prd, dev), content_type=JSON))()
+    stranger = await sync_to_async(lambda: enrolled(staff, "laptop")["id"])()
+    assert await sync_to_async(Manager.objects.filter(computer_id=stranger).exists)()
+    asked.clear()
+    await sites.caught_up(prd)
+    await sites.caught_up(stranger)
+    assert asked[0][:2] == (prd, "PUT") and asked[0][2]["machine"] == prd
+    assert asked[1] == (str(stranger), "DELETE", None)

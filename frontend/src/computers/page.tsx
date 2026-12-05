@@ -46,6 +46,7 @@ import {
   type Sent,
 } from './data';
 import { RemoteHelp } from './RemoteHelp';
+import { SiteList, SiteView } from './sites';
 import { TaskbarApps, workstation } from './taskbar';
 
 const tab =
@@ -89,6 +90,14 @@ export function ComputersPage() {
             element={
               data.can_add ? <OfficeTaskbar listed={data} /> : <Navigate to="/computers" replace />
             }
+          />
+          <Route
+            path="sites"
+            element={data.can_add ? <SiteList /> : <Navigate to="/computers" replace />}
+          />
+          <Route
+            path="sites/:site"
+            element={data.can_add ? <SiteView /> : <Navigate to="/computers" replace />}
           />
           <Route path=":id/*" element={<Opened listed={data} />} />
         </Routes>
@@ -240,9 +249,14 @@ function Side({ listed }: { listed: Listed }) {
           )}
         </ChoiceList>
         {listed.can_add && (
-          <NavLink to="/computers/taskbar" className={sideRow}>
-            {t('computers.taskbar.office')}
-          </NavLink>
+          <>
+            <NavLink to="/computers/taskbar" className={sideRow}>
+              {t('computers.taskbar.office')}
+            </NavLink>
+            <NavLink to="/computers/sites" className={sideRow}>
+              {t('sites.title')}
+            </NavLink>
+          </>
         )}
       </section>
       {listed.codes.length > 0 && (

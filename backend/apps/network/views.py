@@ -5,14 +5,16 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
+from apps.computers import link, seat
 from apps.core import sealed
 from apps.core.api import Refused, api, body
+from apps.core.asyncdb import database
 from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import address, tunnels, wireguard
-from .models import Dns, Tunnel
+from . import address, sites, tunnels, wireguard
+from .models import Dns, Site, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
 
@@ -194,3 +196,124 @@ def tunnel(request, pk: int):
         return HttpResponse(status=204)
     _filled(found, body(request))
     return _saved(found, request, "changed")
+
+
+def _site(found: Site) -> dict:
+    return {
+        "id": found.pk,
+        "name": found.name,
+        "revision": found.revision,
+        "changed_at": found.changed_at,
+        **found.model,
+    }
+
+
+def _invalid(error: sites.Invalid) -> JsonResponse:
+    return JsonResponse({"error": f"site_{error.problem}", "detail": error.at}, status=400)
+
+
+def _site_candidates() -> list[dict]:
+    """The servers a site may hold."""
+    return [
+        {"id": pk, "name": each.name}
+        for pk, each in sites.candidates().items()
+        if not seat.workstation(each)
+    ]
+
+
+@database
+def _sites(user) -> dict:
+    if not user.is_staff:
+        raise Refused(403, "forbidden")
+    return {"sites": [_site(each) for each in Site.objects.all()], "computers": _site_candidates()}
+
+
+@database
+def _site_saved(user, pk: int | None, given) -> tuple[Site, list[str]]:
+    if not user.is_staff:
+        raise Refused(403, "forbidden")
+    with transaction.atomic():
+        found = None
+        if pk is not None:
+            found = Site.objects.select_for_update().filter(pk=pk).first()
+            if found is None:
+                raise Refused(404, "not_found")
+        name, model = sites.checked(given, sites.candidates(), found)
+        before = [each["computer"] for each in found.model.get("machines", [])] if found else []
+        if found is None:
+            found = Site(name=name, model=model, changed_by=user)
+        else:
+            if model == found.model and name == found.name:
+                return found, before
+            found.name, found.model, found.changed_by = name, model, user
+            found.revision += 1
+        try:
+            with transaction.atomic():
+                found.save()
+        except IntegrityError:
+            raise Refused(409, "site_name_taken") from None
+    return found, before
+
+
+@database
+def _site_removed(user, pk: int) -> Site:
+    if not user.is_staff:
+        raise Refused(403, "forbidden")
+    found = Site.objects.filter(pk=pk).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    found.delete()
+    return found
+
+
+@api("GET", "POST", confirmed=("POST",))
+async def site_list(request):
+    """The sites' networks and the servers they may hold; POST a new site, sent to its machines."""
+    if request.method == "GET":
+        return JsonResponse(await _sites(request.user))
+    try:
+        found, _ = await _site_saved(request.user, None, body(request))
+    except sites.Invalid as error:
+        return _invalid(error)
+    await database(entries.wrote)(
+        Kind.SETTING_CHANGED,
+        request=request,
+        setting="network_site",
+        name=found.name,
+        change="added",
+    )
+    refused = await sites.spread(found, [], link.account(request.user))
+    return JsonResponse({"site": _site(found), "refused": refused}, status=201)
+
+
+@api("PUT", "DELETE", confirmed=("PUT", "DELETE"))
+async def site(request, pk: int):
+    """A site's network as a whole, sent at once to its linked machines, which keep it on trial
+    until it proves them reachable; DELETE has them forget it, their networks staying as they
+    are."""
+    if request.method == "DELETE":
+        found = await _site_removed(request.user, pk)
+        await database(entries.wrote)(
+            Kind.SETTING_CHANGED,
+            request=request,
+            setting="network_site",
+            name=found.name,
+            change="removed",
+        )
+        removed = Site(name=found.name, model={"machines": []})
+        machines = [each["computer"] for each in found.model.get("machines", [])]
+        await sites.spread(removed, machines, link.account(request.user))
+        return HttpResponse(status=204)
+    try:
+        found, before = await _site_saved(request.user, pk, body(request))
+    except sites.Invalid as error:
+        return _invalid(error)
+    await database(entries.wrote)(
+        Kind.SETTING_CHANGED,
+        request=request,
+        setting="network_site",
+        name=found.name,
+        change="changed",
+    )
+    refused = await sites.spread(found, before, link.account(request.user))
+    return JsonResponse({"site": _site(found), "refused": refused})
