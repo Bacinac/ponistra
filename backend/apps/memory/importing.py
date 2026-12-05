@@ -284,7 +284,9 @@ def imported(owner_id: int) -> dict:
     ]
     texts = async_to_sync(_fetched)(wanted)
     general = publishes(owner_id, None)
-    skills, skill_texts = ([], {}) if general else _skills(owner_id)
+    # The owner's own skills are no files Ponistra writes, so they are taken while the general
+    # memory is published too; once published, a skill's folder is Ponistra's and left out here.
+    skills, skill_texts = _skills(owner_id)
     texts |= skill_texts
     folders = sorted({store["folder"] for store in stores if store.get("folder")})
     instructions = async_to_sync(_instructions)(folders)
@@ -293,6 +295,8 @@ def imported(owner_id: int) -> dict:
     with transaction.atomic():
         if general:
             skipped |= {GLOBAL, HOME}
+            for skill in skills:
+                _skill_placed(run, skill, texts)
         else:
             run.drop_missing(GLOBAL, {INSTRUCTIONS})
             run.place(None, GLOBAL, INSTRUCTIONS, texts[(GLOBAL, INSTRUCTIONS)], **_layer())
@@ -349,6 +353,9 @@ def imported(owner_id: int) -> dict:
             }
         )
         stores = compared(owner_id, sources, skipped)
+        if general and skills:
+            taken = {(HOME, _skill_file(skill)) for skill in skills}
+            stores += compared(owner_id, skill_texts, held_in=taken)
         if any(not same(row) for row in stores):
             raise Differs(stores)
     return {
@@ -368,9 +375,15 @@ def _layer() -> dict:
     return {"grade": Record.Grade.RULE, "kind": "instructions", "name": "instructions"}
 
 
-def compared(owner_id: int, sources: dict, skipped: set[str] = frozenset()) -> list[dict]:
+def compared(
+    owner_id: int,
+    sources: dict,
+    skipped: set[str] = frozenset(),
+    held_in: set[tuple[str, str]] | None = None,
+) -> list[dict]:
     """For each store, its files and bytes against the records and the bytes they give back,
-    and the files whose record does not give back their text exactly."""
+    and the files whose record does not give back their text exactly; with `held_in`, only the
+    records imported from those files."""
     by_store: dict[str, dict] = {}
     for (store, _file), text in sources.items():
         row = by_store.setdefault(
@@ -383,6 +396,8 @@ def compared(owner_id: int, sources: dict, skipped: set[str] = frozenset()) -> l
         .filter(owner_id=owner_id)
         .exclude(store__in=skipped)
     ):
+        if held_in is not None and (held.store, held.file) not in held_in:
+            continue
         row = by_store.setdefault(
             held.store,
             {"store": held.store, "files": 0, "bytes": 0, "records": 0, "kept": 0, "differ": []},

@@ -8,7 +8,7 @@ import pytest
 from django.core.management import CommandError, call_command
 
 from apps.memory import importing, ledger
-from apps.memory.models import Imported, Link, Record, Revision, Scope
+from apps.memory.models import General, Imported, Link, Record, Revision, Scope
 from apps.memory.records import ranked, standing
 from apps.memory.tests.workspace import skills_of
 
@@ -335,6 +335,37 @@ def test_the_owners_skills_become_records_with_their_files(owner, workspace):
     del workspace.files[("home", ".claude/skills/plan/SKILL.md")]
     importing.imported(owner.pk)
     assert Record.objects.get(owner=owner, scope=None, name="plan").body.startswith("\n# Drugi")
+
+
+def test_the_owners_own_skills_are_taken_while_the_general_memory_is_published(owner, workspace):
+    General.objects.create(owner=owner, published=True)
+    workspace.files |= {
+        ("home", ".claude/skills/plan/SKILL.md"): PLAN,
+        ("home", ".claude/skills/plan/page.html"): "<main>plan</main>\n",
+        ("home", ".claude/skills/memory-x/SKILL.md"): (
+            "---\nname: memory-x\n---\n<!-- Published from the memory in Ponistra; -->\n"
+        ),
+    }
+
+    done = importing.imported(owner.pk)
+
+    plan = Record.objects.get(owner=owner, scope=None, name="plan")
+    assert (plan.kind, plan.load, plan.files) == (
+        "skill",
+        "topic",
+        {"page.html": "<main>plan</main>\n"},
+    )
+    [home] = [row for row in done["stores"] if row["store"] == "home"]
+    assert (home["files"], home["records"], home["differ"]) == (2, 2, [])
+    assert not Record.objects.filter(name="instructions", scope=None).exists()
+
+    workspace.files[("home", ".claude/skills/plan/SKILL.md")] = (
+        "---\nname: plan\n---\n<!-- Published from the memory in Ponistra; -->\n"
+    )
+    del workspace.files[("home", ".claude/skills/plan/page.html")]
+    importing.imported(owner.pk)
+    plan.refresh_from_db()
+    assert plan.files == {"page.html": "<main>plan</main>\n"}
 
 
 def test_a_skill_holding_a_file_that_is_not_text_is_refused_by_name(owner, workspace):
