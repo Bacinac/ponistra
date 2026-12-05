@@ -56,27 +56,6 @@ test('each window of the plan shows how much of it is used, a weekly one near it
   expect(screen.queryByText(/Krediti|Troše/)).toBeNull();
 });
 
-test('an engine whose groups of models have windows of their own names each group above them', () => {
-  const { container } = shown({
-    at: '2026-11-12T12:20:00.000Z',
-    windows: [
-      { kind: 'week', name: 'Gemini Models', percent: 1, resets: RESETS },
-      { kind: 'session', name: 'Gemini Models', percent: 3, resets: '2026-11-12T15:00:00.000Z' },
-      { kind: 'week', name: 'Claude and GPT models', percent: 0, resets: RESETS },
-    ],
-    credits: null,
-    error: null,
-  });
-  const shownHere = within(container);
-  expect(shownHere.getAllByText('Gemini Models')).toHaveLength(1);
-  shownHere.getByText('Claude and GPT models');
-  expect(shownHere.getAllByRole('meter').map((meter) => meter.getAttribute('aria-label'))).toEqual([
-    'Tjedno · Gemini Models',
-    'Sesija · Gemini Models',
-    'Tjedno · Claude and GPT models',
-  ]);
-});
-
 test('credits spent past a limit and a measure that could not be read are said aloud', () => {
   shown({
     at: '2026-11-12T12:20:00.000Z',

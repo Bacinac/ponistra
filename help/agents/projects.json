@@ -65,7 +65,7 @@
     "workspace/heard.mjs": "ca0919f6c399",
     "workspace/chats.mjs": "dfb3f704f05c",
     "backend/apps/workspace/views.py#_pictures": "fcf96c92311e",
-    "frontend/src/workspaceLimits.tsx#Limits": "6c9a6aea49b3",
+    "frontend/src/workspaceLimits.tsx#Limits": "31a95065ead3",
     "backend/apps/workspace/notices.py#limited": "829a5935d580",
     "frontend/src/Terminal.tsx#TerminalPanel": "9b52a34c9983",
     "backend/apps/workspace/terminal.py": "23a6d185e638",

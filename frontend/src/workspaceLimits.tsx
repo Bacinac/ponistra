@@ -91,21 +91,18 @@ export function Limits({
         title={t('workspace.limits.measure')}
         className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
       >
-        {usage.windows.map((limit, index) => {
-          const group = limit.kind === 'model' ? null : limit.name;
-          const opens = group && group !== usage.windows[index - 1]?.name;
+        {usage.windows.map((limit) => {
           const label = limit.kind === 'model' ? (limit.name ?? '') : t(NAMED[limit.kind]);
           const near = limit.percent >= NEAR;
           const resets = t('workspace.limits.resets').replace('{when}', when(limit.resets));
           return (
             <Fragment key={`${limit.kind} ${limit.name ?? ''}`}>
-              {opens && <span className="col-span-3 truncate leading-4 text-muted">{group}</span>}
               <span className="w-14 truncate leading-4 text-muted" title={resets}>
                 {label}
               </span>
               <span
                 role="meter"
-                aria-label={group ? `${label} · ${group}` : label}
+                aria-label={label}
                 aria-valuenow={limit.percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
