@@ -6,45 +6,57 @@
 // It signs in by its own flow for a machine without a browser, `agy acp --login`: it says the
 // address to open, and takes back the code Google shows, or the address the browser lands on, on
 // its input. It keeps the credentials itself; Ponistra only carries what the owner brings back.
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { refused, spawned } from './acp.mjs';
+import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { refused, spawned } from "./acp.mjs";
 
-const BINARY = join(homedir(), '.local', 'bin', 'agy');
-const INSTALLER = 'https://antigravity.google/cli/install.sh';
+const BINARY = join(homedir(), ".local", "bin", "agy");
+const INSTALLER = "https://antigravity.google/cli/install.sh";
 const INSTALL_WITHIN = 10 * 60 * 1000;
 const STARTED_WITHIN = 30 * 1000;
 const SIGN_IN_WITHIN = 15 * 60 * 1000;
 const ADDRESS = /https:\/\/accounts\.google\.com\/\S+/;
 const ANSWER = /^[\x21-\x7e]{1,4096}$/;
+const USAGE_WITHIN = 30 * 1000;
+const WINDOWS = { "5h": "session", weekly: "week" };
 
-const env = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
+const env = () =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !name.startsWith("PONISTRA_"),
+    ),
+  );
 
-const installed = () => (existsSync(BINARY) ? 'installed' : undefined);
+const installed = () => (existsSync(BINARY) ? "installed" : undefined);
 
 let installing = null;
 
 const install = () =>
   (installing ??= new Promise((resolve, reject) => {
-    const child = spawn('sh', ['-c', `curl -fsSL ${INSTALLER} | bash`], { cwd: homedir(), env: env(), stdio: ['ignore', 'ignore', 'pipe'] });
-    let said = '';
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (part) => {
+    const child = spawn("sh", ["-c", `curl -fsSL ${INSTALLER} | bash`], {
+      cwd: homedir(),
+      env: env(),
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    let said = "";
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (part) => {
       said = (said + part).slice(-2000);
     });
-    const late = setTimeout(() => child.kill('SIGTERM'), INSTALL_WITHIN);
-    child.once('error', (error) => {
+    const late = setTimeout(() => child.kill("SIGTERM"), INSTALL_WITHIN);
+    child.once("error", (error) => {
       clearTimeout(late);
       reject(error);
     });
-    child.once('exit', (code) => {
+    child.once("exit", (code) => {
       clearTimeout(late);
       if (code === 0 && installed()) resolve();
       else {
         console.error(`Antigravity CLI did not install (${code}): ${said}`);
-        reject(refused('not_installed'));
+        reject(refused("not_installed"));
       }
     });
   }).finally(() => {
@@ -52,8 +64,11 @@ const install = () =>
   }));
 
 const connect = () => {
-  if (!installed()) throw refused('not_installed');
-  return spawned('antigravity', BINARY, ['acp'], { cwd: homedir(), env: env() });
+  if (!installed()) throw refused("not_installed");
+  return spawned("antigravity", BINARY, ["acp"], {
+    cwd: homedir(),
+    env: env(),
+  });
 };
 
 let signing = null;
@@ -61,20 +76,26 @@ let signing = null;
 /** Starts the sign-in: the address to open, the login waiting here for what the browser brings. */
 const signIn = async () => {
   if (!installed()) await install();
-  signing?.child.kill('SIGTERM');
-  const child = spawn(BINARY, ['acp', '--login'], { cwd: homedir(), env: env(), stdio: ['pipe', 'pipe', 'pipe'] });
-  child.stdin.on('error', () => {});
-  let said = '';
+  signing?.child.kill("SIGTERM");
+  const child = spawn(BINARY, ["acp", "--login"], {
+    cwd: homedir(),
+    env: env(),
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  child.stdin.on("error", () => {});
+  let said = "";
   const own = { child };
   own.done = new Promise((resolve, reject) => {
-    const late = setTimeout(() => child.kill('SIGTERM'), SIGN_IN_WITHIN);
-    child.once('exit', (code) => {
+    const late = setTimeout(() => child.kill("SIGTERM"), SIGN_IN_WITHIN);
+    child.once("exit", (code) => {
       clearTimeout(late);
       if (signing === own) signing = null;
       if (code === 0) resolve();
       else {
-        console.error(`Antigravity CLI did not sign in (${code}): ${said.trim().split('\n').at(-1) ?? ''}`);
-        reject(refused('not_signed_in'));
+        console.error(
+          `Antigravity CLI did not sign in (${code}): ${said.trim().split("\n").at(-1) ?? ""}`,
+        );
+        reject(refused("not_signed_in"));
       }
     });
   });
@@ -82,8 +103,8 @@ const signIn = async () => {
   signing = own;
   return new Promise((resolve, reject) => {
     const late = setTimeout(() => {
-      child.kill('SIGTERM');
-      reject(refused('not_started'));
+      child.kill("SIGTERM");
+      reject(refused("not_started"));
     }, STARTED_WITHIN);
     const heard = (part) => {
       said = (said + part).slice(-8000);
@@ -92,31 +113,80 @@ const signIn = async () => {
       clearTimeout(late);
       resolve({ url });
     };
-    child.stdout.setEncoding('utf8').on('data', heard);
-    child.stderr.setEncoding('utf8').on('data', heard);
-    child.once('exit', () => {
+    child.stdout.setEncoding("utf8").on("data", heard);
+    child.stderr.setEncoding("utf8").on("data", heard);
+    child.once("exit", () => {
       clearTimeout(late);
-      reject(refused('not_started'));
+      reject(refused("not_started"));
     });
   });
 };
 
 /** Gives the login what the browser brought back, and waits until it has signed in. */
 const signedIn = async (answer) => {
-  const given = String(answer ?? '').trim();
-  if (!ANSWER.test(given)) throw refused('invalid_address');
+  const given = String(answer ?? "").trim();
+  if (!ANSWER.test(given)) throw refused("invalid_address");
   const own = signing;
-  if (!own) throw refused('not_signing_in');
+  if (!own) throw refused("not_signing_in");
   own.child.stdin.write(`${given}\n`);
   await own.done;
 };
 
 const signingIn = () => Boolean(signing);
 
+class Unread extends Error {}
+
+const bucketOf = (group) => (bucket) => {
+  const kind = WINDOWS[bucket?.window];
+  if (!kind) throw new Unread(`window ${bucket?.window}`);
+  const left = bucket.remaining_fraction;
+  if (typeof left !== "number" || !Number.isFinite(left))
+    throw new Unread("remaining_fraction");
+  const resets = Date.parse(bucket.reset_time);
+  if (!Number.isFinite(resets)) throw new Unread("reset_time");
+  // A group no model of it has used yet resets at the epoch: nothing to show until it is used.
+  if (resets <= 0) return [];
+  return [
+    {
+      kind,
+      name: group.name,
+      percent: (1 - left) * 100,
+      resets: new Date(resets).toISOString(),
+    },
+  ];
+};
+
+/** The plan's windows, each group of models with its own, as `agy usage` reads them, strictly: a
+    shape not known is said aloud. */
+const limits = async () => {
+  try {
+    const { stdout } = await promisify(execFile)(BINARY, ["usage", "--json"], {
+      cwd: homedir(),
+      env: env(),
+      timeout: USAGE_WITHIN,
+    });
+    const said = JSON.parse(stdout);
+    if (said?.status !== "SUCCESS") throw new Unread(`status ${said?.status}`);
+    const groups = said.command?.data?.groups;
+    if (!Array.isArray(groups)) throw new Unread("groups");
+    const windows = groups.flatMap((group) => {
+      if (typeof group?.name !== "string" || !Array.isArray(group.buckets))
+        throw new Unread("group");
+      return group.buckets.flatMap(bucketOf(group));
+    });
+    return { windows, credits: null, error: null };
+  } catch (error) {
+    const reason =
+      error instanceof Unread ? `unread: ${error.message}` : error.message;
+    console.error(`Antigravity's limits were not read (${reason})`);
+    return { windows: null, credits: null, error: reason.slice(0, 60) };
+  }
+};
+
 export const antigravity = {
-  name: 'antigravity',
-  title: 'Antigravity',
-  vendor: 'Google',
+  name: "antigravity",
+  title: "Antigravity",
+  vendor: "Google",
   mode: null,
   installed,
   install,
@@ -124,4 +194,5 @@ export const antigravity = {
   signIn,
   signedIn,
   signingIn,
+  limits,
 };

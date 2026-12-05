@@ -28,7 +28,6 @@ The side bar of Projects shows the usage of every engine signed in for which you
 ## Limits
 
 - Only the owner of the workspace has this page.
-- Antigravity reports no plan limits, so the side bar has nothing to show for it.
 - There is no signing an engine out here; a sign-in lasts until the engine itself drops it.
 - {t:workspace.refused.invalid_address} What was pasted is not an address or code of that sign-in; the sign-in stays open for another try.
 - {t:workspace.refused.not_signing_in} The sign-in has ended meanwhile or the workspace was restarted; choose the engine again.

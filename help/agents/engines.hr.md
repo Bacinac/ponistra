@@ -28,7 +28,6 @@ Bočna traka Projekata pokazuje potrošnju svakog prijavljenog pogona kojemu nis
 ## Ograničenja
 
 - Stranicu ima samo vlasnik radnog prostora.
-- Antigravity limite pretplate ne javlja, pa za njega bočna traka nema što pokazati.
 - Odjava pogona ovdje ne postoji; prijava vrijedi dok je pogon sam ne odbaci.
 - {t:workspace.refused.invalid_address} Zalijepljeno nije adresa ni kôd te prijave; prijava ostaje otvorena za novi pokušaj.
 - {t:workspace.refused.not_signing_in} Prijava je u međuvremenu završila ili je radni prostor restartan; odaberite pogon ponovno.
