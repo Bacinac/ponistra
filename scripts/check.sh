@@ -84,7 +84,9 @@ finish() {
   rm -rf "$run"
 }
 trap finish EXIT
-trap 'exit 130' INT TERM
+# A check started over ssh ends by hangup when the caller goes (its container replaced), and a
+# signal sh does not trap skips the EXIT trap, leaving the stack and the guard behind.
+trap 'exit 130' INT TERM HUP
 
 # The containers write here as users of their own.
 chmod 777 "$run"
@@ -137,6 +139,7 @@ fi
 # (30.10.2026): the stack goes first.
 (
   while sleep 5; do
+    kill -0 $$ 2>/dev/null || exit
     left=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
     if [ "$left" -lt 3000 ]; then
       echo "check: $left MB of memory left; the stack is stopped" >&2
