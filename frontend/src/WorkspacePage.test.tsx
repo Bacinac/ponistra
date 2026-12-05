@@ -112,7 +112,7 @@ const PROJECTS = {
   restart: IDLE,
 };
 
-const OWNER = { workspace: { url: '/code/', here: true } };
+const OWNER = { workspace: true };
 
 const AT = '2026-11-11T13:31:00Z';
 
@@ -150,7 +150,6 @@ const GENERAL_SCOPE = {
 function served(more: Parameters<typeof serve>[0] = {}) {
   serve({
     'GET /api/workspace/projects': () => PROJECTS,
-    'POST /api/workspace/opened': () => ({ ok: true }),
     'GET /api/workspace/commands': () => ({ commands: [] }),
     'GET /api/memory/waiting': () => ({ count: 0 }),
     'GET /api/memory/scopes': () => ({ scopes: [GENERAL_SCOPE] }),
@@ -175,9 +174,9 @@ function served(more: Parameters<typeof serve>[0] = {}) {
   return opened;
 }
 
-test('a new chat starts in its project with its first message, the editor left closed', async () => {
+test('a new chat starts in its project with its first message', async () => {
   const asked: Asked[] = [];
-  const opened = served({
+  served({
     'POST /api/workspace/commands': async (request) => {
       const given = (await request.json()) as Asked;
       asked.push(given);
@@ -206,7 +205,26 @@ test('a new chat starts in its project with its first message, the editor left c
   const chat = screen.getByRole('region', { name: 'Razgovor' });
   await within(chat).findByRole('heading', { name: /Nova tablica/ });
   expect(screen.queryByRole('region', { name: 'Novi chat' })).toBeNull();
-  expect(opened).not.toHaveBeenCalled();
+});
+
+test('the agent of a board asks for a new chat with its task written in, waiting for Enter', async () => {
+  const asked: Asked[] = [];
+  served(commanded(asked));
+  const { user } = open(
+    `/workspace?${new URLSearchParams({ folder: '/work/alpha', prompt: 'Provedi odgovore' })}`,
+    OWNER,
+  );
+  const form = await screen.findByRole('region', { name: 'Novi chat' });
+  within(form).getByRole('heading', { name: 'Novi chat Alpha' });
+  expect(within(form).getByRole('textbox', { name: 'Prva poruka chatu' })).toHaveProperty(
+    'value',
+    'Provedi odgovore',
+  );
+  expect(asked).toEqual([]);
+  await user.click(within(form).getByRole('button', { name: 'Započni chat' }));
+  await waitFor(() =>
+    expect(asked).toEqual([{ kind: 'chat', folder: '/work/alpha', text: 'Provedi odgovore' }]),
+  );
 });
 
 test('a new chat pressed Enter twice, by a page too busy to show the first, is started once', async () => {
@@ -359,15 +377,8 @@ test('a project in the main list is put under Others from its menu, the general 
   expect(screen.queryByRole('menuitem', { name: 'Premjesti u Ostale' })).toBeNull();
 });
 
-test('an earlier chat is read here and comes back in the editor once the workspace lets it go', async () => {
-  const asked: Asked[] = [];
-  const opened = served({
-    'POST /api/workspace/commands': async (request) => {
-      const given = (await request.json()) as Asked;
-      asked.push(given);
-      return { ...COMMAND, ...given, id: 1, state: 'done' };
-    },
-  });
+test('an earlier chat is read here, and so is one at work', async () => {
+  served();
   const { user } = open('/workspace', OWNER);
   const alpha = await screen.findByRole('region', { name: 'Alpha' });
   await user.click(within(alpha).getByRole('button', { name: /Alpha/, expanded: false }));
@@ -376,20 +387,10 @@ test('an earlier chat is read here and comes back in the editor once the workspa
   expect(free.getAttribute('aria-current')).toBe('true');
   const chat = screen.getByRole('region', { name: 'Razgovor' });
   await within(chat).findByRole('heading', { name: /Popravak izvoza/ });
-  expect(opened).not.toHaveBeenCalled();
-  await user.click(within(chat).getByRole('button', { name: 'Otvori chat' }));
-  await waitFor(() => expect(asked).toEqual([{ kind: 'open', session: 'free' }]));
-  await waitFor(() =>
-    expect(opened).toHaveBeenCalledWith(
-      '/code/?folder=%2Fwork%2Falpha&chat=free',
-      'ponistra-code-alpha',
-    ),
-  );
   const busy = screen.getByRole('button', { name: /Nova tablica/ });
-  within(busy).getByText('U radu');
+  within(busy).getByText('Gotov');
   await user.click(busy);
   await within(chat).findByRole('heading', { name: /Nova tablica/ });
-  expect(opened).toHaveBeenCalledTimes(1);
 });
 
 function commanded(asked: Asked[]) {
@@ -536,12 +537,22 @@ test('a move the workspace refuses says why under the round it was dropped on', 
   await within(target).findByText('Koordinatoru je naredba već poslana.');
 });
 
+const DONE = { state: 'done', text: 'Grana sa8, sve zeleno.', at: '2026-11-11T14:00:00Z' };
+
 const FINISHED_ROUND = {
   ...ROUND,
   started: '2026-11-11T13:29:00Z',
+  finished: true,
   chats: [
-    { ...ROUND.chats[0], state: 'idle', at: '2026-11-11T14:00:00Z' },
-    { ...ROUND.chats[1], state: 'closed', waitingFor: null, at: '2026-11-11T14:10:00Z' },
+    { ...ROUND.chats[0], state: 'idle', at: '2026-11-11T14:00:00Z', report: DONE, shown: 'done' },
+    {
+      ...ROUND.chats[1],
+      state: 'closed',
+      waitingFor: null,
+      at: '2026-11-11T14:10:00Z',
+      report: DONE,
+      shown: 'done',
+    },
   ],
 };
 
@@ -619,7 +630,11 @@ test('a round with a chat cut short is not finished: the chat shows so and no pu
   const cut = {
     ...FINISHED_ROUND,
     coordinator: { ...FINISHED_ROUND.coordinator, at: '2026-11-11T16:05:00Z' },
-    chats: [FINISHED_ROUND.chats[0], { ...FINISHED_ROUND.chats[1], cut: true }],
+    finished: false,
+    chats: [
+      FINISHED_ROUND.chats[0],
+      { ...FINISHED_ROUND.chats[1], cut: true, report: null, shown: 'cut' },
+    ],
   };
   served({
     'GET /api/workspace/projects': () => ({
@@ -642,6 +657,35 @@ test('a round with a chat cut short is not finished: the chat shows so and no pu
   open('/workspace', OWNER);
   const round = await screen.findByRole('region', { name: /^Krug / });
   within(within(round).getByRole('button', { name: /Grupe u panelu/ })).getByText('Prekinut');
+  expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
+});
+
+test('a chat of a round at rest shows what it reported, and one that did not report says so', async () => {
+  const reporting = {
+    ...FINISHED_ROUND,
+    finished: false,
+    chats: [
+      {
+        ...FINISHED_ROUND.chats[0],
+        report: { state: 'waiting', text: 'Koja grana?', at: '2026-11-11T14:00:00Z' },
+        shown: 'waiting',
+      },
+      { ...FINISHED_ROUND.chats[1], report: null, shown: 'unreported' },
+    ],
+  };
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [{ ...PROJECTS.projects[1], gate: UNPUSHED, chats: [], rounds: [reporting] }],
+    }),
+  });
+  open('/workspace', OWNER);
+  const round = await screen.findByRole('region', { name: /^Krug / });
+  const asking = within(round).getByRole('button', { name: /Kod → Krugovi/ });
+  const silent = within(round).getByRole('button', { name: /Grupe u panelu/ });
+  within(asking).getByText('Čeka vas');
+  within(asking).getByText('Koja grana?');
+  within(silent).getByText('Nije javio');
   expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
 });
 
@@ -688,9 +732,9 @@ test('a word sent to the coordinator holds the others back until it is taken', a
   expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
 });
 
-test('a new round starts a coordinator told what to divide, the editor left closed', async () => {
+test('a new round starts a coordinator told what to divide', async () => {
   const asked: Asked[] = [];
-  const opened = served(commanded(asked));
+  served(commanded(asked));
   const { user } = open('/workspace', OWNER);
   const alpha = await screen.findByRole('region', { name: 'Alpha' });
   await user.click(within(alpha).getByRole('button', { name: 'Novi krug' }));
@@ -705,7 +749,6 @@ test('a new round starts a coordinator told what to divide, the editor left clos
       { kind: 'chat', folder: '/work/alpha', text: 'nastavi: tablice i pošta' },
     ]),
   );
-  expect(opened).not.toHaveBeenCalled();
 });
 
 test('a project shows only the run of its gate that failed, and what each chat holds and changed', async () => {
@@ -822,33 +865,6 @@ test('a restart waiting for the chats is cancelled or forced from the same butto
   await waitFor(() => expect(asked).toEqual([{ kind: 'cancel', text: '7' }]));
 });
 
-test('a chat at work is not offered to the editor until its turn ends', async () => {
-  served({
-    'GET /api/workspace/projects': () => ({
-      ...PROJECTS,
-      projects: [
-        {
-          ...PROJECTS.projects[1],
-          chats: [{ ...PROJECTS.projects[1].chats[1], state: 'working' }],
-          rounds: [],
-        },
-      ],
-    }),
-  });
-  const { user } = open('/workspace', OWNER);
-  const alpha = await screen.findByRole('region', { name: 'Alpha' });
-  await user.click(within(alpha).getByRole('button', { name: /Nova tablica/ }));
-  const chat = screen.getByRole('region', { name: 'Razgovor' });
-  await within(chat).findByRole('heading', { name: /Nova tablica/ });
-  expect(within(chat).getByRole('button', { name: 'Otvori chat' })).toHaveProperty(
-    'disabled',
-    true,
-  );
-  fireEvent.contextMenu(within(alpha).getByRole('button', { name: /Nova tablica/ }));
-  const item = await screen.findByRole('menuitem', { name: 'Otvori chat' });
-  expect(item.getAttribute('aria-disabled')).toBe('true');
-});
-
 test('a chat compacting shows how far it has come on the usual length of a compaction', async () => {
   const since = new Date(Date.now() - 30_000).toISOString();
   served({
@@ -881,7 +897,7 @@ test('a chat compacting shows how far it has come on the usual length of a compa
   expect(await within(chat).findByRole('progressbar', { name: 'Sažima' })).toBeTruthy();
 });
 
-test('a chat at work here is stopped beside Send, one at work in the editor is stopped there', async () => {
+test('a chat at work here is stopped beside Send, one at work elsewhere is stopped there', async () => {
   const asked: Asked[] = [];
   served({
     ...commanded(asked),
@@ -915,24 +931,6 @@ test('an idle chat offers no Stop', async () => {
   const chat = await screen.findByRole('region', { name: 'Razgovor' });
   await within(chat).findByRole('heading', { name: /Plan kruga/ });
   expect(within(chat).queryByRole('button', { name: 'Zaustavi' })).toBeNull();
-});
-
-test('a chat that set to work meanwhile stays out of the editor and says why', async () => {
-  const opened = served({
-    'POST /api/workspace/commands': async (request) => ({
-      ...COMMAND,
-      ...((await request.json()) as Asked),
-      id: 1,
-      state: 'failed',
-      error: 'chat_working',
-    }),
-  });
-  const { user } = open('/workspace', OWNER);
-  const alpha = await screen.findByRole('region', { name: 'Alpha' });
-  fireEvent.contextMenu(within(alpha).getByRole('button', { name: /Nova tablica/ }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Otvori chat' }));
-  await screen.findByText('Chat upravo radi ili čeka vaš odgovor; otvorite ga kad završi.');
-  expect(opened).not.toHaveBeenCalled();
 });
 
 test('an image pasted into the message shows small, can be taken off and goes with the words', async () => {
@@ -1006,8 +1004,9 @@ test('a right click pastes into the message where the caret stands, and says whe
 test('the chat shows its model, and a click on it chooses another for its next answer', async () => {
   const asked: Asked[] = [];
   const models = [
-    { value: 'opus', name: 'Opus 5.5', resolved: 'claude-opus-5-5' },
-    { value: 'sonnet', name: 'Sonnet 5.5', resolved: 'claude-sonnet-5-5' },
+    { engine: 'claude', value: 'opus', name: 'Opus 5.5', resolved: 'claude-opus-5-5' },
+    { engine: 'claude', value: 'sonnet', name: 'Sonnet 5.5', resolved: 'claude-sonnet-5-5' },
+    { engine: 'codex', value: 'gpt-a', name: 'GPT A', resolved: 'gpt-a' },
   ];
   const lead = { ...ROUND.coordinator, model: 'claude-opus-5-5' };
   served({
@@ -1025,8 +1024,89 @@ test('the chat shows its model, and a click on it chooses another for its next a
     'ariaChecked',
     'true',
   );
+  expect(screen.queryByRole('menuitemradio', { name: 'GPT A' })).toBeNull();
   await user.click(screen.getByRole('menuitemradio', { name: 'Sonnet 5.5' }));
   await waitFor(() => expect(asked).toEqual([{ kind: 'model', session: 'lead', text: 'sonnet' }]));
+});
+
+const ENGINE = {
+  installed: true,
+  signedIn: true,
+  plan: null,
+  usage: null,
+  signing: null,
+  refused: null,
+};
+const CLAUDE = { ...ENGINE, name: 'claude', title: 'Claude', vendor: 'Anthropic' };
+const CODEX = { ...ENGINE, name: 'codex', title: 'Codex', vendor: 'OpenAI' };
+
+test('a new chat starts on the model of any engine signed in, offered by engine', async () => {
+  const asked: Asked[] = [];
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      models: [
+        {
+          engine: 'claude',
+          value: 'opus',
+          name: 'Opus 5.5',
+          resolved: 'claude-opus-5-5',
+          standard: true,
+        },
+        { engine: 'codex', value: 'gpt-a', name: 'GPT A', resolved: 'gpt-a', standard: true },
+      ],
+      engines: [CLAUDE, CODEX],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.click(within(alpha).getByRole('button', { name: 'Novi chat' }));
+  const form = screen.getByRole('region', { name: 'Novi chat' });
+  await user.click(within(form).getByRole('button', { name: 'Model: Opus 5.5' }));
+  screen.getByRole('menuitem', { name: 'Codex' }).focus();
+  await user.keyboard('{ArrowRight}');
+  (await screen.findByRole('menuitemradio', { name: 'GPT A' })).focus();
+  await user.keyboard('{Enter}');
+  await within(form).findByRole('button', { name: 'Model: Codex · GPT A' });
+  await user.click(within(form).getByRole('textbox', { name: 'Prva poruka chatu' }));
+  await user.keyboard('pregledaj');
+  await user.click(within(form).getByRole('button', { name: 'Započni chat' }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { kind: 'chat', folder: '/work/alpha', text: 'pregledaj', model: 'gpt-a', engine: 'codex' },
+    ]),
+  );
+});
+
+test('the side bar shows alike the limits of each engine signed in whose owner did not hide them', async () => {
+  const usage = {
+    at: AT,
+    windows: [{ kind: 'week', name: null, percent: 20, resets: '2026-11-15T21:00:00Z' }],
+    credits: null,
+    error: null,
+  };
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      engines: [
+        { ...CLAUDE, usage },
+        { ...CODEX, usage },
+        { ...CODEX, name: 'antigravity', title: 'Antigravity', vendor: 'Google', usage },
+        { ...CODEX, name: 'other', vendor: 'Other', signedIn: false, usage },
+      ],
+      hidden: ['antigravity'],
+    }),
+  });
+  open('/workspace', OWNER);
+  const anthropic = await screen.findByRole('region', { name: 'Anthropic' });
+  const openai = screen.getByRole('region', { name: 'OpenAI' });
+  expect(screen.queryByRole('region', { name: 'Google' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Other' })).toBeNull();
+  expect(within(anthropic).getByRole('meter', { name: 'Tjedno' }).className).toBe(
+    within(openai).getByRole('meter', { name: 'Tjedno' }).className,
+  );
+  expect(screen.queryByRole('button', { name: 'Prijava' })).toBeNull();
 });
 
 test('a started round is offered neither to start again nor to consolidate while it works', async () => {
@@ -1465,23 +1545,6 @@ test('a chat in use is closed from its menu and stays on the list', async () => 
   await waitFor(() => expect(asked).toEqual([{ kind: 'close', session: 'busy' }]));
 });
 
-test('a closed chat opens in the editor from its menu, which has nothing to close', async () => {
-  const opened = served();
-  const { user } = open('/workspace', OWNER);
-  const alpha = await screen.findByRole('region', { name: 'Alpha' });
-  await user.click(within(alpha).getByRole('button', { name: /Alpha/, expanded: false }));
-  fireEvent.contextMenu(within(alpha).getByRole('button', { name: /Popravak izvoza/ }));
-  await screen.findByRole('menuitem', { name: 'Arhiviraj' });
-  expect(screen.queryByRole('menuitem', { name: 'Zatvori' })).toBeNull();
-  await user.click(screen.getByRole('menuitem', { name: 'Otvori chat' }));
-  await waitFor(() =>
-    expect(opened).toHaveBeenCalledWith(
-      '/code/?folder=%2Fwork%2Falpha&chat=free',
-      'ponistra-code-alpha',
-    ),
-  );
-});
-
 test('a chat is renamed from its menu', async () => {
   const asked: Asked[] = [];
   served(commanded(asked));
@@ -1850,8 +1913,20 @@ test('a new chat is set to start every day, waits under its project and is calle
 });
 
 const OFFERED = [
-  { value: 'opus', name: 'Opus 5.5', resolved: 'claude-opus-5-5', standard: true },
-  { value: 'fable', name: 'Fable 5.1', resolved: 'claude-fable-5-1', standard: false },
+  {
+    engine: 'claude',
+    value: 'opus',
+    name: 'Opus 5.5',
+    resolved: 'claude-opus-5-5',
+    standard: true,
+  },
+  {
+    engine: 'claude',
+    value: 'fable',
+    name: 'Fable 5.1',
+    resolved: 'claude-fable-5-1',
+    standard: false,
+  },
 ];
 
 test('a new round starts its coordinator on the model chosen in the form', async () => {

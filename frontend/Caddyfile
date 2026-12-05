@@ -35,7 +35,7 @@
 
 (app) {
 	encode zstd gzip
-	# The backend's and the workspace's own answers keep what they set; a browser takes HSTS only
+	# The backend's own answers keep what they set; a browser takes HSTS only
 	# over TLS, so a plain HTTP installation is told nothing it would keep.
 	header {
 		?Strict-Transport-Security "max-age=31536000"
@@ -73,24 +73,6 @@
 	}
 	handle_path /livekit/* {
 		reverse_proxy {$PONISTRA_LIVEKIT}
-	}
-	# The owner's code workspace (D34): the backend's door is asked before every request and
-	# WebSocket, and a reader it turns away goes back to the app.
-	redir /code /code/
-	handle_path /code/* {
-		forward_auth backend:8030 {
-			uri /api/workspace/door
-			@refused status 4xx
-			handle_response @refused {
-				redir * /
-			}
-		}
-		handle /ponistra/* {
-			reverse_proxy workspace:8081
-		}
-		handle {
-			reverse_proxy workspace:8080
-		}
 	}
 	handle {
 		root * /srv

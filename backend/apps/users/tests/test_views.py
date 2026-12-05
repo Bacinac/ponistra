@@ -155,7 +155,7 @@ def test_login_starts_a_session_that_adds_a_passkey_first(client, user):
         "name": "Ivo",
         "is_admin": False,
         "visitor": False,
-        "workspace": None,
+        "workspace": False,
         "language": "",
         "theme": "",
         "projects_theme": "",

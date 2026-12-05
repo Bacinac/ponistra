@@ -1,21 +1,20 @@
-// The chats this service runs itself (KR19): one Claude Code process for each, started as the
-// editor's own panel starts it, so that a chat needs no browser. What the owner says, answers or
-// renames goes straight to its process; the transcript stays where Claude Code keeps it, and the
-// same chat opens in the editor once this service has let it go. A session never runs in two
-// processes: one started elsewhere is ended once it is idle, before a chat is taken over here, and
-// of two of the same session found running the older goes once it is idle.
+// The Claude engine behind the contract (acp.mjs): an ACP agent of ours over Claude Code's CLI in
+// stream-json, one process for each session, started as Claude Code's own editor panel starts it
+// (KR19), so that a chat needs no browser. The transcript stays where Claude Code keeps it, and the
+// same chat goes on in a terminal's `claude --resume` once it is closed here. A session never runs in two processes: one started
+// elsewhere is ended once it is idle, before a session is resumed here, and of two of the same
+// session found running the older goes once it is idle. Claude Code's register of sessions and the
+// plan's limits are its own, and so are read here.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
-// What this service runs, [{session, folder}], started again when it starts after a restart.
-const HOSTED = join(AGENT, 'ponistra-hosted.json');
-const EXTENSIONS = join(homedir(), '.local', 'share', 'code-server', 'extensions');
-const BINARY = join('resources', 'native-binary', 'claude');
+const BINARY = join(homedir(), '.local', 'bin', 'claude');
 const SESSION = /^[0-9a-f-]{36}$/;
 const ENDED_WITHIN = 10 * 1000;
 // What Claude Code exits with when ended by SIGTERM, as this service ends it.
@@ -32,10 +31,7 @@ const ARGS = [
   '--setting-sources=user,project,local',
   '--permission-mode', 'auto',
 ];
-// As the editor's panel runs a chat, so that it registers as one and its hooks and messages to
-// other sessions work alike.
 const ENV = {
-  CLAUDE_CODE_ENTRYPOINT: 'claude-vscode',
   CLAUDE_CODE_SDK_READS_SESSION_STATE: '1',
   CLAUDE_CODE_EMIT_USER_PROMPT_SUBMIT_HOOK_EVENTS: '1',
   CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING: 'true',
@@ -45,17 +41,22 @@ const DENIED = 'The owner declined this.';
 // The plan's limits are read through the agent's own `get_usage`, which takes no turn and spends
 // nothing, by a process of its own, so that no chat has to run for them to be known.
 const MEASURE = ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json', '--no-session-persistence', '--setting-sources='];
-const MEASURED_EVERY = 5 * 60 * 1000;
-const MEASURED_AFTER_TURN = 60 * 1000;
 const MEASURED_WITHIN = 30 * 1000;
 const WINDOWS = { five_hour: 'session', seven_day: 'week' };
-
-export class Refusal extends Error {
-  constructor(status, error) {
-    super(error);
-    this.status = status;
-  }
-}
+const ALLOW = 'allow';
+const REJECT = 'reject';
+const KINDS = {
+  Read: 'read',
+  Edit: 'edit',
+  MultiEdit: 'edit',
+  Write: 'edit',
+  NotebookEdit: 'edit',
+  Bash: 'execute',
+  Grep: 'search',
+  Glob: 'search',
+  WebFetch: 'fetch',
+  WebSearch: 'fetch',
+};
 
 const readJson = (file) => {
   try {
@@ -65,31 +66,18 @@ const readJson = (file) => {
   }
 };
 
-const writeJson = (file, value) => {
-  const written = `${file}.${process.pid}`;
-  writeFileSync(written, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(written, file);
+// Claude Code's installer links the command to the version it runs, a file named by its number.
+const installed = () => {
+  try {
+    return basename(realpathSync(BINARY));
+  } catch {
+    return undefined;
+  }
 };
 
-const versionOf = (name) => (/-(\d+)\.(\d+)\.(\d+)/.exec(name) ?? []).slice(1).map(Number);
-
-const newer = (one, other) => {
-  const [a, b] = [versionOf(one), versionOf(other)];
-  for (let at = 0; at < 3; at++) if (a[at] !== b[at]) return (b[at] ?? 0) - (a[at] ?? 0);
-  return 0;
-};
-
-// The agent the editor's extension brings, its latest version, as the panel runs the same.
 const agent = () => {
-  const found = existsSync(EXTENSIONS)
-    ? readdirSync(EXTENSIONS)
-        .filter((name) => name.startsWith('anthropic.claude-code-'))
-        .sort(newer)
-        .map((name) => join(EXTENSIONS, name, BINARY))
-        .find((path) => existsSync(path))
-    : undefined;
-  if (!found) throw new Refusal(409, 'no_agent');
-  return found;
+  if (!installed()) throw refused('no_agent');
+  return BINARY;
 };
 
 const startOf = (pid) => {
@@ -131,20 +119,6 @@ const gone = (pid) =>
     look();
   });
 
-// What an AskUserQuestion asks, one question at a time, as the page lays out its choices.
-const questionsOf = (name, input) =>
-  name === 'AskUserQuestion' && Array.isArray(input?.questions)
-    ? input.questions.map(({ question, header, options, multiSelect }) => ({
-        question: String(question ?? ''),
-        header: String(header ?? ''),
-        options: (options ?? []).map(({ label, description }) => ({
-          label: String(label ?? ''),
-          description: String(description ?? ''),
-        })),
-        multiSelect: Boolean(multiSelect),
-      }))
-    : null;
-
 const toolOf = (name, input) => {
   if (name === 'AskUserQuestion' && Array.isArray(input?.questions))
     return input.questions
@@ -155,21 +129,52 @@ const toolOf = (name, input) => {
   return line ? `${name}: ${line}` : String(name);
 };
 
-// The process of one chat and what it last asked its owner.
-class Chat {
-  constructor(session, folder, child, model) {
-    this.session = session;
+// What an AskUserQuestion asks, as an ACP form with a field for each question in its order; the
+// options ride in the field's `_meta`, as the owner may answer each in words of their own.
+const formOf = (questions) => ({
+  type: 'object',
+  properties: Object.fromEntries(
+    questions.map(({ question, header, options, multiSelect }, at) => [
+      `q${at}`,
+      {
+        type: 'string',
+        title: String(header ?? ''),
+        description: String(question ?? ''),
+        _meta: {
+          ponistra: {
+            options: (options ?? []).map(({ label, description }) => ({ label: String(label ?? ''), description: String(description ?? '') })),
+            multiSelect: Boolean(multiSelect),
+          },
+        },
+      },
+    ]),
+  ),
+  required: questions.map((_, at) => `q${at}`),
+});
+
+// ACP's content as Claude Code's.
+const claudeContentOf = (prompt) =>
+  (prompt ?? []).flatMap((block) =>
+    block?.type === 'text'
+      ? [{ type: 'text', text: block.text }]
+      : block?.type === 'image'
+        ? [{ type: 'image', source: { type: 'base64', media_type: block.mimeType, data: block.data } }]
+        : [],
+  );
+
+// The process of one session, what it last asked its owner and the turns it owes an answer to.
+class Session {
+  constructor(id, folder, child, model) {
+    this.id = id;
     this.folder = folder;
     this.child = child;
-    // The model the owner chose for it here, which a start after a restart keeps.
     this.model = model;
     this.choosing = new Map();
     this.withdrawing = new Map();
-    // Each message written to it by the command that carried it, which it may still withdraw.
-    this.queued = new Map();
+    // Each prompt written to it, {uuid, resolve, reject}, until the turn it began ends.
+    this.prompts = [];
     this.asked = null;
-    // From a message written to it until it ends the turn that message began.
-    this.answering = false;
+    this.cancelling = false;
     this.ended = new Promise((resolve) => child.once('exit', resolve));
   }
 
@@ -177,129 +182,152 @@ class Chat {
     this.child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
-  said(text, images = []) {
-    const content = [
-      ...(text ? [{ type: 'text', text }] : []),
-      ...images.map(({ media_type, data }) => ({ type: 'image', source: { type: 'base64', media_type, data } })),
-    ];
-    const uuid = randomUUID();
-    this.answering = true;
-    this.write({ type: 'user', uuid, message: { role: 'user', content }, parent_tool_use_id: null, session_id: this.session });
-    return uuid;
-  }
-
-  // Whether Claude Code dropped the message from its queue before it took it in.
-  withdrawn(uuid) {
-    const request_id = `ponistra-withdraw-${randomUUID()}`;
+  // Asks Claude Code something of its own and resolves with its answer.
+  controlled(waiting, prefix, request, wait = null) {
+    const request_id = `ponistra-${prefix}-${randomUUID()}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.withdrawing.delete(request_id);
-        resolve(false);
-      }, WITHDRAW_WAIT);
-      this.withdrawing.set(request_id, (cancelled) => {
-        clearTimeout(timer);
-        resolve(cancelled);
+      const timer = wait && setTimeout(() => {
+        waiting.delete(request_id);
+        resolve(null);
+      }, wait);
+      waiting.set(request_id, (response) => {
+        if (timer) clearTimeout(timer);
+        resolve(response);
       });
-      this.write({ type: 'control_request', request_id, request: { subtype: 'cancel_async_message', message_uuid: uuid } });
-    });
-  }
-
-  answered(response) {
-    const { request_id } = this.asked;
-    this.asked = null;
-    this.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
-  }
-
-  // Yes lets the tool run, No refuses it; a question takes an answer of its own to each it asks,
-  // or the owner's own words to them all.
-  answer(yes, answers = null, words = null) {
-    const { tool, input } = this.asked;
-    if (tool === 'AskUserQuestion') {
-      const asked = (input.questions ?? []).map(({ question }) => question);
-      if (words) answers = Object.fromEntries(asked.map((question) => [question, words]));
-      if (!answers) throw new Refusal(409, 'questions');
-      if (asked.some((question) => typeof answers[question] !== 'string' || !answers[question].trim()))
-        throw new Refusal(400, 'invalid_text');
-      const given = Object.fromEntries(asked.map((question) => [question, answers[question].trim()]));
-      return this.answered({ behavior: 'allow', updatedInput: { ...input, answers: given } });
-    }
-    if (answers) throw new Refusal(409, 'not_questions');
-    if (yes) return this.answered({ behavior: 'allow', updatedInput: input });
-    this.answered({ behavior: 'deny', message: words ?? DENIED });
-  }
-
-  chose(model) {
-    const request_id = `ponistra-model-${Date.now()}`;
-    this.choosing.set(request_id, model);
-    this.write({ type: 'control_request', request_id, request: { subtype: 'set_model', model } });
-  }
-
-  // As Esc in the editor: the turn ends, a tool waiting on its owner is refused, the process stays.
-  interrupted() {
-    this.write({ type: 'control_request', request_id: `ponistra-stop-${Date.now()}`, request: { subtype: 'interrupt' } });
-  }
-
-  renamed(title) {
-    this.write({
-      type: 'control_request',
-      request_id: `ponistra-${Date.now()}`,
-      request: { subtype: 'rename_session', title, source: 'host', session_id: this.session },
+      this.write({ type: 'control_request', request_id, request });
     });
   }
 }
 
-const hosted = new Map();
-let changed = () => {};
+const sessions = new Map();
+let client = null;
 let stopping = false;
+// The models a session may run on, as last measured.
+let models = [];
 
-const kept = () =>
-  writeJson(HOSTED, [...hosted.values()].map(({ session, folder, model }) => ({ session, folder, model })));
+const update = (session, update) => client?.notify(METHODS.update, { sessionId: session.id, update });
 
-const heard = (chat, line) => {
+const configOptionsOf = (session) => {
+  if (!models.length) return null;
+  const standard = models.find((model) => model.standard)?.value ?? models[0].value;
+  return [
+    {
+      id: 'model',
+      name: 'Model',
+      category: 'model',
+      type: 'select',
+      currentValue: session.model ?? standard,
+      options: models.map(({ value, name }) => ({ value, name })),
+    },
+  ];
+};
+
+// What Claude Code asks before a tool runs goes to the owner as ACP asks: a question as a form, any
+// other tool as a permission, and the answer back as Claude Code takes it. A request Claude Code
+// takes back, or the owner cancels with the turn, is answered by no one.
+const asked = (session, message) => {
+  const { tool_name: tool, input, tool_use_id } = message.request;
+  const { request_id } = message;
+  const withdrawn = new AbortController();
+  session.asked = { request_id, withdrawn };
+  const answered = (response) => {
+    if (session.asked?.request_id !== request_id) return;
+    session.asked = null;
+    if (response) session.write({ type: 'control_response', response: { subtype: 'success', request_id, response } });
+  };
+  const toolCallId = tool_use_id ?? request_id;
+  const questions = tool === 'AskUserQuestion' && Array.isArray(input?.questions) ? input.questions : null;
+  const asking = questions
+    ? client
+        .request(METHODS.elicitation, { mode: 'form', sessionId: session.id, toolCallId, message: toolOf(tool, input), requestedSchema: formOf(questions) }, withdrawn.signal)
+        .then((answer) => {
+          if (answer?.action !== 'accept') return { behavior: 'deny', message: DENIED };
+          const given = Object.fromEntries(
+            questions.map(({ question }, at) => {
+              const value = answer.content?.[`q${at}`];
+              return [question, Array.isArray(value) ? value.join(', ') : String(value ?? '')];
+            }),
+          );
+          return { behavior: 'allow', updatedInput: { ...input, answers: given } };
+        })
+    : client
+        .request(
+          METHODS.requestPermission,
+          {
+            sessionId: session.id,
+            toolCall: { toolCallId, title: toolOf(tool, input), kind: KINDS[tool] ?? 'other', status: 'pending', rawInput: input },
+            options: [
+              { optionId: ALLOW, name: 'Allow', kind: 'allow_once' },
+              { optionId: REJECT, name: 'Decline', kind: 'reject_once' },
+            ],
+          },
+          withdrawn.signal,
+        )
+        .then(({ outcome, _meta }) => {
+          if (outcome?.outcome !== 'selected') return null;
+          if (outcome.optionId === ALLOW) return { behavior: 'allow', updatedInput: input };
+          return { behavior: 'deny', message: _meta?.ponistra?.message ?? DENIED };
+        });
+  asking.then(answered, (error) => {
+    if (session.asked?.request_id === request_id) session.asked = null;
+    if (!withdrawn.signal.aborted) console.error(`the chat ${session.id} could not ask its owner`, error);
+  });
+};
+
+// A turn ends: every prompt it took in is answered, as Claude Code reads a prompt sent during a
+// turn into it.
+const turned = (session, message) => {
+  const stopReason = session.cancelling ? 'cancelled' : message.subtype === 'error_max_turns' ? 'max_turn_requests' : 'end_turn';
+  session.cancelling = false;
+  for (const { resolve } of session.prompts.splice(0)) resolve({ stopReason });
+};
+
+const told = (session, message) => {
+  for (const block of Array.isArray(message.message?.content) ? message.message.content : []) {
+    if (message.type === 'assistant' && block.type === 'text')
+      update(session, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: block.text } });
+    else if (message.type === 'assistant' && block.type === 'thinking')
+      update(session, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: block.thinking } });
+    else if (message.type === 'assistant' && block.type === 'tool_use')
+      update(session, {
+        sessionUpdate: 'tool_call',
+        toolCallId: block.id,
+        title: toolOf(block.name, block.input),
+        kind: KINDS[block.name] ?? 'other',
+        status: 'pending',
+        rawInput: block.input,
+      });
+    else if (message.type === 'user' && block.type === 'tool_result')
+      update(session, { sessionUpdate: 'tool_call_update', toolCallId: block.tool_use_id, status: block.is_error ? 'failed' : 'completed' });
+  }
+};
+
+const heard = (session, line) => {
   let message;
   try {
     message = JSON.parse(line);
   } catch {
     return;
   }
-  if (message.type === 'control_request' && message.request?.subtype === 'can_use_tool') {
-    const { tool_name: tool, input } = message.request;
-    chat.asked = {
-      request_id: message.request_id,
-      tool,
-      input,
-      at: new Date().toISOString(),
-      waitingFor: toolOf(tool, input),
-      questions: questionsOf(tool, input),
-    };
-    changed();
-  } else if (message.type === 'control_response' && chat.choosing.has(message.response?.request_id)) {
-    const { request_id, subtype, error } = message.response;
-    const model = chat.choosing.get(request_id);
-    chat.choosing.delete(request_id);
-    if (subtype !== 'success') console.error(`the chat ${chat.session} did not take the model ${model}: ${error}`);
-    else {
-      chat.model = model;
-      kept();
-      changed();
-    }
-  } else if (message.type === 'control_response' && chat.withdrawing.has(message.response?.request_id)) {
-    const { request_id, subtype, response } = message.response;
-    chat.withdrawing.get(request_id)(subtype === 'success' && response?.cancelled === true);
-    chat.withdrawing.delete(request_id);
+  const answeredId = message.type === 'control_response' ? message.response?.request_id : null;
+  if (message.type === 'control_request' && message.request?.subtype === 'can_use_tool') asked(session, message);
+  else if (answeredId && session.choosing.has(answeredId)) {
+    session.choosing.get(answeredId)(message.response);
+    session.choosing.delete(answeredId);
+  } else if (answeredId && session.withdrawing.has(answeredId)) {
+    session.withdrawing.get(answeredId)(message.response);
+    session.withdrawing.delete(answeredId);
   } else if (message.type === 'control_request') {
-    chat.write({
+    session.write({
       type: 'control_response',
       response: { subtype: 'error', request_id: message.request_id, error: `${message.request?.subtype} is not served here` },
     });
-  } else if (message.type === 'control_cancel_request' && chat.asked?.request_id === message.request_id) {
-    chat.asked = null;
-    changed();
-  } else if (message.type === 'result') {
-    chat.answering = false;
-    changed();
-    if (Date.now() - measuredAt > MEASURED_AFTER_TURN) void measured();
-  }
+  } else if (message.type === 'control_cancel_request' && session.asked?.request_id === message.request_id) {
+    const { withdrawn } = session.asked;
+    session.asked = null;
+    withdrawn.abort();
+  } else if (message.type === 'result') turned(session, message);
+  else if (message.type === 'assistant' || message.type === 'user') told(session, message);
 };
 
 // The child keeps no variable of this service's own: a shell it opens would pass them on.
@@ -308,16 +336,30 @@ const environment = () => {
   return { ...env, ...ENV };
 };
 
-const started = (session, folder, fresh, model = null) => {
+// ACP's MCP servers as Claude Code's --mcp-config has them, which win over the owner's own of the
+// same name, so that Ponistra's server reaches each session with that session's own mark.
+const mcpConfigOf = (servers) => {
+  const pairs = (list) => Object.fromEntries((list ?? []).map(({ name, value }) => [name, value]));
+  const config = {};
+  for (const server of servers ?? []) {
+    if (typeof server?.name !== 'string' || !server.name) throw refused('invalid_mcp_server');
+    if (server.type === 'http') config[server.name] = { type: 'http', url: server.url, headers: pairs(server.headers) };
+    else if (server.type === undefined || server.type === 'stdio')
+      config[server.name] = { type: 'stdio', command: server.command, args: server.args ?? [], env: pairs(server.env) };
+    else throw refused('invalid_mcp_server');
+  }
+  return Object.keys(config).length ? [`--mcp-config=${JSON.stringify({ mcpServers: config })}`] : [];
+};
+
+const started = (id, folder, fresh, model = null, servers = []) => {
   const chosen = model ? [`--model=${model}`] : [];
-  const child = spawn(agent(), [...ARGS, ...chosen, fresh ? `--session-id=${session}` : `--resume=${session}`], {
+  const child = spawn(agent(), [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`], {
     cwd: folder,
     env: environment(),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
-  const chat = new Chat(session, folder, child, model);
-  hosted.set(session, chat);
-  kept();
+  const session = new Session(id, folder, child, model);
+  sessions.set(id, session);
   let rest = '';
   child.stdout.on('data', (part) => {
     rest += part;
@@ -325,7 +367,7 @@ const started = (session, folder, fresh, model = null) => {
     while ((at = rest.indexOf('\n')) >= 0) {
       const line = rest.slice(0, at);
       rest = rest.slice(at + 1);
-      if (line) heard(chat, line);
+      if (line) heard(session, line);
     }
   });
   let errors = '';
@@ -333,28 +375,28 @@ const started = (session, folder, fresh, model = null) => {
     errors = (errors + part).slice(-2000);
   });
   child.stdin.on('error', () => {});
-  child.once('error', (error) => console.error(`the chat ${session} did not start`, error));
+  child.once('error', (error) => console.error(`the chat ${id} did not start`, error));
   child.once('exit', (code, signal) => {
-    if (hosted.get(session) === chat) {
-      hosted.delete(session);
-      if (!stopping) kept();
-    }
-    if (code && code !== ENDED_BY_US && !stopping) console.error(`the chat ${session} ended with ${code}: ${errors.trim()}`);
-    else if (signal && signal !== 'SIGTERM') console.error(`the chat ${session} ended by ${signal}`);
-    else console.log(`the chat ${session} ended${stopping ? ' with the workspace' : ''}`);
-    changed();
+    const own = sessions.get(id) === session;
+    if (own) sessions.delete(id);
+    for (const { reject } of session.prompts.splice(0)) reject(refused('ended'));
+    session.asked?.withdrawn.abort();
+    session.asked = null;
+    const failed = code && code !== ENDED_BY_US && !stopping;
+    if (failed) console.error(`the chat ${id} ended with ${code}: ${errors.trim()}`);
+    else if (signal && signal !== 'SIGTERM') console.error(`the chat ${id} ended by ${signal}`);
+    else console.log(`the chat ${id} ended${stopping ? ' with the workspace' : ''}`);
+    if (own && !stopping) client?.notify(METHODS.ended, { sessionId: id, error: failed ? `exit ${code}` : null });
   });
-  changed();
-  return chat;
+  return session;
 };
 
-// The register's processes of a session other than this service's own.
-const others = (session, all = registered()) =>
-  (all.get(session) ?? []).filter((entry) => entry.pid !== hosted.get(session)?.child.pid);
+// The register's processes of a session other than this engine's own.
+const others = (id, all = registered()) => (all.get(id) ?? []).filter((entry) => entry.pid !== sessions.get(id)?.child.pid);
 
 /** Ends the processes of the session running elsewhere, once each is idle; false while one works. */
-const freed = async (session) => {
-  const elsewhere = others(session);
+const freed = async (id) => {
+  const elsewhere = others(id);
   if (elsewhere.some((entry) => entry.status !== 'idle')) return false;
   for (const { pid } of elsewhere) {
     try {
@@ -362,122 +404,16 @@ const freed = async (session) => {
     } catch {
       continue;
     }
-    if (!(await gone(pid))) throw new Refusal(409, 'not_ended');
+    if (!(await gone(pid))) throw refused('not_ended');
   }
   return true;
 };
 
-/** The chat's process here, started when it is not running and ended elsewhere when it runs idle
-    there; null while it works elsewhere. */
-export const takenOver = async (session, folder) => {
-  if (hosted.has(session)) return hosted.get(session);
-  if (!(await freed(session))) return null;
-  return hosted.get(session) ?? started(session, folder, false);
+const sessionOf = (id) => {
+  const session = sessions.get(id);
+  if (!session) throw refused('not_hosted');
+  return session;
 };
-
-/** A new chat in the folder, with its first message, on the model its owner chose or else on
-    Claude Code's own. */
-export const begun = (session, folder, text, images = [], model = null) => {
-  if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
-  if (model !== null && !offered(model)) throw new Refusal(400, 'invalid_model');
-  const chat = started(session, folder, true, model);
-  chat.said(text, images);
-  return chat;
-};
-
-/** What the owner says to the chat: an answer to what it waits on, or a message it reads next,
-    which the command that carried it may withdraw until the chat takes it in. */
-export const say = (chat, text, images = [], command = null) => {
-  if (chat.asked && text) {
-    chat.answer(false, null, text);
-    if (images.length) chat.said(null, images);
-    return;
-  }
-  const uuid = chat.said(text, images);
-  if (command !== null) chat.queued.set(command, uuid);
-};
-
-/** Takes back a message the chat has not taken in yet; refused once it has. */
-export const withdraw = async (session, command) => {
-  const chat = hosted.get(session);
-  const uuid = chat?.queued.get(command);
-  if (!uuid || !(await chat.withdrawn(uuid))) throw new Refusal(409, 'already_read');
-  chat.queued.delete(command);
-};
-
-export const answer = (session, yes, answers = null) => {
-  const chat = hosted.get(session);
-  if (!chat?.asked) throw new Refusal(409, 'not_waiting');
-  chat.answer(yes, answers);
-};
-
-export const rename = (chat, title) => chat.renamed(title);
-
-/** Stops what the chat run here is doing; it waits for its next message. A chat the editor runs
-    is stopped there, as this service cannot reach its process. */
-export const interrupt = (session) => {
-  const chat = hosted.get(session);
-  if (!chat) throw new Refusal(409, 'not_hosted');
-  chat.interrupted();
-};
-
-/** The models a chat may run on, as Claude Code names them, the one a chat gets unless its owner
-    chooses marked `standard`; empty until it was first asked. */
-export const modelsOf = () => models;
-
-const offered = (model) => models.some(({ value }) => value === model);
-
-export const choose = (chat, model) => {
-  if (!offered(model)) throw new Refusal(400, 'invalid_model');
-  chat.chose(model);
-};
-
-/** The model a chat run here was given by its owner, by the name Claude Code answers with. */
-export const chosenOf = (session) => {
-  const model = hosted.get(session)?.model;
-  return model ? (models.find(({ value }) => value === model)?.resolved ?? null) : null;
-};
-
-/** Ends the chat wherever it runs, here or elsewhere. */
-export const ended = async (session) => {
-  const chat = hosted.get(session);
-  const pids = [...(chat ? [chat.child.pid] : []), ...others(session).map(({ pid }) => pid)];
-  for (const pid of pids) {
-    try {
-      process.kill(pid, 'SIGTERM');
-    } catch {
-      // Gone already.
-    }
-  }
-  if (chat && !(await Promise.race([chat.ended.then(() => true), gone(chat.child.pid)]))) throw new Refusal(409, 'not_ended');
-};
-
-/** Lets the chat go for the editor to open, unless it works or waits on its owner. */
-export const released = async (session) => {
-  const chat = hosted.get(session);
-  if (!chat) return;
-  if (chat.asked || registered().get(session)?.find((entry) => entry.pid === chat.child.pid)?.status !== 'idle')
-    throw new Refusal(409, 'chat_working');
-  await ended(session);
-};
-
-/** What the chat waits on here, which the register cannot know: a tool or a question asked through
-    this service rather than a panel. */
-export const askedOf = (session) => hosted.get(session)?.asked ?? null;
-
-export const isHosted = (session) => hosted.has(session);
-
-/** The chats this service runs: what each waits on, and whether it is in the middle of a turn,
-    which the register learns only once the process has registered and read the message. */
-export const hostedChats = () =>
-  [...hosted.values()].map(({ session, folder, asked, answering, model, child }) => ({
-    session,
-    folder,
-    asked,
-    answering,
-    model,
-    pid: child.pid,
-  }));
 
 class Unread extends Error {}
 
@@ -493,7 +429,7 @@ const windowOf = (kind, name, given) => {
   return { kind, name, percent: percentOf(given.utilization), resets: new Date(Math.round(resets / 60000) * 60000).toISOString() };
 };
 
-// What `get_usage` answers, read strictly: a shape this service does not know is said aloud.
+// What `get_usage` answers, read strictly: a shape this engine does not know is said aloud.
 // The models by Claude Code's own short names, as its picker offers them first; a dated name or
 // the account's default is no choice of its own.
 const modelsFrom = (response) => {
@@ -514,9 +450,9 @@ const usageFrom = (response) => {
   const windows = Object.entries(WINDOWS)
     .filter(([key]) => limits[key] != null)
     .map(([key, kind]) => windowOf(kind, null, limits[key]));
-  const models = limits.model_scoped ?? [];
-  if (!Array.isArray(models)) throw new Unread('model_scoped');
-  for (const model of models) {
+  const scoped = limits.model_scoped ?? [];
+  if (!Array.isArray(scoped)) throw new Unread('model_scoped');
+  for (const model of scoped) {
     if (typeof model?.display_name !== 'string') throw new Unread('model_scoped display_name');
     windows.push(windowOf('model', model.display_name, model));
   }
@@ -531,14 +467,7 @@ const usageFrom = (response) => {
   return { windows, credits };
 };
 
-let usage = null;
-let models = [];
-let measuredAt = 0;
-
-/** The plan's limits as last measured, {at, windows, credits, error}, null before the first. */
-export const usageOf = () => usage;
-
-const asked = (child, id) =>
+const answerOf = (child, id) =>
   new Promise((resolve, reject) => {
     let rest = '';
     const late = setTimeout(() => reject(new Unread('unanswered')), MEASURED_WITHIN);
@@ -570,58 +499,266 @@ const asked = (child, id) =>
     });
   });
 
-let asking = null;
-
-/** Measures the plan's limits once, and says so; a measure already running is the one awaited. */
-export const measured = () =>
-  (asking ??= measure().finally(() => {
-    asking = null;
-  }));
-
+// The plan's limits and the models offered, read once; models read while the limits are not are
+// still told.
 const measure = async () => {
-  measuredAt = Date.now();
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
   let child;
-  let found;
+  let offering = null;
   try {
     child = spawn(agent(), MEASURE, { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'ignore'] });
     measuring = child.pid ?? null;
     child.stdin.on('error', () => {});
-    const offered = asked(child, 'models');
-    const read = asked(child, 'usage');
+    const offered = answerOf(child, 'models');
+    const read = answerOf(child, 'usage');
     child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } })}\n`);
     child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: 'usage', request: { subtype: 'get_usage', skip_behaviors: true } })}\n`);
     const [initialized] = await Promise.allSettled([offered, read]);
-    if (initialized.status === 'fulfilled') {
-      const offering = modelsFrom(initialized.value);
-      if (JSON.stringify(offering) !== JSON.stringify(models)) {
-        models = offering;
-        changed();
-      }
-    } else console.error('the models a chat may run on were not read', initialized.reason);
-    found = { ...usageFrom(await read), error: null };
+    if (initialized.status === 'fulfilled') offering = models = modelsFrom(initialized.value);
+    else console.error('the models a chat may run on were not read', initialized.reason);
+    return { models: offering, ...usageFrom(await read), error: null };
   } catch (error) {
-    const reason = error instanceof Unread ? `unread: ${error.message}` : error instanceof Refusal ? error.message : 'unread';
-    console.error(`the plan's limits were not read (${reason})`, error instanceof Unread ? '' : error);
-    found = { windows: usage?.windows ?? [], credits: usage?.credits ?? null, error: reason.slice(0, 60) };
+    const reason = error instanceof Unread ? `unread: ${error.message}` : (reasonOf(error) ?? 'unread');
+    console.error(`the plan's limits were not read (${reason})`, error instanceof Unread || reasonOf(error) ? '' : error);
+    return { models: offering, windows: null, credits: null, error: reason.slice(0, 60) };
   } finally {
     child?.kill('SIGTERM');
     measuring = null;
   }
-  const before = JSON.stringify(usage);
-  usage = { ...found, at: found.error ? (usage?.at ?? null) : new Date().toISOString() };
-  if (JSON.stringify(usage) !== before) changed();
+};
+
+let asking = null;
+
+const initialize = () => {
+  const version = installed();
+  return {
+    protocolVersion: PROTOCOL_VERSION,
+    agentCapabilities: {
+      loadSession: false,
+      promptCapabilities: { image: true, audio: false, embeddedContext: false },
+      mcpCapabilities: { http: true, sse: false },
+      sessionCapabilities: { resume: {}, close: {}, title: {} },
+      _meta: { ponistra: { queue: true, withdraw: true, limits: true, heard: true } },
+    },
+    agentInfo: { name: 'claude-code', title: 'Claude Code', version: version ?? 'none' },
+    authMethods: [],
+  };
+};
+
+const newSession = ({ cwd, mcpServers, _meta }) => {
+  const { sessionId = randomUUID(), model = null } = _meta?.ponistra ?? {};
+  if (!SESSION.test(sessionId)) throw refused('invalid_session');
+  if (sessions.has(sessionId)) throw refused('already_hosted');
+  const session = started(sessionId, cwd, true, model, mcpServers);
+  return { sessionId, configOptions: configOptionsOf(session) };
+};
+
+// A session resumed here is taken over from wherever it runs idle; asked not to take over, it is
+// refused while it runs anywhere.
+const resumeSession = async ({ sessionId, cwd, mcpServers, _meta }) => {
+  const { model = null, takeOver = true } = _meta?.ponistra ?? {};
+  if (!SESSION.test(sessionId ?? '')) throw refused('invalid_session');
+  if (!sessions.has(sessionId)) {
+    if (!takeOver && registered().has(sessionId)) throw refused('running_elsewhere');
+    if (!(await freed(sessionId))) throw refused('working_elsewhere');
+  }
+  const session = sessions.get(sessionId) ?? started(sessionId, cwd, false, model, mcpServers);
+  return { configOptions: configOptionsOf(session) };
+};
+
+/** Ends the session wherever it runs, here or elsewhere. */
+const closeSession = async ({ sessionId }) => {
+  const session = sessions.get(sessionId);
+  const pids = [...(session ? [session.child.pid] : []), ...others(sessionId).map(({ pid }) => pid)];
+  for (const pid of pids) {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      // Gone already.
+    }
+  }
+  if (session && !(await Promise.race([session.ended.then(() => true), gone(session.child.pid)]))) throw refused('not_ended');
+  return {};
+};
+
+const prompt = ({ sessionId, prompt: given, _meta }) => {
+  const session = sessionOf(sessionId);
+  const uuid = _meta?.ponistra?.messageId ?? randomUUID();
+  return new Promise((resolve, reject) => {
+    session.prompts.push({ uuid, resolve, reject });
+    session.write({ type: 'user', uuid, message: { role: 'user', content: claudeContentOf(given) }, parent_tool_use_id: null, session_id: sessionId });
+  });
+};
+
+// As Esc in a terminal's claude: the turn ends, a tool waiting on its owner is refused, the process stays.
+const cancel = ({ sessionId }) => {
+  const session = sessions.get(sessionId);
+  if (!session) return;
+  if (session.prompts.length) session.cancelling = true;
+  session.write({ type: 'control_request', request_id: `ponistra-stop-${randomUUID()}`, request: { subtype: 'interrupt' } });
+};
+
+// Whether Claude Code dropped the message from its queue before it took it in.
+const withdraw = async ({ sessionId, messageId }) => {
+  const session = sessionOf(sessionId);
+  const response = await session.controlled(session.withdrawing, 'withdraw', { subtype: 'cancel_async_message', message_uuid: messageId }, WITHDRAW_WAIT);
+  const withdrawn = response?.subtype === 'success' && response.response?.cancelled === true;
+  if (withdrawn) {
+    const left = session.prompts.findIndex(({ uuid }) => uuid === messageId);
+    if (left >= 0) session.prompts.splice(left, 1)[0].resolve({ stopReason: 'cancelled' });
+  }
+  return { withdrawn };
+};
+
+const setConfigOption = async ({ sessionId, configId, value }) => {
+  const session = sessionOf(sessionId);
+  if (configId !== 'model' || typeof value !== 'string') throw refused('invalid_option');
+  const response = await session.controlled(session.choosing, 'model', { subtype: 'set_model', model: value });
+  if (response?.subtype !== 'success') throw refused(`model_refused: ${response?.error ?? 'unanswered'}`);
+  session.model = value;
+  return { configOptions: configOptionsOf(session) };
+};
+
+const setTitle = ({ sessionId, title }) => {
+  sessionOf(sessionId).write({
+    type: 'control_request',
+    request_id: `ponistra-${randomUUID()}`,
+    request: { subtype: 'rename_session', title, source: 'host', session_id: sessionId },
+  });
+  return {};
+};
+
+/** Serves the contract to the client on the peer given; one client at a time. */
+export const serve = (peer) => {
+  client = peer;
+  peer
+    .handle(METHODS.initialize, initialize)
+    .handle(METHODS.newSession, newSession)
+    .handle(METHODS.resumeSession, resumeSession)
+    .handle(METHODS.closeSession, closeSession)
+    .handle(METHODS.prompt, prompt)
+    .handle(METHODS.cancel, cancel)
+    .handle(METHODS.withdraw, withdraw)
+    .handle(METHODS.setConfigOption, setConfigOption)
+    .handle(METHODS.setTitle, setTitle)
+    .handle(METHODS.limits, () =>
+      (asking ??= measure().finally(() => {
+        asking = null;
+      })),
+    );
+};
+
+// Claude Code signs in by its own flow for a machine without a browser, `claude auth login`: it says
+// the address to open, and takes back on its input the code the sign-in page shows, `code#state`.
+// A code it cannot read it asks for again without a word to its caller but its prompt; a code it
+// reads and Anthropic refuses ends the login.
+const LOGIN = /https:\/\/\S+\/oauth\/authorize\?\S+/;
+const LOGIN_STARTED_WITHIN = 30 * 1000;
+const LOGIN_WITHIN = 15 * 60 * 1000;
+const ASKED_AGAIN_AFTER = 3000;
+const CODE = /^[\x21-\x7e]{1,4096}$/;
+
+let login = null;
+
+const signIn = async () => {
+  login?.child.kill('SIGTERM');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
+  const child = spawn(agent(), ['auth', 'login', '--claudeai'], { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
+  child.stdin.on('error', () => {});
+  const own = { child, said: '', heard: null };
+  own.done = new Promise((resolve, reject) => {
+    const late = setTimeout(() => child.kill('SIGTERM'), LOGIN_WITHIN);
+    child.once('exit', (code) => {
+      clearTimeout(late);
+      if (login === own) login = null;
+      if (code === 0) resolve();
+      else {
+        console.error(`Claude Code did not sign in (${code}): ${own.said.trim().split('\n').at(-1) ?? ''}`);
+        reject(refused('not_signed_in'));
+      }
+    });
+  });
+  own.done.catch(() => {});
+  login = own;
+  return new Promise((resolve, reject) => {
+    const late = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(refused('not_started'));
+    }, LOGIN_STARTED_WITHIN);
+    const heard = (part) => {
+      own.said = (own.said + part).slice(-8000);
+      own.heard?.();
+      const url = LOGIN.exec(own.said)?.[0];
+      if (!url) return;
+      clearTimeout(late);
+      resolve({ url });
+    };
+    child.stdout.setEncoding('utf8').on('data', heard);
+    child.stderr.setEncoding('utf8').on('data', heard);
+    child.once('exit', () => {
+      clearTimeout(late);
+      reject(refused('not_started'));
+    });
+  });
+};
+
+// The page the sign-in ends on may be brought back whole rather than the code it shows.
+const codeOf = (given) => {
+  try {
+    const address = new URL(given);
+    const code = address.searchParams.get('code');
+    const state = address.searchParams.get('state');
+    return code && state ? `${code}#${state}` : given;
+  } catch {
+    return given;
+  }
+};
+
+/** Gives the login the code the sign-in page showed, and waits until it has signed in. */
+const signedIn = async (answer) => {
+  const given = codeOf(String(answer ?? '').trim());
+  if (!CODE.test(given) || !given.includes('#')) throw refused('invalid_address');
+  const own = login;
+  if (!own) throw refused('not_signing_in');
+  const askedAgain = new Promise((_, reject) => {
+    own.heard = () => setTimeout(() => reject(refused('invalid_address')), ASKED_AGAIN_AFTER).unref();
+  });
+  own.child.stdin.write(`${given}\n`);
+  try {
+    await Promise.race([own.done, askedAgain]);
+  } finally {
+    own.heard = null;
+  }
+};
+
+const signingIn = () => Boolean(login);
+
+/** The Claude engine as hosted.mjs runs it: this adapter, in this process. */
+export const claude = {
+  name: 'claude',
+  title: 'Claude',
+  vendor: 'Anthropic',
+  mode: null,
+  installed,
+  signIn,
+  signedIn,
+  signingIn,
+  connect: () => {
+    const [client, agent] = paired();
+    serve(agent);
+    return { peer: client, child: null };
+  },
 };
 
 // Two processes of one session write one transcript: the older goes once it is idle, whichever
 // started it, as the newer is the one the owner turned to last.
 export const culled = (all = registered()) => {
-  for (const [session, entries] of all) {
+  for (const [id, entries] of all) {
     if (entries.length < 2) continue;
     const newest = entries.at(-1);
     for (const entry of entries) {
       if (entry === newest || entry.status !== 'idle') continue;
-      if (entry.pid === hosted.get(session)?.child.pid && hosted.get(session).asked) continue;
+      if (entry.pid === sessions.get(id)?.child.pid && sessions.get(id).asked) continue;
       try {
         process.kill(entry.pid, 'SIGTERM');
       } catch {
@@ -631,29 +768,10 @@ export const culled = (all = registered()) => {
   }
 };
 
-/** Starts again what ran here before this service last stopped. */
-export const resumed = (onChange) => {
-  changed = onChange;
-  const before = readJson(HOSTED) ?? [];
-  const all = registered();
-  for (const { session, folder, model } of before) {
-    if (typeof session !== 'string' || !SESSION.test(session) || typeof folder !== 'string' || !existsSync(folder)) continue;
-    if (all.has(session) || hosted.has(session)) continue;
-    try {
-      started(session, folder, false, typeof model === 'string' ? model : null);
-    } catch (error) {
-      console.error(`the chat ${session} was not started again`, error);
-    }
-  }
-  kept();
-  void measured();
-  setInterval(() => void measured(), MEASURED_EVERY).unref();
-};
-
-// The chats end with this service, and start again with it.
+// The sessions end with this service, and start again with it.
 const stop = () => {
   stopping = true;
-  for (const chat of hosted.values()) chat.child.kill('SIGTERM');
+  for (const session of sessions.values()) session.child.kill('SIGTERM');
   process.exit(0);
 };
 process.once('SIGTERM', stop);

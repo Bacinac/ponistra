@@ -34,8 +34,11 @@ Read a tab before editing it: each block's id stands before its text, and operat
 blocks and cells by those ids. What you write into a document lands as proposals the user accepts \
 or rejects; a board you rewrite keeps its page before as a version; a reply or new message you \
 draft waits for the user to send it; what you do to mail, marking, moving or snoozing it, is \
-done at once. Mail is the user's own and that of the shared mailboxes they reach. Nothing here \
-deletes, but for what a board keeps."""
+done at once. Mail is the user's own and that of the shared mailboxes they reach. A chat that \
+Projects runs in the owner's code workspace also reaches the other chats there and their rounds. \
+The user's skills, each a way of doing one kind of task, are listed by list_skills; when a task \
+is one's topic, read it with memory_read and follow it. \
+Nothing here deletes, but for what a board keeps."""
 
 provider = oauth.Provider()
 registration = ClientRegistrationOptions(enabled=True)

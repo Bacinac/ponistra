@@ -35,6 +35,13 @@ An agent can write:
 - a link on your page of links, in the group it names;
 - a board, a page of HTML you open in Ponistra, with the data the board keeps.
 
+A chat that [Projects](help:agents/projects) runs in your code workspace can also, whichever agent runs it:
+
+- see the other chats of its project, what each is doing, and the project's open rounds;
+- send another chat a message, which that chat reads once it is not waiting on you;
+- open a round of chats it coordinates, start it, close it and say it has done all of it;
+- tell its round's coordinator whether its task is done, still under way or waiting on your decision.
+
 ## Limits
 
 - An agent deletes nothing, except data a board keeps.

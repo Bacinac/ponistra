@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
+  Bot,
   Brain,
   CalendarClock,
   Check,
@@ -12,7 +13,6 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   ClipboardList,
-  ExternalLink,
   ImagePlus,
   LoaderCircle,
   Pencil,
@@ -59,7 +59,8 @@ import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './fram
 import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
-import { type Host, Limits, Machine, type Usage } from './workspaceLimits';
+import { type Host, Limits, Machine } from './workspaceLimits';
+import { type Engine, refusedText, shownLimits, STANDARD } from './workspaceEngines';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
@@ -70,7 +71,7 @@ import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
 import { useFilePicker } from './upload';
 import { DictateButton } from './voice';
-import { setAside, useOpenWorkspace } from './workspace';
+import { FOLDER, PROMPT, setAside } from './workspace';
 import { Hours } from './workspaceHours';
 import { Spend } from './workspaceSpend';
 import { type Compaction, Compacting } from './workspaceCompacting';
@@ -94,8 +95,15 @@ interface Changes {
 type State = 'new' | 'working' | 'background' | 'waiting' | 'idle' | 'closed';
 
 /** A state as shown: a chat at rest whose last turn was cut short before it answered is no longer
- * done. */
-type Look = State | 'cut';
+ * done, and a chat of a round at rest is as it reported, or has not reported. */
+type Look = State | 'cut' | 'done' | 'unreported';
+
+/** Where a chat of a round said its task stands, which stands while it rests. */
+interface Report {
+  state: 'done' | 'working' | 'waiting';
+  text: string;
+  at: string;
+}
 
 /** A question a waiting chat asks its owner, with the choices it offers. */
 interface Question {
@@ -118,14 +126,16 @@ interface Chat {
   questions?: Question[] | null;
   context: number | null;
   model: string | null;
+  engine?: string;
   changes: Changes | null;
   coordinator: string | null;
   done: string | null;
   kept: boolean;
 }
 
-/** A model a chat may run on: Claude Code's short name for it, its name and the model it means. */
+/** A model a chat may run on: its engine's short name for it, its name and the model it means. */
 interface Model {
+  engine: string;
   value: string;
   name: string;
   resolved: string;
@@ -155,8 +165,11 @@ interface Member {
   at: string | null;
   context: number | null;
   model: string | null;
+  engine?: string;
   changes: Changes | null;
   heard: Heard | null;
+  report: Report | null;
+  shown: Look;
 }
 
 interface Round {
@@ -170,6 +183,7 @@ interface Round {
   done?: string | null;
   auto: boolean;
   asked: string | null;
+  finished: boolean;
   coordinator: Member;
   chats: Member[];
 }
@@ -223,8 +237,10 @@ interface Restart {
 interface Listed {
   projects: Project[];
   restart: Restart | null;
-  usage: Usage | null;
   models: Model[];
+  engines: Engine[];
+  /** The engines whose plan's limits their owner took out of the side bar. */
+  hidden: string[];
   host: Host | null;
 }
 
@@ -244,7 +260,8 @@ type Kind =
   | 'restart'
   | 'stop'
   | 'move'
-  | 'cancel';
+  | 'cancel'
+  | 'signin';
 
 type Progress = 'sent' | 'waiting' | 'taken' | 'done' | 'failed';
 
@@ -273,6 +290,8 @@ interface Asked {
   text?: string;
   images?: string[];
   when?: When;
+  engine?: string;
+  model?: string;
 }
 
 type Said =
@@ -314,12 +333,14 @@ interface Known {
   title: string;
   project: Project;
   state: State;
+  shown: Look;
   cut?: boolean;
   compacting: Compaction | null;
   hosted: boolean;
   waitingFor: string | null;
   questions?: Question[] | null;
   model: string | null;
+  engine: string;
 }
 
 const STATES: Record<Look, { label: MessageKey; look: string }> = {
@@ -330,6 +351,8 @@ const STATES: Record<Look, { label: MessageKey; look: string }> = {
   idle: { label: 'workspace.state.idle', look: 'text-ink' },
   closed: { label: 'workspace.state.closed', look: 'text-muted' },
   cut: { label: 'workspace.state.cut', look: 'text-danger' },
+  done: { label: 'workspace.state.done', look: 'text-ink' },
+  unreported: { label: 'workspace.state.unreported', look: 'text-danger' },
 };
 
 const COMMANDS = ['workspace', 'commands'];
@@ -390,14 +413,6 @@ function useAside() {
       postJson<void>('/api/workspace/projects', moved),
     onSettled: () => client.invalidateQueries({ queryKey: PROJECTS }),
   });
-}
-
-function tabOf(project: Project): string {
-  return `ponistra-code-${project.name ?? 'general'}`;
-}
-
-function queryOf(path: string, chat: string): string {
-  return `?${new URLSearchParams({ folder: path, chat })}`;
 }
 
 /** What a chat's model reads as a picture: no more than four, each fitted to the longest side the
@@ -728,11 +743,8 @@ const TITLE = 100;
 
 type Choose = (session: string) => void;
 
-/** A chat the editor may not take over yet: the workspace's process is in the middle of a turn. */
+/** A chat in the middle of a turn, or waiting on its owner within one. */
 const AT_WORK = new Set<State>(['working', 'waiting']);
-
-/** A chat that has done its part. */
-const FINISHED = new Set<Look>(['idle', 'closed']);
 
 const shownOf = ({ state, cut }: { state: State; cut?: boolean }): Look => (cut ? 'cut' : state);
 
@@ -922,9 +934,11 @@ function MemberLine({
   onChoose: Choose;
 }) {
   const { t } = useI18n();
-  const state = STATES[shownOf(member)];
+  const state = STATES[member.shown];
   const name = member.name !== member.title ? member.name : null;
-  const known = coordinator || name || member.context !== null || Boolean(member.changes?.files);
+  const report = member.report?.text;
+  const known =
+    coordinator || name || report || member.context !== null || Boolean(member.changes?.files);
   const line = (
     <Line
       title={member.title}
@@ -936,6 +950,11 @@ function MemberLine({
           <>
             {coordinator && <span>{t('workspace.coordinator')}</span>}
             {name && <span>{name}</span>}
+            {report && (
+              <span className="min-w-0 truncate" title={report}>
+                {report}
+              </span>
+            )}
             <Measures context={member.context} changes={member.changes} />
           </>
         )
@@ -1003,10 +1022,6 @@ function RoundOffers({ round, green }: { round: Round; green: boolean }) {
   const asked = (kind: Kind, text?: string) =>
     command.mutate({ kind, round: round.id, ...(text && { text }) });
   const lead = round.coordinator;
-  const finished =
-    Boolean(round.started) &&
-    round.chats.length > 0 &&
-    round.chats.every((chat) => FINISHED.has(shownOf(chat)));
   const consolidated = commands.data?.commands.some(
     (each) =>
       each.kind === 'consolidate' &&
@@ -1016,7 +1031,7 @@ function RoundOffers({ round, green }: { round: Round; green: boolean }) {
       Date.parse(each.changed_at) < Date.parse(lead.at),
   );
   const waiting = !round.started && round.chats.some((chat) => !chat.id);
-  const pushable = finished && lead.state === 'idle' && !round.asked && consolidated && green;
+  const pushable = round.finished && lead.state === 'idle' && !round.asked && consolidated && green;
   return (
     <>
       {waiting &&
@@ -1085,22 +1100,27 @@ function NewChat({
   folder,
   name,
   round,
+  prompt = '',
   models,
+  engines,
   onStarted,
   onClose,
 }: {
   folder: string;
   name: string;
   round: boolean;
+  prompt?: string;
   models: Model[];
+  engines: Engine[];
   onStarted: (session: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [said, setSaid] = useState('');
-  const standard = models.find((model) => model.standard);
-  const [model, setModel] = useState<string | null>(null);
-  const chosen = models.find((each) => each.value === model) ?? standard;
+  const [said, setSaid] = useState(prompt);
+  const standard = models.find((model) => model.engine === STANDARD && model.standard);
+  const [model, setModel] = useState<Model | null>(null);
+  const chosen = model ?? standard;
+  const engine = engines.find((each) => each.name === chosen?.engine);
   const typed = useRef<HTMLTextAreaElement>(null);
   useEffect(() => typed.current?.focus(), []);
   const pictures = usePictures();
@@ -1117,7 +1137,8 @@ function NewChat({
         folder,
         text: round ? (text ? `nastavi: ${text}` : 'nastavi') : text,
         ...(pictures.items.length && { images: pictures.given() }),
-        ...(chosen && chosen.value !== standard?.value && { model: chosen.value }),
+        ...(chosen && chosen !== standard && { model: chosen.value }),
+        ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
         ...(when && { when }),
       },
       {
@@ -1161,7 +1182,7 @@ function NewChat({
         {started.isError && !timing && (
           <p className="text-sm text-danger">{errorMessage(started.error, t)}</p>
         )}
-        {failed && <p className="text-sm text-danger">{codeText(failed, t)}</p>}
+        {failed && <p className="text-sm text-danger">{refusedText(failed, t)}</p>}
         {timing && (
           <StartWhen
             heading={t('workspace.startWhen')}
@@ -1178,11 +1199,17 @@ function NewChat({
             onText={(text) => setSaid((now) => (now.trim() ? `${now.trimEnd()} ${text}` : text))}
           />
           <PictureButton pictures={pictures} />
-          {standard && (
+          {chosen && (
             <ModelMenu
               models={models}
-              value={chosen?.value ?? ''}
-              name={chosen?.name ?? null}
+              engines={engines}
+              engine={chosen.engine}
+              value={chosen.value}
+              name={
+                chosen.engine === STANDARD
+                  ? chosen.name
+                  : `${engine?.title ?? chosen.engine} · ${chosen.name}`
+              }
               disabled={started.isPending}
               onChange={setModel}
             />
@@ -1263,7 +1290,7 @@ function ChatLine({
         state={
           chat.open
             ? {
-                label: t(chat.state === 'idle' ? 'workspace.inUse' : state.label),
+                label: t(state.label),
                 look: state.look,
               }
             : undefined
@@ -1316,7 +1343,6 @@ function ProjectSection({
   const dropped = useCommand();
   const commands = useCommands();
   const rounds = useContext(OpenRounds);
-  const opened = useContext(Opening);
   const [sent, setSent] = useState<readonly number[]>([]);
   const [droppedOn, setDroppedOn] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -1381,7 +1407,6 @@ function ProjectSection({
   const refusal = dropped.data
     ? commands.data?.commands.find((each) => each.id === dropped.data.id && each.state === 'failed')
     : undefined;
-  if (!opened) throw new Error('ProjectSection needs the Opening of the Pult');
   const tell = (each: Asked[]) => {
     choice.choose([]);
     for (const one of each)
@@ -1420,12 +1445,6 @@ function ProjectSection({
     const targets = project.rounds.filter((round) => joins(round, session));
     return (
       <>
-        <MenuItem
-          icon={ExternalLink}
-          label={t('workspace.openChat')}
-          disabled={AT_WORK.has(entry.state)}
-          onSelect={() => opened(session)}
-        />
         <MenuItem icon={Pencil} label={t('tree.rename')} onSelect={() => setRenaming(entry)} />
         {targets.length > 0 && (
           <MenuSub icon={FolderInput} label={t('workspace.moveUnder')}>
@@ -1830,29 +1849,6 @@ function Answers({ session }: { session: string }) {
   );
 }
 
-function OpenChat({
-  chat,
-  onOpen,
-  look = button,
-}: {
-  chat: Known;
-  onOpen: (chat: Known) => void;
-  look?: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      disabled={AT_WORK.has(chat.state)}
-      onClick={() => onOpen(chat)}
-      className={look}
-    >
-      <ExternalLink size={look === button ? 16 : 14} aria-hidden />
-      {t('workspace.openChat')}
-    </button>
-  );
-}
-
 type Shown = { tools: false; said: Said } | { tools: true; said: Said[] };
 
 /** The transcript with each run of tool calls folded into one line. */
@@ -2070,12 +2066,10 @@ function Conversation({
   chat,
   commands,
   models,
-  onOpen,
 }: {
   chat: Known | null;
   commands: Command[];
   models: Model[];
-  onOpen: (chat: Known) => void;
 }) {
   const { t, formatNumber } = useI18n();
   const [text, setText] = useState('');
@@ -2187,11 +2181,10 @@ function Conversation({
       <div className="flex min-w-0 items-center gap-1">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
           {chat.title}
-          <span className={`ml-2 text-xs font-normal ${STATES[shownOf(chat)].look}`}>
-            {t(chat.compacting ? 'workspace.state.compacting' : STATES[shownOf(chat)].label)}
+          <span className={`ml-2 text-xs font-normal ${STATES[chat.shown].look}`}>
+            {t(chat.compacting ? 'workspace.state.compacting' : STATES[chat.shown].label)}
           </span>
         </h2>
-        <OpenChat chat={chat} onOpen={onOpen} look={`${small} shrink-0`} />
       </div>
       {chat.compacting && <Compacting compaction={chat.compacting} />}
       {transcript.isError && (
@@ -2288,13 +2281,11 @@ function Conversation({
                   : answered(command.text ?? '')
                 : command.kind === 'close' || command.kind === 'archive' || command.kind === 'stop'
                   ? t(`workspace.${command.kind}`)
-                  : command.kind === 'open'
-                    ? t('workspace.openChat')
-                    : command.kind === 'rename'
-                      ? `${t('tree.rename')}: ${command.text}`
-                      : command.kind === 'model'
-                        ? `${t('workspace.model')}: ${models.find((model) => model.value === command.text)?.name ?? command.text}`
-                        : command.text}{' '}
+                  : command.kind === 'rename'
+                    ? `${t('tree.rename')}: ${command.text}`
+                    : command.kind === 'model'
+                      ? `${t('workspace.model')}: ${models.find((model) => model.value === command.text)?.name ?? command.text}`
+                      : command.text}{' '}
               <span className={PROGRESS[command.state].look}>
                 {command.state === 'failed' && command.error
                   ? codeText(command.error, t)
@@ -2392,35 +2383,57 @@ function Conversation({
 /** The model the chat runs on, which a click changes for its next answer. */
 function ModelChoice({ chat, models }: { chat: Known; models: Model[] }) {
   const command = useCommand();
-  const current = models.find((model) => model.resolved === chat.model);
+  const own = models.filter((model) => model.engine === chat.engine);
+  const current = own.find((model) => model.resolved === chat.model);
   const name = current?.name ?? chat.model;
-  if (!name && !models.length) return null;
+  if (!name && !own.length) return null;
   return (
     <ModelMenu
-      models={models}
+      models={own}
+      engine={chat.engine}
       value={current?.value ?? ''}
       name={name}
       disabled={command.isPending}
-      onChange={(value) => command.mutate({ kind: 'model', session: chat.id, text: value })}
+      onChange={(model) => command.mutate({ kind: 'model', session: chat.id, text: model.value })}
     />
   );
 }
 
-/** The models a chat may run on, behind the name of the one it runs or starts on. */
+/** The models a chat may run on, behind the name of the one it runs or starts on; a new chat's
+    by engine once more than one engine is signed in. */
 function ModelMenu({
   models,
+  engines = [],
+  engine,
   value,
   name,
   disabled,
   onChange,
 }: {
   models: Model[];
+  engines?: Engine[];
+  engine: string;
   value: string;
   name: string | null;
   disabled: boolean;
-  onChange: (value: string) => void;
+  onChange: (model: Model) => void;
 }) {
   const { t } = useI18n();
+  const offered = engines.filter(
+    (each) => each.signedIn && models.some((model) => model.engine === each.name),
+  );
+  const choices = (of: string) => (
+    <MenuChoices
+      value={of === engine ? value : ''}
+      choices={models
+        .filter((model) => model.engine === of)
+        .map((model) => ({ value: model.value, label: model.name }))}
+      onChange={(next) => {
+        const found = models.find((model) => model.engine === of && model.value === next);
+        if (found) onChange(found);
+      }}
+    />
+  );
   return (
     <Menu
       trigger={
@@ -2435,11 +2448,13 @@ function ModelMenu({
         </button>
       }
     >
-      <MenuChoices
-        value={value}
-        choices={models.map((model) => ({ value: model.value, label: model.name }))}
-        onChange={onChange}
-      />
+      {offered.length > 1
+        ? offered.map((each) => (
+            <MenuSub key={each.name} icon={Bot} label={each.title}>
+              {choices(each.name)}
+            </MenuSub>
+          ))
+        : choices(engine)}
     </Menu>
   );
 }
@@ -2500,12 +2515,14 @@ function knownOf(projects: Project[]): Map<string, Known> {
           title: member.title,
           project,
           state: member.state,
+          shown: member.shown,
           cut: member.cut,
           compacting: member.compacting ?? null,
           hosted: member.hosted,
           waitingFor: member.waitingFor,
           questions: member.questions ?? null,
           model: member.model ?? null,
+          engine: member.engine ?? STANDARD,
         });
       }
     }
@@ -2516,12 +2533,14 @@ function knownOf(projects: Project[]): Map<string, Known> {
         title: chat.title,
         project,
         state: chat.state,
+        shown: shownOf(chat),
         cut: chat.cut,
         compacting: chat.compacting ?? null,
         hosted: chat.hosted,
         waitingFor: chat.waitingFor,
         questions: chat.questions ?? null,
         model: chat.model,
+        engine: chat.engine ?? STANDARD,
       });
     }
   }
@@ -2597,6 +2616,7 @@ interface Starting {
   folder: string;
   name: string;
   round: boolean;
+  prompt?: string;
 }
 
 const LINKED = ['memory', 'hours', 'spend'] as const;
@@ -2624,21 +2644,20 @@ const VIEWS: Record<Tab, MessageKey> = {
 
 const TerminalPanel = lazily(() => import('./Terminal'), 'TerminalPanel');
 
-/** Opens a chat in the editor by its session, for the menu of every chat's line. */
-const Opening = createContext<((session: string) => void) | null>(null);
-
 function Pult({
   projects,
   restart,
-  usage,
   models,
+  engines,
+  hidden,
   host,
   beside = false,
 }: {
   projects: Project[];
   restart: Restart | null;
-  usage: Usage | null;
   models: Model[];
+  engines: Engine[];
+  hidden: string[];
   host: Host | null;
   beside?: boolean;
 }) {
@@ -2659,8 +2678,6 @@ function Pult({
   });
   const arrived = useLocation().state as { blocked?: boolean } | null;
   const [blocked, setBlocked] = useState(Boolean(arrived?.blocked));
-  const workspace = useOpenWorkspace();
-  const released = useCommand();
   const names = useMemo(
     () =>
       new Map(
@@ -2677,7 +2694,7 @@ function Pult({
     return found ? (titled(found) ?? project) : project.charAt(0).toUpperCase() + project.slice(1);
   };
   const commands = useCommands();
-  const [asked] = useSearchParams();
+  const [asked, setAsked] = useSearchParams();
   const askedView = LINKED.find((each) => each === asked.get('view')) ?? null;
   const [view, setView] = useState<View>(askedView ?? 'overview');
   useEffect(() => {
@@ -2692,6 +2709,29 @@ function Pult({
   }, [asked]);
   const [terminal, setTerminal] = useState<{ folder: string; name: string } | null>(null);
   const [starting, setStarting] = useState<Starting | null>(null);
+  // The board's agent asks for a new chat with its task written in (useStartChat); the ask is
+  // taken off the address, or every reload would ask again.
+  useEffect(() => {
+    const folder = asked.get(FOLDER);
+    const prompt = asked.get(PROMPT);
+    if (!folder || prompt === null) return;
+    const project = projects.find((each) => each.path === folder);
+    setStarting({
+      folder,
+      name: project ? named(project.name ?? '') : (folder.split('/').findLast(Boolean) ?? folder),
+      round: false,
+      prompt,
+    });
+    setView('start');
+    setAsked(
+      (now) => {
+        now.delete(FOLDER);
+        now.delete(PROMPT);
+        return now;
+      },
+      { replace: true },
+    );
+  }, [asked, named, projects, setAsked]);
   // Wide, the list stands beside the page, which shows the chat in its place.
   const shown = wide && view === 'overview' ? 'chat' : view;
   const known = knownOf(projects);
@@ -2725,24 +2765,6 @@ function Pult({
     if (beside) window.open(href, '_blank', 'noopener');
     else void navigate(href);
   };
-  // The workspace lets the chat's process go first, as a session never runs in two.
-  const open = (chat: Known) =>
-    released.mutate(
-      { kind: 'open', session: chat.id },
-      {
-        onSuccess: (command) => {
-          if (command.state !== 'failed')
-            workspace.open({
-              query: queryOf(chat.project.path, chat.id),
-              name: tabOf(chat.project),
-            });
-        },
-      },
-    );
-  const opening = (session: string) => {
-    const chat = known.get(session);
-    if (chat) open(chat);
-  };
   const openRounds = projects.flatMap((project) =>
     project.rounds.map((round) => ({
       id: round.id,
@@ -2754,11 +2776,15 @@ function Pult({
       <div className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-col gap-4">
           <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
-          <Limits
-            usage={usage}
-            onMeasure={() => measured.mutate()}
-            measuring={measured.isPending}
-          />
+          {shownLimits(engines, hidden).map((engine) => (
+            <Limits
+              key={engine.name}
+              usage={engine.usage}
+              heading={engine.vendor}
+              onMeasure={() => measured.mutate()}
+              measuring={measured.isPending}
+            />
+          ))}
         </div>
         <Waiting known={known} onChoose={choose} />
         {projects
@@ -2855,18 +2881,15 @@ function Pult({
           </Menu>
         )}
       </div>
-      {(released.isError || commands.isError || measured.isError) && (
+      {(commands.isError || measured.isError) && (
         <p className="mb-2 text-sm text-danger">
-          {errorMessage((released.error ?? commands.error ?? measured.error) as Error, t)}
+          {errorMessage((commands.error ?? measured.error) as Error, t)}
         </p>
       )}
       {blocked && (
         <p role="alert" className="mb-2 text-sm text-danger">
           {t('workspace.beside.blocked')}
         </p>
-      )}
-      {released.data?.state === 'failed' && released.data.error && (
-        <p className="mb-2 text-sm text-danger">{codeText(released.data.error, t)}</p>
       )}
       {terminal && (
         <div className={shown === 'terminal' ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'hidden'}>
@@ -2888,11 +2911,13 @@ function Pult({
         <Spend named={named} />
       ) : begun ? (
         <NewChat
-          key={`${begun.folder} ${begun.round}`}
+          key={`${begun.folder} ${begun.round} ${begun.prompt ?? ''}`}
           folder={begun.folder}
           name={begun.name}
           round={begun.round}
+          prompt={begun.prompt}
           models={models}
+          engines={engines}
           onStarted={(session) => {
             setStarting(null);
             choose(session);
@@ -2904,7 +2929,7 @@ function Pult({
           aria-label={t('workspace.view.chat')}
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <Conversation chat={chosen} commands={listed} models={models} onOpen={open} />
+          <Conversation chat={chosen} commands={listed} models={models} />
         </section>
       ) : (
         list
@@ -2912,7 +2937,7 @@ function Pult({
     </div>
   );
   return (
-    <Opening value={opening}>
+    <>
       {beside ? (
         <div className="flex h-dvh flex-col bg-surface text-ink">
           <header className="flex items-center gap-2 border-b border-line px-4 py-2">
@@ -2980,7 +3005,7 @@ function Pult({
           {page}
         </Frame>
       )}
-    </Opening>
+    </>
   );
 }
 
@@ -3129,18 +3154,30 @@ function RestartButton({
   );
 }
 
+/** A chat of a round as an older workspace image lists it, which knows no reports. */
+function reported(member: Member): Member {
+  return { ...member, report: member.report ?? null, shown: member.shown ?? shownOf(member) };
+}
+
 /** The workspace's answer with what an older workspace image leaves out made empty. */
 function listed(given: Listed): Listed {
   return {
     restart: given.restart ?? null,
-    usage: given.usage ?? null,
     models: given.models ?? [],
+    engines: given.engines ?? [],
+    hidden: given.hidden ?? [],
     host: given.host ?? null,
     projects: given.projects.map((project) => ({
       ...project,
       gate: project.gate ?? null,
       plan: project.plan ?? null,
-      rounds: (project.rounds ?? []).map((round) => ({ ...round, auto: round.auto ?? true })),
+      rounds: (project.rounds ?? []).map((round) => ({
+        ...round,
+        auto: round.auto ?? true,
+        finished: round.finished ?? false,
+        coordinator: reported(round.coordinator),
+        chats: round.chats.map(reported),
+      })),
       chats: (project.chats ?? []).map((chat) => ({
         ...chat,
         state: chat.state ?? (chat.open ? 'idle' : 'closed'),

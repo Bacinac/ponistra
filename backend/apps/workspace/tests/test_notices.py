@@ -19,7 +19,8 @@ ROUND = "ponistra-20261111-1647"
 TREE = "4b825dc642cb6eb9a060e54bf8d69288fbe4904"
 
 
-def member(id, state, at="2026-11-11T16:00:00Z", title="Obavijesti kruga", cut=False):
+def member(id, state, at="2026-11-11T16:00:00Z", title="Obavijesti kruga", cut=False, report=None):
+    """A chat as the workspace lists it, with what it reported, which stands only while it rests."""
     waiting = "input needed" if state == "waiting" else None
     return {
         "id": id,
@@ -29,7 +30,12 @@ def member(id, state, at="2026-11-11T16:00:00Z", title="Obavijesti kruga", cut=F
         "cut": cut,
         "waitingFor": waiting,
         "at": at,
+        "report": report and {"state": report, "text": "Grana sa8, sve zeleno.", "at": at},
     }
+
+
+def done(id, at="2026-11-11T16:00:00Z", state="idle"):
+    return member(id, state, at=at, report="done")
 
 
 def listed(*chats, started="2026-11-11T15:50:00Z", rounds=True, gate=None, lead=None, **round):
@@ -39,6 +45,9 @@ def listed(*chats, started="2026-11-11T15:50:00Z", rounds=True, gate=None, lead=
         "started": started,
         "coordinator": lead or member(LEAD, "idle", title="Koordinator"),
         "chats": list(chats),
+        "finished": bool(started)
+        and bool(chats)
+        and all((chat["report"] or {}).get("state") == "done" for chat in chats),
         **round,
     }
     return [
@@ -90,41 +99,42 @@ def test_the_coordinator_waiting_is_told_too():
     ]
 
 
-def test_a_round_is_ready_once_every_chat_of_it_has_finished():
-    shown, _ = compared({}, listed(member(CHAT, "working"), member(OTHER, "idle")))
-    finished = listed(member(CHAT, "idle"), member(OTHER, "closed"))
+def test_a_chat_reporting_it_waits_is_told_once_by_what_it_reported():
+    waiting = listed(member(CHAT, "idle", report="waiting"), done(OTHER))
+    assert events({}, waiting) == [
+        {
+            "event": "waiting",
+            "project": "ponistra",
+            "chat": "Obavijesti kruga",
+            "session": CHAT,
+            "question": "Grana sa8, sve zeleno.",
+        }
+    ]
+    shown, _ = compared({}, waiting)
+    assert events(shown, waiting) == []
+    assert due({}, waiting) == []
+
+
+def test_a_round_is_ready_once_every_chat_of_it_reported_it_is_done():
+    shown, _ = compared({}, listed(member(CHAT, "working"), done(OTHER)))
+    resting = listed(member(CHAT, "idle"), done(OTHER))
+    assert events(shown, resting) == []
+    assert due({}, resting) == []
+    finished = listed(done(CHAT), done(OTHER, state="closed"))
     assert events(shown, finished) == [{"event": "ready", "project": "ponistra", "round": ROUND}]
     shown, _ = compared(shown, finished)
     assert events(shown, finished) == []
 
 
-@pytest.mark.parametrize(
-    "chats, started",
-    [
-        ([member(None, "new"), member(OTHER, "idle")], "2026-11-11T15:50:00Z"),
-        ([member(CHAT, "idle")], None),
-        ([], "2026-11-11T15:50:00Z"),
-    ],
-)
-def test_a_round_not_started_or_with_a_chat_not_begun_is_not_ready(chats, started):
-    assert events({}, listed(*chats, started=started)) == []
-
-
-@pytest.mark.parametrize("state", ["idle", "closed"])
-def test_a_round_with_a_chat_cut_short_is_not_ready_until_it_answers(state):
-    shown, _ = compared({}, listed(member(CHAT, "working"), member(OTHER, "idle")))
-    cut = listed(member(CHAT, state, cut=True), member(OTHER, "idle"))
-    assert events(shown, cut) == []
-    assert due({}, cut) == []
-    shown, _ = compared(shown, cut)
-    answered = listed(member(CHAT, "idle"), member(OTHER, "idle"))
-    assert events(shown, answered) == [{"event": "ready", "project": "ponistra", "round": ROUND}]
-    assert [each["id"] for each in due({}, answered)] == [ROUND]
-
-
 def test_a_coordinator_cut_short_is_not_asked_to_consolidate():
     lead = member(LEAD, "idle", title="Koordinator", cut=True)
-    assert due({}, listed(member(CHAT, "idle"), lead=lead)) == []
+    assert due({}, listed(done(CHAT), lead=lead)) == []
+
+
+def test_a_round_its_coordinator_has_done_is_not_asked_to_consolidate():
+    finished = done(CHAT)
+    assert due({}, listed(finished, done="2026-11-11T16:05:00Z")) == []
+    assert [each["id"] for each in due({}, listed(finished, done=None))] == [ROUND]
 
 
 def test_a_round_gone_from_the_list_was_consolidated():
@@ -184,7 +194,7 @@ def test_the_coordinator_is_heard_each_time_it_answers_or_asks():
 def test_a_round_consolidates_itself_once_its_chats_have_just_finished(
     lead, round, before, consolidates
 ):
-    projects = listed(member(CHAT, "idle"), lead=member(LEAD, lead, title="Koordinator"), **round)
+    projects = listed(done(CHAT), lead=member(LEAD, lead, title="Koordinator"), **round)
     asked = [each["id"] for each in due({"consolidating": before}, projects)]
     assert asked == ([ROUND] if consolidates else [])
 
@@ -261,7 +271,7 @@ def test_the_owner_hears_what_changed_but_not_what_was_there_when_first_heard(ow
     owner.projects = listed(member(CHAT, "waiting"))
     assert changed().status_code == 204
     assert not Notice.objects.exists()
-    owner.projects = listed(member(CHAT, "idle"))
+    owner.projects = listed(done(CHAT))
     changed()
     [notice] = Notice.objects.all()
     assert (notice.user, notice.kind) == (owner, Notice.Kind.CODE)
@@ -272,7 +282,7 @@ def test_the_owner_hears_what_changed_but_not_what_was_there_when_first_heard(ow
 def test_a_round_whose_chats_finished_asks_its_coordinator_to_consolidate(owner):
     owner.projects = listed(member(CHAT, "working"))
     changed()
-    owner.projects = listed(member(CHAT, "idle"))
+    owner.projects = listed(done(CHAT))
     changed()
     command = Command.objects.get()
     assert (command.kind, command.round, command.text, command.auto) == (
@@ -288,22 +298,27 @@ def test_a_round_whose_chats_finished_asks_its_coordinator_to_consolidate(owner)
 def test_a_round_whose_coordinator_was_busy_consolidates_once_it_is_free(owner):
     busy = member(LEAD, "working", title="Koordinator")
     changed()
-    owner.projects = listed(member(CHAT, "idle"), lead=busy)
+    owner.projects = listed(done(CHAT), lead=busy)
     changed()
     assert not Command.objects.exists()
-    owner.projects = listed(member(CHAT, "idle"))
+    owner.projects = listed(done(CHAT))
     changed()
     changed()
     assert Command.objects.get().round == ROUND
 
 
-def test_a_round_whose_chats_run_again_consolidates_again(owner):
+def test_a_round_whose_chats_report_again_consolidates_again(owner):
     changed()
-    owner.projects = listed(member(CHAT, "idle"))
+    owner.projects = listed(done(CHAT))
     changed()
     owner.projects = listed(member(CHAT, "working", at="2026-11-11T17:00:00Z"))
     changed()
-    owner.projects = listed(member(CHAT, "idle", at="2099-11-11T17:30:00Z"))
+    owner.projects = listed(done(CHAT))
+    changed()
+    assert Command.objects.count() == 1
+    owner.projects = listed(member(CHAT, "working", at="2026-11-11T17:00:00Z"))
+    changed()
+    owner.projects = listed(done(CHAT, at="2099-11-11T17:30:00Z"))
     changed()
     assert Command.objects.count() == 2
 
@@ -311,7 +326,7 @@ def test_a_round_whose_chats_run_again_consolidates_again(owner):
 def test_a_round_asked_before_its_state_was_kept_is_not_asked_again(owner):
     changed()
     Command.objects.create(kind=Command.Kind.CONSOLIDATE, round=ROUND, text=AUTO, auto=True)
-    owner.projects = listed(member(CHAT, "idle"))
+    owner.projects = listed(done(CHAT))
     changed()
     assert Command.objects.count() == 1
 

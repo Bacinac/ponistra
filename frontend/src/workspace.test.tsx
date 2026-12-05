@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { BESIDE, useGoToProjects } from './workspace';
+import { BESIDE, useGoToProjects, useStartChat } from './workspace';
 
 const navigate = vi.fn();
 vi.mock('react-router', async (actual) => ({
@@ -21,6 +21,15 @@ function going(): () => void {
   );
   return renderHook(() => useGoToProjects(), { wrapper }).result.current;
 }
+
+function starting(): (folder: string, prompt: string) => void {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <MemoryRouter>{children}</MemoryRouter>
+  );
+  return renderHook(() => useStartChat(), { wrapper }).result.current;
+}
+
+const ASKED = `?${new URLSearchParams({ folder: '/work/alpha', prompt: 'Provedi odgovore' })}`;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,4 +61,20 @@ test('on a phone Projects open here', () => {
   going()();
   expect(opened).not.toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith('/workspace');
+});
+
+test('a new chat asked for takes the window of Projects already open beside the app to it', () => {
+  pointer(true);
+  const beside = { location: { pathname: BESIDE, search: '', href: BESIDE }, focus: vi.fn() };
+  vi.spyOn(window, 'open').mockReturnValue(beside as unknown as Window);
+  starting()('/work/alpha', 'Provedi odgovore');
+  expect(beside.location.href).toBe(`${BESIDE}${ASKED}`);
+  expect(beside.focus).toHaveBeenCalledOnce();
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test('on a phone a new chat asked for opens on Projects here', () => {
+  pointer(false);
+  starting()('/work/alpha', 'Provedi odgovore');
+  expect(navigate).toHaveBeenCalledWith(`/workspace${ASKED}`);
 });

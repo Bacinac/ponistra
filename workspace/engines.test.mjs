@@ -1,0 +1,343 @@
+// The chats this service runs on an engine of its own process (SA4), as Codex runs: signed in by
+// its own flow in the browser, its models and limits read before any chat, a chat on the session
+// the engine names, recorded from what the engine tells, its messages held while it works, and
+// told anew when it starts again. Over stand-ins for `codex-acp` and `codex app-server` that keep
+// what they were told. Run: node --test workspace/
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+
+const HOME = mkdtempSync(join(tmpdir(), 'ponistra-engines-'));
+process.env.HOME = HOME;
+const FOLDER = join(HOME, 'project');
+const LOG = join(HOME, 'log');
+const BIN = join(HOME, '.local/bin');
+const ADAPTER = join(HOME, '.local/lib/node_modules/@zed-industries/codex-acp');
+const SIGNED = join(HOME, 'signed');
+const SESSIONS = join(HOME, '.claude', 'sessions');
+for (const folder of [FOLDER, LOG, BIN, ADAPTER, SESSIONS, join(HOME, '.local/share/claude/versions')]) mkdirSync(folder, { recursive: true });
+writeFileSync(join(ADAPTER, 'package.json'), JSON.stringify({ version: '0.16.0' }));
+writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistra: { type: 'http', url: 'https://ponistra.example/api/mcp', headers: { Authorization: 'Bearer owner' } } } }));
+
+// Claude Code only as far as measuring it goes: it is the engine the service starts with.
+const CLAUDE = join(HOME, '.local/share/claude/versions/9.9.9');
+writeFileSync(
+  CLAUDE,
+  `#!${process.execPath}
+if (process.argv[2] === 'auth') {
+  process.stdout.write('If the browser did not open, visit:\\nhttps://claude.example/oauth/authorize?state=s\\nPaste code here if prompted > ');
+  let line = '';
+  process.stdin.on('data', (part) => {
+    line += part;
+    if (!line.includes('\\n')) return;
+    const code = line.trim();
+    line = '';
+    if (code === 'ok#s') process.exit(0);
+    if (code.length > 8) process.exit(1);
+    process.stdout.write('That does not look like the full code.\\nPaste code here if prompted > ');
+  });
+  return;
+}
+let rest = '';
+process.stdin.on('data', (part) => {
+  rest += part;
+  let at;
+  while ((at = rest.indexOf('\\n')) >= 0) {
+    const message = JSON.parse(rest.slice(0, at));
+    rest = rest.slice(at + 1);
+    const response = message.request?.subtype === 'initialize' ? { models: [] } : { rate_limits_available: true, rate_limits: { seven_day: { utilization: 1, resets_at: '2026-12-08T09:00:00Z' } } };
+    process.stdout.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response } }) + '\\n');
+  }
+});
+`,
+  { mode: 0o755 },
+);
+symlinkSync(CLAUDE, join(BIN, 'claude'));
+
+// codex-acp as Codex's ACP agent answers: refused until signed in, a session of its own name in
+// the read-only preset, a turn that says what it heard and edits a file, `slow` that runs until
+// cancelled, and a session loaded anew told from what it kept.
+writeFileSync(
+  join(BIN, 'codex-acp'),
+  `#!${process.execPath}
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { randomUUID } = require('node:crypto');
+const { join } = require('node:path');
+const LOG = ${JSON.stringify(LOG)};
+const out = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n');
+const options = (mode, model) => [
+  { id: 'mode', name: 'Approval Preset', category: 'mode', type: 'select', currentValue: mode, options: [{ value: 'read-only', name: 'Read Only' }, { value: 'auto', name: 'Default' }] },
+  { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: model, options: [{ value: 'gpt-a', name: 'GPT-A' }, { value: 'gpt-b', name: 'GPT-B' }] },
+];
+const sessions = new Map();
+const kept = (id) => join(LOG, 'codex-' + id + '.json');
+const update = (sessionId, update) => out({ method: 'session/update', params: { sessionId, update } });
+const turns = new Map();
+let rest = '';
+process.stdin.on('data', (part) => {
+  rest += part;
+  let at;
+  while ((at = rest.indexOf('\\n')) >= 0) {
+    const message = JSON.parse(rest.slice(0, at));
+    rest = rest.slice(at + 1);
+    appendFileSync(join(LOG, 'codex-acp.jsonl'), JSON.stringify(message) + '\\n');
+    const { id, method, params } = message;
+    const answer = (result) => out({ id, result });
+    if (method === 'initialize')
+      answer({ protocolVersion: 1, agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, sessionCapabilities: { list: {}, resume: {}, close: {} } }, agentInfo: { name: 'codex-acp', version: '0.16.0' }, authMethods: [] });
+    else if (method === 'session/new' || method === 'session/load' || method === 'session/resume') {
+      if (!existsSync(${JSON.stringify(SIGNED)})) { out({ id, error: { code: -32000, message: 'Authentication required' } }); continue; }
+      const sessionId = method === 'session/new' ? randomUUID() : params.sessionId;
+      sessions.set(sessionId, { mode: 'read-only', model: 'gpt-a' });
+      if (method === 'session/load' && existsSync(kept(sessionId)))
+        for (const [kind, text] of JSON.parse(readFileSync(kept(sessionId), 'utf8'))) update(sessionId, { sessionUpdate: kind, content: { type: 'text', text } });
+      answer({ ...(method === 'session/new' && { sessionId }), configOptions: options('read-only', 'gpt-a') });
+    } else if (method === 'session/set_config_option') {
+      const session = sessions.get(params.sessionId);
+      session[params.configId] = params.value;
+      answer({ configOptions: options(session.mode, session.model) });
+    } else if (method === 'session/prompt') {
+      const text = params.prompt.find((block) => block.type === 'text')?.text ?? '';
+      const said = existsSync(kept(params.sessionId)) ? JSON.parse(readFileSync(kept(params.sessionId), 'utf8')) : [];
+      said.push(['user_message_chunk', text]);
+      if (text === 'slow') { turns.set(params.sessionId, id); writeFileSync(kept(params.sessionId), JSON.stringify(said)); continue; }
+      if (text === 'wait') { writeFileSync(kept(params.sessionId), JSON.stringify(said)); setTimeout(() => answer({ stopReason: 'end_turn' }), 300); continue; }
+      update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'heard ' } });
+      update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: text } });
+      update(params.sessionId, { sessionUpdate: 'tool_call', toolCallId: 't1', kind: 'edit', title: 'Edit notes.md', locations: [{ path: ${JSON.stringify(join(FOLDER, 'notes.md'))} }] });
+      update(params.sessionId, { sessionUpdate: 'usage_update', used: 1234, size: 200000 });
+      said.push(['agent_message_chunk', 'heard ' + text]);
+      writeFileSync(kept(params.sessionId), JSON.stringify(said));
+      answer({ stopReason: 'end_turn' });
+    } else if (method === 'session/cancel') {
+      const turn = turns.get(params.sessionId);
+      turns.delete(params.sessionId);
+      if (turn !== undefined) out({ id: turn, result: { stopReason: 'cancelled' } });
+    } else if (method === 'session/close') answer({});
+    else if (id !== undefined) out({ id, error: { code: -32601, message: method + ' is not served here' } });
+  }
+});
+`,
+  { mode: 0o755 },
+);
+
+// Codex's app server: the account signed in once its login server was called back with `ok`.
+writeFileSync(
+  join(BIN, 'codex'),
+  `#!${process.execPath}
+const { existsSync, writeFileSync } = require('node:fs');
+const { createServer } = require('node:http');
+const SIGNED = ${JSON.stringify(SIGNED)};
+const out = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
+let rest = '';
+process.stdin.on('data', (part) => {
+  rest += part;
+  let at;
+  while ((at = rest.indexOf('\\n')) >= 0) {
+    const { id, method } = JSON.parse(rest.slice(0, at));
+    rest = rest.slice(at + 1);
+    if (method === 'initialize') out({ id, result: { userAgent: 'fake' } });
+    else if (method === 'account/read') out({ id, result: { account: existsSync(SIGNED) ? { type: 'chatgpt', planType: 'plus' } : null, requiresOpenaiAuth: true } });
+    else if (method === 'account/rateLimits/read')
+      out({ id, result: { rateLimits: { primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: 1796400000 }, secondary: { usedPercent: 20, windowDurationMins: 10080, resetsAt: 1796900000 } } } });
+    else if (method === 'account/login/start') {
+      const server = createServer((request, response) => {
+        const given = new URL(request.url, 'http://127.0.0.1').searchParams;
+        if (given.get('state') !== 's') { response.statusCode = 400; response.end('State mismatch'); return; }
+        const ok = given.get('code') === 'ok';
+        if (ok) writeFileSync(SIGNED, '');
+        response.end(ok ? 'signed in' : 'refused');
+        out({ method: 'account/login/completed', params: { loginId: 'login-1', success: ok, error: ok ? null : 'bad code' } });
+        server.close();
+      });
+      server.listen(1455, '127.0.0.1', () => out({ id, result: { type: 'chatgpt', loginId: 'login-1', authUrl: 'https://auth.openai.example/authorize?state=s' } }));
+    } else if (id !== undefined) out({ id, error: { code: -32600, message: 'not here' } });
+  }
+});
+`,
+  { mode: 0o755 },
+);
+
+const told = () =>
+  existsSync(join(LOG, 'codex-acp.jsonl'))
+    ? readFileSync(join(LOG, 'codex-acp.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    : [];
+
+const until = async (what, within = 5000) => {
+  const since = Date.now();
+  for (;;) {
+    const found = what();
+    if (found) return found;
+    if (Date.now() - since > within) throw new Error(`not within ${within} ms: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
+
+let chats;
+let records;
+const begun = [];
+
+before(async () => {
+  chats = await import('./hosted.mjs');
+  records = await import('./recorded.mjs');
+  chats.resumed(() => {});
+  await chats.measured();
+});
+
+after(async () => {
+  for (const session of begun) if (chats.isHosted(session)) await chats.ended(session);
+});
+
+const codexOf = () => chats.enginesOf().find(({ name }) => name === 'codex');
+const hosted = (session) => chats.hostedChats().find((chat) => chat.session === session);
+const recordLines = (session) =>
+  readFileSync(records.recordOf('codex', FOLDER, session), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+
+test('an engine not signed in is said so, and refuses a chat by name', async () => {
+  const codex = codexOf();
+  assert.equal(codex.installed, true);
+  assert.equal(codex.signedIn, false);
+  assert.equal(chats.enginesOf().find(({ name }) => name === 'antigravity').installed, false);
+  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'codex'), { status: 409, message: 'not_signed_in' });
+  await assert.rejects(chats.begun(randomUUID(), FOLDER, 'hello', [], null, 'other'), { status: 400, message: 'invalid_engine' });
+});
+
+test('Codex signs in through the browser, by the address the browser was sent back to', async () => {
+  assert.throws(() => chats.signedIn('codex', 'http://localhost:1455/auth/callback?code=ok'), { status: 409, message: 'not_signing_in' });
+  chats.signIn('codex');
+  assert.deepEqual(codexOf().signing, { url: null, finishing: false });
+  await until(() => codexOf().signing?.url);
+  const url = 'https://auth.openai.example/authorize?state=s';
+  assert.deepEqual(codexOf().signing, { url, finishing: false });
+  for (const address of ['https://evil.example:1455/auth/callback?code=ok', 'http://127.0.0.1:8081/auth/callback?code=ok', 'http://127.0.0.1:1455/auth/callback?code=ok&state=other']) {
+    chats.signedIn('codex', address);
+    await until(() => codexOf().refused);
+    assert.deepEqual([codexOf().refused, codexOf().signing], ['invalid_address', { url, finishing: false }]);
+  }
+  chats.signedIn('codex', 'http://localhost:1455/auth/callback?code=ok&state=s');
+  assert.equal(codexOf().signing.finishing, true);
+  await until(() => codexOf().signedIn);
+  assert.deepEqual([codexOf().signing, codexOf().refused], [null, null]);
+  await chats.measured();
+  const codex = codexOf();
+  assert.equal(codex.signedIn, true);
+  assert.equal(codex.plan, 'plus');
+  assert.deepEqual(
+    codex.usage.windows.map(({ kind, percent }) => [kind, percent]),
+    [
+      ['session', 10],
+      ['week', 20],
+    ],
+  );
+  assert.deepEqual(
+    chats.modelsOf().filter(({ engine }) => engine === 'codex').map(({ value, name, standard }) => [value, name, standard]),
+    [
+      ['gpt-a', 'GPT-A', true],
+      ['gpt-b', 'GPT-B', false],
+    ],
+  );
+  // The models were asked by a session closed at once, which is no chat of the owner's.
+  assert.ok(told().some((each) => each.method === 'session/close'));
+});
+
+test('Claude signs in by its own login, with the code the sign-in page shows', async () => {
+  const claudeOf = () => chats.enginesOf().find(({ name }) => name === 'claude');
+  chats.signIn('claude');
+  await until(() => claudeOf().signing?.url);
+  const url = 'https://claude.example/oauth/authorize?state=s';
+  assert.deepEqual(claudeOf().signing, { url, finishing: false });
+  chats.signedIn('claude', 'no hash');
+  await until(() => claudeOf().refused);
+  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['invalid_address', { url, finishing: false }]);
+  // A code the login cannot read it asks for again, and the sign-in stays open.
+  chats.signedIn('claude', 'a#b');
+  await until(() => claudeOf().refused, 8000);
+  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['invalid_address', { url, finishing: false }]);
+  // The page the sign-in ends on, brought back whole, is its code.
+  chats.signedIn('claude', 'https://claude.example/oauth/code/callback?code=ok&state=s');
+  await until(() => claudeOf().signedIn && !claudeOf().signing);
+  assert.equal(claudeOf().refused, null);
+  // A code Anthropic refuses ends the login.
+  chats.signIn('claude');
+  await until(() => claudeOf().signing?.url);
+  chats.signedIn('claude', 'refused#code');
+  await until(() => claudeOf().refused);
+  assert.deepEqual([claudeOf().refused, claudeOf().signing], ['not_signed_in', null]);
+});
+
+test('a chat on Codex runs on the session Codex names, in its auto preset, and is recorded', async () => {
+  const asked = randomUUID();
+  const chat = await chats.begun(asked, FOLDER, 'hello', [], 'gpt-b', 'codex');
+  begun.push(chat.session);
+  assert.notEqual(chat.session, asked);
+  assert.equal(chat.engine, 'codex');
+  await until(() => hosted(chat.session) && !hosted(chat.session).answering);
+  const set = told().filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session);
+  assert.deepEqual(set.map(({ params }) => [params.configId, params.value]), [
+    ['model', 'gpt-b'],
+    ['mode', 'auto'],
+  ]);
+  const lines = recordLines(chat.session);
+  assert.deepEqual(lines.find((each) => each.type === 'user').message.content, [{ type: 'text', text: 'hello' }]);
+  assert.equal(lines.find((each) => each.type === 'last-prompt').lastPrompt, 'hello');
+  const said = lines.find((each) => each.type === 'assistant' && each.message.content[0]?.type === 'text');
+  assert.equal(said.message.content[0].text, 'heard hello');
+  assert.equal(said.message.model, 'gpt-b');
+  const tool = lines.find((each) => each.message?.content?.[0]?.type === 'tool_use').message.content[0];
+  assert.deepEqual([tool.name, tool.input.file_path], ['Edit', join(FOLDER, 'notes.md')]);
+  const end = lines.at(-1);
+  assert.deepEqual([end.message.stop_reason, end.message.usage], ['end_turn', { input_tokens: 1234 }]);
+  assert.equal(chats.engineFound(FOLDER, chat.session), 'codex');
+  const { mark: _mark, ...kept } = JSON.parse(readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8')).find((each) => each.session === chat.session);
+  assert.deepEqual(kept, { session: chat.session, folder: FOLDER, model: 'gpt-b', engine: 'codex' });
+  assert.throws(() => chats.choose(chat, 'opus'), { status: 400, message: 'invalid_model' });
+});
+
+test('a message to Codex while it works waits for its turn to end, and may be withdrawn till then', async () => {
+  const prompted = (session) => told().filter((each) => each.method === 'session/prompt' && each.params.sessionId === session).map(({ params }) => params.prompt[0].text);
+  const chat = await chats.begun(randomUUID(), FOLDER, 'wait', [], null, 'codex');
+  begun.push(chat.session);
+  chats.say(chat, 'second', [], 51);
+  chats.say(chat, 'third', [], 52);
+  await chats.withdraw(chat.session, 52);
+  await assert.rejects(chats.withdraw(chat.session, 52), { status: 409, message: 'already_read' });
+  await until(() => prompted(chat.session).length > 0);
+  assert.deepEqual(prompted(chat.session), ['wait']);
+  assert.equal(hosted(chat.session).answering, true);
+  await until(() => prompted(chat.session).length > 1);
+  assert.deepEqual(prompted(chat.session), ['wait', 'second']);
+
+  const stopped = await chats.begun(randomUUID(), FOLDER, 'slow', [], null, 'codex');
+  begun.push(stopped.session);
+  chats.say(stopped, 'more');
+  chats.interrupt(stopped.session);
+  await until(() => !hosted(stopped.session).answering);
+  assert.deepEqual(prompted(stopped.session), ['slow']);
+  assert.equal(recordLines(stopped.session).at(-1).message.content[0].text, '[Request interrupted by user]');
+});
+
+test('a recorded chat started again is told anew, keeping the name its owner gave it', async () => {
+  const chat = await chats.begun(randomUUID(), FOLDER, 'first', [], null, 'codex');
+  await until(() => !hosted(chat.session).answering);
+  await chats.rename(chat, 'Named');
+  await chats.ended(chat.session);
+  assert.equal(chats.isHosted(chat.session), false);
+  const again = await chats.takenOver(chat.session, FOLDER);
+  begun.push(again.session);
+  assert.equal(again.engine, 'codex');
+  assert.ok(told().some((each) => each.method === 'session/load' && each.params.sessionId === chat.session));
+  const lines = recordLines(chat.session);
+  assert.deepEqual(
+    lines.filter((each) => each.type === 'user' || each.type === 'assistant').map((each) => each.message.content[0]?.text ?? each.message.stop_reason),
+    ['first', 'heard first', 'end_turn'],
+  );
+  assert.equal(lines.findLast((each) => each.type === 'custom-title').customTitle, 'Named');
+  const set = told().filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session);
+  assert.equal(set.at(-1).params.value, 'auto');
+});

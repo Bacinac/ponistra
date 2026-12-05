@@ -251,6 +251,13 @@ shots() {
 }
 
 failed=
+# The workspace's node tests in its dev image, outside its compose service, whose /tmp is a
+# noexec tmpfs that the tests' stand-in Claude Code is written to and run from.
+workspace_tests() {
+  docker compose build -q workspace &&
+    docker run --rm -v "$PWD/workspace:/w:ro" -w /w --entrypoint node ponistra/workspace:dev --test
+}
+
 stage() {
   name=$1
   shift
@@ -267,6 +274,7 @@ full)
   stage pytest timed pytest docker compose exec -T backend pytest -q -n "${PONISTRA_CHECK_PYTEST:-3}" --dist loadgroup --durations=25
   stage frontend timed frontend docker compose exec -T frontend sh -c 'npx prettier --check src && npm run typecheck'
   stage vitest timed vitest docker compose exec -T frontend npm test
+  stage workspace timed workspace workspace_tests
   [ -n "$failed" ] || echo "$tree tested $(now)" >>"$store/full"
   stage browser timed browser browser
   stage shots timed shots shots
@@ -306,7 +314,7 @@ browser)
 push)
   if [ -n "$everything" ]; then
     echo "check: every test but the browser's, as $everything"
-    BACKEND=1 FRONTEND=1 STACK=0 PYTEST=all VITEST=all CORPUS=all LANGUAGES=all FINGERPRINT=-
+    BACKEND=1 FRONTEND=1 WORKSPACE=1 STACK=0 PYTEST=all VITEST=all CORPUS=all LANGUAGES=all FINGERPRINT=-
     select=
     : >"$run/vitest.txt"
   else
@@ -327,6 +335,9 @@ push)
     timed frontend docker compose run --rm --no-deps -T --entrypoint sh frontend -c \
       'sh packages.sh && npx prettier --check src && npm run typecheck && if [ "$1" = all ]; then npm test; else shift; [ "$#" = 0 ] || npx vitest related --run --passWithNoTests "$@"; fi' \
       sh "$VITEST" $(cat "$run/vitest.txt")
+  fi
+  if [ "$WORKSPACE" = 1 ]; then
+    timed workspace workspace_tests
   fi
   if [ "$PYTEST" != 0 ] || [ "$CORPUS" != 0 ] || [ "$STACK" = 1 ]; then
     # The stack a full run notes them in: they reach the meetings' server and the printer.

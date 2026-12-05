@@ -21,6 +21,7 @@ from .published import (
     TOOLS,
     OverBudget,
     _given,
+    _topics,
     auto_memory,
     prompt,
     published,
@@ -73,7 +74,14 @@ def found(owner, agent_id: int | None, query: str, scope: str | None, limit: int
     ]
 
 
-def read(owner, agent_id: int | None, scope: str | None, name: str) -> dict:
+def _listed_files(record: Record) -> list[dict]:
+    return [{"path": path, "bytes": len(text.encode())} for path, text in record.files.items()]
+
+
+def read(
+    owner, agent_id: int | None, scope: str | None, name: str, file: str | None = None
+) -> dict:
+    """A record whole, a skill's files named with their size; with `file`, that file's text."""
     record = (
         _given(owner.pk, agent_id, LOCAL)
         .filter(scope=scope_of(owner, scope), name=name)
@@ -82,8 +90,18 @@ def read(owner, agent_id: int | None, scope: str | None, name: str) -> dict:
     )
     if record is None:
         raise Refused(404, "no_record")
+    if file:
+        if file not in record.files:
+            raise Refused(404, "no_file")
+        return {
+            "scope": _where(record),
+            "name": record.name,
+            "file": file,
+            "text": record.files[file],
+        }
     used(owner.pk, [record.pk], "fetched")
     kept = fields_of(record)
+    kept["files"] = _listed_files(record)
     kept["scope"] = _where(record)
     kept["links"] = [
         {
@@ -93,6 +111,24 @@ def read(owner, agent_id: int | None, scope: str | None, name: str) -> dict:
         for link in record.links.all()
     ]
     return kept
+
+
+def skills(owner, agent_id: int | None, scope_key: str | None) -> list[dict]:
+    """The skills an agent working in a project (or anywhere, with none) has: the rules of a
+    topic of everything, the project's host and the project, each name once, the nearest's."""
+    scope = scope_of(owner, scope_key)
+    layers = (
+        [scope, scope.host, None] if scope and scope.host else [scope, None] if scope else [None]
+    )
+    return [
+        {
+            "scope": _where(record),
+            "name": record.name,
+            "hook": record.hook,
+            "files": [file["path"] for file in _listed_files(record)],
+        }
+        for record in _topics(_given(owner.pk, agent_id, LOCAL), layers)
+    ]
 
 
 def written(
@@ -110,6 +146,15 @@ def written(
     scope = scope_of(owner, scope_key)
     name = name.strip() if isinstance(name, str) else ""
     given = {"origin": Record.Origin.AGENT} | given
+    if isinstance(given.get("files"), dict):
+        standing = Record.objects.filter(owner=owner, scope=scope, name=name).first()
+        files = dict(standing.files) if standing else {}
+        for path, text in given["files"].items():
+            if text is None:
+                files.pop(path, None)
+            else:
+                files[path] = text
+        given["files"] = files
     if given.get("grade") == Record.Grade.RULE:
         proposal = proposing.proposed(owner, scope, name, given, reason, agent, replaces=replaces)
         return {"scope": _where_of(scope), "name": name, "proposal": proposal.pk}
@@ -141,6 +186,7 @@ def scopes(owner) -> list[dict]:
 
 def shown(record: Record, use: dict | None = None) -> dict:
     kept = fields_of(record)
+    kept["files"] = _listed_files(record)
     kept["scope"] = _where(record)
     kept["id"] = record.pk
     kept["held"] = entry.held_by_files(record, record.scope)

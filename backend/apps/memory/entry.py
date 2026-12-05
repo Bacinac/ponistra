@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.core.api import Refused
 from apps.search.text import Folded
 
-from .models import Imported, Record, Scope
+from .models import SKILL, Imported, Record, Scope
 from .published import OverBudget, published, publishes
 from .records import fields_of, linked, removed, revised
 
@@ -23,6 +23,12 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,99}")
 HOOK = 300
 CAUSE = 300
 BODY = 256 * 1024
+# Agent Skills hold a skill's name to 64 characters and its description to 1,024.
+SKILL_NAME = 64
+SKILL_HOOK = 1024
+SKILL_FILES = 64
+SKILL_BYTES = 1024 * 1024
+SKILL_PATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*){0,3}")
 PRIORITY = 100
 WHOLE = "instructions"
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
@@ -71,6 +77,7 @@ ENTERED = (
     "body",
     "why",
     "how",
+    "files",
     "priority",
     "sensitivity",
     "step",
@@ -114,6 +121,27 @@ def _text(value, code: str) -> str:
     return value
 
 
+def _files(value, skill: bool) -> dict:
+    """A skill's files, each a text by its path within the skill's folder; no other record has
+    any."""
+    if value in (None, {}):
+        return {}
+    if not skill or not isinstance(value, dict) or len(value) > SKILL_FILES:
+        raise Refused(400, "invalid_skill_files")
+    for path, text in value.items():
+        if (
+            not isinstance(path, str)
+            or not SKILL_PATH.fullmatch(path)
+            or ".." in path
+            or path == "SKILL.md"
+            or not isinstance(text, str)
+        ):
+            raise Refused(400, "invalid_skill_files")
+    if sum(len(text.encode()) for text in value.values()) > SKILL_BYTES:
+        raise Refused(413, "skill_too_large")
+    return dict(sorted(value.items()))
+
+
 def checked(given: dict, record: Record | None = None, name: str | None = None) -> dict:
     """The fields of a record as `given` over the `record` there (none for a new one, then named
     `name`), each checked the one way every entry checks them; refused as the first that fails."""
@@ -142,10 +170,18 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
         if len(value) > most or "\n" in value:
             raise Refused(400, f"invalid_{field}")
         out[field] = value
+    skill = out["kind"] == SKILL
     hook = _text(values.get("hook"), "invalid_record_hook").strip()
-    if not hook or len(hook) > HOOK or "\n" in hook:
+    if not hook or len(hook) > (SKILL_HOOK if skill else HOOK) or "\n" in hook:
         raise Refused(400, "invalid_record_hook")
     out["hook"] = hook
+    out["files"] = _files(values.get("files"), skill)
+    if skill and (
+        out["grade"] != Record.Grade.RULE
+        or out["load"] != Record.Load.TOPIC
+        or len(record.name if record else name) > SKILL_NAME
+    ):
+        raise Refused(400, "invalid_skill")
     for field in ("body", "why", "how"):
         out[field] = _text(values.get(field), f"invalid_{field}").strip("\n")
     if len(out["body"].encode()) > BODY:
@@ -167,7 +203,7 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
     out["said_on"] = said_on
     out["valid_until"] = _day(values.get("valid_until"), "invalid_valid_until")
     rule = out["grade"] == Record.Grade.RULE
-    if rule and not out["why"].strip():
+    if rule and not skill and not out["why"].strip():
         raise Refused(400, "memory_why")
     if not rule:
         out["load"] = Record.Load.ALWAYS

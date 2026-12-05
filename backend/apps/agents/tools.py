@@ -17,6 +17,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
 from apps.access import rights
@@ -83,6 +84,7 @@ from apps.tasks.views import describe as describe_task
 from apps.tasks.views import filled
 from apps.tasks.views import listed as listed_tasks
 from apps.users.views import describe as describe_user
+from apps.workspace import remote
 
 from .models import Grant
 from .server import server
@@ -969,7 +971,7 @@ async def create_event(
     return await call(_created_event, grant.user, zone, data)
 
 
-def _memory_owner(user) -> None:
+def _workspace_owner(user) -> None:
     from apps.workspace.views import owns
 
     if not owns(user):
@@ -977,7 +979,7 @@ def _memory_owner(user) -> None:
 
 
 def _memory_proposed(user, store, file, reason, edits, text, remove) -> dict[str, Any]:
-    _memory_owner(user)
+    _workspace_owner(user)
     proposal = memory.proposed(store, file, reason, edits=edits, text=text, remove=remove)
     return {"proposal": proposal.pk, "state": proposal.state}
 
@@ -1002,12 +1004,12 @@ async def propose_memory(
 
 
 def _memory_waiting(user) -> dict[str, Any]:
-    _memory_owner(user)
+    _workspace_owner(user)
     return {"proposals": memory.opened()}
 
 
 def _memory_advised(user, groups) -> dict[str, Any]:
-    _memory_owner(user)
+    _workspace_owner(user)
     return {"groups": len(memory.advised(groups))}
 
 
@@ -1043,12 +1045,23 @@ async def memory_search(query: str, scope: str | None = None, limit: int = 10) -
 
 
 @server.tool()
-async def memory_read(scope: str, name: str) -> dict[str, Any]:
+async def memory_read(scope: str, name: str, file: str | None = None) -> dict[str, Any]:
     """One record of the user's memory whole, by its scope (a project's or host's key, or
     `general`) and name: its body, why and how to apply it, its grade, priority, sensitivity, the
-    day it was last found true, what replaced it, and the records it links to."""
+    day it was last found true, what replaced it, and the records it links to. A skill (kind
+    `skill`) names the files beside its text with their size; `file` reads one of them."""
     grant = await _signed()
-    return await call(recall.read, grant.user, grant.client_id, scope, name)
+    return await call(recall.read, grant.user, grant.client_id, scope, name, file)
+
+
+@server.tool()
+async def list_skills(scope: str | None = None) -> dict[str, Any]:
+    """The user's skills, each a way of doing one kind of task: its scope, its name, the line
+    that says when it holds and the files beside it. With `scope`, a project's key, those of
+    that project and its host as well as those for everything. When a task is a skill's topic,
+    read the skill whole with memory_read and follow it."""
+    grant = await _signed()
+    return {"skills": await call(recall.skills, grant.user, grant.client_id, scope)}
 
 
 @server.tool()
@@ -1069,6 +1082,7 @@ async def memory_write(
     said_on: str | None = None,
     cause: str = "",
     reason: str = "",
+    files: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Writes one record of the user's memory for everything (`general`), a host or a project
     (its key); a record of that name is changed, kept as a revision. One imported where the files
@@ -1085,7 +1099,11 @@ async def memory_write(
     or in a rule's text, or who said it anywhere in the text, is refused. `replaces` names a
     record it makes obsolete, `step` the key of the step of the project's plan it belongs to. A
     new record like one already there is refused with their names: change that one instead, or
-    pass `new` true. A published scope's instruction files are written again at once."""
+    pass `new` true. A skill is a rule of `kind` `skill` loaded by `topic`: its name the one it
+    is called by (at most 64 characters), its hook the skill's description (at most 1,024), its
+    body the text after the description, `why` not required; `files` sets the files beside it,
+    each a text by its path within the skill's folder, null removing one. A published scope's
+    instruction files are written again at once."""
     grant = await _signed()
     given = {
         "grade": grade,
@@ -1101,6 +1119,8 @@ async def memory_write(
     }
     if said_on:
         given["said_on"] = said_on
+    if files is not None:
+        given["files"] = files
     return await call(
         recall.written,
         grant.user,
@@ -1134,6 +1154,81 @@ async def memory_prompt(
     refused."""
     grant = await _signed()
     return await call(recall.prompted, grant.user, grant.client_id, scope, tool, budget)
+
+
+# The header by which a chat Projects runs names itself to these tools: a mark of its own the
+# workspace gives each chat it starts, with the owner's key (workspace/hosted.mjs).
+MARK_HEADER = "x-ponistra-chat"
+WORKSPACE_PASSED = {400, 403, 404, 405, 409}
+
+
+async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[str, Any]:
+    """What the owner's code workspace answers the chat that calls, named by its mark."""
+    grant = await _signed()
+    await call(_workspace_owner, grant.user)
+    mark = (ctx.headers or {}).get(MARK_HEADER)
+    if not mark:
+        raise ToolError("not_a_chat: only a chat that Projects runs has these tools")
+    try:
+        return await remote.asked(
+            "POST", f"agents/{path}", {**given, "caller": mark}, passed=WORKSPACE_PASSED
+        )
+    except Refused as refused:
+        raise ToolError(refused.error) from None
+
+
+@server.tool()
+async def list_chats(ctx: Context) -> dict[str, Any]:
+    """The chats of the project you work in, in the owner's code workspace: you (`me`) and the
+    others that run there or belong to its open rounds, each with its session `id`, `name`,
+    `title`, `state` (working, waiting on its owner, idle, background, closed), the `round` it is
+    in and its `role` there (coordinator or chat); and the project's open rounds, each with its
+    coordinator and its chats' first lines of their tasks and what each last reported."""
+    return await _in_workspace(ctx, "chats", {})
+
+
+@server.tool()
+async def send_message(ctx: Context, to: str, text: str) -> dict[str, Any]:
+    """Sends another chat of the owner's workspace a message, `to` its session id, name or title
+    as list_chats gives them. It reads it as a message from you, with your session id in its
+    `from`: answer a message the same way, to that id. One waiting on its owner or working
+    elsewhere reads it once it can."""
+    return await _in_workspace(ctx, "message", {"to": to, "text": text})
+
+
+@server.tool()
+async def open_round(
+    ctx: Context,
+    round: str,
+    title: str,
+    chats: list[str],
+    start: bool = False,
+    auto: bool = True,
+) -> dict[str, Any]:
+    """Opens a round of chats in your project, which you coordinate: `round` its label
+    (`<project>-<YYYYMMDD-HHMM>`), `title` its goal in two to four words (at most 40 characters),
+    `chats` each chat's whole task, its first message. The workspace starts each chat once the
+    round is started, now with `start` or later by the owner or mark_round; with `auto` the round
+    asks you to consolidate it once all its chats have finished."""
+    given = {"round": round, "title": title, "chats": chats, "start": start, "auto": auto}
+    return await _in_workspace(ctx, "rounds", given)
+
+
+@server.tool()
+async def mark_round(ctx: Context, round: str, mark: str) -> dict[str, Any]:
+    """Marks the round you coordinate: `start` starts its chats, `close` closes it once it is
+    consolidated, and `done` says you have done all of it, so that the owner is offered to close
+    you; a word to you from the owner or a chat takes `done` back."""
+    return await _in_workspace(ctx, "round", {"round": round, "mark": mark})
+
+
+@server.tool()
+async def report_to_round(ctx: Context, state: str, text: str) -> dict[str, Any]:
+    """Tells the coordinator of the round you are a chat of where your task stands: `state`
+    `done`, `working` or `waiting` (on the owner's decision), and `text` in one line: your
+    branch if any, what changed and what stays open. It is kept in the round and sent to the
+    coordinator as a message."""
+    return await _in_workspace(ctx, "report", {"state": state, "text": text})
 
 
 @server.tool()

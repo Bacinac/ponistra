@@ -165,11 +165,7 @@ services:
     image: ponistra/printer
 
   workspace:
-    build:
-      context: ./workspace
-      additional_contexts:
-        theme: ./frontend/src
-        brand: ./frontend/src/assets/brand
+    build: ./workspace
     image: ponistra/workspace:dev
 
   e2e:

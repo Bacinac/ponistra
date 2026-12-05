@@ -5,6 +5,7 @@ nothing changed, so that a tool's cache of the prompt holds. A file kept in git 
 is public; what stays on the machine goes into the file each tool reads beside it and git ignores.
 A rule over its budget is refused, never cut: rules are read in every session."""
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -21,7 +22,7 @@ from apps.documents.printing import compact
 from apps.documents.views import live
 from apps.workspace.remote import FILES_PASSED, asked, put
 
-from .models import General, Record, Scope
+from .models import SKILL, General, Imported, Record, Scope
 from .records import ranked
 
 BYTES_PER_TOKEN = 4
@@ -60,12 +61,22 @@ TOOLS = {
 WORD = re.compile(r"\{\{(\w+)\}\}")
 LOCAL = {Record.Sensitivity.PUBLIC, Record.Sensitivity.INTERNAL}
 SKILLS = {"claude": ".claude/skills", "codex": ".agents/skills"}
-SKILL = "memory-"
+PREFIX = "memory-"
 IGNORED = (
     "CLAUDE.local.md",
     "AGENTS.override.md",
     ANTIGRAVITY_RULES,
-    *(f"{folder}/{SKILL}*" for folder in SKILLS.values()),
+    *(f"{folder}/{PREFIX}*" for folder in SKILLS.values()),
+)
+# The skills of everything stand in the home, where each engine looks for those of every folder:
+# Claude Code in ~/.claude/skills, Codex in ~/.agents/skills and Antigravity's CLI in
+# ~/.gemini/config/skills, which its app shares. A skill's folder there is ours by the header of
+# its SKILL.md; one of the owner's own is replaced only while it is still what the import took.
+HOME = "home"
+HOME_SKILLS = (
+    (".claude/skills", "claude"),
+    (".agents/skills", "codex"),
+    (".gemini/config/skills", "codex"),
 )
 SLUG = re.compile(r"[^a-z0-9]+")
 # Agent Skills hold a skill's name to 64 characters and its description to 1,024.
@@ -75,7 +86,9 @@ WORKING = ("wip", "local", "staging", "blocked")
 NEXT = 8
 TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
 TIER_TITLES = [title for _, title in TIERS]
-# The workspace's name for the files every session reads, wherever the owner keeps them.
+# The workspace's name for the files every session reads, wherever the owner keeps them: Claude
+# Code its CLAUDE.md, Codex and Antigravity the one AGENTS.md through links in their homes
+# (workspace/memory.mjs), as both read ~/.<their folder>/AGENTS.md.
 GLOBAL = "global"
 GLOBAL_FILES = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
 SETTINGS = ".claude/settings.local.json"
@@ -272,19 +285,24 @@ def _topics(given, scopes: list[Scope | None]) -> list[Record]:
     return [record for record in found if kept.get(skill_name(record)) is record]
 
 
-def skill_name(record: Record) -> str:
-    return (SKILL + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
+def skill_name(record: Record, home: bool = False) -> str:
+    """A skill's folder: a skill of everything by its own name, as its owner calls it, every
+    other with the prefix a project's .gitignore names."""
+    if home and record.kind == SKILL:
+        return record.name
+    return (PREFIX + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
 
 
-def skill(record: Record, tool: str) -> str:
+def skill(record: Record, tool: str, name: str) -> str:
     """A rule of a topic as a skill: its hook says when it holds, its body loads only then."""
     said_when = said(" ".join(record.hook.split()), tool)[:SKILL_SAID]
+    head = "" if record.kind == SKILL else f"# {record.title or record.name}\n"
     parts = [
-        f"---\nname: {skill_name(record)}\n"
+        f"---\nname: {name}\n"
         f"description: {json.dumps(said_when, ensure_ascii=False)}\n---\n\n"
-        + HEADER.format(**TOOLS[tool])
-        + f"# {record.title or record.name}\n",
-        said(record.body.rstrip("\n"), tool) + "\n",
+        + (HEADER.format(**TOOLS[tool]) + head).rstrip("\n")
+        + "\n",
+        said(record.body.strip("\n"), tool) + "\n",
     ]
     if record.why:
         parts.append(f"**Why:** {said(record.why, tool)}\n")
@@ -297,11 +315,24 @@ def _joined(*parts: str) -> str:
     return "\n".join(part for part in parts if part)
 
 
+def _skill_files(folder: str, skills: str, tool: str, record: Record, name: str) -> list[Target]:
+    """A skill's SKILL.md and the files beside it, those of Markdown in the tool's words."""
+    return [Target(folder, f"{skills}/{name}/SKILL.md", tool, skill(record, tool, name))] + [
+        Target(
+            folder,
+            f"{skills}/{name}/{path}",
+            tool,
+            said(text, tool) if path.endswith(".md") else text,
+        )
+        for path, text in record.files.items()
+    ]
+
+
 def targets(owner, scope: Scope | None) -> list[Target]:
     """The instruction files the records give a project, a host or (no scope) everything."""
     files = _given(owner.pk, None, LOCAL)
     if scope is None:
-        return [
+        made = [
             Target(
                 GLOBAL,
                 path,
@@ -314,6 +345,10 @@ def targets(owner, scope: Scope | None) -> list[Target]:
             )
             for tool, path in GLOBAL_FILES.items()
         ]
+        for record in _topics(files, [None]):
+            for skills, tool in HOME_SKILLS:
+                made += _skill_files(HOME, skills, tool, record, skill_name(record, home=True))
+        return made
     if not scope.folder:
         return []
     if scope.kind == Scope.Kind.HOST:
@@ -357,12 +392,9 @@ def targets(owner, scope: Scope | None) -> list[Target]:
     made.append(
         Target(scope.folder, ANTIGRAVITY_RULES, "codex", beside(scope, files, internal, planned))
     )
-    layers = [scope, scope.host, None] if scope.host else [scope, None]
-    made.extend(
-        Target(scope.folder, f"{folder}/{skill_name(record)}/SKILL.md", tool, skill(record, tool))
-        for record in _topics(files, layers)
-        for tool, folder in SKILLS.items()
-    )
+    for record in _topics(files, [scope, scope.host] if scope.host else [scope]):
+        for tool, skills in SKILLS.items():
+            made += _skill_files(scope.folder, skills, tool, record, skill_name(record))
     return made
 
 
@@ -496,20 +528,20 @@ def _made(folder: str, path: str) -> None:
 
 
 def _written_globally(target: Target) -> bool:
-    where = urlencode({"store": GLOBAL, "file": target.path})
+    where = urlencode({"store": target.folder, "file": target.path})
     now = async_to_sync(asked)("GET", f"memory/file?{where}")
     if now["text"] == target.text:
         return False
     async_to_sync(asked)(
         "POST",
         "memory/write",
-        {"store": GLOBAL, "file": target.path, "hash": now["hash"], "text": target.text},
+        {"store": target.folder, "file": target.path, "hash": now["hash"], "text": target.text},
     )
     return True
 
 
 def _written(target: Target) -> bool:
-    if target.folder == GLOBAL:
+    if target.folder in (GLOBAL, HOME):
         return _written_globally(target)
     where = {"folder": target.folder, "path": target.path}
     try:
@@ -554,13 +586,56 @@ def _swept(folder: str, made: list[Target]) -> list[str]:
         gone += [
             f"{skills}/{entry['name']}"
             for entry in listed["entries"]
-            if entry["name"].startswith(SKILL) and f"{skills}/{entry['name']}" not in kept
+            if entry["name"].startswith(PREFIX) and f"{skills}/{entry['name']}" not in kept
         ]
     if gone:
         async_to_sync(asked)(
             "POST", "files/remove", {"folder": folder, "paths": gone}, passed=FILES_PASSED
         )
     return [f"{folder}/{path}" for path in gone]
+
+
+def folder_hash(files: dict[str, str]) -> str:
+    """One hash of a skill's folder from the hashes of its files, as the workspace lists them."""
+    return hashlib.sha256(
+        "".join(f"{path}\0{files[path]}\n" for path in sorted(files)).encode()
+    ).hexdigest()
+
+
+def _home_published(owner_id: int, made: list[Target]) -> list[str]:
+    """The skills of everything written into the home, each skill's SKILL.md first, as it makes
+    the folder ours; the files of ours no longer made removed. A folder of the owner's own that
+    the import did not take as it is now stays, and is named in the refusal once the rest is
+    written."""
+    listed = {
+        f"{each['root']}/{each['name']}": each
+        for each in async_to_sync(asked)("GET", "memory/skills")["skills"]
+    }
+    taken = dict(Imported.objects.filter(owner_id=owner_id, store=HOME).values_list("file", "hash"))
+    by_folder: dict[str, list[Target]] = {}
+    for target in made:
+        by_folder.setdefault(_folder_of(target.path), []).append(target)
+    changed, kept, gone = [], [], []
+    for folder, targets_of in by_folder.items():
+        now = listed.get(folder)
+        if now and not now["ours"] and taken.get(f"{folder}/SKILL.md") != folder_hash(now["files"]):
+            kept.append(folder)
+            continue
+        changed += [f"~/{target.path}" for target in targets_of if _written(target)]
+        written = {target.path.removeprefix(folder + "/") for target in targets_of}
+        gone += [f"{folder}/{path}" for path in (now or {}).get("files", {}) if path not in written]
+    gone += [folder for folder, now in listed.items() if now["ours"] and folder not in by_folder]
+    if gone:
+        async_to_sync(asked)("POST", "memory/skills/remove", {"paths": gone})
+    if kept:
+        raise Refused(409, f"skills_kept: {', '.join(kept)}")
+    return changed + [f"~/{path}" for path in gone]
+
+
+def _folder_of(path: str) -> str:
+    """The skill's folder in the home a published path lies in: its root and the skill's name."""
+    root = next(skills for skills, _ in HOME_SKILLS if path.startswith(skills + "/"))
+    return f"{root}/{path.removeprefix(root + '/').split('/')[0]}"
 
 
 def publishes(owner_id: int, scope: Scope | None) -> bool:
@@ -576,7 +651,13 @@ def published(owner, scope: Scope | None) -> list[str]:
     if not publishes(owner.pk, scope):
         raise Refused(409, "not_published")
     made = targets(owner, scope)
-    if scope is None or scope.kind != Scope.Kind.PROJECT or not scope.folder:
+    if scope is None:
+        written = [target for target in made if target.folder == GLOBAL]
+        changed = [f"{target.folder}/{target.path}" for target in written if _written(target)]
+        return changed + _home_published(
+            owner.pk, [target for target in made if target.folder == HOME]
+        )
+    if scope.kind != Scope.Kind.PROJECT or not scope.folder:
         return [f"{target.folder}/{target.path}" for target in made if _written(target)]
     _ignored(scope.folder)
     changed = [f"{target.folder}/{target.path}" for target in made if _written(target)]

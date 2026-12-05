@@ -26,7 +26,7 @@ import { LANGUAGE_NAMES, LANGUAGES, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { useNewNote } from './notes';
 import type { Choice, Palette } from './palette';
-import { ACCOUNT, INSTALLATION } from './settings';
+import { ACCOUNT, INSTALLATION, useOwnedPages } from './settings';
 import {
   choosePageTheme,
   chooseTheme,
@@ -70,6 +70,7 @@ export function usePlaces(): Palette {
   const user = useSession().data?.user;
   const admin = user?.is_admin ?? false;
   const owner = Boolean(user?.workspace);
+  const owned = useOwnedPages();
   const logout = useLogout();
   const newNote = useNewNote();
   const reachable = useReachable();
@@ -119,7 +120,7 @@ export function usePlaces(): Palette {
         : [];
       const settings = [
         ...ACCOUNT.flatMap(({ entries }) =>
-          entries.map((entry) => ({ entry, heading: t('settings.title') })),
+          owned(entries).map((entry) => ({ entry, heading: t('settings.title') })),
         ),
         ...(admin ? INSTALLATION.map((entry) => ({ entry, heading: t('admin.title') })) : []),
       ].map(({ entry, heading }): Choice => ({
@@ -189,6 +190,7 @@ export function usePlaces(): Palette {
       goToProjects,
       admin,
       owner,
+      owned,
       logout,
       newNote,
       reachable,

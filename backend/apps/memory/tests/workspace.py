@@ -7,6 +7,7 @@ from apps.memory import recall
 from apps.memory.models import Imported, Record
 
 FOLDER = "/mnt/docker/ponistra"
+HOME_ROOTS = (".claude/skills", ".agents/skills", ".gemini/config/skills")
 IGNORED = (
     "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n.agents/rules/memory.md\n"
     ".claude/skills/memory-*/\n/.agents/skills/memory-*\n"
@@ -15,6 +16,26 @@ IGNORED = (
 
 def hash_of(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def skills_of(files: dict[tuple[str, str], str]) -> list[dict]:
+    """The home's skills as the workspace lists them, by the engines' roots."""
+    found: dict[tuple[str, str], dict] = {}
+    for (store, path), text in files.items():
+        if store != "home":
+            continue
+        root = next(each for each in HOME_ROOTS if path.startswith(each + "/"))
+        name, _, rest = path.removeprefix(root + "/").partition("/")
+        each = found.setdefault(
+            (root, name), {"root": root, "name": name, "ours": False, "files": {}, "binary": []}
+        )
+        if text is None:
+            each["binary"].append(rest)
+            continue
+        each["files"][rest] = hash_of(text)
+        if rest == "SKILL.md":
+            each["ours"] = "<!-- Published from the memory in Ponistra" in text
+    return list(found.values())
 
 
 class Files:
@@ -35,6 +56,9 @@ class Files:
             each == folder and (kept == path or kept.startswith(path + "/"))
             for each, kept in [*self.files, *self.folders]
         )
+
+    def skills(self) -> list[dict]:
+        return skills_of(self.files)
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         path = urlsplit(str(request.url)).path.removeprefix("/ponistra/")
@@ -86,15 +110,25 @@ class Files:
             self.writes.append(sent["path"])
             return httpx2.Response(200, json={})
         if path == "memory/file":
-            text = self.files.get(("global", asked["file"]))
+            text = self.files.get((asked["store"], asked["file"]))
             return httpx2.Response(200, json={"text": text, "hash": hash_of(text) if text else ""})
         if path == "memory/write":
             sent = httpx2.Response(200, content=request.content).json()
-            where = ("global", sent["file"])
+            where = (sent["store"], sent["file"])
             assert sent["hash"] == (hash_of(self.files[where]) if where in self.files else "")
             self.files[where] = sent["text"]
-            self.writes.append(f"global/{sent['file']}")
+            self.writes.append(f"{sent['store']}/{sent['file']}")
             return httpx2.Response(200, json={"hash": hash_of(sent["text"])})
+        if path == "memory/skills":
+            return httpx2.Response(200, json={"skills": self.skills()})
+        if path == "memory/skills/remove":
+            sent = httpx2.Response(200, content=request.content).json()
+            for gone in sent["paths"]:
+                for kept in [key for key in self.files if key[0] == "home"]:
+                    if (kept[1] + "/").startswith(gone + "/"):
+                        del self.files[kept]
+            self.removed += sent["paths"]
+            return httpx2.Response(200, json={"removed": len(sent["paths"])})
         return httpx2.Response(404, json={"error": "not_found"})
 
 

@@ -10,6 +10,7 @@ from django.core.management import CommandError, call_command
 from apps.memory import importing, ledger
 from apps.memory.models import Imported, Link, Record, Revision, Scope
 from apps.memory.records import ranked, standing
+from apps.memory.tests.workspace import skills_of
 
 pytestmark = pytest.mark.django_db
 
@@ -90,6 +91,8 @@ class Workspace:
         if path == "memory/file":
             text = self.files.get((asked["store"], asked["file"]))
             return httpx2.Response(200, json={"text": text, "hash": ledger.hash_of(text)})
+        if path == "memory/skills":
+            return httpx2.Response(200, json={"skills": skills_of(self.files)})
         if path == "files/read":
             text = self.folders.get(asked["folder"])
             if text is None:
@@ -291,3 +294,54 @@ def test_an_import_whose_records_differ_from_the_files_leaves_nothing(
 
     assert "differ CLAUDE.md" in err.getvalue()
     assert not Record.objects.exists() and not Scope.objects.exists()
+
+
+PLAN = (
+    "---\nname: plan\n"
+    'description: Plan aplikacije na ploči — "plan", "ažuriraj plan".\n---\n\n'
+    "# Plan\n\nPitaj {{ask}}; stranica je page.html.\n"
+)
+
+
+def test_the_owners_skills_become_records_with_their_files(owner, workspace):
+    workspace.files |= {
+        ("home", ".claude/skills/plan/SKILL.md"): PLAN,
+        ("home", ".claude/skills/plan/page.html"): "<main>plan</main>\n",
+        ("home", ".agents/skills/plan/SKILL.md"): PLAN.replace("Plan", "Drugi"),
+        ("home", ".claude/skills/synced/abc/SKILL.md"): "nije vještina",
+        ("home", ".agents/skills/memory-x/SKILL.md"): (
+            "---\nname: memory-x\n---\n<!-- Published from the memory in Ponistra; -->\n"
+        ),
+    }
+
+    done = importing.imported(owner.pk)
+
+    plan = Record.objects.get(owner=owner, scope=None, name="plan")
+    assert (plan.grade, plan.load, plan.kind, plan.origin) == ("rule", "topic", "skill", "import")
+    assert plan.hook == 'Plan aplikacije na ploči — "plan", "ažuriraj plan".'
+    assert plan.body == "\n# Plan\n\nPitaj {{ask}}; stranica je page.html.\n"
+    assert plan.files == {"page.html": "<main>plan</main>\n"}
+    [home] = [row for row in done["stores"] if row["store"] == "home"]
+    assert (home["files"], home["records"], home["differ"]) == (2, 2, [])
+    assert not Record.objects.filter(name__in=["synced", "memory-x"]).exists()
+    assert importing.imported(owner.pk)["unchanged"] == done["added"]
+
+    workspace.files[("home", ".claude/skills/plan/page.html")] = "<main>novo</main>\n"
+    assert importing.imported(owner.pk)["changed"] == 1
+    plan.refresh_from_db()
+    assert plan.files == {"page.html": "<main>novo</main>\n"}
+
+    del workspace.files[("home", ".claude/skills/plan/page.html")]
+    del workspace.files[("home", ".claude/skills/plan/SKILL.md")]
+    importing.imported(owner.pk)
+    assert Record.objects.get(owner=owner, scope=None, name="plan").body.startswith("\n# Drugi")
+
+
+def test_a_skill_holding_a_file_that_is_not_text_is_refused_by_name(owner, workspace):
+    workspace.files |= {
+        ("home", ".claude/skills/slike/SKILL.md"): PLAN.replace("name: plan", "name: slike"),
+        ("home", ".claude/skills/slike/logo.png"): None,
+    }
+
+    with pytest.raises(importing.ImportFailed, match="slike holds files that are not text: logo"):
+        importing.imported(owner.pk)

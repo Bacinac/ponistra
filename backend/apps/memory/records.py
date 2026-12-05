@@ -21,6 +21,7 @@ FIELDS = (
     "body",
     "why",
     "how",
+    "files",
     "priority",
     "valid_until",
     "verified_on",

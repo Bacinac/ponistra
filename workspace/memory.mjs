@@ -9,18 +9,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   watch,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { Refusal } from './chats.mjs';
+import { Refusal } from './hosted.mjs';
 import { projectFolders as folders } from './folders.mjs';
 
 const ROOT = process.env.PONISTRA_ROOT;
@@ -37,13 +39,29 @@ const BYTES_PER_TOKEN = 4;
 const HOOK = 150;
 const QUIET = 2000;
 const LOCAL = 'Europe/Zagreb';
-export const MEMORY = /^\/ponistra\/memory(\/(file|write))?$/;
+export const MEMORY = /^\/ponistra\/memory(\/(file|write|skills|skills\/remove))?$/;
 const MEMORY_BODY = 512 * 1024;
 const STORE = /^-[A-Za-z0-9._-]+$/;
 // The global instructions, which an analysis may propose a rule for (MEM4).
 const GLOBAL = 'global';
 const INSTRUCTIONS = join(homedir(), '.claude', 'CLAUDE.md');
+// Every engine but Claude Code reads the global AGENTS.md written beside CLAUDE.md, each where it
+// looks for its own: Codex in ~/.codex, Antigravity in ~/.gemini. Each is a link to the one file,
+// and a file of the owner's own there is left as it is.
+const GLOBAL_AGENTS = 'AGENTS.md';
+const AGENTS_READ = [join(homedir(), '.codex', GLOBAL_AGENTS), join(homedir(), '.gemini', GLOBAL_AGENTS)];
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
+// The skills of everything, which PONISTRA writes from its records into the folder each engine
+// reads for every project: Claude Code ~/.claude/skills, Codex ~/.agents/skills, Antigravity's CLI
+// ~/.gemini/config/skills. A skill's folder is PONISTRA's while its SKILL.md carries the header it
+// writes; only such a folder or its files are ever removed.
+const HOME = 'home';
+const SKILL_ROOTS = ['.claude/skills', '.agents/skills', '.gemini/config/skills'];
+const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const SKILL_PART = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const SKILL_DEPTH = 4;
+const SKILL_LISTED = 200;
+const PUBLISHED = '<!-- Published from the memory in Ponistra';
 
 const FRONTMATTER = /^---\s*\n([\s\S]*?)\n---\s*\n/;
 const WIKILINK = /\[\[([a-zA-Z0-9_][a-zA-Z0-9_\- ]*?)\]\]/g;
@@ -581,10 +599,97 @@ export const memoryRead = () => {
   return { root: ROOT, stores, proposals, global: { hash: hashOf(readText(INSTRUCTIONS)) } };
 };
 
+// A skill's root, its name and the parts of the path within it, refused unless each is one PONISTRA
+// may write: a root of the engines', a skill's name and at most four plain names below it.
+const skillParts = (file) => {
+  const root = typeof file === 'string' ? SKILL_ROOTS.find((each) => file.startsWith(`${each}/`)) : undefined;
+  const [name, ...parts] = root ? file.slice(root.length + 1).split('/') : [];
+  if (!root || !SKILL_NAME.test(name ?? '') || parts.length > SKILL_DEPTH || !parts.every((part) => SKILL_PART.test(part)))
+    throw new Refusal(400, 'invalid_file');
+  return { root, name, parts };
+};
+
+// No link below a root of the engines' (the root itself may be one, as a home shared between
+// machines keeps it), so a write never lands outside the skill's folder.
+const unlinked = (root, name, parts) => {
+  const folder = join(homedir(), root, name);
+  let path = folder;
+  for (const part of ['', ...parts]) {
+    path = part ? join(path, part) : path;
+    if (!existsSync(path)) break;
+    if (lstatSync(path).isSymbolicLink()) throw new Refusal(400, 'invalid_file');
+  }
+  return join(folder, ...parts);
+};
+
+const ours = (folder) => (readText(join(folder, 'SKILL.md')) ?? '').includes(PUBLISHED);
+
+const isText = (path) => {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const skillFiles = (folder) => {
+  const files = {};
+  const binary = [];
+  const walk = (directory, prefix, depth) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (Object.keys(files).length + binary.length >= SKILL_LISTED) return;
+      if (entry.name.startsWith('.')) continue;
+      const path = join(directory, entry.name);
+      const named = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory() && depth < SKILL_DEPTH) walk(path, named, depth + 1);
+      else if (!entry.isFile()) continue;
+      else if (isText(path)) files[named] = hashOf(readFileSync(path, 'utf8'));
+      else binary.push(named);
+    }
+  };
+  walk(folder, '', 0);
+  return { files, binary };
+};
+
+// Every skill's folder in the engines' roots: whether it is PONISTRA's, and the hash of each of
+// its files of text by its path within it, the rest named as not text.
+const skillsListed = () => {
+  const skills = [];
+  for (const root of SKILL_ROOTS) {
+    const directory = join(homedir(), root);
+    if (!existsSync(directory)) continue;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !SKILL_NAME.test(entry.name)) continue;
+      const folder = join(directory, entry.name);
+      skills.push({ root, name: entry.name, ours: ours(folder), ...skillFiles(folder) });
+    }
+  }
+  return { skills };
+};
+
+// Skills' folders or files within them gone, each only within a folder PONISTRA wrote.
+const skillsRemoved = ({ paths }) => {
+  if (!Array.isArray(paths)) throw new Refusal(400, 'invalid_write');
+  const found = paths.map((path) => {
+    const { root, name, parts } = skillParts(path);
+    const folder = unlinked(root, name, []);
+    if (!existsSync(folder) || !ours(folder)) throw new Refusal(409, 'not_ours');
+    return unlinked(root, name, parts);
+  });
+  for (const path of found) rmSync(path, { recursive: true, force: true });
+  return { removed: found.length };
+};
+
 // A store's file by the names PONISTRA gives, refused unless it is one of the store's own.
 const fileAt = (store, file) => {
+  if (store === HOME) {
+    const { root, name, parts } = skillParts(file);
+    if (!parts.length) throw new Refusal(400, 'invalid_file');
+    return unlinked(root, name, parts);
+  }
   if (store === GLOBAL && file === 'CLAUDE.md') return realpathSync(INSTRUCTIONS);
-  if (store === GLOBAL && file === 'AGENTS.md') return join(dirname(realpathSync(INSTRUCTIONS)), file);
+  if (store === GLOBAL && file === GLOBAL_AGENTS) return join(dirname(realpathSync(INSTRUCTIONS)), file);
   if (typeof store !== 'string' || !STORE.test(store) || typeof file !== 'string' || !FILE.test(file))
     throw new Refusal(400, 'invalid_file');
   const directory = join(STORES, store, 'memory');
@@ -610,10 +715,28 @@ const written = ({ store, file, hash, text }) => {
     rmSync(path, { force: true });
     return { hash: '' };
   }
+  if (store === HOME) mkdirSync(dirname(path), { recursive: true });
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}`);
   writeFileSync(temporary, text, { mode: existsSync(path) ? statSync(path).mode : 0o644 });
   renameSync(temporary, path);
+  if (store === GLOBAL && file === GLOBAL_AGENTS) linked();
   return { hash: hashOf(text) };
+};
+
+const linked = () => {
+  if (!existsSync(INSTRUCTIONS)) return;
+  const target = join(dirname(realpathSync(INSTRUCTIONS)), GLOBAL_AGENTS);
+  if (!existsSync(target)) return;
+  for (const link of AGENTS_READ) {
+    try {
+      lstatSync(link);
+      continue;
+    } catch {
+      // Not there yet.
+    }
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link);
+  }
 };
 
 export const memoryAnswered = async (request, path, address, bodyOf) => {
@@ -621,6 +744,9 @@ export const memoryAnswered = async (request, path, address, bodyOf) => {
   if (request.method === 'GET' && path === '/ponistra/memory/file')
     return fileOf(address.searchParams.get('store'), address.searchParams.get('file'));
   if (request.method === 'POST' && path === '/ponistra/memory/write') return written(await bodyOf(request, MEMORY_BODY));
+  if (request.method === 'GET' && path === '/ponistra/memory/skills') return skillsListed();
+  if (request.method === 'POST' && path === '/ponistra/memory/skills/remove')
+    return skillsRemoved(await bodyOf(request, MEMORY_BODY));
   throw new Refusal(404, 'not_found');
 };
 
@@ -653,6 +779,7 @@ const followStores = () => {
 };
 
 export const followMemory = () => {
+  linked();
   followStores();
   setInterval(followStores, 60 * 1000).unref();
 };

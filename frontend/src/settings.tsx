@@ -22,9 +22,10 @@ import {
   X,
   type LucideIcon,
   Plane,
+  PlugZap,
   Receipt,
 } from 'lucide-react';
-import { Suspense, type ComponentType, type ReactNode } from 'react';
+import { Suspense, useCallback, type ComponentType, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { useSession } from './auth';
 import { Frame, Loading, useWide } from './frame';
@@ -40,6 +41,7 @@ const Collections = lazily(() => import('./collections'), 'Collections');
 const Consents = lazily(() => import('./consents'), 'Consents');
 const Devices = lazily(() => import('./devices'), 'Devices');
 const DriveSettings = lazily(() => import('./drive'), 'DriveSettings');
+const EngineAccounts = lazily(() => import('./workspaceEngines'), 'EngineAccounts');
 const LocationSettings = lazily(() => import('./locations'), 'LocationSettings');
 const MailAccounts = lazily(() => import('./mail'), 'MailAccounts');
 const MailSettings = lazily(() => import('./mail'), 'MailSettings');
@@ -54,6 +56,8 @@ interface Entry {
   to: string;
   icon: LucideIcon;
   title: MessageKey;
+  /** Only for the owner of a workspace. */
+  workspace?: true;
 }
 
 function SignIn() {
@@ -103,6 +107,13 @@ export const ACCOUNT: {
     heading: 'settings.ai',
     entries: [
       { to: '/settings/agents', icon: Bot, title: 'agents.title', body: Agents },
+      {
+        to: '/settings/engines',
+        icon: PlugZap,
+        title: 'settings.engines',
+        body: EngineAccounts,
+        workspace: true,
+      },
       { to: '/settings/ai', icon: Sparkles, title: 'consents.title', body: Consents },
       {
         to: '/settings/translation',
@@ -127,6 +138,15 @@ export const ACCOUNT: {
 ];
 
 const PAGES = ACCOUNT.flatMap(({ entries }) => entries);
+
+/** The pages of Settings the user has: a workspace's only for its owner. */
+export function useOwnedPages() {
+  const owner = Boolean(useSession().data?.user?.workspace);
+  return useCallback(
+    <T extends Entry>(entries: T[]) => entries.filter((entry) => owner || !entry.workspace),
+    [owner],
+  );
+}
 
 export const INSTALLATION: Entry[] = [
   { to: '/users', icon: Users, title: 'users.title' },
@@ -159,10 +179,11 @@ function Group({ heading, entries }: { heading: string; entries: Entry[] }) {
 
 function Side() {
   const { t } = useI18n();
+  const owned = useOwnedPages();
   return (
     <nav aria-label={t('settings.title')} className="flex flex-col gap-4">
       {ACCOUNT.map(({ heading, entries }) => (
-        <Group key={heading} heading={t(heading)} entries={entries} />
+        <Group key={heading} heading={t(heading)} entries={owned(entries)} />
       ))}
     </nav>
   );
@@ -247,7 +268,7 @@ export function SettingsPage() {
   const { t } = useI18n();
   const wide = useWide();
   const section = useParams().section;
-  const page = PAGES.find((each) => each.to === `/settings/${section}`);
+  const page = useOwnedPages()(PAGES).find((each) => each.to === `/settings/${section}`);
   if (!section && !wide)
     return (
       <Frame title={t('settings.title')} folders={false}>

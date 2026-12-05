@@ -33,12 +33,12 @@ class Command(models.Model):
         RENAME = "rename"
         MODEL = "model"
         CLOSE = "close"
-        OPEN = "open"
         ARCHIVE = "archive"
         RESTART = "restart"
         STOP = "stop"
         MOVE = "move"
         CANCEL = "cancel"
+        SIGNIN = "signin"
 
     class State(models.TextChoices):
         SENT = "sent"
@@ -84,6 +84,21 @@ class Aside(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Hidden(models.Model):
+    """An engine whose plan's limits its owner took out of the side bar of Projects (SA9)."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    engine = models.CharField(max_length=20)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "engine"], name="workspace_hidden_once")
+        ]
+
+    def __str__(self) -> str:
+        return self.engine
 
 
 class Transcript(models.Model):

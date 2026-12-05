@@ -7,9 +7,10 @@
     "board.agentPrompt"
   ],
   "describes": {
-    "frontend/src/board.tsx#useBoardAgent": "b8301a9e0116",
+    "frontend/src/board.tsx#useBoardAgent": "e7c25202df0c",
     "frontend/src/board.tsx#AgentFolderDialog": "c7441a663bec",
     "backend/apps/documents/boards.py#agent_folder_of": "c61a0c393bc3",
-    "workspace/phone.js": "1f200ed2c2f1"
+    "frontend/src/workspace.ts#useStartChat": "2cba355a5026",
+    "frontend/src/WorkspacePage.tsx#Pult": "33c834e475f2"
   }
 }

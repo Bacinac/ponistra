@@ -4,16 +4,15 @@
 // process for each running chat in Claude Code's register, and a stand-in for the agent that
 // reports the plan's limits and models as Claude Code does, to a request of `get_usage`.
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const HOME = process.env.HOME;
 const MANIFEST = join(HOME, '.demo-workspace.json');
 const NODE = process.execPath;
-const AGENT = join(
-  HOME,
-  '.local/share/code-server/extensions/anthropic.claude-code-1.0.0/resources/native-binary/claude',
-);
+// Where Claude Code's installer puts it, the command linked to the version it runs.
+const AGENT = join(HOME, '.local/share/claude/versions/1.0.0');
+const COMMAND = join(HOME, '.local/bin/claude');
 const SESSIONS = join(HOME, '.claude/sessions');
 
 if (!existsSync(MANIFEST))
@@ -98,6 +97,9 @@ process.stdin.on('data', (part) => {
 `,
   0o755,
 );
+mkdirSync(dirname(COMMAND), { recursive: true });
+rmSync(COMMAND, { force: true });
+symlinkSync(AGENT, COMMAND);
 
 // Claude Code's register knows a session by its process and the moment that process started.
 const startOf = (pid) => {
@@ -117,7 +119,7 @@ for (const chat of manifest.running) {
       startedAt: chat.since,
       procStart: startOf(child.pid),
       kind: 'interactive',
-      entrypoint: 'claude-vscode',
+      entrypoint: 'sdk-cli',
       ...(chat.name ? { name: chat.name, nameSource: 'user' } : {}),
       status: chat.status,
       ...(chat.waitingFor ? { waitingFor: chat.waitingFor } : {}),

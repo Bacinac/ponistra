@@ -21,8 +21,8 @@ from apps.meetings.tests.test_rings import Tab, colleague_cookie
 from apps.users import sessions
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
-from apps.workspace.models import Aside, Command
-from apps.workspace.views import CONFIRMED_FOR, OPEN_FOR, OPENED
+from apps.workspace.models import Aside, Command, Hidden
+from apps.workspace.views import CONFIRMED_FOR
 
 pytestmark = pytest.mark.django_db
 
@@ -35,75 +35,15 @@ def owner(api, settings):
     return api
 
 
-def test_the_owner_opens_the_workspace_and_the_door_lets_them_through(owner):
-    assert owner.get("/api/workspace/door").status_code == 403
-    assert owner.post("/api/workspace/opened", {}, JSON).json() == {"ok": True}
-    assert owner.get("/api/workspace/door").status_code == 204
-
-
-def test_the_workspace_opens_under_a_confirmation_of_the_working_day(owner):
-    session = owner.session
-    session[CONFIRMED] = (timezone.now() - CONFIRMED_FOR).isoformat()
-    session.save()
-    refused = owner.post("/api/workspace/opened", {}, JSON)
-    assert (refused.status_code, refused.json()) == (403, {"error": "confirm_required"})
-    session = owner.session
-    session[CONFIRMED] = (timezone.now() - sessions.CONFIRMED_FOR * 6).isoformat()
-    session.save()
-    assert owner.post("/api/workspace/opened", {}, JSON).json() == {"ok": True}
-
-
-def test_an_opened_workspace_closes_after_its_hours(owner):
-    owner.post("/api/workspace/opened", {}, JSON)
-    session = owner.session
-    session[OPENED] = (timezone.now() - OPEN_FOR).isoformat()
-    session.save()
-    assert owner.get("/api/workspace/door").status_code == 403
-
-
-def test_signing_out_closes_the_workspace(owner):
-    owner.post("/api/workspace/opened", {}, JSON)
-    owner.post("/api/auth/logout", {}, JSON)
-    assert owner.get("/api/workspace/door").status_code == 403
-
-
-def test_nobody_but_the_owner_opens_it_administrators_included(api, settings):
-    api.user.is_staff = api.user.is_superuser = True
-    api.user.save()
-    settings.WORKSPACE = "owner@example.com"
-    refused = api.post("/api/workspace/opened", {}, JSON)
-    assert (refused.status_code, refused.json()) == (403, {"error": "not_the_owner"})
-    assert api.get("/api/workspace/door").status_code == 403
-
-
-def test_without_a_workspace_nobody_opens_it(api, settings):
-    settings.WORKSPACE = ""
-    assert api.post("/api/workspace/opened", {}, JSON).status_code == 403
-
-
-def test_the_door_refuses_a_browser_signed_out(client):
-    assert client.get("/api/workspace/door").status_code == 403
-
-
-def test_the_app_knows_whether_the_user_holds_the_workspace_and_where(owner, settings):
+def test_the_app_knows_whether_the_user_holds_the_workspace(owner, settings):
     def workspace():
         return owner.get("/api/auth/session").json()["user"]["workspace"]
 
-    assert workspace() == {"url": "/code/", "here": True}
+    assert workspace() is True
     settings.WORKSPACE_URL = "https://code.example.com"
-    assert workspace() == {"url": "https://code.example.com", "here": False}
+    assert workspace() is True
     settings.WORKSPACE = "owner@example.com"
-    assert workspace() is None
-
-
-def test_a_workspace_elsewhere_is_not_opened_through_this_door(owner, settings):
-    settings.WORKSPACE_URL = "https://code.example.com"
-    refused = owner.post("/api/workspace/opened", {}, JSON)
-    assert (refused.status_code, refused.json()) == (403, {"error": "not_the_owner"})
-    session = owner.session
-    session[OPENED] = timezone.now().isoformat()
-    session.save()
-    assert owner.get("/api/workspace/door").status_code == 403
+    assert workspace() is False
 
 
 LISTED = {
@@ -148,6 +88,7 @@ def test_the_owner_reads_the_projects_with_the_workspaces_token(owner, workspace
     assert response.json() == {
         **LISTED,
         "projects": [{**project, "plan": None, "aside": False} for project in LISTED["projects"]],
+        "hidden": [],
     }
     [asked] = workspace.asked
     assert (asked.method, str(asked.url)) == ("GET", "http://workspace:8081/ponistra/projects")
@@ -237,7 +178,6 @@ def test_the_owner_reads_a_chat_on_from_a_place_in_its_transcript(owner, workspa
             {"session": SESSION, "round": ROUND},
         ),
         ({"kind": "close", "session": SESSION}, {"session": SESSION}),
-        ({"kind": "open", "session": SESSION}, {"session": SESSION}),
         (
             {"kind": "rename", "session": SESSION, "text": " Izvoz "},
             {"session": SESSION, "text": "Izvoz"},
@@ -257,6 +197,30 @@ def test_the_owner_reads_a_chat_on_from_a_place_in_its_transcript(owner, workspa
         (
             {"kind": "chat", "folder": "/work/alpha", "text": "pregledaj", "model": None},
             {"folder": "/work/alpha", "text": "pregledaj"},
+        ),
+        (
+            {
+                "kind": "chat",
+                "folder": "/work/alpha",
+                "text": "nastavi",
+                "engine": "codex",
+                "model": "gpt-5.5-codex",
+            },
+            {
+                "folder": "/work/alpha",
+                "text": "nastavi",
+                "engine": "codex",
+                "model": "gpt-5.5-codex",
+            },
+        ),
+        ({"kind": "signin", "text": "codex"}, {"text": "codex"}),
+        (
+            {
+                "kind": "signin",
+                "text": "codex",
+                "address": " http://localhost:1455/auth/callback?code=a&state=b ",
+            },
+            {"text": "codex", "address": "http://localhost:1455/auth/callback?code=a&state=b"},
         ),
         (
             {
@@ -369,6 +333,13 @@ def test_a_message_carries_no_file_but_an_image_of_its_own(owner, workspace):
         ({"kind": "rename", "session": SESSION, "text": "x" * 101}, "invalid_text"),
         ({"kind": "auto", "round": ROUND, "text": "sometimes"}, "invalid_text"),
         ({"kind": "model", "session": SESSION, "text": "Opus 5.5"}, "invalid_model"),
+        (
+            {"kind": "chat", "folder": "/work/alpha", "text": "x", "engine": "Codex"},
+            "invalid_engine",
+        ),
+        ({"kind": "signin"}, "invalid_engine"),
+        ({"kind": "signin", "text": "codex", "address": "dva dijela"}, "invalid_address"),
+        ({"kind": "signin", "text": "codex", "address": 5}, "invalid_address"),
         ({"kind": "model", "text": "opus"}, "invalid_session"),
         ({"kind": "move", "session": SESSION}, "invalid_round"),
         ({"kind": "move", "round": ROUND}, "invalid_session"),
@@ -624,6 +595,38 @@ def test_nobody_but_the_owner_moves_a_project(api, settings):
     moved = api.post("/api/workspace/projects", {"name": "alpha", "aside": True}, JSON)
     assert moved.status_code == 403
     assert not Aside.objects.exists()
+
+
+def test_the_owner_hides_an_engines_limits_and_shows_them_again(owner, workspace):
+    hidden = owner.post("/api/workspace/engines", {"name": "codex", "limits": False}, JSON)
+    assert hidden.status_code == 204
+    owner.post("/api/workspace/engines", {"name": "codex", "limits": False}, JSON)
+    owner.post("/api/workspace/engines", {"name": "antigravity", "limits": False}, JSON)
+    assert owner.get("/api/workspace/projects").json()["hidden"] == ["antigravity", "codex"]
+    shown = owner.post("/api/workspace/engines", {"name": "codex", "limits": True}, JSON)
+    assert shown.status_code == 204
+    assert owner.get("/api/workspace/projects").json()["hidden"] == ["antigravity"]
+
+
+@pytest.mark.parametrize(
+    ("given", "error"),
+    [
+        ({"limits": False}, "invalid_engine"),
+        ({"name": "Codex", "limits": False}, "invalid_engine"),
+        ({"name": "codex"}, "invalid_limits"),
+        ({"name": "codex", "limits": "no"}, "invalid_limits"),
+    ],
+)
+def test_only_an_engine_named_and_shown_or_hidden_is_changed(owner, given, error):
+    refused = owner.post("/api/workspace/engines", given, JSON)
+    assert (refused.status_code, refused.json()) == (400, {"error": error})
+
+
+def test_nobody_but_the_owner_hides_an_engines_limits(api, settings):
+    settings.WORKSPACE = "owner@example.com"
+    hidden = api.post("/api/workspace/engines", {"name": "codex", "limits": False}, JSON)
+    assert hidden.status_code == 403
+    assert not Hidden.objects.exists()
 
 
 @pytest.mark.parametrize("token", ["", "Bearer wrong", "token"])

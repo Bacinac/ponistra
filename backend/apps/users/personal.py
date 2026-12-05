@@ -119,6 +119,7 @@ PARTS: dict[tuple[str, str], tuple[str, ...]] = {
     ("computers.Code", "made_by"): ("digest",),
     ("computers.Opening", "by"): (),
     ("workspace.Aside", "owner"): (),
+    ("workspace.Hidden", "owner"): (),
     ("memory.Proposal", "owner"): (),
     ("memory.Scope", "owner"): (),
     ("memory.General", "owner"): (),

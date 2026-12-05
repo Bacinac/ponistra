@@ -255,6 +255,16 @@ const transcriptsIn = (folder) => {
   return found;
 };
 
+// The folders of transcripts Claude Code keeps, none in a home where it has not run yet.
+const spacesIn = (kept) => {
+  try {
+    return readdirSync(kept, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+};
+
 // Reads each transcript on from its mark, or a copy's from the start, and tells PONISTRA what it
 // found, the marks moving only once PONISTRA has it. `marks` holds {read, last} by transcript;
 // `roundOf` names the round a chat is in now, `nameOf` its session.
@@ -266,7 +276,7 @@ export const measure = async (kept, marks = null, roundOf = () => '', nameOf = (
     await told('POST', { transcripts: sending });
     if (marks) for (const each of sending) marks.set(`${each.namespace}/${each.session}`, { read: each.read, last: each.last });
   };
-  for (const space of readdirSync(kept, { withFileTypes: true })) {
+  for (const space of spacesIn(kept)) {
     // Another name of a folder holds the same transcripts.
     if (!space.isDirectory()) continue;
     for (const { session, chat, file, own } of transcriptsIn(join(kept, space.name))) {
@@ -317,7 +327,7 @@ export const removed = (kept, marks, after, archived, held, now = Date.now()) =>
   if (!Number.isInteger(after) || after < 0) return [];
   const since = new Map(archived.map(({ id, at }) => [id, at]));
   const gone = [];
-  for (const space of readdirSync(kept, { withFileTypes: true })) {
+  for (const space of spacesIn(kept)) {
     if (!space.isDirectory()) continue;
     for (const name of readdirSync(join(kept, space.name))) {
       const id = name.match(TRANSCRIPT)?.[1];

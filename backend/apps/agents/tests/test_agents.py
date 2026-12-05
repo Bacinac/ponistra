@@ -23,6 +23,7 @@ from apps.blobs import store
 from apps.collecting.models import Collection, Item
 from apps.content.blocks import Block, Run
 from apps.content.tests.helpers import Room, fill
+from apps.core.api import Refused
 from apps.documents.models import Tab
 from apps.help.tests.test_help import shelf  # noqa: F401
 from apps.mail import sharing
@@ -30,7 +31,7 @@ from apps.mail.models import Account, Attachment, Draft, Folder, Message, Unsent
 from apps.mail.models import Grant as MailGrant
 from apps.mail.tests.mox import letter
 from apps.mail.tests.test_views import kept
-from apps.memory.models import Reader, Record, Scope
+from apps.memory.models import Proposal, Reader, Record, Scope
 from apps.search.models import BlobText, PdfOcr
 from apps.search.tests.test_search import extract_all, pdf_bytes
 from apps.users.models import User
@@ -61,6 +62,7 @@ class Agent:
         self.client_id = ""
         self.client_secret = ""
         self.tokens: dict = {}
+        self.headers: dict = {}
 
     async def register(self, name="Claude") -> dict:
         response = await self.http.post(
@@ -115,7 +117,11 @@ class Agent:
         return await self.http.post(
             "/api/mcp",
             json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
-            headers={**MCP_HEADERS, "Authorization": f"Bearer {self.tokens['access_token']}"},
+            headers={
+                **MCP_HEADERS,
+                **self.headers,
+                "Authorization": f"Bearer {self.tokens['access_token']}",
+            },
         )
 
     async def call(self, tool: str, **arguments) -> dict:
@@ -526,6 +532,57 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     assert sorted([name async for (name,) in replaced]) == ["project-gate", "samo-codex"]
 
 
+async def test_an_agent_lists_its_users_skills_reads_their_files_and_proposes_a_change(
+    doors, monkeypatch
+):
+    monkeypatch.setattr("apps.memory.entry.published", lambda owner, scope: [])
+    user, browser = await signed_in()
+    await doors.register()
+    verifier = secrets.token_urlsafe(48)
+    await doors.exchange((await let_in(doors, browser, verifier))["code"], verifier)
+    await Record.objects.acreate(
+        owner=user,
+        name="plan",
+        grade="rule",
+        load="topic",
+        kind="skill",
+        hook="Plan aplikacije na ploči.",
+        body="Stranica je page.html.",
+        files={"page.html": "<main></main>"},
+    )
+
+    listed = await doors.call("list_skills")
+    assert listed == {
+        "skills": [
+            {
+                "scope": "general",
+                "name": "plan",
+                "hook": "Plan aplikacije na ploči.",
+                "files": ["page.html"],
+            }
+        ]
+    }
+    read = await doors.call("memory_read", scope="general", name="plan")
+    assert read["files"] == [{"path": "page.html", "bytes": 13}]
+    page = await doors.call("memory_read", scope="general", name="plan", file="page.html")
+    assert page["text"] == "<main></main>"
+    asked = await doors.call(
+        "memory_write",
+        scope="general",
+        name="plan",
+        hook="Plan aplikacije na ploči.",
+        body="Stranica je page.html.",
+        grade="rule",
+        load="topic",
+        kind="skill",
+        files={"page.html": None, "upute.md": "Pitaj {{ask}}."},
+        reason="Stranica odlazi.",
+    )
+    proposal = await Proposal.objects.aget(pk=asked["proposal"])
+    assert proposal.values["files"] == {"upute.md": "Pitaj {{ask}}."}
+    assert "file: upute.md" in proposal.after and "<main>" in proposal.before
+
+
 def _carrying(message: Message, part: str, name: str, content: bytes, inline: bool = False) -> None:
     Attachment.objects.create(
         message=message,
@@ -700,6 +757,61 @@ async def test_the_workspace_keeps_one_key_of_its_owner(doors, settings):
     doors.tokens = {"access_token": second}
     assert (await doors.rpc("tools/list")).status_code == 200
     assert await Grant.objects.filter(user=user, revoked_at=None).acount() == 1
+
+
+async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark(
+    doors, settings, monkeypatch
+):
+    user, browser = await signed_in()
+    settings.WORKSPACE, settings.WORKSPACE_TOKEN = user.email, "workspace-token"
+    await doors.register()
+    verifier = secrets.token_urlsafe(48)
+    await doors.exchange((await let_in(doors, browser, verifier))["code"], verifier)
+    asked = []
+
+    async def workspace(method, path, payload=None, params=None, passed=None, within=None):
+        asked.append((method, path, payload))
+        if payload.get("to") == "nobody":
+            raise Refused(404, "no_chat")
+        return {"to": "c02b1430-2b42-456e-a9b0-84da202330c6"}
+
+    monkeypatch.setattr(tools.remote, "asked", workspace)
+    listed = {
+        tool["name"]: tool for tool in (await doors.rpc("tools/list")).json()["result"]["tools"]
+    }
+    assert set(listed["send_message"]["inputSchema"]["properties"]) == {"to", "text"}
+    assert set(listed["open_round"]["inputSchema"]["required"]) == {"round", "title", "chats"}
+
+    assert "not_a_chat" in await doors.refused("send_message", to="Koordinator", text="GOTOV")
+    assert not asked
+    doors.headers = {"X-Ponistra-Chat": "mark-of-the-chat"}
+    sent = await doors.call("send_message", to="Koordinator", text="GOTOV")
+    assert sent == {"to": "c02b1430-2b42-456e-a9b0-84da202330c6"}
+    assert asked == [
+        (
+            "POST",
+            "agents/message",
+            {"to": "Koordinator", "text": "GOTOV", "caller": "mark-of-the-chat"},
+        )
+    ]
+    assert "no_chat" in await doors.refused("send_message", to="nobody", text="x")
+    await doors.call("open_round", round="ponistra-20261204-0100", title="Krug", chats=["A", "B"])
+    assert asked[-1] == (
+        "POST",
+        "agents/rounds",
+        {
+            "round": "ponistra-20261204-0100",
+            "title": "Krug",
+            "chats": ["A", "B"],
+            "start": False,
+            "auto": True,
+            "caller": "mark-of-the-chat",
+        },
+    )
+
+    settings.WORKSPACE = "someone@example.com"
+    assert "not_the_workspace_owner" in await doors.refused("list_chats")
+    assert len(asked) == 3
 
 
 async def test_a_sign_in_for_another_resource_or_with_the_wrong_secret_is_refused(doors):

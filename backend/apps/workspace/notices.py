@@ -3,7 +3,8 @@ round waiting on their decision, a round's coordinator answering or asking for t
 whose chats have all finished, a round consolidated and waiting for its push, a browser or night
 check that failed, and a weekly limit of the plan running out or spending credits (KR21). Each is
 read from what the workspace lists when it says that changed, against what it showed before, so
-that each reaches the owner once. A round whose chats have all
+that each reaches the owner once. Whether a chat of a round has finished or waits on its owner is
+what it reported to its round, whichever engine runs it (SA8). A round whose chats have all
 finished consolidates itself unless its owner turned that off (KR12): its coordinator is asked to,
 and `objedini` stops at a chat that still asks or failed."""
 
@@ -25,7 +26,6 @@ from . import remote
 from .models import Command, Seen
 from .views import sent
 
-FINISHED = {"idle", "closed"}
 HEARD = {"stop": "said", "notification": "asks"}
 # The coordinator's skill reads this as the round consolidating itself (`objedini`, Sam od sebe).
 AUTO = "objedini sam od sebe"
@@ -37,10 +37,16 @@ WEEKLY = {"week", "model"}
 _one_at_a_time = threading.Lock()
 
 
-def _finished(member: dict) -> bool:
-    """Whether the chat has done its part: at rest, its last turn ended with its answer rather
-    than cut short by a restart, an error or its owner."""
-    return member["state"] in FINISHED and not member.get("cut")
+def _waiting(member: dict) -> tuple[str, str | None] | None:
+    """Since when the chat waits on its owner and what it asks of them: a question its engine
+    put, or what it reported it waits on."""
+    if member["state"] == "waiting":
+        questions = member.get("questions")
+        return member["at"], questions[0]["question"] if questions else None
+    report = member.get("report")
+    if report and report["state"] == "waiting":
+        return report["at"], report["text"]
+    return None
 
 
 def _tag(key: str) -> str:
@@ -57,18 +63,20 @@ def compared(before: dict, projects: list[dict]) -> tuple[dict, list[tuple[dict,
         for round in project.get("rounds", []):
             shown["rounds"][round["id"]] = name
             for member in [round["coordinator"], *round["chats"]]:
-                if member["state"] != "waiting" or not member["id"]:
+                waiting = _waiting(member)
+                if not waiting or not member["id"]:
                     continue
-                shown["waiting"][member["id"]] = member["at"]
-                if before.get("waiting", {}).get(member["id"]) != member["at"]:
+                at, question = waiting
+                shown["waiting"][member["id"]] = at
+                if before.get("waiting", {}).get(member["id"]) != at:
                     event = {
                         "event": "waiting",
                         "project": name,
                         "chat": member["title"],
                         "session": member["id"],
                     }
-                    if questions := member.get("questions"):
-                        event["question"] = questions[0]["question"]
+                    if question:
+                        event["question"] = question
                     told.append((event, _tag(member["id"])))
             coordinator = round["coordinator"]
             heard = coordinator.get("heard")
@@ -83,8 +91,7 @@ def compared(before: dict, projects: list[dict]) -> tuple[dict, list[tuple[dict,
                         "text": heard.get("said") or heard.get("message") or "",
                     }
                     told.append((event, _tag(coordinator["id"])))
-            chats = round["chats"]
-            if round["started"] and chats and all(_finished(chat) for chat in chats):
+            if round.get("finished"):
                 shown["ready"].append(round["id"])
                 if round["id"] not in before.get("ready", []):
                     event = {"event": "ready", "project": name, "round": round["id"]}
@@ -130,30 +137,30 @@ def limited(before: dict, usage: dict | None) -> tuple[list[str], list[tuple[dic
 
 
 def due(before: dict, projects: list[dict]) -> list[dict]:
-    """The rounds to consolidate by themselves: every chat of each has finished, its coordinator
-    is free and not cut short, nothing is asked of it, its owner left it to consolidate itself
-    and it was not yet asked to since its chats last finished. A coordinator still busy when the
-    chats finish is asked once it is free."""
+    """The rounds to consolidate by themselves: every chat of each reported it is done, its
+    coordinator is free and not cut short, nothing is asked of it, its owner left it to
+    consolidate itself, its coordinator has not said it has done the round, which being asked
+    would undo, and it was not yet asked to since its chats last reported. A coordinator still
+    busy when the chats finish is asked once it is free."""
     asked = set(before.get("consolidating", []))
     return [
         round
         for project in projects
         for round in project.get("rounds", [])
-        if round["started"]
-        and round["chats"]
-        and all(_finished(chat) for chat in round["chats"])
+        if round.get("finished")
         and round["id"] not in asked
         and round["coordinator"]["state"] == "idle"
         and not round["coordinator"].get("cut")
         and round.get("auto", True)
+        and not round.get("done")
         and not round.get("asked")
     ]
 
 
 def _consolidated(round: dict) -> bool:
-    """Whether the round was asked to consolidate after its chats last changed, which the state
+    """Whether the round was asked to consolidate after its chats last reported, which the state
     seen before may not know."""
-    ats = [chat["at"] for chat in round["chats"] if chat.get("at")]
+    ats = [chat["report"]["at"] for chat in round["chats"] if chat.get("report")]
     since = Command.objects.filter(kind=Command.Kind.CONSOLIDATE, round=round["id"])
     if ats:
         since = since.filter(created_at__gte=datetime.fromisoformat(max(ats)))

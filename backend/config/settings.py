@@ -217,13 +217,15 @@ DIRECT_NAMES = [
 FRONT = os.environ.get("PONISTRA_FRONT", "").strip()
 
 # The one user whose code workspace this installation keeps (D34), that workspace's home while it
-# runs here, and its address when it runs elsewhere behind a door of its own.
+# runs here, and its https:// address when it runs elsewhere.
 WORKSPACE = os.environ.get("PONISTRA_WORKSPACE", "").strip().lower()
 WORKSPACE_ROOT = Path("/data/workspace")
 WORKSPACE_TOKEN = os.environ.get("PONISTRA_WORKSPACE_TOKEN", "").strip()
 WORKSPACE_URL = os.environ.get("PONISTRA_WORKSPACE_URL", "").strip()
 if WORKSPACE_URL and not WORKSPACE_URL.startswith("https://"):
-    raise RuntimeError("PONISTRA_WORKSPACE_URL must be https://, as VS Code needs a secure context")
+    raise RuntimeError(
+        "PONISTRA_WORKSPACE_URL must be https://, as the workspace's token goes with every request"
+    )
 
 VERSION_QUIET = timedelta(minutes=10)
 VERSION_INTERVAL = timedelta(hours=1)

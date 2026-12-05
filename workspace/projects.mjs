@@ -4,19 +4,17 @@
 // running sessions; when that or a round changes, PONISTRA is told, and its page reads again.
 //
 // A round is a file `~/.claude/ponistra-rounds/<round>.json` (`nastavi` makes it, `objedini` closes
-// it): {round, folder, coordinator, created, started, closed, chats: [{prompt, sessionId}], named,
+// it): {round, folder, coordinator, created, started, closed, chats: [{prompt, sessionId, report}], named,
 // ended, archived, auto, when, fired, paused, done}. Between the two this service alone writes it,
 // but for `done`, which its coordinator writes: once the round is started it starts each chat
 // (chats.mjs) and names its session, and ends them once its owner closes its coordinator (`dismissed`),
-// or once it is closed where it has none. The chats' panels
-// read it from the browser, behind the workspace's door and so without the token, and draw the
-// round as a group of sessions.
+// or once it is closed where it has none.
 //
 // What the owner asks from PONISTRA's page of code is a command (D52), a file
 // `~/.claude/ponistra-commands/<id>.json` {id, kind, folder, round, session, text, images, label,
-// auto, state, error, created, at}, which this service carries out itself (KR19): a chat runs here,
-// without the editor. What goes into a chat running in the editor waits there until it is idle,
-// and is then taken over here. Each command moves from sent to done or failed, and PONISTRA hears
+// auto, state, error, created, at}, which this service carries out itself (KR19): a chat runs here.
+// What goes into a chat running in a terminal (`claude --resume`) waits there until it is idle, and
+// is then taken over here. Each command moves from sent to done or failed, and PONISTRA hears
 // every move with the next change. A chat says when it answered or waits on its owner through
 // Claude Code's hooks (heard.mjs), kept in `~/.claude/ponistra-heard/<session>.json`.
 //
@@ -31,7 +29,12 @@
 //
 // A round's coordinator says when it has done all of its round, consolidated, written the plan and
 // the memory and pushed if it was asked to, as `done` in the round's file; the page then offers to
-// close it (PJ5). A word sent to it from the page takes that back.
+// close it (PJ5). A word sent to it from the page or another chat takes that back.
+//
+// A chat of any engine reaches the others through Ponistra's tools (SA3), which come here: it opens,
+// starts, closes and marks a round done as its coordinator, reports to its round where its task
+// stands (`report` of its chat in the round's file), and sends another chat a message, which waits
+// in `~/.claude/ponistra-letters.json` until that chat can read it.
 //
 // Each project also says how its gate last went (`.git/ponistra-check`, written by its check
 // scripts) and each chat how much context it holds and what it has changed in the tree; the
@@ -58,30 +61,35 @@ import {
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
+import { culled, registered } from './chats.mjs';
 import {
   answer as answered,
   askedOf,
   begun,
   choose,
   chosenOf,
-  culled,
   ended,
+  engineFound,
+  enginesOf,
   hostedChats,
   isHosted,
+  markedChat,
   Refusal,
-  registered,
-  released,
   rename,
   resumed,
   say,
+  signedIn,
+  signIn,
+  STANDARD,
   withdraw,
   interrupt,
   measured,
   modelsOf,
   takenOver,
   usageOf,
-} from './chats.mjs';
+} from './hosted.mjs';
 import { projectFolders } from './folders.mjs';
+import { recordedIn, recordFound } from './recorded.mjs';
 import { hostOf } from './host.mjs';
 import { FILES, filesAnswered } from './files.mjs';
 import { followMemory, MEMORY, memoryAnswered } from './memory.mjs';
@@ -107,7 +115,7 @@ const TITLE = 100;
 const TRIED = 20;
 const TAIL = 512 * 1024;
 const QUIET = 300;
-// A closed round stays this long, so that every browser's panels take its group away.
+// A closed round stays this long, so that the work its chats did is still measured by its round.
 const KEPT_CLOSED = 7 * 24 * 60 * 60 * 1000;
 const SESSION = /^[0-9a-f-]{36}$/;
 const TRANSCRIPT = /^[0-9a-f-]{36}\.jsonl$/;
@@ -117,9 +125,9 @@ const STATES = { busy: 'working', waiting: 'waiting', idle: 'idle' };
 const ASKED = { consolidate: 'objedini', push: 'pushaj' };
 // How a restart goes while chats work: once they finish, or at once.
 const RESTARTS = new Set(['finish', 'force']);
-// What goes into a chat's process, which waits while the chat works in the editor.
+// What goes into a chat's process, which waits while the chat works in a terminal.
 const CARRIED = new Set(['say', 'rename', 'model', ...Object.keys(ASKED)]);
-const KINDS = new Set([...CARRIED, 'chat', 'answer', 'open', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel']);
+const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel', 'signin']);
 const HOUR = 60 * 60 * 1000;
 // What Claude Code writes as a compaction begins, the hook that announced it among it.
 const COMPACTION_WRITES = 5000;
@@ -132,7 +140,7 @@ const AWAITED_EVERY = 60 * 1000;
 const RESUMED = 'Tjedni limit je opet ispod praga. Dovrši zadatak od mjesta gdje si stao.';
 const CONTINUED = 'Radni prostor je ponovno pokrenut usred tvog posla. Nastavi zadatak od mjesta gdje si stao.';
 const COMMAND = /^(\d{1,18})\.json$/;
-// A command for a chat that works in the editor all this long fails.
+// A command for a chat that works in a terminal all this long fails.
 const UNTAKEN = 60 * 60 * 1000;
 const KEPT_SETTLED = 24 * 60 * 60 * 1000;
 // How far back one page of a conversation reads to reach its owner's words, a chat's tools'
@@ -447,7 +455,11 @@ const changesOf = (path, transcript, trees) => {
 };
 
 const keptIn = (path) => join(AGENT, 'projects', path.replace(/[^a-zA-Z0-9]/g, '-'));
-const transcriptOf = (folder, id) => join(keptIn(folder), `${id}.jsonl`);
+// Claude Code keeps a chat's transcript itself; another engine's chat is recorded by hosted.mjs.
+const transcriptOf = (folder, id) => {
+  const own = join(keptIn(folder), `${id}.jsonl`);
+  return existsSync(own) ? own : (recordFound(folder, id)?.file ?? own);
+};
 
 // Each running session by its latest process; what a chat run here waits on, the register does not
 // know, nor that a chat just started here works before it has registered or read its message.
@@ -524,11 +536,11 @@ const running = () => {
       hosted: here.has(session),
     });
   }
-  for (const { session, folder, asked } of here.values()) {
+  for (const { session, folder, asked, answering } of here.values()) {
     if (found.has(session)) continue;
     found.set(session, {
       name: null,
-      state: asked ? 'waiting' : 'working',
+      state: asked ? 'waiting' : answering ? 'working' : 'idle',
       waitingFor: asked?.waitingFor ?? null,
       questions: asked?.questions ?? null,
       at: asked?.at ?? new Date().toISOString(),
@@ -613,6 +625,7 @@ const chatOf = (path, id, live, trees, led, kept = new Set()) => {
   return {
     id,
     title,
+    engine: engineFound(path, id),
     at: stat.mtime.toISOString(),
     open: Boolean(session),
     hosted: session?.hosted ?? false,
@@ -643,15 +656,18 @@ const doneBy = () => {
 // with its chats. A chat that stopped is archived, so that a window bringing back its tab does not
 // bring it back to the page.
 const chatsOf = (path, live, trees, held) => {
-  const kept = keptIn(path);
-  if (!existsSync(kept)) return [];
+  const kept = [keptIn(path), ...recordedIn(path).map((each) => each.kept)].filter((each) => existsSync(each));
+  if (!kept.length) return [];
   const gone = archivedIn(path, live);
   const led = coordinators();
   const leading = keptCoordinators();
   const settled = Date.now() - SETTLED;
-  const found = readdirSync(kept)
-    .filter((name) => TRANSCRIPT.test(name))
-    .map((name) => ({ id: name.slice(0, -'.jsonl'.length), at: statSync(join(kept, name)).mtimeMs }))
+  const found = kept
+    .flatMap((each) =>
+      readdirSync(each)
+        .filter((name) => TRANSCRIPT.test(name))
+        .map((name) => ({ id: name.slice(0, -'.jsonl'.length), at: statSync(join(each, name)).mtimeMs })),
+    )
     .sort((one, other) => other.at - one.at);
   const stopped = found
     .slice(0, TRIED)
@@ -700,7 +716,7 @@ const memberOf = (folder, live, trees, id, prompt) => {
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
   if (typeof id !== 'string' || !SESSION.test(id))
-    return { id: null, name: null, title: told, task, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, changes: null, heard: null };
+    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, changes: null, heard: null };
   const transcript = transcriptOf(folder, id);
   const stat = existsSync(transcript) ? statSync(transcript) : null;
   const lines = stat ? tailOf(transcript, stat.size) : [];
@@ -708,6 +724,7 @@ const memberOf = (folder, live, trees, id, prompt) => {
     id,
     title: titleOf(lines) || told,
     task,
+    engine: engineFound(folder, id),
     context: contextOf(lines),
     model: modelOf(id, lines),
     changes: changesOf(folder, transcript, trees),
@@ -748,14 +765,29 @@ const heardOf = (id, lines) => {
   };
 };
 
-// The word a round's coordinator was asked and has not yet been sent, while it works in the editor.
+// The word a round's coordinator was asked and has not yet been sent, while it works in a terminal.
 const wordOf = (round, pending) =>
   pending.find((command) => command.round === round && Object.hasOwn(ASKED, command.kind))?.text ?? null;
+
+// A chat of a round at rest says through its report whether its task is done or waits on its
+// owner, whichever engine runs it, as only the chat knows (SA8); what it reported before it went
+// back to work or was cut short no longer stands. The page shows what stands, and the owner's
+// notices and the round consolidating itself go by it.
+const reportedOn = (member, given) => {
+  const stands = AT_REST.has(member.state) && !member.cut && REPORTS.has(given?.state) && typeof given.at === 'string';
+  const report = stands ? { state: given.state, text: typeof given.text === 'string' ? given.text : '', at: given.at } : null;
+  const shown = member.cut ? 'cut' : !AT_REST.has(member.state) ? member.state : report ? (report.state === 'done' ? 'done' : report.state) : 'unreported';
+  return { ...member, report, shown };
+};
+
+const membersOf = (round, live, trees) =>
+  round.chats.map((chat) => reportedOn(memberOf(round.folder, live, trees, chat?.sessionId, chat?.prompt), chat?.report));
 
 const roundsOf = (live, trees, pending) =>
   roundFiles()
     .filter(({ round }) => !round.closed)
-    .map(({ id, round }) => ({
+    .map(({ id, round }) => ({ id, round, chats: membersOf(round, live, trees) }))
+    .map(({ id, round, chats }) => ({
       id,
       folder: round.folder,
       created: round.created ?? null,
@@ -765,8 +797,9 @@ const roundsOf = (live, trees, pending) =>
       done: round.done ?? null,
       auto: round.auto !== false,
       asked: wordOf(id, pending),
+      finished: Boolean(round.started) && chats.length > 0 && chats.every((chat) => chat.report?.state === 'done'),
       coordinator: memberOf(round.folder, live, trees, round.coordinator, null),
-      chats: round.chats.map((chat) => memberOf(round.folder, live, trees, chat?.sessionId, chat?.prompt)),
+      chats,
     }))
     .sort((one, other) => String(other.created).localeCompare(String(one.created)));
 
@@ -893,7 +926,7 @@ const projects = () => {
     return { name, path, gate: gateOf(path), chats: chatsOf(path, live, trees, held), rounds: own };
   };
   const found = folders().map(({ name, path }) => entry(name, path));
-  return { projects: [entry(null, ROOT), ...found], restart: restartOf(live, scripts), usage: usageOf(), models: modelsOf(), host: hostOf(ROOT) };
+  return { projects: [entry(null, ROOT), ...found], restart: restartOf(live, scripts), usage: usageOf(), models: modelsOf(), engines: enginesOf(), host: hostOf(ROOT) };
 };
 
 const roundAt = (id) => {
@@ -962,11 +995,9 @@ const led = () => {
     writeJson(file, round);
     if (naming) named(round);
     for (const chat of starting) {
-      try {
-        begun(chat.sessionId, round.folder, chat.prompt.trim());
-      } catch (error) {
-        console.error(`a chat of ${round.round} did not start`, error);
-      }
+      begun(chat.sessionId, round.folder, `${chat.prompt.trim()}\n\n${REPORTING}`).catch((error) =>
+        console.error(`a chat of ${round.round} did not start`, error),
+      );
     }
   }
 };
@@ -1001,7 +1032,7 @@ const commandFiles = () =>
     .map((name) => readJson(join(COMMANDS, name)))
     .filter((command) => command && Number.isSafeInteger(command.id) && KINDS.has(command.kind));
 
-// What waits for its chat to stop working in the editor.
+// What waits for its chat to stop working in a terminal.
 const deferred = () => commandFiles().filter((command) => command.state === 'sent' && CARRIED.has(command.kind));
 
 // What a command carried leaves behind is its outcome, not its images.
@@ -1012,7 +1043,7 @@ const settle = (command, state, error = null) => {
   return settled;
 };
 
-// A command waits no longer than this for its chat to stop working in the editor.
+// A command waits no longer than this for its chat to stop working in a terminal.
 const swept = () => {
   const now = Date.now();
   for (const { file, round } of roundFiles())
@@ -1035,6 +1066,11 @@ const openRound = (id) => {
 };
 
 const RULES = '`~/.claude/skills/nastavi/SKILL.md`, odjeljak „3. Zadatak svakog chata”';
+
+// What every chat of a round is told besides its task, whichever engine runs it: the page, the
+// owner's notices and the round consolidating itself go by what it reports.
+const REPORTING =
+  'Kad ti je zadatak gotov ili ti za nastavak treba vlasnikova odluka, javi to Ponistrinim alatom `report_to_round`: stanje `done` ili `waiting` i u jednom retku granu ako je imaš, što se promijenilo i što ostaje otvoreno.';
 
 const leaderOf = (round) => `sesija \`coordinator\` iz \`~/.claude/ponistra-rounds/${round}.json\``;
 
@@ -1072,7 +1108,7 @@ const moved = (session, target, live) => {
     const members = brought.map((chat) => chat?.sessionId).filter((id) => SESSION.test(id ?? ''));
     said(
       session,
-      `Tvoj krug \`${led.id}\` spojen je u krug \`${target}\`. Više ne koordiniraš ni ne objedinjuješ: od sada si chat kruga \`${target}\` po pravilima iz ${RULES}, s oznakom \`${target}\`, a koordinator ti je ${leaderOf(target)}. Jednom porukom mu predaj stanje: svoje korake i područje, i za svaki chat kruga \`${led.id}\` korake, područje i što čeka. Ispravi \`round\` na \`${target}\` u retku \`sessions/\` za sebe i za chatove kruga \`${led.id}\` na ploči plana.`,
+      `Tvoj krug \`${led.id}\` spojen je u krug \`${target}\`. Više ne koordiniraš ni ne objedinjuješ: od sada si chat kruga \`${target}\` po pravilima iz ${RULES}, s oznakom \`${target}\`, a koordinator ti je ${leaderOf(target)}. Jednom porukom mu predaj stanje: svoje korake i područje, i za svaki chat kruga \`${led.id}\` korake, područje i što čeka. Ispravi \`round\` na \`${target}\` u retku \`sessions/\` za sebe i za chatove kruga \`${led.id}\` na ploči plana. ${REPORTING}`,
     );
     for (const id of members)
       said(
@@ -1097,7 +1133,7 @@ const moved = (session, target, live) => {
     }
     said(
       session,
-      `Premješten si u krug \`${target}\`. Od sada radiš kao chat tog kruga po pravilima iz ${RULES}, s oznakom \`${target}\`; koordinator ti je ${leaderOf(target)}. Tvoji koraci i područje ostaju ono na čemu si dosad radio. Upiši ili ispravi \`sessions/<svoje ime iz ListAgents>\` na ploči plana s \`round: ${target}\`, pa koordinatoru porukom javi koje korake i područje držiš i što si dosad promijenio.`,
+      `Premješten si u krug \`${target}\`. Od sada radiš kao chat tog kruga po pravilima iz ${RULES}, s oznakom \`${target}\`; koordinator ti je ${leaderOf(target)}. Tvoji koraci i područje ostaju ono na čemu si dosad radio. Upiši ili ispravi \`sessions/<svoje ime iz ListAgents>\` na ploči plana s \`round: ${target}\`, pa koordinatoru porukom javi koje korake i područje držiš i što si dosad promijenio. ${REPORTING}`,
     );
     said(
       round.coordinator,
@@ -1124,7 +1160,7 @@ const toldOf = () => {
           if (!chat || chat.asked) return;
           const now = roundAt(id);
           const texts = (now.round.tell ?? []).filter((each) => each.session === session);
-          for (const { text } of texts) chat.said(text, []);
+          for (const { text } of texts) say(chat, text);
           writeJson(now.file, { ...now.round, tell: now.round.tell.filter((each) => each.session !== session) });
         })
         .catch((error) => console.error(`a chat of ${id} was not told it joined`, error))
@@ -1150,11 +1186,18 @@ const answersGiven = (text) => {
   return answers;
 };
 
-// A model the owner chose, one of those Claude Code offers; none leaves the chat on its own.
-const modelGiven = (model) => {
+// A model the owner chose, one of those the chat's engine offers; none leaves the chat on its own.
+const modelGiven = (model, engine) => {
   if (model == null) return null;
-  if (!modelsOf().some(({ value }) => value === model)) throw new Refusal(400, 'invalid_model');
+  if (!modelsOf().some((each) => each.engine === engine && each.value === model)) throw new Refusal(400, 'invalid_model');
   return model;
+};
+
+const ENGINE_NAME = /^[a-z]{1,20}$/;
+const engineGiven = (engine) => {
+  if (engine == null) return STANDARD;
+  if (typeof engine !== 'string' || !ENGINE_NAME.test(engine) || !enginesOf().some(({ name }) => name === engine)) throw new Refusal(400, 'invalid_engine');
+  return engine;
 };
 
 const titleGiven = (text) => {
@@ -1184,7 +1227,7 @@ const folderOf = (session, live) => {
   return folder;
 };
 
-// What goes into a chat waits while it works in the editor, and is tried again with each change.
+// What goes into a chat waits while it works in a terminal, and is tried again with each change.
 const carrying = new Set();
 
 const carry = async (command) => {
@@ -1214,6 +1257,210 @@ const undone = (session) => {
       const { done: _done, ...kept } = round;
       writeJson(file, kept);
     }
+};
+
+// What Ponistra's tools do for a chat of the owner's (SA3), whichever engine runs it: the chat calls
+// with the mark its engine sends to Ponistra (hosted.mjs), and is answered with the chats of its
+// project and their rounds, delivers a message to another chat, opens a round it then coordinates,
+// starts, closes or says it has done that round, and reports to its round where its task stands.
+const AGENTS = /^\/ponistra\/agents\/(chats|message|round|rounds|report)$/;
+const AGENTS_BODY = 256 * 1024;
+const MESSAGE = 64 * 1024;
+const ROUND_CHATS = 12;
+const ROUND_TITLE = 40;
+const REPORTS = new Set(['done', 'working', 'waiting']);
+const MARKS = new Set(['start', 'close', 'done']);
+
+const callerOf = (given) => {
+  const chat = markedChat(given?.caller);
+  if (!chat) throw new Refusal(403, 'not_a_chat');
+  return chat;
+};
+
+const textGiven = (text, most) => {
+  if (typeof text !== 'string' || !text.trim() || text.length > most) throw new Refusal(400, 'invalid_text');
+  return text.trim();
+};
+
+// Each session of an open round with that round and its part in it.
+const partsOf = () => {
+  const parts = new Map();
+  for (const { id, round } of roundFiles()) {
+    if (round.closed) continue;
+    if (SESSION.test(round.coordinator ?? '')) parts.set(round.coordinator, { round: id, role: 'coordinator' });
+    for (const chat of round.chats) if (SESSION.test(chat?.sessionId ?? '')) parts.set(chat.sessionId, { round: id, role: 'chat' });
+  }
+  return parts;
+};
+
+const seenOf = (id, folder, live, parts) => {
+  const session = live.get(id);
+  return {
+    id,
+    name: session?.name ?? null,
+    title: titleIn(folder, id),
+    state: session?.state ?? 'closed',
+    round: parts.get(id)?.round ?? null,
+    role: parts.get(id)?.role ?? null,
+  };
+};
+
+// The chats of the caller's project, those that run and those of its open rounds, and the rounds.
+const chatsSeen = (caller) => {
+  const live = running();
+  const parts = partsOf();
+  const folder = caller.folder;
+  const rounds = roundFiles().filter(({ round }) => !round.closed && round.folder === folder);
+  const ids = new Set([...live].filter(([, each]) => each.cwd && within(folder, each.cwd)).map(([id]) => id));
+  for (const { round } of rounds)
+    for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]) if (SESSION.test(id ?? '')) ids.add(id);
+  return {
+    me: seenOf(caller.session, folder, live, parts),
+    chats: [...ids].filter((id) => id !== caller.session).map((id) => seenOf(id, folder, live, parts)),
+    rounds: rounds.map(({ id, round }) => ({
+      id,
+      title: round.title ?? null,
+      created: round.created ?? null,
+      started: round.started ?? null,
+      done: round.done ?? null,
+      auto: round.auto !== false,
+      coordinator: round.coordinator ?? null,
+      chats: round.chats.map((chat) => ({
+        id: chat?.sessionId ?? null,
+        task: firstLine(chat?.prompt).slice(0, TOOL) || null,
+        report: chat?.report ?? null,
+      })),
+    })),
+  };
+};
+
+// The chat a message goes to, by its session, its name in the register or its title; a name two
+// chats share names neither.
+const addressed = (to, live) => {
+  if (typeof to !== 'string' || !to.trim()) throw new Refusal(400, 'invalid_chat');
+  const wanted = to.trim();
+  if (SESSION.test(wanted)) return wanted;
+  const ids = new Set(live.keys());
+  for (const { round } of roundFiles())
+    if (!round.closed) for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]) if (SESSION.test(id ?? '')) ids.add(id);
+  const found = [...ids].filter((id) => {
+    const folder = live.get(id)?.cwd ?? knownFolders().find((path) => existsSync(transcriptOf(path, id)));
+    return live.get(id)?.name === wanted || (folder && titleIn(folder, id) === wanted);
+  });
+  if (found.length > 1) throw new Refusal(409, 'ambiguous_chat');
+  if (!found.length) throw new Refusal(404, 'no_chat');
+  return found[0];
+};
+
+// Messages between chats wait in one file until the chat they go to can read them, one chat at a
+// time, and never while it waits on its owner, as what it read then would answer them.
+const LETTERS = join(AGENT, 'ponistra-letters.json');
+const lettering = new Set();
+
+const lettersOf = () => {
+  const letters = readJson(LETTERS);
+  return Array.isArray(letters) ? letters : [];
+};
+
+const lettered = () => {
+  for (const session of new Set(lettersOf().map((letter) => letter.session))) {
+    if (lettering.has(session)) continue;
+    const { folder } = lettersOf().find((letter) => letter.session === session);
+    lettering.add(session);
+    takenOver(session, folder)
+      .then((chat) => {
+        if (!chat || chat.asked) return;
+        for (const letter of lettersOf().filter((each) => each.session === session)) {
+          say(chat, letter.text);
+          writeJson(LETTERS, lettersOf().filter((each) => each.id !== letter.id));
+        }
+      })
+      .catch((error) => {
+        if (!(error instanceof Refusal && error.message === 'chat_working')) console.error(`a message to ${session} was not delivered`, error);
+      })
+      .finally(() => lettering.delete(session));
+  }
+};
+
+const letter = (from, session, text, live) => {
+  const folder = folderOf(session, live);
+  const name = (live.get(from.session)?.name ?? titleIn(from.folder, from.session)).replaceAll('"', "'");
+  const wrapped = `<cross-session-message from="${from.session}" from-name="${name}">\n${text}\n</cross-session-message>`;
+  writeJson(LETTERS, [...lettersOf(), { id: randomUUID(), session, folder, text: wrapped, at: new Date().toISOString() }]);
+  undone(session);
+  lettered();
+};
+
+const messaged = (given) => {
+  const caller = callerOf(given);
+  const live = running();
+  const session = addressed(given.to, live);
+  if (session === caller.session) throw new Refusal(409, 'own_chat');
+  letter(caller, session, textGiven(given.text, MESSAGE), live);
+  return { to: session };
+};
+
+const roundOpened = (given) => {
+  const caller = callerOf(given);
+  const id = given.round;
+  if (typeof id !== 'string' || !new RegExp(`^${ROUND}$`).test(id)) throw new Refusal(400, 'invalid_round');
+  const file = join(ROUNDS, `${id}.json`);
+  if (existsSync(file)) throw new Refusal(409, 'round_exists');
+  const title = textGiven(given.title, ROUND_TITLE);
+  if (title.includes('\n')) throw new Refusal(400, 'invalid_text');
+  if (!Array.isArray(given.chats) || !given.chats.length || given.chats.length > ROUND_CHATS) throw new Refusal(400, 'invalid_chats');
+  const chats = given.chats.map((prompt) => ({ prompt: textGiven(prompt, MESSAGE), sessionId: null }));
+  const now = new Date().toISOString();
+  const round = { round: id, title, folder: caller.folder, coordinator: caller.session, created: now, started: given.start === true ? now : null, closed: null, chats };
+  if (given.auto === false) round.auto = false;
+  writeJson(file, round);
+  waiting ??= setTimeout(tell, QUIET);
+  return { round: id, started: round.started };
+};
+
+const roundMarked = (given) => {
+  const caller = callerOf(given);
+  if (!MARKS.has(given.mark)) throw new Refusal(400, 'invalid_mark');
+  const { file, round } = given.mark === 'done' ? roundAt(given.round) : openRound(given.round);
+  if (round.coordinator !== caller.session) throw new Refusal(403, 'not_coordinator');
+  const now = new Date().toISOString();
+  if (given.mark === 'start') {
+    if (round.started) throw new Refusal(409, 'round_started');
+    round.started = now;
+    delete round.when;
+  } else if (given.mark === 'close') round.closed = now;
+  else round.done = now;
+  writeJson(file, round);
+  return { round: round.round, [given.mark === 'start' ? 'started' : given.mark === 'close' ? 'closed' : 'done']: now };
+};
+
+// A chat of a round says where its task stands, kept in the round for its coordinator to read, and
+// told to the coordinator as a message.
+const reportedBy = (given) => {
+  const caller = callerOf(given);
+  if (!REPORTS.has(given.state)) throw new Refusal(400, 'invalid_state');
+  const text = textGiven(given.text, MESSAGE);
+  const found = roundFiles().find(({ round }) => !round.closed && round.chats.some((chat) => chat?.sessionId === caller.session));
+  if (!found) throw new Refusal(409, 'not_in_round');
+  const { file, round } = found;
+  const at = new Date().toISOString();
+  writeJson(file, {
+    ...round,
+    chats: round.chats.map((chat) => (chat?.sessionId === caller.session ? { ...chat, report: { state: given.state, text, at } } : chat)),
+  });
+  if (SESSION.test(round.coordinator ?? '')) letter(caller, round.coordinator, `${given.state.toUpperCase()}: ${text}`, running());
+  return { round: found.id, state: given.state, at };
+};
+
+const agentsAnswered = async (request, path) => {
+  const [, asked] = AGENTS.exec(path);
+  if (request.method !== 'POST') throw new Refusal(405, 'method_not_allowed');
+  const given = await bodyOf(request, AGENTS_BODY);
+  if (asked === 'chats') return chatsSeen(callerOf(given));
+  if (asked === 'message') return messaged(given);
+  if (asked === 'rounds') return roundOpened(given);
+  if (asked === 'round') return roundMarked(given);
+  return reportedBy(given);
 };
 
 const percentGiven = (value) => {
@@ -1345,27 +1592,31 @@ const awaited = () => {
     if (!holds(command.when, command.folder, now)) continue;
     moved = true;
     const session = randomUUID();
-    try {
-      begun(session, command.folder, command.text, command.images ?? [], command.model ?? null);
-    } catch (error) {
-      settle(command, 'failed', error instanceof Refusal ? error.message : 'unread');
-      continue;
-    }
     const sessions = [...(command.sessions ?? []), session];
-    if (command.when.every)
-      writeJson(commandAt(command.id), {
-        ...command,
-        session,
-        sessions,
-        when: { ...command.when, at: nextOf(command.when.at, command.when.every, now), since: at },
-        at,
-      });
+    const next = command.when.every
+      ? { ...command, session, sessions, when: { ...command.when, at: nextOf(command.when.at, command.when.every, now), since: at }, at }
+      : null;
+    if (next) writeJson(commandAt(command.id), next);
     else settle({ ...command, session, sessions }, 'done');
+    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD).then(
+      (chat) => {
+        if (chat.session === session) return;
+        // An engine that names its own session: the command names that one.
+        const now = readJson(commandAt(command.id));
+        if (!now) return;
+        const named = (now.sessions ?? []).map((each) => (each === session ? chat.session : each));
+        writeJson(commandAt(command.id), { ...now, ...(now.session === session && { session: chat.session }), sessions: named });
+      },
+      (error) => {
+        if (!(error instanceof Refusal)) console.error(`the chat of the command ${command.id} did not start`, error);
+        settle(next ?? { ...command, session, sessions }, 'failed', error instanceof Refusal ? error.message : 'unread');
+      },
+    );
   }
   return guarded() || moved;
 };
 
-// Carries out what the owner asked, at once or, for a chat working in the editor, once it is idle.
+// Carries out what the owner asked, at once or, for a chat working in a terminal, once it is idle.
 const ordered = async (given) => {
   const { id, kind } = given;
   if (!Number.isSafeInteger(id) || id < 1 || !KINDS.has(kind)) throw new Refusal(400, 'invalid_command');
@@ -1392,16 +1643,21 @@ const ordered = async (given) => {
     if (!knownFolders().includes(given.folder)) throw new Refusal(404, 'no_project');
     if (!text) throw new Refusal(400, 'invalid_text');
     const images = imagesGiven(given.images);
-    const model = modelGiven(given.model);
+    const engine = engineGiven(given.engine);
+    const model = modelGiven(given.model, engine);
     if (given.when != null) {
       const when = whenGiven(given.when, now, true);
-      command = { ...command, folder: given.folder, text, images, model, when, sessions: [], paused: [], state: 'waiting' };
+      command = { ...command, folder: given.folder, text, images, model, engine, when, sessions: [], paused: [], state: 'waiting' };
       writeJson(commandAt(id), command);
       return { state: 'waiting', error: null, session: null };
     }
-    const session = randomUUID();
-    begun(session, given.folder, text, images, model);
-    command = { ...command, folder: given.folder, session, text, images, model, state: 'done' };
+    const chat = await begun(randomUUID(), given.folder, text, images, model, engine);
+    command = { ...command, folder: given.folder, session: chat.session, text, images, model, engine, state: 'done' };
+  } else if (kind === 'signin') {
+    const engine = engineGiven(text);
+    if (typeof given.address === 'string') signedIn(engine, given.address);
+    else signIn(engine);
+    command = { ...command, text: engine, state: 'done' };
   } else if (kind === 'cancel' && given.round === undefined) {
     const waiting = /^\d{1,18}$/.test(text ?? '') ? readJson(commandAt(Number(text))) : null;
     const said = waiting?.kind === 'say' && (waiting.state === 'sent' || waiting.state === 'done');
@@ -1414,7 +1670,7 @@ const ordered = async (given) => {
     const session = sessionGiven(given.session);
     const folder = folderOf(session, live);
     if (kind === 'rename') titleGiven(text);
-    if (kind === 'model' && modelGiven(text || null) === null) throw new Refusal(400, 'invalid_model');
+    if (kind === 'model' && modelGiven(text || null, engineFound(folder, session)) === null) throw new Refusal(400, 'invalid_model');
     if (!text) throw new Refusal(400, 'invalid_text');
     command = { ...command, folder, session, text, images: kind === 'say' ? imagesGiven(given.images) : [] };
     if (kind === 'say') undone(session);
@@ -1437,17 +1693,14 @@ const ordered = async (given) => {
   } else if (kind === 'move') {
     const session = sessionGiven(given.session);
     command = { ...command, folder: moved(session, given.round, live), round: given.round, session, state: 'done' };
-  } else if (kind === 'open' || kind === 'close' || kind === 'archive') {
+  } else if (kind === 'close' || kind === 'archive') {
     const session = sessionGiven(given.session);
     const folder = folderOf(session, live);
     command = { ...command, folder, session, label: labelOf(transcriptOf(folder, session)) };
-    if (kind === 'open') await released(session);
-    else {
-      console.log(`the owner's ${kind} ends the chat ${session}`);
-      dismissedBy(session, kind === 'archive');
-      if (kind === 'archive') archive([{ id: session, label: command.label }]);
-      await ended(session);
-    }
+    console.log(`the owner's ${kind} ends the chat ${session}`);
+    dismissedBy(session, kind === 'archive');
+    if (kind === 'archive') archive([{ id: session, label: command.label }]);
+    await ended(session);
     command.state = 'done';
   } else if (kind !== 'restart') {
     const { file, round } = openRound(given.round);
@@ -1602,7 +1855,7 @@ const FINISH =
   'Radni prostor se restarta čim svi chatovi stanu. Dovrši korak na kojem si, upiši stanje u bilješku koraka plana i stani; pozadinske naredbe završi ili zaustavi. Ništa novo ne počinji dok ti se nakon restarta ne javim.';
 
 // Each chat this service runs that works or waits on its owner is told to finish; one waiting is
-// answered with it. A chat in the editor cannot be told, and is waited for.
+// answered with it. A chat in a terminal cannot be told, and is waited for.
 const toldToFinish = (working) => {
   for (const { id, project } of working) {
     if (!isHosted(id)) continue;
@@ -1716,24 +1969,6 @@ const bodyOf = (request, most = 4096) =>
     request.on('error', reject);
   });
 
-// A panel follows the rounds of its folder, to draw each as a group of its sessions.
-const keptOf = (folder) =>
-  JSON.stringify({
-    rounds: roundFiles()
-      .filter(({ round }) => round.folder === folder)
-      .map(({ round }) => round),
-  });
-
-// Each panel's stream, by the folder it follows and what it was last sent.
-const streams = new Set();
-
-const sent = (stream) => {
-  const now = keptOf(stream.folder);
-  if (now === stream.last) return;
-  stream.last = now;
-  stream.response.write(`data: ${now}\n\n`);
-};
-
 // What the page shows of the register, the rounds and the gates.
 const shown = (live) =>
   JSON.stringify([
@@ -1745,6 +1980,7 @@ const shown = (live) =>
     scriptsOf(processes()),
     { ...usageOf(), at: null },
     modelsOf(),
+    enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
     hostedChats().map(({ session, model }) => [session, model]),
   ]);
 
@@ -1772,10 +2008,10 @@ const tell = async () => {
     led();
     culled();
     toldOf();
+    lettered();
     for (const command of deferred()) void carry(command);
     restartedWhenQuiet();
     const live = running();
-    for (const stream of streams) sent(stream);
     now = shown(live);
     moved = commandFiles().filter((command) => reported.get(command.id) !== movedTo(command));
   } catch (error) {
@@ -1898,22 +2134,9 @@ createServer(async (request, response) => {
     if (MEMORY.test(path)) {
       return answer(200, await memoryAnswered(request, path, address, bodyOf));
     }
+    if (AGENTS.test(path)) return answer(200, await agentsAnswered(request, path));
     if (request.method === 'POST' && path === '/ponistra/commands') {
       return answer(200, await ordered(await bodyOf(request, COMMAND_BODY)));
-    }
-    // What a chat's panel asks, from the browser that came through the workspace's door.
-    if (request.method === 'GET' && path === '/panel/rounds' && folder)
-      return answer(200, JSON.parse(keptOf(folder)));
-    if (request.method === 'GET' && path === '/panel/rounds/events' && folder) {
-      response.writeHead(200, {
-        'content-type': 'text/event-stream',
-        'cache-control': 'no-store',
-        'x-accel-buffering': 'no',
-      });
-      const stream = { folder, response, last: null };
-      streams.add(stream);
-      request.on('close', () => streams.delete(stream));
-      return sent(stream);
     }
     answer(404, { error: 'not_found' });
   } catch (error) {

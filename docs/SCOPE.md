@@ -33,9 +33,10 @@ Decided 2026-10-16.
 - Boards (D36): pages of HTML an agent writes or a user brings, shown as they are in a
   sandbox that keeps them from PONISTRA, with every page written over kept as a version,
   on a page of their own by the project or subject each belongs to (D47).
-- A code workspace for the installation's owner (D34): VS Code in the browser, with
-  the agent the owner installs and signs in to themselves; chosen at install, run
-  in the installation or at an address of the owner's elsewhere.
+- A code workspace for the installation's owner (D34): the Projects page with the
+  agent's chats, a terminal and the files of each project, the agent signed in to by
+  the owner themselves; chosen at install, run in the installation or at an address
+  of the owner's elsewhere.
 - The rest of a firm's day without Microsoft 365 (D15): a mail client over the
   mailboxes people already have, calendar and contacts, chat and meetings, on the
   same directory, Postgres, search and actions. Each organisation installs it on
@@ -98,7 +99,7 @@ libraries used as they are (psycopg and its pool are LGPL-3.0, and Django has
 no other Postgres driver). Fonts may also be SIL OFL-1.1, which allows
 bundling and embedding them in documents and PDFs (D9); the exception covers
 fonts only. Icons and images may be CC-BY, which asks for their authors' names in
-NOTICE (VS Code's codicons and Git's logo, D34). GPL programs only as an image's
+NOTICE. GPL programs only as an image's
 base system (Debian's shell and core utilities) and as git in the code workspace
 (D34): unmodified, run as commands of their own, linked into nothing of PONISTRA's,
 their source in Debian's archive. Excluded: GPL, AGPL, SSPL, BSL and every commercial or "Pro"
@@ -134,7 +135,7 @@ included.
 | Actions | one layer of operations on the document model in `apps/content`, used by actions, the importer and the model's tools; actions defined in the backend and shown through the command registry (D14); the document schema in `schema/schema.json`, read by the editor and by the backend through prosemirror-py, attribute values checked with jsonschema | BSD-3-Clause, MIT |
 | AI | the Claude API through its Python SDK, only for actions that need language and only after the user agrees (D14); the installation's key encrypted through cryptography; lingua knows a text's language on the server, with nothing sent (D35) | MIT; Apache-2.0 OR BSD-3-Clause; Apache-2.0 |
 | Outside agents | the MCP Python SDK's server at `/api/mcp` inside the backend's ASGI app, and its authorization-server handlers over a store in Postgres (`apps/agents`) for the OAuth sign-in with a consent page (D18), and keys a user makes for an agent on another machine, whose sign-in could only return to localhost on the browser's (the workspace gets its owner's by itself); tokens, keys and client secrets kept as digests | MIT |
-| Code workspace | code-server, VS Code in the browser, in the `workspace` service for the installation's owner alone, behind PONISTRA's sign-in, or elsewhere behind a door of the owner's; extensions from Open VSX, the agent's installed by the owner (D34) | MIT |
+| Code workspace | The workspace's own Node services over node-pty and ws, in the `workspace` service for the installation's owner alone, reached only through PONISTRA, or elsewhere at an https:// address of the owner's with its token; Claude Code from its own installer into the home (D34) | MIT |
 | Mail | a client over the account's own mailbox (D15): IMAPClient for IMAP, the standard library's smtplib for SMTP, nh3 for the text of an HTML part; mox as the mail server of the dev and check stacks; S/MIME and OpenPGP opened, signed and encrypted in the browser alone with keys from the vault (U5), through PKI.js and asn1js and OpenPGP.js (loaded once a sealed message is met), trust by the first key seen for an address | BSD-3-Clause, MIT, LGPL-3.0 (OpenPGP.js, unmodified) |
 | Contacts | one address book per user from every account (D15, S4): ActiveSync's Contacts folder and directory, Microsoft Graph's contacts, Google's CardDAV; vCard read and written by our own `apps/contacts/vcard.py`, phone numbers through phonenumbers; CardDAV for a phone's own app (RFC 6352, sync-collection RFC 6578) served by our own `apps/dav`, which CalDAV joins in S4-2, signed in with app passwords | Apache-2.0 |
 | Calendar | one calendar module per user over every account (D15, S4-2): Traveler's Calendar folder over ActiveSync read-only, Microsoft Graph's calendars and Google's older CalDAV endpoint taken once; iCalendar read and written through `icalendar`, recurrences expanded by the backend through `python-dateutil`'s rruleset; CalDAV for a phone's own app (RFC 4791, sync-collection RFC 6578) served by the same `apps/dav`, the same app passwords | BSD-3-Clause; Apache-2.0 OR BSD-3-Clause |
@@ -4378,57 +4379,45 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
   editor tipa vs code u ponistru", then "slažem se sa svim. nastavi"). The way Ivo
   builds software, talking to an agent that writes the code, needs a page with the
   folders, the files the agent writes and the agent beside them. code-server (MIT),
-  VS Code in the browser, is that page. The agent is its maker's own extension
-  (Claude Code), which the owner installs from Open VSX and signs in to with their
-  own account: Anthropic's terms let no third party offer claude.ai's sign-in or
-  hold its tokens, and PONISTRA touches neither.
-  - *One user.* A code-server is one person's: one home, one agent account, one
+  VS Code in the browser, was that page until SA5 (2026-12-04) made it Projects
+  itself (D52): the chats beside a terminal and the files of each project, with no
+  editor of VS Code's. The agent is its maker's own (Claude Code), which the owner
+  signs in to with their own account: Anthropic's terms let no third party offer
+  claude.ai's sign-in or hold its tokens, and PONISTRA touches neither.
+  - *One user.* A workspace is one person's: one home, one agent account, one
     terminal. The workspace is the installation's owner's alone, the e-mail named at
     install (`PONISTRA_WORKSPACE`); nobody else sees it, administrators included. A
     workspace for each user would need PONISTRA to start containers, which is root
     on the host.
-  - *The door.* `/code/` goes through PONISTRA's sign-in: Caddy, and Vite on the dev
-    host, ask the backend's door before every request and WebSocket. Opening it from
-    the rail waits on a recent confirmation (D33) and then holds for seven days in
-    that browser's session; signing out ends it.
-  - *A window away.* A window whose connection dropped keeps its extension host, agents
-    and terminals for three days, whatever other windows do; closing the tab ends them
-    at once.
-  - *Copying from the Claude panel.* A drag that brings the panel focus keeps its
-    selection, and a selection survives the window regaining focus: the extension
-    would move the cursor to its prompt at that moment and Ctrl+C would silently leave
-    the old clipboard. Right-clicking inline code selects it, so Copy has something to
-    copy. The image patches the page hosting webviews (`workspace/webview.mjs`), and
-    the build fails if that page changes.
+  - *Through PONISTRA alone.* The workspace serves no page of its own: the backend
+    reaches its `/ponistra/` routes with the token, which the workspace checks on
+    every request, and the owner reaches it only through the Projects page.
   - *Here or elsewhere.* At install the owner chooses where it runs: here, as the
-    `workspace` service behind PONISTRA's door, or elsewhere, on a machine of
-    their own at an https:// address (`PONISTRA_WORKSPACE_URL`) behind a door of
-    its own, such as Cloudflare Access or a VPN. Code in the rail then opens that
-    address in a tab; the installation runs, keeps and guards none of it. The same
-    image serves there, run with the installation's public address. Its scheme is
-    the system's, as PONISTRA's choice stays in PONISTRA's origin.
+    `workspace` service, or elsewhere, on a machine of their own at an https://
+    address (`PONISTRA_WORKSPACE_URL`) that the installation reaches with the same
+    token. The same image serves there, run with the installation's public address.
   - *Docker.* For a workspace here the owner chooses whether the agent may run
     Docker on the host (`compose.docker.yaml`, the socket mounted in). That is root
     on the host, and the question says so. Without it the workspace edits files and
     runs git and the agent, and reaches nothing else of the host.
-  - *The agent and PONISTRA.* On its first start the workspace lists PONISTRA's own
-    MCP server (D18) in the agent's configuration, at the installation's public
-    address (`PONISTRA_PUBLIC_URL`, which install writes). Once the owner consents
-    there, the agent reads and writes their documents, mail and calendar as any
-    outside agent does; PONISTRA holds none of its tokens. The browser that
-    consents is not where the agent runs, so the agent's panel takes the address
-    the consent lands on.
-  - *The image* (`workspace/`): Debian trixie with code-server's release, three of
-    its parts removed: the Copilot extension and GitHub's `@vscode/copilot-api`
-    (GitHub's own terms) and `terminal-suggest` (fish's completions, GPL-2). Git and
-    the SSH client, GitHub's CLI, Docker's CLI with compose and buildx, and nothing
-    more: an interpreter, a compiler or a database client comes in a container,
-    which the Docker choice above allows, and keeps the GPL exception to git and the
-    base system. PONISTRA's theme in both schemes, derived from `theme.css`; the
-    scheme is the one chosen in PONISTRA's account menu, read from the same origin
-    and followed live, else the system's. Telemetry, update checks and VS Code's own AI are off.
-  - *Data.* `volumes/workspace` is the owner's home: the projects, VS Code's settings
-    and extensions, the agent's sign-in and memory. The backup takes it with the rest.
+  - *The agent and PONISTRA.* On its start the workspace lists PONISTRA's own MCP
+    server (D18) in the agent's configuration, at the installation's public address
+    (`PONISTRA_PUBLIC_URL`, which install writes), with a key of the owner's that
+    PONISTRA hands the workspace for its token (`workspace/agent.mjs`): a sign-in in
+    the browser would send its code back to the browser's machine, which is never
+    the workspace's. The agent then reads and writes the owner's documents, mail and
+    calendar as any outside agent does; PONISTRA holds none of its tokens.
+  - *The image* (`workspace/`): Node.js on Debian trixie (slim) with the workspace's
+    own services and their two packages, node-pty and ws (MIT), node-pty built in a
+    full Node stage so the image carries no build tools. Git and the SSH client,
+    curl, GitHub's CLI, Docker's CLI with compose and buildx, and nothing more: an
+    interpreter, a compiler or a database client comes in a container, which the
+    Docker choice above allows, and keeps the GPL exception to git and the base
+    system. Claude Code is not in the image, as it comes under Anthropic's own terms:
+    on the first start `start.sh` puts it into the home with Claude Code's own
+    installer (`~/.local/bin/claude`), and from there it updates itself.
+  - *Data.* `volumes/workspace` is the owner's home: the projects, Claude Code, its
+    sign-in and memory. The backup takes it with the rest.
   - *Git.* Repositories live in the workspace; a remote (GitHub, GitLab, a firm's
     own) is the owner's choice. Gitea was weighed and left out: for one person git
     and the backup already keep the history, the agents' cloud features work with
@@ -4439,15 +4428,14 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
   - *Ivo's own*, the first elsewhere. Ivo's workspace on LXC 210 is the same image
     run from a directory of its own (`/mnt/docker/_infra/workspace`, with the host shell's
     tools layered on), as `bacinac` over `/home/bacinac` and `/mnt/docker` with the
-    host's Docker: the dev PONISTRA it edits cannot be its door, and his production
+    host's Docker: the dev PONISTRA it edits cannot be its host, and his production
     on mlaka will open it as its workspace elsewhere. It publishes no port; only the
     tunnel on LXC 210 reaches it, under the owner's code workspace name, which Cloudflare Access
     closes to Ivo's e-mail.
-  - *Licences*, checked over code-server 4.144.0's 264 packages: 0BSD (tslib, which
-    PONISTRA's charts already carried), BlueOak-1.0.0 (tar, minipass, lru-cache,
-    chownr, yallist), Python-2.0 (argparse), the Unlicense (tweetnacl) and CC-BY
-    (codicons, Git's logo) joined the rule, and git with the base system as its
-    one GPL exception; jschardet is LGPL-2.1+, used unmodified.
+  - *Licences.* The image's own packages are node-pty, ws and node-addon-api, all
+    MIT, with git and the base system as its one GPL exception. code-server's 264
+    packages, checked at 4.144.0, had brought 0BSD (tslib, which PONISTRA's charts
+    already carried), BlueOak-1.0.0, Python-2.0, the Unlicense and CC-BY into the rule.
 - **D35: translating what arrives in another language — approved 2026-11-03** (Ivo: "a
   što misliš da dodamo auto translate dokumenata i mailova", then "slažem se sa svim"). A
   document is translated once and on purpose (D14's Translate into a new tab), so nothing
@@ -4574,12 +4562,13 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     RS256 with a key the installation makes and keeps sealed in its database. The issuer is
     `<PUBLIC_URL>/api/identity`, so its discovery, keys, token and userinfo stay under `/api`;
     only the sign-in is a page of the app (`/authorize`), which signs a user in first where
-    needed, asks the D33 confirmation as opening the code workspace does, and sends the user
+    needed, asks the D33 confirmation as a terminal of Projects does, and sends the user
     straight back, with no consent screen, as the administrator registered the application.
     Refresh tokens are left out: an application keeps its own session and signs in again.
-  - *First use:* the owner's code workspace (D34) on a host of its own sits behind
-    oauth2-proxy (MIT) signing in here, which replaces Cloudflare Access in front of it, and
-    is reached on the LAN directly.
+  - *First use* was the owner's code workspace (D34) on a host of its own, behind oauth2-proxy
+    (MIT) signing in here in place of Cloudflare Access, until SA5 (2026-12-04) left the
+    workspace no page of its own to sign in to; the provider stays for the organisation's other
+    applications.
 - **D39: sharing outside the installation — approved 2026-11-05** (Ivo: "1 i 2 su mi
   interesantni", then "ove ideje možeš dodati u plan"). A document leaves the firm today only
   as a mail's attachment, a copy that drifts from its original; a link keeps the one original.
@@ -4901,23 +4890,21 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     (`GET /ponistra/chats/<id>`, the latest 100 messages, tool calls folded). No Anthropic API,
     Agent SDK (its licence is not permissive) or Remote Control: the work stays in the owner's
     subscription and in the transcript he would see anyway.
-  - *The workspace runs the chats, not the editor* (KR19, 2026-11-12). The service
-    (`workspace/chats.mjs`) holds one Claude Code process per chat, the extension's own binary
-    started as its panel starts it (stream-json in and out, permissions over stdio, `auto` mode,
-    `CLAUDE_CODE_ENTRYPOINT=claude-vscode` so it registers in `~/.claude/sessions`). A new chat or
+  - *The workspace runs the chats* (KR19, 2026-11-12). The service (`workspace/chats.mjs`)
+    holds one Claude Code process per chat, `~/.local/bin/claude` started as the editor's panel
+    started it (stream-json in and out, permissions over stdio, `auto` mode), which registers in
+    `~/.claude/sessions` as any session does. A new chat or
     round, a message with up to four images (PNG, JPEG, GIF, WebP, each ≤ 3.75 MB, uploaded by the
     owner and sent base64 as `image` blocks), Yes/No, a name, closing and archiving go straight to
-    that process; none opens the editor. The chats it runs are kept in `~/.claude/ponistra-hosted.json`
-    and resumed when the service starts. "Otvori chat" (`open`) lets the process go first and is
-    refused (`chat_working`) while the chat works or waits, so one session never runs in two
-    processes; should it all the same (an editor window kept alive by the 3-day reconnection
-    grace), the service ends the older idle process. A message to a chat working in the editor
-    waits until it is idle, then takes it over (`chat_busy` after an hour).
+    that process. The chats it runs are kept in `~/.claude/ponistra-hosted.json`
+    and resumed when the service starts. A chat carried on in a terminal (`claude --resume`) runs
+    there in a second process, and the service ends the older one as soon as it is idle, so one
+    session does not stay in two. A message to a chat working in a terminal waits until it is
+    idle, then takes it over (`chat_busy` after an hour).
   - *Yes / No* answer the process's permission request or question (`control_response`); a
     question with offered answers can be answered in words through a message. A chat waiting on
     its owner stands under "Čeka vas" with what it asks.
-  - *Archive* ends the chat's process wherever it runs; an editor window that brings back an
-    archived chat's tab when it loads closes it, and the chat drops among the closed ones.
+  - *Archive* ends the chat's process wherever it runs, and the chat drops among the closed ones.
   - *Hearing the coordinator:* Claude Code's `Stop` and `Notification` hooks, configured in the
     workspace image's managed settings, write `~/.claude/ponistra-heard/<session>.json`; a change
     for a round's coordinator becomes a push to the owner (what it said, or that it waits) from
@@ -4926,11 +4913,21 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     with the session the notice names, and opens the Code page only when the answer fails.
   - *A round* is the file `~/.claude/ponistra-rounds/<round>.json` the `nastavi` skill writes. The
     service names its coordinator once (`named`), starts its chats once it is `started`, each with a
-    session id it assigns, and ends them once it is `closed` (`ended`); each panel only draws the
-    round as a group in its list of sessions. No window owns a round (KR14's `claim` is gone).
+    session id it assigns, and ends them once it is `closed` (`ended`). No window owns a round (KR14's `claim` is gone).
+  - *A chat's report* (SA8, 2026-12-04): each chat of a round is told with its task to report
+    through Ponistra's tool `report_to_round` (`done`, `working`, `waiting`), kept as `report` of
+    its chat in the round's file. `projects.mjs` alone decides what stands: a report holds while
+    the chat rests (idle or closed, not cut short); each member is listed with `report` and
+    `shown` (`done`, `waiting`, `working` from its report, `unreported` at rest without one, else
+    its live state), each round with `finished` (started, with chats, all reported `done`). The
+    page, `notices.py` and consolidating by itself only read these. A word to a chat does not
+    clear its report, so a round consolidating, which messages its chats, does not start again.
+    An engine without MCP over HTTP (Antigravity) reaches Ponistra's tools through
+    `workspace/mcp-stdio.mjs`, a stdio bridge to the Streamable HTTP server with the same key and
+    chat mark.
   - *Consolidate by itself* is on for each round unless switched off. When every chat of a round
-    is done and its coordinator idle, the backend sends the coordinator "objedini sam od sebe"
-    once; the `objedini` skill then runs without asking, and any question, error or chat still at
+    has reported it is done and its coordinator is idle, the backend sends the coordinator
+    "objedini sam od sebe" once; the `objedini` skill then runs without asking, and any question, error or chat still at
     work stops it with a notice, the round waiting for its owner. A push never goes by itself.
   - *The agent's memory* (MEM1–MEM5, 2026-11-12). The memory files stay the source; Postgres
     (`apps/memory`) keeps only proposals, their history and what was last analysed. The workspace
@@ -4953,13 +4950,12 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     on the subscription, over the files whose hash changed since the last analysis; it proposes only
     through the MCP tool `propose_memory`, which takes the workspace owner alone. New proposals
     reach the owner as a push with Yes and No; a nightly pass at 04:00 runs only when switched on.
-    The owner's workspace door must let the three memory routes through to the token.
   - *A terminal* per project (KR25, 2026-11-12): xterm.js in the page, a WebSocket to the backend
     (`/api/workspace/terminal`, only under a fresh D33 confirmation, which a POST to the same path
     asks for first), relayed with the token to the workspace's `/ponistra/terminal`
     (`workspace/terminal.mjs`), where a login shell runs in a pseudo-terminal in the project's
-    folder for as long as the socket lives. node-pty and ws come from code-server itself, so the
-    image needs no build tools. Binary frames carry what is typed and shown, a text frame
+    folder for as long as the socket lives. node-pty and ws are the image's own packages, node-pty
+    built in a full Node stage, so the image carries no build tools. Binary frames carry what is typed and shown, a text frame
     `{cols, rows}` resizes; the socket closes with 4000 once the shell exits.
   - *Files* (ML6, 2026-11-22). The Files tab is the shared file browser of D54 (`FileBrowser` in
     `files.tsx`) over the workspace's project folder as its source: browse, preview with a picture

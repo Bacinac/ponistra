@@ -57,6 +57,7 @@ EVERY_BROWSER_TEST = re.compile(
     r"|backend/apps/users/management/commands/e2e_session\.py|frontend/Caddyfile"
 )
 SHELF = re.compile(r"e2e/shelf/.*")
+WORKSPACE = re.compile(r"workspace/.*\.mjs")
 PHONE = "tests/phone.spec.ts"
 CORPUS = "apps/engine/tests/"
 # What tells the languages apart: a change here runs the corpus in each of them.
@@ -575,12 +576,15 @@ def plan() -> None:
     e2e: set[str] = set()
     edited: set[str] = set()
     every_e2e = backend = frontend = everything = False
-    every_pytest = every_vitest = every_corpus = stack = False
+    every_pytest = every_vitest = every_corpus = stack = workspace = False
     index = None
 
     for path in changed:
         if EVERYTHING.fullmatch(path):
             everything = True
+            continue
+        if WORKSPACE.fullmatch(path):
+            workspace = True
             continue
         if UNTESTED.fullmatch(path):
             continue
@@ -715,7 +719,8 @@ def plan() -> None:
             everything = True
 
     if everything:
-        backend = frontend = every_pytest = every_vitest = every_e2e = every_corpus = True
+        backend = frontend = workspace = True
+        every_pytest = every_vitest = every_e2e = every_corpus = True
     corpus = {CORPUS} if every_corpus else {test for test in pytest if test.startswith(CORPUS)}
     pytest -= corpus
     mark = icu = "-"
@@ -748,6 +753,7 @@ def plan() -> None:
         full=everything,
         backend=backend,
         frontend=frontend,
+        workspace=workspace,
         stack=stack,
         pytest="all" if every_pytest else sorted(pytest),
         vitest="all"
@@ -769,7 +775,18 @@ def plan() -> None:
 
 
 def write(
-    full: bool, backend, frontend, stack, pytest, vitest, e2e, corpus, languages, mark, icu
+    full: bool,
+    backend,
+    frontend,
+    workspace,
+    stack,
+    pytest,
+    vitest,
+    e2e,
+    corpus,
+    languages,
+    mark,
+    icu,
 ) -> None:
     """plan.env, and the tests to run in pytest.txt (the corpus's among them), vitest.txt and
     e2e.txt; `all` is every test of its kind, pytest's but the corpus."""
@@ -789,6 +806,7 @@ def write(
         (RUN / f"{name}.txt").write_text("".join(f"{test}\n" for test in tests))
     (RUN / "plan.env").write_text(
         f"FULL={int(full)}\nBACKEND={int(backend)}\nFRONTEND={int(frontend)}\n"
+        f"WORKSPACE={int(workspace)}\n"
         f"STACK={int(stack)}\nPYTEST={amount(pytest)}\nVITEST={amount(vitest)}\n"
         f"E2E={amount(e2e)}\nCORPUS={amount(corpus)}\nLANGUAGES={languages}\n"
         f"FINGERPRINT={mark}\nICU={icu}\n"

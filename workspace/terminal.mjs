@@ -8,12 +8,8 @@
 // A newer socket for the project takes the shell over and the older closes with TAKEN. Once the
 // shell exits the socket closes with EXITED.
 //
-// node-pty and ws are code-server's own (both MIT), built for the node that runs this service.
-import { createRequire } from 'node:module';
-
-const vscode = createRequire('/usr/lib/code-server/lib/vscode/package.json');
-const pty = vscode('node-pty');
-const { WebSocketServer } = vscode('ws');
+import pty from 'node-pty';
+import { WebSocketServer } from 'ws';
 
 export const TERMINAL = '/ponistra/terminal';
 export const EXITED = 4000;

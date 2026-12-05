@@ -1,11 +1,10 @@
-"""The owner's code workspace (D34): where it is, opening the one here, and the door Caddy and
-Vite ask before every request and WebSocket that reaches it. One elsewhere has a door of its own.
-The workspace lists its projects, chats and rounds of chats when asked, shows a chat's transcript,
-carries out what the owner asks of it from the page of code (each a `Command` it reports on as it
-goes, D52), shows and changes the files of its projects in the file browser Documents shows a
-network location in (PJ6, ML6), and says when what it lists changed, which reaches the owner's
-tabs as the area `workspace`. Each project it lists is matched here with
-the board of its plan, `Plan <name>`."""
+"""The owner's code workspace (D34), here or at an address of its own. The workspace
+lists its projects, chats and rounds of chats when asked, shows a chat's transcript, carries out
+what the owner asks of it from the page of code (each a `Command` it reports on as it goes,
+D52), shows and changes the files of its projects in the file browser Documents shows a network
+location in (PJ6, ML6), and says when what it lists changed, which reaches the owner's tabs as
+the area `workspace`. Each project it lists is matched here with the board of its plan, `Plan
+<name>`."""
 
 import asyncio
 import base64
@@ -47,14 +46,10 @@ from apps.users.sessions import fresh
 from . import plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
-from .models import Aside, Command, Limits, Removal, Sheet
-from .remote import kept_here
+from .models import Aside, Command, Hidden, Limits, Removal, Sheet
 
 logger = logging.getLogger(__name__)
 
-OPENED = "workspace_opened_at"
-# A window reconnecting through a closed door cannot sign in, its WebSocket only fails.
-OPEN_FOR = timedelta(days=7)
 AREA = "workspace"
 REMOVED = 1000
 ZIPPED = 1000
@@ -64,8 +59,11 @@ SNIFFED = 1024
 ROUND = re.compile(r"[A-Za-z0-9._-]{1,100}")
 SESSION = re.compile(r"[0-9a-f-]{36}")
 PLACE = re.compile(r"\d{1,15}")
-# Claude Code's short name of a model, which the workspace checks against those it offers.
-MODEL = re.compile(r"[a-z0-9.-]{1,40}")
+# An engine's name of a model, which the workspace checks against those its engine offers.
+MODEL = re.compile(r"[A-Za-z0-9._:/-]{1,60}")
+ENGINE = re.compile(r"[a-z]{1,20}")
+# What the browser brought back from an engine's sign-in: the address it was sent to, or a code.
+ADDRESS = re.compile(r"[\x21-\x7e]{1,4096}")
 HASH = re.compile(r"[0-9a-f]{64}")
 BY_NAME = icu.Collator.createInstance(icu.Locale("hr"))
 LISTED = 50
@@ -89,7 +87,6 @@ BY_SESSION = {
     Kind.ANSWER,
     Kind.RENAME,
     Kind.MODEL,
-    Kind.OPEN,
     Kind.CLOSE,
     Kind.ARCHIVE,
     Kind.STOP,
@@ -128,20 +125,6 @@ AFTER = {
 
 def owns(user) -> bool:
     return bool(settings.WORKSPACE) and user.is_active and user.email.lower() == settings.WORKSPACE
-
-
-def workspace_of(user) -> dict | None:
-    if not owns(user):
-        return None
-    return {"url": settings.WORKSPACE_URL or "/code/", "here": kept_here()}
-
-
-@api("POST", confirmed=("POST",), confirmed_for=CONFIRMED_FOR)
-def opened(request):
-    if not owns(request.user) or not kept_here():
-        return JsonResponse({"error": "not_the_owner"}, status=403)
-    request.session[OPENED] = timezone.now().isoformat()
-    return JsonResponse({"ok": True})
 
 
 @api("POST", confirmed=("POST",), confirmed_for=CONFIRMED_FOR)
@@ -215,7 +198,30 @@ async def projects(request):
     for project in found:
         project["plan"] = plans.get(project.get("name"))
     await database(_aside)(request.user, found)
+    listed["hidden"] = await database(_hidden)(request.user)
     return JsonResponse(listed)
+
+
+def _hidden(user) -> list[str]:
+    return sorted(Hidden.objects.filter(owner=user).values_list("engine", flat=True))
+
+
+@api("POST")
+async def engines(request):
+    """Whether an engine's plan's limits stand in the side bar of Projects."""
+    if not owns(request.user):
+        return JsonResponse({"error": "not_the_owner"}, status=403)
+    given = body(request)
+    name, limits = given.get("name"), given.get("limits")
+    if not isinstance(name, str) or not ENGINE.fullmatch(name):
+        raise Refused(400, "invalid_engine")
+    if not isinstance(limits, bool):
+        raise Refused(400, "invalid_limits")
+    if limits:
+        await database(Hidden.objects.filter(owner=request.user, engine=name).delete)()
+    else:
+        await database(Hidden.objects.get_or_create)(owner=request.user, engine=name)
+    return HttpResponse(status=204)
 
 
 @api("GET")
@@ -712,7 +718,8 @@ def _when(given, repeats: bool) -> dict:
 
 def _asked_of(user, given: dict) -> tuple[dict, dict]:
     """The fields of a command of its kind, each checked before it reaches the workspace, and what
-    only goes with it there: the images, and the model a new chat starts on."""
+    only goes with it there: the images, the engine and model a new chat starts on, and what the
+    browser brought back from an engine's sign-in, which Ponistra does not keep."""
     kind = given.get("kind")
     if kind not in Kind.values:
         raise Refused(400, "invalid_command")
@@ -743,6 +750,15 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
         fields.update(folder=folder, text=_text(given))
         if given.get("model") is not None:
             carried["model"] = _model(given["model"])
+        if given.get("engine") is not None:
+            carried["engine"] = _engine(given["engine"])
+    elif kind == Kind.SIGNIN:
+        fields["text"] = _engine(given.get("text"))
+        address = given.get("address")
+        if address is not None:
+            if not isinstance(address, str) or not ADDRESS.fullmatch(address.strip()):
+                raise Refused(400, "invalid_address")
+            carried["address"] = address.strip()
     elif kind == Kind.SAY:
         fields["text"] = _text(given)
     elif kind == Kind.ANSWER:
@@ -770,6 +786,12 @@ def _model(model) -> str:
     if not isinstance(model, str) or not MODEL.fullmatch(model):
         raise Refused(400, "invalid_model")
     return model
+
+
+def _engine(engine) -> str:
+    if not isinstance(engine, str) or not ENGINE.fullmatch(engine):
+        raise Refused(400, "invalid_engine")
+    return engine
 
 
 def _round_of(given: dict) -> str:
@@ -1205,19 +1227,6 @@ def hours(request):
     if month is not None and not MONTH.fullmatch(month):
         raise Refused(400, "invalid_month")
     return JsonResponse(measured.hours(month))
-
-
-def door(request):
-    since = request.session.get(OPENED)
-    if (
-        request.user.is_authenticated
-        and owns(request.user)
-        and kept_here()
-        and since is not None
-        and timezone.now() - datetime.fromisoformat(since) < OPEN_FOR
-    ):
-        return HttpResponse(status=204)
-    return HttpResponse(status=403)
 
 
 SHEET_KINDS = {kind.value for kind in Sheet.Kind}

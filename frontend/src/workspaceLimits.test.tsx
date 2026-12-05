@@ -19,7 +19,7 @@ afterEach(() => {
 function shown(usage: Usage | null, onMeasure?: () => void) {
   return render(
     <I18nProvider>
-      <Limits usage={usage} onMeasure={onMeasure} />
+      <Limits usage={usage} heading="Anthropic" onMeasure={onMeasure} />
     </I18nProvider>,
   );
 }

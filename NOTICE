@@ -17,7 +17,6 @@ Third-party material in this repository keeps its own licence:
   ECMA-376 as Apache POI ships them (Apache-2.0, Apache Software Foundation),
   its licence in LICENSE-poi.txt beside it.
 Dependencies installed at build time keep their own licences and notices. The
-code workspace's image (workspace/, D34) carries code-server's and VS Code's as
-their release ships them, codicons (CC-BY-4.0, Microsoft) and Git's logo
-(CC-BY-3.0, Jason Long) among them, and Debian's copyright files for git and the
-base system, whose source Debian's archive keeps.
+code workspace's image (workspace/, D34) carries Node.js's licence, node-pty's,
+ws's and node-addon-api's (MIT) in their packages, and Debian's copyright files
+for git and the base system, whose source Debian's archive keeps.

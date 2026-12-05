@@ -12,13 +12,16 @@
     "tool:find_contacts",
     "tool:get_run",
     "tool:list_calendars",
+    "tool:list_chats",
     "tool:list_collections",
     "tool:list_events",
     "tool:list_folder",
     "tool:list_mail",
     "tool:list_tasks",
+    "tool:mark_round",
     "tool:me",
     "tool:move_board",
+    "tool:open_round",
     "tool:operations_schema",
     "tool:read_attachment",
     "tool:read_board_data",
@@ -26,8 +29,10 @@
     "tool:read_help",
     "tool:read_message",
     "tool:read_tab",
+    "tool:report_to_round",
     "tool:search",
     "tool:search_help",
+    "tool:send_message",
     "tool:write_board",
     "tool:write_board_data"
   ],
@@ -64,6 +69,12 @@
     "backend/apps/agents/tools.py#MAIL_DOES": "0707abc2b902",
     "backend/apps/agents/tools.py#_mail_tool": "598ab54b820b",
     "backend/apps/agents/tools.py#_acted": "c0987e1e9dc6",
-    "backend/apps/agents/tools.py#list_collections": "36fd4f90cf4b"
+    "backend/apps/agents/tools.py#list_collections": "36fd4f90cf4b",
+    "backend/apps/agents/tools.py#list_chats": "c01fcc407e17",
+    "backend/apps/agents/tools.py#send_message": "fba106510979",
+    "backend/apps/agents/tools.py#open_round": "d9a8c6cdaf48",
+    "backend/apps/agents/tools.py#mark_round": "29b9167555fe",
+    "backend/apps/agents/tools.py#report_to_round": "58c0913d1cc3",
+    "backend/apps/agents/tools.py#_in_workspace": "d6723ca89aa2"
   }
 }
