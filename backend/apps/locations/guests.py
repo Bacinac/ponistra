@@ -28,6 +28,7 @@ REFUSALS = [
     ("no such guest", Failed("guest_missing", 404)),
     ("not possible in the guest's current state", Failed("guest_not_running")),
     ("guests are unavailable", Failed("guest_unavailable", 503)),
+    ("no Docker in the guest", Failed("docker_missing", 404)),
 ]
 # Why a machine lists no guests, by the status its link answered.
 LISTING = {503: "guest_offline", 504: "location_unreachable"}
@@ -75,7 +76,12 @@ async def listed(user) -> list[dict]:
                 log.warning("%s did not list its guests: %s %s", computer.name, status, body[:200])
         else:
             shown["guests"] = [
-                {"name": guest["name"], "kind": guest.get("kind", ""), "status": guest["status"]}
+                {
+                    "name": guest["name"],
+                    "kind": guest.get("kind", ""),
+                    "status": guest["status"],
+                    "recipe": guest.get("recipe", ""),
+                }
                 for guest in sorted(json.loads(body), key=lambda guest: guest["name"])
                 if _offered(guest, account)
             ]

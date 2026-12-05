@@ -1,18 +1,27 @@
-"""Which Docker hosts an administrator reaches, and the line for the server's `authorized_keys`."""
+"""Which Docker hosts a person reaches: the locations an administrator made one, with the line for
+the server's `authorized_keys`, and the guests of the machines they manage, whose Docker comes over
+the machine's link (DT9)."""
 
-from dataclasses import replace
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
+from urllib.parse import urlencode
 
 from apps.access.models import Role
+from apps.computers import link, streams
+from apps.computers.models import Computer
 from apps.core.api import Refused
 from apps.core.asyncdb import database
 from apps.core.sealed import opened
+from apps.locations import guests
 from apps.locations import reach as locations
 from apps.locations.models import Location
-from apps.locations.remote import Failed
+from apps.locations.remote import Failed, Remote
 from apps.locations.sftp import Target
 from apps.network.models import Tunnel
 
-from .engine import Engine
+from . import compose
+from .engine import DIAL, FAILURES, Carried, Engine, Process, Stream
 from .models import Host
 
 SEALED = "docker_host"
@@ -74,10 +83,99 @@ def engine(held: Host) -> Engine:
     async def learned(known: str) -> None:
         await database(_known)(held.location_id, known)
 
-    return Engine(reached, learned)
+    return Engine(
+        lambda: Process(reached, DIAL).open(),
+        lambda verb, folder: Process(reached, compose.command(verb, folder)).open(),
+        learned,
+        reached.known_hosts,
+    )
+
+
+def _ended(stream: Stream) -> Failed:
+    """Why a guest's Docker ended without its answer: what the daemon or the guest said."""
+    code, reason = stream.ended or (1006, "")
+    if code == 1011:
+        for pattern, failed in FAILURES:
+            if pattern.search(reason):
+                return Failed(failed)
+    return guests.why(stream)
+
+
+def _refused(error: streams.Refused) -> Failed:
+    failed = guests.refused(error)
+    if failed.error == "guest_owned":
+        return Failed("docker_guest_owned", 403)
+    if failed.error == "guest_not_running":
+        return Failed("docker_guest_not_running")
+    return failed
+
+
+def guest_engine(computer: Computer, guest: str, account: str) -> Engine:
+    """The daemon in the guest, run as `account` so that a guest with an owner opens only for
+    them; each pipe a stream of the machine's link."""
+
+    def carried(path: str) -> Awaitable[Carried]:
+        async def opening() -> Stream:
+            try:
+                return await streams.opened(computer, "GET", path, account)
+            except streams.Refused as error:
+                raise _refused(error) from None
+
+        return Carried(opening, _ended).open()
+
+    at = f"/v1/guests/{guest}"
+    return Engine(
+        lambda: carried(f"{at}/docker"),
+        lambda verb, folder: carried(f"{at}/compose?{urlencode({'verb': verb, 'dir': folder})}"),
+    )
+
+
+@dataclass
+class Docker:
+    """A Docker host as a view reaches it: its daemon, how the page names it, the folder of a
+    stack at a path of its files, and those files."""
+
+    engine: Engine
+    shown: dict
+    folder: Callable[[str], str]
+    files: Callable[[], Awaitable[Remote]]
+    held: Host | None = None
+
+
+def guest(user, computer: object, name: object) -> Docker:
+    """The guest of a machine the user manages, as its Docker host."""
+    found = guests.managed(user, computer)
+    named = guests.named(name)
+    return Docker(
+        guest_engine(found, named, link.account(user)),
+        {"computer": str(found.pk), "guest": named, "name": f"{found.name} / {named}"},
+        compose.guest_folder,
+        lambda: guests.reached(found, named, user),
+    )
 
 
 @database
-def reached(user, pk, needs: Role = Role.READ) -> tuple[Host, Engine]:
-    held = host(user, pk, needs)
-    return held, engine(held)
+def reached(user, where: dict, needs: Role = Role.READ) -> Docker:
+    """The Docker host the request names: a location by `pk`, or a guest by `computer` and
+    `guest`, whose manager covers every role as its Docker is root in it."""
+    if "pk" not in where:
+        return guest(user, where["computer"], where["guest"])
+    held = host(user, where["pk"], needs)
+    return Docker(
+        engine(held),
+        {},
+        lambda path: compose.folder_of(held.location.path, path),
+        lambda: locations.reached(held.location),
+        held,
+    )
+
+
+def guest_of(given: str) -> tuple[uuid.UUID, str] | None:
+    """A guest as a page names it among Docker hosts, `<machine>/<guest>`."""
+    computer, slash, name = given.partition("/")
+    if not slash:
+        return None
+    try:
+        return uuid.UUID(computer), name
+    except ValueError:
+        return None

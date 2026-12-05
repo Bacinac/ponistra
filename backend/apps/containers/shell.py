@@ -3,7 +3,8 @@ an exec of the Engine API with a terminal, its stream hijacked over the same ssh
 page as the workspace's terminal speaks (`apps.workspace.terminal`), which the page asks first
 over POST for the confirmation:
 
-    browser → {"host": <location id>, "container": <id>, "cols": …, "rows": …}
+    browser → {"host": <location id> or <machine id>/<guest>, "container": <id>, "cols": …,
+               "rows": …}
     then binary frames both ways; {"cols": …, "rows": …} resizes; {"close": true} ends it;
     "ping" is answered "pong".
 
@@ -17,10 +18,12 @@ from contextlib import suppress
 from importlib import import_module
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 
 from apps.access.models import Role
 from apps.collab.server import Signed, refuse, same_origin, signed_in
+from apps.computers.models import Computer
 from apps.core.api import Refused, api
 from apps.core.asyncdb import database
 from apps.locations.remote import Failed
@@ -46,10 +49,15 @@ ID = 128
 SHELL = ["sh", "-c", "command -v bash >/dev/null && exec bash -l || exec sh -l"]
 
 
+def _docker_user(user) -> bool:
+    """An administrator, or who manages a machine whose guests may hold Docker."""
+    return user.is_staff or Computer.objects.managed(user).exists()
+
+
 @api("POST", confirmed=("POST",))
 async def confirmed(request):
-    """Answers once the administrator has shown who they are, which the socket then requires."""
-    if not request.user.is_staff:
+    """Answers once the person has shown who they are, which the socket then requires."""
+    if not await database(_docker_user)(request.user):
         raise Refused(403, "forbidden")
     return HttpResponse(status=204)
 
@@ -79,14 +87,18 @@ def _opening(text: str | None) -> tuple[str, str, int, int] | None:
 @database
 def _admitted(signed: Signed, host: str) -> Engine | None:
     user = User.objects.filter(pk=signed.user).first()
-    if user is None or not user.is_staff:
+    if user is None:
         return None
     session = import_module(settings.SESSION_ENGINE).SessionStore(signed.session)
     if not fresh(session.get(CONFIRMED)):
         return None
     try:
+        if guest := reach.guest_of(host):
+            return reach.guest(user, *guest).engine
+        if not user.is_staff:
+            return None
         return reach.engine(reach.host(user, host, Role.EDIT))
-    except Refused:
+    except Refused, ValidationError:
         return None
 
 
@@ -128,7 +140,7 @@ async def _shell(receive, send, engine: Engine, container: str, cols: int, rows:
     )
     exec_id = made["Id"]
 
-    # Each resize is an ssh of its own, so a window dragged sends only the size it ends at.
+    # Each resize is a pipe of its own, so a window dragged sends only the size it ends at.
     wanted: list[tuple[int, int]] = []
     resizing: asyncio.Task | None = None
 

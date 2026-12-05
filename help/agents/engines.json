@@ -9,6 +9,6 @@
     "frontend/src/workspaceEngines.tsx#EngineAccounts": "a1e22867145c",
     "frontend/src/workspaceEngines.tsx#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
-    "workspace/chats.mjs": "dfb3f704f05c"
+    "workspace/chats.mjs": "2a9ca7bf338f"
   }
 }

@@ -19,6 +19,8 @@ import { button, primaryButton } from '../styles';
 import {
   act,
   dockerError,
+  hostHref,
+  isGuestHost,
   useDockerChange,
   useDockerHosts,
   useStack,
@@ -57,12 +59,12 @@ export function StateLabel({ container }: { container: Pick<Container, 'state' |
 
 /** What a container does from its row: its log, a shell in it, start, stop, restart. */
 export function ContainerMenu({
-  location,
+  host,
   container,
   onOpen,
   onFailed,
 }: {
-  location: string;
+  host: string;
   container: Container;
   onOpen: (open: Open) => void;
   onFailed: (error: Error | null) => void;
@@ -70,7 +72,7 @@ export function ContainerMenu({
   const { t } = useI18n();
   const acted = useDockerChange((action: string) => {
     onFailed(null);
-    return act(location, container.id, action);
+    return act(host, container.id, action);
   });
   const run = (action: string) => acted.mutate(action, { onError: onFailed });
   const running = container.state === 'running';
@@ -99,23 +101,23 @@ export function ContainerMenu({
 }
 
 export function Opened({
-  location,
+  host,
   path,
   open,
   onClose,
 }: {
-  location: string;
+  host: string;
   path: string;
   open: Open;
   onClose: () => void;
 }) {
   if (open === null) return null;
   if (open.type === 'verb')
-    return <OutputDialog location={location} path={path} verb={open.verb} onClose={onClose} />;
+    return <OutputDialog host={host} path={path} verb={open.verb} onClose={onClose} />;
   const Dialog = open.type === 'logs' ? LogsDialog : ShellDialog;
   return (
     <Dialog
-      location={location}
+      host={host}
       container={open.container.id}
       name={open.container.name}
       onClose={onClose}
@@ -123,29 +125,31 @@ export function Opened({
   );
 }
 
-/** Beside a folder of a location on a Docker host (D55): the stack its compose file makes, its
- * containers and what compose does with it; at the location's root, the way to the host. Only
- * an administrator sees it, as Docker on a host is root on it. */
+/** Beside a folder of a Docker host's files (D55): the stack its compose file makes, its
+ * containers and what compose does with it; at the files' root, the way to the host. A location's
+ * only an administrator sees, as Docker on a host is root on it; a guest's who manages its machine
+ * (DT9), as its files are root's in it too. */
 export function ContainersAside({
-  location,
+  host,
   path,
   listedAt,
 }: {
-  location: string;
+  host: string;
   path: string;
   listedAt: number;
 }) {
   const { t } = useI18n();
   const admin = Boolean(useSession().data?.user?.is_admin);
-  const hosts = useDockerHosts(admin);
-  const host = hosts.data?.hosts.some((each) => each.location === location) ?? false;
-  const stack = useStack(location, path, host, listedAt);
+  const hosts = useDockerHosts(admin && !isGuestHost(host));
+  const known =
+    isGuestHost(host) || (hosts.data?.hosts.some((each) => each.location === host) ?? false);
+  const stack = useStack(host, path, known, listedAt);
   const [open, setOpen] = useState<Open>(null);
   const [failed, setFailed] = useState<Error | null>(null);
   const navigate = useNavigate();
-  if (!host) return null;
+  if (!known) return null;
   const toHost = (
-    <Link to={`/docker/${location}`} className={button}>
+    <Link to={hostHref(host)} className={button}>
       <Server size={16} aria-hidden />
       {t('docker.host')}
     </Link>
@@ -194,7 +198,7 @@ export function ContainersAside({
           <MenuItem
             icon={Server}
             label={t('docker.host')}
-            onSelect={() => navigate(`/docker/${location}`)}
+            onSelect={() => navigate(hostHref(host))}
           />
         </ActionsMenu>
       </div>
@@ -220,7 +224,7 @@ export function ContainersAside({
               </div>
               <StateLabel container={container} />
               <ContainerMenu
-                location={location}
+                host={host}
                 container={container}
                 onOpen={setOpen}
                 onFailed={setFailed}
@@ -229,7 +233,7 @@ export function ContainersAside({
           ))}
         </ul>
       )}
-      <Opened location={location} path={path} open={open} onClose={() => setOpen(null)} />
+      <Opened host={host} path={path} open={open} onClose={() => setOpen(null)} />
     </section>
   );
 }

@@ -7,8 +7,9 @@ from uuid import UUID
 
 import httpx2
 import pytest
-from anyio import create_task_group, move_on_after
+from anyio import create_task_group, fail_after, move_on_after, sleep
 from asgiref.sync import async_to_sync
+from django.db import connection
 from django.test import Client
 from django.utils import timezone
 
@@ -213,6 +214,11 @@ def test_the_owner_reads_a_chat_on_from_a_place_in_its_transcript(owner, workspa
                 "model": "gpt-5.5-codex",
             },
         ),
+        (
+            {"kind": "chat", "from": SESSION, "engine": "codex", "model": "gpt-5.5-codex"},
+            {"from": SESSION, "engine": "codex", "model": "gpt-5.5-codex"},
+        ),
+        ({"kind": "chat", "from": SESSION}, {"from": SESSION}),
         ({"kind": "signin", "text": "codex"}, {"text": "codex"}),
         (
             {
@@ -344,6 +350,12 @@ def test_a_message_carries_no_file_but_an_image_of_its_own(owner, workspace):
         ({"kind": "move", "session": SESSION}, "invalid_round"),
         ({"kind": "move", "round": ROUND}, "invalid_session"),
         ({"kind": "chat", "folder": "work", "text": "nastavi"}, "invalid_folder"),
+        ({"kind": "chat", "from": "../projects"}, "invalid_session"),
+        ({"kind": "chat", "from": SESSION, "engine": "Codex"}, "invalid_engine"),
+        (
+            {"kind": "chat", "from": SESSION, "when": {"on": "below", "percent": 40}},
+            "invalid_when",
+        ),
         (
             {"kind": "chat", "folder": "/work/alpha", "text": "x", "model": "Opus 5.5"},
             "invalid_model",
@@ -641,6 +653,22 @@ def test_without_a_token_no_change_is_heard(client, settings):
     assert client.post("/api/workspace/changed", HTTP_AUTHORIZATION="Bearer ").status_code == 403
 
 
+def _listened() -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND query = %s",
+            [f"LISTEN {live.CHANGES}"],
+        )
+        return cursor.fetchone() is not None
+
+
+async def _listening() -> None:
+    """Until live's listener has begun to listen: a change told before then reaches no tab."""
+    with fail_after(5):
+        while not await database(_listened)():
+            await sleep(0.05)
+
+
 @pytest.mark.anyio
 @pytest.mark.django_db(transaction=True)
 async def test_a_change_in_the_workspace_reaches_its_owners_tabs(settings):
@@ -651,6 +679,7 @@ async def test_a_change_in_the_workspace_reaches_its_owners_tabs(settings):
         tg.start_soon(live.listen)
         tab = Tab(cookie, tg)
         await tab.state()
+        await _listening()
 
         def told():
             return Client().post("/api/workspace/changed", HTTP_AUTHORIZATION="Bearer token")
@@ -672,6 +701,7 @@ async def test_a_project_put_under_others_reaches_its_owners_tabs():
         tg.start_soon(live.listen)
         tab = Tab(cookie, tg)
         await tab.state()
+        await _listening()
         await database(Aside.objects.create)(owner=ana, name="alpha")
         heard = set()
         with move_on_after(5):

@@ -37,6 +37,10 @@ U izborniku retka kontejnera, u stogu ili na stranici domaćina:
 3. Pojedinačnu stavku koja se ne koristi uklanjate u izborniku njezina retka s {t:docker.remove}; zaustavljeni kontejner također.
 4. Gumbi iznad popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Nakon potvrde ispod stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
 
+### Docker gosta na računalu
+
+Gost izrađen receptom Docker na računalu s Ponistra OS-om Docker je domaćin bez ikakva upisa: ne dodaje se ovdje i ne traži ključ. Njegove mape u Datotekama pokazuju stog jednako kao lokacija domaćina, a gumb {t:docker.host} u njegovu korijenu vodi na stranicu domaćina. Vidi ga onaj tko upravlja računalom, ne samo administrator; više u [Datotekama gostiju na računalima](help:files/guests).
+
 ### Uklanjanje domaćina
 
 1. U {t:network.title} u izborniku retka domaćina odaberite {t:docker.hostRemove} i potvrdite.
@@ -52,6 +56,8 @@ Veza ide istim putem kao datoteke lokacije: isti poslužitelj, ključ poslužite
 
 Instalacija prati događaje Dockera na svakom domaćinu, pa se stog, popisi i stanja na otvorenim stranicama osvježavaju sami kad se kontejner pokrene ili zaustavi, i kad to učini netko izvan Ponistre. Kad domaćin nije dostupan, pokušava ponovno, najprije nakon pet sekundi, zatim sve rjeđe, do pet minuta.
 
+Dockeru gosta instalacija ne dolazi SSH-om nego kroz vezu računala: računalo u gostu izvodi `docker system dial-stdio` i `docker compose` s istih pet radnji, kao vaš račun, i svaku izmjenu bilježi u svojim zadacima. Događaje Dockera gosta instalacija ne prati, pa se stranica osvježava nakon vlastitih izmjena, a promjenu izvana pokazuje kad je ponovno otvorite.
+
 Uklanjanje domaćina briše samo njegov ključ u instalaciji; lokacija, njezine datoteke i sve na poslužitelju ostaju.
 
 ## Ograničenja
@@ -65,6 +71,8 @@ Uklanjanje domaćina briše samo njegov ključ u instalaciji; lokacija, njezine 
 - {t:error.docker_down} znači da Dockerov servis na poslužitelju ne radi; ispod svake poruke stoji što je Docker sam rekao.
 - {t:error.docker_stack_missing} znači da je mapa u međuvremenu uklonjena ili preimenovana.
 - {t:error.docker_conflict} znači da stavku još koristi kontejner; najprije ga zaustavite ili uklonite.
+- {t:error.docker_guest_not_running} znači da gost ne radi; pokrenite ga u Računalima.
+- {t:error.docker_guest_owned} znači da gost ima vlasnika, kojemu jedinom računalo otvara njegov Docker.
 - {t:error.docker_secret_lost} znači da je tajni ključ instalacije promijenjen; uklonite domaćina, dodajte ga ponovno i zamijenite redak u `authorized_keys`.
 
 ## Povezano
@@ -73,3 +81,4 @@ Uklanjanje domaćina briše samo njegov ključ u instalaciji; lokacija, njezine 
 - [Mreža u Datotekama](help:files/network)
 - [VPN tuneli](help:admin/tunnels)
 - [Mreža](help:admin/network)
+- [Datoteke gostiju na računalima](help:files/guests)

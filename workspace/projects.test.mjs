@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,10 @@ const SESSIONS = join(HOME, '.claude', 'sessions');
 const ROUNDS = join(HOME, '.claude', 'ponistra-rounds');
 const HOSTED = join(HOME, '.claude', 'ponistra-hosted.json');
 const BINARY = join(HOME, '.local/share/claude/versions/9.9.9');
+const COMMANDS = join(HOME, '.claude', 'ponistra-commands');
+const HANDOVERS = join(HOME, '.claude', 'ponistra-handovers.json');
+// While this file is there, the API refuses every turn, as at the plan's limit.
+const REFUSING = join(HOME, 'refusing');
 const TOKEN = 'workspace-token';
 const URL_OF = 'http://127.0.0.1:8081/ponistra';
 for (const folder of [join(FOLDER, '.git'), join(HOME, '.claude', 'projects'), SERVICE, LOG, SESSIONS, dirname(BINARY), join(HOME, '.local/bin')]) mkdirSync(folder, { recursive: true });
@@ -30,7 +34,7 @@ writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistr
 writeFileSync(
   BINARY,
   `#!${process.execPath}
-const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const args = process.argv.slice(2);
 const named = args.find((each) => each.startsWith('--session-id=') || each.startsWith('--resume='));
@@ -56,8 +60,9 @@ process.stdin.on('data', (part) => {
     const message = JSON.parse(line);
     const subtype = message.request?.subtype;
     if (message.type === 'user') {
-      out({ type: 'assistant', message: { content: [{ type: 'text', text: 'heard' }] } });
-      out({ type: 'result', subtype: 'success', is_error: false, result: 'done', session_id: session });
+      const refusing = existsSync(${JSON.stringify(REFUSING)});
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: refusing ? 'limit reached' : 'heard' }] } });
+      out({ type: 'result', subtype: 'success', is_error: refusing, result: 'done', session_id: session });
     } else if (subtype === 'get_usage') {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: '2026-12-04T03:00:00Z' }, seven_day: { utilization: 1, resets_at: '2026-12-08T09:00:00Z' } } } } });
     } else if (subtype === 'initialize') {
@@ -238,4 +243,64 @@ test('the engines are listed with their state, and one not installed or unknown 
   assert.deepEqual(await asked('POST', 'commands', { id: 103, kind: 'chat', folder: FOLDER, text: 'hello', engine: 'codex', model: 'gpt-a' }), { status: 400, body: { error: 'invalid_model' } });
   assert.deepEqual(await asked('POST', 'commands', { id: 104, kind: 'signin', text: 'claude', address: 'code#state' }), { status: 409, body: { error: 'not_signing_in' } });
   assert.deepEqual(await asked('POST', 'commands', { id: 105, kind: 'signin', text: 'codex', address: 'http://localhost:1455/auth/callback?code=x' }), { status: 409, body: { error: 'not_signing_in' } });
+});
+
+// A chat at rest handed over to a new one (SA10), by the command its owner sent, once it is done.
+const handedOver = async (from, id) => {
+  const sent = await until(async () => {
+    const answer = await asked('POST', 'commands', { id: id++, kind: 'chat', from });
+    return answer.body.error === 'chat_working' ? null : answer;
+  });
+  assert.deepEqual(sent, { status: 200, body: { state: 'sent', error: null, session: null } });
+  return until(() => {
+    const kept = readJson(join(COMMANDS, `${id - 1}.json`));
+    return (kept?.state === 'done' || kept?.state === 'failed') && kept;
+  });
+};
+
+test('a chat goes on in a new one begun with the handoff it wrote, in its place in its round', async () => {
+  const begun = await asked('POST', 'commands', { id: 201, kind: 'chat', folder: FOLDER, text: 'work on it' });
+  const from = begun.body.session;
+  await until(() => markOf(from));
+  writeFileSync(join(ROUNDS, 'project-3.json'), JSON.stringify({ round: 'project-3', folder: FOLDER, coordinator: null, created: new Date().toISOString(), chats: [{ prompt: 'Task three', sessionId: from }] }));
+
+  const command = await handedOver(from, 202);
+  assert.equal(command.state, 'done', command.error);
+  const to = command.session;
+  assert.notEqual(to, from);
+  assert.ok(saidTo(from).at(-1).includes('skill `handoff`'));
+  const [first] = await until(() => saidTo(to).length && saidTo(to));
+  assert.ok(first.startsWith(`Nastavljaš razgovor „${from}” (sesija \`${from}\`, pogon Claude). Njegova predaja:\n\nheard\n\n`), first);
+  assert.ok(first.endsWith('Chat si kruga `project-3` umjesto njega; koordinator ti je sesija `coordinator` iz `~/.claude/ponistra-rounds/project-3.json`.'), first);
+  assert.deepEqual(readJson(HANDOVERS).map(({ from, to }) => [from, to]), [[from, to]]);
+  assert.deepEqual(readJson(join(ROUNDS, 'project-3.json')).chats, [{ prompt: 'Task three', sessionId: to }]);
+  await until(() => !markOf(from));
+
+  // Each of the two names the other where it is read, the old one by the name its owner gave it.
+  const kept = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(kept, { recursive: true });
+  writeFileSync(join(kept, `${from}.jsonl`), `${JSON.stringify({ type: 'custom-title', customTitle: 'Old one', sessionId: from })}\n`);
+  writeFileSync(join(kept, `${to}.jsonl`), `${JSON.stringify({ type: 'custom-title', customTitle: 'New one', sessionId: to })}\n`);
+  const went = (await asked('GET', `chats/${to}`)).body;
+  assert.deepEqual([went.from, went.to], [{ id: from, title: 'Old one', engine: 'claude' }, null]);
+  const left = (await asked('GET', `chats/${from}`)).body;
+  assert.deepEqual([left.from, left.to], [null, { id: to, title: 'New one', engine: 'claude' }]);
+
+  assert.deepEqual(await asked('POST', 'commands', { id: 210, kind: 'chat', from: 'nobody' }), { status: 400, body: { error: 'invalid_session' } });
+  assert.deepEqual(await asked('POST', 'commands', { id: 211, kind: 'chat', from, engine: 'nothing' }), { status: 400, body: { error: 'invalid_engine' } });
+});
+
+test('a chat whose engine refuses its turn is read by the new one from its transcript', async (t) => {
+  const begun = await asked('POST', 'commands', { id: 301, kind: 'chat', folder: FOLDER, text: 'work on it' });
+  const from = begun.body.session;
+  await until(() => markOf(from));
+  writeFileSync(REFUSING, '');
+  t.after(() => rmSync(REFUSING, { force: true }));
+
+  const command = await handedOver(from, 302);
+  assert.equal(command.state, 'done', command.error);
+  const [first] = await until(() => saidTo(command.session).length && saidTo(command.session));
+  const transcript = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'), `${from}.jsonl`);
+  assert.ok(first.includes(`Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcript}\``), first);
+  assert.ok(!first.includes('limit reached'));
 });

@@ -85,6 +85,8 @@ class Chat {
     this.held = [];
     // Each message written to it by the command that carried it, which it may still withdraw.
     this.queued = new Map();
+    // What it says in a turn Ponistra asked of it (`written`), its words after its last tool.
+    this.writing = null;
   }
 
   /** From a message written to it until it ends the turn that message began. */
@@ -228,6 +230,11 @@ const updated = ({ sessionId, update }) => {
     if (chat.record) chat.record.model = modelIn(update.configOptions) ?? chat.record.model;
   }
   record?.heard(update);
+  if (chat && chat.writing !== null) {
+    if (update?.sessionUpdate === 'tool_call') chat.writing = '';
+    else if (update?.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string')
+      chat.writing += update.content.text;
+  }
 };
 
 // Ponistra's own tools as an engine names them (`mcp_ponistra_…` in Antigravity), allowed without
@@ -313,24 +320,28 @@ const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
 };
 
 // A turn of the chat. An engine that reads no message during a turn is given it once the turn ends.
+// A message the chat takes in, and the reason its turn ended, null for one held until the turn
+// before it ends.
 const sent = (chat, prompt, messageId) => {
   const engine = runningOn(chat);
   if (!engine) throw new Refusal(409, 'not_hosted');
   if (chat.prompts > 0 && !engine.serves('queue')) {
     chat.held.push({ prompt, messageId });
-    return;
+    return null;
   }
   chat.prompts++;
   chat.record?.said(prompt);
-  engine
+  return engine
     .prompt(chat.session, prompt, messageId)
     .then((answer) => {
       chat.record?.ended(answer?.stopReason);
       if (answer?.stopReason === 'end_turn' && chat.prompts === 1 && !chat.held.length) heard(chat, 'stop');
+      return answer?.stopReason ?? null;
     })
     .catch((error) => {
       chat.record?.ended('error');
       if (reasonOf(error) !== 'ended') console.error(`the chat ${chat.session} did not take a message`, error);
+      return 'error';
     })
     .finally(() => {
       chat.prompts--;
@@ -434,6 +445,19 @@ export const say = (chat, text, images = [], command = null) => {
   const messageId = randomUUID();
   sent(chat, contentOf(text, images), messageId);
   if (command !== null) chat.queued.set(command, messageId);
+};
+
+/** What the chat at rest writes when Ponistra asks it something of its own, as its last words of
+    the turn that asks it; null when the turn ended any other way, cut short, refused or failed. */
+export const written = async (chat, text) => {
+  if (chat.answering || chat.asked) throw new Refusal(409, 'chat_working');
+  chat.writing = '';
+  try {
+    const stopReason = await sent(chat, contentOf(text, []), randomUUID());
+    return stopReason === 'end_turn' && chat.writing.trim() ? chat.writing.trim() : null;
+  } finally {
+    chat.writing = null;
+  }
 };
 
 /** Takes back a message the chat has not taken in yet; refused once it has. */
@@ -561,6 +585,13 @@ const usageFrom = (before, found) =>
   found.error
     ? { windows: before?.windows ?? [], credits: before?.credits ?? null, error: found.error, at: before?.at ?? null }
     : { windows: found.windows, credits: found.credits, error: null, at: new Date().toISOString() };
+
+/** Whether the engine cannot take a turn, as far as is known: signed out, or one of its plan's
+    own windows full. */
+export const spent = (name) => {
+  const { signedIn, usage } = stateOf(name);
+  return signedIn === false || (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
+};
 
 /** Claude's plan's limits as last measured, {windows, credits, error, at}, null before the first:
     the plan the conditions of rounds and chats are read against. */

@@ -253,19 +253,20 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
     (address.mode !== 'static' || address.address.trim() !== '') &&
     vlans.every((vlan) => vlan.address.mode !== 'static' || vlan.address.address.trim() !== '');
 
+  const bridged = uplink !== '' && bridge;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
     change.mutate({
       uplink,
-      bridge: uplink !== '' && bridge,
+      bridge: bridged,
       address: addressOf(address, true),
       vlans:
         uplink === ''
           ? []
           : vlans.map((vlan) => ({
               id: Number(vlan.id),
-              bridge: vlan.bridge,
+              bridge: !bridged && vlan.bridge,
               address: addressOf(vlan.address, false),
             })),
       guest_ports: guestPorts.filter((mac) => mac !== uplink),
@@ -339,7 +340,8 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
                 <label className="flex items-center gap-2 pb-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={vlan.bridge}
+                    checked={!bridged && vlan.bridge}
+                    disabled={bridged}
                     onChange={(event) => set({ bridge: event.target.checked })}
                   />
                   {t('machine.network.vlanBridge')}

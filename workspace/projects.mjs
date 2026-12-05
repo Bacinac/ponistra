@@ -31,6 +31,12 @@
 // the memory and pushed if it was asked to, as `done` in the round's file; the page then offers to
 // close it (PJ5). A word sent to it from the page or another chat takes that back.
 //
+// A chat goes on in a new one on an engine and model its owner chose (SA10), a command `chat` with
+// `from`: the old chat writes its handoff, which the new one is begun with, or, where its engine
+// cannot take a turn, the new one reads the old one's transcript itself. The old chat is ended
+// and keeps its place in history; each of the two names the other (`from`, `to`), and the new one
+// takes the old one's place in its round.
+//
 // A chat of any engine reaches the others through Ponistra's tools (SA3), which come here: it opens,
 // starts, closes and marks a round done as its coordinator, reports to its round where its task
 // stands (`report` of its chat in the round's file), and sends another chat a message, which waits
@@ -80,6 +86,7 @@ import {
   say,
   signedIn,
   signIn,
+  spent,
   STANDARD,
   withdraw,
   interrupt,
@@ -87,6 +94,7 @@ import {
   modelsOf,
   takenOver,
   usageOf,
+  written,
 } from './hosted.mjs';
 import { projectFolders } from './folders.mjs';
 import { recordedIn, recordFound } from './recorded.mjs';
@@ -108,6 +116,9 @@ const HEARD = join(AGENT, 'ponistra-heard');
 // window that loads closes the tabs it brings back with their labels.
 const ARCHIVED = join(AGENT, 'ponistra-archived.json');
 const KEPT_ARCHIVED = 1000;
+// Which chat went on in which (SA10), [{from, to, at}].
+const HANDOVERS = join(AGENT, 'ponistra-handovers.json');
+const KEPT_HANDOVERS = 1000;
 // A chat not running whose transcript changed this recently may be one just starting.
 const SETTLED = 2 * 60 * 1000;
 const CHATS = 5;
@@ -613,6 +624,18 @@ const dismissedBy = (session, archiving) => {
       writeJson(file, { ...round, closed: round.closed ?? now, dismissed: now });
 };
 
+const handovers = () => {
+  const kept = readJson(HANDOVERS);
+  return Array.isArray(kept) ? kept : [];
+};
+
+// The chat this one went on from and the one it went on in, each {id, title, engine}.
+const linksOf = (folder, id) => {
+  const all = handovers();
+  const link = (other) => (SESSION.test(other ?? '') ? { id: other, title: titleIn(folder, other), engine: engineFound(folder, other) } : null);
+  return { from: link(all.findLast((each) => each.to === id)?.from), to: link(all.findLast((each) => each.from === id)?.to) };
+};
+
 // Only an open chat's changes are read: its transcript is read whole, once and then as it grows.
 const chatOf = (path, id, live, trees, led, kept = new Set()) => {
   const transcript = transcriptOf(path, id);
@@ -1057,7 +1080,7 @@ const swept = () => {
     if (command.state === 'done' || command.state === 'failed') {
       if (since > KEPT_SETTLED && reported.get(command.id) === movedTo(command) && !command.paused?.length)
         rmSync(commandAt(command.id), { force: true });
-    } else if (command.state === 'sent' && since > UNTAKEN) settle(command, 'failed', 'chat_busy');
+    } else if (command.state === 'sent' && since > UNTAKEN && !handingOver.has(command.from)) settle(command, 'failed', 'chat_busy');
   }
 };
 
@@ -1250,6 +1273,80 @@ const carry = async (command) => {
     settle(command, 'failed', error instanceof Refusal ? error.message : 'unread');
   } finally {
     carrying.delete(command.id);
+  }
+};
+
+// What the old chat is asked for its handoff, and what the new one is begun with (SA10).
+const HANDOFF =
+  'Ovaj razgovor nastavlja se u novom chatu, na pogonu koji od njega ne vidi ništa. Napiši mu predaju kao skill `handoff`, ali bez upisa u memoriju ili plan i bez alata: zadatak i čiji je, što je gotovo, što nije i koji je sljedeći korak, datoteke koje si mijenjao, korake plana, otvorene odluke i na što treba paziti. Odgovori samo predajom: ona mu ide doslovno kao prva poruka.';
+const GO_ON = 'Nastavi od mjesta gdje je stao, a čeka li on vlasnika, pitaj vlasnika.';
+
+const handingOver = new Set();
+
+// The new chat takes the old one's place in each round that still keeps it, and its coordinator
+// is told.
+const succeeded = (from, to, title) => {
+  for (const { id, file, round } of roundFiles()) {
+    if (round.dismissed) continue;
+    const leads = round.coordinator === from;
+    const member = round.chats.some((chat) => chat?.sessionId === from);
+    if (!leads && !member) continue;
+    const chats = round.chats.map((chat) => (chat?.sessionId === from ? { prompt: chat.prompt, sessionId: to } : chat));
+    const tell = [...(round.tell ?? [])];
+    if (member && SESSION.test(round.coordinator ?? ''))
+      tell.push({ session: round.coordinator, text: `Chat „${title}” (sesija \`${from}\`) tvog kruga \`${id}\` nastavlja se u novom chatu, sesiji \`${to}\`: od sada koordiniraš njega umjesto starog.` });
+    writeJson(file, { ...round, ...(leads && { coordinator: to }), chats, tell });
+  }
+};
+
+// Where the new chat stands in the old one's round, told with its first message.
+const placeIn = (from) => {
+  for (const { id, round } of roundFiles()) {
+    if (round.closed) continue;
+    if (round.coordinator === from) return `Koordinator si kruga \`${id}\` umjesto njega.`;
+    if (round.chats.some((chat) => chat?.sessionId === from)) return `Chat si kruga \`${id}\` umjesto njega; koordinator ti je ${leaderOf(id)}.`;
+  }
+  return '';
+};
+
+// The handoff of a chat to a new one: written by the old chat where its engine can take a turn,
+// else read by the new chat from the old one's transcript.
+const handOver = async (command) => {
+  const { from, folder } = command;
+  if (handingOver.has(from)) return;
+  handingOver.add(from);
+  try {
+    const was = engineFound(folder, from);
+    const engine = enginesOf().find(({ name }) => name === was)?.title ?? was;
+    const title = titleIn(folder, from);
+    let handoff = null;
+    if (!spent(was)) {
+      let chat;
+      try {
+        chat = await takenOver(from, folder);
+      } catch (error) {
+        console.error(`the chat ${from} could not be asked for its handoff`, error);
+      }
+      if (chat === null) throw new Refusal(409, 'chat_working');
+      if (chat) handoff = await written(chat, HANDOFF);
+    }
+    const opening = `Nastavljaš razgovor „${title}” (sesija \`${from}\`, pogon ${engine}).`;
+    const told = handoff
+      ? `${opening} Njegova predaja:\n\n${handoff}\n\n${GO_ON}`
+      : `${opening} Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcriptOf(folder, from)}\` (JSONL, redak po poruci): pročitaj ga od kraja koliko ti treba da znaš zadatak, što je gotovo, što nije i koji je sljedeći korak. ${GO_ON}`;
+    const place = placeIn(from);
+    const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD);
+    writeJson(HANDOVERS, [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(-KEPT_HANDOVERS));
+    succeeded(from, chat.session, title);
+    settle({ ...command, session: chat.session }, 'done');
+    console.log(`the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`);
+    if (isHosted(from) || running().has(from))
+      await ended(from).catch((error) => console.error(`the chat ${from} handed over was not ended`, error));
+  } catch (error) {
+    if (!(error instanceof Refusal)) console.error(`the chat ${from} was not handed over`, error);
+    settle(command, 'failed', error instanceof Refusal ? error.message : 'unread');
+  } finally {
+    handingOver.delete(from);
   }
 };
 
@@ -1642,6 +1739,17 @@ const ordered = async (given) => {
     at: now,
   };
   const live = running();
+  if (kind === 'chat' && given.from != null) {
+    const from = sessionGiven(given.from);
+    const engine = engineGiven(given.engine);
+    const model = modelGiven(given.model, engine);
+    const folder = folderOf(from, live);
+    if (handingOver.has(from) || (live.get(from)?.state ?? 'idle') !== 'idle') throw new Refusal(409, 'chat_working');
+    command = { ...command, folder, from, model, engine };
+    writeJson(commandAt(id), command);
+    void handOver(command);
+    return { state: 'sent', error: null, session: null };
+  }
   if (kind === 'chat') {
     if (!knownFolders().includes(given.folder)) throw new Refusal(404, 'no_project');
     if (!text) throw new Refusal(400, 'invalid_text');
@@ -1766,10 +1874,11 @@ const ordered = async (given) => {
 const chatAt = (id, place = {}) => {
   const live = running().get(id);
   const kept = join(AGENT, 'projects');
-  const transcript = live
-    ? transcriptOf(live.cwd, id)
+  const folder = live?.cwd ?? knownFolders().find((path) => existsSync(transcriptOf(path, id)));
+  const transcript = folder
+    ? transcriptOf(folder, id)
     : readdirSync(kept)
-        .map((folder) => join(kept, folder, `${id}.jsonl`))
+        .map((each) => join(kept, each, `${id}.jsonl`))
         .find((file) => existsSync(file));
   if (!transcript || !existsSync(transcript)) throw new Refusal(404, 'no_chat');
   const size = statSync(transcript).size;
@@ -1783,6 +1892,7 @@ const chatAt = (id, place = {}) => {
     state: live?.state ?? 'closed',
     waitingFor: live?.waitingFor ?? null,
     questions: live?.questions ?? null,
+    ...(folder ? linksOf(folder, id) : { from: null, to: null }),
     ...page,
   };
 };
@@ -2060,9 +2170,12 @@ follow(SESSIONS);
 follow(ROUNDS);
 follow(COMMANDS, (name) => COMMAND.test(name ?? ''));
 follow(HEARD);
-// A restart asked of the workspace is done once it runs again.
-for (const command of commandFiles())
+// A restart asked of the workspace is done once it runs again, and a handoff it cut short is
+// begun again.
+for (const command of commandFiles()) {
   if (command.kind === 'restart' && command.state === 'taken') settle(command, 'done');
+  if (command.kind === 'chat' && command.state === 'sent' && SESSION.test(command.from ?? '')) void handOver(command);
+}
 endedAway();
 resumed(() => {
   waiting ??= setTimeout(tell, QUIET);

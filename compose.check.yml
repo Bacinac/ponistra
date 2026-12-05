@@ -181,12 +181,16 @@ services:
       start_period: 180s
   e2e:
     network_mode: service:site
+    # As the tree's owner: what Playwright leaves in the results and shots folders must be
+    # removable by the next run and by check-remote.sh, which neither pwuser's uid is.
+    user: "${PONISTRA_APP_UID:-1000}:${PONISTRA_APP_GID:-1000}"
+    environment:
+      HOME: /tmp
+      PONISTRA_MAP: ${PONISTRA_MAP:-}
     volumes:
       - ${PONISTRA_RUN:?scripts/check.sh sets the run's folder}:/map
       # The build's source maps, by which a full run names the functions a test ran (fixtures.ts).
       - maps:/maps:ro
-    environment:
-      PONISTRA_MAP: ${PONISTRA_MAP:-}
 
 volumes:
   # The site image's /maps, copied in as the run's stack starts and removed with it.

@@ -1,5 +1,6 @@
 """A stack is a folder holding a compose file on a Docker host (D55): `docker compose` runs there,
-where its files and build contexts are, through the command the host's key is forced to."""
+where its files and build contexts are, through the command the host's key is forced to, or in a
+guest through its machine's link (DT9)."""
 
 import json
 import posixpath
@@ -7,9 +8,8 @@ import re
 from collections.abc import AsyncIterator
 
 from apps.locations.remote import Failed
-from apps.locations.sftp import Target
 
-from .engine import Process
+from .engine import FAILURES, Engine
 
 FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 VERBS = ("up", "pull", "start", "stop", "restart", "down")
@@ -24,22 +24,30 @@ def folder_of(location: str, path: str) -> str:
     return posixpath.join(base, path) if base else (path or ".")
 
 
-def _command(verb: str, folder: str) -> str:
+def guest_folder(path: str) -> str:
+    """The stack's folder in a guest, whose files Ponistra opens from its root."""
+    if "\n" in path or "\0" in path:
+        raise Failed("invalid_path", 400)
+    return posixpath.normpath("/" + path) if path else "/"
+
+
+def command(verb: str, folder: str) -> str:
     if "\n" in folder or "\0" in folder:
         raise Failed("invalid_path", 400)
     return f"docker compose {verb} -- {folder}"
 
 
-async def ran(target: Target, folder: str, verb: str) -> AsyncIterator[dict]:
+async def ran(engine: Engine, folder: str, verb: str) -> AsyncIterator[dict]:
     """What compose writes as it runs the verb, line by line, and at last how it ended."""
-    process = await Process(target, _command(verb, folder)).open()
+    process = await engine.composed(verb, folder)
     try:
         reader = process.reader
         while line := await reader.readline():
             yield {"line": line.decode(errors="replace").rstrip("\r\n")[:LINE]}
         status = await process.ended()
         # compose writes to stdout; what came on stderr is ssh's, the forced command's or cd's.
-        if status != 0 and process.said.strip():
+        # A guest's stream that ended without a status failed in the machine.
+        if status is None or (status != 0 and process.said.strip()):
             yield {"error": (await process.failure()).error}
         yield {"status": status}
     finally:
@@ -64,9 +72,9 @@ def _container(found: dict) -> dict:
     }
 
 
-async def listed(target: Target, folder: str) -> tuple[list[dict], list[str]]:
+async def listed(engine: Engine, folder: str) -> tuple[list[dict], list[str]]:
     """The stack's containers as compose finds them, running or not, and what it warned of."""
-    process = await Process(target, _command("ps", folder)).open()
+    process = await engine.composed("ps", folder)
     containers: list[dict] = []
     said: list[str] = []
     size = 0
@@ -92,6 +100,10 @@ async def listed(target: Target, folder: str) -> tuple[list[dict], list[str]]:
     if status != 0:
         if process.said.strip() or not said:
             raise await process.failure()
+        # In a guest cd and the shell write among compose's lines.
+        for pattern, code in FAILURES:
+            if pattern.search("\n".join(said)):
+                raise Failed(code)
         raise StackFailed(said)
     return sorted(containers, key=lambda each: (each["service"], each["name"])), said
 

@@ -11,6 +11,8 @@ import { button } from '../styles';
 import { ContainerMenu, Opened, StateLabel, type Open } from './aside';
 import {
   dockerError,
+  guestHost,
+  isGuestHost,
   KINDS,
   prune,
   removeHeld,
@@ -57,20 +59,20 @@ function Removal({ label, onSelect }: { label: string; onSelect: () => void }) {
 }
 
 function Listed({
-  location,
+  host,
   kind,
   onOpen,
   onRemove,
   onFailed,
 }: {
-  location: string;
+  host: string;
   kind: Kind;
   onOpen: (open: Open) => void;
   onRemove: (removing: Removing) => void;
   onFailed: (error: Error | null) => void;
 }) {
   const { t, formatDate, formatNumber } = useI18n();
-  const held = useHeld(location, kind);
+  const held = useHeld(host, kind);
   if (held.isPending) return <Loading />;
   if (held.isError)
     return <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(held.error, t)}</p>;
@@ -90,12 +92,7 @@ function Listed({
               .join(' · ')}
           >
             <StateLabel container={each} />
-            <ContainerMenu
-              location={location}
-              container={each}
-              onOpen={onOpen}
-              onFailed={onFailed}
-            />
+            <ContainerMenu host={host} container={each} onOpen={onOpen} onFailed={onFailed} />
             {each.state !== 'running' && (
               <Removal label={removeLabel} onSelect={remove(each.id, each.name)} />
             )}
@@ -169,12 +166,14 @@ const PRUNES: Record<Kind, Pruned[]> = {
 };
 
 /** A Docker host as a whole (D55): its containers, images, volumes and networks, what nothing
- * uses removed one by one or pruned at once. Only for an administrator. */
+ * uses removed one by one or pruned at once. A location's only for an administrator, a guest's for
+ * who manages its machine (DT9). */
 export function DockerHostPage() {
   const { t, formatNumber } = useI18n();
-  const { location = '' } = useParams();
+  const { location, computer, guest } = useParams();
+  const host = computer && guest ? guestHost(computer, guest) : (location ?? '');
   const admin = useSession().data?.user?.is_admin;
-  const reached = useReached(location);
+  const reached = useReached(host);
   const [kind, setKind] = useState<Kind>('containers');
   const [open, setOpen] = useState<Open>(null);
   const [removing, setRemoving] = useState<Removing>(null);
@@ -182,25 +181,25 @@ export function DockerHostPage() {
   const [pruned, setPruned] = useState<string | null>(null);
   const [failed, setFailed] = useState<Error | null>(null);
   const removal = useDockerChange((given: NonNullable<Removing>) =>
-    removeHeld(location, given.kind, given.ref),
+    removeHeld(host, given.kind, given.ref),
   );
-  const cleared = useDockerChange((given: Pruned) => prune(location, given));
-  if (admin === false) return <Navigate to="/files" replace />;
-  const host = reached.data;
+  const cleared = useDockerChange((given: Pruned) => prune(host, given));
+  if (admin === false && !isGuestHost(host)) return <Navigate to="/files" replace />;
+  const shown = reached.data;
   const failure = reached.error ?? removal.error ?? cleared.error ?? failed;
-  const facts = host && [
-    `Docker ${host.version}`,
-    host.os,
-    host.arch,
-    host.cpus && `${formatNumber(host.cpus)} CPU`,
-    host.memory && formatSize(host.memory, formatNumber),
+  const facts = shown && [
+    `Docker ${shown.version}`,
+    shown.os,
+    shown.arch,
+    shown.cpus && `${formatNumber(shown.cpus)} CPU`,
+    shown.memory && formatSize(shown.memory, formatNumber),
   ];
   return (
-    <Frame title={host?.name ?? t('docker.host')}>
+    <Frame title={shown?.name ?? t('docker.host')}>
       <div className="flex w-full max-w-5xl flex-col gap-3">
-        {host && (
+        {shown && (
           <p className="text-sm text-muted">
-            {[host.address, ...(facts ?? [])].filter(Boolean).join(' · ')}
+            {[shown.address, ...(facts ?? [])].filter(Boolean).join(' · ')}
           </p>
         )}
         {failure && (
@@ -211,7 +210,7 @@ export function DockerHostPage() {
             {pruned}
           </p>
         )}
-        {(host || !reached.isError) && (
+        {(shown || !reached.isError) && (
           <>
             <div className="flex flex-wrap items-center gap-2">
               <div
@@ -245,7 +244,7 @@ export function DockerHostPage() {
               ))}
             </div>
             <Listed
-              location={location}
+              host={host}
               kind={kind}
               onOpen={setOpen}
               onRemove={setRemoving}
@@ -254,7 +253,7 @@ export function DockerHostPage() {
           </>
         )}
       </div>
-      <Opened location={location} path="" open={open} onClose={() => setOpen(null)} />
+      <Opened host={host} path="" open={open} onClose={() => setOpen(null)} />
       {removing && (
         <ConfirmDialog
           heading={t('docker.removeTitle')}

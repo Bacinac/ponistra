@@ -1,6 +1,8 @@
-"""Docker on the servers of the network an administrator set up as locations (D55): the host's
-containers, images, volumes and networks, and the stacks among a location's folders. Each view
-waits on the host, so each is a coroutine; each that changes something asks a fresh confirmation."""
+"""Docker on the servers of the network an administrator set up as locations (D55), and in the
+guests of the machines a person manages (DT9): the host's containers, images, volumes and
+networks, and the stacks among its folders. A view names a location by `pk`, a guest by `computer`
+and `guest`. Each view waits on the host, so each is a coroutine; each that changes something asks
+a fresh confirmation."""
 
 import asyncio
 import json
@@ -132,18 +134,21 @@ def _forgotten(user, pk) -> None:
 
 @api("GET", "DELETE", confirmed=CHANGES)
 @answered
-async def host(request, pk):
-    """The host and its daemon's version, which tries the key; DELETE forgets the key, the
-    location staying as it was."""
+async def host(request, **where):
+    """The host and its daemon's version, which tries the key; DELETE forgets a location's key,
+    the location staying as it was."""
     if request.method == "DELETE":
-        await database(_forgotten)(request.user, pk)
+        if "pk" not in where:
+            raise Refused(405, "method_not_allowed")
+        await database(_forgotten)(request.user, where["pk"])
         live.followed()
         return HttpResponse(status=204)
-    held, engine = await reach.reached(request.user, pk)
+    docker = await reach.reached(request.user, where)
+    engine = docker.engine
     version = await engine.get("/version")
     info = await engine.get("/info")
     return JsonResponse(
-        _described(held)
+        (_described(docker.held) if docker.held else docker.shown)
         | {
             "version": version.get("Version", ""),
             "api": version.get("ApiVersion", ""),
@@ -235,12 +240,12 @@ def _network(found: dict, used: set[str]) -> dict:
 
 @api("GET")
 @answered
-async def listed(request, pk, kind):
+async def listed(request, kind, **where):
     """What the host holds of one kind, each image, volume and network with whether a container
     uses it."""
     if kind not in KINDS:
         raise Refused(404, "not_found")
-    _, engine = await reach.reached(request.user, pk)
+    engine = (await reach.reached(request.user, where)).engine
     containers = await engine.get("/containers/json", all="true")
     if kind == "containers":
         shown = [_container(each) for each in containers]
@@ -274,25 +279,25 @@ async def listed(request, pk, kind):
 
 @api("DELETE", confirmed=CHANGES)
 @answered
-async def removed(request, pk, kind, ref):
+async def removed(request, kind, ref, **where):
     """One container (stopped), image, volume or network removed, as the daemon allows."""
     if kind not in KINDS:
         raise Refused(404, "not_found")
-    _, engine = await reach.reached(request.user, pk, Role.EDIT)
+    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
     await engine.delete(f"/{kind}/{part(ref)}")
     return HttpResponse(status=204)
 
 
 @api("POST", confirmed=CHANGES)
 @answered
-async def pruned(request, pk):
+async def pruned(request, **where):
     """What nothing uses of one kind removed from the host, the same the lists mark unused: stopped
     containers, images and volumes (named ones too) no container holds, networks without one,
     the build cache."""
     kind = body(request).get("kind")
     if kind not in PRUNED:
         raise Refused(400, "invalid_kind")
-    _, engine = await reach.reached(request.user, pk, Role.EDIT)
+    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
     path, filters = PRUNED[kind]
     found = await engine.post(path, filters=filters and json.dumps(filters)) or {}
     removed = next(
@@ -314,11 +319,11 @@ async def pruned(request, pk):
 
 @api("POST", confirmed=CHANGES)
 @answered
-async def acted(request, pk, ref, action):
+async def acted(request, ref, action, **where):
     """A container started, stopped or restarted."""
     if action not in ACTIONS:
         raise Refused(404, "not_found")
-    _, engine = await reach.reached(request.user, pk, Role.EDIT)
+    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
     await engine.post(f"/containers/{part(ref)}/{action}")
     return HttpResponse(status=204)
 
@@ -350,13 +355,13 @@ async def _logged(engine, ref: str, tail: int, tty: bool) -> AsyncIterator[bytes
 
 @api("GET")
 @answered
-async def logs(request, pk, ref):
+async def logs(request, ref, **where):
     """The container's log as it is written, its last lines first, each after its time."""
     try:
         tail = min(int(request.GET.get("tail", TAIL)), MOST_TAIL)
     except ValueError:
         raise Refused(400, "invalid_tail") from None
-    _, engine = await reach.reached(request.user, pk)
+    engine = (await reach.reached(request.user, where)).engine
     found = await engine.get(f"/containers/{part(ref)}/json")
     tty = bool((found.get("Config") or {}).get("Tty"))
     return StreamingHttpResponse(
@@ -366,29 +371,24 @@ async def logs(request, pk, ref):
     )
 
 
-async def _folder(request, pk) -> tuple:
-    path = asked(request.GET.get("path"))
-    held, engine = await reach.reached(
-        request.user, pk, Role.EDIT if request.method == "POST" else Role.READ
-    )
-    return held, engine, path
-
-
 @api("GET", "POST", confirmed=("POST",))
 @answered
-async def stack(request, pk):
+async def stack(request, **where):
     """The folder as a stack: its compose file and its containers as compose finds them; POST
     runs compose there with one verb, its output streamed line by line as JSON."""
     verb = body(request).get("verb") if request.method == "POST" else None
     if request.method == "POST" and verb not in compose.VERBS:
         raise Refused(400, "invalid_verb")
-    held, engine, path = await _folder(request, pk)
-    target = engine.target
-    folder = compose.folder_of(held.location.path, path)
+    path = asked(request.GET.get("path"))
+    docker = await reach.reached(
+        request.user, where, Role.EDIT if request.method == "POST" else Role.READ
+    )
+    engine = docker.engine
+    folder = docker.folder(path)
     if verb is not None:
 
         async def sent():
-            async for each in compose.ran(target, folder, verb):
+            async for each in compose.ran(engine, folder, verb):
                 yield json.dumps(each).encode() + b"\n"
 
         return StreamingHttpResponse(
@@ -396,10 +396,25 @@ async def stack(request, pk):
             content_type="application/x-ndjson",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
-    remote = await locations.reached(held.location)
-    names = {each.name for each in await remote.listed(path) if each.kind == "file"}
+    remote = await docker.files()
+    try:
+        names = {each.name for each in await remote.listed(path) if each.kind == "file"}
+    finally:
+        await remote.close()
     file = next((each for each in compose.FILES if each in names), None)
     if file is None:
         return JsonResponse({"file": None, "containers": [], "said": []})
-    containers, said = await compose.listed(target, folder)
+    containers, said = await compose.listed(engine, folder)
     return JsonResponse({"file": file, "containers": containers, "said": said})
+
+
+# The routes of one Docker host after its own, a location's or a guest's.
+ROUTES = {
+    "": host,
+    "/prune": pruned,
+    "/stack": stack,
+    "/containers/<str:ref>/logs": logs,
+    "/containers/<str:ref>/<str:action>": acted,
+    "/<str:kind>": listed,
+    "/<str:kind>/<str:ref>": removed,
+}

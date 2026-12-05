@@ -11,6 +11,17 @@ Kontejneri i virtualni strojevi na računalima s Ponistra OS-om kojima upravljat
 
 Otvaranje, uređivanje, nove mape, učitavanje, preuzimanje, preimenovanje, premještanje, brisanje i kopiranje rade kao na [lokaciji na mreži](help:files/network). Svojstva stavke nude i vlasnika i prava (Unix).
 
+### Docker u gostu
+
+Gost izrađen receptom Docker sam je Docker domaćin, bez ključa i bez SSH-a u gostu.
+
+1. Uđite u mapu s datotekom `compose.yaml`, `compose.yml`, `docker-compose.yaml` ili `docker-compose.yml`. Iznad datoteka stoji {t:docker.stack} s kontejnerima i njihovim stanjem.
+2. Pritisnite {t:docker.verb.up} ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}; prozor ispisuje što Docker Compose radi.
+3. U izborniku retka kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.start}, {t:docker.stop} i {t:docker.restart}.
+4. U korijenu gosta gumb {t:docker.host} vodi na stranicu s kontejnerima, slikama, volumenima i mrežama gosta, gdje se nekorišteno uklanja.
+
+Svaka izmjena može tražiti potvrdu da ste to vi, a računalo je bilježi u svojim zadacima. Stranica se osvježava nakon vaših izmjena; promjenu izvana pokazuje kad je ponovno otvorite.
+
 ## Kako radi
 
 Ponistra ne otvara vezu prema gostu nego traži od računala da je otvori: računalo je stalno povezano s Ponistrom i kroz tu vezu šalje datoteke gosta. Zato gost ne treba ni SSH ni javnu adresu, a računalo može biti iza NAT-a.
@@ -35,6 +46,9 @@ Brisanje u gostu je trajno: Ponistrino smeće ga ne čuva. Prva promjena može t
 - {t:error.guest_missing} Gost je u međuvremenu obrisan ili preimenovan; osvježite popis.
 - {t:error.guest_unavailable} Na računalu ne radi Incus; stanje računala vidi se u Računalima.
 - {t:error.guest_refused} Računalo je odbilo iz drugog razloga, koji bilježi u zadacima.
+- {t:error.docker_missing} U gostu nema Dockera.
+- {t:error.docker_guest_not_running} Pokrenite gosta u Računalima.
+- {t:error.docker_guest_owned} Docker gosta s vlasnikom otvara samo vlasnik.
 - {t:error.location_unreachable} i {t:error.location_closed} znače da je veza s računalom prekinuta; pokušajte ponovno.
 
 ## Povezano

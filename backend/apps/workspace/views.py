@@ -719,7 +719,8 @@ def _when(given, repeats: bool) -> dict:
 def _asked_of(user, given: dict) -> tuple[dict, dict]:
     """The fields of a command of its kind, each checked before it reaches the workspace, and what
     only goes with it there: the images, the engine and model a new chat starts on, and what the
-    browser brought back from an engine's sign-in, which Ponistra does not keep."""
+    browser brought back from an engine's sign-in, which Ponistra does not keep, and the chat a
+    new one goes on from."""
     kind = given.get("kind")
     if kind not in Kind.values:
         raise Refused(400, "invalid_command")
@@ -743,11 +744,21 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
         fields["round"] = _round_of(given)
     if kind in (Kind.CHAT, Kind.START) and given.get("when") is not None:
         fields["when"] = _when(given["when"], kind == Kind.CHAT)
-    if kind == Kind.CHAT:
+    if kind == Kind.CHAT and given.get("from") is not None:
+        # A chat going on in a new one (SA10): the workspace knows its folder and has its handoff
+        # written there.
+        handed = given["from"]
+        if not isinstance(handed, str) or not SESSION.fullmatch(handed):
+            raise Refused(400, "invalid_session")
+        if "when" in fields:
+            raise Refused(400, "invalid_when")
+        carried["from"] = handed
+    elif kind == Kind.CHAT:
         folder = given.get("folder")
         if not isinstance(folder, str) or not folder.startswith("/") or len(folder) > 500:
             raise Refused(400, "invalid_folder")
         fields.update(folder=folder, text=_text(given))
+    if kind == Kind.CHAT:
         if given.get("model") is not None:
             carried["model"] = _model(given["model"])
         if given.get("engine") is not None:

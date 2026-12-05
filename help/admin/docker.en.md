@@ -37,6 +37,10 @@ In the menu of a container's row, in the stack or on the host's page:
 3. You remove a single unused item from its row's menu with {t:docker.remove}; a stopped container too.
 4. The buttons above the list remove everything unused at once: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} and {t:docker.prune.networks}. After you confirm, a line below says how much was removed and how much space was freed.
 
+### A guest's Docker on a computer
+
+A guest made from the Docker recipe on a Ponistra OS computer is a Docker host without being added: it is not added here and needs no key. Its folders in Files show the stack just as a host's location does, and {t:docker.host} at its top leads to the host's page. Whoever manages the computer sees it, not only an administrator; more in [Files of guests on computers](help:files/guests).
+
 ### Removing a host
 
 1. In {t:network.title}, in the host row's menu, choose {t:docker.hostRemove} and confirm.
@@ -52,6 +56,8 @@ The connection takes the same way as the location's files: the same server, the 
 
 The installation follows Docker's events on every host, so the stack, the lists and the states on open pages refresh by themselves when a container starts or stops, also when someone does it outside Ponistra. When a host cannot be reached, it tries again, first after five seconds, then ever more rarely, up to five minutes.
 
+The installation reaches a guest's Docker not over SSH but through the computer's link: the computer runs `docker system dial-stdio` and `docker compose` with the same five actions in the guest, as your account, and records every change among its tasks. The installation does not follow a guest's Docker events, so the page refreshes after your own changes and shows a change made elsewhere when you open it again.
+
 Removing a host deletes only its key in the installation; the location, its files and everything on the server stay.
 
 ## Limits
@@ -65,6 +71,8 @@ Removing a host deletes only its key in the installation; the location, its file
 - {t:error.docker_down} means Docker's service is not running on the server; below every message stands what Docker itself said.
 - {t:error.docker_stack_missing} means the folder was removed or renamed meanwhile.
 - {t:error.docker_conflict} means a container still uses the item; stop or remove it first.
+- {t:error.docker_guest_not_running} means the guest is not running; start it in Computers.
+- {t:error.docker_guest_owned} means the guest has an owner, the only one the computer opens its Docker to.
 - {t:error.docker_secret_lost} means the installation's secret key was changed; remove the host, add it again and replace the line in `authorized_keys`.
 
 ## Related
@@ -73,3 +81,4 @@ Removing a host deletes only its key in the installation; the location, its file
 - [Network in Files](help:files/network)
 - [VPN tunnels](help:admin/tunnels)
 - [Network](help:admin/network)
+- [Files of guests on computers](help:files/guests)

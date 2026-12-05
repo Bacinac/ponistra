@@ -1079,6 +1079,86 @@ test('a new chat starts on the model of any engine signed in, offered by engine'
   );
 });
 
+const TWO_ENGINES = {
+  models: [
+    {
+      engine: 'claude',
+      value: 'opus',
+      name: 'Opus 5.5',
+      resolved: 'claude-opus-5-5',
+      standard: true,
+    },
+    { engine: 'codex', value: 'gpt-a', name: 'GPT A', resolved: 'gpt-a', standard: true },
+  ],
+  engines: [CLAUDE, CODEX],
+};
+
+test('a chat goes on in a new one on the model chosen from its menu, each linking to the other', async () => {
+  const asked: Asked[] = [];
+  let handed = false;
+  const [alpha] = PROJECTS.projects.slice(1);
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      ...TWO_ENGINES,
+      projects: handed
+        ? [
+            PROJECTS.projects[0],
+            {
+              ...alpha,
+              chats: [
+                { ...CHAT, id: 'next', title: 'Nastavak izvoza', at: AT, open: true },
+                ...alpha.chats,
+              ],
+            },
+          ]
+        : PROJECTS.projects,
+    }),
+    'GET /api/workspace/commands': () => ({
+      commands: handed ? [{ ...COMMAND, id: 1, kind: 'chat', state: 'done', session: 'next' }] : [],
+    }),
+    'POST /api/workspace/commands': async (request: Request) => {
+      asked.push((await request.json()) as Asked);
+      handed = true;
+      return { ...COMMAND, id: 1, kind: 'chat', state: 'sent' };
+    },
+    'GET /api/workspace/chats/:session': (_request, { session }) => ({
+      id: session,
+      title: session === 'free' ? 'Popravak izvoza' : 'Nastavak izvoza',
+      state: session === 'free' ? 'closed' : 'idle',
+      waitingFor: null,
+      said: [],
+      earlier: null,
+      from: session === 'next' ? { id: 'free', title: 'Popravak izvoza', engine: 'claude' } : null,
+      to: session === 'free' ? { id: 'next', title: 'Nastavak izvoza', engine: 'codex' } : null,
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const project = await screen.findByRole('region', { name: 'Alpha' });
+  fireEvent.contextMenu(within(project).getByRole('button', { name: /Nova tablica/ }));
+  (await screen.findByRole('menuitem', { name: 'Nastavi na…' })).focus();
+  await user.keyboard('{ArrowRight}');
+  (await screen.findByRole('menuitem', { name: 'Codex' })).focus();
+  await user.keyboard('{ArrowRight}');
+  await user.click(await screen.findByRole('menuitem', { name: 'GPT A' }));
+  await waitFor(() =>
+    expect(asked).toEqual([{ kind: 'chat', from: 'busy', engine: 'codex', model: 'gpt-a' }]),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Nastavak razgovora „Popravak izvoza”' }),
+  );
+  await screen.findByRole('button', { name: 'Nastavljeno u „Nastavak izvoza”' });
+});
+
+test('a chat at work is not handed over', async () => {
+  served({ 'GET /api/workspace/projects': () => ({ ...PROJECTS, ...TWO_ENGINES }) });
+  open('/workspace', OWNER);
+  const round = await screen.findByRole('region', { name: /^Krug / });
+  fireEvent.contextMenu(within(round).getByRole('button', { name: /Kod → Krugovi/ }));
+  const handOver = await screen.findByRole('menuitem', { name: 'Nastavi na…' });
+  expect(handOver.getAttribute('aria-disabled')).toBe('true');
+});
+
 test('the side bar shows alike the limits of each engine signed in whose owner did not hide them', async () => {
   const usage = {
     at: AT,

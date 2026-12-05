@@ -11,6 +11,8 @@ import {
   Ellipsis,
   Gauge,
   ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
   ArrowUpToLine,
   ClipboardList,
   ImagePlus,
@@ -19,6 +21,7 @@ import {
   FileDiff,
   FolderInput,
   FolderTree,
+  Forward,
   GitMerge,
   MessageSquarePlus,
   Monitor,
@@ -131,6 +134,13 @@ interface Chat {
   coordinator: string | null;
   done: string | null;
   kept: boolean;
+}
+
+/** The chat another one went on from, or went on in (SA10). */
+interface Link {
+  id: string;
+  title: string;
+  engine: string;
 }
 
 /** A model a chat may run on: its engine's short name for it, its name and the model it means. */
@@ -292,6 +302,8 @@ interface Asked {
   when?: When;
   engine?: string;
   model?: string;
+  /** The chat a new one goes on from (SA10). */
+  from?: string;
 }
 
 type Said =
@@ -317,6 +329,8 @@ interface Transcript {
   said: Said[];
   /** Where in the chat's transcript this page begins, null at its start. */
   earlier: number | null;
+  from?: Link | null;
+  to?: Link | null;
 }
 
 /** The pages of a chat read before its latest one, and where its latest one begins. */
@@ -341,6 +355,25 @@ interface Known {
   questions?: Question[] | null;
   model: string | null;
   engine: string;
+}
+
+/** A chat as its conversation shows it, which may be one the list no longer shows. */
+type Viewed = Omit<Known, 'project'>;
+
+/** A chat the list no longer shows, reached through a handoff's link: at rest, as its transcript
+    tells the rest. */
+function pastOf({ id, title, engine }: Link): Viewed {
+  return {
+    id,
+    title,
+    state: 'closed',
+    shown: 'closed',
+    compacting: null,
+    hosted: false,
+    waitingFor: null,
+    model: null,
+    engine,
+  };
 }
 
 const STATES: Record<Look, { label: MessageKey; look: string }> = {
@@ -745,6 +778,8 @@ type Choose = (session: string) => void;
 
 /** A chat in the middle of a turn, or waiting on its owner within one. */
 const AT_WORK = new Set<State>(['working', 'waiting']);
+/** The states a chat may be handed over in: at rest, its process idle or ended. */
+const HANDED_AT = new Set<State>(['idle', 'closed']);
 
 const shownOf = ({ state, cut }: { state: State; cut?: boolean }): Look => (cut ? 'cut' : state);
 
@@ -846,6 +881,8 @@ const Moving = createContext<Moves | null>(null);
 
 /** Every round still open, which another may wait on to close. */
 const OpenRounds = createContext<OtherRound[]>([]);
+/** The models a chat may go on in and their engines, for each chat's menu. */
+const Offered = createContext<{ models: Model[]; engines: Engine[] }>({ models: [], engines: [] });
 
 /** The chat being dragged, which a round's drop target reads before the drop shows it. */
 let carried: { session: string; folder: string } | null = null;
@@ -1347,6 +1384,23 @@ function ProjectSection({
   const [droppedOn, setDroppedOn] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Entry | null>(null);
+  const offered = useContext(Offered);
+  const client = useQueryClient();
+  // Each handoff under way (SA10), by its command, till the new chat it began opens.
+  const [handing, setHanding] = useState<readonly { id: number; from: string }[]>([]);
+  useEffect(() => {
+    const listed = commands.data?.commands ?? [];
+    const over = handing.flatMap((each) => {
+      const found = listed.find((command) => command.id === each.id);
+      return found && (found.state === 'done' || found.state === 'failed') ? [found] : [];
+    });
+    if (!over.length) return;
+    setHanding((now) => now.filter((each) => !over.some((command) => command.id === each.id)));
+    const begun = over.find((command) => command.state === 'done' && command.session);
+    if (!begun?.session) return;
+    void client.invalidateQueries({ queryKey: ['workspace', 'projects'] });
+    onChoose(begun.session);
+  }, [client, commands.data, handing, onChoose]);
   const timed = (commands.data?.commands ?? []).filter(
     (each) =>
       each.kind === 'chat' && each.state === 'waiting' && each.when && each.folder === project.path,
@@ -1415,6 +1469,16 @@ function ProjectSection({
         () => {},
       );
   };
+  const handOver = (from: string, model: Model) => {
+    choice.choose([]);
+    told.mutateAsync({ kind: 'chat', from, engine: model.engine, model: model.value }).then(
+      (command) => {
+        setSent((ids) => [...ids, command.id]);
+        if (command.state === 'sent') setHanding((now) => [...now, { id: command.id, from }]);
+      },
+      () => {},
+    );
+  };
   const accepts = (round: Round) =>
     carried !== null && carried.folder === project.path && joins(round, carried.session);
   const actions = (on: Entry[]): RowAction[] => {
@@ -1446,6 +1510,19 @@ function ProjectSection({
     return (
       <>
         <MenuItem icon={Pencil} label={t('tree.rename')} onSelect={() => setRenaming(entry)} />
+        {offered.models.length > 0 && (
+          <MenuSub
+            icon={Forward}
+            label={t('workspace.handOver')}
+            disabled={!HANDED_AT.has(entry.state) || handing.some((each) => each.from === session)}
+          >
+            <ModelItems
+              models={offered.models}
+              engines={offered.engines}
+              onSelect={(model) => handOver(session, model)}
+            />
+          </MenuSub>
+        )}
         {targets.length > 0 && (
           <MenuSub icon={FolderInput} label={t('workspace.moveUnder')}>
             {targets.map((round) => (
@@ -1694,6 +1771,12 @@ function ProjectSection({
                       </>
                     )}
                   </>
+                )}
+                {handing.some((each) => each.from === entry.session) && (
+                  <p className="flex items-center gap-1 px-2 text-xs text-muted">
+                    <LoaderCircle size={12} aria-hidden className="animate-spin" />
+                    {t('workspace.handingOver')}
+                  </p>
                 )}
               </div>
             )}
@@ -2066,10 +2149,12 @@ function Conversation({
   chat,
   commands,
   models,
+  onLink,
 }: {
-  chat: Known | null;
+  chat: Viewed | null;
   commands: Command[];
   models: Model[];
+  onLink: (link: Link) => void;
 }) {
   const { t, formatNumber } = useI18n();
   const [text, setText] = useState('');
@@ -2180,12 +2265,28 @@ function Conversation({
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex min-w-0 items-center gap-1">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
-          {chat.title}
+          {chat.title || transcript.data?.title}
           <span className={`ml-2 text-xs font-normal ${STATES[chat.shown].look}`}>
             {t(chat.compacting ? 'workspace.state.compacting' : STATES[chat.shown].label)}
           </span>
         </h2>
       </div>
+      {(transcript.data?.from || transcript.data?.to) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {transcript.data.from && (
+            <button type="button" className={small} onClick={() => onLink(transcript.data!.from!)}>
+              <ArrowLeft size={12} aria-hidden />
+              {t('workspace.handedFrom').replace('{title}', transcript.data.from.title)}
+            </button>
+          )}
+          {transcript.data.to && (
+            <button type="button" className={small} onClick={() => onLink(transcript.data!.to!)}>
+              {t('workspace.handedTo').replace('{title}', transcript.data.to.title)}
+              <ArrowRight size={12} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
       {chat.compacting && <Compacting compaction={chat.compacting} />}
       {transcript.isError && (
         <p className="text-sm text-danger">{errorMessage(transcript.error, t)}</p>
@@ -2381,7 +2482,7 @@ function Conversation({
 }
 
 /** The model the chat runs on, which a click changes for its next answer. */
-function ModelChoice({ chat, models }: { chat: Known; models: Model[] }) {
+function ModelChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
   const command = useCommand();
   const own = models.filter((model) => model.engine === chat.engine);
   const current = own.find((model) => model.resolved === chat.model);
@@ -2419,9 +2520,7 @@ function ModelMenu({
   onChange: (model: Model) => void;
 }) {
   const { t } = useI18n();
-  const offered = engines.filter(
-    (each) => each.signedIn && models.some((model) => model.engine === each.name),
-  );
+  const offered = offeredOf(engines, models);
   const choices = (of: string) => (
     <MenuChoices
       value={of === engine ? value : ''}
@@ -2456,6 +2555,46 @@ function ModelMenu({
           ))
         : choices(engine)}
     </Menu>
+  );
+}
+
+/** The engines signed in that offer models, by which a chat's models are grouped. */
+function offeredOf(engines: Engine[], models: Model[]): Engine[] {
+  return engines.filter(
+    (each) => each.signedIn && models.some((model) => model.engine === each.name),
+  );
+}
+
+/** The models a chat may go on in, grouped as a new chat's menu groups them. */
+function ModelItems({
+  models,
+  engines,
+  onSelect,
+}: {
+  models: Model[];
+  engines: Engine[];
+  onSelect: (model: Model) => void;
+}) {
+  const offered = offeredOf(engines, models);
+  const items = (of: string) =>
+    models
+      .filter((model) => model.engine === of)
+      .map((model) => (
+        <MenuItem
+          key={model.value}
+          icon={Bot}
+          label={model.name}
+          onSelect={() => onSelect(model)}
+        />
+      ));
+  return offered.length > 1 ? (
+    offered.map((each) => (
+      <MenuSub key={each.name} icon={Bot} label={each.title}>
+        {items(each.name)}
+      </MenuSub>
+    ))
+  ) : (
+    <>{items(offered[0]?.name ?? STANDARD)}</>
   );
 }
 
@@ -2735,7 +2874,11 @@ function Pult({
   // Wide, the list stands beside the page, which shows the chat in its place.
   const shown = wide && view === 'overview' ? 'chat' : view;
   const known = knownOf(projects);
-  const chosen = known.get(picked ?? latest(projects) ?? '') ?? null;
+  const [past, setPast] = useState<Link | null>(null);
+  const offered = useMemo(() => ({ models, engines }), [models, engines]);
+  const chosen: Viewed | null =
+    known.get(picked ?? latest(projects) ?? '') ??
+    (past && past.id === picked ? pastOf(past) : null);
   const waiting = [...known.values()].filter((chat) => chat.state === 'waiting').length;
   const listed = commands.data?.commands ?? [];
   const proposals = useMemoryWaiting();
@@ -2773,44 +2916,46 @@ function Pult({
   );
   const list = (
     <OpenRounds value={openRounds}>
-      <div className="flex min-w-0 flex-col gap-6">
-        <div className="flex flex-col gap-4">
-          <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
-          {shownLimits(engines, hidden).map((engine) => (
-            <Limits
-              key={engine.name}
-              usage={engine.usage}
-              heading={engine.vendor}
-              onMeasure={() => measured.mutate()}
-              measuring={measured.isPending}
-            />
-          ))}
+      <Offered value={offered}>
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-col gap-4">
+            <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
+            {shownLimits(engines, hidden).map((engine) => (
+              <Limits
+                key={engine.name}
+                usage={engine.usage}
+                heading={engine.vendor}
+                onMeasure={() => measured.mutate()}
+                measuring={measured.isPending}
+              />
+            ))}
+          </div>
+          <Waiting known={known} onChoose={choose} />
+          {projects
+            .filter((project) => !project.aside)
+            .map((project) => (
+              <ProjectSection
+                key={project.path}
+                project={project}
+                chosen={chosen?.id ?? null}
+                onChoose={choose}
+                onTerminal={openTerminal}
+                onFiles={openFiles}
+                starting={begun}
+                onStart={start}
+              />
+            ))}
+          <Others
+            projects={projects.filter((project) => project.aside)}
+            chosen={chosen?.id ?? null}
+            onChoose={choose}
+            onTerminal={openTerminal}
+            onFiles={openFiles}
+            starting={begun}
+            onStart={start}
+          />
         </div>
-        <Waiting known={known} onChoose={choose} />
-        {projects
-          .filter((project) => !project.aside)
-          .map((project) => (
-            <ProjectSection
-              key={project.path}
-              project={project}
-              chosen={chosen?.id ?? null}
-              onChoose={choose}
-              onTerminal={openTerminal}
-              onFiles={openFiles}
-              starting={begun}
-              onStart={start}
-            />
-          ))}
-        <Others
-          projects={projects.filter((project) => project.aside)}
-          chosen={chosen?.id ?? null}
-          onChoose={choose}
-          onTerminal={openTerminal}
-          onFiles={openFiles}
-          starting={begun}
-          onStart={start}
-        />
-      </div>
+      </Offered>
     </OpenRounds>
   );
   const views = (Object.keys(VIEWS) as Tab[]).filter(
@@ -2929,7 +3074,15 @@ function Pult({
           aria-label={t('workspace.view.chat')}
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <Conversation chat={chosen} commands={listed} models={models} />
+          <Conversation
+            chat={chosen}
+            commands={listed}
+            models={models}
+            onLink={(link) => {
+              setPast(link);
+              choose(link.id);
+            }}
+          />
         </section>
       ) : (
         list

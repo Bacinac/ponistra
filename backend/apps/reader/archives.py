@@ -41,13 +41,14 @@ def _asked(path: Path, address: str, password: str | None, timeout: int = TIMEOU
         with request.data:
             return urllib.request.urlopen(request, timeout=timeout)
     except urllib.error.HTTPError as error:
-        if error.code == 409:
-            raise Locked from None
-        if error.code == 413:
-            raise TooLarge from error
-        if error.code < 500:
-            raise Unreadable(error.read()[:300].decode(errors="replace")) from error
-        raise Unavailable from error
+        with error:
+            if error.code == 409:
+                raise Locked from None
+            if error.code == 413:
+                raise TooLarge from error
+            if error.code < 500:
+                raise Unreadable(error.read()[:300].decode(errors="replace")) from error
+            raise Unavailable from error
     except OSError as error:
         raise Unavailable from error
 

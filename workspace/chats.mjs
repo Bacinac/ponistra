@@ -275,9 +275,16 @@ const asked = (session, message) => {
 };
 
 // A turn ends: every prompt it took in is answered, as Claude Code reads a prompt sent during a
-// turn into it.
+// turn into it. One the API refused, as at the plan's limit, ends refused: its words are the
+// refusal's, not an answer.
 const turned = (session, message) => {
-  const stopReason = session.cancelling ? 'cancelled' : message.subtype === 'error_max_turns' ? 'max_turn_requests' : 'end_turn';
+  const stopReason = session.cancelling
+    ? 'cancelled'
+    : message.subtype === 'error_max_turns'
+      ? 'max_turn_requests'
+      : message.is_error === true
+        ? 'refusal'
+        : 'end_turn';
   session.cancelling = false;
   for (const { resolve } of session.prompts.splice(0)) resolve({ stopReason });
 };

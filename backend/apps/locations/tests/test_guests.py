@@ -18,7 +18,7 @@ from .test_streamed import Piped
 pytestmark = pytest.mark.django_db
 
 GUESTS = [
-    {"name": "web", "kind": "lxc", "status": "Running"},
+    {"name": "web", "kind": "lxc", "status": "Running", "recipe": "docker"},
     {"name": "baza", "kind": "vm", "status": "Stopped"},
     {"name": "novi", "kind": "lxc", "status": "Creating"},
     {"name": "ivin", "kind": "lxc", "status": "Running", "owner": "ivo@example.com"},
@@ -78,9 +78,9 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
             "id": str(machine.pk),
             "name": "ured",
             "guests": [
-                {"name": "baza", "kind": "vm", "status": "Stopped"},
-                {"name": "ivin", "kind": "lxc", "status": "Running"},
-                {"name": "web", "kind": "lxc", "status": "Running"},
+                {"name": "baza", "kind": "vm", "status": "Stopped", "recipe": ""},
+                {"name": "ivin", "kind": "lxc", "status": "Running", "recipe": ""},
+                {"name": "web", "kind": "lxc", "status": "Running", "recipe": "docker"},
             ],
         }
     ]

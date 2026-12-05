@@ -1,15 +1,18 @@
-"""The Docker Engine API (Apache 2.0) as the backend speaks it itself: HTTP/1.1 over the stdin and
-stdout of `ssh … docker system dial-stdio`, which is how `docker -H ssh://` reaches the daemon,
-through the location's own ssh config, tunnel, jump and host keys (D55). Each request is an ssh of
-its own, closed with its answer; a stream (logs, events) or a shell holds its ssh until it ends."""
+"""The Docker Engine API (Apache 2.0) as the backend speaks it itself: HTTP/1.1 over the byte stream
+of `docker system dial-stdio`, which is how `docker -H ssh://` reaches the daemon. A location's
+server runs it under ssh, through the location's own ssh config, tunnel, jump and host keys (D55);
+a guest of a Ponistra OS machine in a stream of the machine's link (DT9, ponistra-os `agent/API.md`,
+Guest Docker). Each request is a pipe of its own, closed with its answer; a stream (logs, events)
+or a shell holds its pipe until it ends."""
 
 import asyncio
 import json
 import re
 import shutil
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
+from typing import Protocol
 from urllib.parse import quote, urlencode
 
 from apps.locations import sftp
@@ -56,6 +59,32 @@ class Refusal(Failed):
         code = {404: "docker_not_found", 409: "docker_conflict"}.get(status, "docker_refused")
         super().__init__(code, 404 if status == 404 else 409)
         self.message = message
+
+
+class Writer(Protocol):
+    def write(self, data: bytes) -> None: ...
+
+    async def drain(self) -> None: ...
+
+
+class Pipe(Protocol):
+    """One command on a Docker host, `reader` what it writes and `writer` its input."""
+
+    said: bytes
+
+    @property
+    def reader(self) -> asyncio.StreamReader: ...
+
+    @property
+    def writer(self) -> Writer: ...
+
+    async def failure(self) -> Failed: ...
+
+    async def ended(self) -> int | None: ...
+
+    def close(self) -> None: ...
+
+    def known_hosts(self) -> str: ...
 
 
 class Process:
@@ -142,6 +171,87 @@ class Process:
             self.folder = None
 
 
+class Stream(Protocol):
+    """A stream of a machine's link (`apps.computers.streams.Stream`)."""
+
+    ended: tuple[int, str] | None
+
+    async def message(self) -> bytes | str | None: ...
+
+    def write(self, data: bytes) -> None: ...
+
+    async def drain(self) -> None: ...
+
+    async def close(self) -> None: ...
+
+
+# Closing a stream waits on the machine's answer; the tasks are held until it came.
+_closing: set[asyncio.Task] = set()
+
+
+class Carried:
+    """A stream of a machine's link carrying what ssh's stdin and stdout carry for a host: the
+    Engine API's bytes, or compose's output and at last `{"status"}` in a text message."""
+
+    said = b""
+
+    def __init__(self, opening: Callable[[], Awaitable[Stream]], why: Callable[[Stream], Failed]):
+        self.opening = opening
+        self.why = why
+        self.stream: Stream | None = None
+        self.status: int | None = None
+        self.pumping: asyncio.Task | None = None
+        self.heard = asyncio.StreamReader(limit=1024 * 1024)
+
+    async def open(self) -> Carried:
+        self.stream = await self.opening()
+        self.pumping = asyncio.create_task(self._pumped())
+        return self
+
+    @property
+    def reader(self) -> asyncio.StreamReader:
+        return self.heard
+
+    @property
+    def writer(self) -> Writer:
+        return self.stream
+
+    async def _pumped(self) -> None:
+        while (message := await self.stream.message()) is not None:
+            if isinstance(message, bytes):
+                self.heard.feed_data(message)
+                continue
+            with suppress(ValueError, TypeError, KeyError):
+                self.status = int(json.loads(message)["status"])
+        self.heard.feed_eof()
+
+    async def _pumped_out(self) -> None:
+        if self.pumping:
+            with suppress(TimeoutError):
+                await asyncio.wait_for(asyncio.shield(self.pumping), 5)
+
+    async def failure(self) -> Failed:
+        await self._pumped_out()
+        return self.why(self.stream)
+
+    async def ended(self) -> int | None:
+        """The status compose ended with, None where the stream ended without one."""
+        if self.pumping:
+            await self.pumping
+        return self.status
+
+    def close(self) -> None:
+        if self.pumping and not self.pumping.done():
+            self.pumping.cancel()
+        if self.stream is not None and self.stream.ended is None:
+            closing = asyncio.ensure_future(self.stream.close())
+            _closing.add(closing)
+            closing.add_done_callback(_closing.discard)
+
+    def known_hosts(self) -> str:
+        return ""
+
+
 class Answer:
     def __init__(self, status: int, headers: dict[str, str], reader: asyncio.StreamReader):
         self.status = status
@@ -217,17 +327,26 @@ async def _head(reader: asyncio.StreamReader) -> tuple[int, dict[str, str]]:
 
 
 class Engine:
-    """The daemon of one Docker host."""
+    """The daemon of one Docker host: `dial` opens a pipe to its Engine API, `composed` runs
+    `docker compose` with a verb in a stack's folder."""
 
-    def __init__(self, target: sftp.Target, learned=None):
-        self.target = target
+    def __init__(
+        self,
+        dial: Callable[[], Awaitable[Pipe]],
+        composed: Callable[[str, str], Awaitable[Pipe]],
+        learned=None,
+        known_hosts: str = "",
+    ):
+        self.dial = dial
+        self.composed = composed
         # Called with the host keys a first connection found, to keep with the location.
         self.learned = learned
+        self.known_hosts = known_hosts
 
     async def _sent(
         self, method: str, path: str, body: object, upgrade: bool
-    ) -> tuple[Process, Answer]:
-        process = await Process(self.target, DIAL).open()
+    ) -> tuple[Pipe, Answer]:
+        process = await self.dial()
         data = b"" if body is None else json.dumps(body).encode()
         lines = [f"{method} {path} HTTP/1.1", "Host: docker"]
         if upgrade:
@@ -244,7 +363,7 @@ class Engine:
             failure = await process.failure()
             process.close()
             raise failure from None
-        if self.learned and (known := process.known_hosts()) != self.target.known_hosts:
+        if self.learned and (known := process.known_hosts()) != self.known_hosts:
             await self.learned(known)
         return process, Answer(status, headers, process.reader)
 

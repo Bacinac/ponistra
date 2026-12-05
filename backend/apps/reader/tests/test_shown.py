@@ -203,7 +203,8 @@ def test_an_archive_is_listed_and_its_entry_saved_through_the_converter(tmp_path
     path.write_bytes(b"PK\x05\x06" + bytes(18))
     assert shown.of(path, "paket.zip", "/p/", store.ZIP) == {"kind": "archive", **LISTED}
     entry = shown.part(path, "paket.zip", "1", store.ZIP, "lozinka čž")
-    assert (entry.name, entry.data.read(), entry.shown) == ("a/ugovor.docx", b"DOCX", False)
+    with entry.data:
+        assert (entry.name, entry.data.read(), entry.shown) == ("a/ugovor.docx", b"DOCX", False)
     assert entry.media_type.endswith("wordprocessingml.document")
     assert passwords == [None, "lozinka čž"]
     assert shown.part(path, "paket.zip", "7", store.ZIP) is None

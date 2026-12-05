@@ -210,7 +210,6 @@ browser() {
   session=$(docker compose exec -T backend python manage.py e2e_session start --workers="${PONISTRA_CHECK_BROWSERS:-4}" --retries=1) || return
   docker compose build -q e2e || return
   mkdir -p "$store/$mode-results"
-  chmod 777 "$store/$mode-results"
   # A release building beside them fails the slower tests on time alone.
   flock "$store/release.lock" true
   rm -f "$store/$mode-servers.log"
@@ -244,7 +243,6 @@ shots() {
   session=$(docker compose exec -T backend python manage.py help_seed) || return
   docker compose build -q e2e || return
   mkdir -p "$run/shots"
-  chmod 777 "$run/shots"
   taken=0
   docker compose run --rm --no-deps -T -v "$run/shots:/shots" -e PONISTRA_SHOTS="$session" \
     e2e node_modules/.bin/playwright test --config shots.config.ts "$@" || taken=$?

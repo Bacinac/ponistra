@@ -352,12 +352,13 @@ test('a page that outlives its release takes the new one at the next page it goe
     const server = route.connectToServer();
     server.onMessage((text) => {
       const message = JSON.parse(String(text));
-      if (message.type === 'state') told = release;
       route.send(JSON.stringify(message.type === 'state' ? { ...message, release } : message));
+      if (message.type === 'state') told = release;
     });
   });
   await page.goto('/notes');
-  await expect.poll(() => socket).toBeTruthy();
+  // The page takes the first release it hears for its own, and a loaded server tells it late.
+  await expect.poll(() => told, { timeout: 30_000 }).toBe('1.0.0');
   const main = page.getByRole('navigation', { name: 'Moduli' });
   await main.getByRole('link', { name: 'Datoteke' }).click();
   await expect(page).toHaveURL(/\/files$/);

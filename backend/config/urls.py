@@ -332,13 +332,11 @@ urlpatterns = [
     path("api/computers/<uuid:pk>/help", computer_help.remote_help),
     path("api/computers/<uuid:pk>/upload/<path:rest>", computers.uploaded),
     path("api/containers/hosts", containers.hosts),
-    path("api/containers/hosts/<uuid:pk>", containers.host),
-    path("api/containers/hosts/<uuid:pk>/prune", containers.pruned),
-    path("api/containers/hosts/<uuid:pk>/stack", containers.stack),
-    path("api/containers/hosts/<uuid:pk>/containers/<str:ref>/logs", containers.logs),
-    path("api/containers/hosts/<uuid:pk>/containers/<str:ref>/<str:action>", containers.acted),
-    path("api/containers/hosts/<uuid:pk>/<str:kind>", containers.listed),
-    path("api/containers/hosts/<uuid:pk>/<str:kind>/<str:ref>", containers.removed),
+    *(
+        path(f"api/containers/{host}{route}", view)
+        for host in ("hosts/<uuid:pk>", "guests/<uuid:computer>/<str:guest>")
+        for route, view in containers.ROUTES.items()
+    ),
     path("api/containers/shell", containers_shell.confirmed),
     path("api/containers/confirm", containers_shell.confirmed),
     path("api/locations", locations.locations),

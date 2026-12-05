@@ -145,7 +145,8 @@ test('the sign-in names a wrong password and counts down after too many attempts
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Wrong account or password.');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
-  expect(await screen.findByText('Too many attempts. Try again in 30 s.')).toBeTruthy();
+  // The countdown runs on the clock: a loaded host renders it a second or more after the answer.
+  expect(await screen.findByText(/^Too many attempts\. Try again in (30|2\d) s\.$/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Sign in' })).toHaveProperty('disabled', true);
   expect(
     calls.filter((call) => call.path === '/api/session' && call.method === 'POST')[0].body,
@@ -430,13 +431,18 @@ test('a network change goes on trial, counts down and is confirmed', async () =>
   await user.click(within(dialog).getByRole('checkbox', { name: /bridge br0/ }));
   await user.click(within(dialog).getByRole('button', { name: 'Add a VLAN' }));
   await user.type(within(dialog).getByLabelText('VLAN'), '20');
+  const vlanBridge = within(dialog).getByRole('checkbox', {
+    name: 'Bridge for guests',
+  }) as HTMLInputElement;
+  expect(vlanBridge.disabled).toBe(true);
+  expect(vlanBridge.checked).toBe(false);
   await user.click(within(dialog).getByRole('button', { name: 'Apply on trial' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
     uplink: 'aa',
     bridge: true,
     address: { mode: 'static', address: '10.0.0.9/24', gateway: '10.0.0.1' },
-    vlans: [{ id: 20, bridge: true, address: { mode: 'none' } }],
+    vlans: [{ id: 20, bridge: false, address: { mode: 'none' } }],
     guest_ports: [],
   });
   expect(await screen.findByText(/undoes itself in [12]:\d\d unless you confirm/)).toBeTruthy();

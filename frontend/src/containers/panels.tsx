@@ -62,19 +62,19 @@ function useStreamed(
 
 /** A container's log as it is written, its last lines first. */
 export function LogsDialog({
-  location,
+  host,
   container,
   name,
   onClose,
 }: {
-  location: string;
+  host: string;
   container: string;
   name: string;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const { text, failure } = useStreamed((heard, signal) =>
-    streamed(logsPath(location, container, TAIL), heard, signal),
+    streamed(logsPath(host, container, TAIL), heard, signal),
   );
   return (
     <Modal heading={t('docker.logsOf').replace('{name}', name)} wide onClose={onClose}>
@@ -85,12 +85,12 @@ export function LogsDialog({
 
 /** compose running one verb in the stack's folder, what it writes as it goes, and how it ended. */
 export function OutputDialog({
-  location,
+  host,
   path,
   verb,
   onClose,
 }: {
-  location: string;
+  host: string;
   path: string;
   verb: Verb;
   onClose: () => void;
@@ -103,7 +103,7 @@ export function OutputDialog({
     (heard, signal) => {
       let left = '';
       return streamed(
-        stackPath(location, path),
+        stackPath(host, path),
         (piece) => {
           const lines = (left + piece).split('\n');
           left = lines.pop() ?? '';
@@ -139,12 +139,12 @@ export function OutputDialog({
 
 /** A shell in a running container, over the terminal the workspace's projects have. */
 export function ShellDialog({
-  location,
+  host,
   container,
   name,
   onClose,
 }: {
-  location: string;
+  host: string;
   container: string;
   name: string;
   onClose: () => void;
@@ -155,7 +155,7 @@ export function ShellDialog({
       <Suspense>
         <TerminalPanel
           path="/api/containers/shell"
-          opensWith={{ host: location, container }}
+          opensWith={{ host: host, container }}
           name={name}
           onClose={onClose}
         />

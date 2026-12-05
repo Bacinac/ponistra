@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Box, Monitor, type LucideIcon } from 'lucide-react';
 import { ApiError, getJson } from './api';
+import { ContainersAside } from './containers/aside';
+import { guestHost } from './containers/data';
 import type { FileSource } from './files';
 import { servedSource } from './locations';
 
@@ -9,6 +11,8 @@ export interface Guest {
   /** lxc for a container, vm for a virtual machine. */
   kind: string;
   status: string;
+  /** The recipe it was made from; `docker` is a Docker host. */
+  recipe: string;
 }
 
 /** A machine the user manages, with the guests it offers them, or why it listed none. */
@@ -38,11 +42,19 @@ export const guestIcon = (guest: Guest): LucideIcon => (guest.kind === 'vm' ? Mo
 export const guestsFailure = (computer: GuestsOf) =>
   computer.error ? new ApiError('/api/guests', 503, computer.error) : null;
 
-/** A guest's files, root's in the guest, from its top. */
-export const guestSource = (computer: GuestsOf, guest: Guest): FileSource =>
-  servedSource(
+/** A guest's files, root's in the guest, from its top; a Docker guest's folders show their stacks
+ * beside them, as a Docker host's do (DT9). */
+export function guestSource(computer: GuestsOf, guest: Guest): FileSource {
+  const source = servedSource(
     guestKey(computer.id, guest.name),
     guest.name,
     `/api/guests/${computer.id}/${encodeURIComponent(guest.name)}`,
     { writable: true, unix: true },
   );
+  if (guest.recipe !== 'docker') return source;
+  const host = guestHost(computer.id, guest.name);
+  return {
+    ...source,
+    aside: (path, listedAt) => <ContainersAside host={host} path={path} listedAt={listedAt} />,
+  };
+}

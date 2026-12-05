@@ -101,8 +101,8 @@ test('Computers in the column of Files: the guests of each machine managed, thei
           id: URED,
           name: 'ured',
           guests: [
-            { name: 'baza', kind: 'vm', status: 'Running' },
-            { name: 'web', kind: 'lxc', status: 'Stopped' },
+            { name: 'baza', kind: 'vm', status: 'Running', recipe: '' },
+            { name: 'web', kind: 'lxc', status: 'Stopped', recipe: '' },
           ],
         },
         { id: KUCA, name: 'kuca', guests: [], error: 'guest_offline' },
@@ -134,6 +134,52 @@ test('Computers in the column of Files: the guests of each machine managed, thei
   tree = screen.getByRole('navigation', { name: 'Mape' });
   expect(await within(tree).findByRole('link', { name: 'etc' })).toBeTruthy();
   expect(asked).toContain('ured/web:');
+});
+
+test('A Docker guest in Files: its folder shows the stack and leads to its host, with no key', async () => {
+  const asked: string[] = [];
+  serve({
+    'GET /api/guests': () => ({
+      computers: [
+        {
+          id: URED,
+          name: 'ured',
+          guests: [{ name: 'dok', kind: 'lxc', status: 'Running', recipe: 'docker' }],
+        },
+      ],
+    }),
+    'GET /api/guests/:computer/:guest/files': (request) => ({
+      path: new URL(request.url).searchParams.get('path') ?? '',
+      entries: [{ name: 'compose.yaml', kind: 'file', size: 40, modified: null }],
+    }),
+    'GET /api/containers/guests/:computer/:guest/stack': (request, { computer, guest }) => {
+      asked.push(`${computer}/${guest}:${new URL(request.url).searchParams.get('path')}`);
+      return {
+        file: 'compose.yaml',
+        containers: [
+          {
+            id: 'c1',
+            name: 'dok-app-1',
+            service: 'app',
+            image: 'nginx',
+            state: 'running',
+            status: 'Up 2 minutes',
+            ports: [],
+          },
+        ],
+        said: [],
+      };
+    },
+  });
+  const { user, router, settled } = open(`/files/${encodeURIComponent(`computer:${URED}/dok`)}`);
+  await settled();
+  const stack = await screen.findByRole('region', { name: 'Stog' });
+  expect(await within(stack).findByText('app')).toBeTruthy();
+  expect(within(stack).getByText('radi')).toBeTruthy();
+  expect(asked).toEqual([`${URED}/dok:`]);
+  await user.click(within(stack).getAllByRole('button', { name: 'Radnje' })[0]);
+  await user.click(await screen.findByRole('menuitem', { name: 'Domaćin' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/docker/${URED}/dok`));
 });
 
 const STOL = '2d3c4b5a-6978-4a1b-8c2d-3e4f5a6b7c8d';

@@ -10,6 +10,11 @@
 # every tree's objects go over once. .git/ponistra-check here stays the only record: what a check
 # reads is sent before it, what it notes comes back after it, and lines it appended are appended
 # here, so that checks of other worktrees meanwhile keep theirs.
+#
+# The check runs there detached from the ssh session (<name>.log, <name>.exit) and is followed
+# from here, again after a dropped connection: the tunnel to sx50 drops for seconds now and then,
+# which would otherwise end a check of a quarter of an hour. What a check of this tree left running
+# there when its caller here went (the workspace replaced) is stopped as the next one starts.
 set -eu
 host=$1
 shift
@@ -24,7 +29,7 @@ flock -n 9 || {
   flock 9
 }
 
-ssh="ssh -o BatchMode=yes -o ControlMaster=auto -o ControlPath=$HOME/.ssh/cm-%C -o ControlPersist=120"
+ssh="ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ControlMaster=auto -o ControlPath=$HOME/.ssh/cm-check-$name-%C -o ControlPersist=120"
 export GIT_SSH_COMMAND="$ssh"
 place=ponistra-check
 repo=$place/ponistra.git
@@ -57,7 +62,11 @@ bring_back() {
 }
 
 seed=$(git remote get-url origin 2>/dev/null | sed -n 's#^git@github\.com:#https://github.com/#p')
-$ssh "$host" "mkdir -p $place && { [ -d $repo ] || git clone -q --bare '$seed' $repo || git init -q --bare $repo; }" || {
+$ssh "$host" "mkdir -p $place && { [ -d $repo ] || git clone -q --bare '$seed' $repo || git init -q --bare $repo; }
+cd $place && if [ -f $name.group ] && kill -TERM -\$(cat $name.group) 2>/dev/null; then
+  echo 'check: stopping the check of this tree its caller left running on $host' >&2
+  while kill -0 -\$(cat $name.group) 2>/dev/null; do sleep 1; done
+fi" || {
   echo "check: $host cannot be reached; PONISTRA_CHECK_HERE=1 scripts/check.sh runs this check here" >&2
   exit 1
 }
@@ -72,11 +81,11 @@ finish() {
   exit "$status"
 }
 stop() {
-  $ssh "$host" "kill -TERM \$(cat $place/$name.pid) 2>/dev/null" || true
+  $ssh "$host" "kill -TERM -\$(cat $place/$name.group) 2>/dev/null" || true
   exit 130
 }
 trap finish EXIT
-trap stop INT TERM HUP
+trap stop INT TERM HUP PIPE
 
 # The tree check.sh takes, as a commit whose parents carry the trees it may choose its base from,
 # which only this repository holds. A fixed date keeps each the same commit, sent once.
@@ -87,7 +96,7 @@ GIT_INDEX_FILE="$run/index" git add -A
 tree=$(GIT_INDEX_FILE="$run/index" git write-tree)
 parents=
 for base in $(for file in passed full browser; do tail -n 30 "$store/$file" 2>/dev/null; done | cut -d ' ' -f 1 | sort -u); do
-  [ "$base" != "$tree" ] && git cat-file -e "$base^{tree}" 2>/dev/null || continue
+  if [ "$base" = "$tree" ] || ! git cat-file -e "$base^{tree}" 2>/dev/null; then continue; fi
   parents="$parents -p $(git commit-tree "$base" -m base </dev/null)"
 done
 # shellcheck disable=SC2086
@@ -125,20 +134,51 @@ arguments=
 for argument in "$@"; do
   arguments="$arguments '$argument'"
 done
-started=1
 # The images are built from the tree each time (BuildKit keeps what did not change). Every service
 # of the stack, the `run` ones too, lives in the slice, whose ceiling the host sets once and whose
-# 16 processors the browser's workers and pytest's share.
-$ssh "$host" "set -e
-cd $place/$name
+# 16 processors the browser's workers and pytest's share. The browser keeps check.sh's four
+# workers: the stack's one backend process serves them all, and eight failed a tenth of the tests
+# on time (VR14, 5.12.2026).
+$ssh "$host" "cat >$place/$name.run.sh" <<EOF
+set -e
+cd \$HOME/$place/$name
 systemctl cat ponistra-check.slice >/dev/null 2>&1 || { echo 'check: $host has no ponistra-check.slice' >&2; exit 1; }
 slice=\$HOME/$place/$name.slice.yml
 export PONISTRA_RUN=/nonexistent COMPOSE_FILE=compose.yaml:compose.override.yaml:\$PWD/compose.check.yml
 docker compose --profile check config --services |
-  awk 'BEGIN { print \"services:\" } { print \"  \" \$0 \":\"; print \"    cgroup_parent: ponistra-check.slice\" }' >\$slice
+  awk 'BEGIN { print "services:" } { print "  " \$0 ":"; print "    cgroup_parent: ponistra-check.slice" }' >\$slice
 COMPOSE_FILE=\$COMPOSE_FILE:\$slice docker compose --profile check build -q
 unset PONISTRA_RUN
-echo \$\$ >../$name.pid
-exec env PONISTRA_APP_UID=\$(id -u) PONISTRA_APP_GID=\$(id -g) PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_SHOTS=\$HOME/$shots \
-  PONISTRA_CHECK_BROWSERS=8 PONISTRA_CHECK_PYTEST=8 \
-  COMPOSE_FILE=compose.yaml:compose.override.yaml:\$slice sh scripts/check.sh$arguments"
+exec env PONISTRA_APP_UID=\$(id -u) PONISTRA_APP_GID=\$(id -g) PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_SHOTS=\$HOME/$shots \\
+  PONISTRA_CHECK_PYTEST=8 \\
+  COMPOSE_FILE=compose.yaml:compose.override.yaml:\$slice sh scripts/check.sh$arguments
+EOF
+# Its own process group (<name>.group), which stop() and the next check end whole.
+$ssh "$host" "cd $place && rm -f $name.exit $name.group && : >$name.log &&
+  { setsid sh -c 'echo \$\$ >$name.group; sh $name.run.sh; echo \$? >$name.exit' >>$name.log 2>&1 </dev/null & } &&
+  while [ ! -f $name.group ]; do sleep 0.2; done"
+started=1
+
+# What the check writes, from where the connection last dropped; a tee that cannot write any more
+# has lost its caller. Given up after ten minutes away.
+: >"$run/log"
+away=0
+while :; do
+  # In the background: the shell runs its traps only once a foreground command ends, and wait
+  # gives way to them at once.
+  $ssh "$host" "cd $place && tail -c +\$(($(wc -c <"$run/log") + 1)) -F --pid=\$(cat $name.group) $name.log 2>/dev/null" |
+    tee -a "$run/log" &
+  wait $! || stop
+  if outcome=$($ssh "$host" "cat $place/$name.exit 2>/dev/null || echo running"); then
+    away=0
+    [ "$outcome" = running ] || exit "$outcome"
+  else
+    away=$((away + 1))
+    if [ "$away" -ge 60 ]; then
+      echo "check: $host has been unreachable for ten minutes; the check there goes on alone" >&2
+      exit 1
+    fi
+    sleep 10 &
+    wait $!
+  fi
+done

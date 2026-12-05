@@ -16,7 +16,7 @@
     "backend/apps/locations/views.py#put": "b83d1e2d5b4f",
     "backend/apps/locations/views.py#zip_of": "befdf1c924e4",
     "backend/apps/locations/views.py#held_shown": "eef08203ac91",
-    "frontend/src/locations.tsx#locationSource": "b9d779fa3c5d",
+    "frontend/src/locations.tsx#locationSource": "201fa8fadff2",
     "frontend/src/locations.tsx#servedSource": "f205964eb6d2"
   }
 }

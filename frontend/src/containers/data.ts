@@ -13,7 +13,11 @@ export interface DockerHost {
   authorized: string;
 }
 
-export interface Reached extends DockerHost {
+/** A host's daemon; a guest's names its machine and itself instead of a location's address. */
+export interface Reached extends Partial<DockerHost> {
+  name: string;
+  computer?: string;
+  guest?: string;
   version: string;
   api: string;
   os: string;
@@ -85,7 +89,17 @@ export type Pruned = (typeof PRUNED)[number];
 /** Every query of this module begins so, which the live area `containers` reads again. */
 export const CONTAINERS = 'containers';
 export const HOSTS = [CONTAINERS, 'hosts'];
-const base = (location: string) => `/api/containers/hosts/${location}`;
+/** A Docker host as the pages name it: a location's id, or `<machine id>/<guest>` for a guest of
+ * a Ponistra OS machine, whose Docker comes over the machine's link (DT9). */
+export const guestHost = (computer: string, guest: string) => `${computer}/${guest}`;
+export const isGuestHost = (host: string) => host.includes('/');
+export const hostHref = (host: string) => `/docker/${host}`;
+const base = (host: string) => {
+  const [computer, guest] = host.split('/');
+  return guest === undefined
+    ? `/api/containers/hosts/${host}`
+    : `/api/containers/guests/${computer}/${encodeURIComponent(guest)}`;
+};
 
 export function useDockerHosts(enabled = true) {
   return useQuery({
@@ -99,30 +113,31 @@ export function useDockerHosts(enabled = true) {
   });
 }
 
-export function useReached(location: string) {
+export function useReached(host: string) {
   return useQuery({
-    queryKey: [CONTAINERS, 'host', location],
-    queryFn: () => getJson<Reached>(base(location)),
+    queryKey: [CONTAINERS, 'host', host],
+    queryFn: () => getJson<Reached>(base(host)),
     retry: false,
   });
 }
 
-export function useHeld<K extends Kind>(location: string, kind: K) {
+export function useHeld<K extends Kind>(host: string, kind: K) {
   return useQuery({
-    queryKey: [CONTAINERS, 'held', location, kind],
-    queryFn: () => getJson<Pick<Held, K>>(`${base(location)}/${kind}`),
+    queryKey: [CONTAINERS, 'held', host, kind],
+    queryFn: () => getJson<Pick<Held, K>>(`${base(host)}/${kind}`),
     retry: false,
   });
 }
 
-export function useStack(location: string, path: string, enabled: boolean, listedAt: number) {
+export function useStack(host: string, path: string, enabled: boolean, listedAt: number) {
   return useQuery({
-    queryKey: [CONTAINERS, 'stack', location, path, listedAt],
+    queryKey: [CONTAINERS, 'stack', host, path, listedAt],
     placeholderData: (previous, query) =>
-      query?.queryKey[2] === location && query.queryKey[3] === path ? previous : undefined,
+      query?.queryKey[2] === host && query.queryKey[3] === path ? previous : undefined,
     queryFn: () =>
-      getJson<Stack>(`${base(location)}/stack?${new URLSearchParams({ path }).toString()}`),
-    enabled,
+      getJson<Stack>(`${base(host)}/stack?${new URLSearchParams({ path }).toString()}`),
+    // Read once the folder is: the stack follows each time it is listed again.
+    enabled: enabled && listedAt > 0,
     retry: false,
   });
 }
@@ -136,20 +151,20 @@ export function useDockerChange<V, R>(mutationFn: (variables: V) => Promise<R>) 
   });
 }
 
-export const act = (location: string, container: string, action: string) =>
-  postJson(`${base(location)}/containers/${encodeURIComponent(container)}/${action}`);
+export const act = (host: string, container: string, action: string) =>
+  postJson(`${base(host)}/containers/${encodeURIComponent(container)}/${action}`);
 
-export const removeHeld = (location: string, kind: Kind, ref: string) =>
-  deleteJson(`${base(location)}/${kind}/${encodeURIComponent(ref)}`);
+export const removeHeld = (host: string, kind: Kind, ref: string) =>
+  deleteJson(`${base(host)}/${kind}/${encodeURIComponent(ref)}`);
 
-export const prune = (location: string, kind: Pruned) =>
-  postJson<{ removed: number; reclaimed: number }>(`${base(location)}/prune`, { kind });
+export const prune = (host: string, kind: Pruned) =>
+  postJson<{ removed: number; reclaimed: number }>(`${base(host)}/prune`, { kind });
 
-export const logsPath = (location: string, container: string, tail: number) =>
-  `${base(location)}/containers/${encodeURIComponent(container)}/logs?tail=${tail}`;
+export const logsPath = (host: string, container: string, tail: number) =>
+  `${base(host)}/containers/${encodeURIComponent(container)}/logs?tail=${tail}`;
 
-export const stackPath = (location: string, path: string) =>
-  `${base(location)}/stack?${new URLSearchParams({ path }).toString()}`;
+export const stackPath = (host: string, path: string) =>
+  `${base(host)}/stack?${new URLSearchParams({ path }).toString()}`;
 
 /** Reads what the response sends as it comes, each piece of text to `heard`, until it ends or
  * `signal` aborts it. A change asks the confirmation first, as the streamed request cannot. */

@@ -258,15 +258,28 @@ test('the Projects page meets WCAG 2.2 AA, in the app and beside it', async ({ p
           },
         ],
         restart: null,
-        usage: {
-          at: new Date().toISOString(),
-          windows: [
-            { kind: 'week', name: null, percent: 61, resets: new Date().toISOString() },
-            { kind: 'model', name: 'Fable', percent: 4, resets: new Date().toISOString() },
-          ],
-          credits: null,
-          error: null,
-        },
+        engines: [
+          {
+            name: 'claude',
+            title: 'Claude',
+            vendor: 'Anthropic',
+            installed: true,
+            signedIn: true,
+            plan: null,
+            usage: {
+              at: new Date().toISOString(),
+              windows: [
+                { kind: 'week', name: null, percent: 61, resets: new Date().toISOString() },
+                { kind: 'model', name: 'Fable', percent: 4, resets: new Date().toISOString() },
+              ],
+              credits: null,
+              error: null,
+            },
+            signing: null,
+            refused: null,
+          },
+        ],
+        hidden: [],
         host: {
           at: new Date().toISOString(),
           load: 2.4,

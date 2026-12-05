@@ -88,7 +88,7 @@ export function locationSource(location: Location): FileSource {
       unix: location.kind !== 'smb',
     }),
     aside: (path, listedAt) => (
-      <ContainersAside location={location.id} path={path} listedAt={listedAt} />
+      <ContainersAside host={location.id} path={path} listedAt={listedAt} />
     ),
   };
 }

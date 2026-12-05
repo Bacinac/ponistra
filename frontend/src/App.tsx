@@ -421,6 +421,7 @@ export default function App() {
                 <Route path="/vault/:collection?/:item?" element={<VaultPage />} />
                 <Route path="/files/:source?" element={<FilesPage />} />
                 <Route path="/docker/:location" element={<DockerHostPage />} />
+                <Route path="/docker/:computer/:guest" element={<DockerHostPage />} />
                 <Route path="/computers/*" element={<ComputersPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

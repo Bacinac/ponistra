@@ -11,6 +11,17 @@ The containers and virtual machines on Ponistra OS computers you manage open in 
 
 Opening, editing, new folders, uploading, downloading, renaming, moving, deleting and copying work as on a [network location](help:files/network). An item's properties also offer its owner and permissions (Unix).
 
+### Docker in a guest
+
+A guest made from the Docker recipe is a Docker host itself, with no key and no SSH into the guest.
+
+1. Enter a folder with a `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml` file. Above the files stands {t:docker.stack} with its containers and their state.
+2. Press {t:docker.verb.up}, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}; a window shows what Docker Compose does.
+3. A container's row menu holds {t:docker.logs}, {t:docker.shell}, {t:docker.start}, {t:docker.stop} and {t:docker.restart}.
+4. At the guest's top, {t:docker.host} leads to a page with the guest's containers, images, volumes and networks, where what is unused is removed.
+
+Any change may ask you to confirm it is you, and the computer records it among its tasks. The page refreshes after your changes; a change made elsewhere shows when you open it again.
+
 ## How it works
 
 Ponistra does not open a connection to the guest but asks the computer to open it: the computer is always connected to Ponistra and sends the guest's files over that link. So the guest needs neither SSH nor a public address, and the computer may be behind NAT.
@@ -35,6 +46,9 @@ Deleting in a guest is permanent: Ponistra's trash does not keep it. The first c
 - {t:error.guest_missing} The guest was deleted or renamed meanwhile; refresh the list.
 - {t:error.guest_unavailable} Incus is not running on the computer; its state shows in Computers.
 - {t:error.guest_refused} The computer refused for another reason, which it records in its tasks.
+- {t:error.docker_missing} The guest has no Docker.
+- {t:error.docker_guest_not_running} Start the guest in Computers.
+- {t:error.docker_guest_owned} Only its owner opens the Docker of a guest with an owner.
 - {t:error.location_unreachable} and {t:error.location_closed} mean the link to the computer broke; try again.
 
 ## Related
