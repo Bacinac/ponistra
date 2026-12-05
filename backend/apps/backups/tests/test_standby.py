@@ -1,4 +1,5 @@
 import hashlib
+import os
 import signal
 from datetime import timedelta
 
@@ -129,12 +130,17 @@ async def test_the_watch_ends_at_once_without_a_peer(monkeypatch):
     await standby.watch()
 
 
+# The role and slot are the server's, shared by every worker's database: a name of one worker's own
+# keeps a worker from dropping the role while another's database still grants it something.
+OWN = f"standby_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
+
+
 @pytest.fixture
 def own_role(monkeypatch):
     """The peer's role and slot under names of this test's own: both are the server's, not the
     test database's, and a slot left behind would keep the server's WAL."""
-    monkeypatch.setattr(standby, "ROLE", "standby_test")
-    monkeypatch.setattr(standby, "SLOT", "standby_test")
+    monkeypatch.setattr(standby, "ROLE", OWN)
+    monkeypatch.setattr(standby, "SLOT", OWN)
     yield
     standby.forgotten()
 
@@ -144,21 +150,21 @@ def test_the_peer_is_let_in_with_a_slot_and_out_again(paired, own_role):
     standby.allowed()
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT rolreplication, pg_has_role('standby_test', 'pg_read_server_files', 'MEMBER') "
-            "FROM pg_roles WHERE rolname = 'standby_test'"
+            "SELECT rolreplication, pg_has_role(%s, 'pg_read_server_files', 'MEMBER') "
+            "FROM pg_roles WHERE rolname = %s",
+            [OWN, OWN],
         )
         assert cursor.fetchone() == (True, True)
         cursor.execute(
-            "SELECT has_function_privilege('standby_test', "
+            "SELECT has_function_privilege(%s, "
             "'pg_read_binary_file(text, bigint, bigint, boolean)', 'EXECUTE'), "
-            "has_column_privilege('standby_test', 'backups_standby', 'files_at', 'UPDATE'), "
-            "has_column_privilege('standby_test', 'backups_standby', 'replaced_at', 'UPDATE'), "
-            "has_table_privilege('standby_test', 'backups_migrated', 'SELECT')"
+            "has_column_privilege(%s, 'backups_standby', 'files_at', 'UPDATE'), "
+            "has_column_privilege(%s, 'backups_standby', 'replaced_at', 'UPDATE'), "
+            "has_table_privilege(%s, 'backups_migrated', 'SELECT')",
+            [OWN] * 4,
         )
         assert cursor.fetchone() == (True, True, False, True)
-        cursor.execute(
-            "SELECT wal_status FROM pg_replication_slots WHERE slot_name = 'standby_test'"
-        )
+        cursor.execute("SELECT wal_status FROM pg_replication_slots WHERE slot_name = %s", [OWN])
         assert cursor.fetchone() == ("reserved",)
     state = standby.state()
     assert state["peer"] == "standby.example.org:5432"
@@ -166,9 +172,9 @@ def test_the_peer_is_let_in_with_a_slot_and_out_again(paired, own_role):
 
     standby.forgotten()
     with connection.cursor() as cursor:
-        cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = 'standby_test'")
+        cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [OWN])
         assert cursor.fetchone() is None
-        cursor.execute("SELECT 1 FROM pg_replication_slots WHERE slot_name = 'standby_test'")
+        cursor.execute("SELECT 1 FROM pg_replication_slots WHERE slot_name = %s", [OWN])
         assert cursor.fetchone() is None
     assert not Standby.objects.exists()
 
