@@ -17,8 +17,8 @@ from apps.access.models import Role
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database
 from apps.core.sealed import seal
+from apps.locations import guests, sftp
 from apps.locations import reach as locations
-from apps.locations import sftp
 from apps.locations.models import Location
 from apps.locations.remote import Failed, asked
 
@@ -37,6 +37,8 @@ PRUNED = {
 }
 ACTIONS = ("start", "stop", "restart")
 TAIL = 500
+# How long one host may take to list its containers before it counts as unreachable.
+ALL_WAIT = 20
 MOST_TAIL = 10_000
 # Docker's own networks, which are never removed.
 BUILT_IN = {"bridge", "host", "none"}
@@ -236,6 +238,52 @@ def _network(found: dict, used: set[str]) -> dict:
         "used": found.get("Id", "") in used or name in BUILT_IN,
         "built_in": name in BUILT_IN,
     }
+
+
+def _reachable(user) -> list[tuple[str, dict, str]]:
+    """Every location the user may read Docker on, as the page names it, as `reached` takes it
+    and as it is called; an account that is no administrator reaches none."""
+    if not user.is_staff:
+        return []
+    held = Host.objects.select_related("location").filter(location__in=locations.roles(user))
+    return [
+        (str(each.location_id), {"pk": each.location_id}, each.location.name)
+        for each in sorted(held, key=lambda each: each.location.name.lower())
+    ]
+
+
+async def _held(user, host: str, where: dict, name: str) -> dict:
+    """One host's containers, or why it gave none."""
+    try:
+        async with asyncio.timeout(ALL_WAIT):
+            engine = (await reach.reached(user, where)).engine
+            found = await engine.get("/containers/json", all="true")
+    except Refused as refused:
+        shown = {"error": refused.error}
+        if message := getattr(refused, "message", ""):
+            shown["detail"] = message
+        return {"host": host, "name": name, **shown}
+    except OSError, TimeoutError:
+        return {"host": host, "name": name, "error": "location_unreachable"}
+    shown = [_container(each) for each in found]
+    return {"host": host, "name": name, "containers": sorted(shown, key=lambda each: each["name"])}
+
+
+@api("GET")
+async def everywhere(request):
+    """The containers of every Docker host the user reaches, the locations an administrator made
+    one and the Docker guests of the machines they manage, each host as its own list read at once;
+    a host that cannot be reached is one entry with its error."""
+    user = request.user
+    asked = await database(_reachable)(user)
+    for computer in await guests.listed(user):
+        for guest in computer["guests"]:
+            if guest["recipe"] == "docker":
+                host = f"{computer['id']}/{guest['name']}"
+                where = {"computer": computer["id"], "guest": guest["name"]}
+                asked.append((host, where, f"{computer['name']} / {guest['name']}"))
+    found = await asyncio.gather(*(_held(user, *each) for each in asked))
+    return JsonResponse({"hosts": found})
 
 
 @api("GET")

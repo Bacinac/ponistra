@@ -11,6 +11,6 @@
     "backend/apps/locations/guests.py#refused": "bd5cd1b5ef16",
     "backend/apps/locations/views.py#_remote": "555ee3c8fd52",
     "frontend/src/filesGuests.tsx#guestSource": "4d5f6950e207",
-    "frontend/src/filesTree.tsx#FilesGroups": "38d963a3d18d"
+    "frontend/src/filesTree.tsx#FilesGroups": "733d99051686"
   }
 }

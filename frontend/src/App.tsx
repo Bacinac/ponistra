@@ -43,6 +43,7 @@ const FilePage = lazily(() => import('./FilePage'), 'FilePage');
 const FilesPage = lazily(() => import('./filesPage'), 'FilesPage');
 const ComputersPage = lazily(() => import('./computers/page'), 'ComputersPage');
 const DockerHostPage = lazily(() => import('./containers/host'), 'DockerHostPage');
+const AllContainersPage = lazily(() => import('./containers/all'), 'AllContainersPage');
 const GuestMeetingPage = lazily(() => import('./guest'), 'GuestMeetingPage');
 const OutsidePage = lazily(() => import('./outside'), 'OutsidePage');
 const VisitPage = lazily(() => import('./outside'), 'VisitPage');
@@ -420,6 +421,7 @@ export default function App() {
                 <Route path="/calendar/:view?/:date?" element={<CalendarPage />} />
                 <Route path="/vault/:collection?/:item?" element={<VaultPage />} />
                 <Route path="/files/:source?" element={<FilesPage />} />
+                <Route path="/docker" element={<AllContainersPage />} />
                 <Route path="/docker/:location" element={<DockerHostPage />} />
                 <Route path="/docker/:computer/:guest" element={<DockerHostPage />} />
                 <Route path="/computers/*" element={<ComputersPage />} />

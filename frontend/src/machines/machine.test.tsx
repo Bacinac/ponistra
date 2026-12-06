@@ -997,3 +997,116 @@ test('a recipe on the LAN goes to the first network of a machine with no br0', a
     ).toEqual({ name: 'ponistra', recipe: 'ponistra', network: 'incusbr0' }),
   );
 });
+
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
+
+test('the copies kept here show their age and source, start by hand and say why one cannot', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [guest('web'), guest('db')] },
+    'GET /api/v1/recipes': { body: [] },
+    'GET /api/v1/image': { body: image() },
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/transfer/standby': {
+      body: [
+        {
+          guest: 'web',
+          target: 'pair-b',
+          interval: '1h',
+          start: 'manual',
+          copy: 'ran',
+          held: 'the copy has run on pair-b',
+        },
+      ],
+    },
+    'GET /api/v1/transfer/copies': {
+      body: [
+        {
+          guest: 'files',
+          source: 'pair-b',
+          at: hoursAgo(3),
+          start: 'auto',
+          running: false,
+          source_answers: false,
+        },
+        {
+          guest: 'mail',
+          source: 'pair-b',
+          at: hoursAgo(1),
+          start: 'manual',
+          running: false,
+          source_answers: true,
+          refused: 'the source still answers',
+        },
+      ],
+    },
+    'POST /api/v1/transfer/copies/files/start': { body: {} },
+  });
+  open('/guests');
+  const copies = within(
+    await screen.findByRole('region', { name: 'Standby copies on this machine' }),
+  );
+  const files = within(copies.getByText('files').closest('tr')!);
+  expect(files.getByText('3 hours ago')).toBeTruthy();
+  expect(files.getByText('pair-b')).toBeTruthy();
+  expect(files.getByText('Automatic')).toBeTruthy();
+  expect(files.getByText('Silent')).toBeTruthy();
+  const mail = within(copies.getByText('mail').closest('tr')!);
+  expect(mail.getByRole('button', { name: 'Start standby' })).toHaveProperty('disabled', true);
+  expect(mail.getAllByText('the source still answers').length).toBeGreaterThan(0);
+  expect((await screen.findByText('Held')).closest('[title]')?.getAttribute('title')).toBe(
+    'the copy has run on pair-b',
+  );
+
+  await user.click(files.getByRole('button', { name: 'Start standby' }));
+  await waitFor(() =>
+    expect(calls.some((call) => call.path === '/api/v1/transfer/copies/files/start')).toBe(true),
+  );
+});
+
+test("a guest's standby is set with how its copy starts and keeps the networks it had", async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/web': { body: guest('web') },
+    'GET /api/v1/guests/web/snapshots': { body: [] },
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/transfer/standby': {
+      body: [
+        {
+          guest: 'web',
+          target: 'pair-b',
+          interval: '1h',
+          start: 'manual',
+          networks: { eth0: { network: 'lan' } },
+          last_ok: hoursAgo(2),
+          copy: 'stopped',
+        },
+      ],
+    },
+    'GET /api/v1/transfer/targets': {
+      body: [
+        { name: 'pair-b', addresses: ['10.0.0.2'], joined_at: hoursAgo(100) },
+        { name: 'pair-c', addresses: ['10.0.0.3'], joined_at: hoursAgo(100) },
+      ],
+    },
+    'PUT /api/v1/transfer/standby/web': { body: {} },
+  });
+  open('/guests/web');
+  const section = within(await screen.findByRole('region', { name: 'Standby' }));
+  expect(await section.findByText('2 hours ago')).toBeTruthy();
+  expect(section.getByText('Manual')).toBeTruthy();
+  await user.click(section.getByRole('button', { name: 'Set standby' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.selectOptions(dialog.getByLabelText('Start'), 'auto');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      target: 'pair-b',
+      interval: '1h',
+      start: 'auto',
+      networks: { eth0: { network: 'lan' } },
+    }),
+  );
+});

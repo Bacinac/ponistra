@@ -3,6 +3,7 @@ import {
   Bookmark,
   Building2,
   Computer,
+  Container as Boxed,
   Folder,
   FolderKanban,
   FolderOpen,
@@ -10,6 +11,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Network,
+  Server,
   Share2,
   Star,
   Trash2,
@@ -20,6 +22,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { deleteJson, getJson } from './api';
 import { useSession, useVisitor } from './auth';
 import { hiddenName, listKey, type FileSource } from './files';
+import { guestHost, hostHref, useDockerHosts } from './containers/data';
 import { guestIcon, guestKey, guestsFailure, guestSource, useGuests } from './filesGuests';
 import {
   seatFailure,
@@ -130,7 +133,15 @@ export function useSources() {
  * folder of it. */
 interface Place {
   key: string;
-  group?: 'network' | 'computers' | 'computer' | 'seat' | 'workspace' | 'bookmarks';
+  group?:
+    | 'network'
+    | 'computers'
+    | 'computer'
+    | 'seat'
+    | 'docker'
+    | 'dockerhost'
+    | 'workspace'
+    | 'bookmarks';
   computer?: string;
   source?: string;
   path: string;
@@ -149,12 +160,44 @@ export function useBookmarks() {
   });
 }
 
+/** The Docker hosts the user reaches as the rows below the Docker node: the locations an
+ * administrator made one and the Docker guests of the machines they manage. */
+function dockerHosts(
+  hosts: ReturnType<typeof useDockerHosts>,
+  guests: ReturnType<typeof useGuests>,
+) {
+  const rows: Place[] = [
+    ...(hosts.data?.hosts ?? []).map((host) => ({
+      key: `docker:${host.location}`,
+      group: 'dockerhost' as const,
+      path: '',
+      name: host.name,
+      icon: Server,
+      href: hostHref(host.location),
+    })),
+    ...(guests.data ?? []).flatMap((computer) =>
+      computer.guests
+        .filter((guest) => guest.recipe === 'docker')
+        .map((guest) => ({
+          key: `docker:${guestHost(computer.id, guest.name)}`,
+          group: 'dockerhost' as const,
+          path: '',
+          name: `${computer.name} / ${guest.name}`,
+          icon: Server,
+          href: hostHref(guestHost(computer.id, guest.name)),
+        })),
+    ),
+  ];
+  return { rows };
+}
+
 function usePlaceRows(
   sources: Map<string, FileSource>,
   locations: ReturnType<typeof useLocations>,
   guests: ReturnType<typeof useGuests>,
   seats: ReturnType<typeof useSeats>,
   projects: ReturnType<typeof useProjects>,
+  docker: ReturnType<typeof dockerHosts>,
 ) {
   return function useRows(row: Place, enabled: boolean): Rows<Place> {
     const { t } = useI18n();
@@ -224,6 +267,8 @@ function usePlaceRows(
         error: failure ?? seats.error,
       };
     }
+    if (row.group === 'docker') return { rows: docker.rows, error: null };
+    if (row.group === 'dockerhost') return { rows: [], error: null };
     if (row.group === 'workspace')
       return {
         rows: projects.data?.map((project) => ({
@@ -300,7 +345,10 @@ export function FilesGroups() {
   const { sources, owner, locations, guests, seats, projects } = useSources();
   const { source: at } = useParams();
   const [params] = useSearchParams();
-  const useRows = usePlaceRows(sources, locations, guests, seats, projects);
+  const admin = Boolean(useSession().data?.user?.is_admin);
+  const hosts = useDockerHosts(admin);
+  const docker = dockerHosts(hosts, guests);
+  const useRows = usePlaceRows(sources, locations, guests, seats, projects, docker);
   const along = useMemo(() => {
     const open = new Set<string>();
     if (!at) return open;
@@ -361,6 +409,18 @@ export function FilesGroups() {
             name: t('files.computers'),
             icon: Computer,
             href: '/files',
+          },
+        ]
+      : []),
+    ...(docker.rows.length
+      ? [
+          {
+            key: 'docker',
+            group: 'docker' as const,
+            path: '',
+            name: t('docker.hosts'),
+            icon: Boxed,
+            href: '/docker',
           },
         ]
       : []),

@@ -230,8 +230,13 @@ services:
     image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
     container_name: ponistra_livekit
     mem_limit: 1g
-    # LiveKit reads the public address only as it starts: once STUN names another, it stops and
-    # Docker starts it again on the new one.
+    # LiveKit reads the public address and the host's addresses only as it starts: once STUN names
+    # another public one, or the host takes or drops an address (the pair's, PONISTRA_ADDRESS), it
+    # stops and Docker starts it again. Its relay is bound to each address of the host in turn, not
+    # to 0.0.0.0: a datagram that came in on a secondary address of an interface is otherwise
+    # answered from the primary one, which the browser throws away. The bridges of Compose's
+    # networks (br-*) stay out, so that a new project's network does not restart a meeting; docker0
+    # stays in, since Caddy reaches the relay's TLS port at host.docker.internal.
     entrypoint:
       - sh
       - -c
@@ -253,11 +258,28 @@ services:
                 exit 1
               }'
         }
+        bound() {
+          ip -4 -o addr show scope global | awk '$$2 !~ /^br-/ { split($$4, a, "/"); print a[1] }' |
+            sort | paste -s -d, -
+        }
+        bind=$$(bound)
+        [ -n "$$bind" ] || { echo "livekit: the host has no IPv4 address to bind the relay to" >&2; exit 1; }
+        export LIVEKIT_CONFIG=$$(printf '%s\n' "$$LIVEKIT_CONFIG" |
+          sed "s|bind_addresses: \[0.0.0.0\]|bind_addresses: [$$bind]|")
         started=$$(address)
         /livekit-server & server=$$!
         trap 'kill $$server; wait $$server; exit' TERM INT
+        tick=0
         while kill -0 $$server 2>/dev/null; do
-          sleep 60 & wait $$!
+          sleep 5 & wait $$!
+          now=$$(bound)
+          if [ -n "$$now" ] && [ "$$now" != "$$bind" ]; then
+            echo "livekit: the host's addresses moved from $$bind to $$now"
+            kill $$server
+            break
+          fi
+          tick=$$((tick + 1))
+          [ $$((tick % 12)) -eq 0 ] || continue
           now=$$(address) || continue
           [ -n "$$started" ] || started=$$now
           if [ "$$now" != "$$started" ]; then
@@ -284,6 +306,7 @@ services:
           udp_port: 3478
           tls_port: 5349
           external_tls: true
+          bind_addresses: [0.0.0.0]
         webhook:
           api_key: ponistra
           urls:

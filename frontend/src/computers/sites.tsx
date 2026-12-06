@@ -25,6 +25,7 @@ import {
   type SitePort,
   type SiteRecord,
   type SiteSegment,
+  type SiteTunnel,
   type SiteService,
   type SiteWitness,
   type Sites,
@@ -34,6 +35,8 @@ const NEW: SiteDoc = {
   name: '',
   domain: 'home.arpa',
   zone: '',
+  email: '',
+  tunnel: null,
   ipv6: false,
   machines: [],
   ports: [],
@@ -191,8 +194,22 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
             />
             <Text label={t('sites.zone')} value={draft.zone} onChange={(zone) => set({ zone })} />
           </div>
+          <Text label={t('sites.email')} value={draft.email} onChange={(email) => set({ email })} />
           <Check label={t('sites.ipv6')} checked={draft.ipv6} onChange={(ipv6) => set({ ipv6 })} />
           {saved.error && <Refusal error={saved.error} />}
+          {saved.data && saved.data.unpointed.length > 0 && (
+            <div role="alert" className="text-sm text-danger">
+              <p>{t('sites.unpointed')}</p>
+              <ul>
+                {saved.data.unpointed.map((each) => (
+                  <li key={each.name}>
+                    {each.name}:{' '}
+                    {each.error === 'elsewhere' ? t('sites.unpointed.elsewhere') : each.error}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {saved.data && saved.data.refused.length > 0 && (
             <div role="alert" className="text-sm text-danger">
               <p>{t('sites.refused')}</p>
@@ -211,6 +228,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
       <Ports draft={draft} set={set} nameOf={nameOf} />
       <Segments draft={draft} set={set} nameOf={nameOf} />
       <Devices draft={draft} set={set} />
+      <Tunnel draft={draft} set={set} />
       <Services draft={draft} set={set} />
       <Forwards draft={draft} set={set} />
       <Records draft={draft} set={set} />
@@ -232,17 +250,56 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   );
 }
 
+function Tunnel({ draft, set }: Part) {
+  const { t } = useI18n();
+  const tunnel = draft.tunnel ?? { account_tag: '', tunnel_id: '' };
+  const change = (part: Partial<SiteTunnel>) => {
+    const next = { ...tunnel, ...part };
+    set({
+      tunnel:
+        next.account_tag || next.tunnel_id || next.tunnel_secret
+          ? { ...next, secret: part.tunnel_secret ? undefined : next.secret }
+          : null,
+    });
+  };
+  return (
+    <Headed heading={t('sites.tunnel')}>
+      <div className={inline}>
+        <Text
+          label={t('sites.tunnel.account')}
+          value={tunnel.account_tag}
+          onChange={(account_tag) => change({ account_tag })}
+        />
+        <Text
+          label={t('sites.tunnel.id')}
+          value={tunnel.tunnel_id}
+          onChange={(tunnel_id) => change({ tunnel_id })}
+        />
+        <Text
+          label={t('sites.tunnel.secret')}
+          value={tunnel.tunnel_secret ?? (tunnel.secret ? '••••••••' : '')}
+          secret
+          onChange={(tunnel_secret) => change({ tunnel_secret })}
+        />
+      </div>
+    </Headed>
+  );
+}
+
 function Text({
   label,
   value,
   onChange,
   options,
+  secret,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   /** What the field offers while typed into, each a value and what it is. */
   options?: readonly (readonly [string, string])[];
+  /** A value never shown again: a kept one stands as a word, and typing replaces it. */
+  secret?: boolean;
 }) {
   const list = useId();
   return (
@@ -251,6 +308,8 @@ function Text({
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onFocus={secret ? (event) => event.target.select() : undefined}
+        type={secret ? 'password' : undefined}
         list={options ? list : undefined}
         autoComplete="off"
         spellCheck={false}

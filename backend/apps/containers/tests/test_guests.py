@@ -15,9 +15,10 @@ from apps.access.tests.test_access import JSON, person
 from apps.collab.server import Signed
 from apps.computers import streams
 from apps.computers.models import Computer, Manager
-from apps.containers import shell
+from apps.containers import shell, views
 from apps.containers.engine import DIAL, Process
 from apps.locations import sftp
+from apps.locations.models import Location
 from apps.locations.tests.test_streamed import Piped
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
@@ -273,3 +274,51 @@ def test_a_shell_in_a_guests_container_opens_for_its_machines_manager_freshly_co
     other = Signed(user=theirs.user.pk, session=theirs.session.session_key)
     assert async_to_sync(shell._admitted)(other, host) is None
     assert async_to_sync(shell._admitted)(other, "not-a-location") is None
+
+
+def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_error(
+    api, agent, monkeypatch
+):
+    machine = _machine(api.user)
+
+    async def listed(user):
+        if user != api.user:
+            return []
+        return [
+            {
+                "id": str(machine.pk),
+                "name": "ured",
+                "guests": [
+                    {"name": "web", "kind": "lxc", "status": "running", "recipe": "docker"},
+                    {"name": "plain", "kind": "lxc", "status": "running", "recipe": ""},
+                ],
+            }
+        ]
+
+    monkeypatch.setattr(views.guests, "listed", listed)
+    agent[1].append(streams.Refused(503, "offline"))
+    assert api.get("/api/containers/all").json() == {
+        "hosts": [{"host": f"{machine.pk}/web", "name": "ured / web", "error": "guest_offline"}]
+    }
+    location = Location.objects.create(
+        owner=api.user,
+        name="Docker",
+        kind="sftp",
+        host="dockerhost.invalid",
+        port=22,
+        username="dock",
+        auth="password",
+        secret=b"",
+    )
+    api.user.is_staff = True
+    api.user.save()
+    confirmed(api)
+    api.post("/api/containers/hosts", {"location": str(location.pk)}, content_type=JSON)
+    found = api.get("/api/containers/all").json()["hosts"]
+    assert [(each["host"], each["name"]) for each in found] == [
+        (str(location.pk), "Docker"),
+        (f"{machine.pk}/web", "ured / web"),
+    ]
+    assert all("containers" not in each and each["error"] for each in found)
+    theirs = person("ana@example.com")
+    assert theirs.get("/api/containers/all").json() == {"hosts": []}

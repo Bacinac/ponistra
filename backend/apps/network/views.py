@@ -199,12 +199,14 @@ def tunnel(request, pk: int):
 
 
 def _site(found: Site) -> dict:
+    tunnel = found.model.get("tunnel")
     return {
         "id": found.pk,
         "name": found.name,
         "revision": found.revision,
         "changed_at": found.changed_at,
         **found.model,
+        "tunnel": {**tunnel, "secret": bool(found.tunnel)} if tunnel else None,
     }
 
 
@@ -240,12 +242,18 @@ def _site_saved(user, pk: int | None, given) -> tuple[Site, list[str]]:
                 raise Refused(404, "not_found")
         name, model = sites.checked(given, sites.candidates(), found)
         before = [each["computer"] for each in found.model.get("machines", [])] if found else []
+        given_secret = sites.secret(given)
+        keyed = found.tunnel if found else b""
+        if model["tunnel"] is None:
+            keyed = b""
+        elif given_secret and given_secret != sites.unsealed(found):
+            keyed = sealed.seal(sites.SEALED, given_secret)
         if found is None:
-            found = Site(name=name, model=model, changed_by=user)
+            found = Site(name=name, model=model, tunnel=keyed, changed_by=user)
         else:
-            if model == found.model and name == found.name:
+            if model == found.model and name == found.name and bytes(keyed) == bytes(found.tunnel):
                 return found, before
-            found.name, found.model, found.changed_by = name, model, user
+            found.name, found.model, found.tunnel, found.changed_by = name, model, keyed, user
             found.revision += 1
         try:
             with transaction.atomic():
@@ -272,7 +280,9 @@ async def site_list(request):
     if request.method == "GET":
         return JsonResponse(await _sites(request.user))
     try:
-        found, _ = await _site_saved(request.user, None, body(request))
+        given = body(request)
+        await sites.schemed(given, link.account(request.user))
+        found, _ = await _site_saved(request.user, None, given)
     except sites.Invalid as error:
         return _invalid(error)
     await database(entries.wrote)(
@@ -283,7 +293,10 @@ async def site_list(request):
         change="added",
     )
     refused = await sites.spread(found, [], link.account(request.user))
-    return JsonResponse({"site": _site(found), "refused": refused}, status=201)
+    unpointed = await sites.pointed(found)
+    return JsonResponse(
+        {"site": _site(found), "refused": refused, "unpointed": unpointed}, status=201
+    )
 
 
 @api("PUT", "DELETE", confirmed=("PUT", "DELETE"))
@@ -305,7 +318,9 @@ async def site(request, pk: int):
         await sites.spread(removed, machines, link.account(request.user))
         return HttpResponse(status=204)
     try:
-        found, before = await _site_saved(request.user, pk, body(request))
+        given = body(request)
+        await sites.schemed(given, link.account(request.user))
+        found, before = await _site_saved(request.user, pk, given)
     except sites.Invalid as error:
         return _invalid(error)
     await database(entries.wrote)(
@@ -316,4 +331,5 @@ async def site(request, pk: int):
         change="changed",
     )
     refused = await sites.spread(found, before, link.account(request.user))
-    return JsonResponse({"site": _site(found), "refused": refused})
+    unpointed = await sites.pointed(found)
+    return JsonResponse({"site": _site(found), "refused": refused, "unpointed": unpointed})

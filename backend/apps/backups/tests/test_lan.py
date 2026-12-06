@@ -1,11 +1,9 @@
-import errno
-import socket
-import struct
+import sys
 from datetime import timedelta
 from ipaddress import IPv4Address
 
 import pytest
-from django.db import connection
+from django.db import OperationalError, connection
 from django.utils import timezone
 
 from apps.backups import lan, standby
@@ -14,9 +12,6 @@ from apps.backups.models import Standby
 pytestmark = pytest.mark.django_db(transaction=True)
 
 ADDRESS = IPv4Address("192.168.1.106")
-OWN = IPv4Address("192.168.1.104")
-OWN_MAC = bytes.fromhex("020000000104")
-OTHER_MAC = bytes.fromhex("020000000212")
 
 
 @pytest.fixture
@@ -46,197 +41,214 @@ def test_an_ipv6_address_is_refused(monkeypatch):
         lan.configured()
 
 
-def test_the_address_belongs_on_the_interface_of_its_network_with_its_prefix():
-    found = [
-        lan.Assigned(1, IPv4Address("127.0.0.1"), 8),
-        lan.Assigned(2, IPv4Address("10.0.0.5"), 32),
-        lan.Assigned(3, OWN, 24),
-        lan.Assigned(3, ADDRESS, 24),
-    ]
-    assert lan.placed(ADDRESS, found) == lan.Assigned(3, ADDRESS, 24)
-    with pytest.raises(LookupError, match="network of 10.0.0.9"):
-        lan.placed(IPv4Address("10.0.0.9"), found)
+FAKE = """#!{python}
+import json, os, sys, time
+
+state = os.environ["FAKE_DIR"]
+held = False
 
 
-def test_netlink_attributes_are_padded_and_read_back():
-    packed = lan.attribute(lan.IFA_LOCAL, ADDRESS.packed) + lan.attribute(3, b"eth0\0")
-    assert len(packed) == 8 + 12
-    assert lan.attributes(packed) == {lan.IFA_LOCAL: ADDRESS.packed, 3: b"eth0\0"}
+def control(name):
+    try:
+        return open(os.path.join(state, name)).read().strip()
+    except FileNotFoundError:
+        return ""
 
 
-def test_a_refusing_acknowledgement_raises_its_error():
-    payload = struct.pack("=i", -errno.EPERM) + lan.HEADER.pack(16, lan.RTM_NEWADDR, 0, 1, 0)
-    message = lan.HEADER.pack(lan.HEADER.size + len(payload), lan.NLMSG_ERROR, 0, 1, 0) + payload
-    with pytest.raises(PermissionError):
-        lan.answers(message)
-    done = lan.HEADER.pack(20, lan.NLMSG_ERROR, 0, 1, 0) + struct.pack("=i", 0)
-    assert lan.answers(done) == ([], True)
-
-
-def test_the_kernel_lists_the_addresses_of_this_network():
-    assert lan.Assigned(1, IPv4Address("127.0.0.1"), 8) in lan.assigned()
-
-
-def test_an_address_is_not_added_without_net_admin():
-    with pytest.raises(PermissionError):
-        lan.added(lan.Assigned(1, IPv4Address("127.0.0.77"), 8))
-
-
-def test_an_announcement_asks_for_the_address_from_itself_and_answers_for_it():
-    request, reply = lan.announcements(OWN_MAC, ADDRESS)
-    for sent in (request, reply):
-        assert sent[:6] == lan.BROADCAST and sent[6:12] == OWN_MAC
-        assert sent[12:14] == b"\x08\x06"
-        _, kind, _, _, _, mac, sender, _, target = lan.ARP.unpack_from(sent, 14)
-        assert (kind, mac, sender, target) == (
-            lan.ETH_P_IP,
-            OWN_MAC,
-            ADDRESS.packed,
-            ADDRESS.packed,
-        )
-    assert lan.ARP.unpack_from(request, 14)[4] == lan.ARP_REQUEST
-    assert lan.ARP.unpack_from(reply, 14)[4] == lan.ARP_REPLY
-
-
-def test_a_probe_asks_from_nobody_and_only_another_machine_answers_for_the_address():
-    asked = lan.probe(OWN_MAC, ADDRESS)
-    assert lan.ARP.unpack_from(asked, 14)[6] == b"\0" * 4
-    assert lan.holder(asked, OWN_MAC, ADDRESS) is None
-    answer = lan.frame(OTHER_MAC, lan.ARP_REPLY, ADDRESS.packed, OWN_MAC, b"\0" * 4)
-    assert lan.holder(answer + b"\0" * 18, OWN_MAC, ADDRESS) == OTHER_MAC
-    assert lan.holder(lan.announcements(OWN_MAC, ADDRESS)[0], OWN_MAC, ADDRESS) is None
-    unrelated = lan.frame(OTHER_MAC, lan.ARP_REPLY, OWN.packed, OWN_MAC, b"\0" * 4)
-    assert lan.holder(unrelated, OWN_MAC, ADDRESS) is None
-    assert lan.shown(OTHER_MAC) == "02:00:00:00:02:12"
+for line in sys.stdin:
+    line = " ".join(line.split())
+    with open(os.path.join(state, "looks"), "a") as looks:
+        looks.write(line + "\\n")
+    if line not in ("primary", "primary vouched", "standby", "unknown"):
+        sys.exit(1)
+    if control("crash"):
+        sys.exit(3)
+    if control("hang"):
+        time.sleep(60)
+    elsewhere = ""
+    if line == "primary" and control("elsewhere"):
+        elsewhere = control("elsewhere")
+    elif line.startswith("primary"):
+        held = True
+    elif line == "standby":
+        held = False
+    answer = {{"address": sys.argv[2], "held": held}}
+    if elsewhere:
+        answer["elsewhere"] = elsewhere
+    if control("error"):
+        answer["error"] = control("error")
+    print(json.dumps(answer), flush=True)
+open(os.path.join(state, "released"), "w").write(sys.argv[2])
+"""
 
 
 class Network:
-    """The host's interface and the network beyond it, as the service sees them."""
+    """The ponistra-pair the service runs, played by a script that keeps what it was told."""
 
-    def __init__(self, monkeypatch, answering: bytes | None = None):
-        self.on = [lan.Assigned(2, OWN, 24)]
-        self.answering = answering
-        self.announced = 0
-        network = self
+    def __init__(self, monkeypatch, tmp_path):
+        self.dir = tmp_path / "pair"
+        self.dir.mkdir()
+        program = tmp_path / "ponistra-pair"
+        program.write_text(FAKE.format(python=sys.executable))
+        program.chmod(0o755)
+        monkeypatch.setattr(lan, "PROGRAM", str(program))
+        monkeypatch.setenv("FAKE_DIR", str(self.dir))
 
-        class Link:
-            def __init__(self, index):
-                self.index, self.mac = index, OWN_MAC
+    def set(self, name: str, value: str = "1") -> None:
+        (self.dir / name).write_text(value)
 
-            def close(self):
-                pass
-
-            def announce(self, address):
-                network.announced += 1
-
-            def answered(self, address):
-                return network.answering
-
-        monkeypatch.setattr(lan, "Link", Link)
-        monkeypatch.setattr(lan, "assigned", lambda: list(self.on))
-        monkeypatch.setattr(lan, "added", lambda place: self.on.append(place))
-        monkeypatch.setattr(lan, "removed", lambda place: self.on.remove(place))
-        monkeypatch.setattr(socket, "if_indextoname", lambda index: f"eth{index}")
+    def clear(self, name: str) -> None:
+        (self.dir / name).unlink()
 
     @property
-    def held(self) -> bool:
-        return lan.Assigned(2, ADDRESS, 24) in self.on
+    def looks(self) -> list[str]:
+        path = self.dir / "looks"
+        return path.read_text().splitlines() if path.exists() else []
+
+    @property
+    def released(self) -> bool:
+        return (self.dir / "released").exists()
+
+
+@pytest.fixture
+def network(monkeypatch, tmp_path):
+    return Network(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def holding(paired, network):
+    holding = lan.Holding(ADDRESS)
+    yield holding
+    holding.released()
 
 
 def peer_is(monkeypatch, other):
     monkeypatch.setattr(standby, "asked", lambda quiet=False: other)
 
 
-def test_a_primary_its_standby_vouches_for_takes_the_address_and_announces_it(
-    paired, monkeypatch, own_side
+def test_a_primary_its_standby_vouches_for_is_told_so_and_reported_holding_the_address(
+    holding, network, monkeypatch, own_side
 ):
-    network = Network(monkeypatch, answering=OTHER_MAC)
     peer_is(monkeypatch, standby.Side(own_side.system, 0, True))
-    holding = lan.Holding(ADDRESS)
     holding.looked()
-    assert network.held and network.announced == 1
-    for _ in range(lan.ANNOUNCEMENTS + 2):
-        holding.looked()
-    assert network.announced == lan.ANNOUNCEMENTS
+    assert network.looks == ["primary vouched"]
     row = Standby.objects.get(pk=1)
     assert row.address_held and row.address_at and not row.address_elsewhere
+    assert lan.state(row)["problem"] == ""
 
 
-def test_a_primary_whose_peer_does_not_answer_leaves_an_answered_address_alone(paired, monkeypatch):
-    network = Network(monkeypatch, answering=OTHER_MAC)
+def test_a_primary_whose_peer_does_not_answer_leaves_an_answered_address_alone(
+    holding, network, monkeypatch
+):
+    network.set("elsewhere", "02:00:00:00:02:12")
     peer_is(monkeypatch, None)
-    holding = lan.Holding(ADDRESS)
     holding.looked()
-    assert not network.held
+    assert network.looks == ["primary"]
     row = Standby.objects.get(pk=1)
     assert not row.address_held and row.address_elsewhere == "02:00:00:00:02:12"
     assert lan.state(row)["problem"] == "address_elsewhere"
-    network.answering = None
+    network.clear("elsewhere")
     holding.looked()
-    assert network.held
-    assert lan.state(Standby.objects.get(pk=1))["problem"] == ""
+    row = Standby.objects.get(pk=1)
+    assert row.address_held and lan.state(row)["problem"] == ""
 
 
 def test_a_primary_its_standby_was_promoted_past_lets_the_address_go_for_good(
-    paired, monkeypatch, own_side
+    holding, network, monkeypatch, own_side
 ):
-    network = Network(monkeypatch)
     peer_is(monkeypatch, standby.Side(own_side.system, 0, True))
-    holding = lan.Holding(ADDRESS)
     holding.looked()
-    assert network.held
+    assert holding.held
     peer_is(monkeypatch, standby.Side(own_side.system, own_side.timeline + 1, False))
     holding.asked_at = float("-inf")
     holding.looked()
-    assert not network.held
+    assert not holding.held
     assert Standby.objects.get(pk=1).replaced_at is not None
     peer_is(monkeypatch, None)
     holding.asked_at = float("-inf")
     holding.looked()
-    assert not network.held
+    assert not holding.held
+    assert network.looks == ["primary vouched", "standby", "standby"]
 
 
 def test_an_installation_whose_database_does_not_answer_keeps_the_address_a_while(
-    paired, monkeypatch, own_side
+    holding, network, monkeypatch
 ):
-    network = Network(monkeypatch)
     peer_is(monkeypatch, None)
-    holding = lan.Holding(ADDRESS)
     holding.looked()
-    assert network.held
+    assert holding.held
 
     def failing(cursor):
-        from django.db import OperationalError
-
         raise OperationalError("gone")
 
     monkeypatch.setattr(standby, "side", failing)
     holding.looked()
-    assert network.held
+    assert holding.held
     holding.answered_at -= lan.STALE.total_seconds()
     holding.looked()
-    assert not network.held
+    assert not holding.held
+    assert network.looks == ["primary", "unknown", "standby"]
 
 
-def test_a_failure_is_reported_and_the_address_let_go_as_the_service_stops(paired, monkeypatch):
-    network = Network(monkeypatch)
+def test_the_childs_error_is_reported(holding, network, monkeypatch):
+    network.set("error", "no interface of this server stands in the network of 192.168.1.106")
     peer_is(monkeypatch, None)
-    holding = lan.Holding(ADDRESS)
-    holding.looked()
-    assert network.held
-    holding.released()
-    assert not network.held
-    network.on = []
     holding.looked()
     row = Standby.objects.get(pk=1)
     assert "network of 192.168.1.106" in row.address_error
     assert lan.state(row)["problem"] == "address_failed"
 
 
-def test_an_unchanged_state_is_written_again_only_after_a_while(paired, monkeypatch):
-    Network(monkeypatch)
+def test_a_child_that_exits_is_reported_and_replaced_at_the_next_look(
+    holding, network, monkeypatch, caplog
+):
+    peer_is(monkeypatch, None)
+    holding.looked()
+    first = holding.child
+    network.set("crash")
+    holding.looked()
+    assert holding.child is None and "exited with 3" in holding.error
+    assert "holding 192.168.1.106 failed" in caplog.text
+    assert "exited with 3" in Standby.objects.get(pk=1).address_error
+    network.clear("crash")
+    holding.looked()
+    assert holding.child is not first and holding.held and not holding.error
+    assert not Standby.objects.get(pk=1).address_error
+
+
+def test_a_child_that_does_not_answer_is_killed_and_replaced(holding, network, monkeypatch):
+    monkeypatch.setattr(lan, "ANSWER", 0.5)
+    peer_is(monkeypatch, None)
+    holding.looked()
+    network.set("hang")
+    hung = holding.child.process
+    holding.looked()
+    assert "did not answer within 0.5 s" in holding.error
+    assert hung.poll() is not None and holding.child is None
+    network.clear("hang")
+    holding.looked()
+    assert holding.held and not holding.error
+
+
+def test_a_child_that_is_not_there_is_an_error_not_a_crash(paired, monkeypatch, tmp_path):
+    monkeypatch.setattr(lan, "PROGRAM", str(tmp_path / "missing"))
     peer_is(monkeypatch, None)
     holding = lan.Holding(ADDRESS)
+    holding.looked()
+    assert "missing" in Standby.objects.get(pk=1).address_error
+    assert holding.child is None
+
+
+def test_the_child_lets_the_address_go_as_the_service_stops(holding, network, monkeypatch):
+    peer_is(monkeypatch, None)
+    holding.looked()
+    assert not network.released
+    holding.released()
+    assert network.released and holding.child is None
+
+
+def test_an_unchanged_state_is_written_again_only_after_a_while(holding, network, monkeypatch):
+    peer_is(monkeypatch, None)
     holding.looked()
     first = Standby.objects.get(pk=1).address_at
     holding.looked()

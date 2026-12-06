@@ -22,7 +22,7 @@
     "meeting.help.sharing"
   ],
   "describes": {
-    "frontend/src/machines/Guests.tsx#GuestGroups": "5b3e09f362b0",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "1f16b85a6ebd",
     "frontend/src/machines/Backups.tsx#BackupParts": "5d972d8c26e0",
     "frontend/src/machines/Backups.tsx#GuestBackup": "f46d83c31803",
     "frontend/src/machines/Backups.tsx#RuleForm": "1aacdce17d0f",

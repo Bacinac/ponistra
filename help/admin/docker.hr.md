@@ -37,6 +37,10 @@ U izborniku retka kontejnera, u stogu ili na stranici domaćina:
 3. Pojedinačnu stavku koja se ne koristi uklanjate u izborniku njezina retka s {t:docker.remove}; zaustavljeni kontejner također.
 4. Gumbi iznad popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Nakon potvrde ispod stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
 
+### Svi kontejneri
+
+U stupcu [Datoteka](/files) čvor {t:docker.hosts} vodi na popis kontejnera svih Docker domaćina do kojih dopirete: lokacija koje je administrator učinio domaćinima i Docker gostiju računala kojima upravljate. Svaki domaćin ima svoj odjeljak s istim retcima i izbornikom kao njegova stranica, pa se kontejner pokreće, zaustavlja i ponovno pokreće odande. Naziv odjeljka vodi na stranicu domaćina. Domaćin koji ne odgovara jedan je redak s razlogom, a ostali se normalno prikazuju.
+
 ### Docker gosta na računalu
 
 Gost izrađen receptom Docker na računalu s Ponistra OS-om Docker je domaćin bez ikakva upisa: ne dodaje se ovdje i ne traži ključ. Njegove mape u Datotekama pokazuju stog jednako kao lokacija domaćina, a gumb {t:docker.host} u njegovu korijenu vodi na stranicu domaćina. Vidi ga onaj tko upravlja računalom, ne samo administrator; više u [Datotekama gostiju na računalima](help:files/guests).

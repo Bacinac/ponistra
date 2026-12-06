@@ -5,24 +5,27 @@ primary holds it on the interface of that network and announces it by gratuitous
 network's caches follow at once; a standby and a primary its standby was promoted past let it go.
 
 Who the primary is stays what standby.py's fence says: a database not in recovery, with no note
-that it was replaced, whose peer was not promoted past it. This module adds no vote of its own,
-only the care not to take an address another machine answers for: a primary that does not hold it
-takes it when its peer vouches for it, or when nothing in the network answers for it. An old
-primary back while it cannot reach the new one therefore finds the address answered and leaves it.
+that it was replaced, whose peer was not promoted past it. This module adds no vote of its own and
+no network code: ponistra-pair, the program Ponistra OS's agent holds a site's floating addresses
+with, runs as a child and gets each look of the fence as a line, answering with the state of the
+address. It takes an address only when its peer vouches for it or when nothing in the network
+answers for it, so an old primary back while it cannot reach the new one finds the address
+answered and leaves it.
 
-The service runs in the host's network with NET_ADMIN, to add and remove the address over
-netlink, and NET_RAW, for the ARP frames, and reaches its own Postgres over the socket the two
-share (compose.standby.yaml)."""
+The service runs in the host's network with NET_ADMIN, to add and remove the address, and
+NET_RAW, for the ARP frames, which the child uses, and reaches its own Postgres over the socket the
+two share (compose.standby.yaml)."""
 
+import json
 import os
+import select
 import signal
-import socket
-import struct
+import subprocess
 import threading
 import time
 from dataclasses import dataclass
 from datetime import timedelta
-from ipaddress import IPv4Address, IPv4Network, ip_address
+from ipaddress import IPv4Address, ip_address
 from logging import getLogger
 
 from django.db import DatabaseError, connection
@@ -43,25 +46,12 @@ STALE = timedelta(seconds=30)
 # older than SILENT for a service that stopped.
 REPORT = timedelta(minutes=1)
 SILENT = timedelta(minutes=3)
-# Announcements after taking the address, one a LOOK, as RFC 5227 announces; probes before it.
-ANNOUNCEMENTS = 3
-PROBES = 3
-PROBE_WAIT = 0.3
+# A look takes the child three probes of 0.3 s at most; one that takes this long hangs.
+ANSWER = 10.0
+# The child lets the address go once its stdin ends (compose.standby.yaml gives 20 s to stop).
+STOP = 15.0
 
-NETLINK_ROUTE = 0
-RTM_NEWADDR, RTM_DELADDR, RTM_GETADDR = 20, 21, 22
-NLM_F_REQUEST, NLM_F_ACK, NLM_F_EXCL, NLM_F_CREATE, NLM_F_DUMP = 0x1, 0x4, 0x200, 0x400, 0x300
-NLMSG_ERROR, NLMSG_DONE = 2, 3
-IFA_ADDRESS, IFA_LOCAL = 1, 2
-HEADER = struct.Struct("=IHHII")
-IFADDRMSG = struct.Struct("=BBBBI")
-
-ETH_P_ARP = 0x0806
-ETH_P_IP = 0x0800
-ARP_REQUEST, ARP_REPLY = 1, 2
-BROADCAST = b"\xff" * 6
-NOBODY = b"\x00" * 6
-ARP = struct.Struct("!HHBBH6s4s6s4s")
+PROGRAM = "ponistra-pair"
 
 
 def configured() -> IPv4Address | None:
@@ -74,171 +64,62 @@ def configured() -> IPv4Address | None:
     return found
 
 
-@dataclass(frozen=True)
-class Assigned:
-    """An IPv4 address on an interface, by the interface's index, with its network's prefix."""
+class Child:
+    """One ponistra-pair holding the address: a line of the fence's look in, a line of JSON out."""
 
-    index: int
-    address: IPv4Address
-    prefix: int
+    def __init__(self, address: IPv4Address):
+        self.process = subprocess.Popen(
+            [PROGRAM, "hold", str(address)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            bufsize=0,
+        )
+        self.pending = b""
 
+    def look(self, line: str) -> dict:
+        """The child's answer to a look, raising where it exits, hangs or says what is no JSON."""
+        try:
+            self.process.stdin.write(line.encode() + b"\n")
+        except OSError:
+            raise RuntimeError(self.exited()) from None
+        until = time.monotonic() + ANSWER
+        while b"\n" not in self.pending:
+            left = until - time.monotonic()
+            if left <= 0:
+                raise RuntimeError(f"{PROGRAM} did not answer within {ANSWER:g} s")
+            if not select.select([self.process.stdout], [], [], left)[0]:
+                continue
+            more = os.read(self.process.stdout.fileno(), 4096)
+            if not more:
+                raise RuntimeError(self.exited())
+            self.pending += more
+        answer, _, self.pending = self.pending.partition(b"\n")
+        found = json.loads(answer)
+        if not isinstance(found, dict):
+            raise ValueError(f"{PROGRAM} answered {answer!r}")
+        return found
 
-def aligned(length: int) -> int:
-    return (length + 3) & ~3
-
-
-def attribute(kind: int, value: bytes) -> bytes:
-    return (
-        struct.pack("=HH", 4 + len(value), kind)
-        + value
-        + b"\0" * (aligned(len(value)) - len(value))
-    )
-
-
-def attributes(data: bytes) -> dict[int, bytes]:
-    found, offset = {}, 0
-    while offset + 4 <= len(data):
-        length, kind = struct.unpack_from("=HH", data, offset)
-        if length < 4:
-            break
-        found[kind] = data[offset + 4 : offset + length]
-        offset += aligned(length)
-    return found
-
-
-def answers(data: bytes) -> tuple[list[tuple[int, bytes]], bool]:
-    """The messages of one netlink datagram and whether it ended the answer, raising the error an
-    acknowledgement carries."""
-    found, offset = [], 0
-    while offset + HEADER.size <= len(data):
-        length, kind, _, _, _ = HEADER.unpack_from(data, offset)
-        payload = data[offset + HEADER.size : offset + length]
-        offset += aligned(length)
-        if kind == NLMSG_DONE:
-            return found, True
-        if kind == NLMSG_ERROR:
-            (code,) = struct.unpack_from("=i", payload)
-            if code:
-                raise OSError(-code, os.strerror(-code))
-            return found, True
-        found.append((kind, payload))
-    return found, False
-
-
-def asked(kind: int, flags: int, body: bytes) -> list[tuple[int, bytes]]:
-    with socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_ROUTE) as kernel:
-        kernel.bind((0, 0))
-        kernel.send(HEADER.pack(HEADER.size + len(body), kind, NLM_F_REQUEST | flags, 1, 0) + body)
-        found = []
-        while True:
-            more, done = answers(kernel.recv(65536))
-            found += more
-            if done:
-                return found
-
-
-def assigned() -> list[Assigned]:
-    found = []
-    for _, payload in asked(RTM_GETADDR, NLM_F_DUMP, IFADDRMSG.pack(socket.AF_INET, 0, 0, 0, 0)):
-        family, prefix, _, _, index = IFADDRMSG.unpack_from(payload)
-        given = attributes(payload[IFADDRMSG.size :])
-        local = given.get(IFA_LOCAL) or given.get(IFA_ADDRESS)
-        if family == socket.AF_INET and local and len(local) == 4:
-            found.append(Assigned(index, IPv4Address(local), prefix))
-    return found
-
-
-def placed(address: IPv4Address, found: list[Assigned]) -> Assigned:
-    """Where the address belongs: on the interface with an address of its own in its network, with
-    that network's prefix."""
-    for one in found:
-        if one.address != address and one.prefix < 32:
-            if address in IPv4Network((one.address, one.prefix), strict=False):
-                return Assigned(one.index, address, one.prefix)
-    raise LookupError(f"no interface of this server stands in the network of {address}")
-
-
-def changed(kind: int, flags: int, place: Assigned) -> None:
-    packed = place.address.packed
-    body = (
-        IFADDRMSG.pack(socket.AF_INET, place.prefix, 0, 0, place.index)
-        + attribute(IFA_LOCAL, packed)
-        + attribute(IFA_ADDRESS, packed)
-    )
-    asked(kind, NLM_F_ACK | flags, body)
-
-
-def added(place: Assigned) -> None:
-    changed(RTM_NEWADDR, NLM_F_CREATE | NLM_F_EXCL, place)
-
-
-def removed(place: Assigned) -> None:
-    changed(RTM_DELADDR, 0, place)
-
-
-def frame(mac: bytes, op: int, sender: bytes, target_mac: bytes, target: bytes) -> bytes:
-    """An ARP frame broadcast in the network."""
-    body = ARP.pack(1, ETH_P_IP, 6, 4, op, mac, sender, target_mac, target)
-    return BROADCAST + mac + struct.pack("!H", ETH_P_ARP) + body
-
-
-def announcements(mac: bytes, address: IPv4Address) -> list[bytes]:
-    """An address announced as RFC 5227 does, by a request for itself, and as a reply as well,
-    which some devices take where they ignore the request."""
-    own = address.packed
-    return [frame(mac, ARP_REQUEST, own, NOBODY, own), frame(mac, ARP_REPLY, own, BROADCAST, own)]
-
-
-def probe(mac: bytes, address: IPv4Address) -> bytes:
-    """A request for the address from nobody, as RFC 5227 probes, so it fills no cache."""
-    return frame(mac, ARP_REQUEST, b"\0" * 4, NOBODY, address.packed)
-
-
-def holder(data: bytes, mac: bytes, address: IPv4Address) -> bytes | None:
-    """The hardware address of another machine that this ARP frame says holds the address."""
-    if len(data) < 14 + ARP.size or data[12:14] != struct.pack("!H", ETH_P_ARP):
-        return None
-    _, _, _, _, op, sender_mac, sender, _, _ = ARP.unpack_from(data, 14)
-    if op in (ARP_REQUEST, ARP_REPLY) and sender == address.packed and sender_mac != mac:
-        return sender_mac
-    return None
-
-
-def shown(mac: bytes) -> str:
-    return ":".join(f"{byte:02x}" for byte in mac)
-
-
-class Link:
-    """The ARP side of the interface an address belongs on."""
-
-    def __init__(self, index: int):
-        self.index = index
-        self.socket = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P_ARP))
-        self.socket.bind((socket.if_indextoname(index), ETH_P_ARP))
-        self.mac = self.socket.getsockname()[4]
+    def exited(self) -> str:
+        try:
+            code = self.process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            return f"{PROGRAM} closed its pipes and runs on"
+        return f"{PROGRAM} exited with {code}"
 
     def close(self) -> None:
-        self.socket.close()
-
-    def announce(self, address: IPv4Address) -> None:
-        for sent in announcements(self.mac, address):
-            self.socket.send(sent)
-
-    def answered(self, address: IPv4Address) -> bytes | None:
-        """The hardware address of a machine that answers for the address, none where nothing
-        does within PROBES probes PROBE_WAIT apart."""
-        for _ in range(PROBES):
-            self.socket.send(probe(self.mac, address))
-            until = time.monotonic() + PROBE_WAIT
-            while (left := until - time.monotonic()) > 0:
-                self.socket.settimeout(left)
-                try:
-                    data = self.socket.recv(2048)
-                except TimeoutError:
-                    break
-                if found := holder(data, self.mac, address):
-                    return found
-        return None
+        """The child told to let the address go by the end of its stdin, killed where it does not
+        within STOP."""
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.process.wait(timeout=STOP)
+        except subprocess.TimeoutExpired:
+            log.error("address: %s did not stop within %g s, killed", PROGRAM, STOP)
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
 
 
 @dataclass
@@ -246,13 +127,11 @@ class Holding:
     """The service's state between looks."""
 
     address: IPv4Address
-    link: Link | None = None
-    place: Assigned | None = None
+    child: Child | None = None
     answered_at: float = 0.0
     asked_at: float = float("-inf")
     vouched: bool = False
     reachable: bool | None = None
-    announcing: int = 0
     held: bool = False
     elsewhere: str = ""
     error: str = ""
@@ -285,56 +164,35 @@ class Holding:
                 return False
         return True
 
-    def located(self) -> Assigned:
-        place = placed(self.address, assigned())
-        if self.link is None or self.link.index != place.index:
-            if self.link is not None:
-                self.link.close()
-            self.link = Link(place.index)
-        self.place = place
-        return place
-
-    def present(self, place: Assigned) -> bool:
-        return place in assigned()
+    def verdict(self) -> str:
+        """The line the child is told: what the fence says of this installation."""
+        primary = self.primary()
+        if primary is None:
+            return "unknown"
+        if not primary:
+            return "standby"
+        return "primary vouched" if self.vouched else "primary"
 
     def looked(self) -> None:
         try:
-            primary = self.primary()
-            place = self.located()
-            self.held = self.present(place)
-            if primary and not self.held:
-                self.taken(place)
-            elif primary and self.announcing:
-                self.link.announce(self.address)
-                self.announcing -= 1
-            elif primary is False and self.held:
-                removed(place)
-                self.held = False
-                log.warning("address: %s let go, this installation is no primary", self.address)
-            if primary is False:
-                self.elsewhere = ""
-            self.error = ""
+            if self.child is None:
+                self.child = Child(self.address)
+            answer = self.child.look(self.verdict())
+            self.held = bool(answer.get("held"))
+            self.elsewhere = str(answer.get("elsewhere") or "")
+            self.error = str(answer.get("error") or "")
         except Exception as failed:
             log.exception("address: holding %s failed", self.address)
             self.error = str(failed)
+            self.dropped()
         self.report()
 
-    def taken(self, place: Assigned) -> None:
-        if not self.vouched and (found := self.link.answered(self.address)):
-            if self.elsewhere != shown(found):
-                log.warning(
-                    "address: %s is answered by %s, which this installation leaves it to while "
-                    "its peer does not vouch for it",
-                    self.address,
-                    shown(found),
-                )
-            self.elsewhere = shown(found)
-            return
-        added(place)
-        self.link.announce(self.address)
-        self.announcing = ANNOUNCEMENTS - 1
-        self.held, self.elsewhere = True, ""
-        log.warning("address: %s taken on %s", self.address, socket.if_indextoname(place.index))
+    def dropped(self) -> None:
+        """A child that failed is replaced at the next look, whether it exited or hangs."""
+        if self.child is not None:
+            self.child.process.kill()
+            self.child.close()
+            self.child = None
 
     def report(self) -> None:
         """The state for the health page, in the own database while it is the primary's."""
@@ -360,17 +218,11 @@ class Holding:
             connection.close()
 
     def released(self) -> None:
-        """The address let go as the service stops, since nothing holds it for a service that does
-        not run."""
-        try:
-            place = self.place or placed(self.address, assigned())
-            if self.present(place):
-                removed(place)
-                log.warning("address: %s let go as the service stops", self.address)
-        except OSError, LookupError:
-            log.exception("address: letting %s go failed", self.address)
-        if self.link is not None:
-            self.link.close()
+        """The address let go as the service stops, by ending the child's stdin, since nothing
+        holds it for a service that does not run."""
+        if self.child is not None:
+            self.child.close()
+            self.child = None
 
 
 def hold() -> None:

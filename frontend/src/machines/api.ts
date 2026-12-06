@@ -601,6 +601,54 @@ export interface Copy {
 /** How often a guest is copied: hours, nightly windows in days, or never. */
 export const BACKUP_EVERY = /^(?:never|(?:[1-9]|1\d|2[0-3])h|(?:[1-9]|[1-5]\d|60)d)$/;
 
+export const STARTS = ['auto', 'manual'] as const;
+export type Start = (typeof STARTS)[number];
+
+export interface StandbyNic {
+  network?: string;
+  vlan?: number;
+  port?: string;
+}
+
+/** A guest's standby here: where its copy is kept and how the last pass went. `copy` is the copy
+ * on the target as last seen, absent while the target has not answered. */
+export interface Standby {
+  guest: string;
+  target: string;
+  interval: string;
+  networks?: Record<string, StandbyNic>;
+  on_start?: string;
+  start: Start;
+  last_ok?: string;
+  last_try?: string;
+  took?: string;
+  error?: string;
+  copy?: 'none' | 'stopped' | 'runs' | 'ran';
+  stopped?: string;
+  held?: string;
+}
+
+/** A copy of another machine's guest, kept here. */
+export interface StandbyCopy {
+  guest: string;
+  source: string;
+  at: string;
+  start: Start;
+  running: boolean;
+  started_at?: string;
+  start_error?: string;
+  source_answers?: boolean;
+  source_heard?: string;
+  held?: string;
+  refused?: string;
+}
+
+export interface Target {
+  name: string;
+  addresses: string[];
+  joined_at: string;
+}
+
 const key = (api: MachineApi, path: string) => ['machine', api.base, path];
 
 function useMachineQuery<T>(
@@ -694,6 +742,12 @@ export const useBackup = () =>
 export const useCopies = (filter: { guest?: string; dataset?: string } = {}) =>
   useMachineQuery<Copy[]>(`/v1/backup/copies?${new URLSearchParams(filter)}`);
 
+export const useStandbys = () => useMachineQuery<Standby[]>('/v1/transfer/standby');
+
+export const useStandbyCopies = () => useMachineQuery<StandbyCopy[]>('/v1/transfer/copies');
+
+export const useTargets = () => useMachineQuery<Target[]>('/v1/transfer/targets');
+
 export const useHardware = () => useMachineQuery<HardwareState>('/v1/hardware');
 
 export const useAlerts = () => useMachineQuery<Alert[]>('/v1/alerts', { refetchInterval: MINUTE });
@@ -734,6 +788,8 @@ export function useMachineWrite<V, R = unknown>(
 }
 
 export const guestPath = (name: string) => `/v1/guests/${encodeURIComponent(name)}`;
+
+export const standbyPath = (guest: string) => `/v1/transfer/standby/${encodeURIComponent(guest)}`;
 
 export const copyPath = (id: string) => `/v1/backup/copies/${encodeURIComponent(id)}`;
 

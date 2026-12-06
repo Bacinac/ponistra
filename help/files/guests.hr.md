@@ -19,6 +19,7 @@ Gost izrađen receptom Docker sam je Docker domaćin, bez ključa i bez SSH-a u 
 2. Pritisnite {t:docker.verb.up} ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}; prozor ispisuje što Docker Compose radi.
 3. U izborniku retka kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.start}, {t:docker.stop} i {t:docker.restart}.
 4. U korijenu gosta gumb {t:docker.host} vodi na stranicu s kontejnerima, slikama, volumenima i mrežama gosta, gdje se nekorišteno uklanja.
+5. Čvor {t:docker.hosts} u stupcu Datoteka navodi Docker goste uz ostale domaćine i vodi na popis kontejnera svih domaćina.
 
 Svaka izmjena može tražiti potvrdu da ste to vi, a računalo je bilježi u svojim zadacima. Stranica se osvježava nakon vaših izmjena; promjenu izvana pokazuje kad je ponovno otvorite.
 

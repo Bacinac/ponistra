@@ -1,14 +1,13 @@
-import { Eraser, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Eraser } from 'lucide-react';
+import { useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Frame, Loading } from '../frame';
 import { useI18n } from '../i18n';
-import { ActionsMenu, MenuItem } from '../menu';
 import { button } from '../styles';
-import { ContainerMenu, Opened, StateLabel, type Open } from './aside';
+import { Opened, type Open } from './aside';
 import {
   dockerError,
   guestHost,
@@ -26,36 +25,13 @@ import {
   type Pruned,
   type Volume,
 } from './data';
+import { ContainerRows, Removal, Row, Rows } from './rows';
 
 type Removing = { kind: Kind; ref: string; name: string } | null;
-
-function Rows({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-line rounded border border-line">{children}</ul>;
-}
-
-function Row({ title, detail, children }: { title: string; detail: string; children?: ReactNode }) {
-  return (
-    <li className="flex items-center gap-2 px-3 py-1.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate">{title}</p>
-        <p className="truncate text-xs text-muted">{detail}</p>
-      </div>
-      {children}
-    </li>
-  );
-}
 
 function Unused({ used }: { used: boolean }) {
   const { t } = useI18n();
   return used ? null : <span className="text-sm text-muted">{t('docker.unused')}</span>;
-}
-
-function Removal({ label, onSelect }: { label: string; onSelect: () => void }) {
-  return (
-    <ActionsMenu>
-      <MenuItem icon={Trash2} label={label} onSelect={onSelect} />
-    </ActionsMenu>
-  );
 }
 
 function Listed({
@@ -82,23 +58,13 @@ function Listed({
   if (kind === 'containers') {
     const shown = (held.data as { containers: Container[] }).containers;
     return (
-      <Rows>
-        {shown.map((each) => (
-          <Row
-            key={each.id}
-            title={each.name}
-            detail={[each.project, each.image, each.status, ...each.ports]
-              .filter(Boolean)
-              .join(' · ')}
-          >
-            <StateLabel container={each} />
-            <ContainerMenu host={host} container={each} onOpen={onOpen} onFailed={onFailed} />
-            {each.state !== 'running' && (
-              <Removal label={removeLabel} onSelect={remove(each.id, each.name)} />
-            )}
-          </Row>
-        ))}
-      </Rows>
+      <ContainerRows
+        host={host}
+        containers={shown}
+        onOpen={onOpen}
+        onFailed={onFailed}
+        onRemove={(each) => remove(each.id, each.name)()}
+      />
     );
   }
   if (kind === 'images') {

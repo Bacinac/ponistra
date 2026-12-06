@@ -16,6 +16,7 @@ import {
   useImage,
   useMachineWrite,
   useRecipes,
+  useStandbys,
   type Coverage,
   type Guest,
   type GuestAction,
@@ -26,6 +27,7 @@ import { Isos } from './Isos';
 import { NewGuest } from './NewGuest';
 import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
+import { Held, StandbyCopies } from './Standby';
 import { Transfer } from './Transfer';
 
 export function statusTone(status: string): Tone {
@@ -82,6 +84,7 @@ export function Guests() {
       </Headed>
       <Isos />
       <Transfer />
+      <StandbyCopies />
     </div>
   );
 }
@@ -90,6 +93,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const { t } = useI18n();
   const recipes = useRecipes();
   const backup = useBackup();
+  const standbys = useStandbys();
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
   const ruled = !!backup.data?.rule;
@@ -162,6 +166,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               recipe={list.find((each) => each.id === guest.recipe)}
               coverage={coverage(guest.name)}
               ruled={ruled}
+              held={standbys.data?.find((each) => each.guest === guest.name)?.held}
             />
           )}
         </ChoiceList>
@@ -176,12 +181,14 @@ function GuestRow({
   recipe,
   coverage,
   ruled,
+  held,
 }: {
   guest: Guest;
   opener: ChoiceRow['opener'];
   recipe: Recipe | undefined;
   coverage: Coverage | undefined;
   ruled: boolean;
+  held: string | undefined;
 }) {
   const { t } = useI18n();
   const format = useFormats();
@@ -204,6 +211,7 @@ function GuestRow({
       </td>
       <td>
         <Pill tone={statusTone(guest.status)}>{guest.status}</Pill>
+        {held && <Held reason={held} />}
         {guest.error && <span className="block text-xs text-danger">{guest.error}</span>}
         {guest.replaced_at && (
           <span className="block text-xs text-muted">

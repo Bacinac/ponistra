@@ -316,6 +316,7 @@ urlpatterns = [
     path("api/computers/sticks", computer_install.sticks),
     path("api/computers/taskbar", computers.taskbar),
     path("api/computers/pressure", computers.pressure),
+    path("api/computers/copies", computers.copies),
     path("api/computers/enroll", computer_machine.enroll),
     path("api/computers/self", computer_machine.itself),
     path("api/computers/self/recovery-key", computer_machine.recovery_key),
@@ -334,6 +335,7 @@ urlpatterns = [
     path("api/computers/<uuid:pk>/help", computer_help.remote_help),
     path("api/computers/<uuid:pk>/upload/<path:rest>", computers.uploaded),
     path("api/containers/hosts", containers.hosts),
+    path("api/containers/all", containers.everywhere),
     *(
         path(f"api/containers/{host}{route}", view)
         for host in ("hosts/<uuid:pk>", "guests/<uuid:computer>/<str:guest>")

@@ -323,6 +323,41 @@ async def pressure(request):
     return JsonResponse({str(each.pk): given for each, given in zip(linked, causes, strict=True)})
 
 
+async def _agent_list(found: Computer, path: str, account: str):
+    try:
+        async with asyncio.timeout(PRESSURE):
+            status, _, answer = await link.requested(found, "GET", path, account)
+    except TimeoutError:
+        return None
+    if status != 200:
+        return None
+    try:
+        listed = json.loads(answer)
+    except ValueError:
+        return None
+    return listed if isinstance(listed, list) else None
+
+
+async def _copies(found: Computer, account: str):
+    standby, kept = await asyncio.gather(
+        _agent_list(found, "/v1/transfer/standby", account),
+        _agent_list(found, "/v1/transfer/copies", account),
+    )
+    if standby is None and kept is None:
+        return None
+    return {"standby": standby or [], "copies": kept or []}
+
+
+@api("GET")
+async def copies(request):
+    """How the guest copies stand on each linked computer the person manages: the standbys it
+    keeps of its own guests and the copies of others' it holds, null for one that did not say."""
+    linked = await _linked(request.user)
+    account = link.account(request.user)
+    stands = await asyncio.gather(*(_copies(each, account) for each in linked))
+    return JsonResponse({str(each.pk): given for each, given in zip(linked, stands, strict=True)})
+
+
 @api("POST", confirmed=("POST",))
 def taken_over(request, pk):
     """An administrator takes over a computer nobody manages any more, as when its last manager

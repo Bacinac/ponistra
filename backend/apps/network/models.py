@@ -68,11 +68,14 @@ class Site(models.Model):
     make of it, ports, segments, devices, names, services and forwards, floating addresses and
     witnesses (`sites.checked` gives its shape). Nothing is edited on a machine: each gets the
     whole of it at every change and every link (`sites.sent`) and runs on the last one while
-    Ponistra is away. `revision` grows with every change; the public zone's token is `Dns`'s."""
+    Ponistra is away. `revision` grows with every change; the public zone's token is `Dns`'s,
+    and `tunnel` is the secret of the site's Cloudflare tunnel, sealed (its account and id stand
+    in `model`)."""
 
     name = models.CharField(max_length=150, unique=True)
     model = models.JSONField(default=dict)
     revision = models.PositiveIntegerField(default=1)
+    tunnel = models.BinaryField(default=bytes)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
     )

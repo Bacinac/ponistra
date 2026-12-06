@@ -37,6 +37,10 @@ In the menu of a container's row, in the stack or on the host's page:
 3. You remove a single unused item from its row's menu with {t:docker.remove}; a stopped container too.
 4. The buttons above the list remove everything unused at once: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} and {t:docker.prune.networks}. After you confirm, a line below says how much was removed and how much space was freed.
 
+### All containers
+
+In the column of [Files](/files) the {t:docker.hosts} node leads to the containers of every Docker host you reach: the locations an administrator made hosts and the Docker guests of the computers you manage. Each host has its own section with the same rows and menu as its page, so a container is started, stopped and restarted from there. The section's name leads to the host's page. A host that does not answer is one line with the reason, and the others show as usual.
+
 ### A guest's Docker on a computer
 
 A guest made from the Docker recipe on a Ponistra OS computer is a Docker host without being added: it is not added here and needs no key. Its folders in Files show the stack just as a host's location does, and {t:docker.host} at its top leads to the host's page. Whoever manages the computer sees it, not only an administrator; more in [Files of guests on computers](help:files/guests).

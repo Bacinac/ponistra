@@ -19,7 +19,7 @@ const SIZE_UNITS: Record<string, number> = {
 };
 
 export function useFormats() {
-  const { formatNumber, formatDate } = useI18n();
+  const { formatNumber, formatDate, language } = useI18n();
   const bytes = (value: number) => formatSize(value, formatNumber);
   return {
     bytes,
@@ -34,6 +34,15 @@ export function useFormats() {
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),
     celsius: (value: number) => `${formatNumber(Math.round(value))} °C`,
     date: (iso: string | null | undefined) => (iso ? formatDate(iso) : '—'),
+    /** How long ago, in the largest whole unit: "5 minutes ago". */
+    age: (iso: string | null | undefined) => {
+      if (!iso) return '—';
+      const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+      const ago = new Intl.RelativeTimeFormat(language, { numeric: 'always' });
+      if (minutes < 60) return ago.format(-minutes, 'minute');
+      if (minutes < 1440) return ago.format(-Math.round(minutes / 60), 'hour');
+      return ago.format(-Math.round(minutes / 1440), 'day');
+    },
   };
 }
 

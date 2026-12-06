@@ -19,6 +19,7 @@ A guest made from the Docker recipe is a Docker host itself, with no key and no 
 2. Press {t:docker.verb.up}, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}; a window shows what Docker Compose does.
 3. A container's row menu holds {t:docker.logs}, {t:docker.shell}, {t:docker.start}, {t:docker.stop} and {t:docker.restart}.
 4. At the guest's top, {t:docker.host} leads to a page with the guest's containers, images, volumes and networks, where what is unused is removed.
+5. The {t:docker.hosts} node in the column of Files lists Docker guests beside the other hosts and leads to the containers of every host.
 
 Any change may ask you to confirm it is you, and the computer records it among its tasks. The page refreshes after your changes; a change made elsewhere shows when you open it again.
 

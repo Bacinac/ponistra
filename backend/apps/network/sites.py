@@ -12,16 +12,23 @@ import ipaddress
 import json
 import logging
 import re
+import uuid
+
+from anyio import to_thread
 
 from apps.computers import link, seat
 from apps.computers.models import Computer, Manager
+from apps.core import sealed
 from apps.core.asyncdb import database
 
+from . import address as dns
 from .models import Site
 
 log = logging.getLogger(__name__)
 
 PATH = "/v1/site"
+PROBE = "/v1/ingress/probe"
+SEALED = "network site tunnel"
 
 ROLES = ("wan", "trunk", "access", "direct", "guest")
 MODES = ("dhcp", "static")
@@ -37,6 +44,9 @@ LABEL = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 HOST = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 PORTS = re.compile(r"\d{1,5}(-\d{1,5})?")
+ACCOUNT = re.compile(r"[0-9a-f]{32}")
+SECRET = re.compile(r"[A-Za-z0-9+/=_-]{16,200}")
+EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]{1,189}")
 
 
 class Invalid(Exception):
@@ -258,6 +268,50 @@ def _on_segment(each: dict, segments: dict[str, dict], problem: str) -> dict:
     return {"address": address, "segment": segment}
 
 
+def unsealed(site: Site | None) -> str:
+    """The secret of the site's tunnel, empty where there is none or the installation's secret
+    key has changed since it was sealed."""
+    if site is None or not site.tunnel:
+        return ""
+    return sealed.opened(SEALED, site.tunnel) or ""
+
+
+def secret(given) -> str:
+    """The tunnel's secret as the document gives it, empty where it keeps the one it has."""
+    found = given.get("tunnel") if isinstance(given, dict) else None
+    if not isinstance(found, dict) or found.get("tunnel_secret") in (None, ""):
+        return ""
+    return _text(found["tunnel_secret"], "tunnel_secret", "", 200)
+
+
+def _tunnel(given, site: Site | None) -> dict | None:
+    if given is None:
+        return None
+    if not isinstance(given, dict):
+        raise Invalid("tunnel")
+    tag = _text(given.get("account_tag"), "tunnel_account", "", 32).lower()
+    if not ACCOUNT.fullmatch(tag):
+        raise Invalid("tunnel_account")
+    try:
+        tunnel_id = str(uuid.UUID(_text(given.get("tunnel_id"), "tunnel_id", "", 36)))
+    except ValueError:
+        raise Invalid("tunnel_id") from None
+    given_secret = secret({"tunnel": given})
+    if given_secret and not SECRET.fullmatch(given_secret):
+        raise Invalid("tunnel_secret")
+    kept = site is not None and (site.model.get("tunnel") or {}).get("tunnel_id") == tunnel_id
+    if not given_secret and not (kept and unsealed(site)):
+        raise Invalid("tunnel_secret")
+    return {"account_tag": tag, "tunnel_id": tunnel_id}
+
+
+def _email(given) -> str:
+    value = _text(given or "", "email", "", 254)
+    if value and not EMAIL.fullmatch(value):
+        raise Invalid("email")
+    return value
+
+
 def checked(given, computers: dict[str, Computer], site: Site | None = None) -> tuple[str, dict]:
     """The site's name and its document as given, in its one shape; `Invalid` for what does
     not hold. `computers` are those a site may hold, by id."""
@@ -353,21 +407,35 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     if not isinstance(blocked, list) or len(blocked) > 1000:
         raise Invalid("blocked")
     blocked = [_domain(each, "blocked", str(each)) for each in blocked]
+    zone = _domain(given.get("zone", ""), "zone", empty=True)
+    tunnel = _tunnel(given.get("tunnel"), site)
     services, service_names = [], set()
     for each in _items(given.get("services"), "service_name", 500):
         service_name = _domain(each.get("name"), "service_name")
         if service_name in service_names:
             raise Invalid("service_name", service_name)
+        if not zone or not (service_name == zone or service_name.endswith(f".{zone}")):
+            raise Invalid("service_zone", service_name)
         service_names.add(service_name)
+        kind = _choice(each.get("kind"), KINDS, "service_kind", service_name)
+        reach = _choice(each.get("reach"), REACHES, "service_reach", service_name)
+        if reach != "home" and tunnel is None:
+            raise Invalid("service_tunnel", service_name)
+        if kind == "web" and not dns.opened(dns.setting()):
+            raise Invalid("service_token", service_name)
         services.append(
             {
                 "name": service_name,
-                "kind": _choice(each.get("kind"), KINDS, "service_kind", service_name),
+                "kind": kind,
                 "target": _target(each.get("target"), devices, "service_target", service_name),
                 "port": _number(each.get("port"), "service_port", service_name, 1, 65535),
-                "scheme": _choice(each.get("scheme", ""), SCHEMES, "service_scheme", service_name),
-                "reach": _choice(each.get("reach"), REACHES, "service_reach", service_name),
-                "no_chunk": each.get("no_chunk") is True,
+                "scheme": (
+                    _choice(each.get("scheme", ""), SCHEMES, "service_scheme", service_name)
+                    if kind == "web"
+                    else ""
+                ),
+                "reach": reach,
+                "no_chunk": kind == "web" and each.get("no_chunk") is True,
             }
         )
     forwards = []
@@ -398,7 +466,9 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     domain = _domain(given.get("domain"), "domain")
     return name, {
         "domain": domain,
-        "zone": _domain(given.get("zone", ""), "zone", empty=True),
+        "zone": zone,
+        "email": _email(given.get("email")),
+        "tunnel": tunnel,
         "ipv6": given.get("ipv6") is True,
         "machines": machines,
         "ports": ports,
@@ -413,8 +483,27 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     }
 
 
-def machine_model(site: Site, computer: Computer, names: dict[str, str]) -> dict:
-    """What `computer` is sent of the site: the agent's `site.Model`."""
+def ingress(site: Site) -> dict | None:
+    """What the site's services need to be published: the zone's token from `Dns`, the ACME contact
+    and the tunnel with its secret opened; none where the site has no services."""
+    doc = site.model
+    if not doc.get("services"):
+        return None
+    block = {}
+    if token := dns.opened(dns.setting()):
+        block["token"] = token
+    if doc.get("email"):
+        block["email"] = doc["email"]
+    if doc.get("tunnel") and (tunnel_secret := unsealed(site)):
+        block["tunnel"] = {**doc["tunnel"], "tunnel_secret": tunnel_secret}
+    return block or None
+
+
+def machine_model(
+    site: Site, computer: Computer, names: dict[str, str], published: dict | None = None
+) -> dict:
+    """What `computer` is sent of the site: the agent's `site.Model`, with `published`, the
+    `ingress` block, where the site has services."""
     doc = site.model
     fixed = {each["name"]: each["address"] for each in doc["devices"] if each["address"]}
 
@@ -425,7 +514,7 @@ def machine_model(site: Site, computer: Computer, names: dict[str, str]) -> dict
         out = {key: value for key, value in each.items() if key != "computer"}
         return {"machine": each["computer"], **out}
 
-    return {
+    model = {
         "revision": site.revision,
         "machine": str(computer.pk),
         "site": {
@@ -464,6 +553,9 @@ def machine_model(site: Site, computer: Computer, names: dict[str, str]) -> dict
         "floating": doc["floating"],
         "witnesses": doc["witnesses"],
     }
+    if published:
+        model["ingress"] = published
+    return model
 
 
 def candidates() -> dict[str, Computer]:
@@ -478,7 +570,13 @@ def _refused(status: int, answer: bytes) -> str:
         return str(status)
 
 
-async def told(computer: Computer, site: Site | None, names: dict[str, str], account: str) -> str:
+async def told(
+    computer: Computer,
+    site: Site | None,
+    names: dict[str, str],
+    account: str,
+    published: dict | None = None,
+) -> str:
     """Sends the machine its site, or tells it to forget one: empty when it took it or is not
     linked (it gets it when it links), else what it refused with."""
     if not link.connected(computer) or seat.workstation(computer):
@@ -487,7 +585,7 @@ async def told(computer: Computer, site: Site | None, names: dict[str, str], acc
         status, _, answer = await link.requested(computer, "DELETE", PATH, account)
         ok = status in (200, 404, 503)
     else:
-        model = machine_model(site, computer, names)
+        model = machine_model(site, computer, names, published)
         status, _, answer = await link.requested(computer, "PUT", PATH, account, model)
         ok = status in (202, 503)
     if ok:
@@ -509,12 +607,12 @@ def _account(computer: Computer) -> str:
 
 
 @database
-def _state(pk) -> tuple[Computer, Site | None, dict[str, str], str] | None:
+def _state(pk) -> tuple[Computer, Site | None, dict[str, str], str, dict | None] | None:
     found = Computer.objects.filter(pk=pk, left_at__isnull=True).first()
     if found is None or seat.workstation(found):
         return None
     site = Site.objects.filter(model__machines__contains=[{"computer": str(found.pk)}]).first()
-    return found, site, _names(site), _account(found)
+    return found, site, _names(site), _account(found), ingress(site) if site else None
 
 
 def _names(site: Site | None) -> dict[str, str]:
@@ -531,17 +629,17 @@ async def caught_up(pk) -> None:
     state = await _state(pk)
     if state is None:
         return
-    found, site, names, account = state
+    found, site, names, account, published = state
     if not account:
         log.error("computer %s has no manager to send its site as", pk)
         return
-    await told(found, site, names, account)
+    await told(found, site, names, account, published)
 
 
 @database
 def _members(
     site: Site, before: list[str]
-) -> tuple[list[Computer], list[Computer], dict[str, str]]:
+) -> tuple[list[Computer], list[Computer], dict[str, str], dict | None]:
     now = [each["computer"] for each in site.model.get("machines", [])]
     staying = list(Computer.objects.filter(pk__in=now, left_at__isnull=True))
     gone = list(
@@ -549,15 +647,15 @@ def _members(
             pk__in=[each for each in before if each not in now], left_at__isnull=True
         )
     )
-    return staying, gone, _names(site)
+    return staying, gone, _names(site), ingress(site)
 
 
 async def spread(site: Site, before: list[str], account: str) -> list[dict]:
     """The site sent to each of its linked machines, and forgotten by those taken out of it:
     those that refused, with what they said."""
-    staying, gone, names = await _members(site, before)
+    staying, gone, names, published = await _members(site, before)
     sent = await asyncio.gather(
-        *(told(each, site, names, account) for each in staying),
+        *(told(each, site, names, account, published) for each in staying),
         *(told(each, None, {}, account) for each in gone),
     )
     every = [*staying, *gone]
@@ -566,3 +664,84 @@ async def spread(site: Site, before: list[str], account: str) -> list[dict]:
         for each, error in zip(every, sent, strict=True)
         if error
     ]
+
+
+@database
+def _outside(site: Site) -> tuple[str, str, list[str]]:
+    """The zone's token, the site's tunnel and the names of its services reached from outside."""
+    doc = site.model
+    names = [each["name"] for each in doc.get("services", []) if each["reach"] != "home"]
+    token = dns.opened(dns.setting()) or ""
+    return token, (doc.get("tunnel") or {}).get("tunnel_id", ""), names
+
+
+async def pointed(site: Site) -> list[dict]:
+    """Points each service reached from outside at the site's tunnel in the zone's DNS at
+    Cloudflare, leaving a name that points elsewhere as it is: those not pointed, `elsewhere` or
+    with what Cloudflare said."""
+    token, tunnel_id, names = await _outside(site)
+    if not names or not token or not tunnel_id:
+        return []
+    left = []
+    for name in names:
+        try:
+            if await to_thread.run_sync(dns.tunnelled, token, name, tunnel_id) == "elsewhere":
+                left.append({"name": name, "error": "elsewhere"})
+        except OSError as failed:
+            log.exception("site %s: %s could not be pointed at its tunnel", site.name, name)
+            left.append({"name": name, "error": str(failed)})
+    return left
+
+
+async def probed(computers: list[Computer], target: str, account: str) -> dict:
+    """What the first linked machine of those given finds of `target`, address:port: the agent's
+    `answers` and `scheme`; `Invalid` where none is linked or none gave an answer."""
+    for each in computers:
+        if not link.connected(each) or seat.workstation(each):
+            continue
+        status, _, answer = await link.requested(each, "POST", PROBE, account, {"target": target})
+        if status == 200:
+            try:
+                return json.loads(answer)
+            except ValueError:
+                continue
+    raise Invalid("probe_unreached", target)
+
+
+@database
+def _linked(given) -> list[Computer]:
+    wanted = given.get("machines") if isinstance(given, dict) else None
+    ids = [str(each.get("computer", "")) for each in wanted or [] if isinstance(each, dict)]
+    found = candidates()
+    return [found[each] for each in ids if each in found]
+
+
+def _address_of(given, target) -> str:
+    """A service's target as address:port, a device's name being its address."""
+    devices = {
+        str(each.get("name", "")).strip().lower(): each.get("address")
+        for each in given.get("devices") or []
+        if isinstance(each, dict)
+    }
+    name = str(target.get("target", "")).strip().lower()
+    return f"{devices.get(name) or name}:{target.get('port')}"
+
+
+async def schemed(given, account: str) -> None:
+    """Gives each web service of the document that has no scheme the one its target answers with,
+    asked of the site's machines: `Invalid` where the target answers nothing."""
+    if not isinstance(given, dict):
+        return
+    unsure = [
+        each
+        for each in given.get("services") or []
+        if isinstance(each, dict) and each.get("kind") == "web" and not each.get("scheme")
+    ]
+    if not unsure:
+        return
+    machines = await _linked(given)
+    for each in unsure:
+        found = await probed(machines, _address_of(given, each), account)
+        if not found.get("answers") or found.get("scheme") not in ("http", "https"):
+            raise Invalid("service_unreached", str(each.get("name", "")))
+        each["scheme"] = found["scheme"]

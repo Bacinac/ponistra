@@ -320,3 +320,84 @@ test('removing the last computer from its page leaves an empty list, not a refus
   expect(await screen.findByText('Nema računala kojima upravljate.')).toBeTruthy();
   expect(screen.queryByText('Računalo nije pronađeno.')).toBeNull();
 });
+
+test("the list says how the guest copies stand, and a machine's copies cannot be started through Ponistra", async () => {
+  const base = {
+    ...desk,
+    facts: { machine: { os: { variant: 'base' } }, image: { role: 'server', channel: 'stable' } },
+  };
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
+  serve({
+    'GET /api/computers': () => ({
+      computers: [base],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      taskbar: office,
+    }),
+    'GET /api/computers/pressure': () => ({ [ID]: [] }),
+    'GET /api/computers/copies': () => ({
+      [ID]: {
+        standby: [
+          {
+            guest: 'web',
+            target: 'pair-b',
+            interval: '1h',
+            start: 'manual',
+            last_ok: hoursAgo(2),
+            copy: 'ran',
+            held: 'the copy has run on pair-b',
+          },
+        ],
+        copies: [
+          {
+            guest: 'files',
+            source: 'pair-b',
+            at: hoursAgo(1),
+            start: 'auto',
+            running: true,
+            started_at: hoursAgo(0.5),
+          },
+        ],
+      },
+    }),
+    'GET /api/computers/:id': () => ({ ...base, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id/agent/v1/machine': () => ({
+      hostname: 'pair-a',
+      machine_id: 'm',
+      boot_id: 'b',
+      booted_at: '2026-11-25T08:00:00Z',
+      os: { name: 'Ponistra OS', image: 'base', version: '0.2.68', variant: 'base', kernel: '6' },
+      hardware: {},
+      security: {},
+    }),
+    'GET /api/computers/:id/agent/v1/guests': () => [],
+    'GET /api/computers/:id/agent/v1/recipes': () => [],
+    'GET /api/computers/:id/agent/v1/isos': () => [],
+    'GET /api/computers/:id/agent/v1/image': () => ({}),
+    'GET /api/computers/:id/agent/v1/backup': () => ({ rule: null, guests: [], datasets: [] }),
+    'GET /api/computers/:id/agent/v1/transfer/standby': () => [],
+    'GET /api/computers/:id/agent/v1/transfer/copies': () => [
+      {
+        guest: 'mail',
+        source: 'pair-b',
+        at: hoursAgo(1),
+        start: 'manual',
+        running: false,
+        source_answers: false,
+      },
+    ],
+  });
+  open(`/computers/${ID}/guests`);
+
+  const side = await screen.findByRole('navigation', { name: 'Računala' });
+  expect(await within(side).findByText(/Zadnja kopija gostiju:\s*prije 2 sata/)).toBeTruthy();
+  expect(within(side).getByText('Drži kopija: 1')).toBeTruthy();
+  expect(within(side).getByText('Vodi drugo računalo: web → pair-b')).toBeTruthy();
+  expect(within(side).getByText('Vodi kopije: files')).toBeTruthy();
+  expect(within(side).getByText('Zadržan web')).toBeTruthy();
+
+  const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
+  expect(within(copies).getByText('mail')).toBeTruthy();
+  expect(within(copies).queryByRole('button', { name: 'Pokreni pričuvu' })).toBeNull();
+});

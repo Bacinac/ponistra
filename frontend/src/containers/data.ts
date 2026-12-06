@@ -113,6 +113,23 @@ export function useDockerHosts(enabled = true) {
   });
 }
 
+/** One Docker host's containers in the list of every host, or why it gave none. */
+export interface HostContainers {
+  host: string;
+  name: string;
+  containers?: Container[];
+  error?: string;
+  detail?: string;
+}
+
+export function useEverywhere() {
+  return useQuery({
+    queryKey: [CONTAINERS, 'all'],
+    queryFn: () => getJson<{ hosts: HostContainers[] }>('/api/containers/all'),
+    retry: false,
+  });
+}
+
 export function useReached(host: string) {
   return useQuery({
     queryKey: [CONTAINERS, 'host', host],

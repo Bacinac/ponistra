@@ -13,7 +13,8 @@ services:
     # With PONISTRA_ADDRESS, the profile ponistra pair adds: holds the pair's address on the host's
     # interface while this installation is the primary (apps/backups/lan.py). In the host's
     # network, where it reaches its Postgres only through the socket, and as root, since Docker
-    # gives a capability to no other user; netlink takes NET_ADMIN and the ARP frames NET_RAW.
+    # gives a capability to no other user; the ponistra-pair it runs as a child takes NET_ADMIN
+    # for the address and NET_RAW for the ARP frames.
     profiles: [address]
     image: ghcr.io/bacinac/ponistra-backend:${PONISTRA_VERSION:?set in .env}
     container_name: ponistra_address

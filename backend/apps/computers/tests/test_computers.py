@@ -626,6 +626,20 @@ async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
             assert frame["path"] == "/v1/pressure"
             pressed = {"causes": [{"resource": "cpu", "level": "busy"}]}
             agent.say({"type": "response", "id": frame["id"], "status": 200, "body": pressed})
+            asked = {}
+            for _ in range(2):
+                frame = await agent.frame()
+                asked[frame["path"]] = frame["id"]
+            standby = [{"guest": "db", "target": "b", "interval": "1h", "start": "manual"}]
+            agent.say(
+                {
+                    "type": "response",
+                    "id": asked["/v1/transfer/standby"],
+                    "status": 200,
+                    "body": standby,
+                }
+            )
+            agent.say({"type": "response", "id": asked["/v1/transfer/copies"], "status": 404})
 
         tg.start_soon(answering)
         address = f"/api/computers/{made['id']}"
@@ -633,4 +647,7 @@ async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
         assert answer.json() == {"unsent": []}
         answer = await browser.get("/api/computers/pressure")
         assert answer.json() == {made["id"]: [{"resource": "cpu", "level": "busy"}]}
+        answer = await browser.get("/api/computers/copies")
+        stands = {"standby": [{"guest": "db", "target": "b", "interval": "1h", "start": "manual"}]}
+        assert answer.json() == {made["id"]: {**stands, "copies": []}}
         agent.close()

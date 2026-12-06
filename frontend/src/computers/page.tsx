@@ -11,7 +11,7 @@ import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MachineAccount, MachineContext, newMachineQueryClient, useMachine } from '../machines/api';
-import { Pill } from '../machines/parts';
+import { Pill, useFormats } from '../machines/parts';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
@@ -27,6 +27,7 @@ import {
   useOfficeTaskbar,
   usePersonAdded,
   usePersonRemoved,
+  useCopySummaries,
   usePressures,
   useRemoved,
   useSecretOpened,
@@ -36,6 +37,7 @@ import {
   type Answers,
   type App,
   type Cause,
+  type Copies,
   type Computer,
   type Detail,
   type Listed,
@@ -159,12 +161,58 @@ function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
   );
 }
 
+/** What a computer's guest copies say: how old its stalest copy is, which of its guests are led by
+ * another machine (the copy runs or ran) or by this one (it runs a copy), and those held stopped. */
+function CopyLine({ copies }: { copies: Copies | null | undefined }) {
+  const { t, formatNumber } = useI18n();
+  const format = useFormats();
+  if (!copies || (copies.standby.length === 0 && copies.copies.length === 0)) return null;
+  const stalest = copies.standby.some((each) => !each.last_ok)
+    ? undefined
+    : copies.standby.map((each) => each.last_ok!).sort()[0];
+  const away = copies.standby.filter((each) => each.copy === 'runs' || each.copy === 'ran');
+  const here = copies.copies.filter((each) => each.running || each.started_at);
+  const held = [...copies.standby, ...copies.copies].filter((each) => each.held);
+  return (
+    <span className="flex flex-col text-xs font-normal text-muted">
+      {copies.standby.length > 0 && (
+        <span className="truncate">
+          {t('computers.copies.last')} {stalest ? format.age(stalest) : '—'}
+        </span>
+      )}
+      {copies.copies.length > 0 && (
+        <span className="truncate">
+          {t('computers.copies.kept')} {formatNumber(copies.copies.length)}
+        </span>
+      )}
+      {away.length > 0 && (
+        <span className="truncate text-danger">
+          {t('computers.copies.ledAway')}{' '}
+          {away.map((each) => `${each.guest} → ${each.target}`).join(', ')}
+        </span>
+      )}
+      {here.length > 0 && (
+        <span className="truncate text-danger">
+          {t('computers.copies.leads')} {here.map((each) => each.guest).join(', ')}
+        </span>
+      )}
+      {held.length > 0 && (
+        <span className="truncate text-danger" title={held.map((each) => each.held).join('\n')}>
+          {t('machine.standby.held')} {held.map((each) => each.guest).join(', ')}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Side({ listed }: { listed: Listed }) {
   const { t, formatDate, formatNumber } = useI18n();
   const deleted = useCodeDeleted();
   const taken = useTakenOver();
   const navigate = useNavigate();
-  const pressures = usePressures(listed.computers.some((computer) => computer.connected));
+  const linked = listed.computers.some((computer) => computer.connected);
+  const pressures = usePressures(linked);
+  const copies = useCopySummaries(linked);
   const choice = useChoice(listed.computers.map((computer) => computer.id));
   const [removing, setRemoving] = useState<Computer[] | null>(null);
   const removed = useRemoved();
@@ -244,6 +292,7 @@ function Side({ listed }: { listed: Listed }) {
                 <span className="truncate text-xs font-normal text-muted">
                   {described(computer, t)}
                 </span>
+                {computer.connected && <CopyLine copies={copies.data?.[computer.id]} />}
               </span>
             </NavLink>
           )}

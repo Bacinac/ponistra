@@ -27,6 +27,13 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 7. Pod {t:machine.backup.copies} pritisnite {t:machine.backup.restore} i upišite slobodan naziv, ili otvorite kopiju spremnika ili skupa podataka i vratite pojedinu datoteku.
 8. Više kopija brišete odjednom: dugo pritisnite kopiju ili je pritisnite uz {k:Mod}, dodajte ostale, pa na traci odabira odaberite {t:machine.backup.deleteCopy} ili pritisnite {k:Delete} i potvrdite.
 
+### Pričuvna kopija gosta
+
+1. Na stranici gosta, pod {t:machine.standby}, pritisnite {t:machine.standby.edit}, odaberite {t:machine.standby.target}, koliko često se kopira ({t:machine.standby.interval}, od `1m` do `59m` ili od `1h` do `24h`) i kako kopija ustaje ({t:machine.standby.start}: {t:machine.standby.start.auto} ili {t:machine.standby.start.manual}). {t:machine.standby.remove} prekida kopiranje; kopija ostaje na drugom računalu kao njegov gost.
+2. Odjeljak pokazuje kad je napravljena zadnja kopija ({t:machine.standby.last}) i kako kopija stoji na drugom računalu ({t:machine.standby.copy}). Gost kojeg računalo drži zaustavljenim jer njegova kopija radi ili je radila označen je kao {t:machine.standby.held}, a razlog je u opisu i pod {t:machine.standby.heldWhy}.
+3. Računalo koje čuva kopije popisuje ih na svojoj stranici Gosti pod {t:machine.standby.copies}: {t:machine.standby.source}, {t:machine.standby.age} kopije i {t:machine.standby.sourceState}. Kopija s pokretanjem {t:machine.standby.start.auto} ustaje sama samo na aktivnoj strani para, kad se izvornik 30 sekundi ne javlja.
+4. {t:machine.standby.startCopy} pokreće kopiju ručno. Gumb je samo na samostalnoj stranici računala, nikad kroz Ponistru, a onemogućen je, uz razlog pokraj sebe, dok se izvornik javlja ili je računalo ograđeno.
+
 ### Diskovi
 
 1. Otvorite {t:machine.page.disks}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, a diskovi SMART.

@@ -5,22 +5,25 @@ Mreža lokacije jedan je dokument u Ponistri iz kojeg računala s Ponistra OS-om
 ## Kako se koristi
 
 1. Otvorite [Računala](/computers) i u lijevom stupcu pritisnite {t:sites.title}.
-2. Pritisnite {t:sites.add}, ili postojeću lokaciju na popisu. Upišite {t:sites.name}, {t:sites.domain} i, ako nešto objavljujete, {t:sites.zone}. {t:sites.ipv6} uključite samo ako ga lokacija koristi.
+2. Pritisnite {t:sites.add}, ili postojeću lokaciju na popisu. Upišite {t:sites.name}, {t:sites.domain} i, ako nešto objavljujete, {t:sites.zone} te {t:sites.email}. {t:sites.ipv6} uključite samo ako ga lokacija koristi.
 3. Pod {t:sites.machines} pritisnite {t:sites.machine.add}, odaberite {t:sites.machine} i {t:sites.priority}; veća prednost preuzima prva.
 4. Pod {t:sites.ports} pritisnite {t:sites.port.add} i odaberite računalo, {t:sites.mac} (dok je računalo povezano, polje nudi njegove priključke) i {t:sites.role}: {t:sites.role.trunk}, {t:sites.role.wan}, {t:sites.role.access}, {t:sites.role.direct} ili {t:sites.role.guest}. Uz {t:sites.role.access} upisuje se {t:sites.vlan}. Uz {t:sites.role.wan} bira se {t:sites.mode}: {t:sites.mode.dhcp} ili {t:sites.mode.static}, s poljima {t:sites.addressPrefix}, {t:sites.gateway} i {t:sites.dns}.
 5. Pod {t:sites.segments} pritisnite {t:sites.segment.add}: naziv, {t:sites.vlan} (0 je neoznačeni segment), {t:sites.subnet}, {t:sites.gateway}, {t:sites.ownAddress} svakog računala i {t:sites.trust}: {t:sites.trust.all} ili {t:sites.trust.internet}. Uz {t:sites.dhcp} upisuju se {t:sites.dhcp.from}, {t:sites.dhcp.to}, {t:sites.dhcp.lease}, {t:sites.dns} i {t:sites.ntp}.
 6. Pod {t:sites.devices} pritisnite {t:sites.device.add}: naziv, MAC adresa, {t:sites.segment}, po želji {t:sites.fixedAddress} i {t:sites.everywhere}.
-7. Pod {t:sites.services} pritisnite {t:sites.service.add}: {t:sites.publicName}, {t:sites.target} (IP adresa ili uređaj sa stalnom adresom), {t:sites.port}, {t:sites.kind} i {t:sites.reach}: {t:sites.reach.both}, {t:sites.reach.home} ili {t:sites.reach.outside}. Za web se bira i {t:sites.scheme} ({t:sites.scheme.found}, HTTP ili HTTPS) te po potrebi {t:sites.noChunk}.
-8. Pod {t:sites.forwards} pritisnite {t:sites.forward.add}: {t:sites.protocol}, {t:sites.publicPort} (jedan ili raspon), {t:sites.target} i po želji {t:sites.targetPort}.
-9. Pod {t:sites.names} dodajete vlastite zapise gumbom {t:sites.record.add} ({t:sites.address}), a pod {t:sites.blocked} upisujete po jedno ime u retku.
-10. Pod {t:sites.floating} pritisnite {t:sites.floating.add} i odaberite namjenu: {t:sites.float.ingress}, {t:sites.float.app} ili {t:sites.float.token}. Pod {t:sites.witnesses} gumb {t:sites.witness.add} dodaje adrese koje se moraju javljati da bi računalo preuzelo.
-11. Pritisnite {t:sites.save} i potvrdite da ste to vi.
+7. Za objave izvana, pod {t:sites.tunnel} upišite {t:sites.tunnel.account}, {t:sites.tunnel.id} i {t:sites.tunnel.secret} (podaci koje je ispisao `cloudflared tunnel create`); spremljena tajna se više ne prikazuje, a prazno polje zadržava je kakva jest. Za web objave u postavkama mreže treba biti spremljen token javne zone.
+8. Pod {t:sites.services} pritisnite {t:sites.service.add}: {t:sites.publicName}, {t:sites.target} (IP adresa ili uređaj sa stalnom adresom), {t:sites.port}, {t:sites.kind} i {t:sites.reach}: {t:sites.reach.both}, {t:sites.reach.home} ili {t:sites.reach.outside}. Za web se bira i {t:sites.scheme} ({t:sites.scheme.found} pita jedno od povezanih računala lokacije što cilj govori, HTTP ili HTTPS) te po potrebi {t:sites.noChunk}. Ime objave mora biti u javnoj zoni.
+9. Pod {t:sites.forwards} pritisnite {t:sites.forward.add}: {t:sites.protocol}, {t:sites.publicPort} (jedan ili raspon), {t:sites.target} i po želji {t:sites.targetPort}.
+10. Pod {t:sites.names} dodajete vlastite zapise gumbom {t:sites.record.add} ({t:sites.address}), a pod {t:sites.blocked} upisujete po jedno ime u retku.
+11. Pod {t:sites.floating} pritisnite {t:sites.floating.add} i odaberite namjenu: {t:sites.float.ingress}, {t:sites.float.app} ili {t:sites.float.token}. Pod {t:sites.witnesses} gumb {t:sites.witness.add} dodaje adrese koje se moraju javljati da bi računalo preuzelo.
+12. Pritisnite {t:sites.save} i potvrdite da ste to vi.
 
 Stavku popisa otvarate pritiskom, a dijalog zatvarate gumbom {t:sites.done} (nova stavka: {t:sites.addItem}). Desni klik ili dugi pritisak nudi {t:sites.edit} i {t:sites.delete}. Cijelu lokaciju brišete s popisa lokacija: {t:sites.remove}.
 
 ## Kako radi
 
 Do pritiska na {t:sites.save} sve izmjene žive samo na stranici. Spremljena mreža dobiva novu oznaku {t:sites.revision} i odmah se šalje svakom povezanom računalu lokacije; računalo koje nije povezano dobiva je kad se spoji. Računalo novu mrežu drži na probi i zadržava je tek ako 90 sekundi nakon promjene i dalje ima vezu s Ponistrom; inače vraća prethodnu. Računalo maknuto iz lokacije, ili računalo obrisane lokacije, zaboravlja model, a njegova mreža ostaje kakva jest. Dok lokacija drži računalo, njegova se mreža ne mijenja na stranici računala. Preimenovani segment i uređaj sami se preimenuju ondje gdje su navedeni, a uklonjeno računalo gubi svoje priključke i adrese.
+
+Nakon spremanja Ponistra imena objava s dosegom {t:sites.reach.both} i {t:sites.reach.outside} u DNS-u zone usmjerava na tunel lokacije (CNAME); ime koje već vodi drugamo ne dira, nego ga navodi uz poruku {t:sites.unpointed} ({t:sites.unpointed.elsewhere}) ili drugim razlogom. Ako ga želite preuzeti, uklonite taj zapis u Cloudflareu i spremite ponovo. Zapisi imena koje više ne objavljujete ostaju.
 
 Dodavanje, promjena i brisanje lokacije bilježe se u [dnevnik](help:admin/journal) kao {t:journal.setting.network_site} s nazivom lokacije.
 
@@ -73,6 +76,15 @@ Mreže lokacija uređuje samo administrator, uz [potvrdu da ste to vi](help:acco
 - {t:computers.error.site_service_port}
 - {t:computers.error.site_service_scheme}
 - {t:computers.error.site_service_reach}
+- {t:sites.error.site_service_zone}
+- {t:sites.error.site_service_tunnel}
+- {t:sites.error.site_service_token}
+- {t:sites.error.site_service_unreached}
+- {t:sites.error.site_tunnel}
+- {t:sites.error.site_tunnel_account}
+- {t:sites.error.site_tunnel_id}
+- {t:sites.error.site_tunnel_secret}
+- {t:sites.error.site_email}
 - {t:computers.error.site_forward_port}
 - {t:computers.error.site_forward_protocol}
 - {t:computers.error.site_forward_target}

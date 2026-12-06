@@ -2,7 +2,10 @@
   "order": 140,
   "audience": "admin",
   "covers": [],
-  "quiet": ["health.standby.addressHere.yes", "health.standby.addressHere.no"],
+  "quiet": [
+    "health.standby.addressHere.yes",
+    "health.standby.addressHere.no"
+  ],
   "describes": {
     "frontend/src/health.tsx#StandbySection": "5b28396ac344",
     "backend/apps/backups/standby.py#state": "dc9c4a528373",
@@ -13,7 +16,7 @@
     "backend/apps/backups/offsite.py#adopted": "7144b6a44918",
     "backend/apps/network/address.py#taken": "bd725a5cb867",
     "backend/apps/network/address.py#follow": "e76ec915c4b5",
-    "backend/apps/backups/lan.py#Holding": "f201e87192f3",
+    "backend/apps/backups/lan.py#Holding": "bf77b85f350f",
     "backend/apps/backups/lan.py#state": "43cbb670cf42"
   }
 }

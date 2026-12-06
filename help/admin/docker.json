@@ -2,7 +2,8 @@
   "order": 87,
   "audience": "admin",
   "covers": [
-    "route:/docker/:location"
+    "route:/docker/:location",
+    "route:/docker"
   ],
   "quiet": [
     "docker.host",
@@ -34,6 +35,7 @@
   "describes": {
     "frontend/src/containers/admin.tsx#DockerHostsSection": "e9bf15848324",
     "frontend/src/containers/aside.tsx#ContainersAside": "7a0b78b1c678",
+    "frontend/src/containers/all.tsx#AllContainersPage": "a2f1ee867bb2",
     "frontend/src/containers/host.tsx#DockerHostPage": "421a3d527682",
     "frontend/src/containers/panels.tsx#OutputDialog": "4c1ae7b7be0e",
     "backend/apps/containers/views.py#hosts": "a660658de7c2",

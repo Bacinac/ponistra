@@ -102,21 +102,33 @@ def point(token: str, name: str, address: str, only_from: set[str] | None = None
     return True
 
 
-def aim(token: str, name: str, target: str, take: bool = False) -> bool:
-    """Makes the name a proxied CNAME of the target, as a Cloudflare tunnel's name is, where it
-    has no record; where it points elsewhere, only when told to take it, in place of whatever
-    record it has. Whether it changed."""
+def _aimed(token: str, name: str, target: str, take: bool) -> str:
+    """`changed` once the name is a proxied CNAME of the target, `already` where it was, `elsewhere`
+    where it points elsewhere and was left so."""
     records, found = _records(token, name)
     found = [record for record in found if record["type"] in {"A", "AAAA", "CNAME"}]
     if any(record["type"] == "CNAME" and record["content"] == target for record in found):
-        return False
+        return "already"
     if found and not take:
-        return False
+        return "elsewhere"
     for record in found:
         _cloudflare(token, "DELETE", f"{records}/{record['id']}")
     record = {"type": "CNAME", "name": name, "content": target, "ttl": 1, "proxied": True}
     _cloudflare(token, "POST", records, record)
-    return True
+    return "changed"
+
+
+def aim(token: str, name: str, target: str, take: bool = False) -> bool:
+    """Makes the name a proxied CNAME of the target, as a Cloudflare tunnel's name is, where it
+    has no record; where it points elsewhere, only when told to take it, in place of whatever
+    record it has. Whether it changed."""
+    return _aimed(token, name, target, take) == "changed"
+
+
+def tunnelled(token: str, name: str, tunnel_id: str) -> str:
+    """Points a service's name at its site's tunnel, taking no record that points elsewhere:
+    `changed`, `already` or `elsewhere`."""
+    return _aimed(token, name, f"{tunnel_id}.cfargotunnel.com", False)
 
 
 def own_name() -> str:

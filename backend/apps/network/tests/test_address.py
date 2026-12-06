@@ -263,3 +263,12 @@ async def test_one_of_a_pair_takes_no_name_while_its_peer_is_silent(
         await address.follow()
     assert pointed == [("token", "turn.example.org", "203.0.113.139", moved)]
     assert aimed == [(("token", "files.example.org", "b.cfargotunnel.com"), {})]
+
+
+def test_a_service_is_pointed_at_its_tunnel_but_a_name_elsewhere_is_left(cloudflare):
+    records, _ = cloudflare
+    assert address.tunnelled("token", "a.example.org", "t1") == "changed"
+    assert records["a.example.org"]["content"] == "t1.cfargotunnel.com"
+    assert address.tunnelled("token", "a.example.org", "t1") == "already"
+    assert address.tunnelled("token", "a.example.org", "t2") == "elsewhere"
+    assert records["a.example.org"]["content"] == "t1.cfargotunnel.com"

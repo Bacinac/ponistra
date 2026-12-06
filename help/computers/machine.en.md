@@ -27,6 +27,13 @@ A server with Ponistra OS has the same page at its address on the local network 
 7. Under {t:machine.backup.copies} press {t:machine.backup.restore} and enter a free name, or open a container's or a dataset's copy and restore a single file.
 8. To delete several copies at once, long-press a copy or press it with {k:Mod}, add the others, then choose {t:machine.backup.deleteCopy} on the choice bar or press {k:Delete} and confirm.
 
+### Guest standby
+
+1. On a guest's page, under {t:machine.standby}, press {t:machine.standby.edit}, choose the {t:machine.standby.target}, how often it is copied ({t:machine.standby.interval}, `1m` to `59m` or `1h` to `24h`) and how the copy comes up ({t:machine.standby.start}: {t:machine.standby.start.auto} or {t:machine.standby.start.manual}). {t:machine.standby.remove} stops the copies; the copy stays on the other machine as its guest.
+2. The section shows when the last copy was made ({t:machine.standby.last}) and where the copy stands on the other machine ({t:machine.standby.copy}). A guest the machine keeps stopped because its copy runs or has run is marked {t:machine.standby.held}, with the reason on hover and under {t:machine.standby.heldWhy}.
+3. The machine that keeps copies lists them on its Guests page under {t:machine.standby.copies}: the {t:machine.standby.source}, the {t:machine.standby.age} of the copy and the {t:machine.standby.sourceState}. An {t:machine.standby.start.auto} copy starts by itself only on the active side of the pair once its source has been silent for 30 seconds.
+4. {t:machine.standby.startCopy} starts a copy by hand. It is on the machine's own page only, never through Ponistra, and is disabled, with the reason beside it, while the source still answers or the machine is fenced.
+
 ### Disks
 
 1. Open {t:machine.page.disks}. Pools show their use, errors and last scrub, disks their SMART state.

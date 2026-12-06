@@ -13,7 +13,7 @@ import {
 } from '../api';
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { MachineError, type MachineApi } from '../machines/api';
+import { MachineError, type MachineApi, type Standby, type StandbyCopy } from '../machines/api';
 import { errorMessage } from '../tree';
 
 export type Severity = 'info' | 'warning' | 'critical';
@@ -83,6 +83,15 @@ export interface Cause {
 
 /** What each linked computer said slows it down this minute, null for one that did not say. */
 export type Pressures = Record<string, Cause[] | null>;
+
+/** The guest copies of one computer: the standbys of its own guests and the copies it holds. */
+export interface Copies {
+  standby: Standby[];
+  copies: StandbyCopy[];
+}
+
+/** How the guest copies stand on each linked computer, null for one that did not say. */
+export type CopySummaries = Record<string, Copies | null>;
 
 export interface Sent {
   unsent: string[];
@@ -171,6 +180,18 @@ export function usePressures(enabled: boolean) {
     {
       queryKey: [...LIST, 'pressure'],
       queryFn: () => getFreshJson<Pressures>('/api/computers/pressure'),
+      enabled,
+      refetchInterval: 60_000,
+    },
+    useClient(),
+  );
+}
+
+export function useCopySummaries(enabled: boolean) {
+  return useQuery(
+    {
+      queryKey: [...LIST, 'copies'],
+      queryFn: () => getFreshJson<CopySummaries>('/api/computers/copies'),
       enabled,
       refetchInterval: 60_000,
     },
@@ -327,11 +348,22 @@ export interface SiteWitness {
   segment: string;
 }
 
+/** The site's Cloudflare tunnel: its secret is only sent, never read back (`secret` says it is kept). */
+export interface SiteTunnel {
+  account_tag: string;
+  tunnel_id: string;
+  tunnel_secret?: string;
+  secret?: boolean;
+}
+
 /** A site's network (N2) as one document. */
 export interface SiteDoc {
   name: string;
   domain: string;
   zone: string;
+  /** The contact of the certificates' account. */
+  email: string;
+  tunnel: SiteTunnel | null;
   ipv6: boolean;
   machines: SiteMachine[];
   ports: SitePort[];
@@ -360,6 +392,8 @@ export interface Sites {
 export interface SiteSent {
   site: Site;
   refused: { computer: string; name: string; error: string }[];
+  /** Names reached from outside that Cloudflare does not point at the tunnel yet: `elsewhere` where they point somewhere else. */
+  unpointed: { name: string; error: string }[];
 }
 
 const SITES = ['network', 'sites'];
@@ -400,8 +434,9 @@ export function useSiteRemoved() {
  * as a name taken is a computer's here. */
 export function refusalText(error: Error, t: (key: MessageKey) => string): string {
   if (error instanceof ApiError && error.code) {
-    const key = `computers.error.${error.code}`;
-    if (isMessageKey(key)) return t(key);
+    for (const key of [`sites.error.${error.code}`, `computers.error.${error.code}`]) {
+      if (isMessageKey(key)) return t(key);
+    }
   }
   return errorMessage(error, t);
 }

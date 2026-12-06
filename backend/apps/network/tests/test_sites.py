@@ -1,4 +1,5 @@
 import copy
+import json
 
 import pytest
 from asgiref.sync import sync_to_async
@@ -7,27 +8,48 @@ from apps.access.tests.test_access import JSON, person
 from apps.computers import link
 from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import administrator, enrolled
-from apps.network import sites
-from apps.network.models import Site
+from apps.core import sealed
+from apps.network import address, sites
+from apps.network.models import Dns, Site
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 SITES = "/api/network/sites"
+TUNNEL = {
+    "account_tag": "0123456789abcdef0123456789abcdef",
+    "tunnel_id": "6f1d2c3e-1111-4222-8333-444455556666",
+    "tunnel_secret": "c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0",
+}
 
 
 @pytest.fixture
 def agents(monkeypatch):
-    """Every machine linked; what each was asked, and the answer each gives by its id."""
+    """Every machine linked; what each was asked, and the answer each gives by its id, the zone's
+    token kept and its names pointed at the tunnel at once."""
     asked: list[tuple[str, str, dict | None]] = []
     answers: dict[str, tuple[int, bytes]] = {}
 
     async def requested(computer, method, path, account, body=None):
         asked.append((str(computer.pk), method, body))
         status, answer = answers.get(str(computer.pk), (202 if method == "PUT" else 200, b"{}"))
+        if path == sites.PROBE:
+            status, answer = answers.get(
+                str(computer.pk), (200, b'{"answers": true, "scheme": "https"}')
+            )
         return status, "application/json", answer
 
     monkeypatch.setattr(link, "connected", lambda computer: True)
     monkeypatch.setattr(link, "requested", requested)
+    Dns.objects.update_or_create(
+        pk=1, defaults={"token": sealed.seal(address.SEALED, "zone-token")}
+    )
+    pointed: dict[str, str] = {}
+
+    def tunnelled(token, name, tunnel_id):
+        assert token == "zone-token"
+        return pointed.setdefault(name, "changed")
+
+    monkeypatch.setattr(address, "tunnelled", tunnelled)
     return asked, answers
 
 
@@ -37,6 +59,8 @@ def house(prd: str, dev: str) -> dict:
         "name": "Kuća",
         "domain": "Home.Arpa.",
         "zone": "example.org",
+        "email": "admin@example.org",
+        "tunnel": dict(TUNNEL),
         "machines": [{"computer": prd, "priority": 150}, {"computer": dev, "priority": 100}],
         "ports": [
             {"computer": prd, "mac": "AA-00-00-00-00-01", "role": "trunk"},
@@ -257,3 +281,108 @@ async def test_a_machine_that_links_gets_its_site_or_forgets_one(agents):
     await sites.caught_up(stranger)
     assert asked[0][:2] == (prd, "PUT") and asked[0][2]["machine"] == prd
     assert asked[1] == (str(stranger), "DELETE", None)
+
+
+def test_the_machines_are_sent_what_publishing_needs_and_it_is_never_shown_again(agents):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    made = staff.post(SITES, house(prd, dev), content_type=JSON).json()
+    sent = next(body for pk, method, body in asked if pk == prd)
+    assert sent["ingress"] == {
+        "token": "zone-token",
+        "email": "admin@example.org",
+        "tunnel": TUNNEL,
+    }
+    assert made["unpointed"] == []
+    assert made["site"]["tunnel"] == {
+        "account_tag": TUNNEL["account_tag"],
+        "tunnel_id": TUNNEL["tunnel_id"],
+        "secret": True,
+    }
+    assert TUNNEL["tunnel_secret"] not in json.dumps(staff.get(SITES).json())
+
+    address_ = f"{SITES}/{made['site']['id']}"
+    again = house(prd, dev)
+    again["tunnel"].pop("tunnel_secret")
+    asked.clear()
+    assert staff.put(address_, again, content_type=JSON).json()["site"]["revision"] == 1
+    assert asked and all(body["ingress"]["tunnel"] == TUNNEL for _, _, body in asked)
+
+    new = house(prd, dev)
+    new["tunnel"]["tunnel_secret"] = "bmV3c2VjcmV0bmV3c2VjcmV0bmV3c2VjcmV0"
+    asked.clear()
+    assert staff.put(address_, new, content_type=JSON).json()["site"]["revision"] == 2
+    assert asked[0][2]["ingress"]["tunnel"]["tunnel_secret"] == new["tunnel"]["tunnel_secret"]
+
+    other = house(prd, dev)
+    other["tunnel"]["tunnel_id"] = "7f1d2c3e-1111-4222-8333-444455556666"
+    other["tunnel"].pop("tunnel_secret")
+    assert staff.put(address_, other, content_type=JSON).json()["error"] == "site_tunnel_secret"
+
+
+def test_a_name_that_points_elsewhere_is_reported_not_taken(agents, monkeypatch):
+    staff = administrator()
+    prd, dev = machines(staff)
+    pointed = {"ponistra.example.org": "elsewhere"}
+    monkeypatch.setattr(address, "tunnelled", lambda token, name, tunnel_id: pointed[name])
+    made = staff.post(SITES, house(prd, dev), content_type=JSON).json()
+    assert made["unpointed"] == [{"name": "ponistra.example.org", "error": "elsewhere"}]
+
+    def broken(token, name, tunnel_id):
+        raise OSError("Cloudflare 403")
+
+    monkeypatch.setattr(address, "tunnelled", broken)
+    again = house(prd, dev)
+    again["blocked"].append("example.org")
+    changed = staff.put(f"{SITES}/{made['site']['id']}", again, content_type=JSON).json()
+    assert changed["unpointed"] == [{"name": "ponistra.example.org", "error": "Cloudflare 403"}]
+
+
+def test_a_service_needs_its_zone_its_token_and_its_tunnel(agents):
+    staff = administrator()
+    prd, dev = machines(staff)
+
+    def refused(change, problem):
+        given = copy.deepcopy(house(prd, dev))
+        change(given)
+        answer = staff.post(SITES, given, content_type=JSON)
+        assert answer.status_code == 400
+        assert answer.json() == {"error": f"site_{problem}", "detail": answer.json()["detail"]}
+
+    refused(lambda g: g["services"][0].update(name="ponistra.example.com"), "service_zone")
+    refused(lambda g: g.pop("tunnel"), "service_tunnel")
+    refused(lambda g: g["tunnel"].pop("tunnel_secret"), "tunnel_secret")
+    refused(lambda g: g["tunnel"].update(account_tag="x"), "tunnel_account")
+    refused(lambda g: g["tunnel"].update(tunnel_id="x"), "tunnel_id")
+    refused(lambda g: g.update(email="not an address"), "email")
+    Dns.objects.update(token=b"")
+    refused(lambda g: None, "service_token")
+    ssh = house(prd, dev)
+    ssh["services"][0].update(kind="ssh", reach="home", port=22)
+    assert staff.post(SITES, ssh, content_type=JSON).status_code == 201
+
+
+def test_a_web_service_without_a_scheme_gets_the_one_its_target_answers_with(agents):
+    asked, answers = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    given = house(prd, dev)
+    given["services"][0]["scheme"] = ""
+    made = staff.post(SITES, given, content_type=JSON)
+    assert made.status_code == 201, made.json()
+    assert made.json()["site"]["services"][0]["scheme"] == "https"
+    probe = next(body for _, method, body in asked if body and body.get("target"))
+    assert probe == {"target": "192.168.1.106:443"}
+
+    answers[prd] = (200, b'{"answers": false}')
+    answers[dev] = (200, b'{"answers": false}')
+    other = house(prd, dev)
+    other["name"] = "Ured"
+    other["machines"] = [{"computer": prd, "priority": 1}]
+    other["services"][0]["scheme"] = ""
+    # the first site holds the machines already
+    assert staff.post(SITES, other, content_type=JSON).status_code == 400
+    Site.objects.all().delete()
+    refused = staff.post(SITES, given, content_type=JSON).json()
+    assert refused["error"] == "site_service_unreached"

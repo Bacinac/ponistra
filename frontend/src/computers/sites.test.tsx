@@ -13,6 +13,8 @@ const site = {
   changed_at: '2026-12-05T10:00:00Z',
   domain: 'home.arpa',
   zone: 'example.org',
+  email: '',
+  tunnel: null,
   ipv6: false,
   machines: [{ computer: PRD, priority: 150 }],
   ports: [{ computer: PRD, mac: 'aa:00:00:00:00:01', role: 'trunk' }],
@@ -65,6 +67,7 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
       return {
         site: { ...site, ...doc, revision: 3 },
         refused: [{ computer: PRD, name: 'prd', error: 'no trunk' }],
+        unpointed: [{ name: 'nvr.example.org', error: 'elsewhere' }],
       };
     },
   });
@@ -90,6 +93,38 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
   });
   expect(sent[0]).not.toHaveProperty('revision');
   expect(await screen.findByText('prd: no trunk')).toBeTruthy();
+  expect(await screen.findByText(/nvr.example.org: vodi na drugu adresu/)).toBeTruthy();
+});
+
+test('the tunnel is sent with its secret once and then only kept', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const tunnel = { account_tag: 'a'.repeat(32), tunnel_id: '6f1d2c3e-1111-4222-8333-444455556666' };
+  serve({
+    'GET /api/computers': () => LIST,
+    'GET /api/network/sites': () => ({
+      sites: [{ ...site, tunnel: { ...tunnel, secret: true } }],
+      computers: [{ id: PRD, name: 'prd' }],
+    }),
+    'PUT /api/network/sites/3': async (request) => {
+      const doc = await request.json();
+      sent.push(doc);
+      return { site: { ...site, ...doc, revision: 3 }, refused: [], unpointed: [] };
+    },
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  const secret = await screen.findByLabelText('Tajna tunela');
+  expect(secret).toHaveProperty('value', '••••••••');
+  const email = screen.getByLabelText('E-adresa za certifikate');
+  await user.type(email, 'a@example.org');
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ email: 'a@example.org', tunnel: { ...tunnel, secret: true } });
+  expect(sent[0].tunnel).not.toHaveProperty('tunnel_secret');
+
+  await user.type(await screen.findByLabelText('Tajna tunela'), 'bmV3c2VjcmV0bmV3c2VjcmV0');
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1].tunnel).toMatchObject({ tunnel_secret: 'bmV3c2VjcmV0bmV3c2VjcmV0' });
 });
 
 test('a new site is built up and what the server refuses is said where it is', async () => {

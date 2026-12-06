@@ -22,6 +22,7 @@ import { statusTone } from './Guests';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
 import { PressureHistory } from './Pressure';
 import { Snapshots } from './Snapshots';
+import { GuestStandby } from './Standby';
 import { Tasks } from './Tasks';
 
 const BUSY: Record<GuestAction, MessageKey> = {
@@ -222,6 +223,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
         <>
           <Snapshots guest={guest} files={!others} />
           <GuestBackup guest={guest} />
+          <GuestStandby guest={guest.name} />
           <Firewall guest={guest.name} />
           <PressureHistory guest={guest.name} />
         </>

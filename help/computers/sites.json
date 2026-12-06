@@ -8,17 +8,17 @@
   ],
   "describes": {
     "frontend/src/computers/sites.tsx#SiteList": "341a766d29bf",
-    "frontend/src/computers/sites.tsx#Editor": "ec8eca466ca7",
+    "frontend/src/computers/sites.tsx#Editor": "52b149098cec",
     "frontend/src/computers/sites.tsx#Items": "30f63d36156c",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "b4397c5254f8",
     "frontend/src/computers/sites.tsx#Segments": "1df0b8218063",
     "frontend/src/computers/sites.tsx#Devices": "37c9c9cddfa5",
     "frontend/src/computers/sites.tsx#Services": "917f3d4858e5",
-    "backend/apps/network/sites.py#checked": "665844652d77",
-    "backend/apps/network/sites.py#spread": "609e5aa7b1a4",
-    "backend/apps/network/sites.py#caught_up": "d5479cbe5dcf",
-    "backend/apps/network/views.py#site_list": "98c0206f5f8a",
-    "backend/apps/network/views.py#site": "815133d9d6b5"
+    "backend/apps/network/sites.py#checked": "38b7ec5f18eb",
+    "backend/apps/network/sites.py#spread": "607e8b0e0d41",
+    "backend/apps/network/sites.py#caught_up": "48ea35a9ae1c",
+    "backend/apps/network/views.py#site_list": "d548e46ac6bb",
+    "backend/apps/network/views.py#site": "3a97d414135a"
   }
 }
