@@ -6,6 +6,13 @@ for kept in blobs:/data/blobs backup:/backup wal:/wal; do
 		exit 1
 	fi
 done
-python manage.py standby fence
+fenced=0
+python manage.py standby fence || fenced=$?
+# A replaced installation's server waits, unhealthy, for ponistra standby: ended, Docker would start
+# it again without end. Any other command, and any other failure of the fence, ends.
+if [ "$fenced" = 3 ] && [ "${1:-}" = uvicorn ]; then
+	exec sleep infinity
+fi
+[ "$fenced" = 0 ] || exit "$fenced"
 python manage.py migrate --noinput
 exec "$@"

@@ -4,6 +4,9 @@ from django.utils import timezone
 
 from apps.backups import lan, standby
 
+# The exit by which entrypoint.sh tells a replaced installation from a fence that failed.
+REPLACED = 3
+
 
 class Command(BaseCommand):
     help = (
@@ -65,5 +68,6 @@ class Command(BaseCommand):
             raise CommandError(
                 f"this installation's standby at {standby.shown(standby.peer())} was promoted "
                 f"past it on {at:%d.%m.%Y. %H:%M}, so it serves nothing; "
-                "ponistra standby <that address> makes it that installation's standby"
+                "ponistra standby <that address> makes it that installation's standby",
+                returncode=REPLACED,
             )

@@ -40,6 +40,7 @@ GRACE = {
     "snapshots": timedelta(hours=1),
     "archive": timedelta(hours=1),
     "standby": timedelta(minutes=10),
+    "replaced": timedelta(minutes=10),
     "address": timedelta(minutes=2),
     "source": timedelta(hours=2),
 }
@@ -85,7 +86,9 @@ def found() -> dict[str, dict]:
     if setting is not None and (setting["late"] or setting["lost"]):
         problems["offsite"] = {"error": setting["error"]}
     following = standby.state()
-    if following is not None and following["problem"]:
+    if following is not None and following["problem"] == "replaced":
+        problems["replaced"] = {}
+    elif following is not None and following["problem"]:
         problems["standby"] = {"error": following["problem"]}
     if following is not None and following["address"] and following["address"]["problem"]:
         problems["address"] = {"error": following["address"]["problem"]}

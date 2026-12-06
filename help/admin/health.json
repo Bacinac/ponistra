@@ -23,6 +23,6 @@
     "backend/apps/backups/backups.py#take": "43cac2bcaaf0",
     "backend/apps/backups/backups.py#chosen": "3c78bfeed6cf",
     "backend/apps/blobs/store.py#collect": "f6ab0b636572",
-    "frontend/src/problems.ts#problemText": "edfa7df46086"
+    "frontend/src/problems.ts#problemText": "d4e610f3f7d2"
   }
 }

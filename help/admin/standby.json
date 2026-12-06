@@ -8,7 +8,7 @@
   ],
   "describes": {
     "frontend/src/health.tsx#StandbySection": "5b28396ac344",
-    "backend/apps/backups/standby.py#state": "dc9c4a528373",
+    "backend/apps/backups/standby.py#state": "f4924513cf7b",
     "backend/apps/backups/standby.py#problem": "d26a3f00001a",
     "backend/apps/backups/standby.py#checked": "54fe4ef4febd",
     "backend/apps/backups/standby.py#Follower": "e6e31dd51b67",

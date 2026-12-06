@@ -150,6 +150,8 @@ def test_a_standby_that_stopped_following_is_a_problem(installation, monkeypatch
     following = {"peer": "standby.example.org:5432", "problem": "slot_lost", "address": None}
     monkeypatch.setattr(watch.standby, "state", lambda: following)
     assert watch.found() == {"standby": {"error": "slot_lost"}}
+    following["problem"] = "replaced"
+    assert watch.found() == {"replaced": {}}
     following["problem"] = ""
     assert watch.found() == {}
 

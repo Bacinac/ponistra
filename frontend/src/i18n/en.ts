@@ -3673,6 +3673,7 @@ export const en: Record<MessageKey, string> = {
   'health.problem.archive': "Archiving the database's changes is late",
   'health.problem.offsite': 'The off-site copy is late',
   'health.problem.standby': 'The standby installation is behind',
+  'health.problem.replaced': 'The old primary is waiting to become the standby',
   'health.problem.address': "The installation's address is not on the primary",
   'health.problem.source': 'The user source cannot be read',
   'journal.title': 'Journal',
@@ -3804,6 +3805,8 @@ export const en: Record<MessageKey, string> = {
   'health.standby.problem.slot_lost':
     'The standby installation fell further behind than the primary keeps changes for; set it up again with ponistra standby.',
   'health.standby.problem.disconnected': 'The standby installation is not connected.',
+  'health.standby.problem.replaced':
+    'The old primary serves nothing and does not follow this one. On its server, run ponistra standby with the address of this server.',
   'health.standby.problem.database_late': "The standby installation's database is behind.",
   'health.standby.problem.slot_unreserved':
     'The standby installation is so far behind that the primary will soon stop keeping changes for it.',

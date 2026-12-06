@@ -32,6 +32,7 @@ Pod {t:health.standby} stoje {t:health.standby.peer}, posljednji trenutak koji b
 
 - {t:health.standby.problem.no_slot}
 - {t:health.standby.problem.disconnected}
+- {t:health.standby.problem.replaced}
 - {t:health.standby.problem.database_late} Baza zaostaje više od 5 minuta.
 - {t:health.standby.problem.slot_unreserved}
 - {t:health.standby.problem.slot_lost} Glavna čuva najviše 16 GB izmjena za pričuvu koja ih ne prima.
@@ -46,13 +47,13 @@ Kad glavna ne drži adresu para, ondje piše i zašto:
 - {t:health.standby.problem.address_elsewhere} Iza toga stoji hardverska adresa uređaja.
 - {t:health.standby.problem.address_free}
 
-Potraje li problem adrese 2 minute, problem {t:health.problem.address} stoji pod {t:health.problems} i stiže administratorima na isti način. Potraje li problem pričuve 10 minuta, problem {t:health.problem.standby} stoji pod {t:health.problems} na stranici [Stanje sustava](help:admin/health), upisuje se u dnevnik i stiže kao obavijest administratorima.
+Potraje li problem adrese 2 minute, problem {t:health.problem.address} stoji pod {t:health.problems} i stiže administratorima na isti način. Potraje li problem pričuve 10 minuta, problem {t:health.problem.standby} stoji pod {t:health.problems} na stranici [Stanje sustava](help:admin/health), upisuje se u dnevnik i stiže kao obavijest administratorima. Za staru glavnu koja čeka problem je {t:health.problem.replaced}.
 
 Adresu para drži samo glavna: dodaje je svom mrežnom sučelju i najavljuje lokalnoj mreži, pa usmjerivač i ostali uređaji odmah šalju njoj. Pričuva i stara glavna koja je zamijenjena otpuštaju je. Glavna koja adresu ne drži uzima je kad pričuva potvrdi da je ona glavna ili kad se za adresu ne javlja nijedan drugi uređaj u mreži, pa stara glavna koja se vrati dok ne može doći do nove ostavlja adresu novoj.
 
 Pri preuzimanju pričuva postaje glavna i u nekoliko sekundi drži adresu para, zatim pokreće Ponistru i radi prvu sigurnosnu kopiju. Ako je pod [Mrežom](help:admin/network) spremljen Cloudflareov token, izravna imena usmjerava na svoju javnu adresu, a domenu na svoj tunel. Kopija izvan poslužitelja nastavlja se u istom spremniku, pa snimke stare glavne ostaju dostupne za povrat.
 
-Stara glavna kad se vrati pita pričuvu je li preuzela i, ako jest, prestaje raditi. To pamti i nakon ponovnih pokretanja, bez obzira na to može li doći do nove glavne. Naredba `ponistra standby` na njoj vraća njezinu bazu na stanje nove glavne i čini je njezinom pričuvom.
+Stara glavna kad se vrati pita pričuvu je li preuzela i, ako jest, prestaje raditi. To pamti i nakon ponovnih pokretanja, bez obzira na to može li doći do nove glavne. Dok čeka, `ponistra status` na njoj kaže da je zamijenjena, a `ponistra update` i `ponistra backup` ondje ne rade. Naredba `ponistra standby` na njoj vraća njezinu bazu na stanje nove glavne i čini je njezinom pričuvom.
 
 ## Ograničenja
 

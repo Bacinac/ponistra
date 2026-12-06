@@ -1,7 +1,9 @@
 import hashlib
 import os
 import signal
+import subprocess
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.core.management import CommandError, call_command
@@ -77,8 +79,9 @@ def test_a_replaced_primary_keeps_its_note_though_its_peer_is_gone(paired, own_s
     call_command("standby", "fence")
     assert standby.noted() is None
     monkeypatch.setattr(standby, "asked", lambda: later)
-    with pytest.raises(CommandError, match="standby.example.org:5432 was promoted past it"):
+    with pytest.raises(CommandError, match="standby.example.org:5432 was promoted past it") as held:
         call_command("standby", "fence")
+    assert held.value.returncode == 3
     monkeypatch.setattr(standby, "asked", lambda: None)
     with pytest.raises(CommandError, match="ponistra standby <that address>"):
         call_command("standby", "fence")
@@ -145,7 +148,58 @@ def own_role(monkeypatch):
     standby.forgotten()
 
 
-def test_the_peer_is_let_in_with_a_slot_and_out_again(paired, own_role):
+def test_the_primary_it_replaced_is_told_from_a_standby_that_is_gone(
+    paired, own_role, own_side, monkeypatch
+):
+    standby.allowed()
+    earlier = standby.Side(own_side.system, own_side.timeline - 1, False)
+    for other, reason in [
+        (earlier, "replaced"),
+        (standby.Side(own_side.system, 0, True), "disconnected"),
+        (standby.Side(own_side.system + 1, 0, False), "disconnected"),
+        (None, "disconnected"),
+    ]:
+        monkeypatch.setattr(standby, "asked", lambda quiet=False, other=other: other)
+        assert standby.state()["problem"] == reason
+
+
+ENTRYPOINT = Path(__file__).resolve().parents[3] / "entrypoint.sh"
+
+
+@pytest.mark.parametrize(
+    "fence, command, ran, code",
+    [
+        (3, "uvicorn", ["python manage.py standby fence", "sleep infinity"], 0),
+        (3, "backup", ["python manage.py standby fence"], 3),
+        (1, "uvicorn", ["python manage.py standby fence"], 1),
+        (
+            0,
+            "uvicorn",
+            ["python manage.py standby fence", "python manage.py migrate --noinput", "uvicorn "],
+            0,
+        ),
+    ],
+)
+def test_only_the_server_of_a_replaced_installation_waits(tmp_path, fence, command, ran, code):
+    said = tmp_path / "said"
+    for name in ("python", "sleep", "uvicorn", "backup"):
+        stand_in = tmp_path / name
+        stand_in.write_text(
+            f'#!/bin/sh\necho "{name} $*" >> {said}\n[ "${{3:-}}" != fence ] || exit {fence}\n'
+        )
+        stand_in.chmod(0o755)
+    # The folders it asks to write to are the container's own.
+    script = tmp_path / "entrypoint.sh"
+    kept = "blobs:/data/blobs backup:/backup wal:/wal"
+    script.write_text(ENTRYPOINT.read_text().replace(kept, f"blobs:{tmp_path}"))
+    path = f"{tmp_path}:{os.environ['PATH']}"
+    ended = subprocess.run(["sh", script, command], env={"PATH": path}, timeout=20)
+    assert ended.returncode == code
+    assert said.read_text().splitlines() == ran
+
+
+def test_the_peer_is_let_in_with_a_slot_and_out_again(paired, own_role, monkeypatch):
+    monkeypatch.setattr(standby, "asked", lambda quiet=False: None)
     standby.allowed()
     standby.allowed()
     with connection.cursor() as cursor:
@@ -183,6 +237,7 @@ def test_no_state_without_a_peer_and_no_slot_is_a_problem(monkeypatch, own_role)
     monkeypatch.delenv("PONISTRA_PEER", raising=False)
     assert standby.state() is None
     monkeypatch.setenv("PONISTRA_PEER", "standby.example.org")
+    monkeypatch.setattr(standby, "asked", lambda quiet=False: None)
     assert standby.state()["problem"] == "no_slot"
 
 
@@ -220,7 +275,8 @@ def test_a_slot_lost_is_its_reason_though_the_standby_is_gone():
     assert standby.problem(("reserved", False), None, None, timezone.now()) == "disconnected"
 
 
-def test_the_files_lag_from_the_oldest_still_missing(paired, own_role):
+def test_the_files_lag_from_the_oldest_still_missing(paired, own_role, monkeypatch):
+    monkeypatch.setattr(standby, "asked", lambda quiet=False: None)
     reported = timezone.now()
     Standby.objects.create(
         files_at=reported,

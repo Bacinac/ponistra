@@ -392,6 +392,7 @@ update() {
 		standby_update
 		return 0
 	fi
+	current_only update
 	old=$(setting PONISTRA_VERSION)
 	version=$(fetched "${1:-latest}")
 	[ "$version" != "$old" ] || { echo "Ponistra $version is already installed"; return 0; }
@@ -480,8 +481,20 @@ primary_only() {
 	[ "$(setting PONISTRA_STANDBY)" != yes ] || fail "this installation is the standby of $(setting PONISTRA_PEER); ponistra $1 runs on a primary"
 }
 
+# Whether the standby was promoted past this installation, whose backend then waits without serving:
+# its database is no longer anyone's, so it is neither updated nor snapshotted.
+overtaken() {
+	[ -n "$(setting PONISTRA_PEER)" ] && [ "$(setting PONISTRA_STANDBY)" != yes ] &&
+		[ "$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT replaced_at IS NOT NULL FROM backups_standby" 2>/dev/null)" = t ]
+}
+
+current_only() {
+	! overtaken || fail "$(setting PONISTRA_PEER) was promoted past this installation, so ponistra $1 does not run here; ponistra standby $(setting PONISTRA_PEER) makes it that installation's standby"
+}
+
 backup() {
 	primary_only backup
+	current_only backup
 	snapshot=$(docker compose exec -T backend python manage.py backup)
 	echo "snapshot $snapshot"
 }
@@ -826,6 +839,8 @@ status() {
 	echo "installed $(setting PONISTRA_VERSION)"
 	if [ "$(setting PONISTRA_STANDBY)" = yes ]; then
 		echo "the standby of $(setting PONISTRA_PEER)"
+	elif overtaken; then
+		echo "replaced by $(setting PONISTRA_PEER), so it serves nothing; ponistra standby $(setting PONISTRA_PEER) makes it that installation's standby"
 	elif [ -n "$(setting PONISTRA_PEER)" ]; then
 		echo "followed by the standby at $(setting PONISTRA_PEER)"
 	fi

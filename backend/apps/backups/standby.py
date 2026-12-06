@@ -147,6 +147,15 @@ def vouched() -> bool:
         return not replaced(side(cursor), other)
 
 
+def waiting() -> bool:
+    """Whether the peer is the primary this installation replaced, up but not yet its standby."""
+    other = asked(quiet=True)
+    if other is None or other.recovering:
+        return False
+    with connection.cursor() as cursor:
+        return replaced(other, side(cursor))
+
+
 def noted() -> Standby | None:
     return Standby.objects.filter(pk=1, replaced_at__isnull=False).first()
 
@@ -176,7 +185,7 @@ def fenced(own: Side, other: Side) -> Standby | None:
 
 async def watch() -> None:
     """Asks the peer every LOOK while the server runs, and ends the server once it was replaced:
-    the container starts again and the entrypoint's fence keeps it from serving."""
+    the container starts again and waits at the entrypoint's fence."""
     if peer() is None:
         return
     allowing = True
@@ -330,11 +339,14 @@ def state() -> dict | None:
             "missing": row.files_missing,
             "error": row.files_error,
         }
+    reason = problem(slot, database, files, now)
+    if database is None and waiting():
+        reason = "replaced"
     return {
         "peer": shown(found),
         "database": database,
         "files": files,
-        "problem": problem(slot, database, files, now),
+        "problem": reason,
         "address": lan.state(row),
     }
 

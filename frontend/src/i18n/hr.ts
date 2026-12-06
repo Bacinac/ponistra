@@ -3660,6 +3660,7 @@ export const hr = {
   'health.problem.archive': 'Arhiviranje izmjena baze kasni',
   'health.problem.offsite': 'Kopija izvan poslužitelja kasni',
   'health.problem.standby': 'Pričuvna instalacija zaostaje',
+  'health.problem.replaced': 'Stara glavna instalacija čeka da postane pričuvna',
   'health.problem.address': 'Adresa instalacije nije na glavnoj',
   'health.problem.source': 'Izvor korisnika se ne može pročitati',
   'journal.title': 'Dnevnik',
@@ -3792,6 +3793,8 @@ export const hr = {
   'health.standby.problem.slot_lost':
     'Pričuvna instalacija zaostala je više nego što glavna čuva izmjena; ponovno je postavite naredbom ponistra standby.',
   'health.standby.problem.disconnected': 'Pričuvna instalacija nije spojena.',
+  'health.standby.problem.replaced':
+    'Stara glavna instalacija ne poslužuje i ne prati ovu. Na njezinu poslužitelju pokrenite ponistra standby s adresom ovog poslužitelja.',
   'health.standby.problem.database_late': 'Baza pričuvne instalacije zaostaje.',
   'health.standby.problem.slot_unreserved':
     'Pričuvna instalacija zaostaje toliko da glavna uskoro prestaje čuvati izmjene za nju.',

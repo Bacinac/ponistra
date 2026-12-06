@@ -32,6 +32,7 @@ Under {t:health.standby} stand the {t:health.standby.peer}, the last moment the 
 
 - {t:health.standby.problem.no_slot}
 - {t:health.standby.problem.disconnected}
+- {t:health.standby.problem.replaced}
 - {t:health.standby.problem.database_late} The database is more than 5 minutes behind.
 - {t:health.standby.problem.slot_unreserved}
 - {t:health.standby.problem.slot_lost} The primary keeps at most 16 GB of changes for a standby that does not receive them.
@@ -46,13 +47,13 @@ When the primary does not hold the pair's address, the reason stands there as we
 - {t:health.standby.problem.address_elsewhere} The hardware address of the device follows.
 - {t:health.standby.problem.address_free}
 
-If it lasts 2 minutes, the problem {t:health.problem.address} stands under {t:health.problems} too, and reaches the administrators the same way. If the standby's problem lasts 10 minutes, the problem {t:health.problem.standby} stands under {t:health.problems} on the [System health](help:admin/health) page, is written to the journal and reaches the administrators as a notification.
+If it lasts 2 minutes, the problem {t:health.problem.address} stands under {t:health.problems} too, and reaches the administrators the same way. If the standby's problem lasts 10 minutes, the problem {t:health.problem.standby} stands under {t:health.problems} on the [System health](help:admin/health) page, is written to the journal and reaches the administrators as a notification. For an old primary that waits, the problem is {t:health.problem.replaced}.
 
 The pair's address is held by the primary only: it adds the address to its network interface and announces it to the local network, so the router and the other devices send to it at once. The standby and an old primary that was replaced let it go. A primary that does not hold the address takes it when the standby confirms it is the primary, or when no other device in the network answers for it, so an old primary that comes back while it cannot reach the new one leaves the address to it.
 
 On a takeover the standby becomes the primary and holds the pair's address within a few seconds, then starts Ponistra and takes its first snapshot. If a Cloudflare token is saved under [Network](help:admin/network), it points the direct names at its own public address and the domain at its own tunnel. The off-site copy continues in the same bucket, so the old primary's snapshots stay available for a restore.
 
-The old primary, once back, asks the standby whether it took over and, if it did, stops working. It remembers that across restarts, whether or not it can reach the new primary. The `ponistra standby` command on it brings its database to the new primary's state and makes it the new primary's standby.
+The old primary, once back, asks the standby whether it took over and, if it did, stops working. It remembers that across restarts, whether or not it can reach the new primary. While it waits, `ponistra status` on it says it was replaced, and `ponistra update` and `ponistra backup` do not run there. The `ponistra standby` command on it brings its database to the new primary's state and makes it the new primary's standby.
 
 ## Limits
 

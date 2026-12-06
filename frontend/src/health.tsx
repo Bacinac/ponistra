@@ -66,6 +66,7 @@ type StandbyProblem =
   | 'no_slot'
   | 'slot_lost'
   | 'disconnected'
+  | 'replaced'
   | 'database_late'
   | 'slot_unreserved'
   | 'files_silent'

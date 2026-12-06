@@ -3,7 +3,8 @@ import type { MessageKey } from './i18n/hr';
 type Translate = (key: MessageKey) => string;
 
 /** What a problem the installation's watch raised says, by its key: `service:<name>`,
-    `queue:<name>`, `disk:<holds joined by +>`, `snapshots`, `archive`, `offsite`, `standby` or `address`. */
+    `queue:<name>`, `disk:<holds joined by +>`, `snapshots`, `archive`, `offsite`, `standby`,
+    `replaced` or `address`. */
 export function problemText(key: string, t: Translate): string {
   const [kind, name = ''] = key.split(':');
   switch (kind) {
@@ -21,6 +22,8 @@ export function problemText(key: string, t: Translate): string {
       return t('health.problem.offsite');
     case 'standby':
       return t('health.problem.standby');
+    case 'replaced':
+      return t('health.problem.replaced');
     case 'address':
       return t('health.problem.address');
     case 'source':
