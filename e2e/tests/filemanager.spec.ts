@@ -60,11 +60,9 @@ test('Files: a typed address, search by name, properties with a checksum, a book
   await address.getByRole('button', { name }).click();
   await made.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Dodaj u oznake' }).click();
-  await tree
-    .getByRole('link', { name: 'Oznake' })
-    .locator('..')
-    .getByRole('button', { name: 'Proširi' })
-    .click();
+  const bookmarks = tree.getByRole('link', { name: 'Oznake' });
+  await expect(bookmarks).toHaveAttribute('aria-expanded', 'false');
+  await bookmarks.click();
   await expect(tree.getByRole('link', { name: folder })).toHaveCount(2);
   const bookmark = tree.getByRole('link', { name: folder }).first();
   await bookmark.click();

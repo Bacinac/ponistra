@@ -29,18 +29,23 @@ export const inlineField = 'flex min-w-48 flex-1 flex-col gap-1 text-sm';
 export function Unfold({
   open,
   onToggle,
+  disabled,
+  className = 'font-semibold',
   children,
 }: {
   open: boolean;
   onToggle: () => void;
+  disabled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-expanded={open}
+      disabled={disabled}
       onClick={onToggle}
-      className="min-w-0 truncate text-left font-semibold hover:underline"
+      className={`min-w-0 truncate rounded text-left enabled:hover:underline ${className}`}
     >
       {children}
     </button>
@@ -59,7 +64,7 @@ export function Folded({
 }) {
   return (
     <details className="flex flex-col rounded-lg border border-line">
-      <summary className="flex cursor-pointer items-center gap-2 px-4 py-2 hover:bg-hover">
+      <summary className="flex items-center gap-2 px-4 py-2 hover:bg-hover hover:no-underline">
         <span className="font-semibold">{heading}</span>
         {note && <span className="text-sm text-muted tabular-nums">{note}</span>}
       </summary>

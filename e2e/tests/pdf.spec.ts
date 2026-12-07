@@ -278,13 +278,14 @@ test('a long list of headings shows the top level and opens the branch being rea
   );
   await expect(headings.getByRole('link', { name: 'Tema 1.1' })).toHaveCount(0);
 
-  await headings.getByRole('button', { name: 'Prikaži podnaslove: Poglavlje 6' }).click();
+  await headings.getByRole('link', { name: 'Poglavlje 6' }).click();
   await expect(headings.getByRole('link', { name: 'Tema 6.4' })).toBeVisible();
   await headings.getByRole('link', { name: 'Tema 6.4' }).click();
   await expect(shownPage(page)).toHaveValue('30');
   await expect(headings.getByRole('link', { name: 'Tema 3.2' })).toHaveCount(0);
-  await expect(
-    headings.getByRole('button', { name: 'Sakrij podnaslove: Poglavlje 6' }),
-  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(headings.getByRole('link', { name: 'Poglavlje 6' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await context.close();
 });

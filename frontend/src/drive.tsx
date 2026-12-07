@@ -79,7 +79,7 @@ function SpaceLine({ space }: { space: Space }) {
       </p>
       {left.length > 0 && (
         <details className="text-xs text-muted">
-          <summary className="cursor-pointer">
+          <summary>
             {t('drive.left')}: {formatNumber(found.left_count ?? left.length)}
           </summary>
           <ul className="ms-4 list-disc">
@@ -93,7 +93,7 @@ function SpaceLine({ space }: { space: Space }) {
       )}
       {kept.length > 0 && (
         <details className="text-xs text-muted">
-          <summary className="cursor-pointer">
+          <summary>
             {t('drive.kept')}: {formatNumber(kept.length)}
           </summary>
           <ul className="ms-4 list-disc">

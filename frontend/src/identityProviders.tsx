@@ -359,7 +359,7 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
               {flag(t('sources.groups'), groups, setGroups)}
               {shown.some((setting) => setting.advanced) && (
                 <details className="flex flex-col gap-3">
-                  <summary className="cursor-pointer text-sm">{t('sources.advanced')}</summary>
+                  <summary className="text-sm">{t('sources.advanced')}</summary>
                   <div className="mt-3 flex flex-col gap-3">
                     {shown.filter((setting) => setting.advanced).map(listed)}
                   </div>

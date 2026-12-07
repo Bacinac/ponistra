@@ -12,6 +12,6 @@
     "backend/apps/locations/seats.py#reached": "b93bf7fba586",
     "frontend/src/filesSeats.tsx#seatSource": "8ae8f2dfa90d",
     "frontend/src/filesSeats.tsx#useSeats": "ff1566d2e1c4",
-    "frontend/src/filesTree.tsx#FilesGroups": "38d963a3d18d"
+    "frontend/src/filesTree.tsx#FilesGroups": "e22985141fb2"
   }
 }

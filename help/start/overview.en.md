@@ -18,7 +18,7 @@ Every page of Ponistra has the same frame: the bar of modules, the header with t
 
 1. The left column holds what belongs to the page: the folders of documents, the calendars, the list of conversations or the contents of the help.
 2. Beside the documents the column offers {t:favourites.title} at the top, then the places {t:tree.root}, {t:tree.company} (when the company has shared folders) and {t:tree.shared}. Below a line are the collections {t:notes.title}, {t:links.title}, {t:boards.title} and {t:vault.title}, and below the next line {t:trash.title}.
-3. Open a place, a folder with subfolders or {t:boards.title} with its groups by the arrow before its name ({t:frame.expand}), and close it by the same arrow ({t:frame.collapse}). Pressing the name shows its contents on the right.
+3. Pressing a place, a folder or {t:boards.title} shows its contents on the right and opens its subfolders or groups below it. Press it again to hide them.
 4. Change the column's width by dragging its right edge ({t:frame.width}). A double click on the edge brings back the default width.
 5. With the edge chosen by {k:Tab}, the {k:ArrowLeft} and {k:ArrowRight} keys change the width, and {k:Home} and {k:End} give the narrowest and the widest.
 6. On a phone, and on pages that hold something of their own in the column, the {t:frame.folders} button in the header opens the folders of documents.

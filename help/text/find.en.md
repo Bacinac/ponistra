@@ -15,7 +15,7 @@ Finds a word or phrase across the whole tab, in its text, notes and every row of
 
 ### Replacing
 
-1. Press {k:Ctrl-h} or type {t:command.replace} in the search box. From finding, the arrow {t:find.showReplace} at the start of the bar opens replacing.
+1. Press {k:Ctrl-h} or type {t:command.replace} in the search box. From finding, the {t:find.showReplace} button at the start of the bar opens replacing.
 2. Type what you are looking for and, in the field {t:find.by}, what replaces it.
 3. {t:find.replace} (or {k:Enter} in the field {t:find.by}) replaces the current result and moves to the next.
 4. {t:find.replaceAll} replaces every result in the tab.

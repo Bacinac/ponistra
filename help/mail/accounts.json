@@ -16,7 +16,7 @@
     "mail.signInOnlyMissing"
   ],
   "describes": {
-    "frontend/src/mailAccounts.tsx#AccountDialog": "9f0518cab3c9",
+    "frontend/src/mailAccounts.tsx#AccountDialog": "80045bd615e6",
     "frontend/src/mailAccounts.tsx#Providers": "601e47eb7e91",
     "frontend/src/mailAccounts.tsx#ServerFields": "722b248a0f11",
     "frontend/src/mailAccounts.tsx#SignInAgain": "a13ec344e870",

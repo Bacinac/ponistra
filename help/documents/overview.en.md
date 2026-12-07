@@ -9,7 +9,7 @@
 ### Moving between folders
 
 1. Open {t:rail.files} on the bar of modules.
-2. In the left column choose {t:tree.root}, {t:tree.company} or {t:tree.shared}. The arrow beside a place opens its folders, and beside a folder its subfolders. Below them are the bookmarks, the locations on the network and the workspace ([Files](help:files/manager)); a folder is shown the same way wherever it lies. On a phone the {t:frame.folders} button opens the folders, and {t:favourites.title}, {t:tree.company}, {t:tree.shared}, {t:notes.title}, {t:links.title}, {t:boards.title}, {t:vault.title} and {t:trash.title} stand at the top of the page.
+2. In the left column choose {t:tree.root}, {t:tree.company} or {t:tree.shared}. Pressing a place also opens its folders below it, and pressing a folder its subfolders; another press on the open one hides them. Below them are the bookmarks, the locations on the network and the workspace ([Files](help:files/manager)); a folder is shown the same way wherever it lies. On a phone the {t:frame.folders} button opens the folders, and {t:favourites.title}, {t:tree.company}, {t:tree.shared}, {t:notes.title}, {t:links.title}, {t:boards.title}, {t:vault.title} and {t:trash.title} stand at the top of the page.
 3. Click a folder in the list, or go to it and press {k:Enter}. A double click opens it even when the preview beside the list is on.
 4. The path above the list leads back to each folder above.
 

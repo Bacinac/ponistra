@@ -8,7 +8,7 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 
 1. Na traci modula pritisnite {t:rail.files}.
 2. Bez otvorene mape stranica pokazuje sve izvore po skupinama: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([datoteke ovog računala](help:files/this-computer)), {t:locations.title}, {t:files.computers} ([gosti računala](help:files/guests)) i {t:files.workspace}. Pritisnite izvor.
-3. U lijevom stupcu strelica ({t:frame.expand}) uz izvor otvara njegove mape, uz mapu njezine podmape, a ponovni pritisak ({t:frame.collapse}) ih skriva. Pritisak na naziv otvara mapu u panelu; redak otvorene mape je označen.
+3. U lijevom stupcu pritisak na izvor ili mapu otvara je u panelu, a njezine podmape ispod nje; redak otvorene mape je označen, a ponovni pritisak na njega skriva ili pokazuje podmape. Skupina kao što je {t:locations.title} samo se otvara i zatvara.
 4. Na mobitelu stablo otvara gumb {t:frame.folders}.
 
 Dok nema nijedne mrežne lokacije, pod {t:locations.title} piše {t:locations.none} uz poveznicu {t:locations.settings}.

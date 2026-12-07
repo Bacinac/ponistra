@@ -9,7 +9,7 @@
 ### Kretanje po mapama
 
 1. Otvorite modul {t:rail.files} na traci modula.
-2. U lijevom stupcu odaberite {t:tree.root}, {t:tree.company} ili {t:tree.shared}. Strelica uz mjesto otvara njegove mape, a uz mapu njezine podmape. Ispod njih su oznake, lokacije na mreži i radni prostor ([Datoteke](help:files/manager)); mapa se prikazuje isto, odakle god bila. Na mobitelu mape otvara gumb {t:frame.folders}, a {t:favourites.title}, {t:tree.company}, {t:tree.shared}, {t:notes.title}, {t:links.title}, {t:boards.title}, {t:vault.title} i {t:trash.title} stoje na vrhu stranice.
+2. U lijevom stupcu odaberite {t:tree.root}, {t:tree.company} ili {t:tree.shared}. Pritisak na mjesto otvara ispod njega i njegove mape, a pritisak na mapu njezine podmape; još jedan pritisak na otvoreno mjesto ili mapu ih skriva. Ispod njih su oznake, lokacije na mreži i radni prostor ([Datoteke](help:files/manager)); mapa se prikazuje isto, odakle god bila. Na mobitelu mape otvara gumb {t:frame.folders}, a {t:favourites.title}, {t:tree.company}, {t:tree.shared}, {t:notes.title}, {t:links.title}, {t:boards.title}, {t:vault.title} i {t:trash.title} stoje na vrhu stranice.
 3. Pritisnite mapu u popisu ili stanite na nju i pritisnite {k:Enter}. Dvostruki pritisak otvara je i kad je uključen pregled uz popis.
 4. Putanja iznad popisa vodi natrag u svaku nadređenu mapu.
 

@@ -54,39 +54,40 @@ test('Network in the column of Files: locations below it, their folders read as 
   });
   const { user, router, settled } = open('/files');
   await settled();
-  let tree = screen.getByRole('navigation', { name: 'Mape' });
-  const row = (name: string) => within(tree).getByRole('link', { name }).parentElement!;
-  await user.click(within(row('Mreža')).getByRole('button', { name: 'Proširi' }));
-  await within(tree).findByRole('link', { name: 'Arhiva' });
-  expect(within(tree).getByRole('link', { name: 'Poslužitelj' })).toBeTruthy();
+  const tree = () => screen.getByRole('navigation', { name: 'Mape' });
+  const link = (name: string) => within(tree()).getByRole('link', { name });
+  await user.click(link('Mreža'));
+  await within(tree()).findByRole('link', { name: 'Arhiva' });
+  expect(within(tree()).getByRole('link', { name: 'Poslužitelj' })).toBeTruthy();
   expect(asked).toEqual([]);
 
-  await user.click(within(row('Arhiva')).getByRole('button', { name: 'Proširi' }));
-  expect(await within(tree).findByRole('link', { name: 'Ponude' })).toBeTruthy();
-  expect(within(tree).queryByRole('link', { name: '.skriveno' })).toBeNull();
-  expect(within(tree).queryByRole('link', { name: 'popis.txt' })).toBeNull();
-  await user.click(within(tree).getByRole('link', { name: 'Ponude' }));
+  await user.click(link('Arhiva'));
+  await settled();
+  expect(link('Ponude')).toBeTruthy();
+  expect(within(tree()).queryByRole('link', { name: '.skriveno' })).toBeNull();
+  expect(within(tree()).queryByRole('link', { name: 'popis.txt' })).toBeNull();
+  await user.click(within(tree()).getByRole('link', { name: 'Ponude' }));
   await waitFor(() =>
     expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
       `/files/${encodeURIComponent(`location:${NAS}`)}?path=Ponude`,
     ),
   );
   await settled();
-  tree = screen.getByRole('navigation', { name: 'Mape' });
-  expect(within(tree).getByRole('link', { name: 'Ponude' }).getAttribute('aria-current')).toBe(
+  expect(within(tree()).getByRole('link', { name: 'Ponude' }).getAttribute('aria-current')).toBe(
     'page',
   );
-  expect(within(tree).getByRole('link', { name: '2026' })).toBeTruthy();
-  await user.click(within(row('2026')).getByRole('button', { name: 'Proširi' }));
+  expect(within(tree()).getByRole('link', { name: '2026' })).toBeTruthy();
+  await user.click(link('2026'));
   await settled();
-  expect(within(row('2026')).queryByRole('button')).toBeNull();
+  expect(link('2026').getAttribute('aria-expanded')).toBeNull();
 
-  await user.click(within(row('Poslužitelj')).getByRole('button', { name: 'Proširi' }));
-  expect(await within(tree).findByText('Poslužitelj nije dostupan.')).toBeTruthy();
-  expect(within(tree).getByRole('link', { name: 'Ponude' })).toBeTruthy();
+  await user.click(link('Poslužitelj'));
+  await settled();
+  expect(await within(tree()).findByText('Poslužitelj nije dostupan.')).toBeTruthy();
+  expect(within(tree()).getByRole('link', { name: 'Ponude' })).toBeTruthy();
 
-  await user.click(within(row('Mreža')).getByRole('button', { name: 'Sažmi' }));
-  expect(within(tree).queryByRole('link', { name: 'Arhiva' })).toBeNull();
+  await user.click(link('Mreža'));
+  expect(within(tree()).queryByRole('link', { name: 'Arhiva' })).toBeNull();
 });
 
 const URED = '0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d';
@@ -120,12 +121,12 @@ test('Computers in the column of Files: the guests of each machine managed, thei
   const { user, router, settled } = open('/files');
   await settled();
   let tree = screen.getByRole('navigation', { name: 'Mape' });
-  const row = (name: string) => within(tree).getByRole('link', { name }).parentElement!;
-  await user.click(within(row('Računala')).getByRole('button', { name: 'Proširi' }));
+  const link = (name: string) => within(tree).getByRole('link', { name });
+  await user.click(link('Računala'));
   await within(tree).findByRole('link', { name: 'ured' });
-  await user.click(within(row('kuca')).getByRole('button', { name: 'Proširi' }));
+  await user.click(link('kuca'));
   expect(await within(tree).findByText('Računalo gosta nije na vezi.')).toBeTruthy();
-  await user.click(within(row('ured')).getByRole('button', { name: 'Proširi' }));
+  await user.click(link('ured'));
   await user.click(await within(tree).findByRole('link', { name: 'web' }));
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(
@@ -235,8 +236,8 @@ test('This computer in the column of Files: its home, downloads and stick, the s
   const { user, router, settled } = open('/files');
   await settled();
   const tree = () => screen.getByRole('navigation', { name: 'Mape' });
-  const row = (name: string) => within(tree()).getByRole('link', { name }).parentElement!;
-  await user.click(within(row('Ovo računalo')).getByRole('button', { name: 'Proširi' }));
+  const link = (name: string) => within(tree()).getByRole('link', { name });
+  await user.click(link('Ovo računalo'));
   expect(await within(tree()).findByRole('link', { name: 'Kućna mapa' })).toBeTruthy();
   expect(within(tree()).getByRole('link', { name: 'Preuzimanja' })).toBeTruthy();
   await user.click(within(tree()).getByRole('link', { name: 'STICK' }));
@@ -266,8 +267,7 @@ test('This computer whose person has not allowed Ponistra its files says what to
   const { user, settled } = open('/files');
   await settled();
   const tree = screen.getByRole('navigation', { name: 'Mape' });
-  const row = within(tree).getByRole('link', { name: 'Ovo računalo' }).parentElement!;
-  await user.click(within(row).getByRole('button', { name: 'Proširi' }));
+  await user.click(within(tree).getByRole('link', { name: 'Ovo računalo' }));
   expect(
     await within(tree).findByText(
       'Na samom računalu uključite „Ponistra smije vidjeti datoteke ovog računala”.',

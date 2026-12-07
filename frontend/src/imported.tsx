@@ -1,8 +1,9 @@
-import { ChevronDown, Download, FileInput, RefreshCw, X } from 'lucide-react';
+import { Download, FileInput, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 import { deleteJson, upload } from './api';
 import { Close, Modal } from './dialogs';
 import { Panel } from './frame';
+import { Unfold } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import { runJob } from './jobs';
 import { button } from './styles';
@@ -215,19 +216,9 @@ function Macro({ name, code }: { name: string; code: string }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="flex flex-col gap-1">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className={`${button} self-start`}
-      >
-        <ChevronDown
-          size={16}
-          aria-hidden
-          className={open ? 'rotate-180 transition-transform' : 'transition-transform'}
-        />
+      <Unfold open={open} onToggle={() => setOpen(!open)} className="self-start font-semibold">
         {name}
-      </button>
+      </Unfold>
       {open && (
         <pre className="max-h-80 overflow-auto rounded-md border border-line bg-surface p-2 font-mono text-xs">
           {code}

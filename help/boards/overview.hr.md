@@ -17,7 +17,7 @@ Ploča je HTML stranica koju otvarate u Ponistri, poput plana, praćenja ili pre
 
 ### Grupe u stablu
 
-1. U lijevom stupcu pritisnite strelicu ({t:frame.expand}) ispred {t:boards.title}; ispod se pojavljuju vaše grupe, a strelica uz grupu otvara njezine podgrupe.
+1. U lijevom stupcu pritisnite {t:boards.title}; ispod se pojavljuju vaše grupe, a pritisak na grupu otvara nju i njezine podgrupe.
 2. Pritisnuta grupa prikazuje desno samo svoje ploče i podgrupe, istim popisom kao mapa dokumenata. U grupi se ne izrađuju dokumenti ni poveznice.
 3. Ploču povucite mišem na grupu u stablu da je premjestite u nju, ili na {t:boards.title} da ostane bez grupe.
 4. Desni klik ili dugi pritisak na grupu u stablu nudi {t:tree.rename} i {t:tree.toTrash}.

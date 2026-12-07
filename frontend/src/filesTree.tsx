@@ -324,6 +324,7 @@ export function FilesGroups() {
     icon: (row) => row.icon,
     current: (row) =>
       row.bookmark === undefined && !row.group && here === placeKey(row.source!, row.path),
+    gathers: (row) => Boolean(row.group),
     Menu: BookmarkMenu,
   };
   const groups: Place[] = [

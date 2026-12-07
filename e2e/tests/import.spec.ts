@@ -235,8 +235,7 @@ test('a folder uploaded comes in whole with the folders below it, without its do
   // Beside the tree, which shows the way, the header names the folder alone.
   await expect(page.getByRole('navigation', { name: 'Putanja' })).toHaveText('Diversus');
   // A folder holding none has nothing to open in the tree, and says nothing about it.
-  const diversus = tree.locator('div', { has: page.getByRole('link', { name: 'Diversus' }) });
-  await expect(diversus.getByRole('button', { name: /Sažmi|Proširi/ })).toHaveCount(0);
+  await expect(tree.getByRole('link', { name: 'Diversus' })).not.toHaveAttribute('aria-expanded');
   await expect(tree).not.toContainText('Nema podmapa');
 
   await page.locator('main table').evaluate((list) => {

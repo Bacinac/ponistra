@@ -64,7 +64,7 @@ import { useLive, waitingIn } from './live';
 import { JoinLink } from './meeting';
 import { MoveDialog, NameDialog } from './dialogs';
 import { ActionsMenu, ContextMenuArea, MenuChoices, MenuItem, MenuSub } from './menu';
-import { useMenuPress } from './press';
+import { plainClick, useMenuPress } from './press';
 import { useNoteShortcut } from './notes';
 import { initials } from './people';
 import { PaletteProvider } from './palette';
@@ -141,6 +141,8 @@ function DropLink({
   fixed,
   onNodes,
   onFiles,
+  expanded,
+  onClick,
   className = '',
   children,
 }: DropInto & {
@@ -148,6 +150,9 @@ function DropLink({
   end?: boolean;
   /** Whether the page shows this row, where its address alone does not say. */
   current?: boolean;
+  /** Whether the rows below it show, where it has any. */
+  expanded?: boolean;
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   className?: string;
   children: ReactNode;
 }) {
@@ -157,6 +162,8 @@ function DropLink({
     draggable: !!folder && !!onNodes && !fixed,
     onDragStart: folder ? (event: DragEvent) => startDrag(event, [folder]) : undefined,
     onDragEnd: endDrag,
+    'aria-expanded': expanded,
+    onClick,
     className: `${sideRow} ${className} ${drop.over ? 'outline-2 -outline-offset-2 outline-focus' : ''}`,
   };
   if (current === undefined) {
@@ -211,6 +218,8 @@ export interface TreeSource<T> {
   label: (row: T) => string;
   icon: (row: T) => LucideIcon;
   current?: (row: T) => boolean;
+  /** A row with no page of its own, which a press opens and closes in place. */
+  gathers?: (row: T) => boolean;
   drop?: (row: T) => DropInto;
   Menu?: ComponentType<{ row: T; along: Set<string>; children: ReactNode }>;
 }
@@ -237,8 +246,9 @@ function TreeRows<T>({
   ));
 }
 
-/** A row of the tree, with the rows below it once it is opened; a row known to hold none has
- * nothing to open. */
+/** A row of the tree, with the rows below it once it is opened: a press goes to what the row
+ * leads to and opens it, a press on the row the page already shows closes or opens it in place.
+ * A row known to hold none has nothing to open. */
 export function TreeRow<T>({
   source,
   row,
@@ -248,11 +258,18 @@ export function TreeRow<T>({
   row: T;
   depth: number;
 }) {
-  const { t } = useI18n();
   const [open, setOpen] = useContext(ExpansionContext)!;
   const key = source.key(row);
   const expanded = open[key] ?? source.along.has(key);
   const found = source.useRows(row, expanded);
+  const empty = found.rows?.length === 0;
+  const pressed = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (empty || !plainClick(event)) return;
+    const here =
+      source.gathers?.(row) || event.currentTarget.getAttribute('aria-current') === 'page';
+    if (here) event.preventDefault();
+    setOpen((state) => ({ ...state, [key]: !here || !expanded }));
+  };
   const press = useMenuPress();
   const { Menu } = source;
   const Icon = source.icon(row);
@@ -262,21 +279,10 @@ export function TreeRow<T>({
       style={{ paddingLeft: `${depth * 0.75}rem` }}
       className={`flex items-center ${Menu ? 'select-none [-webkit-touch-callout:none]' : ''}`}
     >
-      {found.rows?.length === 0 ? (
-        <span aria-hidden className="w-6 shrink-0" />
-      ) : (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={t(expanded ? 'frame.collapse' : 'frame.expand')}
-          onClick={() => setOpen((state) => ({ ...state, [key]: !expanded }))}
-          className="shrink-0 rounded p-1 text-muted hover:bg-hover hover:text-ink"
-        >
-          <ChevronRight size={16} className={expanded ? 'rotate-90' : undefined} />
-        </button>
-      )}
       <DropLink
         to={source.href(row)}
+        expanded={empty ? undefined : expanded}
+        onClick={pressed}
         end
         current={source.current?.(row)}
         {...source.drop?.(row)}
@@ -435,12 +441,10 @@ function BoardsBranch({ source }: { source: TreeSource<ListedNode> }) {
     return <TreeRow source={{ ...source, along }} row={place} depth={0} />;
   }
   return (
-    <Plain>
-      <NavLink to="/boards" end className={`${sideRow} flex-1`}>
-        <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted" />
-        {t('boards.title')}
-      </NavLink>
-    </Plain>
+    <NavLink to="/boards" end className={sideRow}>
+      <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted" />
+      {t('boards.title')}
+    </NavLink>
   );
 }
 
@@ -549,16 +553,6 @@ function CompanyRoot({ source }: { source: TreeSource<PlaceRow> }) {
   return <TreeRow source={source} row={{ place: 'company' }} depth={0} />;
 }
 
-/** A row of the side column with nothing to open, its name in line with the tree's. */
-function Plain({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-center">
-      <span aria-hidden className="w-6 shrink-0" />
-      {children}
-    </div>
-  );
-}
-
 const COLLECTIONS: { to: string; end: boolean; icon: LucideIcon; label: MessageKey }[] = [
   { to: '/notes', end: true, icon: StickyNote, label: 'notes.title' },
   { to: '/links', end: true, icon: Globe, label: 'links.title' },
@@ -609,12 +603,10 @@ function FolderTree({
   }
   return (
     <nav aria-label={t('frame.folders')} className="flex flex-col gap-0.5">
-      <Plain>
-        <NavLink to={FAVOURITES.to} end className={`${sideRow} flex-1`}>
-          <Star size={16} aria-hidden className="shrink-0 text-muted" />
-          {t(FAVOURITES.label)}
-        </NavLink>
-      </Plain>
+      <NavLink to={FAVOURITES.to} end className={sideRow}>
+        <Star size={16} aria-hidden className="shrink-0 text-muted" />
+        {t(FAVOURITES.label)}
+      </NavLink>
       <TreeRow source={places} row={{ place: 'mine' }} depth={0} />
       <CompanyRoot source={places} />
       <TreeRow source={places} row={{ place: 'shared' }} depth={0} />
@@ -626,28 +618,23 @@ function FolderTree({
         to === '/boards' ? (
           <BoardsBranch key={to} source={boards} />
         ) : (
-          <Plain key={to}>
-            <NavLink
-              to={to}
-              end={end}
-              className={`${sideRow} flex-1`}
-              onClick={
-                to === '/links' ? (event) => openLinks() && event.preventDefault() : undefined
-              }
-            >
-              <Icon size={16} aria-hidden className="shrink-0 text-muted" />
-              {t(label)}
-            </NavLink>
-          </Plain>
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={sideRow}
+            onClick={to === '/links' ? (event) => openLinks() && event.preventDefault() : undefined}
+          >
+            <Icon size={16} aria-hidden className="shrink-0 text-muted" />
+            {t(label)}
+          </NavLink>
         ),
       )}
       <div className="my-2 h-px bg-line" />
-      <Plain>
-        <DropLink to="/trash" onNodes={(ids) => toTrash.mutate(ids)} className="flex-1">
-          <Trash2 size={16} aria-hidden className="shrink-0 text-muted" />
-          {t('trash.title')}
-        </DropLink>
-      </Plain>
+      <DropLink to="/trash" onNodes={(ids) => toTrash.mutate(ids)}>
+        <Trash2 size={16} aria-hidden className="shrink-0 text-muted" />
+        {t('trash.title')}
+      </DropLink>
       {failed}
     </nav>
   );

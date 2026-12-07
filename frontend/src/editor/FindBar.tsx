@@ -1,12 +1,4 @@
-import {
-  CaseSensitive,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Search,
-  WholeWord,
-  X,
-} from 'lucide-react';
+import { CaseSensitive, ChevronDown, ChevronUp, Replace, Search, WholeWord, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { getJson } from '../api';
 import { useI18n } from '../i18n';
@@ -160,7 +152,7 @@ export function FindBar({
           onClick={() => setReplace(!replace)}
           className={iconButton}
         >
-          {replace ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          <Replace size={16} />
         </button>
       )}
       <Search size={16} aria-hidden className="text-muted" />

@@ -6,6 +6,7 @@ import { postJson } from './api';
 import { useSession } from './auth';
 import { useI18n } from './i18n';
 import { useMeetingWindow } from './meetingWindow';
+import { plainClick } from './press';
 import { button, iconButton, primaryButton } from './styles';
 import { errorMessage } from './tree';
 
@@ -81,8 +82,7 @@ export function MeetingLink({
     <Link
       to={path}
       onClick={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
+        if (!plainClick(event)) return;
         event.preventDefault();
         meetingWindow.open(path);
       }}

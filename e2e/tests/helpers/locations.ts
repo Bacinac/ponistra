@@ -14,11 +14,7 @@ export async function openLocation(page: Page, name: string) {
   await expect(page.getByRole('link', { name })).toBeVisible();
   await page.goto('/files');
   const tree = page.getByRole('navigation', { name: 'Mape' }).filter({ visible: true });
-  await tree
-    .getByRole('link', { name: 'Mreža' })
-    .locator('..')
-    .getByRole('button', { name: 'Proširi' })
-    .click();
+  await tree.getByRole('link', { name: 'Mreža' }).click();
   await tree.getByRole('link', { name }).click();
   await expect(page).toHaveURL(/\/files\/location%3A[0-9a-f-]{36}$/);
   return tree;

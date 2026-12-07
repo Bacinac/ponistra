@@ -19,7 +19,6 @@ import {
   CalendarDays,
   CalendarX,
   CheckCheck,
-  ChevronDown,
   ChevronRight,
   CircleAlert,
   Clock,
@@ -108,7 +107,7 @@ import { between, formatSize } from './explorer';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal, NameDialog } from './dialogs';
 import { Frame, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
-import { Headed } from './headed';
+import { Headed, Unfold } from './headed';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
 import { steady, useLongPress, useMenuPress } from './press';
@@ -529,20 +528,17 @@ function OpenedBy({ opened }: { opened: NonNullable<Opened['opened_by']> }) {
   const { t, formatDate, formatNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const count = opened.colleagues.filter((each) => each.opened_at).length;
-  const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1 self-start rounded text-muted hover:text-ink"
+      <Unfold
+        open={open}
+        onToggle={() => setOpen(!open)}
+        className="flex items-center gap-1 self-start text-muted"
       >
         <CheckCheck size={14} aria-hidden className={count ? 'text-accent' : undefined} />
         {t('mail.openedBy')}: {formatNumber(count)} {t('mail.of')}{' '}
         {formatNumber(opened.colleagues.length)}
-        <Chevron size={14} aria-hidden />
-      </button>
+      </Unfold>
       {open && (
         <ul className="flex flex-col gap-0.5 ps-5">
           {opened.colleagues.map(({ user, opened_at }) => (

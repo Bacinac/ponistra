@@ -1,4 +1,3 @@
-import { ChevronRight } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -13,7 +12,7 @@ import { tableNameText } from './editor/formulas';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea } from './menu';
-import { useMenuPress } from './press';
+import { plainClick, useMenuPress } from './press';
 import type { Tab } from './tree';
 
 /** A tab's address under its document's or version's; the first tab's is that address itself. */
@@ -200,8 +199,8 @@ export interface Listed {
 }
 
 /** The headings the side column shows: the top level, each branch open that holds the heading
- * being read or was opened by hand (`chosen`, which also keeps one closed), and all of them where
- * the list is `whole`. */
+ * being read or was opened by a press on it (`chosen`, which also keeps one closed), and all of
+ * them where the list is `whole`. */
 export function listedHeadings(
   headings: readonly Heading[],
   current: string | null,
@@ -287,26 +286,20 @@ export function Headings({
           style={{ paddingLeft: `${(heading.level - top) * 0.75}rem` }}
           className="flex items-center"
         >
-          {!whole &&
-            (branch ? (
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-label={`${t(open ? 'tab.headings.close' : 'tab.headings.open')}: ${heading.text}`}
-                onClick={() => setChosen((now) => new Map(now).set(heading.id, !open))}
-                className="flex size-5 shrink-0 items-center justify-center rounded text-muted hover:bg-hover hover:text-ink"
-              >
-                <ChevronRight
-                  size={14}
-                  aria-hidden
-                  className={`transition-transform ${open ? 'rotate-90' : ''}`}
-                />
-              </button>
-            ) : (
-              <span aria-hidden className="size-5 shrink-0" />
-            ))}
           <Link
             to={href(heading.id)}
+            aria-expanded={branch && !whole ? open : undefined}
+            onClick={(event) => {
+              if (!branch || whole || !plainClick(event)) return;
+              const here = heading.id === current;
+              if (here) event.preventDefault();
+              setChosen((now) => {
+                const next = new Map(now);
+                if (here) next.set(heading.id, !open);
+                else next.delete(heading.id);
+                return next;
+              });
+            }}
             aria-current={heading.id === current ? 'location' : undefined}
             className="block min-w-0 flex-1 truncate rounded px-2 py-0.5 text-[0.8125rem] leading-5 text-muted hover:bg-hover hover:text-ink aria-[current=location]:font-medium aria-[current=location]:text-ink"
           >

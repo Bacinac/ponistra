@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { getJson, postJson } from './api';
 import { Loading } from './frame';
+import { Unfold } from './headed';
 import { Records } from './memoryRecords';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -250,15 +250,9 @@ function AdviceGroup({
         >
           {t('memory.rejectAll').replace('{count}', count)}
         </button>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="flex items-center gap-1 text-sm text-muted"
-        >
-          {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+        <Unfold open={open} onToggle={() => setOpen(!open)} className="text-sm text-muted">
           {t('memory.showProposals')}
-        </button>
+        </Unfold>
         {stale > 0 && (
           <span className="text-sm text-danger">
             {t('memory.staleAfter').replace('{count}', formatNumber(stale))}
@@ -346,24 +340,14 @@ function StoreRow({ store, name }: { store: Store; name: string }) {
   return (
     <li className="border-b border-line py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <button
-          type="button"
-          aria-expanded={open}
+        <Unfold
+          open={open}
           disabled={!store.findings.length}
-          onClick={() => setOpen(!open)}
-          className="flex min-w-40 items-center gap-1 text-left font-medium disabled:cursor-default"
+          onToggle={() => setOpen(!open)}
+          className="w-40 font-semibold"
         >
-          {store.findings.length ? (
-            open ? (
-              <ChevronDown size={14} aria-hidden />
-            ) : (
-              <ChevronRight size={14} aria-hidden />
-            )
-          ) : (
-            <span className="w-3.5" />
-          )}
           {name}
-        </button>
+        </Unfold>
         <span className="text-muted">
           {t('memory.files')}: <span className="tabular-nums">{formatNumber(store.files)}</span>
         </span>

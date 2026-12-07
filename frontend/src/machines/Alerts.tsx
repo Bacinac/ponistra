@@ -39,7 +39,7 @@ export function ClearedAlerts() {
   return (
     <Headed heading={t('machine.alerts')}>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted">
+        <summary className="text-muted">
           {t('machine.alerts.cleared')} ({cleared.length})
         </summary>
         <ul className="mt-2 flex flex-col gap-2">

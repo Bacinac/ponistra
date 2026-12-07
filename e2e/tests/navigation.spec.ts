@@ -393,7 +393,7 @@ test('the groups of boards open in the tree as folders, each showing its boards,
   const tree = page.getByRole('navigation', { name: 'Mape' }).filter({ visible: true });
   const boards = tree.getByRole('link', { name: 'Ploče', exact: true });
   await expect(tree.getByRole('link', { name: 'Alfa stablo e2e' })).toHaveCount(0);
-  await boards.locator('..').getByRole('button', { name: 'Proširi' }).click();
+  await boards.click();
   await tree.getByRole('link', { name: 'Alfa stablo e2e' }).click();
 
   await expect(page).toHaveURL(/\/boards\/alfa-stablo-e2e-/);
@@ -460,13 +460,11 @@ test('the side column holds the places as roots of one tree, then the collection
     ]);
   const mine = tree.getByRole('link', { name: 'Moji dokumenti', exact: true });
   await expect(tree.getByRole('link', { name: 'Korijen e2e' })).toHaveCount(0);
-  await mine.locator('..').getByRole('button', { name: 'Proširi' }).click();
-  await expect(tree.getByRole('link', { name: 'Korijen e2e' })).toBeVisible();
-  await mine.locator('..').getByRole('button', { name: 'Sažmi' }).click();
-  await expect(tree.getByRole('link', { name: 'Korijen e2e' })).toHaveCount(0);
   await mine.click();
   await expect(page).toHaveURL(/\/documents$/);
   await expect(mine).toHaveAttribute('aria-current', 'page');
+  await expect(tree.getByRole('link', { name: 'Korijen e2e' })).toBeVisible();
+  await mine.click();
   await expect(tree.getByRole('link', { name: 'Korijen e2e' })).toHaveCount(0);
 
   await page.reload();

@@ -15,7 +15,7 @@ Pronalazi riječ ili izraz u cijeloj kartici, u tekstu, bilješkama i svim retci
 
 ### Zamjena
 
-1. Pritisnite {k:Ctrl-h} ili u kutiji za pretraživanje upišite {t:command.replace}. Iz traženja zamjenu otvara strelica {t:find.showReplace} na početku trake.
+1. Pritisnite {k:Ctrl-h} ili u kutiji za pretraživanje upišite {t:command.replace}. Iz traženja zamjenu otvara gumb {t:find.showReplace} na početku trake.
 2. Upišite što tražite i, u polje {t:find.by}, čime to zamjenjujete.
 3. {t:find.replace} (ili {k:Enter} u polju {t:find.by}) zamjenjuje trenutačni rezultat i prelazi na sljedeći.
 4. {t:find.replaceAll} zamjenjuje sve rezultate u kartici.

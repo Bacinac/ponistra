@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronDown,
-  ChevronRight,
   Clock,
   Download,
   FileKey2,
@@ -11,6 +9,7 @@ import {
   FolderPlus,
   FolderTree,
   KeyRound,
+  List,
   Lock,
   Paperclip,
   Pencil,
@@ -1505,11 +1504,7 @@ function SortDialog({
                     onClick={() => setOpen(open === at ? null : at)}
                     className={iconButton}
                   >
-                    {open === at ? (
-                      <ChevronDown size={16} aria-hidden />
-                    ) : (
-                      <ChevronRight size={16} aria-hidden />
-                    )}
+                    <List size={16} aria-hidden />
                   </button>
                   {group.none ? (
                     <span className="min-w-0 flex-1 px-1 text-sm text-muted">

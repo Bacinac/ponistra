@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -27,7 +27,6 @@ export function Row({
   children: ReactNode;
 }) {
   const id = useId();
-  const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <li className="rounded border border-line bg-raised">
       <button
@@ -41,7 +40,6 @@ export function Row({
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {marks}
         {state && <span className="shrink-0 text-sm text-muted">{state}</span>}
-        <Chevron size={16} aria-hidden className="shrink-0 text-muted" />
       </button>
       {open && (
         <div id={id} className="flex flex-col gap-3 border-t border-line px-3 py-3">

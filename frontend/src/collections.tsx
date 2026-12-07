@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, FolderOpen, Mail, Plus, Send, Sheet } from 'lucide-react';
+import { FolderOpen, Mail, Plus, Send, Sheet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, deleteJson, getJson, postJson, putJson } from './api';
 import { Cancel, ConfirmDialog, Labelled, Modal } from './dialogs';
 import { useAi } from './editor/runs';
 import { Loading } from './frame';
+import { Unfold } from './headed';
 import { LANGUAGE_NAMES, LANGUAGES, useI18n, type Language } from './i18n';
 import { accountName, useAccounts, type Person } from './mailData';
 import { useMessageAction } from './mailTriage';
@@ -551,19 +552,9 @@ function MonthRow({ collection, month }: { collection: Collection; month: Collec
   ).filter(([, count]) => count > 0);
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2 text-sm">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((now) => !now)}
-        className="flex w-32 items-center gap-1 text-left font-medium"
-      >
-        {open ? (
-          <ChevronDown className="size-4" aria-hidden />
-        ) : (
-          <ChevronRight className="size-4" aria-hidden />
-        )}
+      <Unfold open={open} onToggle={() => setOpen(!open)} className="w-32 font-semibold">
         {formatMonth(month.month)}
-      </button>
+      </Unfold>
       <span className="text-muted">
         {counted.map(([label, count]) => `${t(label)}: ${formatNumber(count)}`).join(' · ')}
       </span>

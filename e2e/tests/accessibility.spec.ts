@@ -135,12 +135,14 @@ test('the tree of folders within folders meets WCAG 2.2 AA, open and closed', as
     await made('Podmapa', await made(title, null));
   }, title);
   await page.goto('/documents');
-  const row = page.getByRole('link', { name: title }).locator('..');
-  const expand = row.getByRole('button', { name: 'Proširi' });
-  await expect(expand).toBeVisible();
+  const folder = page
+    .getByRole('navigation', { name: 'Mape' })
+    .filter({ visible: true })
+    .getByRole('link', { name: title });
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
   expect(await violations(page)).toEqual([]);
-  await expand.click();
-  await expect(row.getByRole('button', { name: 'Sažmi' })).toBeVisible();
+  await folder.click();
+  await expect(folder).toHaveAttribute('aria-expanded', 'true');
   expect(await violations(page)).toEqual([]);
 });
 

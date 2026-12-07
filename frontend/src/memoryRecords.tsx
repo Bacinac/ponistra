@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
@@ -309,11 +309,6 @@ function RecordRow({
         }}
         className="flex w-full min-w-0 items-baseline gap-2 text-left text-sm"
       >
-        {open ? (
-          <ChevronDown size={14} aria-hidden className="shrink-0 self-center" />
-        ) : (
-          <ChevronRight size={14} aria-hidden className="shrink-0 self-center" />
-        )}
         <span className="w-20 shrink-0 text-muted">
           {t(record.kind === SKILL ? 'memory.records.skill' : GRADES[record.grade])}
         </span>

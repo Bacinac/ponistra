@@ -17,7 +17,7 @@ A board is a page of HTML you open in Ponistra, such as a plan, a tracker or an 
 
 ### Groups in the tree
 
-1. In the left column press the arrow ({t:frame.expand}) before {t:boards.title}; your groups appear below it, and the arrow beside a group opens its subgroups.
+1. In the left column press {t:boards.title}; your groups appear below it, and pressing a group opens it with its subgroups.
 2. A group you press shows on the right only its boards and subgroups, in the same list as a folder of documents. No documents or links are made in a group.
 3. Drag a board onto a group in the tree to move it there, or onto {t:boards.title} to leave it without a group.
 4. A right click or long press on a group in the tree offers {t:tree.rename} and {t:tree.toTrash}.

@@ -58,6 +58,6 @@
     "backend/apps/memory/recall.py#skills": "4fb11bae1700",
     "backend/apps/memory/published.py#_home_published": "e087fe7ea46b",
     "backend/apps/memory/importing.py#_skills": "e35923ff8ba2",
-    "frontend/src/memoryRecords.tsx#RecordRow": "323ad23cfac4"
+    "frontend/src/memoryRecords.tsx#RecordRow": "1ed33609cfea"
   }
 }

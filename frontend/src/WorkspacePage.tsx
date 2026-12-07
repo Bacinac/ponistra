@@ -1002,7 +1002,7 @@ function MemberLine({
   if (!id) {
     return (
       <details className="rounded px-2 py-1.5">
-        <summary className="block min-w-0 cursor-pointer">{line}</summary>
+        <summary className="block min-w-0 hover:no-underline">{line}</summary>
         {member.task && (
           <p className="mt-2 text-sm whitespace-pre-wrap text-muted">{member.task}</p>
         )}
@@ -2319,7 +2319,7 @@ function Conversation({
               <details
                 onToggle={(event) => event.currentTarget.open && reveal(event.currentTarget)}
               >
-                <summary className="cursor-pointer">
+                <summary>
                   {t('workspace.tools').replace('{count}', formatNumber(shown.said.length))}
                 </summary>
                 <ul className="mt-1 flex flex-col gap-0.5 font-mono">

@@ -201,7 +201,7 @@ export function Chart({
       </figcaption>
       <Plot title={title} times={times} series={series} format={format} />
       <details className="text-xs">
-        <summary className="cursor-pointer text-muted">{t('machine.chart.table')}</summary>
+        <summary className="text-muted">{t('machine.chart.table')}</summary>
         <table className="mt-1 tabular-nums [&_td]:pr-4 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium [&_th]:text-muted">
           <thead>
             <tr>

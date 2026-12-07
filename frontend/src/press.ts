@@ -11,6 +11,10 @@ export function scrollerOf(element: Element): Element | null {
   return null;
 }
 
+/** Whether a click on a link opens it here, not in a tab or window of its own. */
+export const plainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
 /** Makes a change that brings the bar of a list or takes it away, keeping the row where the
     pointer has it and clear of the bar. */
 export function steady(row: Element, change: () => void) {

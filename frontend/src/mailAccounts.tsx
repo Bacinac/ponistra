@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, patchJson, postJson, putJson } from './api';
@@ -7,6 +6,7 @@ import { useSession } from './auth';
 import { MailEditor } from './MailEditor';
 import { mailDoc } from './mailText';
 import { Cancel, Labelled, Modal, NumberField } from './dialogs';
+import { Unfold } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { button, field, primaryButton } from './styles';
@@ -501,19 +501,17 @@ export function AccountDialog({
                 />
               )}
             </Labelled>
-            <button
-              type="button"
-              aria-expanded={open && Boolean(servers)}
+            <Unfold
+              open={open && Boolean(servers)}
               disabled={guess.isPending}
-              onClick={() => {
+              onToggle={() => {
                 if (!servers) guess.mutate(undefined, { onSuccess: () => setOpen(true) });
                 else setOpen(!open);
               }}
-              className="flex items-center gap-1 self-start rounded text-sm text-link hover:underline"
+              className="self-start text-sm text-link"
             >
-              <ChevronRight size={16} aria-hidden className={open && servers ? 'rotate-90' : ''} />
               {t('mail.servers')}
-            </button>
+            </Unfold>
             {open && servers && (
               <>
                 <Labelled label={t('mail.protocol')}>

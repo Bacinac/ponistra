@@ -8,7 +8,7 @@
   ],
   "describes": {
     "frontend/src/mail.tsx#OpenedMark": "1325eacfbf74",
-    "frontend/src/mail.tsx#OpenedBy": "75110766dc50",
+    "frontend/src/mail.tsx#OpenedBy": "2e7298e3973d",
     "backend/apps/mail/opened.py#change": "8591f1c52327",
     "backend/apps/mail/opened.py#noted": "ae7f798c5ee1"
   }
