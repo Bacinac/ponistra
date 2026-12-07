@@ -223,7 +223,7 @@ browser() {
 # What the servers wrote during a browser run that failed, kept in $store/<mode>-servers.log in
 # local time, as the stack and its logs go when the check ends.
 said() {
-  docker compose logs --no-color --timestamps backend frontend postgres reader 2>&1 |
+  docker compose logs --no-color --timestamps site backend frontend postgres reader 2>&1 |
     docker compose run --rm --no-deps -T --entrypoint python backend -c '
 import re, sys
 from datetime import datetime

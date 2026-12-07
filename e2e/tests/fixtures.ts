@@ -310,10 +310,13 @@ export const test = base.extend<{ administrator: boolean; problems: string[]; ma
     },
     { auto: true },
   ],
-  problems: async ({}, use) => {
+  problems: async ({}, use, { retry }) => {
     const problems: string[] = [];
     await use(problems);
-    expect(problems).toEqual([]);
+    // A second try is traced, and the trace's own script is refused by a message's sandboxed frame.
+    const traced = (problem: string) =>
+      retry > 0 && problem.includes("Blocked script execution in 'about:srcdoc'");
+    expect(problems.filter((problem) => !traced(problem))).toEqual([]);
   },
   context: async ({ context, baseURL, problems, administrator }, use) => {
     const account = sessions();

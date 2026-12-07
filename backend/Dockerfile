@@ -39,15 +39,17 @@ COPY --from=schema . /schema
 COPY --from=help . /help
 COPY --from=i18n . /i18n
 
+# Both keep an idle connection longer than Caddy, which drops its own after two minutes: closed here
+# first, it may be just taking a request, which Caddy answers with a 502.
 FROM base AS dev
 COPY requirements-dev.lock ./
 RUN uv pip install --system --require-hashes --no-deps -r requirements-dev.lock
 COPY . .
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8030", "--lifespan", "on", "--timeout-graceful-shutdown", "15", "--reload"]
+CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8030", "--lifespan", "on", "--timeout-graceful-shutdown", "15", "--timeout-keep-alive", "150", "--reload"]
 
 FROM base AS prod
 # The tests' fixtures hold real names and messages, and the image is public.
 COPY --exclude=**/tests --exclude=**/conftest.py . .
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8030", "--lifespan", "on", "--timeout-graceful-shutdown", "15"]
+CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8030", "--lifespan", "on", "--timeout-graceful-shutdown", "15", "--timeout-keep-alive", "150"]
