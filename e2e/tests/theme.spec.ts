@@ -154,8 +154,12 @@ test('the theme and language chosen go with the account to a browser that never 
   await expect(other.locator('html')).toHaveAttribute('lang', 'en');
   await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
 
+  // A change made before the window listens is told to no one.
+  const listening = other
+    .waitForEvent('websocket', (socket) => socket.url().endsWith('/api/live'))
+    .then((socket) => socket.waitForEvent('framereceived'));
   await other.reload();
-  await expect(other.getByRole('navigation', { name: 'Modules' })).toBeVisible();
+  await listening;
   await choose('Theme', 'Light');
   await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
   await elsewhere.close();
