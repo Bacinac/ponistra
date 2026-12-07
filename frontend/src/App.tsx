@@ -244,6 +244,18 @@ export default function App() {
       </Lobby>
     );
   }
+  // Before the visitor's routes: the printer counts a document's pages as whoever changed it last,
+  // a visitor too, and waits two minutes on a page that never tells it is laid out.
+  if (pathname.startsWith('/print/')) {
+    return (
+      <Crash at={pathname} message={t('error.unexpected')} className="min-h-dvh">
+        <Routes>
+          <Route path="/print/:node" element={<PrintPage />} />
+          <Route path="/print/:node/slides" element={<SlidesPrintPage />} />
+        </Routes>
+      </Crash>
+    );
+  }
   if (session.data.user.visitor && isAlone() && opener()) {
     return (
       <Crash at={pathname} message={t('error.unexpected')} className="min-h-dvh">
@@ -362,15 +374,13 @@ export default function App() {
       </Crash>
     );
   }
-  if (pathname.startsWith('/print/') || pathname.startsWith('/present/')) {
+  if (pathname.startsWith('/present/')) {
     return (
       <Crash at={pathname} message={t('error.unexpected')} className="min-h-dvh">
         <Routes>
-          <Route path="/print/:node" element={<PrintPage />} />
-          <Route path="/print/:node/slides" element={<SlidesPrintPage />} />
           <Route path="/present/:node" element={<PresentPage />} />
         </Routes>
-        {pathname.startsWith('/present/') && <LaunchesElsewhere />}
+        <LaunchesElsewhere />
       </Crash>
     );
   }

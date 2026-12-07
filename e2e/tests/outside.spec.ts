@@ -46,6 +46,9 @@ test('whoever holds a link reads the document and nothing else of the suite', as
   await expect(outside.page.getByText('Tekst za vanjske.')).toBeVisible();
   await expect(outside.page.getByRole('navigation', { name: 'Moduli' })).toHaveCount(0);
   await expect(outside.page.getByRole('button', { name: 'Dijeli' })).toHaveCount(0);
+  await outside.page.goto(`/print/${address.split('/')[2]}`);
+  await expect(outside.page.locator('body')).toHaveAttribute('data-printed', 'ready');
+  await expect(outside.page.getByText('Tekst za vanjske.')).toBeVisible();
   await outside.page.goto('/mail');
   await expect(outside.page).toHaveURL(/\/shared$/);
   await expect(outside.page.getByText('Za vanjske').first()).toBeVisible();

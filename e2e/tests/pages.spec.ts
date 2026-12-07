@@ -471,7 +471,6 @@ test('the rulers move the margins and the paragraph’s indents to a quarter cen
   await expect(first).toHaveAttribute('data-indent', '2');
   await expect(first).toHaveAttribute('data-first-line', '-0.75');
   await expect(second).not.toHaveAttribute('data-indent');
-  await page.screenshot({ path: '/tmp/results/rulers.png' });
 
   const right = across.getByRole('slider', { name: 'Desna uvlaka' });
   await right.focus();
@@ -554,7 +553,6 @@ test('tab stops set on the ruler line up what follows a tab, and leave when drag
   await expect(stop).toHaveAttribute('aria-valuenow', '10');
   await expect.poll(async () => fromPaper(await comma())).toBeCloseTo(12.5, 1);
   await expect(first).toHaveAttribute('data-tabs', '[{"at":10,"kind":"decimal","leader":"dot"}]');
-  await page.screenshot({ path: '/tmp/results/tabs.png' });
 
   await dragged(page, stop, { y: 3 * ruler.height });
   await expect(stop).toHaveCount(0);
@@ -716,5 +714,4 @@ test('a footnote stands at the foot of its mark’s page, clear of the text, and
   expect(endnote.y).toBeGreaterThan(text.y + text.height);
   expect(paperAt(endnote.y)).toBe(sheets.length - 1);
   await item('Završna bilješka i').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: '/tmp/results/notes.png' });
 });

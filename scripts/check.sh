@@ -209,7 +209,7 @@ browser() {
   docker compose restart mox >/dev/null || return
   session=$(docker compose exec -T backend python manage.py e2e_session start --workers="${PONISTRA_CHECK_BROWSERS:-4}" --retries=1) || return
   docker compose build -q e2e || return
-  mkdir -p "$store/$mode-results"
+  rm -rf "${store:?}/$mode-results" && mkdir -p "$store/$mode-results" || return
   # A release building beside them fails the slower tests on time alone.
   flock "$store/release.lock" true
   rm -f "$store/$mode-servers.log"
