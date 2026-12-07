@@ -11,7 +11,8 @@ import {
   type NetworkLink,
   type NetworkState,
 } from './api';
-import { card, Fact, Facts, Failure, Loaded, Pill, table } from './parts';
+import { Interfaces } from './Interfaces';
+import { card, Fact, Facts, Failure, Loaded } from './parts';
 
 /** The machine's own network: what it is, and a change put on trial that undoes itself unless it
  * is confirmed from where the machine is reachable after it. */
@@ -151,48 +152,7 @@ function Summary({ state }: { state: NetworkState }) {
           {guestPorts.length ? guestPorts.map(named).join(', ') : '—'}
         </Fact>
       </Facts>
-      {links.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className={table}>
-            <thead>
-              <tr>
-                <th>{t('machine.network.link')}</th>
-                <th>{t('machine.network.kind')}</th>
-                <th>MAC</th>
-                <th>{t('machine.state')}</th>
-                <th>{t('machine.addresses')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {links.map((link) => (
-                <tr key={link.name}>
-                  <td className="font-medium">
-                    {link.name}
-                    {link.mac === config.uplink && link.kind === 'port' && (
-                      <span className="block text-xs text-muted">
-                        {t('machine.network.uplink')}
-                      </span>
-                    )}
-                    {guestPorts.includes(link.mac) && (
-                      <span className="block text-xs text-muted">
-                        {t('machine.network.guestPort')}
-                      </span>
-                    )}
-                  </td>
-                  <td>{t(`machine.network.kind.${link.kind}`)}</td>
-                  <td className="font-mono text-xs">{link.mac}</td>
-                  <td>
-                    <Pill tone={link.carrier ? 'ok' : 'quiet'}>
-                      {t(link.carrier ? 'machine.network.carrier' : 'machine.network.noCarrier')}
-                    </Pill>
-                  </td>
-                  <td className="font-mono text-xs">{link.addresses?.join(', ') || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Interfaces network={state} />
     </>
   );
 }

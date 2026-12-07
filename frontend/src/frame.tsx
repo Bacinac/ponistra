@@ -72,7 +72,7 @@ import { useKeeper } from './offline';
 import { SearchBox } from './search';
 import { VoiceButton } from './voice';
 import { useGoToProjects } from './workspace';
-import { useComputers } from './computers/data';
+import { useHasComputers } from './computers/data';
 import { MODULES, type Module } from './modules';
 import { openLinks } from './linksWindow';
 import { lazily } from './lazily';
@@ -711,7 +711,7 @@ function ModulesMenu() {
   const navigate = useNavigate();
   const owner = Boolean(useSession().data?.user?.workspace);
   const goToProjects = useGoToProjects();
-  const computers = Boolean(useComputers().data?.computers.length);
+  const computers = useHasComputers();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -752,7 +752,7 @@ function UserMenu() {
   const user = useSession().data?.user;
   const logout = useLogout();
   const goToProjects = useGoToProjects();
-  const computers = Boolean(useComputers(user ? !user.visitor : false).data?.computers.length);
+  const computers = useHasComputers(user ? !user.visitor : false);
   const [about, setAbout] = useState(false);
   if (!user) return null;
   const name = user.name || t('log.outsider');
@@ -1038,8 +1038,7 @@ function moduleAt(pathname: string): Module | null {
   if (pathname === '/help' || pathname.startsWith('/help/')) return null;
   if (pathname === '/workspace') return null;
   if (pathname === '/computers' || pathname.startsWith('/computers/')) return null;
-  if (pathname === '/files' || pathname.startsWith('/files/') || pathname.startsWith('/docker/'))
-    return 'files';
+  if (pathname === '/files' || pathname.startsWith('/files/')) return 'files';
   return INSTALLATION_PATHS.includes(pathname) ? null : 'files';
 }
 
@@ -1129,7 +1128,7 @@ function Rail({ className }: { className: string }) {
   const { mail, chat } = useWaiting();
   const owner = Boolean(useSession().data?.user?.workspace);
   const goToProjects = useGoToProjects();
-  const computers = Boolean(useComputers().data?.computers.length);
+  const computers = useHasComputers();
   const counts: Partial<Record<Module, [number, MessageKey]>> = {
     mail: [mail, 'mail.unseen'],
     chat: [chat, 'chat.unread'],

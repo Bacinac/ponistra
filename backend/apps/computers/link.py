@@ -12,6 +12,8 @@ import logging
 import secrets
 import uuid
 from contextlib import suppress
+from typing import Protocol
+from weakref import WeakSet
 
 from django.utils import timezone
 
@@ -58,6 +60,10 @@ def scoped(scope) -> str:
     return bearer(given.decode("latin-1"))
 
 
+class Joined(Protocol):
+    def fell(self) -> None: ...
+
+
 class Link:
     def __init__(self, computer: uuid.UUID, send) -> None:
         self.computer = computer
@@ -66,6 +72,9 @@ class Link:
         self.answers: dict[str, asyncio.Future] = {}
         self.streams: dict[str, asyncio.Future] = {}
         self.tasks: set[asyncio.Task] = set()
+        self.fallen = False
+        # The open streams that end with the link.
+        self.joined: WeakSet[Joined] = WeakSet()
 
     async def sent(self, message: dict) -> None:
         async with self._sending:
@@ -90,7 +99,20 @@ class Link:
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
+    def joins(self, stream: Joined) -> None:
+        """The stream ends with the link, at once where that fell while the stream opened."""
+        if self.fallen:
+            stream.fell()
+        else:
+            self.joined.add(stream)
+
     def ended(self) -> None:
+        """The link fell, and with it what waits on it and its streams: an agent up to 0.2.80
+        dials again only once every one of them has ended."""
+        self.fallen = True
+        for stream in list(self.joined):
+            stream.fell()
+        self.joined.clear()
         for task in self.tasks:
             task.cancel()
         for waiting in (*self.answers.values(), *self.streams.values()):
@@ -233,6 +255,7 @@ async def socket(scope, receive, send) -> None:
     await send({"type": "websocket.accept", "subprotocol": SUBPROTOCOL})
     held = Link(found.pk, send)
     if (before := _links.get(found.pk)) is not None:
+        before.ended()
         await before.closed(1000)
     _links[found.pk] = held
     await _up(found.pk)

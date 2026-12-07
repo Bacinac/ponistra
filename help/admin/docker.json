@@ -1,10 +1,7 @@
 {
   "order": 87,
   "audience": "admin",
-  "covers": [
-    "route:/docker/:location",
-    "route:/docker"
-  ],
+  "covers": [],
   "quiet": [
     "docker.host",
     "docker.hostNone",
@@ -33,17 +30,22 @@
     "docker.location"
   ],
   "describes": {
-    "frontend/src/containers/admin.tsx#DockerHostsSection": "e9bf15848324",
-    "frontend/src/containers/aside.tsx#ContainersAside": "7a0b78b1c678",
-    "frontend/src/containers/all.tsx#AllContainersPage": "a2f1ee867bb2",
-    "frontend/src/containers/host.tsx#DockerHostPage": "421a3d527682",
+    "frontend/src/containers/admin.tsx#DockerHostsSection": "849a204dc032",
+    "frontend/src/containers/aside.tsx#ContainersAside": "9a762306cf32",
+    "frontend/src/containers/all.tsx#ContainersView": "7339a7be0142",
+    "frontend/src/containers/host.tsx#DockerHostView": "219518ed3af4",
     "frontend/src/containers/panels.tsx#OutputDialog": "4c1ae7b7be0e",
     "backend/apps/containers/views.py#hosts": "a660658de7c2",
     "backend/apps/containers/views.py#pruned": "45a24ed570f1",
-    "backend/apps/containers/views.py#stack": "0748eba1cc34",
+    "backend/apps/containers/views.py#stack": "6e2635ad6a44",
     "backend/apps/containers/reach.py#COMMAND": "ce19d830b52d",
     "backend/apps/containers/compose.py#ran": "f20f2f79bf46",
     "backend/apps/containers/shell.py#socket": "d59af0678463",
-    "backend/apps/containers/live.py#follow": "bb2480fb5eb2"
+    "backend/apps/containers/live.py#follow": "b5d817ecd72c",
+    "frontend/src/containers/guest.tsx#GuestContainers": "9a9f2029ac6f",
+    "frontend/src/containers/guest.tsx#FailedContainers": "0af2452bb8b2",
+    "backend/apps/containers/views.py#everywhere": "4ce258ae29ad",
+    "backend/apps/containers/views.py#usage": "dd1948a0f880",
+    "backend/apps/containers/engine.py#failed": "0f7578aba0fd"
   }
 }

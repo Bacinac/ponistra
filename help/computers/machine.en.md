@@ -10,6 +10,12 @@ A server with Ponistra OS has the same page at its address on the local network 
 2. While Ponistra cannot be reached, press {t:machine.signIn.local} and sign in with the server's own account, such as admin.
 3. The header shows the account beside {t:machine.via.ponistra} or {t:machine.via.local}. When a session through Ponistra ends, the page goes back through Ponistra by itself.
 
+### State at a glance
+
+1. {t:machine.page.overview} shows {t:machine.alerts} and faults only while there are any, the processor, memory, disks and network over the last 90 minutes, and {t:machine.guests.down}.
+2. Press a chart for the load in full: what slows the server, each guest's share, waiting and the history up to 30 days.
+3. {t:machine.page.system} holds what the server is, its temperatures, its updates, its link to Ponistra, the alerts already cleared and the {t:machine.tasks}. {t:machine.tasks.all} shows more than the latest ten.
+
 ### Guests
 
 1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.services} and {t:machine.recipes.build}.
@@ -18,7 +24,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ### Backups
 
-1. Open {t:machine.page.backups} and press {t:machine.backup.set}.
+1. Open {t:machine.page.storage} and under {t:machine.backup} press {t:machine.backup.set}.
 2. Enter the {t:machine.backup.repository}, such as `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` or `rclone:onedrive:backups`. For `sftp:`, copy the {t:machine.backup.sshKey} with {t:publicKey.copy} and add it to the target's `authorized_keys`.
 3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}, enter {t:machine.backup.env} as `NAME=value` one per line, a {t:machine.backup.cacert} or {t:machine.backup.rclone}, and add {t:machine.backup.datasets} with their interval (`6h`, `2d`).
 4. Press {t:machine.backup.save}. The first time, the {t:machine.backup.password} appears; keep it away from the server.
@@ -36,19 +42,19 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ### Disks
 
-1. Open {t:machine.page.disks}. Pools show their use, errors and last scrub, disks their SMART state.
+1. Open {t:machine.page.storage}. Pools show their use, errors and last scrub, disks their SMART state, and {t:machine.filesystems} their free space.
 2. Under {t:machine.pool.scrubEvery} choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
 
 ### Remote help
 
-1. On a workstation's page open {t:computers.manage} and under {t:computers.help} press {t:computers.help.ask}. A meeting made for it opens beside the app.
+1. On a workstation's page open {t:machine.page.system} and under {t:computers.help} press {t:computers.help.ask}. A meeting made for it opens beside the app.
 2. The person at the workstation is asked there whether you may see the screen. Meanwhile the page shows {t:computers.help.asking} and the time left; {t:computers.help.cancel} withdraws the question.
 3. Once they allow it, the meeting opens on their workstation and their screen fills the stage of your meeting. {t:meeting.join} brings you back to the meeting.
 4. Leaving the meeting, or pressing {t:computers.help.end}, ends the help, and the workstation stops sharing its screen.
 
 ### A server without Ponistra
 
-1. On the server's own page open {t:machine.page.ponistra}. Under {t:machine.ponistra.here} press {t:machine.ponistra.setUp}.
+1. On the server's own page open {t:machine.page.system}. Under {t:machine.ponistra.here} press {t:machine.ponistra.setUp}.
 2. Enter the guest's name and the domain Ponistra will be opened at, then press {t:machine.guest.create}.
 3. Once the guest runs, open the address shown and enter the code shown: you become that Ponistra's administrator.
 4. Back on the server's page, press {t:machine.ponistra.enroll}. The server takes the enrolment code from that Ponistra itself, so nothing is typed.
@@ -67,6 +73,7 @@ Another account's guest stays on the list, but only its owner opens its console 
 
 ## Limits
 
+- {t:machine.guests.down} lists guests that start with the server and those that failed; a guest without {t:machine.guest.autostart} counts as stopped on purpose.
 - Backups, guests and pools exist only on a server, not on a workstation.
 - {t:machine.backup.showPassword} is only on the server's own page; in Ponistra the password is among the computer's secrets.
 - A virtual machine's copy does not open as files; the whole guest is restored.

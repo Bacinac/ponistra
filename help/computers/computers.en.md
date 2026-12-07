@@ -1,29 +1,32 @@
 # Computers
 
-The Ponistra OS computers you manage are run from Ponistra: their pages, alerts, managers, disk recovery key and backup password.
+The Ponistra OS computers you manage are run from Ponistra: their state on one screen, their pages, alerts, managers, disk recovery key and backup password. Docker hosts stand beside them.
 
 ## How to use it
 
 ### Opening a computer
 
 1. On the module bar, press {t:rail.computers}. On a phone it is in the account menu. An administrator also reaches it through {t:admin.title}, {t:computers.title}.
-2. The left column lists the computers you manage. Beside each name is {t:computers.connected} or {t:computers.offline}, the number of alerts that last and, while something slows the computer, {t:machine.pressure.busy} or {t:machine.pressure.congested}. Below the name are its role ({t:computers.install.role.workstation} or {t:computers.install.role.server}), the version of Ponistra OS and the update channel ({t:computers.channel.stable} or {t:computers.channel.test}). For a computer that copies guests to another machine or keeps such copies, further lines say how long ago its stalest copy was made ({t:computers.copies.last}), how many copies it keeps ({t:computers.copies.kept}), which of its guests another machine now leads ({t:computers.copies.ledAway}), which copies it runs itself ({t:computers.copies.leads}) and which guests it holds stopped ({t:machine.standby.held}). A computer that was installed anew and enrolled again under another name instead shows Replaced by with the name of its new entry, there and beside its name on its page.
-3. Press a computer. Below its name are the computer's pages, the same as on its own page, and {t:computers.manage}.
-4. While you manage no computer, the page says: {t:computers.none}
+2. The first page has a card for each computer you manage. The card names its role ({t:computers.install.role.workstation} or {t:computers.install.role.server}), the version of Ponistra OS and the update channel ({t:computers.channel.stable} or {t:computers.channel.test}), says {t:machine.pressure.busy} or {t:machine.pressure.congested} while something slows the computer, and shows the gravest alert that lasts with its level ({t:computers.severity.info}, {t:computers.severity.warning} or {t:computers.severity.critical}) and how many more there are. A computer that is not connected says {t:computers.offline} and when it was last seen, without measurements.
+3. Below are the tiles: {t:machine.resource.cpu}, {t:machine.resource.memory} and {t:machine.chart.network} now, with their course over {t:computers.course}; {t:computers.disk} with the fullest pool or data disk; for a server also {t:machine.guests} (running / all), {t:computers.backup} with the age of the newest one, and {t:docker.kind.containers} (running / all) when its guests run Docker. {t:computers.failed} counts the backups or containers that failed. {t:computers.backup.none} and {t:computers.backup.unset} stand where there is no backup. Press a tile for its detail.
+4. For a server that copies guests to another machine or keeps such copies, a line says how long ago its stalest copy was made ({t:computers.copies.last}), how many copies it keeps ({t:computers.copies.kept}), which of its guests another machine now leads ({t:computers.copies.ledAway}), which copies it runs itself ({t:computers.copies.leads}) and which guests it holds stopped ({t:machine.standby.held}).
+5. A Docker host without Ponistra OS has a card with its containers alone.
+6. The left column lists the same computers, each with {t:computers.connected} or {t:computers.offline}, the congestion mark and the number of alerts that last. {t:docker.kind.containers} lists the containers of every Docker host. A computer that was installed anew and enrolled again under another name shows Replaced by with the name of its new entry, on its card, there and beside its name on its page.
+7. Press a computer. Below its name are the computer's pages, the same as on its own page. At the end of {t:machine.page.system} is what Ponistra keeps of it, also while the computer is not connected.
+8. While there is nothing to show, the page says: {t:computers.none}
 
-### Management
+### What Ponistra keeps of a computer
 
-1. Open the computer and press {t:computers.manage}.
-2. {t:computers.alerts} lists the alerts that last, with their level {t:computers.severity.info}, {t:computers.severity.warning} or {t:computers.severity.critical} and when they arose.
-3. Under {t:computers.managers}, choose a person in {t:computers.manager.add} and press {t:computers.manager.addButton}. A manager is removed with {t:computers.manager.remove} beside their name.
-4. Under {t:computers.secret.recovery_key} and {t:computers.secret.backup_password} stands {t:computers.secret.kept} with the time the computer handed them over, and under the key {t:computers.secret.disk} with the identifier of the encrypted disk it opens. Press {t:computers.secret.show} and confirm it is you. The key stands large in groups of four characters; {t:computers.secret.copy} copies it.
-5. {t:computers.openings} lists who opened which secret, when and from which address.
-6. Under {t:computers.remove}, press {t:computers.remove.button}. While Ponistra keeps the recovery key, the dialog offers {t:computers.remove.openKey}: open it and keep it before you confirm the removal.
-7. Right-clicking a computer in the left column offers {t:computers.manage} and {t:computers.remove.button}. For several computers at once long-press a computer or press it with {k:Mod}, add the others and choose {t:computers.remove.button} on the choice bar. The confirmation reads: {t:computers.remove.many} Several computers are removed at once only while Ponistra keeps a recovery key for none of them; remove a computer with a key on its own, so that you keep the key first.
+1. Open the computer and press {t:machine.page.system}.
+2. Under {t:computers.managers}, choose a person in {t:computers.manager.add} and press {t:computers.manager.addButton}. A manager is removed with {t:computers.manager.remove} beside their name.
+3. Under {t:computers.secret.recovery_key} and {t:computers.secret.backup_password} stands {t:computers.secret.kept} with the time the computer handed them over, and under the key {t:computers.secret.disk} with the identifier of the encrypted disk it opens. Press {t:computers.secret.show} and confirm it is you. The key stands large in groups of four characters; {t:computers.secret.copy} copies it.
+4. {t:computers.openings} lists who opened which secret, when and from which address.
+5. Under {t:computers.remove}, press {t:computers.remove.button}. While Ponistra keeps the recovery key, the dialog offers {t:computers.remove.openKey}: open it and keep it before you confirm the removal.
+6. Right-clicking a computer in the left column offers {t:machine.page.system} and {t:computers.remove.button}. For several computers at once long-press a computer or press it with {k:Mod}, add the others and choose {t:computers.remove.button} on the choice bar. The confirmation reads: {t:computers.remove.many} Several computers are removed at once only while Ponistra keeps a recovery key for none of them; remove a computer with a key on its own, so that you keep the key first.
 
 ### Workstation: users and taskbar
 
-1. Open a workstation and press {t:computers.manage}.
+1. Open a workstation and press {t:machine.page.system}.
 2. Under {t:computers.persons}, choose a person in {t:computers.person.add} and press {t:computers.manager.addButton}. Only these people sign in at the computer's screen, and the files of the computer belong to whichever of them is signed in on it. {t:computers.person.remove} beside a name removes a person.
 3. Under {t:computers.taskbar} stands {t:computers.taskbar.following} and the office's apps. {t:computers.taskbar.own} gives the computer a list of its own, which starts as the office's; {t:computers.taskbar.followOffice} brings it back to the office's list.
 4. On a list of its own, press {t:computers.app.add}, choose the {t:computers.app.kind} and press {t:computers.app.addButton}:
@@ -46,7 +49,7 @@ A computer stays connected to Ponistra over a link it opens itself, so it needs 
 
 While a computer is not connected, its name shows {t:computers.offline} and when it was last connected, and its pages show an error rather than old data.
 
-Only a manager sees the list. The first manager is the administrator who made the code the computer enrolled with; any manager adds other users of the installation. A computer always keeps at least one manager, so the last cannot be removed. When no manager is active any more, for example because their account was deleted, the computer appears to administrators under {t:computers.orphaned}. A person who is not a manager but owns a guest on the computer opens only that guest's console and snapshot files; the computer checks the ownership.
+Only a manager sees a computer. An administrator who has Docker hosts sees {t:rail.computers} even without a computer. The first manager is the administrator who made the code the computer enrolled with; any manager adds other users of the installation. A computer always keeps at least one manager, so the last cannot be removed. When no manager is active any more, for example because their account was deleted, the computer appears to administrators under {t:computers.orphaned}. A person who is not a manager but owns a guest on the computer opens only that guest's console and snapshot files; the computer checks the ownership.
 
 An alert that arises, changes its level or clears is sent to every active manager as a [notification](help:account/notifications) that opens the computer. An alert of level {t:computers.severity.critical} is sent with the highest urgency. Alerts are not sent by email.
 
@@ -62,7 +65,9 @@ A workstation's taskbar holds the apps Ponistra sends the computer over its link
 
 On a workstation enrolled in Ponistra, one Ponistra password opens the screen, its lock and Ponistra, for the people under {t:computers.persons} alone; no local password does. The computer asks Ponistra at every sign-in and unlock, which checks the password as its own sign-in does, directory passwords included, and counts a wrong one as a failed sign-in. An account with an authenticator app also gives its code when signing in after the computer starts or after a sign-out, never at the lock. The browser of the person who signed in opens in Ponistra without another sign-in, in a browser profile and a folder of their own. While Ponistra cannot be reached, the lock opens with the password last checked on that computer, and someone who never signed in there cannot sign in. A person removed from the list is signed out the next time the computer asks. The journal records such a sign-in as {t:journal.way.workstation}.
 
-The congestion mark comes from the computer's last minute of measurements and is read again every minute; its description says what slows the computer.
+The congestion mark comes from the computer's last minute of measurements; its description says what slows the computer. The cards ask every connected computer each minute. What a computer did not answer within 10 seconds shows as {t:computers.unsaid}. The line about guest copies then reads {t:computers.copies} {t:computers.unsaid}.
+
+Cards with a problem come first: an alert of level {t:computers.severity.warning} or {t:computers.severity.critical}, a server that is not connected, congestion, a disk at least 90% full, a failed backup, a guest led by another machine or held stopped, a failed container, or a Docker host that does not answer. A workstation that is off is no problem and comes last. Guests put aside by a restore and stopped copies of another machine's guests are not counted among {t:machine.guests}.
 
 The list and the state are read again as soon as they change, without reloading the page.
 

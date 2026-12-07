@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -7,27 +9,52 @@ import {
   SPANS,
   useHistory,
   usePressure,
+  useResources,
+  type History,
   type PressureNow,
+  type Resource,
+  type Resources,
   type Span,
   type Values,
 } from './api';
 import { Chart } from './Chart';
-import { card, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { card, Fact, Facts, Loaded, Meter, Pill, table, useFormats } from './parts';
 
+/** The machine's load in full, opened from the charts of Overview. */
 export function Pressure() {
   const { t } = useI18n();
   const now = usePressure();
-  const gathering = now.error instanceof MachineError && now.error.status === 503;
+  const resources = useResources();
   return (
     <div className="flex flex-col gap-6">
-      {gathering ? (
+      <Link to=".." relative="path" className="text-sm text-link hover:underline">
+        ← {t('machine.page.overview')}
+      </Link>
+      {gathering(now.error) ? (
         <p className="text-sm text-muted">{t('machine.pressure.gathering')}</p>
       ) : (
         <Loaded query={now}>{(data) => <Now now={data} />}</Loaded>
       )}
+      <Loaded query={resources}>{(data) => <ResourcesPart resources={data} />}</Loaded>
       <PressureHistory />
     </div>
   );
+}
+
+const gathering = (error: Error | null) => error instanceof MachineError && error.status === 503;
+
+/** The samples of a span, once the machine has gathered any. */
+export function Sampled({
+  query,
+  children,
+}: {
+  query: UseQueryResult<History, Error>;
+  children: (points: History['points']) => ReactNode;
+}) {
+  const { t } = useI18n();
+  if (gathering(query.error) || query.data?.points.length === 0)
+    return <p className="text-sm text-muted">{t('machine.pressure.gathering')}</p>;
+  return <Loaded query={query}>{(data) => children(data.points)}</Loaded>;
 }
 
 function Now({ now }: { now: PressureNow }) {
@@ -63,12 +90,7 @@ function Now({ now }: { now: PressureNow }) {
           {(
             [
               ['machine.measure.cpu', `${format.number(machine.cpu)} ${t('machine.cores')}`],
-              ['machine.measure.cpuWait', format.percent(machine.cpu_wait)],
               ['machine.measure.memory', format.bytes(machine.memory)],
-              ['machine.measure.memoryWait', format.percent(machine.memory_wait)],
-              ['machine.measure.memoryStall', format.percent(machine.memory_stall)],
-              ['machine.measure.ioWait', format.percent(machine.io_wait)],
-              ['machine.measure.ioStall', format.percent(machine.io_stall)],
               ['machine.measure.read', format.rate(machine.read)],
               ['machine.measure.write', format.rate(machine.write)],
               ['machine.measure.receive', format.rate(machine.receive)],
@@ -130,6 +152,69 @@ function Now({ now }: { now: PressureNow }) {
         </Headed>
       )}
     </>
+  );
+}
+
+const STALLS: { resource: Resource; kind: 'some' | 'full'; label: MessageKey }[] = [
+  { resource: 'cpu', kind: 'some', label: 'machine.psi.cpu.some' },
+  { resource: 'memory', kind: 'some', label: 'machine.psi.memory.some' },
+  { resource: 'memory', kind: 'full', label: 'machine.psi.memory.full' },
+  { resource: 'io', kind: 'some', label: 'machine.psi.io.some' },
+  { resource: 'io', kind: 'full', label: 'machine.psi.io.full' },
+];
+
+function ResourcesPart({ resources }: { resources: Resources }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const { memory } = resources;
+  const used = memory.total - memory.available;
+  const swapUsed = memory.swap_total - memory.swap_free;
+  return (
+    <Headed heading={t('machine.resources')}>
+      <Facts>
+        <Fact label="machine.load">
+          {resources.load.map((each) => format.number(each)).join(' · ')}
+        </Fact>
+        <Fact label="machine.memory">
+          <Meter share={(used / memory.total) * 100} label={t('machine.memory')} />
+          <span className="text-xs text-muted">
+            {format.bytes(used)} / {format.bytes(memory.total)}
+          </span>
+        </Fact>
+        {memory.swap_total > 0 && (
+          <Fact label="machine.swap">
+            <Meter share={(swapUsed / memory.swap_total) * 100} label={t('machine.swap')} />
+            <span className="text-xs text-muted">
+              {format.bytes(swapUsed)} / {format.bytes(memory.swap_total)}
+            </span>
+          </Fact>
+        )}
+      </Facts>
+      <table className={table}>
+        <thead>
+          <tr>
+            <th>{t('machine.pressure.now')}</th>
+            <th>10 s</th>
+            <th>60 s</th>
+            <th>300 s</th>
+          </tr>
+        </thead>
+        <tbody>
+          {STALLS.map(({ resource, kind, label }) => {
+            const stall = resources.pressure[resource]?.[kind];
+            if (!stall) return null;
+            return (
+              <tr key={label}>
+                <td>{t(label)}</td>
+                <td className="tabular-nums">{format.percent(stall.avg10)}</td>
+                <td className="tabular-nums">{format.percent(stall.avg60)}</td>
+                <td className="tabular-nums">{format.percent(stall.avg300)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Headed>
   );
 }
 
@@ -216,30 +301,24 @@ export function PressureHistory({ guest }: { guest?: string }) {
         </div>
       }
     >
-      {history.error instanceof MachineError && history.error.status === 503 ? (
-        <p className="text-sm text-muted">{t('machine.pressure.gathering')}</p>
-      ) : history.error ? (
-        <Failure error={history.error} />
-      ) : !history.data ? (
-        <p className="text-sm text-muted">{t('machine.loading')}</p>
-      ) : history.data.points.length === 0 ? (
-        <p className="text-sm text-muted">{t('machine.pressure.gathering')}</p>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          {CHARTS.map((chart) => (
-            <Chart
-              key={chart.title}
-              title={t(chart.title)}
-              times={history.data.points.map((point) => new Date(point.at))}
-              series={chart.measures.map((measure) => ({
-                label: t(measure.label),
-                values: history.data.points.map((point) => point.values[measure.key]),
-              }))}
-              format={units[chart.unit]}
-            />
-          ))}
-        </div>
-      )}
+      <Sampled query={history}>
+        {(points) => (
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            {CHARTS.map((chart) => (
+              <Chart
+                key={chart.title}
+                title={t(chart.title)}
+                times={points.map((point) => new Date(point.at))}
+                series={chart.measures.map((measure) => ({
+                  label: t(measure.label),
+                  values: points.map((point) => point.values[measure.key]),
+                }))}
+                format={units[chart.unit]}
+              />
+            ))}
+          </div>
+        )}
+      </Sampled>
     </Headed>
   );
 }

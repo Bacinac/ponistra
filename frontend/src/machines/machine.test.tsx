@@ -7,6 +7,7 @@ import { I18nProvider } from '../i18n';
 import { browser } from './api';
 import { MachinePage } from './MachinePage';
 import { MACHINE_ROUTES } from './routes';
+import { MachineSlots, type Slots } from './slots';
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -82,14 +83,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(path = '/') {
+function open(path = '/', slots: Slots = {}) {
   const router = createMemoryRouter(
     [{ path: '/', element: <MachinePage />, children: MACHINE_ROUTES }],
     { initialEntries: [path] },
   );
   render(
     <I18nProvider unchosen="en">
-      <RouterProvider router={router} />
+      <MachineSlots value={slots}>
+        <RouterProvider router={router} />
+      </MachineSlots>
     </I18nProvider>,
   );
   return router;
@@ -169,18 +172,180 @@ test('a machine without an account says how to make one', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('ponistra-agent account set');
 });
 
-test('the overview shows the state, the alerts and the machine; the desktop has no guests', async () => {
-  stub(signedIn('desktop'));
-  open('/');
+const pageNames = () =>
+  within(screen.getByRole('navigation', { name: 'Machine pages' }))
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+
+const sample = (at: string, extra: object = {}) => ({
+  at,
+  values: {
+    cpu_wait: 0,
+    memory_wait: 0,
+    memory_stall: 0,
+    io_wait: 0,
+    io_stall: 0,
+    cpu: 4,
+    memory: 8e9,
+    read: 1e6,
+    write: 2e6,
+    receive: 3e6,
+    send: 4e6,
+    ...extra,
+  },
+});
+
+test('the overview shows what is wrong; the desktop has no guests and its interfaces are in System', async () => {
+  const given = signedIn('desktop');
+  stub({
+    ...given,
+    'GET /api/v1/resources': {
+      body: {
+        ...given['GET /api/v1/resources'].body,
+        interfaces: [
+          {
+            name: 'wlp1s0',
+            kind: 'wifi',
+            mac: 'cc',
+            state: 'up',
+            addresses: ['192.168.1.14/24'],
+          },
+        ],
+      },
+    },
+  });
+  const router = open('/');
   expect(await screen.findByText('sda fails SMART')).toBeTruthy();
   expect(await screen.findByText('incus.service')).toBeTruthy();
   expect(screen.getByText('Fault')).toBeTruthy();
+  await waitFor(() => expect(pageNames()).toEqual(['Overview', 'Storage', 'System']));
+  expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+  expect(calls.some((call) => call.path === '/api/v1/guests')).toBe(false);
+  await router.navigate('/system');
   expect(await screen.findByText(/Ponistra OS 45\.3 · desktop/)).toBeTruthy();
-  const pages = screen.getByRole('navigation', { name: 'Machine pages' });
-  expect(within(pages).queryByRole('link', { name: 'Guests' })).toBeNull();
-  expect(within(pages).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe(
-    'page',
-  );
+  const wifi = within((await screen.findByText('wlp1s0')).closest('tr')!);
+  expect(wifi.getByText('Wi-Fi')).toBeTruthy();
+  expect(wifi.getByText('192.168.1.14/24')).toBeTruthy();
+});
+
+test('a healthy server shows its load, which opens in full, and only the guests that should run', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/machine/health': { body: { state: 'green', failed_units: [], faults: [] } },
+    'GET /api/v1/alerts': { body: [] },
+    'GET /api/v1/pressure/history': {
+      body: { step: 60, points: [sample('2026-11-25T09:00:00Z'), sample('2026-11-25T09:01:00Z')] },
+    },
+    'GET /api/v1/guests': {
+      body: [
+        guest('web'),
+        guest('db', { status: 'Stopped' }),
+        guest('spare', { status: 'Stopped', autostart: false }),
+        guest('before', { status: 'Stopped', replaced_at: '2026-11-25T09:00:00Z' }),
+        guest('fresh', { status: 'Creating' }),
+        guest('broken', { status: 'Error', autostart: false, error: 'no space left' }),
+      ],
+    },
+  });
+  const router = open('/');
+  const guests = within(await screen.findByRole('region', { name: 'Guests not running' }));
+  expect(guests.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+    '/guests/db',
+    '/guests/broken',
+  ]);
+  expect(guests.getByText('no space left')).toBeTruthy();
+  expect(pageNames()).toEqual(['Overview', 'Guests', 'Storage', 'Network', 'System']);
+  expect(screen.queryByRole('region', { name: 'Alerts' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'State of the machine' })).toBeNull();
+  const load = within(screen.getByRole('region', { name: 'Load' }));
+  expect(load.getAllByRole('link')).toHaveLength(4);
+  await user.click(load.getByRole('link', { name: 'Processor · 25 %' }));
+  expect(router.state.location.pathname).toBe('/pressure');
+  await user.click(await screen.findByRole('link', { name: '← Overview' }));
+  expect(router.state.location.pathname).toBe('/');
+});
+
+test('what Ponistra adds stands under a guest, on its page, on Overview and at the end of System', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [guest('web'), guest('db')] },
+    'GET /api/v1/guests/web': { body: guest('web') },
+    'GET /api/v1/recipes': { body: [] },
+  });
+  const slots = {
+    guestContainers: ({ name }: { name: string }) =>
+      name === 'web' ? <button type="button">containers of {name}</button> : null,
+    failedContainers: <p>failed containers</p>,
+    system: <p>management</p>,
+  };
+  const router = open('/', slots);
+  expect(await screen.findByText('failed containers')).toBeTruthy();
+  await router.navigate('/system');
+  expect(await screen.findByText('management')).toBeTruthy();
+  await router.navigate('/guests/web');
+  expect(await screen.findByRole('button', { name: 'containers of web' })).toBeTruthy();
+  await router.navigate('/guests');
+  await screen.findByRole('link', { name: 'db' });
+  const containers = await screen.findByRole('button', { name: 'containers of web' });
+  expect(containers.closest('tr')!.previousElementSibling!.textContent).toContain('web');
+
+  const chosen = () => document.querySelectorAll('[data-chosen]').length;
+  await user.keyboard('{Control>}');
+  await user.click(containers);
+  await user.keyboard('a{/Control}');
+  expect(chosen()).toBe(0);
+  await user.pointer({ keys: '[MouseRight]', target: containers });
+  expect(screen.queryByRole('menu')).toBeNull();
+  await user.keyboard('{Control>}');
+  await user.click(screen.getByRole('link', { name: 'web' }));
+  await user.keyboard('{/Control}');
+  expect(chosen()).toBe(1);
+  containers.focus();
+  await user.keyboard('{Escape}');
+  expect(chosen()).toBe(1);
+
+  cleanup();
+  stub({ ...signedIn('base'), 'GET /api/v1/machine': { status: 503, body: { error: 'offline' } } });
+  const away = open('/system', slots);
+  expect(await screen.findByText('management')).toBeTruthy();
+  await away.navigate('/');
+  expect(await screen.findByText('failed containers')).toBeTruthy();
+
+  cleanup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [guest('web')] },
+    'GET /api/v1/recipes': { body: [] },
+  });
+  open('/guests');
+  await screen.findByRole('link', { name: 'web' });
+  expect(document.querySelector('[data-under]')).toBeNull();
+});
+
+test('only the latest tasks stand on System until all are asked for', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/tasks': {
+      body: Array.from({ length: 12 }, (_, at) => ({
+        id: `t${at}`,
+        action: 'guest.start',
+        target: `guest-${at}`,
+        by: 'admin',
+        via: 'local',
+        status: 'ok',
+        started_at: '2026-11-25T09:00:00Z',
+        finished_at: '2026-11-25T09:01:00Z',
+      })),
+    },
+  });
+  open('/system');
+  expect(await screen.findByText('guest-9')).toBeTruthy();
+  expect(screen.queryByText('guest-10')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Show all' }));
+  expect(screen.getByText('guest-11')).toBeTruthy();
 });
 
 test('a full battery is not an alarm, a nearly empty one and a nearly full disk are', async () => {
@@ -209,9 +374,11 @@ test('a full battery is not an alarm, a nearly empty one and a nearly full disk 
   });
   const alarmed = (label: string) =>
     screen.getByRole('meter', { name: label }).firstElementChild!.classList.contains('bg-danger');
-  open('/');
+  open('/storage');
   await screen.findByRole('meter', { name: '/var' });
   expect(alarmed('/var')).toBe(true);
+  cleanup();
+  open('/system');
   await screen.findByRole('meter', { name: 'BAT0' });
   expect(alarmed('BAT0')).toBe(false);
   expect(alarmed('BAT1')).toBe(true);
@@ -231,9 +398,9 @@ test('a session that ends brings the sign-in back in place of the page', async (
   const router = open('/');
   await screen.findByText('office-pc', { selector: 'span' });
   expired = true;
-  await router.navigate('/tasks');
+  await router.navigate('/system');
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
-  expect(router.state.location.pathname).toBe('/tasks');
+  expect(router.state.location.pathname).toBe('/system');
 });
 
 test('a guest from a recipe sends only what differs from the recipe', async () => {
@@ -521,7 +688,7 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
       body: { state: 'connecting', url: 'https://office.example', recovery_key: 'machine' },
     },
   });
-  open('/ponistra');
+  open('/system');
   await user.click(await screen.findByRole('button', { name: 'Enroll in Ponistra' }));
   const dialog = await screen.findByRole('dialog');
   await user.type(within(dialog).getByLabelText('Code from Ponistra'), 'abc-123');
@@ -543,10 +710,9 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
     'GET /api/v1/image': { body: image() },
     'POST /api/v1/image/channel': { status: 202, body: {} },
   });
-  const router = open('/ponistra');
-  expect((await screen.findByRole('alert')).textContent).toContain('still on the machine');
+  open('/system');
+  expect(await screen.findByText(/still on the machine/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Leave Ponistra' })).toBeTruthy();
-  await router.navigate('/image');
   await user.click(await screen.findByRole('button', { name: 'Switch to test' }));
   await waitFor(() =>
     expect(calls.find((call) => call.path === '/api/v1/image/channel')?.body).toEqual({
@@ -742,7 +908,7 @@ test('a backup rule is given again whole, its variables with their values', asyn
     'GET /api/v1/backup/copies': { body: [] },
     'PUT /api/v1/backup': { body: { rule: backup.rule } },
   });
-  open('/backups');
+  open('/storage');
   expect(await screen.findByText('s3:s3.example/bucket')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Edit rule' }));
   const dialog = await screen.findByRole('dialog');
@@ -780,7 +946,7 @@ test('a server without Ponistra sets one up in a guest and enrolls in it without
       body: { error: 'no administrator yet: open the address and enter the setup code first' },
     },
   });
-  open('/ponistra');
+  open('/system');
   const here = await screen.findByRole('region', { name: 'No Ponistra here' });
   expect(
     (
@@ -837,7 +1003,7 @@ test('a pool is scrubbed now or set to a longer interval', async () => {
     'PUT /api/v1/pools/tank': { body: {} },
     'POST /api/v1/pools/tank/scrub': { status: 202, body: {} },
   });
-  open('/disks');
+  open('/storage');
   await user.selectOptions(await screen.findByLabelText('Scrub every · tank'), 'quarterly');
   await user.click(screen.getByRole('button', { name: 'Scrub now' }));
   await waitFor(() =>
@@ -857,7 +1023,7 @@ test("Ponistra's accounts sign in through Ponistra, a local account stays for wh
       body: { error: 'not signed in', ponistra: 'https://ponistra.example/' },
     },
   });
-  const router = open('/tasks?sign_in_error=refused');
+  const router = open('/system?sign_in_error=refused');
   const ponistra = await screen.findByRole('link', { name: 'Sign in with Ponistra' });
   expect(ponistra.getAttribute('href')).toMatch(/^\/api\/session\/ponistra\?next=/);
   expect(screen.getByRole('alert').textContent).toBe(
@@ -881,7 +1047,7 @@ test('a session through Ponistra that ends goes back through Ponistra without as
   const router = open('/');
   expect(await screen.findByText('ana@example.com · Ponistra')).toBeTruthy();
   expired = true;
-  await router.navigate('/tasks');
+  await router.navigate('/system');
   await waitFor(() => expect(assign).toHaveBeenCalled());
   expect(assign.mock.calls[0][0]).toMatch(/^\/api\/session\/ponistra\?next=/);
   assign.mockRestore();
@@ -900,7 +1066,7 @@ test('a claimed Ponistra guest offers only its one enrolment, without the spent 
       ],
     },
   });
-  open('/ponistra');
+  open('/system');
   const here = await screen.findByRole('region', { name: 'No Ponistra here' });
   expect(await within(here).findByRole('button', { name: 'Enroll in Ponistra' })).toBeTruthy();
   expect(within(here).queryByRole('link', { name: 'https://ponistra.office.example/' })).toBeNull();
@@ -929,11 +1095,11 @@ test('a disk whose SMART cannot be read shows a dash, and temperatures are whole
       },
     },
   });
-  open('/disks');
+  open('/storage');
   expect((await screen.findByTitle(unread)).textContent).toBe('—');
   expect(screen.queryByText(unread)).toBeNull();
   cleanup();
-  open('/');
+  open('/system');
   expect(await screen.findByText('33 °C')).toBeTruthy();
   expect(screen.getByText('85 °C')).toBeTruthy();
 });

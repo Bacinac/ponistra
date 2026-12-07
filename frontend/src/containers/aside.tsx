@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ApiError } from '../api';
 import { useSession } from '../auth';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
@@ -23,6 +24,7 @@ import {
   isGuestHost,
   useDockerChange,
   useDockerHosts,
+  useReached,
   useStack,
   VERBS,
   type Container,
@@ -42,17 +44,20 @@ export type Open =
   { type: 'verb'; verb: Verb } | { type: 'logs' | 'shell'; container: Container } | null;
 
 /** The state of a container as a word and a colour, the same in every list of Docker. */
-export function StateLabel({ container }: { container: Pick<Container, 'state' | 'status'> }) {
+export function StateLabel({ container }: { container: Container }) {
   const { t } = useI18n();
+  const { state, failed } = container;
+  // Docker says unhealthy only in its status, the container's state being running all the same.
+  const shown = failed && state === 'running' ? 'unhealthy' : state;
   const tone =
-    container.state === 'running'
-      ? 'text-accent'
-      : container.state === 'exited' || container.state === 'created'
-        ? 'text-muted'
-        : 'text-danger';
+    failed || !['running', 'exited', 'created'].includes(state)
+      ? 'text-danger'
+      : state === 'running'
+        ? 'text-accent'
+        : 'text-muted';
   return (
     <span className={`text-sm whitespace-nowrap ${tone}`} title={container.status}>
-      {t(`docker.state.${container.state}` as 'docker.state.running')}
+      {t(`docker.state.${shown}` as 'docker.state.running')}
     </span>
   );
 }
@@ -128,7 +133,7 @@ export function Opened({
 /** Beside a folder of a Docker host's files (D55): the stack its compose file makes, its
  * containers and what compose does with it; at the files' root, the way to the host. A location's
  * only an administrator sees, as Docker on a host is root on it; a guest's who manages its machine
- * (DT9), as its files are root's in it too. */
+ * (DT9), as its files are root's in it too, and nothing in a guest without Docker. */
 export function ContainersAside({
   host,
   path,
@@ -144,10 +149,18 @@ export function ContainersAside({
   const known =
     isGuestHost(host) || (hosts.data?.hosts.some((each) => each.location === host) ?? false);
   const stack = useStack(host, path, known, listedAt);
+  // A folder without a compose file does not tell whether the guest has Docker at all.
+  const reached = useReached(host, isGuestHost(host) && path === '' && stack.data?.file === null);
   const [open, setOpen] = useState<Open>(null);
   const [failed, setFailed] = useState<Error | null>(null);
   const navigate = useNavigate();
-  if (!known) return null;
+  const codeOf = (error: Error | null) => (error instanceof ApiError && error.code) || '';
+  // Only a guest is asked whether it has Docker; one that is not running cannot tell.
+  const none =
+    isGuestHost(host) &&
+    (codeOf(stack.error) === 'docker_missing' ||
+      ['docker_missing', 'docker_guest_not_running'].includes(codeOf(reached.error)));
+  if (!known || none) return null;
   const toHost = (
     <Link to={hostHref(host)} className={button}>
       <Server size={16} aria-hidden />
@@ -165,7 +178,9 @@ export function ContainersAside({
       </section>
     );
   if (!stack.data?.file)
-    return path === '' && stack.isSuccess ? <div className="pb-2">{toHost}</div> : null;
+    return path === '' && stack.isSuccess && !reached.isLoading ? (
+      <div className="pb-2">{toHost}</div>
+    ) : null;
   const { file, containers, said } = stack.data;
   return (
     <section

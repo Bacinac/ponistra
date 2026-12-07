@@ -21,6 +21,7 @@ import { Firewall } from './Firewall';
 import { statusTone } from './Guests';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
 import { PressureHistory } from './Pressure';
+import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';
 import { Tasks } from './Tasks';
@@ -48,6 +49,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const { t } = useI18n();
   const format = useFormats();
   const keeps = useKeeps();
+  const { guestContainers } = useSlots();
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const act = useMachineWrite((api, { action, force }: { action: GuestAction; force: boolean }) =>
@@ -219,6 +221,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
           <Fact label="machine.guest.lastUsedAt">{format.date(guest.last_used_at)}</Fact>
         </Facts>
       </section>
+      {guestContainers?.(guest)}
       {!underway(guest) && guest.status !== 'Error' && (
         <>
           <Snapshots guest={guest} files={!others} />

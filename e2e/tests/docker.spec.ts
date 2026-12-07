@@ -76,7 +76,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   const stacks = await addLocation(page, name, 'stacks');
   const locationId = locationOf(stacks);
 
-  await page.goto('/network');
+  await page.goto('/computers/containers');
   const hosts = page.getByRole('region', { name: 'Docker domaćini' });
   await hosts.getByRole('button', { name: 'Novi Docker domaćin' }).click();
   const added = page.getByRole('dialog', { name: 'Novi Docker domaćin' });
@@ -117,7 +117,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   await expect(logs).toContainText('zdravo');
   await page.keyboard.press('Escape');
 
-  await page.goto(`/docker/${locationId}`);
+  await page.goto(`/computers/containers/${locationId}`);
   await expect(page.getByText(/Docker \d+\.\d+/)).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: `${folder}-app-1` })).toContainText(
     'radi',
@@ -133,7 +133,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   await page.keyboard.press('Escape');
   await expect(stack).toContainText('Stog nije pokrenut.');
 
-  await page.goto('/network');
+  await page.goto('/computers/containers');
   await row.getByRole('button', { name: 'Radnje' }).click();
   await page.getByRole('menuitem', { name: 'Ukloni domaćina' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Ukloni domaćina' }).click();

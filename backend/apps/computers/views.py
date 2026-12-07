@@ -4,7 +4,6 @@ managers and sealed secrets, and the machine's own API reached through its link,
 A manager reaches the whole of a machine's API; anyone else only the console and the snapshot
 files of a guest the machine names them the owner of (decision z7), which the agent checks too."""
 
-import asyncio
 import json
 import re
 import secrets
@@ -17,9 +16,11 @@ from django.utils import timezone
 
 from apps.blobs import store
 from apps.blobs.models import Upload
+from apps.containers.models import Host
 from apps.core.api import Refused, api, body, optional_id
 from apps.core.asyncdb import database
 from apps.core.sealed import opened
+from apps.locations.reach import roles
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
@@ -27,8 +28,6 @@ from . import link, machine, seat, streams
 from .models import Code, Computer, Manager, Opening, Person, Taskbar
 
 CHANGES = ("POST", "DELETE")
-# How long the list waits for a machine's last minute before it shows none.
-PRESSURE = 10
 LIFETIME = timedelta(days=7)
 # Without look-alikes (0/O, 1/I/L), in groups of four: read off a screen and typed on a machine.
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -153,6 +152,8 @@ def _listed(user) -> dict:
         "orphaned": [_described(each, replaced) for each in orphaned],
         "codes": [_code(each) for each in codes],
         "can_add": user.is_staff,
+        # Računala holds the Docker hosts too, so an administrator with those alone sees it.
+        "docker": user.is_staff and Host.objects.filter(location__in=roles(user)).exists(),
         "taskbar": seat.office(),
     }
 
@@ -291,71 +292,6 @@ async def taskbar(request):
     apps = await _office(request.user, body(request).get("apps"))
     unsent = await seat.spread(apps, link.account(request.user))
     return JsonResponse({"unsent": unsent})
-
-
-@database
-def _linked(user) -> list[Computer]:
-    return [each for each in Computer.objects.managed(user) if link.connected(each)]
-
-
-async def _causes(found: Computer, account: str):
-    try:
-        async with asyncio.timeout(PRESSURE):
-            status, _, answer = await link.requested(found, "GET", "/v1/pressure", account)
-    except TimeoutError:
-        return None
-    if status != 200:
-        return None
-    try:
-        causes = json.loads(answer).get("causes")
-    except ValueError, AttributeError:
-        return None
-    return causes if isinstance(causes, list) else None
-
-
-@api("GET")
-async def pressure(request):
-    """What slows each linked computer the person manages down this minute (the machine's
-    `causes`), null for one that did not say."""
-    linked = await _linked(request.user)
-    account = link.account(request.user)
-    causes = await asyncio.gather(*(_causes(each, account) for each in linked))
-    return JsonResponse({str(each.pk): given for each, given in zip(linked, causes, strict=True)})
-
-
-async def _agent_list(found: Computer, path: str, account: str):
-    try:
-        async with asyncio.timeout(PRESSURE):
-            status, _, answer = await link.requested(found, "GET", path, account)
-    except TimeoutError:
-        return None
-    if status != 200:
-        return None
-    try:
-        listed = json.loads(answer)
-    except ValueError:
-        return None
-    return listed if isinstance(listed, list) else None
-
-
-async def _copies(found: Computer, account: str):
-    standby, kept = await asyncio.gather(
-        _agent_list(found, "/v1/transfer/standby", account),
-        _agent_list(found, "/v1/transfer/copies", account),
-    )
-    if standby is None and kept is None:
-        return None
-    return {"standby": standby or [], "copies": kept or []}
-
-
-@api("GET")
-async def copies(request):
-    """How the guest copies stand on each linked computer the person manages: the standbys it
-    keeps of its own guests and the copies of others' it holds, null for one that did not say."""
-    linked = await _linked(request.user)
-    account = link.account(request.user)
-    stands = await asyncio.gather(*(_copies(each, account) for each in linked))
-    return JsonResponse({str(each.pk): given for each, given in zip(linked, stands, strict=True)})
 
 
 @api("POST", confirmed=("POST",))

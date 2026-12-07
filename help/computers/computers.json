@@ -14,9 +14,9 @@
     "computers.replacedBy"
   ],
   "describes": {
-    "frontend/src/computers/page.tsx#ComputersPage": "0562a65e0685",
-    "frontend/src/computers/page.tsx#Side": "85db14b8fecd",
-    "frontend/src/computers/page.tsx#Pages": "986df168baaa",
+    "frontend/src/computers/page.tsx#ComputersPage": "69144a2af2b1",
+    "frontend/src/computers/page.tsx#Side": "c85eba5107f3",
+    "frontend/src/computers/page.tsx#Pages": "f855005bddc7",
     "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",
     "frontend/src/computers/page.tsx#Removal": "ed8462636c2a",
@@ -37,12 +37,17 @@
     "frontend/src/computers/taskbar.tsx#TaskbarApps": "fdc6f648357f",
     "frontend/src/computers/taskbar.tsx#Adding": "ab04214fa3c6",
     "backend/apps/computers/views.py#taskbar": "7fe4a5531734",
-    "backend/apps/computers/views.py#pressure": "394122f83845",
     "backend/apps/computers/seat.py#sent": "0ff76e4d0ec6",
     "backend/apps/computers/seat.py#checked": "4187bcc255d4",
     "backend/apps/computers/views.py#persons": "4a9d3d9b4003",
     "backend/apps/computers/views.py#person": "afa0224ff8e3",
     "backend/apps/computers/persons.py#verify": "e22ee7b5a85d",
-    "backend/apps/computers/persons.py#session": "6161e974937d"
+    "backend/apps/computers/persons.py#session": "6161e974937d",
+    "frontend/src/computers/cards.tsx#Cards": "46d5d3ed51dd",
+    "frontend/src/computers/cards.tsx#troubled": "cda24b774b6d",
+    "frontend/src/computers/cards.tsx#ComputerCard": "407c9c3b7ff7",
+    "frontend/src/computers/cards.tsx#Measured": "b549b8f65af0",
+    "frontend/src/computers/cards.tsx#HostCard": "da97253aef94",
+    "backend/apps/computers/summary.py#summary": "d8a19a113d9a"
   }
 }

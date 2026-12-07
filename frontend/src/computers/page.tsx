@@ -1,21 +1,25 @@
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { useSession } from '../auth';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ContainersView } from '../containers/all';
+import { FailedContainers, GuestContainers } from '../containers/guest';
+import { DockerHostView } from '../containers/host';
 import { ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
-import { Frame, useWide } from '../frame';
+import { Frame, PrimaryAction } from '../frame';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MachineAccount, MachineContext, newMachineQueryClient, useMachine } from '../machines/api';
-import { Pill, useFormats } from '../machines/parts';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
+import { MachineSlots, type Slots } from '../machines/slots';
 import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
+import { Cards, Congestion, described, raised, replacedBy } from './cards';
 import {
   AppClientProvider,
   computerApi,
@@ -27,17 +31,14 @@ import {
   useOfficeTaskbar,
   usePersonAdded,
   usePersonRemoved,
-  useCopySummaries,
-  usePressures,
   useRemoved,
   useSecretOpened,
   useSticks,
+  useSummary,
   useTakenOver,
   useWorkstation,
   type Answers,
   type App,
-  type Cause,
-  type Copies,
   type Computer,
   type Detail,
   type Listed,
@@ -54,10 +55,6 @@ import { TaskbarApps, workstation } from './taskbar';
 const tab =
   'rounded px-3 py-1.5 text-sm hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent';
 
-function raised(computer: Computer) {
-  return computer.alerts.filter((alert) => !alert.cleared_at);
-}
-
 /** Računala (C4): the computers the person manages, each with its machine's own pages run
  * through Ponistra and what Ponistra keeps of it. */
 export function ComputersPage() {
@@ -72,10 +69,7 @@ export function ComputersPage() {
       side={data && <Side listed={data} />}
       primary={
         data?.can_add && (
-          <button type="button" className={primaryButton} onClick={() => setAdding(true)}>
-            <Plus size={16} aria-hidden className="mr-1 inline" />
-            {t('computers.add')}
-          </button>
+          <PrimaryAction icon={Plus} label={t('computers.add')} onClick={() => setAdding(true)} />
         )
       }
     >
@@ -86,7 +80,10 @@ export function ComputersPage() {
       )}
       {data && (
         <Routes>
-          <Route index element={<First listed={data} />} />
+          <Route index element={<Cards listed={data} />} />
+          <Route path="containers" element={<ContainersView />} />
+          <Route path="containers/:location" element={<DockerHostView />} />
+          <Route path="containers/:computer/:guest" element={<DockerHostView />} />
           <Route
             path="taskbar"
             element={
@@ -109,110 +106,13 @@ export function ComputersPage() {
   );
 }
 
-function First({ listed }: { listed: Listed }) {
-  const { t } = useI18n();
-  const wide = useWide();
-  const first = listed.computers[0];
-  if (first && wide) return <Navigate to={first.id} replace />;
-  if (first) return null;
-  return <p className="text-sm text-muted">{t('computers.none')}</p>;
-}
-
-const ROLES: Record<string, MessageKey> = {
-  server: 'computers.install.role.server',
-  workstation: 'computers.install.role.workstation',
-};
-const VARIANT_ROLES: Record<string, string> = { base: 'server', desktop: 'workstation' };
-const CHANNELS: Record<string, MessageKey> = {
-  stable: 'computers.channel.stable',
-  test: 'computers.channel.test',
-};
-
-/** What sets one computer apart in the list: its role, the version it runs and the channel it
- * follows, or the record that replaced it. */
-function described(computer: Computer, t: (key: MessageKey) => string) {
-  if (computer.replaced_by) return replacedBy(computer.replaced_by, t);
-  const image = computer.facts.image;
-  const role = image?.role || VARIANT_ROLES[computer.facts.machine?.os?.variant ?? ''];
-  const channel = image?.channel;
-  return [
-    role && ROLES[role] ? t(ROLES[role]) : role,
-    image?.booted?.version,
-    channel && CHANNELS[channel] ? t(CHANNELS[channel]) : channel,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-function replacedBy(name: string, t: (key: MessageKey) => string) {
-  return t('computers.replacedBy').replace('{name}', name);
-}
-
-function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
-  const { t } = useI18n();
-  if (!causes?.length) return null;
-  const congested = causes.some((cause) => cause.level === 'congested');
-  return (
-    <span title={causes.map((cause) => cause.text).join('\n')}>
-      <Pill tone={congested ? 'bad' : 'quiet'}>
-        {t(congested ? 'machine.pressure.congested' : 'machine.pressure.busy')}
-      </Pill>
-    </span>
-  );
-}
-
-/** What a computer's guest copies say: how old its stalest copy is, which of its guests are led by
- * another machine (the copy runs or ran) or by this one (it runs a copy), and those held stopped. */
-function CopyLine({ copies }: { copies: Copies | null | undefined }) {
-  const { t, formatNumber } = useI18n();
-  const format = useFormats();
-  if (!copies || (copies.standby.length === 0 && copies.copies.length === 0)) return null;
-  const stalest = copies.standby.some((each) => !each.last_ok)
-    ? undefined
-    : copies.standby.map((each) => each.last_ok!).sort()[0];
-  const away = copies.standby.filter((each) => each.copy === 'runs' || each.copy === 'ran');
-  const here = copies.copies.filter((each) => each.running || each.started_at);
-  const held = [...copies.standby, ...copies.copies].filter((each) => each.held);
-  return (
-    <span className="flex flex-col text-xs font-normal text-muted">
-      {copies.standby.length > 0 && (
-        <span className="truncate">
-          {t('computers.copies.last')} {stalest ? format.age(stalest) : '—'}
-        </span>
-      )}
-      {copies.copies.length > 0 && (
-        <span className="truncate">
-          {t('computers.copies.kept')} {formatNumber(copies.copies.length)}
-        </span>
-      )}
-      {away.length > 0 && (
-        <span className="truncate text-danger">
-          {t('computers.copies.ledAway')}{' '}
-          {away.map((each) => `${each.guest} → ${each.target}`).join(', ')}
-        </span>
-      )}
-      {here.length > 0 && (
-        <span className="truncate text-danger">
-          {t('computers.copies.leads')} {here.map((each) => each.guest).join(', ')}
-        </span>
-      )}
-      {held.length > 0 && (
-        <span className="truncate text-danger" title={held.map((each) => each.held).join('\n')}>
-          {t('machine.standby.held')} {held.map((each) => each.guest).join(', ')}
-        </span>
-      )}
-    </span>
-  );
-}
-
 function Side({ listed }: { listed: Listed }) {
   const { t, formatDate, formatNumber } = useI18n();
   const deleted = useCodeDeleted();
   const taken = useTakenOver();
   const navigate = useNavigate();
   const linked = listed.computers.some((computer) => computer.connected);
-  const pressures = usePressures(linked);
-  const copies = useCopySummaries(linked);
+  const summaries = useSummary(linked);
   const choice = useChoice(listed.computers.map((computer) => computer.id));
   const [removing, setRemoving] = useState<Computer[] | null>(null);
   const removed = useRemoved();
@@ -222,9 +122,9 @@ function Side({ listed }: { listed: Listed }) {
   const actionsOf = (on: Computer[]): RowAction[] => [
     {
       icon: Settings,
-      label: t('computers.manage'),
+      label: t('machine.page.system'),
       disabled: on.length !== 1,
-      onSelect: () => void navigate(`/computers/${on[0].id}/manage`),
+      onSelect: () => void navigate(`/computers/${on[0].id}/system`),
     },
     {
       icon: Trash2,
@@ -284,7 +184,9 @@ function Side({ listed }: { listed: Listed }) {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-2">
                   <span className="flex-1 truncate">{computer.name}</span>
-                  {computer.connected && <Congestion causes={pressures.data?.[computer.id]} />}
+                  {computer.connected && (
+                    <Congestion causes={summaries.data?.[computer.id]?.causes} />
+                  )}
                   {raised(computer).length > 0 && (
                     <span className="text-xs text-danger">{raised(computer).length}</span>
                   )}
@@ -292,11 +194,13 @@ function Side({ listed }: { listed: Listed }) {
                 <span className="truncate text-xs font-normal text-muted">
                   {described(computer, t)}
                 </span>
-                {computer.connected && <CopyLine copies={copies.data?.[computer.id]} />}
               </span>
             </NavLink>
           )}
         </ChoiceList>
+        <NavLink to="/computers/containers" className={sideRow}>
+          {t('docker.kind.containers')}
+        </NavLink>
         {listed.can_add && (
           <>
             <NavLink to="/computers/taskbar" className={sideRow}>
@@ -344,7 +248,7 @@ function Side({ listed }: { listed: Listed }) {
                 disabled={taken.isPending}
                 onClick={() =>
                   taken.mutate(computer.id, {
-                    onSuccess: () => navigate(`/computers/${computer.id}/manage`),
+                    onSuccess: () => navigate(`/computers/${computer.id}/system`),
                   })
                 }
               >
@@ -424,7 +328,7 @@ function ComputerView({ id, listed }: { id: string; listed: Listed }) {
       <AppClientProvider value={app}>
         <MachineContext value={api}>
           <MachineAccount value={account}>
-            <Pages detail={detail.data} listed={listed} />
+            <Pages app={app} detail={detail.data} listed={listed} />
           </MachineAccount>
         </MachineContext>
       </AppClientProvider>
@@ -432,13 +336,26 @@ function ComputerView({ id, listed }: { id: string; listed: Listed }) {
   );
 }
 
-function Pages({ detail, listed }: { detail: Detail; listed: Listed }) {
+function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; listed: Listed }) {
   const { t, formatDate } = useI18n();
   const base = useMachine().data?.os.variant === 'base';
-  const pages = useRoutes([
-    ...MACHINE_ROUTES,
-    { path: 'manage', element: <Manage detail={detail} listed={listed} /> },
-  ]);
+  const pages = useRoutes(MACHINE_ROUTES);
+  const slots = useMemo<Slots>(
+    () => ({
+      guestContainers: (guest) => (
+        <QueryClientProvider client={app}>
+          <GuestContainers computer={detail.id} guest={guest.name} />
+        </QueryClientProvider>
+      ),
+      failedContainers: (
+        <QueryClientProvider client={app}>
+          <FailedContainers computer={detail.id} />
+        </QueryClientProvider>
+      ),
+      system: <Manage detail={detail} listed={listed} />,
+    }),
+    [app, detail, listed],
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -469,35 +386,15 @@ function Pages({ detail, listed }: { detail: Detail; listed: Listed }) {
             {t(page.label)}
           </NavLink>
         ))}
-        <NavLink to={`/computers/${detail.id}/manage`} className={tab}>
-          {t('computers.manage')}
-        </NavLink>
       </nav>
-      {pages}
+      <MachineSlots value={slots}>{pages}</MachineSlots>
     </div>
   );
 }
 
 function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
-  const { t, formatDate } = useI18n();
-  const alerts = raised(detail);
   return (
     <div className="flex max-w-2xl flex-col gap-8">
-      {alerts.length > 0 && (
-        <Headed heading={t('computers.alerts')}>
-          <ul className="flex flex-col gap-1 text-sm">
-            {alerts.map((alert) => (
-              <li key={alert.key} className="flex gap-2">
-                <span className={alert.severity === 'critical' ? 'text-danger' : 'text-ink'}>
-                  {t(`computers.severity.${alert.severity}` as MessageKey)}
-                </span>
-                <span className="flex-1">{alert.text}</span>
-                <span className="text-muted">{formatDate(alert.raised_at)}</span>
-              </li>
-            ))}
-          </ul>
-        </Headed>
-      )}
       {workstation(detail) && <RemoteHelp detail={detail} />}
       <PeopleList detail={detail} people="managers" />
       {workstation(detail) && <Workstation detail={detail} listed={listed} />}

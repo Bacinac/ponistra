@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, answered, csrfToken, deleteJson, getJson, postJson } from '../api';
 import type { MessageKey } from '../i18n/hr';
-import { errorMessage } from '../tree';
+import { codeText, errorMessage } from '../tree';
 
 /** A Docker host as the administrator sees it: the location it is, and the line its account's
  * `authorized_keys` takes for Ponistra's key. */
@@ -34,6 +34,8 @@ export interface Container {
   image: string;
   state: string;
   status: string;
+  /** It restarts over and over, is dead or unhealthy, or ended with an error. */
+  failed: boolean;
   created?: string | null;
   project?: string;
   service: string;
@@ -93,7 +95,7 @@ export const HOSTS = [CONTAINERS, 'hosts'];
  * a Ponistra OS machine, whose Docker comes over the machine's link (DT9). */
 export const guestHost = (computer: string, guest: string) => `${computer}/${guest}`;
 export const isGuestHost = (host: string) => host.includes('/');
-export const hostHref = (host: string) => `/docker/${host}`;
+export const hostHref = (host: string) => `/computers/containers/${host}`;
 const base = (host: string) => {
   const [computer, guest] = host.split('/');
   return guest === undefined
@@ -113,27 +115,57 @@ export function useDockerHosts(enabled = true) {
   });
 }
 
-/** One Docker host's containers in the list of every host, or why it gave none. */
+/** One Docker host's containers in the list of every host, the failed ones first, or why it gave
+ * none; a guest names its machine and itself. */
 export interface HostContainers {
   host: string;
   name: string;
+  computer?: string;
+  guest?: string;
   containers?: Container[];
+  counts?: { total: number; running: number; failed: number };
   error?: string;
   detail?: string;
 }
 
-export function useEverywhere() {
+/** Every Docker host the user reaches, those with a failure first, or only a machine's guests. */
+export function useEverywhere(computer?: string) {
   return useQuery({
-    queryKey: [CONTAINERS, 'all'],
-    queryFn: () => getJson<{ hosts: HostContainers[] }>('/api/containers/all'),
+    queryKey: [CONTAINERS, 'all', computer ?? ''],
+    queryFn: () =>
+      getJson<{ hosts: HostContainers[] }>(
+        `/api/containers/all${computer ? `?${new URLSearchParams({ computer }).toString()}` : ''}`,
+      ),
     retry: false,
   });
 }
 
-export function useReached(host: string) {
+/** What a running container takes: `cpu` in percent of one core, `memory` in bytes. */
+export interface Usage {
+  cpu: number;
+  memory: number;
+}
+
+const USAGE_EVERY = 10_000;
+
+/** What each running container of the host takes, by its id, asked again and again only while a
+ * list shows it. */
+export function useUsage(host: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['container-usage', host],
+    queryFn: () => getJson<{ usage: Record<string, Usage> }>(`${base(host)}/usage`),
+    select: (data) => data.usage,
+    enabled,
+    refetchInterval: USAGE_EVERY,
+    retry: false,
+  });
+}
+
+export function useReached(host: string, enabled = true) {
   return useQuery({
     queryKey: [CONTAINERS, 'host', host],
     queryFn: () => getJson<Reached>(base(host)),
+    enabled,
     retry: false,
   });
 }
@@ -209,6 +241,10 @@ export async function streamed(
     heard(value);
   }
 }
+
+/** What a host in the list of every host gave instead of its containers. */
+export const hostError = (host: HostContainers, t: (key: MessageKey) => string) =>
+  [codeText(host.error ?? '', t), host.detail].filter(Boolean).join('\n');
 
 /** The error as the page says it, and below it what Docker or compose said in its own words. */
 export function dockerError(error: Error, t: (key: MessageKey) => string): string {

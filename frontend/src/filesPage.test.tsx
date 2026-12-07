@@ -101,8 +101,8 @@ test('Computers in the column of Files: the guests of each machine managed, thei
           id: URED,
           name: 'ured',
           guests: [
-            { name: 'baza', kind: 'vm', status: 'Running', recipe: '' },
-            { name: 'web', kind: 'lxc', status: 'Stopped', recipe: '' },
+            { name: 'baza', kind: 'vm', status: 'Running' },
+            { name: 'web', kind: 'lxc', status: 'Stopped' },
           ],
         },
         { id: KUCA, name: 'kuca', guests: [], error: 'guest_offline' },
@@ -114,6 +114,8 @@ test('Computers in the column of Files: the guests of each machine managed, thei
       const entries = path ? [] : [{ name: 'etc', kind: 'folder', size: null, modified: null }];
       return { path, entries };
     },
+    'GET /api/containers/guests/:computer/:guest/stack': () =>
+      Response.json({ error: 'docker_missing' }, { status: 404 }),
   });
   const { user, router, settled } = open('/files');
   await settled();
@@ -144,7 +146,7 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
         {
           id: URED,
           name: 'ured',
-          guests: [{ name: 'dok', kind: 'lxc', status: 'Running', recipe: 'docker' }],
+          guests: [{ name: 'dok', kind: 'lxc', status: 'Running' }],
         },
       ],
     }),
@@ -164,6 +166,7 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
             image: 'nginx',
             state: 'running',
             status: 'Up 2 minutes',
+            failed: false,
             ports: [],
           },
         ],
@@ -179,7 +182,33 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
   expect(asked).toEqual([`${URED}/dok:`]);
   await user.click(within(stack).getAllByRole('button', { name: 'Radnje' })[0]);
   await user.click(await screen.findByRole('menuitem', { name: 'Domaćin' }));
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/docker/${URED}/dok`));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/computers/containers/${URED}/dok`),
+  );
+});
+
+test('A guest without Docker in Files: its folder with a compose file shows no stack and no host', async () => {
+  const asked: string[] = [];
+  serve({
+    'GET /api/guests': () => ({
+      computers: [
+        { id: URED, name: 'ured', guests: [{ name: 'web', kind: 'lxc', status: 'Running' }] },
+      ],
+    }),
+    'GET /api/guests/:computer/:guest/files': () => ({
+      path: '',
+      entries: [{ name: 'compose.yaml', kind: 'file', size: 40, modified: null }],
+    }),
+    'GET /api/containers/guests/:computer/:guest/stack': () => {
+      asked.push('stack');
+      return Response.json({ error: 'docker_missing' }, { status: 404 });
+    },
+  });
+  const { settled } = open(`/files/${encodeURIComponent(`computer:${URED}/web`)}`);
+  await waitFor(() => expect(asked).toEqual(['stack']));
+  await settled();
+  expect(screen.queryByRole('region', { name: 'Stog' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Domaćin' })).toBeNull();
 });
 
 const STOL = '2d3c4b5a-6978-4a1b-8c2d-3e4f5a6b7c8d';

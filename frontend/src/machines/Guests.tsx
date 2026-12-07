@@ -27,6 +27,7 @@ import { Isos } from './Isos';
 import { NewGuest } from './NewGuest';
 import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
+import { useSlots } from './slots';
 import { Held, StandbyCopies } from './Standby';
 import { Transfer } from './Transfer';
 
@@ -94,6 +95,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const recipes = useRecipes();
   const backup = useBackup();
   const standbys = useStandbys();
+  const { guestContainers } = useSlots();
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
   const ruled = !!backup.data?.rule;
@@ -158,6 +160,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
             </>
           }
           actions={actionsOf}
+          under={guestContainers}
         >
           {(guest, { opener }) => (
             <GuestRow

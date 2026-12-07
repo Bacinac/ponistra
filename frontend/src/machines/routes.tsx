@@ -6,31 +6,25 @@ import { lazily } from '../lazily';
 import { useMachine } from './api';
 import { Guest } from './Guest';
 import { Guests } from './Guests';
-import { Backups, CopyFiles } from './Backups';
-import { Disks } from './Disks';
-import { Image } from './Image';
+import { CopyFiles } from './Backups';
 import { Network } from './Network';
 import { Overview } from './Overview';
 import { Loaded } from './parts';
-import { Ponistra } from './Ponistra';
 import { Pressure } from './Pressure';
 import { SnapshotFiles } from './SnapshotFiles';
-import { Tasks } from './Tasks';
+import { Storage } from './Storage';
+import { System } from './System';
 
 const Console = lazily(() => import('./Console'), 'Console');
 
 /** The pages of one machine, in the order its menu shows them; `base` ones exist only on the
- * hypervisor, as the desktop has no Incus, ZFS or snapshots. */
+ * hypervisor, as the desktop has no Incus. Its load opens from the charts of Overview. */
 export const MACHINE_PAGES: { path: string; label: MessageKey; base?: boolean }[] = [
   { path: '', label: 'machine.page.overview' },
-  { path: 'pressure', label: 'machine.page.pressure' },
-  { path: 'disks', label: 'machine.page.disks' },
-  { path: 'image', label: 'machine.page.image' },
   { path: 'guests', label: 'machine.page.guests', base: true },
-  { path: 'backups', label: 'machine.page.backups', base: true },
+  { path: 'storage', label: 'machine.page.storage' },
   { path: 'network', label: 'machine.page.network', base: true },
-  { path: 'ponistra', label: 'machine.page.ponistra' },
-  { path: 'tasks', label: 'machine.page.tasks' },
+  { path: 'system', label: 'machine.page.system' },
 ];
 
 function OnBase({ children }: { children: (base: boolean) => ReactNode }) {
@@ -51,8 +45,6 @@ function Missing() {
 export const MACHINE_ROUTES: RouteObject[] = [
   { index: true, element: <Overview /> },
   { path: 'pressure', element: <Pressure /> },
-  { path: 'disks', element: <OnBase>{(base) => <Disks pools={base} />}</OnBase> },
-  { path: 'image', element: <Image /> },
   {
     path: 'guests',
     element: (
@@ -95,16 +87,9 @@ export const MACHINE_ROUTES: RouteObject[] = [
       </BaseOnly>
     ),
   },
+  { path: 'storage', element: <OnBase>{(base) => <Storage base={base} />}</OnBase> },
   {
-    path: 'backups',
-    element: (
-      <BaseOnly>
-        <Backups />
-      </BaseOnly>
-    ),
-  },
-  {
-    path: 'backups/copies/:copy',
+    path: 'storage/copies/:copy',
     element: (
       <BaseOnly>
         <CopyFiles />
@@ -119,6 +104,5 @@ export const MACHINE_ROUTES: RouteObject[] = [
       </BaseOnly>
     ),
   },
-  { path: 'ponistra', element: <Ponistra /> },
-  { path: 'tasks', element: <Tasks /> },
+  { path: 'system', element: <System /> },
 ];

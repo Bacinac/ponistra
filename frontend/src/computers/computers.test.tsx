@@ -39,6 +39,18 @@ const office = [
   { id: 'files', name: 'Datoteke', kind: 'ponistra-path', target: '/files' },
 ];
 
+const quiet = {
+  causes: [],
+  cpu: 12.5,
+  memory: 40,
+  network: 2048,
+  disk: { name: '/var', share: 30, full: false },
+  history: { cpu: [10, 12.5], memory: [39, 40], network: [1024, 2048] },
+  guests: null,
+  backup: null,
+  copies: null,
+};
+
 const desk = {
   ...computer,
   connected: true,
@@ -71,13 +83,13 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
       added.push(await request.json());
     },
   });
-  const { user } = open(`/computers/${ID}/manage`);
+  const { user } = open(`/computers/${ID}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Računala' });
   expect(within(side).getByRole('link', { name: /recepcija/ })).toBeTruthy();
-  expect(await screen.findByText('Disk se puni')).toBeTruthy();
-  expect(screen.getByText(/Nije povezano · zadnji put/)).toBeTruthy();
-  expect(screen.getByText('Računalo ga još nije predalo.')).toBeTruthy();
+  expect(await screen.findByText(/Nije povezano · zadnji put/)).toBeTruthy();
+  // The secrets are needed most while the machine does not answer.
+  expect(await screen.findByText('Računalo ga još nije predalo.')).toBeTruthy();
   expect(screen.getByText(computer.recovery_key_disk)).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'Prikaži' }));
@@ -95,6 +107,7 @@ test('an administrator makes a stick: the answers, then the code and install.con
   const sent: unknown[] = [];
   serve({
     'GET /api/computers': () => ({ computers: [], orphaned: [], codes: [], can_add: true }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'POST /api/computers/install': async (request) => {
       sent.push(await request.json());
       return {
@@ -162,13 +175,13 @@ test("a machine's tabs lead to its pages from any of them", async () => {
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
   });
-  open(`/computers/${ID}/disks`);
+  open(`/computers/${ID}/storage`);
 
   const tabs = await screen.findByRole('navigation', { name: 'Stranice računala' });
   const href = (name: string) => within(tabs).getByRole('link', { name }).getAttribute('href');
   expect(href('Pregled')).toBe(`/computers/${ID}`);
-  expect(href('Opterećenje')).toBe(`/computers/${ID}/pressure`);
-  expect(href('Upravljanje')).toBe(`/computers/${ID}/manage`);
+  expect(href('Prostor')).toBe(`/computers/${ID}/storage`);
+  expect(href('Sustav')).toBe(`/computers/${ID}/system`);
 });
 
 test('the list says what each computer is and what slows it; removing it offers its only key', async () => {
@@ -180,8 +193,8 @@ test('the list says what each computer is and what slows it; removing it offers 
       can_add: false,
       taskbar: office,
     }),
-    'GET /api/computers/pressure': () => ({
-      [ID]: [{ resource: 'cpu', level: 'congested', text: 'CPU waits' }],
+    'GET /api/computers/summary': () => ({
+      [ID]: { ...quiet, causes: [{ resource: 'cpu', level: 'congested', text: 'CPU waits' }] },
     }),
     'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
@@ -193,7 +206,7 @@ test('the list says what each computer is and what slows it; removing it offers 
       at: computer.recovery_key_at,
     }),
   });
-  const { user } = open(`/computers/${ID}/manage`);
+  const { user } = open(`/computers/${ID}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Računala' });
   expect(await within(side).findByText('Radna stanica · 0.3.4 · stabilni')).toBeTruthy();
@@ -218,7 +231,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
       can_add: true,
       taskbar: office,
     }),
-    'GET /api/computers/pressure': () => ({}),
+    'GET /api/computers/summary': () => ({}),
     'GET /api/computers/:id': () => ({
       ...desk,
       managers: [ivo],
@@ -242,7 +255,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
       return new Response(null, { status: 204 });
     },
   });
-  const { user } = open(`/computers/${ID}/manage`);
+  const { user } = open(`/computers/${ID}/system`);
 
   const newUser = await screen.findByRole('combobox', { name: 'Novi korisnik' });
   await within(newUser).findByRole('option', { name: 'Ana Horvat' });
@@ -276,14 +289,14 @@ test('a computer installed anew shows its old record replaced', async () => {
       can_add: false,
       taskbar: office,
     }),
-    'GET /api/computers/pressure': () => ({}),
+    'GET /api/computers/summary': () => ({}),
     'GET /api/computers/:id': () => ({ ...old, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/computers/:id/agent/v1/seat/help': () => ({ version: 0, request: null }),
     'GET /api/people': () => ({ users: [ivo, ana], groups: [] }),
   });
-  open(`/computers/${OLD}/manage`);
+  open(`/computers/${OLD}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Računala' });
   expect(await within(side).findByText('Zamijenjeno računalom recepcija')).toBeTruthy();
@@ -294,6 +307,7 @@ test('a computer installed anew shows its old record replaced', async () => {
 test('removing the last computer from its page leaves an empty list, not a refusal', async () => {
   let removed = false;
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: removed ? [] : [{ ...computer, recovery_key_at: null }],
       orphaned: [],
@@ -312,7 +326,7 @@ test('removing the last computer from its page leaves an empty list, not a refus
       removed = true;
     },
   });
-  const { user } = open(`/computers/${ID}/manage`);
+  const { user } = open(`/computers/${ID}/system`);
 
   await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
   const dialog = await screen.findByRole('alertdialog');
@@ -321,12 +335,91 @@ test('removing the last computer from its page leaves an empty list, not a refus
   expect(screen.queryByText('Računalo nije pronađeno.')).toBeNull();
 });
 
-test("the list says how the guest copies stand, and a machine's copies cannot be started through Ponistra", async () => {
-  const base = {
-    ...desk,
-    facts: { machine: { os: { variant: 'base' } }, image: { role: 'server', channel: 'stable' } },
-  };
-  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
+const base = {
+  ...desk,
+  facts: { machine: { os: { variant: 'base' } }, image: { role: 'server', channel: 'stable' } },
+};
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
+
+test('the first page shows every computer and Docker host, those with a problem first', async () => {
+  const named = (id: string, name: string, more: object) => ({ ...base, id, name, ...more });
+  serve({
+    'GET /api/computers': () => ({
+      computers: [
+        named('a', 'arhiva', {}),
+        { ...desk, id: 'b', name: 'blagajna', connected: false },
+        named('c', 'cvor', {}),
+        named('d', 'dvor', { connected: false }),
+      ],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      docker: true,
+      taskbar: office,
+    }),
+    'GET /api/computers/summary': () => ({
+      a: { ...quiet, cpu: null, history: { ...quiet.history, cpu: null } },
+      c: {
+        ...quiet,
+        guests: { running: 2, total: 3 },
+        backup: { set: true, last: hoursAgo(3), failed: 1 },
+        copies: {
+          standby: 1,
+          last: hoursAgo(2),
+          kept: 1,
+          away: [{ guest: 'web', target: 'pair-b' }],
+          leads: ['files'],
+          held: [{ guest: 'web', why: 'the copy has run on pair-b' }],
+        },
+      },
+    }),
+    'GET /api/containers/all': () => ({
+      hosts: [
+        {
+          host: 'c/dok',
+          name: 'cvor / dok',
+          computer: 'c',
+          guest: 'dok',
+          containers: [],
+          counts: { total: 9, running: 7, failed: 2 },
+        },
+        { host: 'nas', name: 'nas', containers: [], counts: { total: 4, running: 4, failed: 0 } },
+      ],
+    }),
+  });
+  open('/computers', { is_admin: true });
+
+  const cvor = await screen.findByRole('article', { name: 'cvor' });
+  await within(cvor).findByText('7 / 9');
+  expect(screen.getAllByRole('article').map((each) => each.getAttribute('aria-label'))).toEqual([
+    'cvor',
+    'dvor',
+    'arhiva',
+    'nas',
+    'blagajna',
+  ]);
+
+  const tile = (card: HTMLElement, name: RegExp) => within(card).getByRole('link', { name });
+  expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
+  expect(tile(cvor, /^Gosti\s*2 \/ 3/).getAttribute('href')).toBe('/computers/c/guests');
+  expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata\s*Neuspjelo: 1/)).toBeTruthy();
+  expect(within(cvor).getByText(/Zadnja kopija gostiju:\s*prije 2 sata/)).toBeTruthy();
+  expect(within(cvor).getByText('Drži kopija: 1')).toBeTruthy();
+  expect(within(cvor).getByText('Vodi drugo računalo: web → pair-b')).toBeTruthy();
+  expect(within(cvor).getByText('Vodi kopije: files')).toBeTruthy();
+  expect(within(cvor).getByText('Zadržan web')).toBeTruthy();
+
+  const arhiva = screen.getByRole('article', { name: 'arhiva' });
+  expect(tile(arhiva, /^(CPU|Procesor)\s*Nije javljeno/)).toBeTruthy();
+  expect(tile(arhiva, /^Gosti\s*Nije javljeno/)).toBeTruthy();
+  const dvor = screen.getByRole('article', { name: 'dvor' });
+  expect(within(dvor).getByText(/^Nije povezano · zadnji put/)).toBeTruthy();
+  expect(within(dvor).getAllByRole('link')).toHaveLength(1);
+  const nas = screen.getByRole('article', { name: 'nas' });
+  expect(tile(nas, /4 \/ 4/).getAttribute('href')).toBe('/computers/containers/nas');
+});
+
+test("a machine's guest copies cannot be started through Ponistra", async () => {
   serve({
     'GET /api/computers': () => ({
       computers: [base],
@@ -335,32 +428,8 @@ test("the list says how the guest copies stand, and a machine's copies cannot be
       can_add: false,
       taskbar: office,
     }),
-    'GET /api/computers/pressure': () => ({ [ID]: [] }),
-    'GET /api/computers/copies': () => ({
-      [ID]: {
-        standby: [
-          {
-            guest: 'web',
-            target: 'pair-b',
-            interval: '1h',
-            start: 'manual',
-            last_ok: hoursAgo(2),
-            copy: 'ran',
-            held: 'the copy has run on pair-b',
-          },
-        ],
-        copies: [
-          {
-            guest: 'files',
-            source: 'pair-b',
-            at: hoursAgo(1),
-            start: 'auto',
-            running: true,
-            started_at: hoursAgo(0.5),
-          },
-        ],
-      },
-    }),
+    'GET /api/computers/summary': () => ({ [ID]: quiet }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers/:id': () => ({ ...base, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () => ({
       hostname: 'pair-a',
@@ -389,13 +458,6 @@ test("the list says how the guest copies stand, and a machine's copies cannot be
     ],
   });
   open(`/computers/${ID}/guests`);
-
-  const side = await screen.findByRole('navigation', { name: 'Računala' });
-  expect(await within(side).findByText(/Zadnja kopija gostiju:\s*prije 2 sata/)).toBeTruthy();
-  expect(within(side).getByText('Drži kopija: 1')).toBeTruthy();
-  expect(within(side).getByText('Vodi drugo računalo: web → pair-b')).toBeTruthy();
-  expect(within(side).getByText('Vodi kopije: files')).toBeTruthy();
-  expect(within(side).getByText('Zadržan web')).toBeTruthy();
 
   const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
   expect(within(copies).getByText('mail')).toBeTruthy();

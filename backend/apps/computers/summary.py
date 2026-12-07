@@ -1,0 +1,236 @@
+"""What the first page of Računala shows of each linked computer (RC42): asked of every machine
+at once, with the shares, sums and counts made here, so the page only reads them. What a machine
+did not say is null, never a zero."""
+
+import asyncio
+import json
+import logging
+from datetime import datetime
+from functools import wraps
+
+from django.http import JsonResponse
+
+from apps.core.api import api
+from apps.core.asyncdb import database
+
+from . import link, seat
+from .models import Computer
+
+log = logging.getLogger(__name__)
+
+# How long the page waits for one answer of a machine before it shows none.
+WAIT = 10
+NOW = "/v1/pressure"
+HISTORY = "/v1/pressure/history?span=90m"
+RESOURCES = "/v1/resources"
+POOLS = "/v1/pools"
+GUESTS = "/v1/guests"
+BACKUP = "/v1/backup"
+STANDBY = "/v1/transfer/standby"
+COPIES = "/v1/transfer/copies"
+EVERY = {NOW: dict, HISTORY: dict, RESOURCES: dict}
+# A workstation has no pools, guests or backups, and answers these 404.
+SERVER = {POOLS: list, GUESTS: list, BACKUP: dict, STANDBY: list, COPIES: list}
+# `/boot` is left out: small and nearly full by design, and the machine alerts on it.
+DATA = "/var"
+# From this share on a disk is shown as full, as the machine's own pages draw it.
+FULL = 90
+
+
+@database
+def _linked(user) -> list[Computer]:
+    return [each for each in Computer.objects.managed(user) if link.connected(each)]
+
+
+async def _said(found: Computer, path: str, account: str, kind: type):
+    try:
+        async with asyncio.timeout(WAIT):
+            status, _, answer = await link.requested(found, "GET", path, account)
+    except TimeoutError:
+        return None
+    if status != 200:
+        return None
+    try:
+        said = json.loads(answer)
+    except ValueError:
+        return None
+    if said is None and kind is list:
+        # An empty list of the agent's, which Go may write as null.
+        return []
+    return said if isinstance(said, kind) else None
+
+
+def _read(made):
+    """A part made of what the machine said, null where it said none of it. An answer of another
+    shape, an older agent's, costs that machine this part and not everyone the page."""
+
+    @wraps(made)
+    def part(*said):
+        if any(each is None for each in said):
+            return None
+        try:
+            return made(*said)
+        except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError) as error:
+            log.warning("a computer's answer does not read as %s: %r", made.__name__, error)
+            return None
+
+    return part
+
+
+def _share(part: float, whole: float) -> float:
+    return round(100 * part / whole, 1)
+
+
+def _traffic(values: dict) -> int:
+    return round(values["receive"] + values["send"])
+
+
+@_read
+def _cores(facts: dict) -> int:
+    return int(facts["machine"]["hardware"]["cpus"])
+
+
+@_read
+def _causes(now: dict) -> list:
+    return now["causes"] or []
+
+
+@_read
+def _cpu(now: dict, cores: int) -> float:
+    return _share(now["machine"]["cpu"], cores)
+
+
+@_read
+def _network(now: dict) -> int:
+    return _traffic(now["machine"])
+
+
+@_read
+def _memory(resources: dict) -> float:
+    memory = resources["memory"]
+    return _share(memory["total"] - memory["available"], memory["total"])
+
+
+def _points(history: dict) -> list[dict]:
+    return [each["values"] for each in history["points"] or []]
+
+
+@_read
+def _cpu_history(history: dict, cores: int) -> list[float]:
+    return [_share(each["cpu"], cores) for each in _points(history)]
+
+
+@_read
+def _memory_history(history: dict, resources: dict) -> list[float]:
+    return [_share(each["memory"], resources["memory"]["total"]) for each in _points(history)]
+
+
+@_read
+def _network_history(history: dict) -> list[int]:
+    return [_traffic(each) for each in _points(history)]
+
+
+@_read
+def _disk(resources: dict, pools: list) -> dict | None:
+    """The fullest of the machine's data disk and its pools."""
+    held = [
+        {"name": each["path"], "share": _share(each["size"] - each["avail"], each["size"])}
+        for each in resources["filesystems"]
+        if each["path"] == DATA
+    ]
+    held += [
+        {"name": each["name"], "share": _share(each["allocated"], each["size"])} for each in pools
+    ]
+    if not held:
+        return None
+    fullest = max(held, key=lambda each: each["share"])
+    return {**fullest, "full": fullest["share"] >= FULL}
+
+
+@_read
+def _guests(guests: list) -> dict:
+    """The guests that are the machine's to run: neither one a restore put aside nor another
+    machine's copy, unless it runs."""
+    running = sum(each["status"] == "Running" for each in guests)
+    stopped = sum(
+        each["status"] != "Running" and not each.get("replaced_at") and not each.get("standby_copy")
+        for each in guests
+    )
+    return {"running": running, "total": running + stopped}
+
+
+@_read
+def _backup(backup: dict) -> dict:
+    """The newest backup and how many guests and datasets failed their last one."""
+    if backup["rule"] is None:
+        return {"set": False, "last": None, "failed": 0}
+    guests = [each for each in backup["guests"] or [] if each["backup"] != "never"]
+    lasts = [each["last"] for each in [*guests, *(backup["datasets"] or [])] if each.get("last")]
+    # Go writes a time that was never set as the year 1.
+    made = [each["ok_at"] for each in lasts if not each["ok_at"].startswith("0001-")]
+    return {
+        "set": True,
+        "last": max(made, key=datetime.fromisoformat, default=None),
+        "failed": sum(bool(each.get("error")) for each in lasts),
+    }
+
+
+@_read
+def _copies(standby: list, kept: list) -> dict:
+    """The guest copies: how many guests have one on another machine and when the stalest was
+    made (null while one never was), how many of other machines' are kept here, which guests
+    another machine leads, which copies run or ran here and which guests are held stopped."""
+    made = [each.get("last_ok") for each in standby]
+    return {
+        "standby": len(standby),
+        "last": min(made, key=datetime.fromisoformat) if made and all(made) else None,
+        "kept": len(kept),
+        "away": [
+            {"guest": each["guest"], "target": each["target"]}
+            for each in standby
+            if each.get("copy") in ("runs", "ran")
+        ],
+        "leads": [each["guest"] for each in kept if each.get("running") or each.get("started_at")],
+        "held": [
+            {"guest": each["guest"], "why": each["held"]}
+            for each in [*standby, *kept]
+            if each.get("held")
+        ],
+    }
+
+
+async def _summed(found: Computer, account: str) -> dict:
+    workstation = seat.workstation(found)
+    asked = EVERY if workstation else EVERY | SERVER
+    answers = await asyncio.gather(
+        *(_said(found, path, account, kind) for path, kind in asked.items())
+    )
+    said = dict(zip(asked, answers, strict=True))
+    now, history, resources = said[NOW], said[HISTORY], said[RESOURCES]
+    cores = _cores(found.facts)
+    return {
+        "causes": _causes(now),
+        "cpu": _cpu(now, cores),
+        "memory": _memory(resources),
+        "network": _network(now),
+        "disk": _disk(resources, [] if workstation else said[POOLS]),
+        "history": {
+            "cpu": _cpu_history(history, cores),
+            "memory": _memory_history(history, resources),
+            "network": _network_history(history),
+        },
+        "guests": _guests(said.get(GUESTS)),
+        "backup": _backup(said.get(BACKUP)),
+        "copies": _copies(said.get(STANDBY), said.get(COPIES)),
+    }
+
+
+@api("GET")
+async def summary(request):
+    """Each linked computer the person manages at a glance, by its id: what slows it down this
+    minute, its CPU, memory and network now and over the last 90 minutes, its fullest disk, its
+    guests, last backup and guest copies."""
+    linked = await _linked(request.user)
+    account = link.account(request.user)
+    summed = await asyncio.gather(*(_summed(each, account) for each in linked))
+    return JsonResponse({str(each.pk): given for each, given in zip(linked, summed, strict=True)})

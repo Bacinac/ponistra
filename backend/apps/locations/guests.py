@@ -19,16 +19,17 @@ log = logging.getLogger(__name__)
 
 # Incus's instance names.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}")
+RUNNING = "Running"
 # Guests still being made or that failed to be have no files to open yet.
 MAKING = {"Creating", "Setting up", "Importing", "Error"}
 # The link carries a refusal before the session as the agent's error alone, whose sentences
 # (guests.ErrForbidden, ErrNotFound, ErrConflict, ErrIncusDown) still tell its status.
 REFUSALS = [
-    ("not for this account", Failed("guest_owned", 403)),
-    ("no such guest", Failed("guest_missing", 404)),
-    ("not possible in the guest's current state", Failed("guest_not_running")),
-    ("guests are unavailable", Failed("guest_unavailable", 503)),
-    ("no Docker in the guest", Failed("docker_missing", 404)),
+    ("not for this account", "guest_owned", 403),
+    ("no such guest", "guest_missing", 404),
+    ("not possible in the guest's current state", "guest_not_running", 409),
+    ("guests are unavailable", "guest_unavailable", 503),
+    ("no Docker in the guest", "docker_missing", 404),
 ]
 # Why a machine lists no guests, by the status its link answered.
 LISTING = {503: "guest_offline", 504: "location_unreachable"}
@@ -61,11 +62,14 @@ def _offered(guest: dict, account: str) -> bool:
     return guest.get("status") not in MAKING and owner in ("", account)
 
 
-async def listed(user) -> list[dict]:
-    """Every machine the user manages with the guests it offers them, as each machine answers
-    now; one off its link says so and the rest are listed all the same."""
+async def listed(user, computer: object = None) -> list[dict]:
+    """Every machine the user manages, or the one named, with the guests it offers them, as each
+    machine answers now; one off its link says so and the rest are listed all the same."""
     account = link.account(user)
-    computers = await database(lambda: list(_managed(user).order_by("name")))()
+    if computer is None:
+        computers = await database(lambda: list(_managed(user).order_by("name")))()
+    else:
+        computers = [await database(managed)(user, computer)]
     found = []
     for computer in computers:
         shown = {"id": str(computer.pk), "name": computer.name, "guests": []}
@@ -81,6 +85,7 @@ async def listed(user) -> list[dict]:
                     "kind": guest.get("kind", ""),
                     "status": guest["status"],
                     "recipe": guest.get("recipe", ""),
+                    "started": guest.get("last_used_at", ""),
                 }
                 for guest in sorted(json.loads(body), key=lambda guest: guest["name"])
                 if _offered(guest, account)
@@ -89,14 +94,34 @@ async def listed(user) -> list[dict]:
     return found
 
 
+async def openable(computer: Computer, accounts: list[str]) -> list[tuple[dict, str]] | None:
+    """The machine's running guests, each with the one of its managers' `accounts` that may open
+    it: its owner where it has one, else the first. None when it did not list them."""
+    status, _, body = await link.requested(computer, "GET", "/v1/guests", accounts[0])
+    if status != 200:
+        return None
+    found = [(guest, guest.get("owner") or accounts[0]) for guest in json.loads(body)]
+    return [
+        (guest, account)
+        for guest, account in found
+        if guest.get("status") == RUNNING and account in accounts
+    ]
+
+
+def _sentence(said: str) -> Failed | None:
+    for sentence, error, status in REFUSALS:
+        if sentence in said:
+            return Failed(error, status)
+    return None
+
+
 def refused(error: streams.Refused) -> Failed:
     if error.status == 503:
         return Failed("guest_offline", 503)
     if error.status == 504:
         return Failed("location_unreachable")
-    for sentence, failed in REFUSALS:
-        if sentence in error.error:
-            return failed
+    if failed := _sentence(error.error):
+        return failed
     log.warning("a guest's files were refused: %s %s", error.status, error.error)
     return Failed("guest_refused")
 
@@ -115,6 +140,13 @@ def why(stream: streams.Stream) -> Failed:
     return Failed("location_unreachable")
 
 
+def ended(stream: streams.Stream) -> Failed:
+    """Why a guest's stream ended: the agent's refusal, which may come only after
+    `streams.opened` stopped waiting for one, or as `why` tells."""
+    code, reason = stream.ended or (1006, "")
+    return (_sentence(reason) if code == 1011 else None) or why(stream)
+
+
 def carrier(computer: Computer, guest: str, account: str) -> sftp.Streamed:
     async def opening() -> streams.Stream:
         try:
@@ -122,7 +154,7 @@ def carrier(computer: Computer, guest: str, account: str) -> sftp.Streamed:
         except streams.Refused as error:
             raise refused(error) from None
 
-    return sftp.Streamed(f"{computer.name}/{guest}", opening, why)
+    return sftp.Streamed(f"{computer.name}/{guest}", opening, ended)
 
 
 async def reached(computer: Computer, guest: str, user) -> sftp.Sftp:

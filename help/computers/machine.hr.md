@@ -10,6 +10,12 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 2. Dok Ponistra nije dostupna, pritisnite {t:machine.signIn.local} i prijavite se vlastitim računom poslužitelja, na primjer admin.
 3. Zaglavlje pokazuje račun uz {t:machine.via.ponistra} ili {t:machine.via.local}. Kad sesija kroz Ponistru istekne, stranica se sama vraća kroz Ponistru.
 
+### Stanje na prvi pogled
+
+1. {t:machine.page.overview} pokazuje {t:machine.alerts} i kvarove samo dok ih ima, procesor, memoriju, diskove i mrežu u zadnjih 90 minuta te {t:machine.guests.down}.
+2. Pritisnite graf za cijelo opterećenje: što usporava poslužitelj, udio svakog gosta, čekanje i povijest do 30 dana.
+3. {t:machine.page.system} drži podatke o poslužitelju, temperature, ažuriranje, vezu s Ponistrom, već riješena upozorenja i {t:machine.tasks}. {t:machine.tasks.all} pokazuje više od zadnjih deset.
+
 ### Gosti
 
 1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.services} i {t:machine.recipes.build}.
@@ -18,7 +24,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ### Kopije
 
-1. Otvorite {t:machine.page.backups} i pritisnite {t:machine.backup.set}.
+1. Otvorite {t:machine.page.storage} i pod {t:machine.backup} pritisnite {t:machine.backup.set}.
 2. Upišite {t:machine.backup.repository}, na primjer `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` ili `rclone:onedrive:kopije`. Za `sftp:` kopirajte {t:machine.backup.sshKey} s {t:publicKey.copy} i dodajte ga u `authorized_keys` odredišta.
 3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}, upišite {t:machine.backup.env} kao `NAZIV=vrijednost` u retku, {t:machine.backup.cacert} ili {t:machine.backup.rclone}, i dodajte {t:machine.backup.datasets} s njihovim razmakom (`6h`, `2d`).
 4. Pritisnite {t:machine.backup.save}. Prvi put se pojavljuje {t:machine.backup.password}; spremite je izvan poslužitelja.
@@ -36,19 +42,19 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ### Diskovi
 
-1. Otvorite {t:machine.page.disks}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, a diskovi SMART.
+1. Otvorite {t:machine.page.storage}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, diskovi SMART, a {t:machine.filesystems} slobodan prostor.
 2. Pod {t:machine.pool.scrubEvery} odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} pokreće provjeru odmah.
 
 ### Pomoć na daljinu
 
-1. Na stranici radne stanice otvorite {t:computers.manage} i pod {t:computers.help} pritisnite {t:computers.help.ask}. Uz aplikaciju se otvara sastanak napravljen za to.
+1. Na stranici radne stanice otvorite {t:machine.page.system} i pod {t:computers.help} pritisnite {t:computers.help.ask}. Uz aplikaciju se otvara sastanak napravljen za to.
 2. Osobu za radnom stanicom ondje se pita smijete li vidjeti zaslon. U međuvremenu stranica pokazuje {t:computers.help.asking} i preostalo vrijeme; {t:computers.help.cancel} povlači pitanje.
 3. Kad osoba dopusti, sastanak se otvara na njezinoj radnoj stanici, a njezin zaslon ispunjava pozornicu vašeg sastanka. {t:meeting.join} vraća vas u sastanak.
 4. Izlazak iz sastanka ili {t:computers.help.end} završava pomoć, a radna stanica prestaje dijeliti zaslon.
 
 ### Poslužitelj bez Ponistre
 
-1. Na vlastitoj stranici poslužitelja otvorite {t:machine.page.ponistra}. Pod {t:machine.ponistra.here} pritisnite {t:machine.ponistra.setUp}.
+1. Na vlastitoj stranici poslužitelja otvorite {t:machine.page.system}. Pod {t:machine.ponistra.here} pritisnite {t:machine.ponistra.setUp}.
 2. Upišite naziv gosta i domenu na kojoj će se Ponistra otvarati, pa pritisnite {t:machine.guest.create}.
 3. Kad gost proradi, otvorite pokazanu adresu i upišite pokazani kod: postajete administrator te Ponistre.
 4. Vratite se na stranicu poslužitelja i pritisnite {t:machine.ponistra.enroll}. Kod za upis poslužitelj sam uzima od te Ponistre, pa se ništa ne upisuje.
@@ -67,6 +73,7 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 
 ## Ograničenja
 
+- {t:machine.guests.down} popisuje goste koji se pokreću s poslužiteljem i one s greškom; gost bez {t:machine.guest.autostart} smatra se namjerno zaustavljenim.
 - Kopije, gosti i bazeni postoje samo na poslužitelju, ne na radnoj stanici.
 - {t:machine.backup.showPassword} postoji samo na vlastitoj stranici poslužitelja; u Ponistri je lozinka pod tajnama računala.
 - Datoteke kopije virtualnog stroja ne otvaraju se; vraća se cijeli gost.

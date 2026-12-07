@@ -6,8 +6,9 @@ a fresh confirmation."""
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -23,7 +24,7 @@ from apps.locations.models import Location
 from apps.locations.remote import Failed, asked
 
 from . import compose, live, reach
-from .engine import Refusal, frames, part, path_of
+from .engine import Engine, Refusal, failed, frames, judged, part, path_of
 from .models import Host
 
 CHANGES = ("POST", "DELETE")
@@ -40,8 +41,13 @@ TAIL = 500
 # How long one host may take to list its containers before it counts as unreachable.
 ALL_WAIT = 20
 MOST_TAIL = 10_000
+# Seconds between the two samples a container's CPU is counted from.
+SAMPLED = 1
 # Docker's own networks, which are never removed.
 BUILT_IN = {"bridge", "host", "none"}
+
+
+Hostless = Callable[[str], bool]
 
 
 def _refused(refused: Failed) -> JsonResponse:
@@ -148,6 +154,7 @@ async def host(request, **where):
     docker = await reach.reached(request.user, where)
     engine = docker.engine
     version = await engine.get("/version")
+    reach.answered(where)
     info = await engine.get("/info")
     return JsonResponse(
         (_described(docker.held) if docker.held else docker.shown)
@@ -194,12 +201,19 @@ def _container(found: dict) -> dict:
         "image": found.get("Image", ""),
         "state": found.get("State", ""),
         "status": found.get("Status", ""),
+        "failed": failed(found.get("State", ""), found.get("Status", "")),
         "created": _when(found.get("Created")),
         "project": labels.get("com.docker.compose.project", ""),
         "service": labels.get("com.docker.compose.service", ""),
         "folder": labels.get("com.docker.compose.project.working_dir", ""),
         "ports": _ports(found),
     }
+
+
+async def _shown(engine: Engine, found: list[dict]) -> list[dict]:
+    """The host's containers as the page lists them, the failed ones first."""
+    shown = await judged(engine, [_container(each) for each in found])
+    return sorted(shown, key=lambda each: (not each["failed"], each["name"]))
 
 
 def _image(found: dict, used: set[str]) -> dict:
@@ -240,50 +254,119 @@ def _network(found: dict, used: set[str]) -> dict:
     }
 
 
-def _reachable(user) -> list[tuple[str, dict, str]]:
-    """Every location the user may read Docker on, as the page names it, as `reached` takes it
-    and as it is called; an account that is no administrator reaches none."""
+def _reachable(user) -> list[tuple[dict, dict]]:
+    """Every location the user may read Docker on, as the page names it and as `reached` takes
+    it; an account that is no administrator reaches none."""
     if not user.is_staff:
         return []
     held = Host.objects.select_related("location").filter(location__in=locations.roles(user))
     return [
-        (str(each.location_id), {"pk": each.location_id}, each.location.name)
+        ({"host": str(each.location_id), "name": each.location.name}, {"pk": each.location_id})
         for each in sorted(held, key=lambda each: each.location.name.lower())
     ]
 
 
-async def _held(user, host: str, where: dict, name: str) -> dict:
-    """One host's containers, or why it gave none."""
+async def _guests(user, computer: str | None) -> list[tuple[dict, dict, Hostless]]:
+    """The running guests of the machines the user manages, or of one of them, as `_reachable`
+    gives locations, each with what tells by its error that it is no Docker host; one that told
+    so since it started is left out."""
+    return [
+        (
+            {
+                "host": f"{machine['id']}/{guest['name']}",
+                "name": f"{machine['name']} / {guest['name']}",
+                "computer": machine["id"],
+                "guest": guest["name"],
+            },
+            {"computer": machine["id"], "guest": guest["name"]},
+            partial(
+                reach.hostless, machine["id"], guest["name"], guest["recipe"], guest["started"]
+            ),
+        )
+        for machine in await guests.listed(user, computer)
+        for guest in machine["guests"]
+        if guest["status"] == guests.RUNNING
+        and not reach.without(machine["id"], guest["name"], guest["started"])
+    ]
+
+
+async def _held(
+    user, shown: dict, where: dict, hostless: Hostless = lambda error: False
+) -> dict | None:
+    """One host's containers and how many there are, or why it gave none; None where
+    `hostless` tells by the error that it is no Docker host."""
     try:
         async with asyncio.timeout(ALL_WAIT):
             engine = (await reach.reached(user, where)).engine
-            found = await engine.get("/containers/json", all="true")
+            found = await _shown(engine, await engine.get("/containers/json", all="true"))
     except Refused as refused:
-        shown = {"error": refused.error}
-        if message := getattr(refused, "message", ""):
-            shown["detail"] = message
-        return {"host": host, "name": name, **shown}
+        if hostless(refused.error):
+            return None
+        message = getattr(refused, "message", "")
+        return shown | {"error": refused.error} | ({"detail": message} if message else {})
     except OSError, TimeoutError:
-        return {"host": host, "name": name, "error": "location_unreachable"}
-    shown = [_container(each) for each in found]
-    return {"host": host, "name": name, "containers": sorted(shown, key=lambda each: each["name"])}
+        return shown | {"error": "location_unreachable"}
+    counts = {
+        "total": len(found),
+        "running": sum(each["state"] == "running" for each in found),
+        "failed": sum(each["failed"] for each in found),
+    }
+    return shown | {"containers": found, "counts": counts}
 
 
 @api("GET")
 async def everywhere(request):
     """The containers of every Docker host the user reaches, the locations an administrator made
-    one and the Docker guests of the machines they manage, each host as its own list read at once;
-    a host that cannot be reached is one entry with its error."""
+    one and the guests with Docker of the machines they manage, or only of `computer`'s guests;
+    each host as its own list read at once, those with a failure first. A host that cannot be
+    reached is one entry with its error."""
     user = request.user
-    asked = await database(_reachable)(user)
-    for computer in await guests.listed(user):
-        for guest in computer["guests"]:
-            if guest["recipe"] == "docker":
-                host = f"{computer['id']}/{guest['name']}"
-                where = {"computer": computer["id"], "guest": guest["name"]}
-                asked.append((host, where, f"{computer['name']} / {guest['name']}"))
-    found = await asyncio.gather(*(_held(user, *each) for each in asked))
-    return JsonResponse({"hosts": found})
+    computer = request.GET.get("computer")
+    asked = [] if computer else await database(_reachable)(user)
+    asked += await _guests(user, computer)
+    found = [each for each in await asyncio.gather(*(_held(user, *each) for each in asked)) if each]
+    return JsonResponse(
+        {"hosts": sorted(found, key=lambda each: "counts" in each and not each["counts"]["failed"])}
+    )
+
+
+def _taken(before: dict | None, after: dict | None) -> dict | None:
+    """What a container takes between two of its samples, as `docker stats` counts it: percent
+    of one core, and memory without the page cache it can give back."""
+    if not before or not after:
+        return None
+    memory = after.get("memory_stats") or {}
+    if "usage" not in memory:
+        return None
+    spent = after["cpu_stats"]["cpu_usage"]["total_usage"]
+    spent -= before["cpu_stats"]["cpu_usage"]["total_usage"]
+    passed = datetime.fromisoformat(after["read"]) - datetime.fromisoformat(before["read"])
+    if passed <= timedelta(0) or spent < 0:
+        return None
+    inside = memory.get("stats") or {}
+    cache = inside.get("total_inactive_file", inside.get("inactive_file", 0))
+    return {
+        "cpu": round(spent / (passed.total_seconds() * 1e9) * 100, 1),
+        "memory": max(memory["usage"] - cache, 0),
+    }
+
+
+@api("GET")
+@answered
+async def usage(request, **where):
+    """What each running container of the host takes now, by its id, from two samples a moment
+    apart."""
+    engine = (await reach.reached(request.user, where)).engine
+    async with engine.session() as read:
+        [running] = await read([path_of("/containers/json")])
+        ids = [each["Id"] for each in running]
+        query = {"stream": "false", "one-shot": "true"}
+        paths = [path_of(f"/containers/{part(each)}/stats", query) for each in ids]
+        before = await read(paths)
+        await asyncio.sleep(SAMPLED)
+        after = await read(paths)
+    found = {key: _taken(*pair) for key, *pair in zip(ids, before, after, strict=True)}
+    return JsonResponse({"usage": {key: taken for key, taken in found.items() if taken}})
 
 
 @api("GET")
@@ -296,16 +379,15 @@ async def listed(request, kind, **where):
     engine = (await reach.reached(request.user, where)).engine
     containers = await engine.get("/containers/json", all="true")
     if kind == "containers":
-        shown = [_container(each) for each in containers]
-        return JsonResponse({"containers": sorted(shown, key=lambda each: each["name"])})
+        return JsonResponse({"containers": await _shown(engine, containers)})
     if kind == "images":
         used = {each.get("ImageID", "") for each in containers}
         found = await engine.get("/images/json")
         shown = [_image(each, used) for each in found]
         return JsonResponse({"images": sorted(shown, key=lambda each: each["tags"] or ["~"])})
-    details = await asyncio.gather(
-        *(engine.get(f"/containers/{part(each['Id'])}/json") for each in containers)
-    )
+    async with engine.session() as read:
+        paths = [path_of(f"/containers/{part(each['Id'])}/json") for each in containers]
+        details = [each for each in await read(paths) if each]
     if kind == "volumes":
         used = {
             mount.get("Name", "")
@@ -453,6 +535,7 @@ async def stack(request, **where):
     if file is None:
         return JsonResponse({"file": None, "containers": [], "said": []})
     containers, said = await compose.listed(engine, folder)
+    reach.answered(where)
     return JsonResponse({"file": file, "containers": containers, "said": said})
 
 
@@ -461,6 +544,7 @@ ROUTES = {
     "": host,
     "/prune": pruned,
     "/stack": stack,
+    "/usage": usage,
     "/containers/<str:ref>/logs": logs,
     "/containers/<str:ref>/<str:action>": acted,
     "/<str:kind>": listed,

@@ -76,6 +76,10 @@ class Stream:
             async with asyncio.timeout(OPENED):
                 await self._done.wait()
 
+    def fell(self) -> None:
+        """The machine's link fell, so the stream ends as the agent ends it: going away."""
+        self._queued({"type": "websocket.close", "code": 1001, "reason": ""})
+
     def _queued(self, message: dict) -> None:
         if self.ended is not None:
             return
@@ -131,6 +135,9 @@ async def opened(computer, method: str, path: str, account: str) -> Stream:
         raise Refused(504, "stream_not_opened") from None
     finally:
         held.streams.pop(key, None)
+    # A body being sent (an ISO) goes on to its end without the link, as the agent takes it.
+    if method == "GET":
+        held.joins(stream)
     with suppress(TimeoutError):
         async with asyncio.timeout(REFUSAL):
             first = await stream.message()
@@ -179,6 +186,10 @@ async def socket(scope, receive, send) -> None:
     if link.SUBPROTOCOL in asked:
         accepted["subprotocol"] = link.SUBPROTOCOL
     await send(accepted)
+    # The link fell, or the wait for the stream ended, while it was accepted.
+    if waiting.done():
+        await send({"type": "websocket.close", "code": 1001})
+        return
     stream = Stream()
     sending = asyncio.create_task(stream._sending(send))
     waiting.set_result(stream)

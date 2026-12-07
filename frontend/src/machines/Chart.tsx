@@ -7,23 +7,38 @@ export interface Series {
   values: number[];
 }
 
-const HEIGHT = 160;
 const PAD = { top: 8, right: 8, bottom: 22, left: 64 };
 
-/** A measure over time: one line per series in the chart palette's order, one axis from zero,
- * a crosshair with every series' value under the pointer and their extremes as a table. */
-export function Chart({
+/** A series' colour beside its name. */
+export function Swatch({ index }: { index: number }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-block h-0.5 w-3 rounded-full"
+      style={{ background: onScreen(CHART_COLORS[index]) }}
+    />
+  );
+}
+
+/** The lines of a measure over time: one per series in the chart palette's order, one axis from
+ * zero to `whole`, or to the highest value where the measure has no whole, and a crosshair with
+ * every series' value under the pointer. */
+export function Plot({
   title,
   times,
   series,
   format,
+  height = 160,
+  whole,
 }: {
   title: string;
   times: Date[];
   series: Series[];
   format: (value: number) => string;
+  height?: number;
+  whole?: number;
 }) {
-  const { t, formatTime, formatShortDay } = useI18n();
+  const { formatTime, formatShortDay } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -37,9 +52,9 @@ export function Chart({
   }, []);
 
   const count = times.length;
-  const top = Math.max(...series.flatMap((each) => each.values), 0) || 1;
+  const top = Math.max(whole ?? 0, ...series.flatMap((each) => each.values)) || 1;
   const plotWidth = Math.max(width - PAD.left - PAD.right, 1);
-  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+  const plotHeight = height - PAD.top - PAD.bottom;
   const x = (index: number) => PAD.left + (count > 1 ? (index / (count - 1)) * plotWidth : 0);
   const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight;
   const days = count > 1 && times[count - 1].getTime() - times[0].getTime() > 86_400_000;
@@ -54,122 +69,137 @@ export function Chart({
   };
 
   return (
+    <div ref={box} className="relative">
+      {width > 0 && count > 0 && (
+        <svg
+          width={width}
+          height={height}
+          role="img"
+          aria-label={title}
+          className="block touch-pan-y select-none"
+          onPointerMove={pointed}
+          onPointerDown={pointed}
+          onPointerLeave={() => setHover(null)}
+        >
+          {[0, 0.5, 1].map((share) => (
+            <g key={share}>
+              <line
+                x1={PAD.left}
+                x2={PAD.left + plotWidth}
+                y1={y(top * share)}
+                y2={y(top * share)}
+                className="stroke-line"
+                strokeWidth={1}
+              />
+              <text
+                x={PAD.left - 6}
+                y={y(top * share)}
+                dy="0.32em"
+                textAnchor="end"
+                className="fill-muted text-[11px] tabular-nums"
+              >
+                {format(top * share)}
+              </text>
+            </g>
+          ))}
+          {ticks.map((index, at) => (
+            <text
+              key={index}
+              x={x(index)}
+              y={height - 6}
+              textAnchor={at === 0 ? 'start' : at === ticks.length - 1 ? 'end' : 'middle'}
+              className="fill-muted text-[11px] tabular-nums"
+            >
+              {when(times[index])}
+            </text>
+          ))}
+          {series.map((each, index) => (
+            <polyline
+              key={each.label}
+              fill="none"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              style={{ stroke: onScreen(CHART_COLORS[index]) }}
+              points={each.values.map((value, at) => `${x(at)},${y(value)}`).join(' ')}
+            />
+          ))}
+          {hover !== null && (
+            <g>
+              <line
+                x1={x(hover)}
+                x2={x(hover)}
+                y1={PAD.top}
+                y2={PAD.top + plotHeight}
+                className="stroke-muted"
+                strokeWidth={1}
+              />
+              {series.map((each, index) => (
+                <circle
+                  key={each.label}
+                  cx={x(hover)}
+                  cy={y(each.values[hover])}
+                  r={4}
+                  strokeWidth={2}
+                  className="stroke-raised"
+                  style={{ fill: onScreen(CHART_COLORS[index]) }}
+                />
+              ))}
+            </g>
+          )}
+        </svg>
+      )}
+      {hover !== null && (
+        <div
+          role="status"
+          className="pointer-events-none absolute top-0 z-10 rounded border border-line bg-raised px-2 py-1 text-xs shadow-lg"
+          style={x(hover) > width / 2 ? { right: width - x(hover) + 8 } : { left: x(hover) + 8 }}
+        >
+          <div className="text-muted">{when(times[hover])}</div>
+          {series.map((each, index) => (
+            <div key={each.label} className="flex items-center gap-1.5 tabular-nums">
+              <span
+                aria-hidden
+                className="inline-block size-2 rounded-full"
+                style={{ background: onScreen(CHART_COLORS[index]) }}
+              />
+              {series.length > 1 && <span className="text-muted">{each.label}</span>}
+              <span>{format(each.values[hover])}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A measure over time with its legend and its series' extremes as a table. */
+export function Chart({
+  title,
+  times,
+  series,
+  format,
+}: {
+  title: string;
+  times: Date[];
+  series: Series[];
+  format: (value: number) => string;
+}) {
+  const { t } = useI18n();
+  const count = times.length;
+  return (
     <figure className="flex min-w-0 flex-col gap-1">
-      <figcaption className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="text-sm font-medium">{title}</span>
         {series.length > 1 &&
           series.map((each, index) => (
             <span key={each.label} className="flex items-center gap-1.5 text-xs text-muted">
-              <span
-                aria-hidden
-                className="inline-block h-0.5 w-3 rounded-full"
-                style={{ background: onScreen(CHART_COLORS[index]) }}
-              />
+              <Swatch index={index} />
               {each.label}
             </span>
           ))}
       </figcaption>
-      <div ref={box} className="relative">
-        {width > 0 && count > 0 && (
-          <svg
-            width={width}
-            height={HEIGHT}
-            role="img"
-            aria-label={title}
-            className="block touch-none select-none"
-            onPointerMove={pointed}
-            onPointerDown={pointed}
-            onPointerLeave={() => setHover(null)}
-          >
-            {[0, 0.5, 1].map((share) => (
-              <g key={share}>
-                <line
-                  x1={PAD.left}
-                  x2={PAD.left + plotWidth}
-                  y1={y(top * share)}
-                  y2={y(top * share)}
-                  className="stroke-line"
-                  strokeWidth={1}
-                />
-                <text
-                  x={PAD.left - 6}
-                  y={y(top * share)}
-                  dy="0.32em"
-                  textAnchor="end"
-                  className="fill-muted text-[11px] tabular-nums"
-                >
-                  {format(top * share)}
-                </text>
-              </g>
-            ))}
-            {ticks.map((index, at) => (
-              <text
-                key={index}
-                x={x(index)}
-                y={HEIGHT - 6}
-                textAnchor={at === 0 ? 'start' : at === ticks.length - 1 ? 'end' : 'middle'}
-                className="fill-muted text-[11px] tabular-nums"
-              >
-                {when(times[index])}
-              </text>
-            ))}
-            {series.map((each, index) => (
-              <polyline
-                key={each.label}
-                fill="none"
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                style={{ stroke: onScreen(CHART_COLORS[index]) }}
-                points={each.values.map((value, at) => `${x(at)},${y(value)}`).join(' ')}
-              />
-            ))}
-            {hover !== null && (
-              <g>
-                <line
-                  x1={x(hover)}
-                  x2={x(hover)}
-                  y1={PAD.top}
-                  y2={PAD.top + plotHeight}
-                  className="stroke-muted"
-                  strokeWidth={1}
-                />
-                {series.map((each, index) => (
-                  <circle
-                    key={each.label}
-                    cx={x(hover)}
-                    cy={y(each.values[hover])}
-                    r={4}
-                    strokeWidth={2}
-                    className="stroke-raised"
-                    style={{ fill: onScreen(CHART_COLORS[index]) }}
-                  />
-                ))}
-              </g>
-            )}
-          </svg>
-        )}
-        {hover !== null && (
-          <div
-            role="status"
-            className="pointer-events-none absolute top-0 z-10 rounded border border-line bg-raised px-2 py-1 text-xs shadow-lg"
-            style={x(hover) > width / 2 ? { right: width - x(hover) + 8 } : { left: x(hover) + 8 }}
-          >
-            <div className="text-muted">{when(times[hover])}</div>
-            {series.map((each, index) => (
-              <div key={each.label} className="flex items-center gap-1.5 tabular-nums">
-                <span
-                  aria-hidden
-                  className="inline-block size-2 rounded-full"
-                  style={{ background: onScreen(CHART_COLORS[index]) }}
-                />
-                {series.length > 1 && <span className="text-muted">{each.label}</span>}
-                <span>{format(each.values[hover])}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <Plot title={title} times={times} series={series} format={format} />
       <details className="text-xs">
         <summary className="cursor-pointer text-muted">{t('machine.chart.table')}</summary>
         <table className="mt-1 tabular-nums [&_td]:pr-4 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium [&_th]:text-muted">
@@ -196,5 +226,46 @@ export function Chart({
         </table>
       </details>
     </figure>
+  );
+}
+
+const SPARK = { width: 100, height: 28 };
+
+/** A measure's recent course beside its value, without axes: from zero to `top`, or to the
+ * highest value where the measure has no whole. */
+export function Sparkline({
+  values,
+  label,
+  top = Math.max(...values, 0) || 1,
+}: {
+  values: number[];
+  label: string;
+  top?: number;
+}) {
+  const { width, height } = SPARK;
+  const points = values.map((value, index) => {
+    const x = values.length > 1 ? (index / (values.length - 1)) * width : 0;
+    return `${x},${height - 1 - (Math.min(value, top) / top) * (height - 2)}`;
+  });
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={label}
+      className="block h-7 w-full"
+    >
+      {points.length > 1 && (
+        <polyline
+          fill="none"
+          strokeWidth={2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+          style={{ stroke: onScreen(CHART_COLORS[0]) }}
+          points={points.join(' ')}
+        />
+      )}
+    </svg>
   );
 }

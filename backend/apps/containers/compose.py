@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 
 from apps.locations.remote import Failed
 
-from .engine import FAILURES, Engine
+from .engine import FAILURES, Engine, failed, judged
 
 FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 VERBS = ("up", "pull", "start", "stop", "restart", "down")
@@ -67,6 +67,7 @@ def _container(found: dict) -> dict:
         "image": found.get("Image", ""),
         "state": found.get("State", ""),
         "status": found.get("Status", ""),
+        "failed": failed(found.get("State", ""), found.get("Status", "")),
         "health": found.get("Health", ""),
         "ports": sorted(set(ports)),
     }
@@ -105,6 +106,7 @@ async def listed(engine: Engine, folder: str) -> tuple[list[dict], list[str]]:
             if pattern.search("\n".join(said)):
                 raise Failed(code)
         raise StackFailed(said)
+    await judged(engine, containers)
     return sorted(containers, key=lambda each: (each["service"], each["name"])), said
 
 

@@ -4,7 +4,7 @@ import { Navigate, useParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSize } from '../explorer';
-import { Frame, Loading } from '../frame';
+import { Loading } from '../frame';
 import { useI18n } from '../i18n';
 import { button } from '../styles';
 import { Opened, type Open } from './aside';
@@ -134,7 +134,7 @@ const PRUNES: Record<Kind, Pruned[]> = {
 /** A Docker host as a whole (D55): its containers, images, volumes and networks, what nothing
  * uses removed one by one or pruned at once. A location's only for an administrator, a guest's for
  * who manages its machine (DT9). */
-export function DockerHostPage() {
+export function DockerHostView() {
   const { t, formatNumber } = useI18n();
   const { location, computer, guest } = useParams();
   const host = computer && guest ? guestHost(computer, guest) : (location ?? '');
@@ -150,7 +150,7 @@ export function DockerHostPage() {
     removeHeld(host, given.kind, given.ref),
   );
   const cleared = useDockerChange((given: Pruned) => prune(host, given));
-  if (admin === false && !isGuestHost(host)) return <Navigate to="/files" replace />;
+  if (admin === false && !isGuestHost(host)) return <Navigate to="/computers" replace />;
   const shown = reached.data;
   const failure = reached.error ?? removal.error ?? cleared.error ?? failed;
   const facts = shown && [
@@ -161,8 +161,9 @@ export function DockerHostPage() {
     shown.memory && formatSize(shown.memory, formatNumber),
   ];
   return (
-    <Frame title={shown?.name ?? t('docker.host')}>
+    <>
       <div className="flex w-full max-w-5xl flex-col gap-3">
+        <h2 className="text-lg font-semibold">{shown?.name ?? t('docker.host')}</h2>
         {shown && (
           <p className="text-sm text-muted">
             {[shown.address, ...(facts ?? [])].filter(Boolean).join(' · ')}
@@ -250,6 +251,6 @@ export function DockerHostPage() {
           {t(`docker.pruneWarning.${pruning}`)}
         </ConfirmDialog>
       )}
-    </Frame>
+    </>
   );
 }

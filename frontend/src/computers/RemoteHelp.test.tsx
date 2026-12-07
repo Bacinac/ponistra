@@ -50,7 +50,7 @@ function served(handlers: Parameters<typeof serve>[0]) {
       can_add: false,
       taskbar: [],
     }),
-    'GET /api/computers/pressure': () => ({}),
+    'GET /api/computers/summary': () => ({}),
     'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], persons: [], openings: [] }),
     'GET /api/people': () => ({ users: [ivo], groups: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
@@ -81,7 +81,7 @@ test('the manager asks for the screen, waits for the answer and cancels it', asy
       cancelled = true;
     },
   });
-  const { user } = open(`/computers/${ID}/manage`);
+  const { user } = open(`/computers/${ID}/system`);
 
   const help = await screen.findByRole('region', { name: 'Pomoć na daljinu' });
   const ask = within(help).getByRole('button', { name: 'Zatraži prikaz zaslona' });
@@ -102,7 +102,7 @@ test("the machine's refusal is said in the page's words", async () => {
     'POST /api/computers/:id/help': () =>
       Response.json({ error: 'nobody is signed in on the screen' }, { status: 409 }),
   });
-  const { user } = open(`/computers/${ID}/manage`);
+  const { user } = open(`/computers/${ID}/system`);
   const help = await screen.findByRole('region', { name: 'Pomoć na daljinu' });
   await user.click(within(help).getByRole('button', { name: 'Zatraži prikaz zaslona' }));
   expect(await within(help).findByRole('alert')).toHaveProperty(

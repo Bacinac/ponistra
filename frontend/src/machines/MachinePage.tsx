@@ -303,7 +303,10 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
           <Brand compact />
           {hostname && <span className="text-sm font-semibold">{hostname}</span>}
         </div>
-        <nav aria-label={t('machine.pages')} className="flex flex-1 flex-wrap gap-1">
+        <nav
+          aria-label={t('machine.pages')}
+          className="order-last flex flex-1 basis-full flex-wrap gap-1 md:order-none md:basis-0"
+        >
           {MACHINE_PAGES.filter((page) => !page.base || base).map((page) => (
             <NavLink
               key={page.path}

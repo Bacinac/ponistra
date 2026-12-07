@@ -4,7 +4,9 @@ the machine's link (DT9)."""
 
 import uuid
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from apps.access.models import Role
@@ -98,16 +100,48 @@ def _ended(stream: Stream) -> Failed:
         for pattern, failed in FAILURES:
             if pattern.search(reason):
                 return Failed(failed)
-    return guests.why(stream)
+    return _named(guests.ended(stream))
 
 
-def _refused(error: streams.Refused) -> Failed:
-    failed = guests.refused(error)
+def _named(failed: Failed) -> Failed:
+    """A guest's refusal as its Docker's, the same whether it came before the stream or ended it."""
     if failed.error == "guest_owned":
         return Failed("docker_guest_owned", 403)
     if failed.error == "guest_not_running":
         return Failed("docker_guest_not_running")
     return failed
+
+
+# By what a guest tells it is no Docker host: it has no Docker, or it is a virtual machine whose
+# Incus agent does not answer (Windows, most often), which one made from the recipe is all the same.
+HOSTLESS = {"docker_missing", "docker_guest_not_running"}
+# Until a guest has run this long its Incus agent may still be coming up, or Docker being installed.
+SETTLED = timedelta(minutes=5)
+
+# The guests that are no Docker hosts, by machine and name, with the start they told it after:
+# each question runs a command in the guest, so it is not asked again until it starts anew.
+_without: dict[tuple[str, str], str] = {}
+
+
+def without(computer: object, guest: str, started: str) -> bool:
+    """Whether the guest told, since it last started, that it is no Docker host."""
+    return bool(started) and _without.get((str(computer), guest)) == started
+
+
+def hostless(computer: object, guest: str, recipe: str, started: str, error: str) -> bool:
+    """Whether the error says the guest is no Docker host, kept once it has run for a while."""
+    if error not in HOSTLESS or (recipe == "docker" and error != "docker_missing"):
+        return False
+    with suppress(ValueError):
+        if datetime.now(UTC) - datetime.fromisoformat(started) > SETTLED:
+            _without[str(computer), guest] = started
+    return True
+
+
+def answered(where: dict) -> None:
+    """The host's Docker answered, so a guest that had none was given one while it ran."""
+    if "guest" in where:
+        _without.pop((str(where["computer"]), where["guest"]), None)
 
 
 def guest_engine(computer: Computer, guest: str, account: str) -> Engine:
@@ -119,7 +153,7 @@ def guest_engine(computer: Computer, guest: str, account: str) -> Engine:
             try:
                 return await streams.opened(computer, "GET", path, account)
             except streams.Refused as error:
-                raise _refused(error) from None
+                raise _named(guests.refused(error)) from None
 
         return Carried(opening, _ended).open()
 

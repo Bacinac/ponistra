@@ -16,6 +16,7 @@ from apps.computers import help as computer_help
 from apps.computers import install as computer_install
 from apps.computers import machine as computer_machine
 from apps.computers import persons as computer_persons
+from apps.computers import summary as computer_summary
 from apps.computers import views as computers
 from apps.contacts import carddav
 from apps.contacts import views as contacts
@@ -315,8 +316,7 @@ urlpatterns = [
     path("api/computers/install", computer_install.install),
     path("api/computers/sticks", computer_install.sticks),
     path("api/computers/taskbar", computers.taskbar),
-    path("api/computers/pressure", computers.pressure),
-    path("api/computers/copies", computers.copies),
+    path("api/computers/summary", computer_summary.summary),
     path("api/computers/enroll", computer_machine.enroll),
     path("api/computers/self", computer_machine.itself),
     path("api/computers/self/recovery-key", computer_machine.recovery_key),

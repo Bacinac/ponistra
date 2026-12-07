@@ -2,6 +2,7 @@ import asyncio
 import json
 import shlex
 import uuid
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,10 +16,11 @@ from apps.access.tests.test_access import JSON, person
 from apps.collab.server import Signed
 from apps.computers import streams
 from apps.computers.models import Computer, Manager
-from apps.containers import shell, views
-from apps.containers.engine import DIAL, Process
-from apps.locations import sftp
+from apps.containers import live, reach, shell, views
+from apps.containers.engine import DIAL, Process, failed
+from apps.locations import guests, sftp
 from apps.locations.models import Location
+from apps.locations.remote import Failed
 from apps.locations.tests.test_streamed import Piped
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
@@ -81,6 +83,11 @@ class Agent:
         self.ended = self.ended or (1000, "")
 
 
+@pytest.fixture(autouse=True)
+def asked_anew():
+    reach._without.clear()
+
+
 @pytest.fixture
 def agent(monkeypatch):
     asked: list[tuple] = []
@@ -123,7 +130,9 @@ async def _stack_folder() -> str:
 @pytest.mark.xdist_group("docker")
 @pytest.mark.anyio
 @pytest.mark.django_db(transaction=True)
-async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_without_a_key(agent):
+async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_without_a_key(
+    agent, monkeypatch
+):
     asked, _ = agent
     user = await sync_to_async(User.objects.create_user)("ivo@example.com", "Kamen-Most-Rijeka-71")
     machine = await sync_to_async(_machine)(user)
@@ -170,7 +179,34 @@ async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_witho
             each["id"].startswith(container) and each["project"] == name for each in everything
         )
 
+        usage = (await browser.get(f"{base}/usage")).json()["usage"]
+        taken = next(each for key, each in usage.items() if key.startswith(container))
+        assert taken["cpu"] >= 0 and taken["memory"] > 0
+        volumes = await browser.get(f"{base}/volumes")
+        networks = (await browser.get(f"{base}/networks")).json()["networks"]
+        assert volumes.status_code == 200
+        assert next(each for each in networks if each["project"] == name)["used"]
+
+        told: list[None] = []
+        monkeypatch.setattr(live, "_told", lambda: told.append(None))
+
+        async def heard(more_than: int) -> None:
+            async with asyncio.timeout(20):
+                while len(told) <= more_than:
+                    await asyncio.sleep(0.05)
+
+        engine = reach.guest_engine(machine, "web", "ivo@example.com")
+        watching = asyncio.create_task(live._watched(engine))
+        await heard(0)
+        checked = await engine.post(
+            f"/containers/{container}/exec", {"Cmd": ["true"], "AttachStdout": True}
+        )
+        await engine.post(f"/exec/{checked['Id']}/start", {"Detach": True})
+        await asyncio.sleep(1.5)
+        assert len(told) == 1
         stopped = await browser.post(f"{base}/containers/{container}/stop")
+        await heard(1)
+        watching.cancel()
         assert stopped.status_code == 204
         logs = await browser.get(f"{base}/containers/{container}/logs", {"tail": "50"})
         assert "zdravo" in b"".join([each async for each in logs.streaming_content]).decode()
@@ -281,7 +317,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
 ):
     machine = _machine(api.user)
 
-    async def listed(user):
+    async def listed(user, computer=None):
         if user != api.user:
             return []
         return [
@@ -289,8 +325,14 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
                 "id": str(machine.pk),
                 "name": "ured",
                 "guests": [
-                    {"name": "web", "kind": "lxc", "status": "running", "recipe": "docker"},
-                    {"name": "plain", "kind": "lxc", "status": "running", "recipe": ""},
+                    {
+                        "name": "web",
+                        "kind": "lxc",
+                        "status": "Running",
+                        "recipe": "",
+                        "started": "",
+                    },
+                    {"name": "off", "kind": "lxc", "status": "Stopped", "recipe": "docker"},
                 ],
             }
         ]
@@ -298,7 +340,15 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
     monkeypatch.setattr(views.guests, "listed", listed)
     agent[1].append(streams.Refused(503, "offline"))
     assert api.get("/api/containers/all").json() == {
-        "hosts": [{"host": f"{machine.pk}/web", "name": "ured / web", "error": "guest_offline"}]
+        "hosts": [
+            {
+                "host": f"{machine.pk}/web",
+                "name": "ured / web",
+                "computer": str(machine.pk),
+                "guest": "web",
+                "error": "guest_offline",
+            }
+        ]
     }
     location = Location.objects.create(
         owner=api.user,
@@ -320,5 +370,223 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
         (f"{machine.pk}/web", "ured / web"),
     ]
     assert all("containers" not in each and each["error"] for each in found)
+    of_one = api.get("/api/containers/all", {"computer": str(machine.pk)}).json()["hosts"]
+    assert [each["host"] for each in of_one] == [f"{machine.pk}/web"]
     theirs = person("ana@example.com")
     assert theirs.get("/api/containers/all").json() == {"hosts": []}
+
+
+def _listing(monkeypatch, guests_of_machine: list[dict]) -> None:
+    async def requested(computer, method, path, account, body=None):
+        await asyncio.sleep(0)
+        return 200, "application/json", json.dumps(guests_of_machine).encode()
+
+    monkeypatch.setattr(guests.link, "requested", requested)
+
+
+def test_a_guest_is_a_docker_host_by_its_docker_not_its_recipe(api, monkeypatch):
+    _machine(api.user)
+    refusals = {
+        "plain": "no Docker in the guest",
+        "windows": "not possible in the guest's current state",
+        "silent": "not possible in the guest's current state",
+        "broken": "Incus said something else",
+    }
+    running = {"kind": "vm", "status": "Running"}
+    _listing(
+        monkeypatch,
+        [
+            {"name": name, "recipe": "docker" if name == "silent" else ""} | running
+            for name in refusals
+        ]
+        + [{"name": "imported", "recipe": ""} | running],
+    )
+    listed = [
+        {"Id": "a", "Names": ["/a"], "State": "running", "Status": "Up 2 hours (healthy)"},
+        {"Id": "b", "Names": ["/b"], "State": "running", "Status": "Up 2 hours (unhealthy)"},
+        {"Id": "c", "Names": ["/c"], "State": "exited", "Status": "Exited (0) 2 hours ago"},
+    ]
+
+    listed += [
+        {"Id": name, "Names": [f"/{name}"], "State": "exited", "Status": "Exited (137) 1 hour ago"}
+        for name in ("d", "e")
+    ]
+
+    class Daemon:
+        async def get(self, path, **query):
+            await asyncio.sleep(0)
+            return listed
+
+        @asynccontextmanager
+        async def session(self):
+            async def read(paths):
+                await asyncio.sleep(0)
+                return [{"State": {"OOMKilled": "/d/" in path}} for path in paths]
+
+            yield read
+
+    def engine(computer, guest, account):
+        if guest == "imported":
+            return Daemon()
+        return real(computer, guest, account)
+
+    async def opened(computer, method, path, account):
+        await asyncio.sleep(0)
+        raise streams.Refused(502, refusals[path.split("/")[3]])
+
+    real = reach.guest_engine
+    monkeypatch.setattr(reach, "guest_engine", engine)
+    monkeypatch.setattr(streams, "opened", opened)
+    found = {each["guest"]: each for each in api.get("/api/containers/all").json()["hosts"]}
+    assert {name: each.get("error") for name, each in found.items()} == {
+        "imported": None,
+        "silent": "docker_guest_not_running",
+        "broken": "guest_refused",
+    }
+    assert found["imported"]["counts"] == {"total": 5, "running": 2, "failed": 2}
+    assert [each["name"] for each in found["imported"]["containers"]] == ["b", "d", "a", "c", "e"]
+
+
+@pytest.mark.parametrize(
+    ("state", "status", "fails"),
+    [
+        ("running", "Up 2 minutes", False),
+        ("running", "Up 2 minutes (health: starting)", False),
+        ("running", "Up 2 minutes (unhealthy)", True),
+        ("restarting", "Restarting (1) 3 seconds ago", True),
+        ("dead", "Dead", True),
+        ("created", "Created", False),
+        ("exited", "Exited (0) 2 days ago", False),
+        ("exited", "Exited (1) 2 days ago", True),
+        ("exited", "Exited (143) 2 days ago", False),
+        ("exited", "Exited (137) 2 days ago", False),
+    ],
+)
+def test_a_container_that_did_its_work_or_was_stopped_has_not_failed(state, status, fails):
+    assert failed(state, status) is fails
+
+
+def test_a_guests_events_are_watched_as_an_account_that_may_open_it(api, monkeypatch):
+    machine = _machine(api.user)
+    ana = person("ana@example.com").user
+    Manager.objects.create(computer=machine, user=ana)
+    running = {"status": "Running"}
+    _listing(
+        monkeypatch,
+        [
+            {"name": "web"} | running,
+            {"name": "anin", "owner": "ana@example.com"} | running,
+            {"name": "tudi", "owner": "iva@example.com"} | running,
+            {"name": "off", "status": "Stopped"},
+        ],
+    )
+    assert async_to_sync(live._guests)({}) == {}
+    monkeypatch.setattr(live.link, "connected", lambda computer: True)
+    wanted = async_to_sync(live._guests)({})
+    assert wanted.keys() == {
+        (machine.pk, "web", api.user.email.lower(), ""),
+        (machine.pk, "anin", "ana@example.com", ""),
+    }
+
+    async def silent(computer, method, path, account, body=None):
+        await asyncio.sleep(0)
+        return 504, "application/json", b"{}"
+
+    monkeypatch.setattr(guests.link, "requested", silent)
+    assert async_to_sync(live._guests)(wanted) == wanted
+
+
+class Ending:
+    """A stream the agent ends only after `streams.opened` stopped waiting for a refusal."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        self.ended: tuple[int, str] | None = None
+
+    async def message(self):
+        await asyncio.sleep(0)
+        self.ended = (1011, self.reason)
+
+    def write(self, data):
+        pass
+
+    async def drain(self):
+        pass
+
+    async def close(self):
+        pass
+
+
+@pytest.mark.parametrize("late", [False, True])
+@pytest.mark.parametrize(
+    "sentence", ["no Docker in the guest", "not possible in the guest's current state"]
+)
+def test_a_guest_without_docker_is_asked_once_until_it_starts_anew(
+    api, monkeypatch, sentence, late
+):
+    machine = _machine(api.user)
+    monkeypatch.setattr(live.link, "connected", lambda computer: True)
+    asked: list[str] = []
+
+    async def opened(computer, method, path, account):
+        await asyncio.sleep(0)
+        asked.append(path)
+        if late:
+            return Ending(sentence)
+        raise streams.Refused(502, sentence)
+
+    monkeypatch.setattr(streams, "opened", opened)
+
+    def started(ago: timedelta) -> None:
+        guest = {
+            "name": "web",
+            "status": "Running",
+            "last_used_at": f"{timezone.now() - ago:%FT%TZ}",
+        }
+        _listing(monkeypatch, [guest])
+
+    def hosts() -> list:
+        return api.get("/api/containers/all").json()["hosts"]
+
+    async def watched() -> None:
+        for key, watch in (await live._guests({})).items():
+            async with asyncio.timeout(10):
+                await live._kept(key, watch)
+
+    # One that has just started is asked again, as its agent may still be coming up.
+    started(timedelta(minutes=1))
+    assert (hosts(), hosts(), len(asked)) == ([], [], 2)
+    started(timedelta(hours=2))
+    assert (hosts(), hosts(), len(asked)) == ([], [], 3)
+    async_to_sync(watched)()
+    assert len(asked) == 3
+    started(timedelta(hours=1))
+    async_to_sync(watched)()
+    assert (hosts(), len(asked)) == ([], 4)
+    reach.answered({"computer": machine.pk, "guest": "web"})
+    assert (hosts(), len(asked)) == ([], 5)
+
+
+def test_a_host_is_tried_again_ever_more_rarely_and_at_once_after_it_answered(monkeypatch):
+    waited: list[float] = []
+    answers = iter([Failed("docker_down")] * 3 + [None, Failed("docker_down")])
+
+    class Enough(Exception):
+        pass
+
+    async def watched(engine):
+        answer = next(answers, Enough())
+        if answer:
+            raise answer
+
+    async def sleep(seconds):
+        waited.append(seconds)
+
+    async def opening():
+        return object()
+
+    monkeypatch.setattr(live, "_watched", watched)
+    monkeypatch.setattr(live.asyncio, "sleep", sleep)
+    with pytest.raises(Enough):
+        asyncio.run(live._kept("web", live.Watch(opening)))
+    assert waited == [5, 10, 20, 5, 10]

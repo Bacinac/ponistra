@@ -5094,11 +5094,16 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     text file has. The host itself lists its containers, images, volumes and networks, and
     prunes them: a prune removes exactly what the lists mark unused, named volumes and tagged
     images included, not Docker's narrower default of dangling images and anonymous volumes.
+  - *Hosts stand in Računala* (changed 2026-12-07, RC43): *Containers* in its side column lists the
+    containers of every host, the failed ones first, with each host's page below it and the hosts'
+    setup for administrators; a machine's pages show its guests' containers. Files keeps only the
+    stack beside its folder.
   - *Incus stays with Ponistra OS's „Računala”* (its D11): machines and their guests, through its
     agent. A guest is a source in Files, and Docker in a guest is a Docker host like any other,
     reached through the machine's link instead of SSH (DT9): the agent runs `dial-stdio` and the
     same compose verbs in the guest as the account asking, so it needs no key, and whoever manages
-    the machine uses it, as its files are root's in the guest already.
+    the machine uses it, as its files are root's in the guest already. Every running guest is asked,
+    whatever it was made from, and one without Docker is no host (DT11).
   - Filebrowser on LXC 210 (`_infra/filebrowser`) retires with this rather than with D54.
 - **D56: Documents goes into Files, one folder view for every source — approved 2026-11-23**
   (Ivo: „i sad imamo i files i documents … zašto ne u files sve”). D55 left My documents,

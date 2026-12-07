@@ -2,8 +2,8 @@
 of `docker system dial-stdio`, which is how `docker -H ssh://` reaches the daemon. A location's
 server runs it under ssh, through the location's own ssh config, tunnel, jump and host keys (D55);
 a guest of a Ponistra OS machine in a stream of the machine's link (DT9, ponistra-os `agent/API.md`,
-Guest Docker). Each request is a pipe of its own, closed with its answer; a stream (logs, events)
-or a shell holds its pipe until it ends."""
+Guest Docker). Each request is a pipe of its own, closed with its answer, but for a `session` of
+reads; a stream (logs, events) or a shell holds its pipe until it ends."""
 
 import asyncio
 import json
@@ -378,6 +378,42 @@ class Engine:
         finally:
             process.close()
 
+    @asynccontextmanager
+    async def session(self):
+        """One pipe for many reads, as a pipe per container would be as many sign-ins at once:
+        it gives a function that asks for all the paths together and gives their answers in order,
+        None for what the daemon no longer has."""
+        process = await self.dial()
+
+        async def answers(paths: list[str]) -> list:
+            lines = (f"GET {path} HTTP/1.1\r\nHost: docker\r\n\r\n" for path in paths)
+            process.writer.write("".join(lines).encode())
+            await process.writer.drain()
+            found = []
+            for _ in paths:
+                answer = Answer(*await _head(process.reader), process.reader)
+                if answer.status == 404:
+                    await answer.whole()
+                    found.append(None)
+                elif answer.status >= 400:
+                    raise await answer.refusal()
+                else:
+                    found.append(await answer.json())
+            return found
+
+        async def asked(paths: list[str]) -> list:
+            try:
+                return await asyncio.wait_for(answers(paths), ANSWERING)
+            except TimeoutError, asyncio.IncompleteReadError, OSError:
+                raise await process.failure() from None
+            except ValueError:
+                raise Failed("docker_garbled", 502) from None
+
+        try:
+            yield asked
+        finally:
+            process.close()
+
     async def call(self, method: str, path: str, query: dict | None = None, body: object = None):
         async with self.answer(method, path_of(path, query), body) as (answer, process):
             try:
@@ -395,6 +431,34 @@ class Engine:
 
     async def delete(self, path: str, **query):
         return await self.call("DELETE", path, query)
+
+
+# How `docker stop` ends a container: by SIGTERM, or by SIGKILL once it did not heed it.
+STOPPED = {137, 143}
+
+
+def failed(state: str, status: str) -> bool:
+    """Whether a container is one that does not work, by Docker's state and its status text: it
+    restarts over and over, is dead or unhealthy, or ended with an error. One that did its work
+    and ended, or that somebody stopped, is not; `judged` tells one that ran out of memory."""
+    if state in ("restarting", "dead"):
+        return True
+    if state == "running":
+        return "(unhealthy)" in status
+    ended = re.match(r"Exited \((\d+)\)", status) if state == "exited" else None
+    return ended is not None and int(ended[1]) not in {0, *STOPPED}
+
+
+async def judged(engine: Engine, containers: list[dict]) -> list[dict]:
+    """The containers as given, one that ran out of memory failed too: it ends by SIGKILL as a
+    stopped one does, and only its own record tells them apart."""
+    killed = [each for each in containers if each["status"].startswith("Exited (137)")]
+    if killed:
+        async with engine.session() as read:
+            found = await read([path_of(f"/containers/{part(each['id'])}/json") for each in killed])
+        for each, record in zip(killed, found, strict=True):
+            each["failed"] = bool(record and record["State"].get("OOMKilled"))
+    return containers
 
 
 def frames(data: bytes) -> tuple[list[tuple[int, bytes]], bytes]:

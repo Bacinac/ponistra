@@ -1,17 +1,33 @@
+import { useState } from 'react';
 import { Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
+import { button } from '../styles';
 import { useTasks, type Task } from './api';
 import { Loaded, Pill, table, useFormats, type Tone } from './parts';
 
 const TONES: Record<Task['status'], Tone> = { running: 'quiet', ok: 'ok', error: 'bad' };
 
-/** What was done on the machine in the last 30 days, or to one guest. */
+/** How many tasks stand on the page until all are asked for. */
+const LATEST = 10;
+
+/** What was done on the machine in the last 30 days, or to one guest, the latest first. */
 export function Tasks({ target }: { target?: string }) {
   const { t } = useI18n();
   const format = useFormats();
   const tasks = useTasks(target);
+  const [all, setAll] = useState(false);
   return (
-    <Headed heading={t('machine.tasks')}>
+    <Headed
+      heading={t('machine.tasks')}
+      action={
+        !all &&
+        (tasks.data?.length ?? 0) > LATEST && (
+          <button type="button" className={button} onClick={() => setAll(true)}>
+            {t('machine.tasks.all')}
+          </button>
+        )
+      }
+    >
       <Loaded query={tasks}>
         {(data) =>
           data.length === 0 ? (
@@ -30,7 +46,7 @@ export function Tasks({ target }: { target?: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.map((task) => {
+                  {(all ? data : data.slice(0, LATEST)).map((task) => {
                     const action = `machine.task.${task.action}`;
                     return (
                       <tr key={task.id}>

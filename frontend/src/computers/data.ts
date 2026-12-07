@@ -13,7 +13,7 @@ import {
 } from '../api';
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { MachineError, type MachineApi, type Standby, type StandbyCopy } from '../machines/api';
+import { MachineError, type MachineApi } from '../machines/api';
 import { errorMessage } from '../tree';
 
 export type Severity = 'info' | 'warning' | 'critical';
@@ -72,6 +72,8 @@ export interface Listed {
   orphaned: Computer[];
   codes: Code[];
   can_add: boolean;
+  /** Whether the administrator has Docker hosts, which Računala shows too. */
+  docker: boolean;
   taskbar: App[];
 }
 
@@ -81,17 +83,30 @@ export interface Cause {
   text: string;
 }
 
-/** What each linked computer said slows it down this minute, null for one that did not say. */
-export type Pressures = Record<string, Cause[] | null>;
-
-/** The guest copies of one computer: the standbys of its own guests and the copies it holds. */
+/** The guest copies of one computer: its own guests' on another machine (`last` the stalest, null
+ * while one was never made) and other machines' kept here. */
 export interface Copies {
-  standby: Standby[];
-  copies: StandbyCopy[];
+  standby: number;
+  last: string | null;
+  kept: number;
+  away: { guest: string; target: string }[];
+  leads: string[];
+  held: { guest: string; why: string }[];
 }
 
-/** How the guest copies stand on each linked computer, null for one that did not say. */
-export type CopySummaries = Record<string, Copies | null>;
+/** One linked computer at a glance, null for each part it did not say: shares in percent, the
+ * network in bytes per second, the courses over the last 90 minutes. */
+export interface Summary {
+  causes: Cause[] | null;
+  cpu: number | null;
+  memory: number | null;
+  network: number | null;
+  disk: { name: string; share: number; full: boolean } | null;
+  history: { cpu: number[] | null; memory: number[] | null; network: number[] | null };
+  guests: { running: number; total: number } | null;
+  backup: { set: boolean; last: string | null; failed: number } | null;
+  copies: Copies | null;
+}
 
 export interface Sent {
   unsent: string[];
@@ -174,24 +189,18 @@ export function useComputer(id: string) {
   );
 }
 
-/** The agent's samples change by the minute and announce nothing, so the list asks each minute. */
-export function usePressures(enabled: boolean) {
-  return useQuery(
-    {
-      queryKey: [...LIST, 'pressure'],
-      queryFn: () => getFreshJson<Pressures>('/api/computers/pressure'),
-      enabled,
-      refetchInterval: 60_000,
-    },
-    useClient(),
-  );
+/** Whether Računala has something to show the person. */
+export function useHasComputers(enabled = true): boolean {
+  const listed = useComputers(enabled).data;
+  return Boolean(listed && (listed.computers.length || listed.docker));
 }
 
-export function useCopySummaries(enabled: boolean) {
+/** The agent's samples change by the minute and announce nothing, so the page asks each minute. */
+export function useSummary(enabled: boolean) {
   return useQuery(
     {
-      queryKey: [...LIST, 'copies'],
-      queryFn: () => getFreshJson<CopySummaries>('/api/computers/copies'),
+      queryKey: [...LIST, 'summary'],
+      queryFn: () => getFreshJson<Record<string, Summary>>('/api/computers/summary'),
       enabled,
       refetchInterval: 60_000,
     },

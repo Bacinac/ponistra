@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { formatSize } from '../explorer';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
+import type { HealthState } from './api';
 
 const SIZE_UNITS: Record<string, number> = {
   '': 1,
@@ -85,6 +86,18 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
       {children}
     </span>
   );
+}
+
+const HEALTH_TONES: Record<HealthState, Tone> = {
+  green: 'ok',
+  red: 'bad',
+  checking: 'quiet',
+  waiting: 'quiet',
+};
+
+export function HealthPill({ state }: { state: HealthState }) {
+  const { t } = useI18n();
+  return <Pill tone={HEALTH_TONES[state]}>{t(`machine.health.${state}`)}</Pill>;
 }
 
 export function Facts({ children }: { children: ReactNode }) {

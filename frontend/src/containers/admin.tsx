@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { button, primaryButton } from '../styles';
 import { CopyButton } from '../vault/parts';
-import { dockerError, useDockerChange, useDockerHosts, type DockerHost } from './data';
+import { dockerError, hostHref, useDockerChange, useDockerHosts, type DockerHost } from './data';
 
 function Added({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
@@ -93,7 +93,7 @@ export function DockerHostsSection() {
                     <MenuItem
                       icon={Server}
                       label={t('docker.hostOpen')}
-                      onSelect={() => navigate(`/docker/${host.location}`)}
+                      onSelect={() => navigate(hostHref(host.location))}
                     />
                     <MenuSeparator />
                     <MenuItem

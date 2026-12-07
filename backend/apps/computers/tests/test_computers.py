@@ -12,8 +12,10 @@ from django.utils import timezone
 from apps.access.tests.test_access import JSON, person
 from apps.computers import alerts, link, seat, streams
 from apps.computers.models import Code, Computer, Opening, Taskbar
+from apps.containers.models import Host
 from apps.identity import tokens
 from apps.identity.models import Application
+from apps.locations.models import Location
 from apps.push.models import Notice, Subscription
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
@@ -622,32 +624,140 @@ async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
             frame = await agent.frame()
             assert frame["body"] == {"apps": [PLAYER]}
             agent.say({"type": "response", "id": frame["id"], "status": 204})
-            frame = await agent.frame()
-            assert frame["path"] == "/v1/pressure"
-            pressed = {"causes": [{"resource": "cpu", "level": "busy"}]}
-            agent.say({"type": "response", "id": frame["id"], "status": 200, "body": pressed})
-            asked = {}
-            for _ in range(2):
-                frame = await agent.frame()
-                asked[frame["path"]] = frame["id"]
-            standby = [{"guest": "db", "target": "b", "interval": "1h", "start": "manual"}]
-            agent.say(
-                {
-                    "type": "response",
-                    "id": asked["/v1/transfer/standby"],
-                    "status": 200,
-                    "body": standby,
-                }
-            )
-            agent.say({"type": "response", "id": asked["/v1/transfer/copies"], "status": 404})
 
         tg.start_soon(answering)
         address = f"/api/computers/{made['id']}"
         answer = await browser.patch(address, {"taskbar": [PLAYER]}, content_type=JSON)
         assert answer.json() == {"unsent": []}
-        answer = await browser.get("/api/computers/pressure")
-        assert answer.json() == {made["id"]: [{"resource": "cpu", "level": "busy"}]}
-        answer = await browser.get("/api/computers/copies")
-        stands = {"standby": [{"guest": "db", "target": "b", "interval": "1h", "start": "manual"}]}
-        assert answer.json() == {made["id"]: {**stands, "copies": []}}
         agent.close()
+
+
+CORES = {"machine": {"os": {"variant": "base"}, "hardware": {"cpus": 4}}}
+
+
+def _values(cpu: float, memory: int, receive: int, send: int) -> dict:
+    return {"cpu": cpu, "memory": memory, "receive": receive, "send": send}
+
+
+SAID = {
+    "/v1/pressure": {
+        "machine": _values(1, 50, 100, 20),
+        "causes": [{"resource": "cpu", "level": "busy", "text": "CPU waits"}],
+    },
+    "/v1/pressure/history?span=90m": {
+        "step": 60,
+        "points": [
+            {"at": "2026-12-07T09:00:00Z", "values": _values(2, 40, 5, 5)},
+            {"at": "2026-12-07T09:01:00Z", "values": _values(1, 50, 100, 20)},
+        ],
+    },
+    "/v1/resources": {
+        "memory": {"total": 200, "available": 50},
+        "filesystems": [
+            {"path": "/var", "size": 100, "avail": 70},
+            {"path": "/boot", "size": 100, "avail": 5},
+        ],
+    },
+    "/v1/pools": [{"name": "tank", "size": 1000, "allocated": 625}],
+    "/v1/guests": [
+        {"name": "web", "status": "Running"},
+        {"name": "db", "status": "Stopped"},
+        {"name": "db-before", "status": "Stopped", "replaced_at": "2026-12-01T08:00:00Z"},
+        {"name": "mail", "status": "Stopped", "standby_copy": {"source": "b"}},
+    ],
+    "/v1/backup": {
+        "rule": {"repository": "r"},
+        "guests": [
+            # 02:30 at +02:00 is before 01:15 at +01:00, though it reads later.
+            {"guest": "web", "backup": "1d", "last": {"ok_at": "2026-10-25T02:30:00+02:00"}},
+            {
+                "guest": "db",
+                "backup": "1d",
+                "last": {"ok_at": "0001-01-01T00:00:00Z", "error": "boom"},
+            },
+            {"guest": "old", "backup": "never", "last": {"ok_at": "2026-11-01T00:00:00Z"}},
+        ],
+        "datasets": [{"name": "work", "last": {"ok_at": "2026-10-25T01:45:00+01:00"}}],
+    },
+    "/v1/transfer/standby": [
+        {"guest": "web", "target": "b", "last_ok": "2026-12-07T08:00:00Z", "copy": "ran"},
+        {"guest": "db", "target": "b", "last_ok": "2026-12-07T07:00:00Z", "held": "it ran on b"},
+    ],
+    "/v1/transfer/copies": [{"guest": "mail", "source": "b", "running": True}],
+}
+
+
+async def _summary(browser: AsyncClient, agent: Agent, said: dict, tg) -> dict:
+    """The summary while the machine answers each path with what `said` holds, 503 for the rest."""
+
+    async def answering():
+        for _ in SAID:
+            frame = await agent.frame()
+            answer = {"type": "response", "id": frame["id"], "status": 503}
+            if frame["path"] in said:
+                answer |= {"status": 200, "body": said[frame["path"]]}
+                answer["content_type"] = "application/json"
+            agent.say(answer)
+
+    tg.start_soon(answering)
+    (summed,) = (await browser.get("/api/computers/summary")).json().values()
+    return summed
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_not_say():
+    staff = await sync_to_async(administrator)()
+    made = await sync_to_async(enrolled)(staff)
+    browser = AsyncClient()
+    await browser.aforce_login(staff.user)
+    async with create_task_group() as tg:
+        agent = await _linked(made["token"], tg, CORES)
+        assert (await _answered(agent, 200))["path"] == "/v1/site"
+        assert await _summary(browser, agent, SAID, tg) == {
+            "causes": [{"resource": "cpu", "level": "busy", "text": "CPU waits"}],
+            "cpu": 25.0,
+            "memory": 75.0,
+            "network": 120,
+            "disk": {"name": "tank", "share": 62.5, "full": False},
+            "history": {"cpu": [50.0, 25.0], "memory": [20.0, 25.0], "network": [10, 120]},
+            "guests": {"running": 1, "total": 2},
+            "backup": {"set": True, "last": "2026-10-25T01:45:00+01:00", "failed": 1},
+            "copies": {
+                "standby": 2,
+                "last": "2026-12-07T07:00:00Z",
+                "kept": 1,
+                "away": [{"guest": "web", "target": "b"}],
+                "leads": ["mail"],
+                "held": [{"guest": "db", "why": "it ran on b"}],
+            },
+        }
+
+        # Nothing of the pools, so nothing of the fullest disk; a guest of an unknown shape.
+        partly = {"/v1/resources": SAID["/v1/resources"], "/v1/guests": [{"name": "web"}]}
+        assert await _summary(browser, agent, partly, tg) == {
+            "causes": None,
+            "cpu": None,
+            "memory": 75.0,
+            "network": None,
+            "disk": None,
+            "history": {"cpu": None, "memory": None, "network": None},
+            "guests": None,
+            "backup": None,
+            "copies": None,
+        }
+        agent.close()
+
+
+@pytest.mark.django_db
+def test_the_list_tells_an_administrator_of_their_docker_hosts():
+    staff = administrator()
+    assert staff.get("/api/computers").json()["docker"] is False
+    location = Location.objects.create(
+        owner=staff.user, name="nas", kind="sftp", host="nas", port=22
+    )
+    Host.objects.create(location=location, secret=b"", public_key="")
+    assert staff.get("/api/computers").json()["docker"] is True
+    plain = person("ana@example.com")
+    Location.objects.filter(pk=location.pk).update(owner=plain.user)
+    assert plain.get("/api/computers").json()["docker"] is False
