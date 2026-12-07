@@ -19,19 +19,34 @@ export interface Named {
   name: StorageName | null;
   entries: Paired[];
   used: number;
+  /** What its datasets can still take together: those on one pool or under one quota share it. */
+  free: number;
 }
 
 const nameOf = ({ mountpoint = '' }: Dataset): StorageName | null =>
   NAMES.find((name) => `${mountpoint}/`.startsWith(`/mnt/${name}/`)) ?? null;
 const isPool = ({ name }: Dataset) => !name.includes('/');
+const above = (name: string) => name.slice(0, Math.max(0, name.lastIndexOf('/')));
+
+function freeOf(tops: Dataset[], datasets: Dataset[]): number {
+  const names = new Set(datasets.map((each) => each.name));
+  const sum = (some: Dataset[]) => some.reduce((total, each) => total + free(each), 0);
+  const free = (dataset: Dataset): number =>
+    tops.includes(dataset)
+      ? dataset.available
+      : Math.min(
+          dataset.available,
+          sum(datasets.filter((each) => above(each.name) === dataset.name)),
+        );
+  return sum(datasets.filter((each) => !names.has(above(each.name))));
+}
 
 /** The machine's datasets under the five names, each with what carries it, then the rest under
  * null. A pool itself is left to the pools unless it carries a name, and a dataset deeper than one
  * level under its name, or below another of the rest, to its parent. */
 export function paired(datasets: Dataset[]): Named[] {
   const shown = datasets.filter((each) => nameOf(each) || !isPool(each));
-  const parentOf = ({ name }: Dataset) =>
-    shown.find((each) => each.name === name.slice(0, Math.max(0, name.lastIndexOf('/'))));
+  const parentOf = ({ name }: Dataset) => shown.find((each) => each.name === above(name));
   const usedOf = (dataset: Dataset): number =>
     shown
       .filter((each) => parentOf(each) === dataset)
@@ -51,10 +66,15 @@ export function paired(datasets: Dataset[]): Named[] {
           nested: !!parent && nameOf(parent) === name,
         };
       });
-    const used = entries.reduce((sum, each) => sum + (each.nested ? 0 : each.used), 0);
+    const tops = entries.filter((each) => !each.nested);
+    const used = tops.reduce((sum, each) => sum + each.used, 0);
+    const free = freeOf(
+      tops.map((each) => each.dataset),
+      datasets,
+    );
     const listed = entries
       .filter((each) => !each.nested || (name && each.path.split('/').length <= 2))
       .sort((a, b) => a.path.localeCompare(b.path) || a.dataset.name.localeCompare(b.dataset.name));
-    return name || listed.length > 0 ? [{ name, entries: listed, used }] : [];
+    return name || listed.length > 0 ? [{ name, entries: listed, used, free }] : [];
   });
 }

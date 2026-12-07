@@ -48,7 +48,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ### Disks
 
-1. Open {t:machine.page.storage}. Under {t:machine.data} is the server's data by the names every server has, `apps`, `personal`, `media`, `work` and `backup`, each with the dataset mounted at `/mnt/<name>`, its space, its last copy and its {t:machine.data.replica}; press a name to see what is below it. Datasets mounted elsewhere are under {t:machine.data.other}. Pools show their use, errors and last scrub, disks their SMART state, and {t:machine.filesystems} their free space.
+1. Open {t:machine.page.storage}. Under {t:machine.data} is the server's data by the names every server has, `apps`, `personal`, `media`, `work` and `backup`, each with how full its space is, its last copy and its {t:machine.data.replica}; press a name to see the datasets mounted at `/mnt/<name>` and below it, each with its own. Datasets mounted elsewhere are under {t:machine.data.other}. Pools show their use, errors and last scrub, disks their SMART state, and {t:machine.filesystems} their free space.
 2. Under {t:machine.pool.scrubEvery} choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
 
 ### Remote help

@@ -1,4 +1,3 @@
-import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** A part of a settings page: its heading with what it does at the right, what it holds below. */
@@ -26,6 +25,28 @@ export function Headed({
 export const inline = 'flex flex-wrap items-end gap-2';
 export const inlineField = 'flex min-w-48 flex-1 flex-col gap-1 text-sm';
 
+/** The name of a line that opens what is below it, with no sign beside it. */
+export function Unfold({
+  open,
+  onToggle,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="min-w-0 truncate text-left font-semibold hover:underline"
+    >
+      {children}
+    </button>
+  );
+}
+
 /** A list that stays closed under its heading until it is asked for. */
 export function Folded({
   heading,
@@ -37,9 +58,8 @@ export function Folded({
   children: ReactNode;
 }) {
   return (
-    <details className="group flex flex-col rounded-lg border border-line">
+    <details className="flex flex-col rounded-lg border border-line">
       <summary className="flex cursor-pointer items-center gap-2 px-4 py-2 hover:bg-hover">
-        <ChevronRight size={16} aria-hidden className="shrink-0 text-muted group-open:rotate-90" />
         <span className="font-semibold">{heading}</span>
         {note && <span className="text-sm text-muted tabular-nums">{note}</span>}
       </summary>

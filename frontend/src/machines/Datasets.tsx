@@ -1,11 +1,10 @@
-import { ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Headed } from '../headed';
+import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { useBackup, useDatasets, type BackupStatus } from './api';
 import { when } from './Backups';
 import { paired, type Named, type Paired } from './names';
-import { Loaded, table, useFormats } from './parts';
+import { Loaded, Meter, table, useFormats } from './parts';
 
 /** A dataset's last copy: when it succeeded, or why the last try did not. */
 interface Copied {
@@ -41,9 +40,8 @@ export function Datasets() {
             <table className={table}>
               <thead>
                 <tr>
-                  <th>{t('machine.data.name')}</th>
-                  <th>{t('machine.backup.dataset')}</th>
-                  <th>{t('machine.used')}</th>
+                  <th colSpan={2}>{t('machine.data.name')}</th>
+                  <th colSpan={2}>{t('machine.used')}</th>
                   <th>{t('machine.free')}</th>
                   <th>{t('machine.backup.last')}</th>
                   <th>{t('machine.data.replica')}</th>
@@ -64,40 +62,30 @@ export function Datasets() {
 
 function NameRows({ named, status }: { named: Named; status: BackupStatus | undefined }) {
   const { t } = useI18n();
-  const format = useFormats();
   const [open, setOpen] = useState(false);
   const { entries } = named;
   const name = named.name ?? t('machine.data.other');
   const tops = entries.filter((each) => !each.nested);
-  // The line already says all there is of the one dataset that carries the name itself.
-  const rows = entries.filter((each) => tops.length > 1 || each.path !== named.name);
   return (
     <>
       <tr>
-        <td className="font-medium whitespace-nowrap">
-          {rows.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-              className="group flex items-center gap-1 hover:underline"
-            >
-              <ChevronRight size={14} aria-hidden className="group-aria-expanded:rotate-90" />
+        <td colSpan={2} className="font-semibold whitespace-nowrap">
+          {entries.length > 0 ? (
+            <Unfold open={open} onToggle={() => setOpen(!open)}>
               {name}
-            </button>
+            </Unfold>
           ) : (
-            <span className="pl-[18px]">{name}</span>
+            name
           )}
         </td>
-        <td className="font-mono text-xs">
-          {tops.map((each) => each.dataset.name).join(', ') || '—'}
-        </td>
-        <td className="whitespace-nowrap tabular-nums">
-          {tops.length > 0 ? format.bytes(named.used) : '—'}
-        </td>
-        <td className="whitespace-nowrap tabular-nums">
-          {tops.length === 1 ? format.bytes(tops[0].dataset.available) : '—'}
-        </td>
+        {tops.length > 0 ? (
+          <Space label={name} used={named.used} free={named.free} />
+        ) : (
+          <>
+            <td colSpan={2}>—</td>
+            <td>—</td>
+          </>
+        )}
         <td className="whitespace-nowrap">
           <Copies of={tops.map((each) => backedUp(each, status))} />
         </td>
@@ -106,14 +94,11 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
         </td>
       </tr>
       {open &&
-        rows.map((each) => (
+        entries.map((each) => (
           <tr key={each.dataset.name}>
-            <td className="pl-[18px] whitespace-nowrap">{each.path || '—'}</td>
+            <td className="pl-4 whitespace-nowrap">{each.path || '—'}</td>
             <td className="font-mono text-xs">{each.dataset.name}</td>
-            <td className="whitespace-nowrap tabular-nums">{format.bytes(each.used)}</td>
-            <td className="whitespace-nowrap tabular-nums">
-              {format.bytes(each.dataset.available)}
-            </td>
+            <Space label={each.dataset.name} used={each.used} free={each.dataset.available} />
             <td className="whitespace-nowrap">
               <Copies of={[backedUp(each, status)]} />
             </td>
@@ -122,6 +107,20 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
             </td>
           </tr>
         ))}
+    </>
+  );
+}
+
+/** The cells of what data takes, how full that makes its space, and what is left. */
+function Space({ label, used, free }: { label: string; used: number; free: number }) {
+  const format = useFormats();
+  return (
+    <>
+      <td className="whitespace-nowrap tabular-nums">{format.bytes(used)}</td>
+      <td className="w-1/3">
+        <Meter share={used > 0 ? (used / (used + free)) * 100 : 0} label={label} />
+      </td>
+      <td className="whitespace-nowrap tabular-nums">{format.bytes(free)}</td>
     </>
   );
 }

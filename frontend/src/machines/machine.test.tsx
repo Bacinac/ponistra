@@ -1323,10 +1323,13 @@ test("a server's data stands under its standard names, each opened to the datase
   });
   open('/storage');
   const data = within(await screen.findByRole('region', { name: 'Data' }));
-  expect((await data.findByText('fast/apps')).closest('tr')!.textContent).toContain('apps');
-  expect(data.queryByRole('button', { name: 'apps' })).toBeNull();
+  expect((await data.findByRole('meter', { name: 'apps' })).getAttribute('aria-valuenow')).toBe(
+    '33',
+  );
+  expect(data.queryByText('fast/apps')).toBeNull();
   expect(data.getByTitle('no route').textContent).toBe('Failed');
   expect(data.queryByText('personal/photos')).toBeNull();
   await user.click(data.getByRole('button', { name: 'personal' }));
   expect(data.getByText('personal/photos')).toBeTruthy();
+  expect(data.getByRole('meter', { name: 'media/photos' })).toBeTruthy();
 });

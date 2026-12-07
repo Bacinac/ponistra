@@ -64,7 +64,7 @@
     "frontend/src/containers/container.tsx#ContainerView": "4af74c2bb888",
     "frontend/src/containers/container.tsx#Parts": "98c3deb2b10f",
     "frontend/src/containers/stacks.tsx#Stacks": "f19b1f54eee8",
-    "frontend/src/containers/stacks.tsx#StackLine": "1d98d2e9b5c7",
+    "frontend/src/containers/stacks.tsx#StackLine": "3082c4bb132c",
     "backend/apps/containers/stacks.py#grouped": "5e32561ef821",
     "backend/apps/containers/stacks.py#composed": "55f49012ab9d",
     "backend/apps/containers/course.py#sampling": "b3b5e99da9b3"

@@ -2,12 +2,17 @@ import { expect, test } from 'vitest';
 import type { Dataset } from './api';
 import { paired } from './names';
 
-const dataset = (name: string, mountpoint: string | undefined, used: number): Dataset => ({
+const dataset = (
+  name: string,
+  mountpoint: string | undefined,
+  used: number,
+  available = 100,
+): Dataset => ({
   name,
   type: 'filesystem',
   mountpoint,
   used,
-  available: 100,
+  available,
   replication: null,
 });
 
@@ -60,4 +65,19 @@ test('datasets stand under the name their mountpoint carries, whatever pool they
       ],
     ],
   ]);
+});
+
+test('datasets on one pool or under one quota share what is free, those on two pools add it', () => {
+  const free = (...datasets: Dataset[]) =>
+    paired(datasets).find((each) => each.name === 'work')!.free;
+  const fast = dataset('fast', '/fast', 90, 100);
+  const quota = dataset('fast/team', '/fast/team', 60, 30);
+  const one = (name: string, available: number) =>
+    dataset(name, `/mnt/work/${name.replaceAll('/', '-')}`, 10, available);
+  expect(free(fast, one('fast/a', 100), one('fast/b', 100))).toBe(100);
+  expect(free(fast, one('fast/a', 20), one('fast/b', 30))).toBe(50);
+  expect(free(fast, quota, one('fast/team/a', 30), one('fast/team/b', 30))).toBe(30);
+  expect(
+    free(fast, dataset('slow', '/slow', 10, 500), one('fast/a', 100), one('slow/a', 500)),
+  ).toBe(600);
 });

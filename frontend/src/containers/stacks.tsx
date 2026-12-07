@@ -1,15 +1,8 @@
-import {
-  ChevronRight,
-  FileText,
-  Play,
-  RotateCw,
-  Square,
-  SquareTerminal,
-  type LucideIcon,
-} from 'lucide-react';
+import { FileText, Play, RotateCw, Square, SquareTerminal, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Loading } from '../frame';
+import { Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { Line, Lines, Measure, Tile, type Dot } from '../machines/Line';
 import { useFormats } from '../machines/parts';
@@ -198,19 +191,9 @@ function StackLine({
         label={name}
         state={counts.failed ? 'bad' : counts.running ? 'on' : 'off'}
         title={
-          <button
-            type="button"
-            aria-expanded={whole}
-            onClick={() => setWhole(!whole)}
-            className="flex min-w-0 items-center gap-1 font-semibold hover:underline"
-          >
-            <span className="truncate">{name}</span>
-            <ChevronRight
-              size={16}
-              aria-hidden
-              className={`shrink-0 text-muted ${whole ? 'rotate-90' : ''}`}
-            />
-          </button>
+          <Unfold open={whole} onToggle={() => setWhole(!whole)}>
+            {name}
+          </Unfold>
         }
         detail={stack.folder}
         actions={stack.verbs.map((verb) => (
