@@ -53,6 +53,17 @@ class Computer(models.Model):
         "identity.Application", null=True, on_delete=models.DB_SET_NULL, related_name="computer"
     )
 
+    # When a manager last asked it here for what ends in its restart; null once it came back.
+    restart_at = models.DateTimeField(null=True)
+    # The guests seen running and not stopped by anyone since, by name.
+    running = models.JSONField(default=list)
+    # Whether its managers hear when it, or which of its guests, goes down (AL2).
+    quiet = models.BooleanField(default=False)
+    quiet_guests = models.JSONField(default=list)
+    # What the server itself watches and tells Telegram of (AL4): `ponistra`, and in `computers`
+    # the address of each other server by its id.
+    watches = models.JSONField(default=dict)
+
     objects = Computers()
 
     class Meta:

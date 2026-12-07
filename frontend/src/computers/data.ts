@@ -132,6 +132,21 @@ export interface Detail extends Computer {
   managers: Person[];
   persons: Person[];
   openings: Opening[];
+  /** Whether its managers are not told when it goes off its link, and of which guests not. */
+  quiet: boolean;
+  quiet_guests: string[];
+}
+
+/** What a server watches (AL4), and whether its image does: `targets` are as the server has them. */
+export interface ServerWatch {
+  telegram: boolean;
+  ponistra: boolean;
+  /** Whether Ponistra has an address another machine can check. */
+  reachable: boolean;
+  computers: { id: string; name: string; address: string; on: boolean }[];
+  state: 'ok' | 'unsupported' | 'offline' | 'failed';
+  targets: { name: string; url: string; checked_at?: string; down_since?: string }[];
+  error: string;
 }
 
 export interface Answers {
@@ -280,6 +295,26 @@ export const useOfficeTaskbar = () =>
 export const useWorkstation = (id: string) =>
   useChanged((change: { taskbar: App[] | null }) =>
     patchJson<Sent>(`/api/computers/${id}`, change),
+  );
+
+export const useQuiet = (id: string) =>
+  useChanged((change: { quiet?: boolean; quiet_guests?: string[] }) =>
+    patchJson<void>(`/api/computers/${id}`, change),
+  );
+
+export function useServerWatch(id: string) {
+  return useQuery(
+    {
+      queryKey: [...LIST, id, 'watch'],
+      queryFn: () => getFreshJson<ServerWatch>(`/api/computers/${id}/watch`),
+    },
+    useClient(),
+  );
+}
+
+export const useServerWatchSaved = (id: string) =>
+  useChanged((given: { ponistra: boolean; computers: Record<string, string> }) =>
+    putJson<ServerWatch>(`/api/computers/${id}/watch`, given),
   );
 
 export const useSecretOpened = (id: string) =>

@@ -261,7 +261,7 @@ function useHere(): {
   const before = useRef<Pane | null>(null);
   const read = id !== null ? placement.data : undefined;
   const boarded = read?.path[0]?.boards ?? false;
-  const steps = read ? [...(boarded ? read.path.slice(1) : read.path), read.node] : [];
+  const steps = read ? (boarded ? read.path.slice(1) : read.path) : [];
   const chain = steps.map((step) => step.id).join('/');
   const titles = steps.map((step) => step.title);
   const readSource = read ? rootKey(boarded ? 'boards' : read.root) : null;
@@ -297,7 +297,7 @@ function useHere(): {
       : place
         ? { path: [], root: place as TreeRoot }
         : read && !boarded
-          ? { path: [...read.path, read.node], root: read.root }
+          ? { path: read.path, root: read.root }
           : read
             ? { path: [], title: ROOT_LOOKS.boards.label }
             : null;

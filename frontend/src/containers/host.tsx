@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
-import { formatSize } from '../explorer';
+import { formatSpace } from '../explorer';
 import { Loading } from '../frame';
 import { Folded } from '../headed';
 import { useI18n } from '../i18n';
@@ -41,13 +41,13 @@ function Listed({
   kind: Other;
   onRemove: (removing: Removing) => void;
 }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatNumber, formatAmount } = useI18n();
   const held = useHeld(host, kind);
   if (held.isPending) return <Loading />;
   if (held.isError)
     return <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(held.error, t)}</p>;
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso) : '');
-  const size = (bytes: number) => formatSize(bytes, formatNumber);
+  const size = (bytes: number) => formatSpace(bytes, formatAmount);
   const data = held.data as Partial<Held>;
   const rows = [
     ...(data.images ?? []).map((each) => ({
@@ -116,7 +116,7 @@ export function useHostParam() {
  * networks, what nothing uses removed one by one or pruned at once. A location's only for an administrator, a guest's for
  * who manages its machine (DT9). */
 export function DockerHostView() {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const host = useHostParam();
   const admin = useSession().data?.user?.is_admin;
   const reached = useReached(host);
@@ -135,7 +135,7 @@ export function DockerHostView() {
     shown.os,
     shown.arch,
     shown.cpus && `${formatNumber(shown.cpus)} CPU`,
-    shown.memory && formatSize(shown.memory, formatNumber),
+    shown.memory && formatSpace(shown.memory, formatAmount),
   ];
   return (
     <>
@@ -216,7 +216,7 @@ export function DockerHostView() {
                 setPruned(
                   t('docker.pruned')
                     .replace('{count}', formatNumber(result.removed))
-                    .replace('{size}', formatSize(result.reclaimed, formatNumber)),
+                    .replace('{size}', formatSpace(result.reclaimed, formatAmount)),
                 ),
               onSettled: () => setPruning(null),
             })

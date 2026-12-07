@@ -5,7 +5,7 @@ Administrator za novo računalo izrađuje datoteku `install.conf` s jednokratnim
 ## Kako se koristi
 
 1. Otvorite {t:rail.computers} ili {t:admin.title}, {t:computers.title}.
-2. Pritisnite {t:computers.add} i potvrdite da ste to vi.
+2. Pritisnite {t:computers.add} i pod {t:watches.machine} ostavite {t:watches.machine.os}. Za poslužitelj s drugim Linuxom odaberite {t:watches.machine.other}, kako opisuju [Serveri bez Ponistra OS-a](help:computers/servers).
 3. Odaberite {t:computers.install.role}: {t:computers.install.role.workstation} ili {t:computers.install.role.server}.
 4. Upišite {t:computers.install.hostname}. Prazno polje znači {t:computers.install.hostname.auto}.
 5. Odaberite {t:computers.install.language} ({t:computers.install.language.hr} ili {t:computers.install.language.en}) i {t:computers.install.keyboard}: {t:computers.install.keyboard.language}, {t:computers.install.keyboard.hr} ili {t:computers.install.keyboard.us}.

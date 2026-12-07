@@ -8,7 +8,9 @@ In one place an administrator sees the installation's version, the problems Poni
 2. If {t:health.problems} stands at the top, read what is not working and since when.
 3. Under {t:health.services}, see whether each service says {t:health.answers} or {t:health.silent}.
 4. Under {t:health.snapshots}, check {t:health.snapshots.newest} and {t:health.snapshots.due}.
-5. Under {t:health.storage} and {t:health.queues}, see how much storage is used and what is waiting.
+5. To get faults on a phone, press {t:health.offsite.set} under {t:alarms.telegram} and turn on {t:alarms.telegram.send}. Type the {t:alarms.telegram.token}, which BotFather gives in Telegram, and the {t:alarms.telegram.chat} (a number, with a minus for a group, or a channel's public name with @), press {t:alarms.save} and confirm it is you. Then press {t:alarms.telegram.test}; the page says {t:alarms.telegram.sent} once Telegram took it.
+6. To hear when Ponistra itself stops, type the {t:alarms.monitor.url} under {t:alarms.monitor}: the address of a check from a service such as healthchecks.io, expected every minute. An empty field stops the calls.
+7. Under {t:health.storage} and {t:health.queues}, see how much storage is used and what is waiting.
 
 ## How it works
 
@@ -18,7 +20,13 @@ The top of the page shows the installation's {t:status.version}. The page reload
 
 While it runs, Ponistra checks by itself every 5 minutes what this page shows. A problem is raised only once it lasts: a service not answering after 10 minutes, a queue after an hour in which items wait and none is finished, and late backups ({t:health.problem.snapshots}) and late archiving of the database's changes ({t:health.problem.archive}) after an hour, as the first backup after an update may take that long. A [user source](help:admin/sources) that cannot be read ({t:health.problem.source}) is raised after 2 hours, with its name. A [standby installation](help:admin/standby) that does not follow ({t:health.problem.standby}) or an old primary that waits ({t:health.problem.replaced}) is raised after 10 minutes, and the pair's address the primary does not hold ({t:health.problem.address}) after 2 minutes. A late {t:health.offsite} ({t:health.problem.offsite}) and a disk with less than 10% free are raised at once.
 
-A raised problem stands under {t:health.problems} with the time it was first seen ({t:health.problems.since}), is written to the [journal](help:admin/journal) and reaches as a notification the browsers of every administrator who turned notifications on. A stalled queue is described as {t:health.problem.queue}, a disk as {t:health.problem.disk}. When the problem ends, it leaves the page and the journal notes it resolved.
+A raised problem stands under {t:health.problems} with the time it was first seen ({t:health.problems.since}), is written to the [journal](help:admin/journal) and reaches as a notification the browsers of every administrator who turned notifications on. A stalled queue is described as {t:health.problem.queue}, a disk as {t:health.problem.disk}. While it lasts, the notification comes again every 12 hours. When the problem ends, a notification says so, it leaves the page and the journal notes it resolved.
+
+### Telegram and the outside monitor
+
+Only critical faults go to Telegram: their start, a reminder every 12 hours and their end. Of this page's problems, the disk, the backups, the archiving, the off-site copy and the standby installation with the pair's address are critical. So are a Ponistra OS server that cannot be reached, a guest or a container that is down and the computers' critical alerts. A message holds the name of what is faulty and what is wrong with it, nothing from documents, mail or conversations. Beside {t:alarms.on} stands the chat the messages go to; at first it is {t:alarms.off}. The token is kept encrypted and never shown again but for its last four characters. A message Telegram does not take is tried again every minute, for a day at most, and the problem {t:health.problem.telegram} is told to the browsers.
+
+Ponistra calls the outside monitor's address every minute only while it really checks for faults. When it stops, or the checking alone does, the call stays out and the outside service tells you. The page shows {t:alarms.monitor.called} with its time, and {t:alarms.monitor.waiting} before the first one.
 
 ### Services
 
@@ -43,7 +51,10 @@ Under {t:health.queues} the page shows how many items wait in each queue: {t:hea
 - A restore to a moment reaches back 7 days at most; older backups come back only as they were when they were made.
 - Ponistra is stopped while a restore runs.
 - A problem's notification reaches only an administrator who turned notifications on in some browser, and only while the installation sends notifications.
-- While the server is down it does not check itself either: no notification tells of a server that is off.
+- While the server is down it does not check itself either: only the {t:alarms.monitor}, or another Ponistra OS server that watches Ponistra, tells of a server that is off.
+- {t:alarms.telegram.unsent} Telegram's reason follows. When the chat is not found, send the bot a message first or add it to the group.
+- {t:alarms.telegram.lost} Type it again.
+- {t:alarms.monitor.failed} The reason follows; the address must begin with https://.
 
 ## Related
 

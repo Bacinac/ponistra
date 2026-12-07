@@ -30,7 +30,7 @@ test.describe('on an Android phone', () => {
     const { id, code } = await (await made).json();
     const dialog = page.getByRole('dialog', { name: 'Poveži telefon' });
     await expect(
-      dialog.getByRole('link', { name: 'Preuzmi aplikaciju (v0.1.14, 2,1 MB)' }),
+      dialog.getByRole('link', { name: 'Preuzmi aplikaciju (v0.1.14, 2,10 MB)' }),
     ).toHaveAttribute('href', '/android/ponistra.apk');
     const link = await dialog.getByRole('link', { name: 'Otvori aplikaciju' }).getAttribute('href');
     const [address, intent] = link!.split('#Intent;');

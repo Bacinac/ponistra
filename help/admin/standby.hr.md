@@ -22,7 +22,8 @@ Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavn
 ### Povratak
 
 1. Kad je stari glavni poslužitelj ponovno dostupan, na njemu pokrenite `./ponistra standby <adresa nove glavne>`.
-2. Želite li izvorne uloge natrag, na njemu pokrenite `./ponistra promote`, a na drugom poslužitelju `./ponistra standby` s njegovom adresom.
+2. Ako pita kamo domena pokazuje nakon preuzimanja, odgovorite za ovaj poslužitelj, kao pri postavljanju pričuve.
+3. Želite li izvorne uloge natrag, na njemu pokrenite `./ponistra promote`, a na drugom poslužitelju `./ponistra standby` s njegovom adresom.
 
 ## Kako radi
 
@@ -53,7 +54,7 @@ Adresu para drži samo glavna: dodaje je svom mrežnom sučelju i najavljuje lok
 
 Pri preuzimanju pričuva postaje glavna i u nekoliko sekundi drži adresu para, zatim pokreće Ponistru i radi prvu sigurnosnu kopiju. Ako je pod [Mrežom](help:admin/network) spremljen Cloudflareov token, izravna imena usmjerava na svoju javnu adresu, a domenu na svoj tunel. Kopija izvan poslužitelja nastavlja se u istom spremniku, pa snimke stare glavne ostaju dostupne za povrat.
 
-Stara glavna kad se vrati pita pričuvu je li preuzela i, ako jest, prestaje raditi. To pamti i nakon ponovnih pokretanja, bez obzira na to može li doći do nove glavne. Dok čeka, `ponistra status` na njoj kaže da je zamijenjena, a `ponistra update` i `ponistra backup` ondje ne rade. Naredba `ponistra standby` na njoj vraća njezinu bazu na stanje nove glavne i čini je njezinom pričuvom.
+Stara glavna kad se vrati pita pričuvu je li preuzela i, ako jest, prestaje raditi. To pamti i nakon ponovnih pokretanja, bez obzira na to može li doći do nove glavne. Dok čeka, `ponistra status` na njoj kaže da je zamijenjena, a `ponistra update` i `ponistra backup` ondje ne rade. Naredba `ponistra standby` na njoj dovodi njezinu bazu na stanje nove glavne, a kopira je cijelu kad promjene od razilaska više nisu sačuvane ni na jednom poslužitelju, i čini je njezinom pričuvom.
 
 ## Ograničenja
 

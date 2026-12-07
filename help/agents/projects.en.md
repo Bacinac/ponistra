@@ -96,7 +96,7 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
 2. The chat joins the round. If it was in another round, that round's coordinator is told the chat is no longer its own.
 3. The chat and its new coordinator are told of the move as soon as they can read it: once they finish the step they are working on and do not wait for your answer. The chat tells the coordinator its steps and area, and the coordinator leads it like the others and includes it when consolidating.
 
-A coordinator dragged onto another round brings its whole round along: its chats and the coordinator itself become chats of that round, and its round leaves the page. It hands the state of its round to the new coordinator in a message. No round takes a chat of another project, and nothing moves into or out of a round already sent its consolidation or {t:workspace.push} until it has carried it out.
+A coordinator dragged onto another round brings its whole round along: its chats and the coordinator itself become chats of that round, and its round leaves the page. It hands the state of its round to the new coordinator in a message. Two rounds that work in different folders of the project, one of them in a worktree, cannot be joined like this, though a single chat can move between them. No round takes a chat of another project, and nothing moves into or out of a round already sent its consolidation or {t:workspace.push} until it has carried it out.
 
 ### Restarting the workspace
 

@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { expect, test } from 'vitest';
+import { SESSION_KEY } from '../auth';
+import { I18nProvider } from '../i18n';
+import { newQueryClient } from '../root';
+import { serve } from '../testing';
+import { lasting } from './data';
+import { WatchList, WatchView } from './page';
+import { NewServer, ServerLine, ServerView, useServers, useServerUrgent } from './servers';
+
+const SESSION = { user: { id: 1, is_admin: true, language: '' } };
+const HEARD = 'https://ponistra.example/api/heard/tajna';
+
+const base = {
+  paused: false,
+  state: 'up',
+  since: '2026-12-07T10:00:00Z',
+  error: '',
+  detail: '',
+  heard_at: '2026-12-07T10:00:00Z',
+};
+const web = {
+  ...base,
+  id: 1,
+  kind: 'address',
+  name: 'Web',
+  target: 'https://example.com',
+  status: 200,
+  word: '',
+  verified: true,
+  every: 60,
+  timeout: 48,
+  retries: 2,
+};
+const job = { ...base, id: 2, kind: 'job', name: 'Kopija', silence: 108_000 };
+const down = { state: 'down', error: 'status', detail: '503' };
+const server = {
+  ...base,
+  id: 3,
+  kind: 'server',
+  name: 'Daleki',
+  faults: [
+    {
+      key: 'disk:/',
+      kind: 'disk',
+      name: '/',
+      severity: 'critical',
+      detail: '96 %',
+      since: '2026-12-07T10:00:00Z',
+    },
+  ],
+  report: {
+    host: 'web',
+    system: 'Ubuntu 22.04.5 LTS',
+    kernel: '6.8',
+    uptime: 183_600,
+    load: [0.5, 0.25, 0],
+    cores: 4,
+    cpu: 12.5,
+    memory: 40,
+    memory_total: 1024 ** 3,
+    network: 2048,
+    disk: { name: '/', share: 96, full: true },
+    disks: [{ name: '/', share: 96 }],
+    arrays: null,
+    pools: null,
+    units: null,
+    restart: null,
+    containers: [{ name: 'app', state: 'unhealthy', failed: true }],
+    counts: { total: 1, running: 1, failed: 1 },
+    history: { cpu: [10, 12.5], memory: [40, 40], network: [0, 2048] },
+  },
+};
+
+function Servers() {
+  const urgent = useServerUrgent();
+  return useServers().data?.map((each) => (
+    <div key={each.id}>
+      <ServerLine server={each} />
+      {urgent(each).map((found) => (
+        <p key={found.key}>{found.said}</p>
+      ))}
+    </div>
+  ));
+}
+
+function show(at: string) {
+  const client = newQueryClient();
+  client.setQueryData(SESSION_KEY, SESSION);
+  render(
+    <QueryClientProvider client={client}>
+      <I18nProvider>
+        <MemoryRouter initialEntries={[at]}>
+          <Routes>
+            <Route path="/computers" element={<Servers />} />
+            <Route path="/computers/new" element={<NewServer onClose={() => {}} />} />
+            <Route path="/computers/watches" element={<WatchList />} />
+            <Route path="/computers/watches/:id" element={<WatchView />} />
+            <Route path="/computers/servers/:id" element={<ServerView />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}
+
+test('A length of time is told in its two largest units', () => {
+  expect([5, 600, 3900, 108_000, 172_800].map(lasting)).toEqual([
+    '5 s',
+    '10 min',
+    '1 h 5 min',
+    '1 d 6 h',
+    '2 d',
+  ]);
+});
+
+test('The addresses and jobs are listed with how they stand, and a new job opens with the address it reports to', async () => {
+  const given: unknown[] = [];
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [web, { ...web, ...down, id: 4, name: 'Pošta' }, job] }),
+    'POST /api/watches': async (request) => {
+      given.push(await request.json());
+      return { ...job, id: 5, address: HEARD, outages: [] };
+    },
+    'GET /api/watches/:id': () => ({ ...job, id: 5, address: HEARD, outages: [] }),
+  });
+  const user = show('/computers/watches');
+  expect(await screen.findByText('Neočekivani status · 503')).toBeTruthy();
+  const names = screen.getAllByRole('link').map((each) => each.textContent);
+  expect(names.map((each) => each.slice(0, 5))).toEqual(['Pošta', 'Webht', 'Kopij']);
+  await user.click(screen.getByRole('button', { name: 'Novi nadzor' }));
+  const dialog = screen.getByRole('dialog');
+  await user.selectOptions(within(dialog).getByLabelText('Vrsta'), 'job');
+  await user.type(within(dialog).getByLabelText('Naziv'), 'Noćna');
+  const silence = within(dialog).getByLabelText('Dopuštena tišina (min)');
+  await user.clear(silence);
+  await user.type(silence, '65');
+  await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
+  expect(await screen.findByText(`${HEARD}?status=up&msg=OK`)).toBeTruthy();
+  expect(given).toEqual([{ kind: 'job', name: 'Noćna', silence: 3900 }]);
+});
+
+test('An opened address shows its outages, and is paused and edited from its menu', async () => {
+  const given: unknown[] = [];
+  const outage = {
+    id: 1,
+    began_at: '2026-12-07T08:00:00Z',
+    ended_at: '2026-12-07T09:05:00Z',
+    error: 'timeout',
+    detail: '',
+  };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches/:id': () => ({ ...web, address: null, outages: [outage] }),
+    'PATCH /api/watches/:id': async (request) => {
+      given.push(await request.json());
+      return { ...web, address: null, outages: [outage] };
+    },
+  });
+  const user = show('/computers/watches/1');
+  expect(await screen.findByText('1 h 5 min')).toBeTruthy();
+  expect(screen.getByText('Ne odgovara na vrijeme')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Radnje' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Pauziraj' }));
+  await waitFor(() => expect(given).toEqual([{ paused: true }]));
+  await user.click(screen.getByRole('button', { name: 'Radnje' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Uredi' }));
+  const target = screen.getByLabelText('Adresa');
+  await user.clear(target);
+  await user.type(target, 'tcp://example.com:22');
+  expect(screen.queryByLabelText('Očekivani status')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(given[1]).toMatchObject({ target: 'tcp://example.com:22' }));
+});
+
+test('A server without Ponistra OS is a line like the others, and its page tells what it did not say', async () => {
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [web, server] }),
+    'GET /api/watches/:id': () => ({ ...server, address: HEARD, outages: [] }),
+  });
+  const user = show('/computers');
+  const line = await screen.findByRole('article', { name: 'Daleki' });
+  for (const shown of ['12,5 %', '40 %', '96 %', '1 / 1'])
+    expect(within(line).getByText(shown)).toBeTruthy();
+  expect(screen.getByText('Disk se puni · / · 96 %')).toBeTruthy();
+  await user.click(within(line).getByRole('link', { name: 'Daleki' }));
+  expect(await screen.findByText(`curl -fsS ${HEARD}/install | sudo sh`)).toBeTruthy();
+  expect(screen.getByText('2 d 3 h')).toBeTruthy();
+  expect(screen.getByText('nezdrav')).toBeTruthy();
+  expect(screen.getAllByText('Nije javljeno')).toHaveLength(2);
+});

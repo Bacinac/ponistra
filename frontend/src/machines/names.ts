@@ -23,6 +23,13 @@ export interface Named {
   free: number;
 }
 
+/** A name as a page shows it: the path under `/mnt` with a capital. */
+export const titled = (path: string) => path.charAt(0).toUpperCase() + path.slice(1);
+
+/** What a dataset goes by under the five names, null for one that carries none. */
+export const titleOf = (dataset: Dataset) =>
+  nameOf(dataset) && titled(dataset.mountpoint!.slice('/mnt/'.length));
+
 const nameOf = ({ mountpoint = '' }: Dataset): StorageName | null =>
   NAMES.find((name) => `${mountpoint}/`.startsWith(`/mnt/${name}/`)) ?? null;
 const isPool = ({ name }: Dataset) => !name.includes('/');

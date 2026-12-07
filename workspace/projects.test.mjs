@@ -228,6 +228,37 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   passed = true;
 });
 
+test('a round in a worktree stands under its project alone, with its coordinator and chats by name', async () => {
+  const tree = join(FOLDER, '.worktrees', 'branch');
+  const kept = (folder) => join(HOME, '.claude', 'projects', folder.replace(/[^a-zA-Z0-9]/g, '-'));
+  for (const each of [tree, kept(FOLDER), kept(tree)]) mkdirSync(each, { recursive: true });
+  const [lead, chat] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+  const title = (folder, id, customTitle) => writeFileSync(join(kept(folder), `${id}.jsonl`), `${JSON.stringify({ type: 'custom-title', customTitle, sessionId: id })}\n`);
+  title(FOLDER, lead, 'Leads');
+  title(tree, chat, 'Works');
+  const file = join(ROUNDS, 'project-4.json');
+  const now = new Date().toISOString();
+  writeFileSync(file, JSON.stringify({ round: 'project-4', folder: tree, coordinator: lead, created: now, started: now, named: now, chats: [{ prompt: 'Task', sessionId: chat }] }));
+
+  const { projects } = (await asked('GET', 'projects')).body;
+  const under = projects.filter((each) => each.rounds.some(({ id }) => id === 'project-4'));
+  assert.deepEqual(under.map(({ path }) => path), [FOLDER]);
+  const shown = under[0].rounds.find(({ id }) => id === 'project-4');
+  assert.deepEqual([shown.coordinator.title, shown.chats[0].title], ['Leads', 'Works']);
+
+  const begun = await asked('POST', 'commands', { id: 401, kind: 'chat', folder: FOLDER, text: 'look' });
+  const caller = await until(() => markOf(begun.body.session));
+  const seen = (await asked('POST', 'agents/chats', { caller })).body;
+  assert.ok(seen.rounds.some(({ id }) => id === 'project-4'));
+  assert.deepEqual([lead, chat].map((id) => seen.chats.find((each) => each.id === id)?.title), ['Leads', 'Works']);
+
+  // A chat of the project joins it, and goes on where it ran.
+  const joined = await asked('POST', 'commands', { id: 402, kind: 'move', session: begun.body.session, round: 'project-4' });
+  assert.equal(joined.status, 200, joined.body.error);
+  assert.ok(readJson(file).chats.some(({ sessionId }) => sessionId === begun.body.session));
+  rmSync(file);
+});
+
 test('the engines are listed with their state, and one not installed or unknown is refused by name', async () => {
   const listed = (await asked('GET', 'projects')).body;
   assert.deepEqual(

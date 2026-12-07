@@ -22,7 +22,8 @@ A second installation on another server continuously follows the primary's datab
 ### Going back
 
 1. Once the old primary server is available again, run `./ponistra standby <new primary address>` on it.
-2. If you want the original roles back, run `./ponistra promote` on it and `./ponistra standby` with its address on the other server.
+2. If it asks where the domain points after a takeover, answer for this server, as when setting up the standby.
+3. If you want the original roles back, run `./ponistra promote` on it and `./ponistra standby` with its address on the other server.
 
 ## How it works
 
@@ -53,7 +54,7 @@ The pair's address is held by the primary only: it adds the address to its netwo
 
 On a takeover the standby becomes the primary and holds the pair's address within a few seconds, then starts Ponistra and takes its first snapshot. If a Cloudflare token is saved under [Network](help:admin/network), it points the direct names at its own public address and the domain at its own tunnel. The off-site copy continues in the same bucket, so the old primary's snapshots stay available for a restore.
 
-The old primary, once back, asks the standby whether it took over and, if it did, stops working. It remembers that across restarts, whether or not it can reach the new primary. While it waits, `ponistra status` on it says it was replaced, and `ponistra update` and `ponistra backup` do not run there. The `ponistra standby` command on it brings its database to the new primary's state and makes it the new primary's standby.
+The old primary, once back, asks the standby whether it took over and, if it did, stops working. It remembers that across restarts, whether or not it can reach the new primary. While it waits, `ponistra status` on it says it was replaced, and `ponistra update` and `ponistra backup` do not run there. The `ponistra standby` command on it brings its database to the new primary's state, copying it whole when the changes since the two parted are no longer kept on either server, and makes it the new primary's standby.
 
 ## Limits
 

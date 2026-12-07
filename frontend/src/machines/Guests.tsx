@@ -237,7 +237,7 @@ function GuestRow({
         {load && cpus ? format.percent((load.values.cpu / cpus) * 100) : '—'}
       </td>
       <td className="tabular-nums">
-        {guest.memory ? format.bytes(guest.memory) : '—'}
+        {guest.memory ? format.space(guest.memory) : '—'}
         {guest.memory_limit && (
           <span className="text-xs text-muted"> / {format.size(guest.memory_limit)}</span>
         )}

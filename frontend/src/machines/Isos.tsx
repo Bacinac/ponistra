@@ -100,7 +100,7 @@ export function Isos() {
                 {data.map((iso) => (
                   <tr key={iso.name}>
                     <td className="font-mono text-xs">{iso.name}</td>
-                    <td className="tabular-nums">{format.bytes(iso.size)}</td>
+                    <td className="tabular-nums">{format.space(iso.size)}</td>
                     <td>{format.date(iso.created_at)}</td>
                     <td className="text-right">
                       <button

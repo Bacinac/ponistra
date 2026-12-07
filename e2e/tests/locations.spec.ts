@@ -37,7 +37,7 @@ test('a location on the network is set up, browsed in Files, changed and copied 
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Spremljeno')).toBeVisible();
   await page.getByRole('button', { name: 'Natrag na popis datoteka' }).click();
-  await expect(row).toContainText('18 B');
+  await expect(row).toContainText('0,01 MB');
 
   await row.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Kopiraj', exact: true }).click();

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ConfirmDialog } from './dialogs';
-import { formatSize } from './explorer';
+import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import { button, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
@@ -63,7 +63,7 @@ function useDriveChange() {
 }
 
 function SpaceLine({ space }: { space: Space }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const found = space.found;
   const left = found.left ?? [];
   const kept = found.kept ?? [];
@@ -75,7 +75,7 @@ function SpaceLine({ space }: { space: Space }) {
       </Link>
       <p className="text-xs text-muted">
         {t('drive.files')}: {formatNumber(found.files ?? found.copying ?? 0)} · {t('drive.folders')}
-        : {formatNumber(found.folders ?? 0)} · {formatSize(found.bytes ?? 0, formatNumber)}
+        : {formatNumber(found.folders ?? 0)} · {formatSpace(found.bytes ?? 0, formatAmount)}
       </p>
       {left.length > 0 && (
         <details className="text-xs text-muted">

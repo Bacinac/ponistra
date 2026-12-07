@@ -586,7 +586,7 @@ function Played({ node, file }: { node: TreeNode; file: string }) {
 }
 
 function About({ node, note }: { node: TreeNode; note?: string }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   return (
     <>
       <FileIcon size={48} aria-hidden className="text-muted" />
@@ -594,7 +594,7 @@ function About({ node, note }: { node: TreeNode; note?: string }) {
       <p className="text-sm text-muted">
         {[
           kindLabel(kindOf(node), node.extension, t),
-          node.size !== null && formatSize(node.size, formatNumber),
+          node.size !== null && formatSize(node.size, formatAmount),
         ]
           .filter(Boolean)
           .join(' · ')}

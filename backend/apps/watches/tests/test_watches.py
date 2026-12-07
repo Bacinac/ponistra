@@ -1,0 +1,324 @@
+import asyncio
+import json
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.health import faults
+from apps.health.models import Problem
+from apps.users.models import User
+from apps.watches import checks, follow, report, state, wrong
+from apps.watches.models import Watch
+
+pytestmark = pytest.mark.django_db
+
+ADDRESS = {"kind": "address", "name": "Web", "target": "https://example.com", "retries": 2}
+
+
+@pytest.fixture
+def admin(client):
+    user = User.objects.create_superuser("ivo@example.com", "x")
+    client.force_login(user)
+    return user
+
+
+@pytest.fixture(autouse=True)
+def long_running(monkeypatch):
+    monkeypatch.setattr(state, "STARTED", timezone.now() - timedelta(days=30))
+
+
+def sent(client, method, path, **data):
+    return getattr(client, method)(path, json.dumps(data), content_type="application/json")
+
+
+def made(client, **data) -> dict:
+    answer = sent(client, "post", "/api/watches", **data)
+    assert answer.status_code == 201, answer.content
+    return answer.json()
+
+
+def path(watch: dict) -> str:
+    return "/api/heard/" + watch["address"].rsplit("/", 1)[1]
+
+
+def test_only_an_administrator_sets_up_watches(client, admin):
+    pk = made(client, **ADDRESS)["id"]
+    client.force_login(User.objects.create_user("ana@example.com", "x"))
+    assert client.get("/api/watches").status_code == 403
+    assert sent(client, "post", "/api/watches", **ADDRESS).status_code == 403
+    assert client.get(f"/api/watches/{pk}").status_code == 403
+
+
+@pytest.mark.parametrize(
+    "wrongly",
+    [
+        {"target": "ftp://example.com"},
+        {"target": "tcp://example.com"},
+        {"target": "https://me:secret@example.com"},
+        {"target": "https://exa mple.com"},
+        {"target": ""},
+        {"every": 5},
+        {"every": 30, "timeout": 31},
+        {"status": True},
+        {"name": " "},
+        {"silence": 600},
+        {"kind": "other"},
+    ],
+)
+def test_what_cannot_be_watched_is_refused(client, admin, wrongly):
+    assert sent(client, "post", "/api/watches", **{**ADDRESS, **wrongly}).status_code == 400
+    assert not Watch.objects.exists()
+
+
+def test_an_address_is_down_after_its_retries_and_back_at_the_first_answer(client, admin):
+    pk = made(client, **ADDRESS)["id"]
+    for expected in ("waiting", "waiting", "down", "down"):
+        follow.answered(Watch.objects.get(), ("status", "503"), timezone.now())
+        assert Watch.objects.get().state == expected
+    faults.settle(wrong.SOURCE, wrong.found())
+    problem = Problem.objects.get(source=wrong.SOURCE)
+    assert (problem.key, problem.kind, problem.severity) == (f"{pk}/down", "status", "critical")
+    assert follow.answered(Watch.objects.get(), None, timezone.now())
+    outage = client.get(f"/api/watches/{pk}").json()["outages"]
+    assert [(each["error"], each["detail"], bool(each["ended_at"])) for each in outage] == [
+        ("status", "503", True)
+    ]
+    faults.settle(wrong.SOURCE, wrong.found())
+    assert not Problem.objects.filter(source=wrong.SOURCE).exists()
+
+
+def test_an_address_is_asked_when_due_and_an_answer_to_an_older_question_is_dropped(client, admin):
+    pk = made(client, **ADDRESS, every=60)["id"]
+    asked = follow.due()[0]
+    sent(client, "patch", f"/api/watches/{pk}", target="https://example.org")
+    assert not follow.answered(asked, None, timezone.now())
+    assert Watch.objects.get().checked_at is None
+    follow.answered(follow.due()[0], None, timezone.now())
+    assert follow.due() == []
+    Watch.objects.update(checked_at=timezone.now() - timedelta(seconds=61))
+    assert len(follow.due()) == 1
+    sent(client, "patch", f"/api/watches/{pk}", paused=True)
+    assert follow.due() == []
+
+
+def test_a_job_reports_as_to_kuma_and_its_silence_is_an_outage(client, admin):
+    job = made(client, kind="job", name="Kopija", silence=600)
+    client.logout()
+    follow.silences()
+    assert Watch.objects.get().state == "waiting"
+    assert client.get(path(job) + "?status=up&msg=OK&ping=").json() == {"ok": True}
+    assert (Watch.objects.get().state, Watch.objects.get().detail) == ("up", "OK")
+    client.get(path(job) + "?status=down&msg=disk%00%20full")
+    found = Watch.objects.get()
+    assert (found.state, found.error, found.detail) == ("down", "reported", "disk full")
+    client.post(path(job))
+    assert Watch.objects.get().state == "up"
+    Watch.objects.update(heard_at=timezone.now() - timedelta(seconds=599))
+    follow.silences()
+    assert Watch.objects.get().state == "up"
+    Watch.objects.update(heard_at=timezone.now() - timedelta(seconds=601))
+    follow.silences()
+    assert (Watch.objects.get().state, Watch.objects.get().error) == ("down", "silent")
+    assert client.get("/api/heard/unknown").status_code == 404
+
+
+def test_silence_while_ponistra_was_down_is_not_counted_at_once(client, admin, monkeypatch):
+    made(client, kind="job", name="Kopija", silence=3600)
+    Watch.objects.update(heard_at=timezone.now() - timedelta(hours=2), state="up")
+    monkeypatch.setattr(state, "STARTED", timezone.now() - timedelta(minutes=14))
+    follow.silences()
+    assert Watch.objects.get().state == "up"
+    monkeypatch.setattr(state, "STARTED", timezone.now() - timedelta(minutes=16))
+    follow.silences()
+    assert Watch.objects.get().state == "down"
+
+
+def test_a_pause_ends_the_outage_without_a_word_and_resuming_counts_anew(client, admin):
+    job = made(client, kind="job", name="Kopija", silence=600)
+    client.get(path(job) + "?status=down")
+    faults.settle(wrong.SOURCE, wrong.found())
+    own = f"/api/watches/{job['id']}"
+    paused = sent(client, "patch", own, paused=True).json()
+    assert paused["state"] == "waiting" and paused["outages"][0]["ended_at"]
+    assert not Problem.objects.filter(source=wrong.SOURCE).exists()
+    client.get(path(job) + "?status=down")
+    assert Watch.objects.get().state == "waiting"
+    Watch.objects.update(heard_at=timezone.now() - timedelta(days=1))
+    sent(client, "patch", own, paused=False)
+    follow.silences()
+    assert Watch.objects.get().state == "waiting"
+    assert client.delete(own).status_code == 204
+    assert client.get(path(job)).status_code == 404
+
+
+def test_every_fault_has_its_words():
+    for words in wrong.WORDS.values():
+        assert words.keys() == wrong.WORDS["hr"].keys()
+        for each in words.values():
+            each.format(name="", detail="")
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.mark.anyio
+async def test_an_address_is_asked_for_its_status_and_word():
+    async def serve(reader, writer):
+        try:
+            asked = (await reader.readuntil(b"\r\n\r\n")).split()[1]
+        except asyncio.IncompleteReadError:
+            # The TCP ask only connects.
+            writer.close()
+            return
+        if asked == b"/slow":
+            await asyncio.sleep(5)
+        head = b"302 Found\r\nLocation: /" if asked == b"/moved" else b"200 OK"
+        writer.write(b"HTTP/1.1 " + head + b"\r\nContent-Length: 5\r\n\r\nradi!")
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    base = f"http://127.0.0.1:{port}"
+
+    async def asked(target, **given):
+        return await checks.asked(Watch(kind="address", target=target, **{"timeout": 3, **given}))
+
+    async with server:
+        assert await asked(base) is None
+        assert await asked(base, word="radi") is None
+        assert await asked(base, word="ne") == ("word", "ne")
+        assert await asked(base, status=204) == ("status", "200")
+        assert await asked(f"{base}/moved") is None
+        assert await asked(f"{base}/moved", status=302) is None
+        assert await asked(f"{base}/slow", timeout=1) == ("timeout", "")
+        assert await asked(f"tcp://127.0.0.1:{port}") is None
+    assert (await asked(f"tcp://127.0.0.1:{port}"))[0] == "refused"
+    assert (await asked(base))[0] == "refused"
+    assert (await asked("http://nowhere.invalid"))[0] == "name"
+
+
+def told(**changed) -> str:
+    """A report as the script sends it; a part given None failed there."""
+    given = {
+        "host": "web",
+        "system": 'NAME="Ubuntu"\nPRETTY_NAME="Ubuntu 22.04.5 LTS"',
+        "uptime": "1000.00 3000.00",
+        "load": "0.10 0.20 0.30 1/200 999",
+        "cpu": "cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 50 0 50 400 0 0 0 0 0 0\n"
+        "cpu1 50 0 50 400 0 0 0 0 0 0",
+        "memory": "MemTotal:       1000 kB\nMemFree:    10 kB\nMemAvailable:    600 kB",
+        "network": "Inter-|   Receive\n face |bytes\n"
+        "    lo: 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0 0\n  eth0: 1000 0 0 0 0 0 0 0 500 0 0 0 0 0 0 0",
+        "disks": "Filesystem Type 1024-blocks Used Available Capacity Mounted on\n"
+        "/dev/sda1 ext4 110 50 50 50% /\ntmpfs tmpfs 10 10 0 100% /run",
+        "arrays": "Personalities : [raid1]\nmd0 : active raid1 sdb1[1] sda1[0]\n"
+        "      976630464 blocks super 1.2 [2/2] [UU]\n\nunused devices: <none>",
+        "units": "",
+        "restart": "no",
+        "containers": "/web|running|0|false|healthy\n/done|exited|0|false|\n"
+        "/stopped|exited|137|false|",
+        **changed,
+    }
+    return "".join(
+        f"#ponistra {name}\n{said or ''}\n#ponistra = {1 if said is None else 0}\n"
+        for name, said in given.items()
+    )
+
+
+def test_a_server_posts_its_state_and_the_next_report_measures_it(client, admin):
+    server = made(client, kind="server", name="web")
+    own = f"/api/watches/{server['id']}"
+    assert client.get(path(server)).status_code == 405
+
+    def post(sent):
+        return client.post(path(server), sent, content_type="text/plain")
+
+    assert post("hello").status_code == 400
+    assert post(told()).json() == {"ok": True}
+    shown = client.get(own).json()
+    assert (shown["state"], shown["faults"], shown["report"]["cpu"]) == ("up", [], None)
+    later = {
+        "uptime": "1060.00 3000.00",
+        "cpu": "cpu  130 0 100 870 0 0 0 0 0 0\ncpu0 1\ncpu1 1",
+        "network": "  eth0: 4000 0 0 0 0 0 0 0 3500 0 0 0 0 0 0 0",
+    }
+    post(told(**later))
+    read = client.get(own).json()["report"]
+    assert (read["system"], read["cores"], read["restart"]) == ("Ubuntu 22.04.5 LTS", 2, False)
+    assert (read["cpu"], read["memory"], read["network"]) == (30.0, 40.0, 100.0)
+    assert read["disk"] == {"name": "/", "share": 50.0, "full": False}
+    assert read["counts"] == {"total": 3, "running": 1, "failed": 0}
+    assert read["history"]["cpu"] == [30.0]
+    assert "counters" not in read
+
+
+def test_what_is_wrong_on_a_server_is_judged_here():
+    now = timezone.now()
+    full = "Filesystem Type Size Used Available Capacity Mounted on\n/dev/sda1 ext4 100 {} {} x /"
+    read = report.read(
+        told(
+            disks=full.format(91, 9),
+            memory="MemTotal: 100 kB\nMemAvailable: 4 kB",
+            arrays="md0 : active raid1 sdb1[1](F) sda1[0]\n      9 blocks [2/1] [U_]\n",
+            pools="tank\t100\t50\tDEGRADED",
+            units="nginx.service loaded failed failed A web server",
+            containers="/a|running|0|false|unhealthy\n/b|exited|137|true|\n/c|exited|1|false|",
+            restart=None,
+        ),
+        {},
+    )
+    found = report.judged(read, {}, now)
+    assert {key: each["severity"] for key, each in found.items()} == {
+        "disk:/": "warning",
+        "memory:": "critical",
+        "array:md0": "critical",
+        "array:tank": "critical",
+        "unit:nginx.service": "warning",
+        "container:a": "critical",
+        "container:b": "critical",
+        "container:c": "critical",
+        "unread:restart": "warning",
+    }
+    assert read["restart"] is None
+    later = now + timedelta(minutes=1)
+    eased = report.judged(report.read(told(disks=full.format(89, 11)), {}), found, later)
+    assert eased.keys() == {"disk:/"} and eased["disk:/"]["since"] == now.isoformat()
+    assert report.judged(report.read(told(disks=full.format(89, 11)), {}), {}, later) == {}
+    unread = report.judged(report.read(told(containers=None), {}), found, later)
+    assert {"container:a", "container:b", "container:c", "unread:containers"} <= unread.keys()
+    assert report.raised(found, now).keys() == {"disk:/", "array:md0", "array:tank"}
+
+
+def test_zfs_cache_is_free_memory_only_on_the_machine_itself():
+    memory = "MemTotal: 1000 kB\nMemAvailable: 100 kB"
+    arc = f"c_min 4 {100 * 1024}\nsize 4 {600 * 1024}"
+    assert report.read(told(memory=memory, arc=arc, container="none"), {})["memory"] == 40.0
+    assert report.read(told(memory=memory, arc=arc, container="lxc"), {})["memory"] == 90.0
+
+
+def test_a_silent_server_keeps_what_was_wrong_on_it(client, admin):
+    server = made(client, kind="server", name="web")
+    broken = told(pools="tank\t100\t50\tDEGRADED")
+    client.post(path(server), broken, content_type="text/plain")
+    faults.settle(wrong.SOURCE, wrong.found())
+    Watch.objects.update(heard_at=timezone.now() - timedelta(seconds=151))
+    follow.silences()
+    faults.settle(wrong.SOURCE, wrong.found())
+    pk = server["id"]
+    keys = set(Problem.objects.filter(source=wrong.SOURCE).values_list("key", flat=True))
+    assert keys == {f"{pk}/down", f"{pk}/array:tank"}
+
+
+def test_the_install_script_carries_the_servers_address(client, admin):
+    server = made(client, kind="server", name="web")
+    client.logout()
+    script = client.get(path(server) + "/install").content.decode()
+    assert f'url = "{server["address"]}"' in script and "@ADDRESS@" not in script
+    job = Watch.objects.get()
+    job.kind = "job"
+    job.save()
+    assert client.get(path(server) + "/install").status_code == 404

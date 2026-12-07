@@ -7,7 +7,7 @@ export interface Series {
   values: number[];
 }
 
-const PAD = { top: 8, right: 8, bottom: 22, left: 64 };
+const PAD = { top: 8, right: 8, bottom: 22, left: 76 };
 
 /** A series' colour beside its name. */
 export function Swatch({ index }: { index: number }) {
@@ -21,8 +21,8 @@ export function Swatch({ index }: { index: number }) {
 }
 
 /** The lines of a measure over time: one per series in the chart palette's order, one axis from
- * zero to `whole`, or to the highest value where the measure has no whole, and a crosshair with
- * every series' value under the pointer. */
+ * zero to `whole`, or to the highest value but no lower than `least` where the measure has no
+ * whole, and a crosshair with every series' value under the pointer. */
 export function Plot({
   title,
   times,
@@ -30,6 +30,7 @@ export function Plot({
   format,
   height = 160,
   whole,
+  least = 0,
 }: {
   title: string;
   times: Date[];
@@ -37,6 +38,7 @@ export function Plot({
   format: (value: number) => string;
   height?: number;
   whole?: number;
+  least?: number;
 }) {
   const { formatTime, formatShortDay } = useI18n();
   const box = useRef<HTMLDivElement>(null);
@@ -52,7 +54,7 @@ export function Plot({
   }, []);
 
   const count = times.length;
-  const top = Math.max(whole ?? 0, ...series.flatMap((each) => each.values)) || 1;
+  const top = Math.max(whole ?? least, ...series.flatMap((each) => each.values)) || 1;
   const plotWidth = Math.max(width - PAD.left - PAD.right, 1);
   const plotHeight = height - PAD.top - PAD.bottom;
   const x = (index: number) => PAD.left + (count > 1 ? (index / (count - 1)) * plotWidth : 0);
@@ -179,11 +181,13 @@ export function Chart({
   times,
   series,
   format,
+  least,
 }: {
   title: string;
   times: Date[];
   series: Series[];
   format: (value: number) => string;
+  least?: number;
 }) {
   const { t } = useI18n();
   const count = times.length;
@@ -199,7 +203,7 @@ export function Chart({
             </span>
           ))}
       </figcaption>
-      <Plot title={title} times={times} series={series} format={format} />
+      <Plot title={title} times={times} series={series} format={format} least={least} />
       <details className="text-xs">
         <summary className="text-muted">{t('machine.chart.table')}</summary>
         <table className="mt-1 tabular-nums [&_td]:pr-4 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium [&_th]:text-muted">

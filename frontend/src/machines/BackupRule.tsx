@@ -1,18 +1,9 @@
-import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, iconButton, primaryButton } from '../styles';
+import { button, field, primaryButton } from '../styles';
 import { PublicKey } from '../vault/parts';
-import {
-  KEEPS,
-  useBackupDisks,
-  useDatasets,
-  useMachineWrite,
-  type BackupDataset,
-  type BackupStatus,
-  type Keep,
-} from './api';
+import { KEEPS, useBackupDisks, useMachineWrite, type BackupStatus, type Keep } from './api';
 import {
   composed,
   destinationOf,
@@ -30,7 +21,6 @@ import { Failure, useFormats } from './parts';
 import { useSlots } from './slots';
 
 const DEFAULT_KEEP: Keep = { hourly: 24, daily: 7, weekly: 4, monthly: 12 };
-const INTERVALS = ['1h', '3h', '6h', '12h', '2d', '7d', '30d'];
 const JURISDICTIONS = ['', 'eu', 'fedramp'] as const;
 /** OneDrive slows down whoever asks more often. */
 const ONEDRIVE = { RCLONE_TPSLIMIT: '10' };
@@ -41,7 +31,6 @@ interface Draft {
   fields: Fields;
   at: string;
   keep: Keep;
-  datasets: BackupDataset[];
 }
 
 /** What the form held as its person left to sign in to a drive. */
@@ -89,7 +78,6 @@ export function RuleForm({
   const [secrets, setSecrets] = useState({ key: '', secret: '', cacert: '', rclone: '', env: '' });
   const [at, setAt] = useState(draft?.at ?? rule?.at ?? '01:30');
   const [keep, setKeep] = useState<Keep>(draft?.keep ?? rule?.keep ?? DEFAULT_KEEP);
-  const [datasets, setDatasets] = useState(draft?.datasets ?? rule?.datasets ?? []);
   const [password, setPassword] = useState('');
 
   const signed = isDrive(to) && cloud?.signed?.drive === to ? cloud.signed : null;
@@ -105,7 +93,7 @@ export function RuleForm({
     },
   );
   const leaving = useMachineWrite(async (_, drive: string) => {
-    sessionStorage.setItem(DRAFT, JSON.stringify({ fields, at, keep, datasets } satisfies Draft));
+    sessionStorage.setItem(DRAFT, JSON.stringify({ fields, at, keep } satisfies Draft));
     await cloud!.signIn(drive);
   });
 
@@ -146,7 +134,7 @@ export function RuleForm({
       repository,
       at,
       keep,
-      datasets,
+      datasets: rule?.datasets ?? [],
       ...(variablesGiven && { env: variablesGiven }),
       ...(certified && secrets.cacert.trim() && { cacert: secrets.cacert.trim() }),
       ...(configured && secrets.rclone.trim() && { rclone_config: secrets.rclone.trim() }),
@@ -294,7 +282,6 @@ export function RuleForm({
             </Labelled>
           ))}
         </div>
-        <Datasets chosen={datasets} onChange={setDatasets} />
         <Secret
           label={t('machine.backup.repositoryPassword')}
           value={password}
@@ -400,7 +387,7 @@ function DiskField({ value, onChange }: { value: string; onChange: (value: strin
     (each) =>
       [
         each.uuid,
-        [each.label, each.model, format.bytes(each.size), each.fstype].filter(Boolean).join(' · '),
+        [each.label, each.model, format.space(each.size), each.fstype].filter(Boolean).join(' · '),
       ] as const,
   );
   // The rule's own disk may be unplugged between its copies.
@@ -414,99 +401,6 @@ function DiskField({ value, onChange }: { value: string; onChange: (value: strin
         onChange={onChange}
       />
       <Failure error={disks.error} />
-    </div>
-  );
-}
-
-const within = (name: string, root: string) => name === root || name.startsWith(`${root}/`);
-
-/** The machine's datasets copied beside its guests, each with everything below it but what is
- * left out; one that overlaps a chosen one is not offered. */
-function Datasets({
-  chosen,
-  onChange,
-}: {
-  chosen: BackupDataset[];
-  onChange: (chosen: BackupDataset[]) => void;
-}) {
-  const { t } = useI18n();
-  const datasets = useDatasets();
-  const names = (datasets.data ?? [])
-    .filter((each) => each.type === 'filesystem' && !each.guests)
-    .map((each) => each.name);
-  const free = names.filter(
-    (name) => !chosen.some((each) => within(name, each.name) || within(each.name, name)),
-  );
-  const change = (name: string, next: Partial<BackupDataset>) =>
-    onChange(chosen.map((each) => (each.name === name ? { ...each, ...next } : each)));
-  const adding = (label: string, options: string[], add: (name: string) => void) =>
-    options.length > 0 && (
-      <select
-        aria-label={label}
-        value=""
-        onChange={(event) => add(event.target.value)}
-        className={`${field} max-w-64`}
-      >
-        <option value="">{label}</option>
-        {options.map((each) => (
-          <option key={each}>{each}</option>
-        ))}
-      </select>
-    );
-  return (
-    <div className="flex flex-col gap-2 text-sm">
-      <span className="text-muted">{t('machine.backup.datasets')}</span>
-      {chosen.map(({ name, interval = '', exclude = [] }) => (
-        <div
-          key={name}
-          role="group"
-          aria-label={name}
-          className="flex flex-wrap items-center gap-2 rounded border border-line px-3 py-2"
-        >
-          <span className="min-w-32 flex-1 font-mono text-xs break-all">{name}</span>
-          <select
-            aria-label={t('machine.backup.every')}
-            value={interval}
-            onChange={(event) => change(name, { interval: event.target.value || undefined })}
-            className={`${field} w-auto`}
-          >
-            <option value="">{t('machine.backup.nightly')}</option>
-            {[...new Set([...INTERVALS, interval])].filter(Boolean).map((each) => (
-              <option key={each}>{each}</option>
-            ))}
-          </select>
-          {exclude.map((each) => (
-            <button
-              key={each}
-              type="button"
-              className={button}
-              aria-label={`${t('machine.backup.include')} ${each}`}
-              onClick={() => change(name, { exclude: exclude.filter((one) => one !== each) })}
-            >
-              <s className="font-mono text-xs">{each.slice(name.length + 1)}</s>
-              <X size={14} aria-hidden />
-            </button>
-          ))}
-          {adding(
-            t('machine.backup.exclude'),
-            names.filter(
-              (each) =>
-                each !== name && within(each, name) && !exclude.some((one) => within(each, one)),
-            ),
-            (each) => change(name, { exclude: [...exclude, each] }),
-          )}
-          <button
-            type="button"
-            className={iconButton}
-            aria-label={t('machine.backup.datasetRemove')}
-            onClick={() => onChange(chosen.filter((each) => each.name !== name))}
-          >
-            <X size={16} aria-hidden />
-          </button>
-        </div>
-      ))}
-      {adding(t('machine.backup.datasetAdd'), free, (name) => onChange([...chosen, { name }]))}
-      <Failure error={datasets.error} />
     </div>
   );
 }

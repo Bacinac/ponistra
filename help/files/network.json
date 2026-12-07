@@ -6,8 +6,8 @@
     "files.deleteBody"
   ],
   "describes": {
-    "frontend/src/files.tsx#FileBrowser": "7e317b8bdcc6",
-    "frontend/src/files.tsx#FileView": "8ed4e44556d8",
+    "frontend/src/files.tsx#FileBrowser": "db4c4f6a2847",
+    "frontend/src/files.tsx#FileView": "728fc8dd1072",
     "backend/apps/locations/views.py#files": "143def3de811",
     "backend/apps/locations/views.py#raw": "ffb2beaf032a",
     "backend/apps/locations/views.py#text": "9c693a7c4061",

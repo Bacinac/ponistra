@@ -590,6 +590,11 @@ const archive = (chats) => {
   writeJson(ARCHIVED, [...kept, ...chats.map(({ id, label }) => ({ id, label, at }))].slice(-KEPT_ARCHIVED));
 };
 
+// The folder that keeps a chat's words: a round may run in a worktree of its project, led by a
+// chat of the project's own folder, so a round's folder is not that of its every chat.
+const keptAt = (folder, id) =>
+  existsSync(transcriptOf(folder, id)) ? folder : (chatFolders().find((path) => existsSync(transcriptOf(path, id))) ?? folder);
+
 const labelOf = (transcript) => {
   if (!existsSync(transcript)) return null;
   const title = titleOf(tailOf(transcript, statSync(transcript).size));
@@ -716,7 +721,7 @@ const chatsOf = (path, live, trees, held) => {
     const group = [lead, ...[...led].filter(([, coordinator]) => coordinator === lead).map(([id]) => id)];
     for (const id of group) {
       if (chats.has(id) || !shown(id)) continue;
-      const found = chatOf(path, id, live, trees, led, leading);
+      const found = chatOf(keptAt(path, id), id, live, trees, led, leading);
       if (found) chats.set(id, found);
     }
   }
@@ -734,12 +739,13 @@ const firstLine = (text) => (typeof text === 'string' ? text.trim().split('\n')[
 
 // A chat of a round has no session until its first message is sent; till then the page shows its
 // task, which is how the round was divided.
-const memberOf = (folder, live, trees, id, prompt) => {
+const memberOf = (given, live, trees, id, prompt) => {
   const task = typeof prompt === 'string' ? prompt.trim() : null;
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
   if (typeof id !== 'string' || !SESSION.test(id))
     return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, changes: null, heard: null };
+  const folder = keptAt(given, id);
   const transcript = transcriptOf(folder, id);
   const stat = existsSync(transcript) ? statSync(transcript) : null;
   const lines = stat ? tailOf(transcript, stat.size) : [];
@@ -937,18 +943,23 @@ const gateOf = (path) => {
 
 const folders = () => projectFolders(ROOT);
 
+// The project a folder belongs to, its worktrees and subfolders too; the root's own is in none.
+const projectAt = (folder, known = folders()) =>
+  known.find(({ path }) => within(path, folder))?.path ?? (within(ROOT, folder) ? ROOT : folder);
+
 const projects = () => {
   const live = running();
   const trees = new Map();
   const rounds = roundsOf(live, trees, deferred());
   const scripts = scriptsOf(processes());
   // A chat of a round is shown with its round alone.
+  const known = folders();
   const entry = (name, path) => {
-    const own = rounds.filter((round) => round.folder === path).map(({ folder, ...round }) => round);
+    const own = rounds.filter((round) => projectAt(round.folder, known) === path).map(({ folder, ...round }) => round);
     const held = new Set(own.flatMap((round) => [round.coordinator, ...round.chats]).map((member) => member.id));
     return { name, path, gate: gateOf(path), chats: chatsOf(path, live, trees, held), rounds: own };
   };
-  const found = folders().map(({ name, path }) => entry(name, path));
+  const found = known.map(({ name, path }) => entry(name, path));
   return { projects: [entry(null, ROOT), ...found], restart: restartOf(live, scripts), usage: usageOf(), models: modelsOf(), engines: enginesOf(), host: hostOf(ROOT) };
 };
 
@@ -980,12 +991,12 @@ const named = (round) => {
   if (!SESSION.test(round.coordinator ?? '')) return;
   const name = coordinatorName(round);
   if (isHosted(round.coordinator)) {
-    takenOver(round.coordinator, round.folder)
+    takenOver(round.coordinator, keptAt(round.folder, round.coordinator))
       .then((chat) => chat && rename(chat, name))
       .catch((error) => console.error(`the coordinator of ${round.round} was not named`, error));
     return;
   }
-  const transcript = transcriptOf(round.folder, round.coordinator);
+  const transcript = transcriptOf(keptAt(round.folder, round.coordinator), round.coordinator);
   if (existsSync(transcript)) retitled(transcript, round.coordinator, name);
 };
 
@@ -1004,7 +1015,7 @@ const led = () => {
           ended(id).catch((error) => console.error(`a chat of ${round.round} did not end`, error));
       }
       if (!round.archived)
-        archive(chats.map((id) => ({ id, label: labelOf(transcriptOf(round.folder, id)) })));
+        archive(chats.map((id) => ({ id, label: labelOf(transcriptOf(keptAt(round.folder, id), id)) })));
       writeJson(file, { ...round, ended: round.ended ?? now, archived: round.archived ?? now });
       continue;
     }
@@ -1036,11 +1047,11 @@ const continued = () => {
     const chats = round.closed || !round.started ? [] : round.chats.map((chat) => chat?.sessionId);
     for (const id of [round.coordinator, ...chats]) {
       if (!SESSION.test(id ?? '') || round.paused?.includes(id) || told.has(id)) continue;
-      const transcript = transcriptOf(round.folder, id);
+      const transcript = transcriptOf(keptAt(round.folder, id), id);
       if (!existsSync(transcript) || cutOf(tailOf(transcript, statSync(transcript).size)) !== 'cut') continue;
       told.add(id);
       console.log(`the chat ${id} of ${round.round} was cut short: telling it to go on`);
-      takenOver(id, round.folder)
+      takenOver(id, keptAt(round.folder, id))
         .then((chat) => {
           if (chat) say(chat, CONTINUED);
           else console.error(`the chat ${id} of ${round.round} works elsewhere and was not told to go on`);
@@ -1110,7 +1121,8 @@ const titleIn = (folder, id) => {
 // waits in the round it joined until that chat can read it.
 const moved = (session, target, live) => {
   const { file, round } = openRound(target);
-  if (folderOf(session, live) !== round.folder) throw new Refusal(409, 'other_project');
+  const folder = folderOf(session, live);
+  if (projectAt(folder) !== projectAt(round.folder)) throw new Refusal(409, 'other_project');
   if (round.coordinator === session || round.chats.some((chat) => chat?.sessionId === session))
     throw new Refusal(409, 'same_round');
   const pending = deferred();
@@ -1120,9 +1132,11 @@ const moved = (session, target, live) => {
   const from = open.find((each) => each.round.chats.some((chat) => chat?.sessionId === session));
   const told = [...(round.tell ?? [])];
   const said = (to, text) => SESSION.test(to ?? '') && told.push({ session: to, text });
-  const name = titleIn(round.folder, session);
+  const name = titleIn(folder, session);
   let chats = round.chats;
   if (led) {
+    // Its chats not yet begun would begin in this round's folder, on another branch than theirs.
+    if (led.round.folder !== round.folder) throw new Refusal(409, 'other_project');
     if (wordOf(led.id, pending)) throw new Refusal(409, 'asked');
     const brought = led.round.chats.map((chat) =>
       chat?.sessionId || typeof chat?.prompt !== 'string'
@@ -1181,7 +1195,7 @@ const toldOf = () => {
     for (const session of new Set(round.tell.map((each) => each.session))) {
       if (telling.has(session)) continue;
       telling.add(session);
-      takenOver(session, round.folder)
+      takenOver(session, keptAt(round.folder, session))
         .then((chat) => {
           if (!chat || chat.asked) return;
           const now = roundAt(id);
@@ -1246,9 +1260,12 @@ const retitled = (transcript, id, title) =>
 
 const knownFolders = () => [ROOT, ...folders().map(({ path }) => path)];
 
-// Where a chat runs, or else the project whose folder keeps its transcript.
+// Where chats run: the projects, and the worktrees their rounds are in.
+const chatFolders = () => [...new Set([...knownFolders(), ...roundFiles().map(({ round }) => round.folder)])];
+
+// Where a chat runs, or else the folder that keeps its transcript.
 const folderOf = (session, live) => {
-  const folder = live.get(session)?.cwd ?? knownFolders().find((path) => existsSync(transcriptOf(path, session)));
+  const folder = live.get(session)?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, session)));
   if (!folder) throw new Refusal(404, 'no_chat');
   return folder;
 };
@@ -1398,7 +1415,7 @@ const seenOf = (id, folder, live, parts) => {
   return {
     id,
     name: session?.name ?? null,
-    title: titleIn(folder, id),
+    title: titleIn(keptAt(session?.cwd ?? folder, id), id),
     state: session?.state ?? 'closed',
     round: parts.get(id)?.round ?? null,
     role: parts.get(id)?.role ?? null,
@@ -1409,8 +1426,9 @@ const seenOf = (id, folder, live, parts) => {
 const chatsSeen = (caller) => {
   const live = running();
   const parts = partsOf();
-  const folder = caller.folder;
-  const rounds = roundFiles().filter(({ round }) => !round.closed && round.folder === folder);
+  const known = folders();
+  const folder = projectAt(caller.folder, known);
+  const rounds = roundFiles().filter(({ round }) => !round.closed && projectAt(round.folder, known) === folder);
   const ids = new Set([...live].filter(([, each]) => each.cwd && within(folder, each.cwd)).map(([id]) => id));
   for (const { round } of rounds)
     for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]) if (SESSION.test(id ?? '')) ids.add(id);
@@ -1444,7 +1462,7 @@ const addressed = (to, live) => {
   for (const { round } of roundFiles())
     if (!round.closed) for (const id of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)]) if (SESSION.test(id ?? '')) ids.add(id);
   const found = [...ids].filter((id) => {
-    const folder = live.get(id)?.cwd ?? knownFolders().find((path) => existsSync(transcriptOf(path, id)));
+    const folder = live.get(id)?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, id)));
     return live.get(id)?.name === wanted || (folder && titleIn(folder, id) === wanted);
   });
   if (found.length > 1) throw new Refusal(409, 'ambiguous_chat');
@@ -1623,7 +1641,7 @@ const nextOf = (at, every, now) => {
 const pausedOf = (paused, sessions, over, live, folder) => {
   if (!over) {
     for (const id of paused)
-      takenOver(id, folder)
+      takenOver(id, keptAt(folder, id))
         .then((chat) => chat && say(chat, RESUMED))
         .catch((error) => console.error(`the chat ${id} was not told to go on`, error));
     return [];
@@ -1678,7 +1696,7 @@ const awaited = () => {
   const at = new Date(now).toISOString();
   let moved = false;
   for (const { file, round } of roundFiles()) {
-    if (round.closed || round.started || !round.when || !holds(round.when, round.folder, now)) continue;
+    if (round.closed || round.started || !round.when || !holds(round.when, projectAt(round.folder), now)) continue;
     writeJson(file, { ...round, started: at, fired: at });
     moved = true;
   }
@@ -1874,7 +1892,7 @@ const ordered = async (given) => {
 const chatAt = (id, place = {}) => {
   const live = running().get(id);
   const kept = join(AGENT, 'projects');
-  const folder = live?.cwd ?? knownFolders().find((path) => existsSync(transcriptOf(path, id)));
+  const folder = live?.cwd ?? chatFolders().find((path) => existsSync(transcriptOf(path, id)));
   const transcript = folder
     ? transcriptOf(folder, id)
     : readdirSync(kept)

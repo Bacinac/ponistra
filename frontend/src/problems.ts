@@ -4,7 +4,7 @@ type Translate = (key: MessageKey) => string;
 
 /** What a problem the installation's watch raised says, by its key: `service:<name>`,
     `queue:<name>`, `disk:<holds joined by +>`, `snapshots`, `archive`, `offsite`, `standby`,
-    `replaced` or `address`. */
+    `replaced`, `address`, `telegram` or `source:<name>`. */
 export function problemText(key: string, t: Translate): string {
   const [kind, name = ''] = key.split(':');
   switch (kind) {
@@ -26,6 +26,8 @@ export function problemText(key: string, t: Translate): string {
       return t('health.problem.replaced');
     case 'address':
       return t('health.problem.address');
+    case 'telegram':
+      return t('health.problem.telegram');
     case 'source':
       return `${t('health.problem.source')}: ${key.slice(kind.length + 1)}`;
     default:

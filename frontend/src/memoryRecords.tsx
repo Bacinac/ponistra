@@ -289,7 +289,7 @@ function RecordRow({
   onEdit: () => void;
   onRemove: () => void;
 }) {
-  const { t, formatDay, formatDays, formatNumber } = useI18n();
+  const { t, formatDay, formatDays, formatNumber, formatAmount } = useI18n();
   const [open, setOpen] = useState(false);
   const fixed = record.held || record.whole;
   const said = [
@@ -360,7 +360,7 @@ function RecordRow({
                 {record.files.map((file) => (
                   <li key={file.path}>
                     <span className="font-mono text-xs">{file.path}</span>{' '}
-                    <span className="text-muted">{formatSize(file.bytes, formatNumber)}</span>
+                    <span className="text-muted">{formatSize(file.bytes, formatAmount)}</span>
                   </li>
                 ))}
               </ul>

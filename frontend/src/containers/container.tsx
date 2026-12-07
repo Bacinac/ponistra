@@ -215,7 +215,7 @@ function Details({ container }: { container: Detail }) {
   const format = useFormats();
   const limits = [
     container.cpu_limit && `${format.number(container.cpu_limit)} ${t('machine.cores')}`,
-    container.memory_limit && format.bytes(container.memory_limit),
+    container.memory_limit && format.space(container.memory_limit),
   ].filter(Boolean);
   return (
     <Facts>

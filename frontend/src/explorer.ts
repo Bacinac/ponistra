@@ -53,17 +53,16 @@ export function between<T>(ordered: T[], from: T, to: T): T[] {
   return ordered.slice(Math.min(start, end), Math.max(start, end) + 1);
 }
 
-const UNITS = ['B', 'kB', 'MB', 'GB', 'TB'];
+const sized =
+  (unit: number, name: string) =>
+  (bytes: number, formatAmount: (value: number) => string): string =>
+    `${formatAmount(bytes > 0 ? Math.max(bytes / unit, 0.01) : 0)} ${name}`;
 
-export function formatSize(bytes: number, formatNumber: (value: number) => string): string {
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1000 && unit < UNITS.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  return `${formatNumber(unit === 0 ? value : Math.round(value * 10) / 10)} ${UNITS[unit]}`;
-}
+/** A file's size, always in MB, so that sizes compare by their digits alone. */
+export const formatSize = sized(1e6, 'MB');
+
+/** Space on a disk or in memory, always in GB. */
+export const formatSpace = sized(1e9, 'GB');
 
 /** What the address sends, saved by the browser under the name it gives; a refusal fails the
  * download rather than replacing the page. */

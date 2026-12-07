@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     "apps.drive",
     "apps.collecting",
     "apps.computers",
+    "apps.watches",
 ]
 
 MIDDLEWARE = [

@@ -11,7 +11,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { deleteJson, patchJson, postJson } from './api';
 import { Cancel, Close, ConfirmDialog, Modal } from './dialogs';
-import { formatSize } from './explorer';
+import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { field, primaryButton } from './styles';
@@ -236,7 +236,7 @@ function InventoryDialog({
   touches: string[][];
   onClose: () => void;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const touched = useTouched(touches);
   const copy = useMutation({
     mutationFn: () => patchJson(path(place), { copy: true }),
@@ -251,9 +251,9 @@ function InventoryDialog({
   const counts: [MessageKey, string][] = [
     ['fileServer.files', formatNumber(found.files ?? 0)],
     ['fileServer.folders', formatNumber(found.folders ?? 0)],
-    ['fileServer.size', formatSize(found.bytes ?? 0, formatNumber)],
+    ['fileServer.size', formatSpace(found.bytes ?? 0, formatAmount)],
     ...(share.state === 'read' && found.free !== undefined
-      ? [['fileServer.free', formatSize(found.free, formatNumber)] as [MessageKey, string]]
+      ? [['fileServer.free', formatSpace(found.free, formatAmount)] as [MessageKey, string]]
       : []),
   ];
 

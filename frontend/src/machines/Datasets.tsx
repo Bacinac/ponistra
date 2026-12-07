@@ -3,8 +3,8 @@ import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { useBackup, useDatasets, type BackupStatus } from './api';
 import { when } from './Backups';
-import { paired, type Named, type Paired } from './names';
-import { Loaded, Meter, table, useFormats } from './parts';
+import { paired, titled, type Named, type Paired } from './names';
+import { amount, Loaded, Space, SpaceHead, table, useFormats } from './parts';
 
 /** A dataset's last copy: when it succeeded, or why the last try did not. */
 interface Copied {
@@ -41,8 +41,7 @@ export function Datasets() {
               <thead>
                 <tr>
                   <th colSpan={2}>{t('machine.data.name')}</th>
-                  <th colSpan={2}>{t('machine.used')}</th>
-                  <th>{t('machine.free')}</th>
+                  <SpaceHead />
                   <th>{t('machine.backup.last')}</th>
                   <th>{t('machine.data.replica')}</th>
                 </tr>
@@ -64,7 +63,7 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const { entries } = named;
-  const name = named.name ?? t('machine.data.other');
+  const name = named.name ? titled(named.name) : t('machine.data.other');
   const tops = entries.filter((each) => !each.nested);
   return (
     <>
@@ -82,8 +81,9 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
           <Space label={name} used={named.used} free={named.free} />
         ) : (
           <>
-            <td colSpan={2}>—</td>
-            <td>—</td>
+            <td className={amount}>—</td>
+            <td />
+            <td className={amount}>—</td>
           </>
         )}
         <td className="whitespace-nowrap">
@@ -96,7 +96,7 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
       {open &&
         entries.map((each) => (
           <tr key={each.dataset.name}>
-            <td className="pl-4 whitespace-nowrap">{each.path || '—'}</td>
+            <td className="pl-4 whitespace-nowrap">{titled(each.path) || '—'}</td>
             <td className="font-mono text-xs">{each.dataset.name}</td>
             <Space label={each.dataset.name} used={each.used} free={each.dataset.available} />
             <td className="whitespace-nowrap">
@@ -107,20 +107,6 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
             </td>
           </tr>
         ))}
-    </>
-  );
-}
-
-/** The cells of what data takes, how full that makes its space, and what is left. */
-function Space({ label, used, free }: { label: string; used: number; free: number }) {
-  const format = useFormats();
-  return (
-    <>
-      <td className="whitespace-nowrap tabular-nums">{format.bytes(used)}</td>
-      <td className="w-1/3">
-        <Meter share={used > 0 ? (used / (used + free)) * 100 : 0} label={label} />
-      </td>
-      <td className="whitespace-nowrap tabular-nums">{format.bytes(free)}</td>
     </>
   );
 }

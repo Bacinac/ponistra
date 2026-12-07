@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleX, Copy, Download } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { MonitorSection, TelegramSection } from './alarms';
 import { getJson, patchJson, postJson } from './api';
 import { useSession } from './auth';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from './dialogs';
-import { formatSize } from './explorer';
+import { formatSpace } from './explorer';
 import { Loaded } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
@@ -508,8 +509,8 @@ function diskLabel(holds: Health['disks'][number]['holds']): MessageKey {
 }
 
 function Report({ health }: { health: Health }) {
-  const { t, formatDate, formatNumber } = useI18n();
-  const size = (bytes: number) => formatSize(bytes, formatNumber);
+  const { t, formatDate, formatNumber, formatAmount } = useI18n();
+  const size = (bytes: number) => formatSpace(bytes, formatAmount);
   const { snapshots } = health;
   return (
     <AdminFrame title={t('health.title')}>
@@ -579,6 +580,8 @@ function Report({ health }: { health: Health }) {
             )
           )}
         </Section>
+        <TelegramSection />
+        <MonitorSection />
         <OffsiteSection offsite={health.offsite} />
         {health.standby && <StandbySection standby={health.standby} />}
         <Section heading={t('health.storage')}>

@@ -39,7 +39,7 @@ export function PreviewPanel({
   kept: boolean;
   onClose: () => void;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const [single] = chosen;
   const sized = chosen.filter((node) => node.size !== null);
   const size = sized.reduce((sum, node) => sum + node.size!, 0);
@@ -54,7 +54,7 @@ export function PreviewPanel({
           {sized.length > 0 && (
             <>
               <dt className="text-muted">{t('explorer.size')}</dt>
-              <dd>{formatSize(size, formatNumber)}</dd>
+              <dd>{formatSize(size, formatAmount)}</dd>
             </>
           )}
         </dl>
@@ -66,7 +66,7 @@ export function PreviewPanel({
 }
 
 function Glance({ node, kept }: { node: ListedNode; kept: boolean }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatAmount } = useI18n();
   const kind = kindOf(node);
   return (
     <>
@@ -81,7 +81,7 @@ function Glance({ node, kept }: { node: ListedNode; kept: boolean }) {
         {node.size !== null && (
           <>
             <dt className="text-muted">{t('explorer.size')}</dt>
-            <dd>{formatSize(node.size, formatNumber)}</dd>
+            <dd>{formatSize(node.size, formatAmount)}</dd>
           </>
         )}
         {node.origin && (
@@ -90,7 +90,7 @@ function Glance({ node, kept }: { node: ListedNode; kept: boolean }) {
             <dd className="flex items-center justify-between gap-2">
               <span>
                 {kindLabel('other', node.origin.extension, t)} ·{' '}
-                {formatSize(node.origin.size, formatNumber)}
+                {formatSize(node.origin.size, formatAmount)}
               </span>
               {kept ? (
                 <button

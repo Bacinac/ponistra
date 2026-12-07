@@ -5,7 +5,7 @@
   "quiet": [],
   "describes": {
     "frontend/src/computers/page.tsx#Asked": "9b394dce092d",
-    "frontend/src/computers/page.tsx#Ready": "6a873bbe5673",
+    "frontend/src/computers/page.tsx#Ready": "481838da7b4b",
     "backend/apps/computers/install.py#answers": "40cc4276e81d",
     "backend/apps/computers/install.py#install": "ba2d0dd6a438",
     "backend/apps/computers/install.py#sticks": "94f751910e6d",

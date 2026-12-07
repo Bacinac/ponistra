@@ -30,7 +30,8 @@ async def test_a_fallen_link_ends_a_guests_docker_events(monkeypatch, replaced):
     over: list[None] = []
 
     async def watching():
-        await live._watched(reach.guest_engine(found, "web", "ana@example.com"))
+        engine = reach.guest_engine(found, "web", "ana@example.com")
+        await live._watched(engine, live.Watch(f"{found.pk}/web", None))
         over.append(None)
 
     async with create_task_group() as tg:

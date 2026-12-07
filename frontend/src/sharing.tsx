@@ -79,7 +79,7 @@ function ConversationPick({
 }
 
 export function SharingPage() {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   const navigate = useNavigate();
   const shared = useQuery({
     queryKey: ['shared'],
@@ -151,7 +151,7 @@ export function SharingPage() {
                 )}
                 <span className="min-w-0 flex-1 truncate">{file.name}</span>
                 <span className="shrink-0 text-sm text-muted">
-                  {formatSize(file.size, formatNumber)}
+                  {formatSize(file.size, formatAmount)}
                 </span>
               </li>
             ))}

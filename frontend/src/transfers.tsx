@@ -142,7 +142,7 @@ function useEnded(transfers: Transfer[]) {
 }
 
 function Shown({ transfer, onDismiss }: { transfer: Transfer; onDismiss: () => void }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const progress = transfer.answer && 'files' in transfer.answer ? transfer.answer : null;
   const going = UNDER_WAY.has(transfer.state);
   const share = progress
@@ -212,7 +212,7 @@ function Shown({ transfer, onDismiss }: { transfer: Transfer; onDismiss: () => v
         <p className="truncate text-muted">
           {formatNumber(progress.files)} / {counted('transfers.files', progress.of_files)}
           {progress.of_bytes > 0 &&
-            ` · ${formatSize(progress.bytes, formatNumber)} / ${formatSize(progress.of_bytes, formatNumber)}`}
+            ` · ${formatSize(progress.bytes, formatAmount)} / ${formatSize(progress.of_bytes, formatAmount)}`}
           {progress.skipped > 0 && ` · ${counted('transfers.skipped', progress.skipped)}`}
           {going && progress.at && ` · ${progress.at}`}
         </p>

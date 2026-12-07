@@ -1,5 +1,5 @@
 """Web Push (S2-4): the installation's key pair, whether it sends at all, each browser a user
-let it reach, and the notices waiting to be sent."""
+let it reach, and the notices waiting to be sent; and the Telegram chat critical faults go to."""
 
 from django.conf import settings
 from django.db import models
@@ -70,11 +70,10 @@ class Notice(models.Model):
         RING = "ring"
         SECURITY = "security"
         LATER = "later"
-        HEALTH = "health"
+        FAULT = "fault"
         UPLOADED = "uploaded"
         CODE = "code"
         BILL = "bill"
-        COMPUTER = "computer"
 
     class Urgency(models.TextChoices):
         NORMAL = "normal"
@@ -98,3 +97,40 @@ class Notice(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind} for {self.user_id}"
+
+
+class Telegram(models.Model):
+    """The bot and the chat it writes critical faults to, in one row; the bot's token sealed."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    on = models.BooleanField(default=False)
+    token = models.BinaryField(default=b"")
+    hint = models.CharField(max_length=4, blank=True)
+    chat = models.CharField(max_length=64, blank=True)
+    language = models.CharField(max_length=2, default="hr")
+    # Why Telegram did not take the last message, empty once it took one.
+    error = models.TextField(blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    changed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_telegram")]
+
+    def __str__(self) -> str:
+        return "on" if self.on else "off"
+
+
+class TelegramMessage(models.Model):
+    """What waits to reach the Telegram chat, in the order it was said."""
+
+    text = models.TextField()
+    due_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return self.text

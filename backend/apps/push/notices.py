@@ -1,7 +1,8 @@
 """The notices an app hands over for a user's browsers, kept until sent (D15: nothing leaves the
-installation but the encrypted notice itself, through the browser's own push service): written
-once the transaction they came from commits, sent by one loop, worded for each browser in the
-language it reads PONISTRA in, and a browser the service no longer knows is forgotten."""
+installation but the encrypted notice itself, through the browser's own push service, and what
+`telegram` says of a critical fault where an administrator turned it on): written once the
+transaction they came from commits, sent by one loop, worded for each browser in the language it
+reads PONISTRA in, and a browser the service no longer knows is forgotten."""
 
 import json
 import uuid
@@ -33,6 +34,8 @@ TEXT = 160
 # What each module holds unread for a user, registered as the app starts; their sum is the count
 # on the installed app's icon, which a notice carries for a browser with no window of the app open.
 UNREAD: list[Callable[[int], int]] = []
+# Each source of faults' texts by language and kind, which `health.faults` registers.
+FAULTS: dict[str, dict[str, dict[str, str]]] = {}
 WORDS = {
     "hr": {
         "calls": "{name} vas zove",
@@ -46,29 +49,8 @@ WORDS = {
         "later_refused": "Neki primatelji nisu primili poruku",
         "later_unanswered": "Nitko nije odgovorio na poruku",
         "later_away_failed": "Automatski odgovor nije poslan",
-        "health": "Ponistra traži pažnju administratora",
         "uploaded": "Nova datoteka u mapi {folder}",
         "bill": "Račun bez datoteke: {collection}",
-        "problem_service": "Ne odgovara: {name}",
-        "problem_queue": "Red stoji: {name}",
-        "problem_disk": "Disk je gotovo pun",
-        "problem_snapshots": "Snimke kasne",
-        "problem_archive": "Arhiviranje izmjena baze kasni",
-        "problem_offsite": "Kopija izvan poslužitelja kasni",
-        "problem_standby": "Pričuvna instalacija zaostaje",
-        "problem_address": "Adresa instalacije nije na glavnoj",
-        "problem_source": "Izvor korisnika se ne može pročitati: {name}",
-        "database": "baza podataka",
-        "converter": "pretvarač dokumenata",
-        "printer": "ispis u PDF",
-        "ocr": "prepoznavanje teksta",
-        "meetings": "sastanci",
-        "relay": "relej sastanaka",
-        "outside": "sastanci izvan lokalne mreže",
-        "dns": "DNS zapisi javne adrese",
-        "jobs": "poslovi",
-        "text": "čitanje teksta datoteka",
-        "batches": "skupne radnje",
         "code_waiting": "Chat čeka vašu odluku",
         "code_said": "Koordinator javlja",
         "code_asks": "Koordinator čeka vaš unos",
@@ -87,9 +69,12 @@ WORDS = {
         "code_advice": "Preporuke za prijedloge memorije: {count}",
         "code_yes": "Da",
         "code_no": "Ne",
-        "computer_raised": "{name}: upozorenje",
-        "computer_critical": "{name}: kritično upozorenje",
-        "computer_cleared": "{name}: upozorenje je prošlo",
+        "fault_warning": "{name}: upozorenje",
+        "fault_warning_lasts": "{name}: upozorenje i dalje traje",
+        "fault_warning_over": "{name}: upozorenje je prošlo",
+        "fault_critical": "{name}: kritičan kvar",
+        "fault_critical_lasts": "{name}: kritičan kvar i dalje traje",
+        "fault_critical_over": "{name}: kvar je prošao",
     },
     "en": {
         "calls": "{name} is calling",
@@ -103,29 +88,8 @@ WORDS = {
         "later_refused": "Some recipients did not get a message",
         "later_unanswered": "No one answered a message",
         "later_away_failed": "An automatic answer was not sent",
-        "health": "Ponistra needs its administrator",
         "uploaded": "New file in {folder}",
         "bill": "A bill without its file: {collection}",
-        "problem_service": "Not answering: {name}",
-        "problem_queue": "Queue stalled: {name}",
-        "problem_disk": "A disk is almost full",
-        "problem_snapshots": "Snapshots are late",
-        "problem_archive": "Archiving the database's changes is late",
-        "problem_offsite": "The off-site copy is late",
-        "problem_standby": "The standby installation is behind",
-        "problem_address": "The installation's address is not on the primary",
-        "problem_source": "The user source cannot be read: {name}",
-        "database": "database",
-        "converter": "document converter",
-        "printer": "PDF printing",
-        "ocr": "text recognition",
-        "meetings": "meetings",
-        "relay": "meeting relay",
-        "outside": "meetings from outside the local network",
-        "dns": "DNS records of the public address",
-        "jobs": "jobs",
-        "text": "reading the text of files",
-        "batches": "batch actions",
         "code_waiting": "A chat waits for your decision",
         "code_said": "The coordinator reports",
         "code_asks": "The coordinator waits for your input",
@@ -144,9 +108,12 @@ WORDS = {
         "code_advice": "Advice on the memory's proposals: {count}",
         "code_yes": "Yes",
         "code_no": "No",
-        "computer_raised": "{name}: alert",
-        "computer_critical": "{name}: critical alert",
-        "computer_cleared": "{name}: alert cleared",
+        "fault_warning": "{name}: warning",
+        "fault_warning_lasts": "{name}: the warning still holds",
+        "fault_warning_over": "{name}: the warning is over",
+        "fault_critical": "{name}: critical fault",
+        "fault_critical_lasts": "{name}: the critical fault still holds",
+        "fault_critical_over": "{name}: the fault is over",
     },
 }
 # Where the user sees, and can take back, what a security notice tells of.
@@ -222,6 +189,16 @@ def unread(user: int) -> int:
     return sum(count(user) for count in UNREAD)
 
 
+def faulty(data: dict, language: str) -> tuple[str, str]:
+    """A fault's title and text, as its source words them."""
+    words = WORDS.get(language, WORDS["hr"])
+    texts = FAULTS[data["source"]]
+    ending = {"lasts": "_lasts", "over": "_over"}.get(data["event"], "")
+    title = words[f"fault_{data['severity']}{ending}"].format(name=data["name"] or "Ponistra")
+    text = texts.get(language, texts["hr"])[data["kind"]]
+    return title, text.format(**data["detail"])
+
+
 def worded(notice: Notice, language: str, waiting: int) -> dict:
     """What the browser shows for the notice, in its language, and what waits unread for the
     user."""
@@ -245,11 +222,9 @@ def worded(notice: Notice, language: str, waiting: int) -> dict:
             title = words[data["event"]]
             body = data.get("name") or data.get("address") or ""
             url = SECURITY[data["event"]]
-        case Notice.Kind.HEALTH:
-            kind, _, name = data["problem"].partition(":")
-            title = words["health"]
-            body = words[f"problem_{kind}"].format(name=words.get(name, name))
-            url = "/health"
+        case Notice.Kind.FAULT:
+            title, body = faulty(data, language)
+            url = data["url"]
         case Notice.Kind.UPLOADED:
             title = words["uploaded"].format(folder=data["folder"])
             body = f"{data['sender']}: {data['title']}" if data["sender"] else data["title"]
@@ -316,16 +291,6 @@ def worded(notice: Notice, language: str, waiting: int) -> dict:
             # A question's choices are made on the page, in the chat that asks it.
             if event in ANSWERED and not data.get("question"):
                 answers = {"session": data["session"], "actions": yes_no}
-        case Notice.Kind.COMPUTER:
-            if data["event"] == "cleared":
-                title = words["computer_cleared"]
-            elif data["severity"] == "critical":
-                title = words["computer_critical"]
-            else:
-                title = words["computer_raised"]
-            title = title.format(name=data["name"])
-            body = data["text"]
-            url = f"/computers/{data['computer']}"
         case _:
             raise ValueError(f"unknown notice kind {notice.kind!r}")
     return {

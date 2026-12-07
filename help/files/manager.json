@@ -17,10 +17,10 @@
     "frontend/src/filesTree.tsx#FilesGroups": "e22985141fb2",
     "frontend/src/filesPage.tsx#Overview": "979e716bba2d",
     "frontend/src/filesPage.tsx#ConflictDialog": "0b5f485d498a",
-    "frontend/src/files.tsx#FileBrowser": "7e317b8bdcc6",
+    "frontend/src/files.tsx#FileBrowser": "db4c4f6a2847",
     "frontend/src/filesParts.tsx#AddressBar": "d63c466c688c",
-    "frontend/src/filesParts.tsx#Properties": "c69e02ab3ce3",
-    "frontend/src/ponistraFiles.tsx#ponistraSource": "c34dff74ceee",
+    "frontend/src/filesParts.tsx#Properties": "4c30ab1b8e91",
+    "frontend/src/ponistraFiles.tsx#ponistraSource": "2ba934910254",
     "frontend/src/transfers.tsx#Transfers": "277433eb5238",
     "backend/apps/files/transfer.py#_Transfer": "a90d9677aae8"
   }

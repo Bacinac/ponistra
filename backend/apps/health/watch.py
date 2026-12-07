@@ -1,33 +1,24 @@
-"""The installation watched while it runs (U7): every few minutes the same checks an
-administrator reads on the health page, and a problem that holds is written to the journal and
-told to the administrators, rather than found later in the log."""
+"""The installation watched while it runs (U7), as a source of `faults`: every few minutes the same
+checks an administrator reads on the health page, and a problem that holds is written to the
+journal and told to the administrators, rather than found later in the log."""
 
+import asyncio
 from collections.abc import Callable
 from datetime import timedelta
-from logging import getLogger
 
-from anyio import sleep
-from django.db import connection, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.actions.models import ActionRun, RunItem
 from apps.backups import offsite, standby
-from apps.core.asyncdb import database
 from apps.identity.models import Provider
 from apps.jobs.models import Job
-from apps.journal import entries
-from apps.journal.entries import Kind
-from apps.push import notices
-from apps.push.models import Notice
+from apps.push import telegram
 from apps.search import extraction, ocr
 from apps.search.models import BlobText, PdfOcr
-from apps.users.models import User
 
-from . import views
-from .models import Problem
-
-log = getLogger(__name__)
+from . import beacon, faults, views
+from .faults import CRITICAL, WARNING, Fault
 
 EVERY = timedelta(minutes=5)
 # A queue stalls when it has work waiting and none of it finished for this long.
@@ -43,10 +34,58 @@ GRACE = {
     "replaced": timedelta(minutes=10),
     "address": timedelta(minutes=2),
     "source": timedelta(hours=2),
+    "telegram": timedelta(minutes=10),
+}
+# Data without its copy, or the installation out of reach.
+GRAVE = {"disk", "snapshots", "archive", "offsite", "standby", "address"}
+WORDS = {
+    "hr": {
+        "disk": "Disk je gotovo pun",
+        "snapshots": "Snimke kasne",
+        "archive": "Arhiviranje izmjena baze kasni",
+        "offsite": "Kopija izvan poslužitelja kasni",
+        "standby": "Pričuvna instalacija zaostaje",
+        "replaced": "Stara glavna instalacija čeka da postane pričuvna",
+        "address": "Adresa instalacije nije na glavnoj",
+        "source": "Izvor korisnika se ne može pročitati: {name}",
+        "telegram": "Telegram ne prima poruke: {error}",
+        "service:converter": "Ne odgovara: pretvarač dokumenata",
+        "service:printer": "Ne odgovara: ispis u PDF",
+        "service:ocr": "Ne odgovara: prepoznavanje teksta",
+        "service:meetings": "Ne odgovara: sastanci",
+        "service:relay": "Ne odgovara: relej sastanaka",
+        "service:outside": "Ne odgovara: sastanci izvan lokalne mreže",
+        "service:dns": "Ne odgovara: DNS zapisi javne adrese",
+        "queue:jobs": "Red stoji: poslovi",
+        "queue:ocr": "Red stoji: prepoznavanje teksta",
+        "queue:text": "Red stoji: čitanje teksta datoteka",
+        "queue:batches": "Red stoji: skupne radnje",
+    },
+    "en": {
+        "disk": "A disk is almost full",
+        "snapshots": "Snapshots are late",
+        "archive": "Archiving the database's changes is late",
+        "offsite": "The off-site copy is late",
+        "standby": "The standby installation is behind",
+        "replaced": "The old primary waits to become the standby",
+        "address": "The installation's address is not on the primary",
+        "source": "The user source cannot be read: {name}",
+        "telegram": "Telegram does not take messages: {error}",
+        "service:converter": "Not answering: document converter",
+        "service:printer": "Not answering: PDF printing",
+        "service:ocr": "Not answering: text recognition",
+        "service:meetings": "Not answering: meetings",
+        "service:relay": "Not answering: meeting relay",
+        "service:outside": "Not answering: meetings from outside the local network",
+        "service:dns": "Not answering: DNS records of the public address",
+        "queue:jobs": "Queue stalled: jobs",
+        "queue:ocr": "Queue stalled: text recognition",
+        "queue:text": "Queue stalled: reading the text of files",
+        "queue:batches": "Queue stalled: batch actions",
+    },
 }
 # The least share of a disk left free.
 FREE = 0.1
-LOCK = 0x6E4C7A11
 
 QUEUES: dict[str, tuple[Callable[[], QuerySet], Callable[[], QuerySet]]] = {
     "jobs": (
@@ -103,6 +142,9 @@ def found() -> dict[str, dict]:
             problems[f"queue:{name}"] = {}
     for source in Provider.objects.filter(enabled=True).exclude(error=""):
         problems[f"source:{source.name}"] = {"error": source.error}
+    outside = telegram.setting()
+    if outside.on and outside.error:
+        problems["telegram"] = {"error": outside.error}
     return problems
 
 
@@ -110,36 +152,27 @@ def grace(key: str) -> timedelta:
     return GRACE.get(key.split(":")[0], timedelta(0))
 
 
-def raised(problem: Problem) -> None:
-    entries.wrote(Kind.PROBLEM, problem=problem.key, **problem.detail)
-    administrators = User.objects.filter(is_staff=True, is_active=True).values_list("pk", flat=True)
-    notices.tell(list(administrators), Notice.Kind.HEALTH, {"problem": problem.key})
+def _fault(key: str, detail: dict, told: list[int]) -> Fault:
+    part, _, name = key.partition(":")
+    return Fault(
+        key,
+        kind=key if key in WORDS["hr"] else part,
+        users=told,
+        severity=CRITICAL if part in GRAVE else WARNING,
+        detail={"name": name, **detail} if part == "source" else detail,
+        grace=grace(key),
+    )
 
 
-def checked() -> None:
-    current = found()
-    now = timezone.now()
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK])
-        kept = {problem.key: problem for problem in Problem.objects.all()}
-        for key, detail in current.items():
-            problem = kept.get(key) or Problem.objects.create(key=key, since=now, detail=detail)
-            if problem.raised_at is None and now - problem.since >= grace(key):
-                problem.raised_at, problem.detail = now, detail
-                problem.save(update_fields=["raised_at", "detail"])
-                raised(problem)
-        for key, problem in kept.items():
-            if key not in current:
-                if problem.raised_at is not None:
-                    entries.wrote(Kind.RESOLVED, problem=key)
-                problem.delete()
+def read() -> list[Fault]:
+    told = faults.administrators()
+    return [_fault(key, detail, told) for key, detail in found().items()]
 
 
 async def watch() -> None:
-    while True:
-        try:
-            await database(checked, own_thread=True)()
-        except Exception:
-            log.exception("health: the watch failed")
-        await sleep(EVERY.total_seconds())
+    """Every source of faults read, what is critical sent to Telegram, and the outside monitor
+    called while the reading goes."""
+    async with asyncio.TaskGroup() as group:
+        group.create_task(faults.follow())
+        group.create_task(telegram.deliver())
+        group.create_task(beacon.follow())

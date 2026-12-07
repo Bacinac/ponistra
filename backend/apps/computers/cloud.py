@@ -133,7 +133,7 @@ async def returned(request, provider):
     ):
         return await mail.returned(request, provider)
     await request.session.apop(ASKED, None)
-    back = f"/computers/{kept['computer']}/storage?backup={REMOTES[provider]}"
+    back = f"/computers/{kept['computer']}/backups?backup={REMOTES[provider]}"
     code = request.GET.get("code")
     if request.GET.get("error") or not code:
         return HttpResponseRedirect(f"{back}&refused=oauth_denied")

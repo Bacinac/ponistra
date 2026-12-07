@@ -5,7 +5,7 @@ An administrator makes an `install.conf` file with a one-time code for a new com
 ## How to use it
 
 1. Open {t:rail.computers} or {t:admin.title}, {t:computers.title}.
-2. Press {t:computers.add} and confirm it is you.
+2. Press {t:computers.add} and leave {t:watches.machine} at {t:watches.machine.os}. For a server with another Linux choose {t:watches.machine.other}, as [Servers without Ponistra OS](help:computers/servers) describes.
 3. Choose the {t:computers.install.role}: {t:computers.install.role.workstation} or {t:computers.install.role.server}.
 4. Type the {t:computers.install.hostname}. An empty field means {t:computers.install.hostname.auto}.
 5. Choose the {t:computers.install.language} ({t:computers.install.language.hr} or {t:computers.install.language.en}) and the {t:computers.install.keyboard}: {t:computers.install.keyboard.language}, {t:computers.install.keyboard.hr} or {t:computers.install.keyboard.us}.

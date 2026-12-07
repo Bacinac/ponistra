@@ -164,7 +164,7 @@ const nodesOf = (held: Held, paths: string[]) =>
 
 /** What an upload into a place is doing and what it could not import, as Ponistra imports. */
 function Uploading() {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const upload = useUploads();
   const named = (each: { name: string; error: Error }[]) =>
     each.map(({ name, error }) => `${name} (${errorMessage(error, t)})`).join(', ');
@@ -173,7 +173,7 @@ function Uploading() {
       {upload.pending && (
         <p className="text-sm text-muted" role="status">
           {upload.progress
-            ? `${t('upload.progress')} ${formatNumber(upload.progress.done)} / ${formatNumber(upload.progress.total)} · ${formatSize(upload.progress.sent, formatNumber)} / ${formatSize(upload.progress.size, formatNumber)}`
+            ? `${t('upload.progress')} ${formatNumber(upload.progress.done)} / ${formatNumber(upload.progress.total)} · ${formatSize(upload.progress.sent, formatAmount)} / ${formatSize(upload.progress.size, formatAmount)}`
             : t('file.uploading')}
         </p>
       )}
@@ -685,9 +685,7 @@ export function ponistraSource(
       const parts = path.split('/').filter(Boolean);
       if (!parts.length) return [];
       const placement = await getJson<Placement>(`/api/nodes/${parts.at(-1)}`);
-      const titles = new Map(
-        [...placement.path, placement.node].map((node) => [node.id, node.title]),
-      );
+      const titles = new Map(placement.path.map((node) => [node.id, node.title]));
       return parts.map((id) => titles.get(id) ?? held.nodes.get(id)?.title ?? id);
     },
     rawHref: (path, download) => `/api/nodes/${idOf(path)}/file${download ? '?download=1' : ''}`,

@@ -14,6 +14,11 @@ const health = {
   problems: [],
 };
 
+const outside = {
+  'GET /api/push/telegram': () => ({ on: false, hint: '', chat: '', lost: false, error: '' }),
+  'GET /api/health/monitor': () => ({ url: '', called_at: null, error: '' }),
+};
+
 const setting = {
   endpoint: 'https://abc.eu.r2.cloudflarestorage.com',
   bucket: 'ponistra-backup',
@@ -31,6 +36,7 @@ test('an administrator sets the off-site copy, is told its bucket allows deletin
   let saved = false;
   const sent: unknown[] = [];
   serve({
+    ...outside,
     'GET /api/health': () => ({
       ...health,
       offsite: { locked: 30, setting: saved ? setting : null },
@@ -85,6 +91,7 @@ test('an administrator sets the off-site copy, is told its bucket allows deletin
 
 test('the problems the watch raised stand first, each with when it began', async () => {
   serve({
+    ...outside,
     'GET /api/health': () => ({
       ...health,
       offsite: { locked: 30, setting: null },
@@ -111,6 +118,7 @@ test('the problems the watch raised stand first, each with when it began', async
 
 test('the primary shows its standby, how far behind it is and why it is late', async () => {
   serve({
+    ...outside,
     'GET /api/health': () => ({
       ...health,
       offsite: { locked: 30, setting },
@@ -144,6 +152,7 @@ test('the primary shows its standby, how far behind it is and why it is late', a
 
 test('the primary shows whether it holds the pair’s address and who does instead', async () => {
   serve({
+    ...outside,
     'GET /api/health': () => ({
       ...health,
       offsite: { locked: 30, setting },
@@ -180,9 +189,47 @@ test('the primary shows whether it holds the pair’s address and who does inste
 
 test('an installation without a peer shows no standby', async () => {
   serve({
+    ...outside,
     'GET /api/health': () => ({ ...health, offsite: { locked: 30, setting }, standby: null }),
   });
   open('/health', { is_admin: true });
   await screen.findByRole('heading', { name: 'Kopija izvan poslužitelja' });
   expect(screen.queryByRole('heading', { name: 'Pričuvna instalacija' })).toBeNull();
+});
+
+test('an administrator sends critical faults to Telegram, hears why a test fails and sets the monitor', async () => {
+  const sent: unknown[] = [];
+  let telegram = { on: false, hint: '', chat: '', lost: false, error: '' };
+  let monitor = { url: '', called_at: null, error: '' };
+  serve({
+    'GET /api/health': () => ({ ...health, offsite: { locked: 30, setting: null } }),
+    'GET /api/push/telegram': () => telegram,
+    'PUT /api/push/telegram': async (request) => {
+      sent.push(await request.json());
+      return (telegram = { ...telegram, on: true, hint: 'wxyz', chat: '-100' });
+    },
+    'POST /api/push/telegram/test': () => ({ error: 'Bad Request: chat not found' }),
+    'GET /api/health/monitor': () => monitor,
+    'PUT /api/health/monitor': async (request) => {
+      const { url } = await request.json();
+      return (monitor = { ...monitor, url });
+    },
+  });
+  const { user } = open('/health', { is_admin: true });
+  const section = await screen.findByRole('region', { name: 'Kritični kvarovi na Telegram' });
+  await user.click(await within(section).findByRole('button', { name: 'Postavi…' }));
+  const form = screen.getByRole('dialog');
+  await user.type(within(form).getByLabelText('Token bota'), '123:abc');
+  await user.type(within(form).getByLabelText('ID razgovora'), '-100');
+  await user.click(within(form).getByRole('button', { name: 'Spremi' }));
+  await within(section).findByText('Uključeno · -100');
+  expect(sent).toEqual([{ on: true, token: '123:abc', chat: '-100', language: 'hr' }]);
+  await user.click(within(section).getByRole('button', { name: 'Pošalji probnu poruku' }));
+  await within(section).findByText(/Bad Request: chat not found/);
+
+  const watched = screen.getByRole('region', { name: 'Vanjski nadzor Ponistre' });
+  await user.click(await within(watched).findByRole('button', { name: 'Postavi…' }));
+  await user.type(screen.getByLabelText('Adresa koju Ponistra poziva'), 'https://hc.test/1');
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await within(watched).findByText('Još nije pozvano');
 });

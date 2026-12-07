@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -255,7 +255,7 @@ test('a healthy server shows its load, which opens in full, and only the guests 
     '/guests/broken',
   ]);
   expect(guests.getByText('no space left')).toBeTruthy();
-  expect(pageNames()).toEqual(['Overview', 'Guests', 'Storage', 'Network', 'System']);
+  expect(pageNames()).toEqual(['Overview', 'Guests', 'Storage', 'Backups', 'Network', 'System']);
   expect(screen.queryByRole('region', { name: 'Alerts' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'State of the machine' })).toBeNull();
   const load = within(screen.getByRole('region', { name: 'Load' }));
@@ -901,17 +901,9 @@ test('a backup rule is changed without its keys, which another place asks for', 
     'GET /api/v1/backup': { body: keyed },
     'GET /api/v1/backup/copies': { body: [] },
     'GET /api/v1/backup/disks': { body: [] },
-    'GET /api/v1/datasets': {
-      body: ['ponistra', 'tank', 'tank/media', 'tank/media/tmp'].map((name) => ({
-        name,
-        type: 'filesystem',
-        used: 1,
-        guests: name === 'ponistra',
-      })),
-    },
     'PUT /api/v1/backup': { body: { rule: keyed.rule } },
   });
-  open('/storage');
+  open('/backups');
   const edit = await screen.findByRole('button', { name: 'Edit rule' });
   await waitFor(() => expect(edit).toHaveProperty('disabled', false));
   await user.click(edit);
@@ -921,18 +913,113 @@ test('a backup rule is changed without its keys, which another place asks for', 
   await user.type(dialog.getByLabelText('Bucket'), '2');
   expect(save).toHaveProperty('disabled', true);
   await user.type(dialog.getByLabelText('Bucket'), '{Backspace}');
-  await user.selectOptions(await dialog.findByLabelText('Add dataset'), 'tank/media');
-  expect(dialog.queryByLabelText('Add dataset')).toBeNull();
-  await user.selectOptions(dialog.getByLabelText('Exclude…'), 'tank/media/tmp');
   await user.click(save);
   await waitFor(() =>
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       repository: 's3:s3.example/bucket',
       at: '01:30',
       keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
-      datasets: [{ name: 'tank/media', exclude: ['tank/media/tmp'] }],
+      datasets: [],
     }),
   );
+});
+
+test('what is copied is added, edited one by one or together, and removed from its list', async () => {
+  const user = userEvent.setup();
+  const media = { name: 'tank/media', exclude: ['tank/media/tmp'] };
+  const work = { name: 'tank/work', interval: '6h' };
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/backup': {
+      body: {
+        ...keyed,
+        rule: { ...keyed.rule, datasets: [media, work] },
+        datasets: [media, work].map((each) => ({ ...each, next_at: '2026-11-30T01:30:00Z' })),
+      },
+    },
+    'GET /api/v1/backup/copies': { body: [] },
+    'GET /api/v1/backup/disks': { body: [] },
+    'GET /api/v1/datasets': {
+      body: [
+        ['ponistra'],
+        ['tank'],
+        ['tank/apps', '/mnt/apps'],
+        ['tank/apps/cache', '/mnt/apps/cache'],
+        ['tank/media', '/mnt/media'],
+        ['tank/media/tmp', '/mnt/media/tmp'],
+        ['tank/work', '/mnt/work'],
+      ].map(([name, mountpoint]) => ({
+        name,
+        mountpoint,
+        type: 'filesystem',
+        used: 1,
+        available: 1,
+        guests: name === 'ponistra',
+      })),
+    },
+    'PUT /api/v1/backup': { body: { rule: keyed.rule } },
+    'PUT /api/v1/guests/web/backup': { body: {} },
+    'PUT /api/v1/guests/desk-1/backup': { body: {} },
+  });
+  open('/backups');
+  const copied = within(await screen.findByRole('region', { name: 'What is copied' }));
+  const sent = () => calls.filter((call) => call.method === 'PUT');
+  const add = copied.getByRole('button', { name: 'Add dataset' });
+  await waitFor(() => expect(add).toHaveProperty('disabled', false));
+
+  await user.click(add);
+  let dialog = within(await screen.findByRole('dialog'));
+  const offered = await dialog.findByRole('option', { name: 'Apps · tank/apps' });
+  expect(dialog.queryByRole('option', { name: /ponistra|Media|Work/ })).toBeNull();
+  await user.selectOptions(dialog.getByLabelText('Dataset'), offered);
+  await user.click(dialog.getByLabelText('cache'));
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(sent().at(-1)?.body).toEqual({
+      repository: 's3:s3.example/bucket',
+      at: '01:30',
+      keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
+      datasets: [media, work, { name: 'tank/apps', exclude: ['tank/apps/cache'] }],
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  await user.click(copied.getByRole('button', { name: /tank\/work/ }));
+  dialog = within(await screen.findByRole('dialog'));
+  await user.selectOptions(dialog.getByLabelText('Copied every'), '12h');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(sent().at(-1)?.body).toMatchObject({
+      datasets: [media, { name: 'tank/work', interval: '12h' }],
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(copied.getByRole('link', { name: 'web' }), { ctrlKey: true });
+  fireEvent.click(copied.getByRole('link', { name: 'desk-1' }));
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  dialog = within(await screen.findByRole('dialog'));
+  await user.type(dialog.getByLabelText('Copied every'), '6h');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(
+      sent()
+        .slice(-2)
+        .map((call) => [call.path, call.body]),
+    ).toEqual(
+      ['web', 'desk-1'].map((name) => [
+        `/api/v1/guests/${name}/backup`,
+        { snapshots: '', backup: '6h' },
+      ]),
+    ),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.contextMenu(copied.getByRole('button', { name: /tank\/media/ }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Remove dataset' }));
+  dialog = within(await screen.findByRole('alertdialog'));
+  await user.click(dialog.getByRole('button', { name: 'Remove dataset' }));
+  await waitFor(() => expect(sent().at(-1)?.body).toMatchObject({ datasets: [work] }));
 });
 
 test('a rule with keys is not changed on a machine that would drop them', async () => {
@@ -942,7 +1029,7 @@ test('a rule with keys is not changed on a machine that would drop them', async 
     'GET /api/v1/backup/copies': { body: [] },
     'GET /api/v1/backup/disks': { status: 404, body: { error: 'not found' } },
   });
-  open('/storage');
+  open('/backups');
   const edit = await screen.findByRole('button', { name: 'Edit rule' });
   await waitFor(() => expect(edit.title).toBe('Update the machine first.'));
   expect(edit).toHaveProperty('disabled', true);
@@ -985,14 +1072,21 @@ test('a server without Ponistra sets one up in a guest and enrolls in it without
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('a pool is scrubbed now or set to a longer interval', async () => {
+test('a pool opens to the disks that carry it and its scrub, a disk in no pool stands beside it', async () => {
   const user = userEvent.setup();
   stub({
     ...signedIn('base'),
     'GET /api/v1/hardware': {
       body: {
         temperatures: [],
-        disks: [],
+        disks: ['sda', 'sdb'].map((name) => ({
+          name,
+          size: 4e12,
+          model: 'WD Red',
+          transport: 'sata',
+          rotational: true,
+          smart: { passed: true },
+        })),
         batteries: [],
         errors: [],
         pools: [
@@ -1004,6 +1098,7 @@ test('a pool is scrubbed now or set to a longer interval', async () => {
             checksum_errors: 0,
             scrub: null,
             scrub_every: '',
+            disks: ['sda'],
           },
         ],
       },
@@ -1025,7 +1120,13 @@ test('a pool is scrubbed now or set to a longer interval', async () => {
     'POST /api/v1/pools/tank/scrub': { status: 202, body: {} },
   });
   open('/storage');
-  await user.selectOptions(await screen.findByLabelText('Scrub every · tank'), 'quarterly');
+  const pool = await screen.findByRole('button', { name: 'tank' });
+  expect(screen.getByText('1,000 GB')).toBeTruthy();
+  expect(screen.getByText('sdb')).toBeTruthy();
+  expect(screen.queryByText('sda')).toBeNull();
+  await user.click(pool);
+  expect(screen.getByText('sda')).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText('Scrub every'), 'quarterly');
   await user.click(screen.getByRole('button', { name: 'Scrub now' }));
   await waitFor(() =>
     expect(calls.filter((call) => call.method !== 'GET').map((call) => call.body)).toEqual([
@@ -1323,13 +1424,38 @@ test("a server's data stands under its standard names, each opened to the datase
   });
   open('/storage');
   const data = within(await screen.findByRole('region', { name: 'Data' }));
-  expect((await data.findByRole('meter', { name: 'apps' })).getAttribute('aria-valuenow')).toBe(
+  expect((await data.findByRole('meter', { name: 'Apps' })).getAttribute('aria-valuenow')).toBe(
     '33',
   );
   expect(data.queryByText('fast/apps')).toBeNull();
   expect(data.getByTitle('no route').textContent).toBe('Failed');
-  expect(data.queryByText('personal/photos')).toBeNull();
-  await user.click(data.getByRole('button', { name: 'personal' }));
-  expect(data.getByText('personal/photos')).toBeTruthy();
+  expect(data.queryByText('Personal/photos')).toBeNull();
+  await user.click(data.getByRole('button', { name: 'Personal' }));
+  expect(data.getByText('Personal/photos')).toBeTruthy();
   expect(data.getByRole('meter', { name: 'media/photos' })).toBeTruthy();
+});
+
+test('a server restarts once asked, by name; a refusal or an older image is no restart', async () => {
+  const user = userEvent.setup();
+  const restart = async (answer: { status: number; body: object }) => {
+    cleanup();
+    stub({ ...signedIn('base'), 'POST /api/v1/machine/restart': answer });
+    open('/system');
+    await user.click(await screen.findByRole('button', { name: 'Restart server' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Restart server: office-pc' });
+    await user.click(within(dialog).getByRole('button', { name: 'Restart' }));
+  };
+  await restart({ status: 409, body: { error: 'a backup is running' } });
+  await screen.findByText('a backup is running');
+  await restart({ status: 404, body: {} });
+  await screen.findByText(/has no restart/);
+  expect(screen.queryByText('The server is restarting.')).toBeNull();
+  await restart({ status: 202, body: {} });
+  await screen.findByText('The server is restarting.');
+
+  cleanup();
+  stub(signedIn('desktop'));
+  open('/system');
+  await screen.findByRole('button', { name: 'Rename' });
+  expect(screen.queryByRole('button', { name: 'Restart server' })).toBeNull();
 });

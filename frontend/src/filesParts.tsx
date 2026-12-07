@@ -258,7 +258,7 @@ export function Properties({
   entry: FileEntry;
   onClose: () => void;
 }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatNumber, formatAmount } = useI18n();
   const stat = useQuery({
     queryKey: ['files', source.key, 'stat', path],
     queryFn: () => source.stat!(path),
@@ -290,7 +290,7 @@ export function Properties({
           </>
         )}
         {!folder &&
-          line('explorer.size', entry.size !== null ? formatSize(entry.size, formatNumber) : null)}
+          line('explorer.size', entry.size !== null ? formatSize(entry.size, formatAmount) : null)}
         {line('explorer.updated', entry.modified && formatDate(entry.modified))}
         {shown &&
           line(
@@ -307,7 +307,7 @@ export function Properties({
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {size.data ? (
             <span>
-              {`${formatSize(size.data.size, formatNumber)} · ${t('files.counted')
+              {`${formatSize(size.data.size, formatAmount)} · ${t('files.counted')
                 .replace('{files}', formatNumber(size.data.files))
                 .replace('{folders}', formatNumber(size.data.folders))}`}
               {size.data.partial && ` (${t('files.partial')})`}

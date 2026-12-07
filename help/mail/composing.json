@@ -10,7 +10,7 @@
     "mail.wrote"
   ],
   "describes": {
-    "frontend/src/compose.tsx#ComposeForm": "c6f8cd235fc5",
+    "frontend/src/compose.tsx#ComposeForm": "27001c97cec8",
     "frontend/src/compose.tsx#Answer": "ef2d90ee4e37",
     "frontend/src/compose.tsx#Resume": "b943bc45d1e8",
     "frontend/src/recipients.tsx#Recipients": "5640d9a1453c",

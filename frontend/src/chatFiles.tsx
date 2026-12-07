@@ -152,7 +152,7 @@ export function AttachButton({ attachments }: { attachments: Attachments }) {
 }
 
 export function AttachedChips({ attachments }: { attachments: Attachments }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   if (attachments.items.length === 0) return null;
   return (
     <ul aria-label={t('chat.attached')} className="flex flex-wrap gap-1">
@@ -180,7 +180,7 @@ export function AttachedChips({ attachments }: { attachments: Attachments }) {
               <span className="text-danger">{errorMessage(each.failure, t)}</span>
             ) : (
               !each.node && (
-                <span className="shrink-0 text-muted">{formatSize(each.size, formatNumber)}</span>
+                <span className="shrink-0 text-muted">{formatSize(each.size, formatAmount)}</span>
               )
             )}
             <button
@@ -240,7 +240,7 @@ function Beginning({ file }: { file: Carried }) {
 }
 
 function Card({ file, onOpen }: { file: Carried; onOpen: () => void }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   const { node, href, name, size } = file;
   if (!node && !href)
     return (
@@ -290,7 +290,7 @@ function Card({ file, onOpen }: { file: Carried; onOpen: () => void }) {
         )}
         <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
         {shownSize ? (
-          <span className="shrink-0 text-muted">{formatSize(shownSize, formatNumber)}</span>
+          <span className="shrink-0 text-muted">{formatSize(shownSize, formatAmount)}</span>
         ) : null}
       </span>
     </button>
@@ -352,7 +352,7 @@ export function FileView({
   canSave: boolean;
   onClose: () => void;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   const [choosing, setChoosing] = useState(false);
   const { node, href, name, size, blob, media_type } = file;
   const save = useTreeChange((parent: string | null) =>
@@ -366,7 +366,7 @@ export function FileView({
       {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {size !== null && (
-          <span className="mr-auto text-sm text-muted">{formatSize(size, formatNumber)}</span>
+          <span className="mr-auto text-sm text-muted">{formatSize(size, formatAmount)}</span>
         )}
         {save.data && (
           <Link to={nodeHref(save.data.node)} className="text-sm text-link hover:underline">

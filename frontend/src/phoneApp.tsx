@@ -44,7 +44,7 @@ export function Qr({ text, label }: { text: string; label: string }) {
 
 /** On the phone itself: the app to install, then the link that opens it with the code. */
 export function Steps({ code }: { code: string }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   if (!shelved) return null;
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -52,7 +52,7 @@ export function Steps({ code }: { code: string }) {
       <div className="flex flex-wrap gap-2">
         <a href="/android/ponistra.apk" download="ponistra.apk" className={button}>
           <Download size={16} aria-hidden />
-          {`${t('phoneApp.download')} (${shelved.versionName}, ${formatSize(shelved.bytes, formatNumber)})`}
+          {`${t('phoneApp.download')} (${shelved.versionName}, ${formatSize(shelved.bytes, formatAmount)})`}
         </a>
         <a href={connectLink(code)} className={primaryButton}>
           <Smartphone size={16} aria-hidden />

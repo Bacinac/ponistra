@@ -188,13 +188,21 @@ async def dropped(computer) -> None:
         await held.closed(GONE)
 
 
+def _boot(facts: dict) -> str | None:
+    machine = facts.get("machine")
+    return machine.get("boot_id") if isinstance(machine, dict) else None
+
+
 @database
 def _hello(pk: uuid.UUID, frame: dict) -> None:
     agent = frame.get("agent")
     facts = frame.get("facts")
+    facts = facts if isinstance(facts, dict) else {}
+    before = Computer.objects.filter(pk=pk).values_list("facts", flat=True).first() or {}
+    # A link dialled again within the same start of the machine is not yet the restart awaited.
+    restarted = {} if _boot(facts) == _boot(before) else {"restart_at": None}
     Computer.objects.filter(pk=pk).update(
-        agent=agent[:64] if isinstance(agent, str) else "",
-        facts=facts if isinstance(facts, dict) else {},
+        agent=agent[:64] if isinstance(agent, str) else "", facts=facts, **restarted
     )
 
 
@@ -220,20 +228,21 @@ async def _heard(held: Link, text: str) -> None:
     match frame.get("type"):
         case "hello":
             await _hello(held.computer, frame)
-            # `seat` and `sites` send through this module, so they are imported where used.
+            # These send through this module, so they are imported where used.
             from apps.network import sites
 
-            from . import seat
+            from . import faults, seat
 
             held.started(seat.caught_up(held.computer))
             held.started(sites.caught_up(held.computer))
+            faults.changed()
         case "alerts":
             given = frame.get("alerts")
             if isinstance(given, list):
-                # The alerts tell people through push, whose imports reach back to this module.
-                from . import alerts
+                from . import alerts, faults
 
                 await database(alerts.received)(held.computer, given)
+                faults.changed()
         case "response":
             waiting = held.answers.get(frame.get("id"))
             if waiting is not None and not waiting.done():

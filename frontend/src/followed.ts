@@ -17,6 +17,7 @@ const AREAS: Record<string, (key: QueryKey) => boolean> = {
   bookmarks: ([root]) => root === 'bookmarks',
   containers: ([root]) => root === 'containers',
   computers: ([root]) => root === 'computers',
+  watches: ([root]) => root === 'watches',
   vault: ([root]) => root === 'vault',
   // A message and a draft are read once and kept: their lists say what changed of them.
   mail: ([root, part]) => root === 'mail' && part !== 'message' && part !== 'draft',

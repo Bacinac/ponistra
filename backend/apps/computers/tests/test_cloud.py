@@ -87,7 +87,7 @@ def test_a_manager_signs_in_to_onedrive_and_the_machine_alone_gets_the_sign_in(
     provider["login.microsoftonline.com"] = tokens("microsoft")
     provider["graph.microsoft.com"] = {"id": "b!1", "driveType": "business"}
     back = came_back(client, machine, "onedrive", "microsoft")
-    assert back == f"/computers/{machine.pk}/storage?backup=onedrive"
+    assert back == f"/computers/{machine.pk}/backups?backup=onedrive"
     said = client.get(f"/api/computers/{machine.pk}/cloud")
     assert said.json() == {
         "ready": ["gdrive", "onedrive"],

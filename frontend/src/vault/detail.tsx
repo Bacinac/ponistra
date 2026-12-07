@@ -3,6 +3,7 @@ import { ExternalLink, FolderInput, History, Paperclip, Pencil, Trash2, X } from
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { deleteJson, getBytes, postJson, upload } from '../api';
+import { formatSize } from '../explorer';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { button, iconButton } from '../styles';
@@ -252,7 +253,7 @@ export function Detail({
 }
 
 function Attachments({ item, editable }: { item: Opened; editable: boolean }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   const queryClient = useQueryClient();
   const refreshed = () => void queryClient.invalidateQueries({ queryKey: OPENED });
   const add = useMutation({
@@ -296,7 +297,7 @@ function Attachments({ item, editable }: { item: Opened; editable: boolean }) {
             {attachment.name}
           </button>
           <span className="text-xs text-muted tabular-nums">
-            {formatNumber(Math.max(1, Math.round(attachment.size / 1024)))} kB
+            {formatSize(attachment.size, formatAmount)}
           </span>
           {editable && (
             <button

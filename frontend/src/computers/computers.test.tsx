@@ -32,6 +32,8 @@ const computer = {
   replaced_by: null,
   backup_password_at: null,
   taskbar: null,
+  quiet: false,
+  quiet_guests: [],
 };
 
 const office = [
@@ -64,6 +66,8 @@ const desk = {
 test('a manager sees the computer, opens its recovery key and adds a manager', async () => {
   const added: unknown[] = [];
   serve({
+    'GET /api/computers/:id/agent/v1/guests': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [computer],
@@ -72,7 +76,12 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
       can_add: false,
       taskbar: office,
     }),
-    'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id': () => ({
+      ...computer,
+      managers: [ivo],
+      persons: [],
+      openings: [],
+    }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'POST /api/computers/:id/secrets/recovery-key': () => ({
@@ -107,6 +116,7 @@ test('an administrator makes a stick: the answers, then the code and install.con
   const saved = downloads();
   const sent: unknown[] = [];
   serve({
+    'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => ({ computers: [], orphaned: [], codes: [], can_add: true }),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'POST /api/computers/install': async (request) => {
@@ -313,6 +323,8 @@ test('a computer installed anew shows its old record replaced', async () => {
 test('removing the last computer from its page leaves an empty list, not a refusal', async () => {
   let removed = false;
   serve({
+    'GET /api/computers/:id/agent/v1/guests': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: removed ? [] : [{ ...computer, recovery_key_at: null }],
@@ -350,6 +362,7 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOS
 test('the first page shows what cannot wait, then a line for every computer and Docker host', async () => {
   const named = (id: string, name: string, more: object) => ({ ...base, id, name, ...more });
   serve({
+    'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => ({
       computers: [
         named('a', 'arhiva', {}),
@@ -515,7 +528,7 @@ test("a drive signed in to comes back to the rule's form and is set with the rul
     'GET /api/computers/:id/agent/v1/resources': () =>
       Response.json({ error: 'computer_timeout' }, { status: 504 }),
   });
-  const { user } = open(`/computers/${ID}/storage?backup=onedrive`);
+  const { user } = open(`/computers/${ID}/backups?backup=onedrive`);
 
   const dialog = within(await screen.findByRole('dialog', { name: 'Postavi kopije' }));
   expect(await dialog.findByText('kopije@example.com')).toBeTruthy();
@@ -532,4 +545,68 @@ test("a drive signed in to comes back to the rule's form and is set with the rul
     ]),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('a server tells of its guests as chosen and watches others; an image that cannot says so', async () => {
+  const sent: unknown[] = [];
+  const other = { id: OLD, name: 'drugi', address: '192.168.1.20', on: false };
+  let watch = {
+    telegram: true,
+    ponistra: false,
+    reachable: true,
+    computers: [other],
+    state: 'ok',
+    targets: [] as object[],
+    error: '',
+  };
+  const server = { ...computer, connected: true, alerts: [] };
+  serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers/summary': () => ({}),
+    'GET /api/computers': () => ({
+      computers: [server],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      taskbar: office,
+    }),
+    'GET /api/computers/:id': () => ({
+      ...server,
+      managers: [ivo],
+      persons: [],
+      openings: [],
+    }),
+    'GET /api/computers/:id/agent/v1/machine': () =>
+      Response.json({ error: 'computer_timeout' }, { status: 504 }),
+    'GET /api/computers/:id/agent/v1/guests': () => [
+      { name: 'web', status: 'Running' },
+      { name: 'kopija', status: 'Stopped', standby_copy: {} },
+    ],
+    'GET /api/people': () => ({ users: [ivo], groups: [] }),
+    'PATCH /api/computers/:id': async (request) => {
+      sent.push(await request.json());
+    },
+    'GET /api/computers/:id/watch': () => watch,
+    'PUT /api/computers/:id/watch': async (request) => {
+      sent.push(await request.json());
+      watch = { ...watch, computers: [{ ...other, on: true }], state: 'unsupported' };
+      return watch;
+    },
+  });
+  const { user } = open(`/computers/${ID}/system`, { is_admin: true });
+  const alarms = await screen.findByRole('region', { name: 'Alarmi' });
+  await user.click(await within(alarms).findByLabelText('Ne radi gost web'));
+  expect(within(alarms).queryByLabelText(/kopija/)).toBeNull();
+  await waitFor(() => expect(sent).toEqual([{ quiet_guests: ['web'] }]));
+
+  const watches = screen.getByRole('region', { name: 'Poslužitelj nadzire' });
+  await user.click(await within(watches).findByLabelText('drugi'));
+  expect(within(watches).getByLabelText('Adresa poslužitelja drugi')).toHaveProperty(
+    'value',
+    '192.168.1.20',
+  );
+  await user.click(within(watches).getByRole('button', { name: 'Spremi' }));
+  await within(watches).findByText('Inačica Ponistra OS-a na poslužitelju ne može nadzirati.');
+  expect(sent[1]).toEqual({ ponistra: false, computers: { [OLD]: '192.168.1.20' } });
 });

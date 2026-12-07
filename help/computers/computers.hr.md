@@ -10,7 +10,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihovo stanje
 2. Na prvoj stranici svako računalo kojim upravljate ima redak s ulogom ({t:computers.install.role.workstation} ili {t:computers.install.role.server}), inačicom Ponistra OS-a i kanalom ažuriranja ({t:computers.channel.stable} ili {t:computers.channel.test}) te oznakom {t:machine.pressure.busy} ili {t:machine.pressure.congested} dok računalo nešto usporava. Za računalo koje nije povezano piše {t:computers.offline} i kad je zadnji put viđeno, bez mjerenja.
 3. Redak mjeri {t:machine.resource.cpu}, {t:machine.resource.memory} i {t:machine.chart.network} sada, s tijekom za {t:computers.course}; {t:computers.disk} s najpunijim poolom ili diskom podataka; {t:docker.kind.containers} (rade / svi) kad u gostima radi Docker; za poslužitelj i {t:machine.guests} (rade / svi) te {t:computers.backup} sa starošću najnovije. {t:computers.backup.none} i {t:computers.backup.unset} pišu kad kopije nema. Pritisnite mjeru za pojedinosti.
 4. Iznad redaka, samo dok ima čega, {t:computers.urgent} navodi ono što ne može čekati: upozorenja razine {t:computers.severity.warning} i {t:computers.severity.critical} (ono razine {t:computers.severity.info} stoji samo na stranici računala), poslužitelj koji nije povezan, ono što zagušuje računalo, disk pun 90 % ili više, neuspjele sigurnosne kopije ({t:computers.failed}), goste kojima sada upravlja drugo računalo ({t:computers.copies.ledAway}), kopije koje poslužitelj sam pokreće ({t:computers.copies.leads}), goste koje drži zaustavljenima ({t:machine.standby.held}), {t:docker.failed} i Docker domaćine koji ne odgovaraju. Naziv vodi onamo gdje se to rješava.
-5. Docker domaćin bez Ponistra OS-a ima isti redak, s CPU-om, memorijom, diskom, mrežom i kontejnerima.
+5. Docker domaćin bez Ponistra OS-a ima isti redak, s CPU-om, memorijom, diskom, mrežom i kontejnerima. Administrator tako vidi i poslužitelje s drugim Linuxom koje Ponistra nadzire.
 6. U lijevom stupcu su ista računala, svako s oznakom {t:computers.connected} ili {t:computers.offline}, oznakom zagušenosti i brojem upozorenja koja traju. {t:docker.kind.containers} otvara popis svih Docker domaćina. Računalo koje je ponovno instalirano i upisano pod drugim nazivom pokazuje Zamijenjeno računalom s nazivom svog novog zapisa, u svom retku, ondje i uz svoj naziv na svojoj stranici.
 7. Pritisnite računalo. Ispod naziva su stranice računala, iste kao na njegovoj vlastitoj stranici. Na kraju stranice {t:machine.page.system} je ono što o računalu čuva Ponistra, i dok računalo nije povezano.
 8. Dok nema ničega za prikaz, stranica piše: {t:computers.none}
@@ -36,7 +36,13 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihovo stanje
 5. {t:computers.app.up} i {t:computers.app.down} mijenjaju redoslijed, {t:computers.app.remove} uklanja aplikaciju. Svaka promjena sprema se odmah.
 6. Administrator popis ureda slaže u lijevom stupcu pod {t:computers.taskbar.office}, na isti način.
 
-Administrator u lijevom stupcu ima i {t:sites.title}.
+Administrator u lijevom stupcu ima i {t:watches.title} i {t:sites.title}.
+
+### Alarmi poslužitelja
+
+1. Otvorite poslužitelj i pritisnite {t:machine.page.system}.
+2. Pod {t:computers.alarms} isključite {t:computers.alarms.server} ili {t:computers.alarms.guest} uz naziv gosta za ono o čemu ne želite obavijest. Vrijedi za sve upravitelje i sprema se odmah.
+3. Administrator pod {t:computers.watch} označi Ponistru i druge poslužitelje koje ovaj nadzire. Uz označeni poslužitelj je {t:computers.watch.address}, koju Ponistra predloži kad su oba u istoj mreži. Pritisnite {t:alarms.save} i potvrdite da ste to vi.
 
 ### Kodovi i računala bez upravitelja
 
@@ -51,7 +57,13 @@ Dok računalo nije povezano, uz naziv piše {t:computers.offline} i kad je zadnj
 
 Popis vidi samo upravitelj. Prvi upravitelj je administrator koji je izradio kod kojim se računalo upisalo; svaki upravitelj dodaje druge korisnike instalacije. Računalu uvijek ostaje barem jedan upravitelj, pa se zadnji ne može ukloniti. Kad nijedan upravitelj više nije aktivan, na primjer jer mu je račun obrisan, računalo se pojavljuje administratorima pod {t:computers.orphaned}. Osoba koja nije upravitelj, a vlasnik je gosta na računalu, otvara samo konzolu i datoteke snimki tog gosta; vlasništvo provjerava računalo.
 
-Upozorenje koje nastane, promijeni razinu ili prođe javlja se svim aktivnim upraviteljima [obaviješću](help:account/notifications) koja otvara računalo. Upozorenje razine {t:computers.severity.critical} šalje se s najvećom hitnošću. E-poštom se upozorenja ne šalju.
+Upozorenje koje nastane, promijeni razinu ili prođe javlja se svim aktivnim upraviteljima [obaviješću](help:account/notifications) koja otvara računalo. Upozorenje razine {t:computers.severity.critical} šalje se s najvećom hitnošću. Dok traje, obavijest se ponavlja svakih 12 sati. E-poštom se upozorenja ne šalju.
+
+Upravitelji dobivaju obavijest i kad poslužitelj 2 minute nije povezan. Nakon ponovnog pokretanja iz Ponistre, ili kad je iz nje u zadnja 24 sata pripremljena nova inačica, alarm čeka 15 minuta. Ponistrino vlastito ponovno pokretanje ne javlja se kao kvar poslužitelja. Ugašena radna stanica nije kvar.
+
+Gost je u kvaru kad je radio, a 2 minute ne radi i nitko ga nije zaustavio na stranici poslužitelja. Gost koji ima vlasnika i ne pokreće se s poslužiteljem ne javlja se. Kontejner je u kvaru kad ga Docker označi neispravnim, kad se stalno ponovno pokreće ili kad se ne može pokrenuti, a trebao bi raditi; zaustavljen rukom nije kvar. Docker koji ne odgovara javlja se nakon 10 minuta. O kontejnerima gosta koji ima vlasnika obavijest dobiva samo vlasnik, ako je i upravitelj. Dok poslužitelj nije povezan, njegovi gosti i kontejneri ne javljaju se zasebno.
+
+Poslužitelj koji nadzire provjerava svoje ciljeve svake minute i kvar javlja sam, ravno na Telegram, nakon 5 minuta bez odgovora, i kad Ponistra ne radi. Ponistra mu šalje ciljeve i Telegram pri spajanju i nakon svake promjene. Uz svaki cilj piše {t:health.answers}, {t:computers.watch.down} s vremenom ili {t:computers.watch.unchecked}.
 
 Ključ za oporavak i lozinku sigurnosnih kopija računalo predaje samo, a Ponistra ih čuva šifrirane. Svako otvaranje traži [potvrdu da ste to vi](help:account/confirm) i bilježi se uz računalo s osobom, vremenom i adresom; popis pokazuje zadnjih 100. Obrisana osoba stoji kao {t:computers.someone}. Otvorena tajna ostaje na zaslonu dok ne napustite stranicu.
 
@@ -86,6 +98,11 @@ Popis i stanje osvježavaju se čim se promijene, bez ponovnog učitavanja stran
 - {t:computers.error.secret_unreadable} Ključ kojim je tajna šifrirana više ne postoji na instalaciji; javite administratoru.
 - {t:computers.error.invalid_upload} Učitavanje datoteke nije dovršeno; učitajte je ponovno.
 - {t:computers.error.invalid_taskbar} Aplikaciji nedostaje naziv do 40 znakova ili adresa s https://, ili popis ima više od 12 aplikacija ili dva OPUS Playera.
+- {t:computers.watch.unsupported} Ažurirajte Ponistra OS; do tada poslužitelj ne nadzire ništa.
+- {t:computers.watch.failed} Poslužitelj nije prihvatio ciljeve; Ponistra pokušava ponovno svake minute.
+- Poslužitelj može nadzirati samo dok je administrator uključio {t:alarms.telegram}.
+- {t:computers.error.watch_address} {t:computers.error.watch_no_address}
+- {t:computers.error.not_server} Nadzire samo poslužitelj.
 - {t:computers.error.not_workstation} Korisnike i traku ima samo radna stanica.
 - Zaslon radne stanice ne prima pristupni ključ: tko se mora prijaviti pristupnim ključem ili mu je on jedini drugi faktor, ondje se ne prijavljuje.
 - Traku popisa ureda slaže samo administrator.

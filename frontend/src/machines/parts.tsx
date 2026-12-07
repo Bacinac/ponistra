@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { formatSize } from '../explorer';
+import { formatSize, formatSpace } from '../explorer';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { HealthState } from './api';
@@ -19,18 +19,25 @@ const SIZE_UNITS: Record<string, number> = {
   TiB: 2 ** 40,
 };
 
+/** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
+export const LEAST = { space: 1e8, rate: 1e5 };
+
 export function useFormats() {
-  const { formatNumber, formatDate, language } = useI18n();
-  const bytes = (value: number) => formatSize(value, formatNumber);
+  const { formatNumber, formatAmount, formatDate, language } = useI18n();
+  const space = (value: number) => formatSpace(value, formatAmount);
   return {
-    bytes,
+    space,
+    file: (value: number) => formatSize(value, formatAmount),
     /** A size as Incus keeps a limit, `512MiB` or `2GB`, in the page's own units. */
     size: (value: string) => {
       const [, amount, unit] = /^(\d+(?:\.\d+)?)\s*([kKMGT]i?B|B)?$/.exec(value.trim()) ?? [];
       const factor = amount && SIZE_UNITS[unit ?? ''];
-      return factor ? bytes(Number(amount) * factor) : value;
+      return factor ? space(Number(amount) * factor) : value;
     },
-    rate: (value: number) => `${formatSize(value, formatNumber)}/s`,
+    /** A size in whole gigabytes, so that sizes in a column compare by their digits alone. */
+    gigabytes: (value: number) =>
+      value > 0 && value < 1e9 ? '< 1 GB' : `${formatNumber(Math.round(value / 1e9))} GB`,
+    rate: (value: number) => `${formatAmount(value / 1e6)} MB/s`,
     percent: (value: number) => `${formatNumber(Math.round(value * 10) / 10)} %`,
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),
     celsius: (value: number) => `${formatNumber(Math.round(value))} °C`,
@@ -156,6 +163,34 @@ export function Meter({
         {percent(clamped)}
       </span>
     </div>
+  );
+}
+
+export const amount = 'text-right whitespace-nowrap tabular-nums';
+
+/** The header cells over `Space`. */
+export function SpaceHead() {
+  const { t } = useI18n();
+  return (
+    <>
+      <th className="text-right!">{t('machine.used')}</th>
+      <th className="w-1/3" />
+      <th className="text-right!">{t('machine.free')}</th>
+    </>
+  );
+}
+
+/** The cells of what is taken, how full that makes its space, and what is left. */
+export function Space({ label, used, free }: { label: string; used: number; free: number }) {
+  const format = useFormats();
+  return (
+    <>
+      <td className={amount}>{format.gigabytes(used)}</td>
+      <td>
+        <Meter share={used > 0 ? (used / (used + free)) * 100 : 0} label={label} />
+      </td>
+      <td className={amount}>{format.gigabytes(free)}</td>
+    </>
   );
 }
 

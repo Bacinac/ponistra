@@ -334,7 +334,7 @@ function SignedLine({ signed, onAccepted }: { signed: Signed; onAccepted: () => 
 }
 
 function OpenedFiles({ files }: { files: OpenedFile[] }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   return (
     <ul aria-label={t('mail.files')} className="flex flex-wrap gap-2">
       {files.map((file) => {
@@ -353,7 +353,7 @@ function OpenedFiles({ files }: { files: OpenedFile[] }) {
               {file.name || t('mail.download')}
             </button>
             <span className="shrink-0 text-xs text-muted">
-              {formatSize(data.length, formatNumber)}
+              {formatSize(data.length, formatAmount)}
             </span>
           </li>
         );

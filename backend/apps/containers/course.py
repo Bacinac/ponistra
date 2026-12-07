@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from apps.locations.remote import Failed
 
-from .engine import Engine, part, path_of
+from .engine import STOPPED, Engine, part, path_of
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +29,10 @@ STALE = 3 * EVERY
 DISK = 5
 ONCE = {"stream": "false", "one-shot": "true"}
 
+# A container that started this often without anyone's hand, and again just now, does not hold.
+LOOPS = 3
+HOLDS = 120
+
 Disk = Callable[[], Awaitable[dict | None]]
 
 
@@ -41,6 +45,13 @@ class Taken(NamedTuple):
     send: float = 0
     read: float = 0
     write: float = 0
+
+
+class Ailing(NamedTuple):
+    """A container that should work and does not: `unhealthy`, `loops` or `ended`."""
+
+    name: str
+    why: str
 
 
 WIDTH = len(Taken._fields)
@@ -78,6 +89,9 @@ class Course:
     daemon: tuple[str, str]
     samples: deque[Sample] = field(default_factory=lambda: deque(maxlen=KEPT))
     disk: dict | None = None
+    # The containers that should work and do not, as last read, and when that was.
+    ailing: list[Ailing] = field(default_factory=list)
+    read_at: float = 0
 
     def now(self) -> Sample | None:
         if self.samples and _clock() - self.samples[-1].at < STALE:
@@ -122,6 +136,12 @@ def daemon(host: str) -> tuple[str, str] | None:
     """The daemon the host last was, which tells one reached by two ways when one way fails."""
     found = _courses.get(host)
     return found and found.daemon
+
+
+def twinned(host: str) -> bool:
+    """Whether the host's daemon is read through its machine's link instead."""
+    found = _courses.get(host)
+    return found is not None and _twin(host, found) is not None
 
 
 def _twin(host: str, found: Course) -> Course | None:
@@ -188,9 +208,56 @@ def taken(before: Counted | None, after: Counted, since: float) -> Taken:
     )
 
 
-async def _read(read) -> dict[str, tuple[str, Counted]]:
-    """Each running container's name and counters by its id."""
-    [running] = await read([path_of("/containers/json")])
+def _recent(status: str) -> bool:
+    """Whether Docker's status text tells a start under two minutes old."""
+    return "second" in status or "About a minute" in status
+
+
+def ailment(record: dict, now: float) -> str:
+    """Why a container that should work does not, by its record; empty for one that works, that
+    somebody stopped, or that Docker is not told to keep running. Docker starts one of the
+    policies `always` and `unless-stopped` again however it ended, so it stays ended only by hand
+    or because it cannot start, which its error says."""
+    state, limits = record["State"], record.get("HostConfig") or {}
+    status = state.get("Status", "")
+    policy = (limits.get("RestartPolicy") or {}).get("Name") or "no"
+    if status == "dead":
+        return "ended"
+    if status in ("running", "restarting"):
+        if (state.get("Health") or {}).get("Status") == "unhealthy":
+            return "unhealthy"
+        fresh = (
+            status == "restarting"
+            or now - datetime.fromisoformat(state["StartedAt"]).timestamp() < HOLDS
+        )
+        return "loops" if fresh and record.get("RestartCount", 0) >= LOOPS else ""
+    if status not in ("exited", "created") or policy == "no":
+        return ""
+    if state.get("Error"):
+        return "ended"
+    given_up = state.get("ExitCode", 0) not in {0, *STOPPED} or state.get("OOMKilled")
+    return "ended" if policy == "on-failure" and status == "exited" and given_up else ""
+
+
+async def _ailing(read, found: list[dict]) -> list[Ailing]:
+    """Only what Docker's list leaves in doubt is asked for its record."""
+    doubted = [
+        each
+        for each in found
+        if each["State"] != "running" or "(unhealthy)" in each["Status"] or _recent(each["Status"])
+    ]
+    paths = [path_of(f"/containers/{part(each['Id'])}/json") for each in doubted]
+    records = [each for each in (await read(paths) if paths else []) if each]
+    now = _clock()
+    told = [Ailing(each["Name"].lstrip("/"), ailment(each, now)) for each in records]
+    return [each for each in told if each.why]
+
+
+async def _read(read, course: Course) -> dict[str, tuple[str, Counted]]:
+    """Each running container's name and counters by its id; those that ail kept on the course."""
+    [found] = await read([path_of("/containers/json", {"all": "true"})])
+    course.ailing, course.read_at = await _ailing(read, found), _clock()
+    running = [each for each in found if each["State"] in ("running", "paused", "restarting")]
     paths = [path_of(f"/containers/{part(each['Id'])}/stats", ONCE) for each in running]
     stats = [_counted(each) for each in await read(paths)] if paths else []
     return {
@@ -227,7 +294,7 @@ async def _sampled(host: str, read, disk: Disk | None) -> None:
             before = None
             await asyncio.sleep(EVERY)
             continue
-        at, after = _clock(), await _read(read)
+        at, after = _clock(), await _read(read, found)
         first = before is None
         if before is not None:
             values = array("f")

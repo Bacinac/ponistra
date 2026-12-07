@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { History } from './api';
 import { Plot, Swatch } from './Chart';
-import { useFormats } from './parts';
+import { LEAST, useFormats } from './parts';
 
 /** What something that runs takes at one time, `cpu` in percent of the whole it runs on. */
 export interface Point {
@@ -50,8 +50,9 @@ export function Load({
           points={points}
           to={to}
           series={[{ label: 'machine.resource.memory', values: all('memory') }]}
-          format={format.bytes}
+          format={format.space}
           whole={memory}
+          least={LEAST.space}
         />
         <LoadTile
           title="machine.chart.disk"
@@ -62,6 +63,7 @@ export function Load({
             { label: 'machine.measure.write', values: all('write') },
           ]}
           format={format.rate}
+          least={LEAST.rate}
         />
         <LoadTile
           title="machine.chart.network"
@@ -72,6 +74,7 @@ export function Load({
             { label: 'machine.measure.send', values: all('send') },
           ]}
           format={format.rate}
+          least={LEAST.rate}
         />
       </div>
     </div>
@@ -85,6 +88,7 @@ function LoadTile({
   series,
   format,
   whole,
+  least,
 }: {
   title: MessageKey;
   points: Point[];
@@ -92,6 +96,7 @@ function LoadTile({
   series: { label: MessageKey; values: number[] }[];
   format: (value: number) => string;
   whole?: number;
+  least?: number;
 }) {
   const { t } = useI18n();
   const named = series.map((each) => ({ ...each, label: t(each.label) }));
@@ -127,6 +132,7 @@ function LoadTile({
         format={format}
         height={110}
         whole={whole}
+        least={least}
       />
     </>
   );

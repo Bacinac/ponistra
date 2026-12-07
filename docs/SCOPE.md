@@ -2831,8 +2831,16 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     pywebpush), forgets a browser answering 404 or 410, and tries a failed
     one again a minute later, three times, never past the notice's TTL. The
     push services of the browsers (Google's, Mozilla's, Apple's) carry the
-    notice encrypted to the device: the one thing that leaves the
-    installation besides the AI, and the administrator's switch stops it.
+    notice encrypted to the device: what leaves the installation besides the
+    AI and the Telegram messages below, and the administrator's switch stops it.
+  - *Exception: critical faults to Telegram* (AL1, 2026-12-07). Off until an
+    administrator names a bot and a chat under *System health*, Ponistra sends
+    Telegram, unencrypted to it, the start, reminder and end of critical
+    faults: what is faulty and how, never what a user wrote. A Ponistra OS
+    server chosen to watch others gets the same bot and chat over its link
+    (AL4). The outside monitor's address, also off at first, is called every
+    minute with nothing in the request. Every module's faults come to
+    `apps/health/faults.py` (`source`), the one place that tells of them.
   - *S2-5 and S2-6, recording and minutes, built 2026-11-11* (Ivo: "vlastiti
     recorder"). LiveKit's Egress was the plan and is out: its image carries
     GStreamer built with `gpl=enabled`, gst-plugins-ugly, x264 and the
@@ -5102,6 +5110,14 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     its charts and a line for each stack, a container's its buttons, charts, log and record. One
     daemon reached both ways is shown once, as the guest. The course is a day of samples in the
     backend's memory, never in the database. Files keeps only the stack beside its folder.
+  - *What Ponistra watches besides its own servers* (AL3, AL6, 2026-12-07; `apps/watches`). A web
+    address (HTTP with the expected status and, if wanted, a word, or TCP) is asked by the backend; a
+    job reports to a secret address in the form of Uptime Kuma's push, so a sender changes only the
+    address. A Linux server without Ponistra OS reports itself every minute to the same kind of
+    address, by a script of POSIX sh, curl and a systemd timer: Ponistra never signs in there and has
+    no rights on it. The script only reads; every threshold and verdict is the backend's, and what
+    cannot be read is unknown, never in order. It stands in the same list as the other servers.
+    Alarms go only through `apps/health/faults.py`.
   - *Incus stays with Ponistra OS's „Računala”* (its D11): machines and their guests, through its
     agent. A guest is a source in Files, and Docker in a guest is a Docker host like any other,
     reached through the machine's link instead of SSH (DT9): the agent runs `dial-stdio` and the

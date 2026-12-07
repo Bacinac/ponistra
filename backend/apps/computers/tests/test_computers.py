@@ -10,9 +10,10 @@ from django.test import AsyncClient, Client
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
-from apps.computers import alerts, link, seat, streams
+from apps.computers import faults, link, seat, streams
 from apps.computers.models import Code, Computer, Opening, Taskbar
 from apps.containers.models import Host
+from apps.health.faults import settle
 from apps.identity import tokens
 from apps.identity.models import Application
 from apps.locations.models import Location
@@ -341,18 +342,6 @@ def test_an_administrator_takes_over_a_computer_nobody_manages():
     assert other.get(f"/api/computers/{made['id']}").status_code == 200
 
 
-def test_alert_changes_are_a_raise_a_severity_and_a_clear():
-    warning = {"id": "disk:sda", "severity": "warning", "text": "pending sectors"}
-    critical = {**warning, "severity": "critical"}
-    cleared = {**critical, "cleared_at": "2026-11-26T12:00:00Z"}
-    other = {"id": "units", "severity": "warning", "text": "failed units"}
-    assert alerts.changes([], [warning]) == [("raised", warning)]
-    assert alerts.changes([warning], [warning, other]) == [("raised", other)]
-    assert alerts.changes([warning], [critical]) == [("severity", critical)]
-    assert alerts.changes([critical], [cleared]) == [("cleared", cleared)]
-    assert alerts.changes([cleared], [cleared]) == []
-
-
 @pytest.mark.django_db
 def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices():
     staff = administrator()
@@ -490,10 +479,19 @@ async def test_a_request_goes_over_the_link_as_the_person_and_its_answer_comes_b
         alert = {"id": "units", "severity": "critical", "text": "failed units", "kind": "units"}
         agent.say({"type": "alerts", "alerts": [alert]})
         with fail_after(10):
-            while not await sync_to_async(Notice.objects.exists)():
+            while not (await sync_to_async(Computer.objects.get)()).alerts:
                 await sleep(0.01)
+
+        async def left_alone():
+            for path, body in (("/v1/watch", {"targets": []}), ("/v1/guests", [])):
+                frame = await agent.frame()
+                assert (frame["method"], frame["path"]) == ("GET", path)
+                agent.say({"type": "response", "id": frame["id"], "status": 200, "body": body})
+
+        tg.start_soon(left_alone)
+        await sync_to_async(settle)(faults.SOURCE, await faults.read())
         notice = await sync_to_async(Notice.objects.get)()
-        assert notice.kind == Notice.Kind.COMPUTER and notice.data["event"] == "raised"
+        assert notice.kind == Notice.Kind.FAULT and notice.data["event"] == "raised"
         assert notice.urgency == Notice.Urgency.HIGH
 
         await sync_to_async(confirmed)(browser, timedelta(hours=1))

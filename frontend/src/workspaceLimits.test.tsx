@@ -121,7 +121,7 @@ test('the server shows its processor, memory, swap and disk at a glance, a full 
   expect(button.textContent).toBe('Procesor20 %Memorija75 %Swap13 %Disk95 %');
   expect(within(server).getByText('95 %').className).toContain('text-danger');
   expect(within(server).getByText('75 %').className).not.toContain('text-danger');
-  expect(within(server).getByTitle('Disk: zauzeto 760 GB od 800 GB')).toBeTruthy();
+  expect(within(server).getByTitle('Disk: zauzeto 760,00 GB od 800,00 GB')).toBeTruthy();
   expect(within(server).getByTitle('Procesor: opterećenje 2,4 na 12 niti')).toBeTruthy();
   await userEvent.click(button);
   expect(measured).toHaveBeenCalledOnce();

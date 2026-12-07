@@ -10,7 +10,7 @@ The Ponistra OS computers you manage are run from Ponistra: their state on one s
 2. The first page has a line for each computer you manage, with its role ({t:computers.install.role.workstation} or {t:computers.install.role.server}), the version of Ponistra OS and the update channel ({t:computers.channel.stable} or {t:computers.channel.test}), and {t:machine.pressure.busy} or {t:machine.pressure.congested} while something slows the computer. A computer that is not connected says {t:computers.offline} and when it was last seen, without measurements.
 3. The line measures {t:machine.resource.cpu}, {t:machine.resource.memory} and {t:machine.chart.network} now, with their course over {t:computers.course}; {t:computers.disk} with the fullest pool or data disk; {t:docker.kind.containers} (running / all) when its guests run Docker; for a server also {t:machine.guests} (running / all) and {t:computers.backup} with the age of the newest one. {t:computers.backup.none} and {t:computers.backup.unset} stand where there is no backup. Press a measure for its detail.
 4. Above the lines, only while there is something, {t:computers.urgent} lists what cannot wait: alerts of level {t:computers.severity.warning} and {t:computers.severity.critical} (one of level {t:computers.severity.info} stands only on the computer's page), a server that is not connected, what congests a computer, a disk at least 90% full, failed backups ({t:computers.failed}), guests another machine now leads ({t:computers.copies.ledAway}), copies the server runs itself ({t:computers.copies.leads}), guests it holds stopped ({t:machine.standby.held}), {t:docker.failed} and Docker hosts that do not answer. The name leads to where it is put right.
-5. A Docker host without Ponistra OS has the same line, with its CPU, memory, disk, network and containers.
+5. A Docker host without Ponistra OS has the same line, with its CPU, memory, disk, network and containers. An administrator sees the servers with another Linux that Ponistra watches the same way.
 6. The left column lists the same computers, each with {t:computers.connected} or {t:computers.offline}, the congestion mark and the number of alerts that last. {t:docker.kind.containers} lists every Docker host. A computer that was installed anew and enrolled again under another name shows Replaced by with the name of its new entry, in its line, there and beside its name on its page.
 7. Press a computer. Below its name are the computer's pages, the same as on its own page. At the end of {t:machine.page.system} is what Ponistra keeps of it, also while the computer is not connected.
 8. While there is nothing to show, the page says: {t:computers.none}
@@ -36,7 +36,13 @@ The Ponistra OS computers you manage are run from Ponistra: their state on one s
 5. {t:computers.app.up} and {t:computers.app.down} change the order, {t:computers.app.remove} removes an app. Every change is saved at once.
 6. An administrator makes the office's list in the left column under {t:computers.taskbar.office}, the same way.
 
-An administrator also has {t:sites.title} in the left column.
+An administrator also has {t:watches.title} and {t:sites.title} in the left column.
+
+### A server's alarms
+
+1. Open the server and press {t:machine.page.system}.
+2. Under {t:computers.alarms}, turn off {t:computers.alarms.server}, or {t:computers.alarms.guest} with the guest's name, for what you want no notification of. It holds for every manager and is saved at once.
+3. Under {t:computers.watch}, an administrator marks Ponistra and the other servers this one watches. Beside a marked server stands {t:computers.watch.address} that server, which Ponistra suggests when both are in one network. Press {t:alarms.save} and confirm it is you.
 
 ### Codes and computers without a manager
 
@@ -51,7 +57,13 @@ While a computer is not connected, its name shows {t:computers.offline} and when
 
 Only a manager sees a computer. An administrator who has Docker hosts sees {t:rail.computers} even without a computer. The first manager is the administrator who made the code the computer enrolled with; any manager adds other users of the installation. A computer always keeps at least one manager, so the last cannot be removed. When no manager is active any more, for example because their account was deleted, the computer appears to administrators under {t:computers.orphaned}. A person who is not a manager but owns a guest on the computer opens only that guest's console and snapshot files; the computer checks the ownership.
 
-An alert that arises, changes its level or clears is sent to every active manager as a [notification](help:account/notifications) that opens the computer. An alert of level {t:computers.severity.critical} is sent with the highest urgency. Alerts are not sent by email.
+An alert that arises, changes its level or clears is sent to every active manager as a [notification](help:account/notifications) that opens the computer. An alert of level {t:computers.severity.critical} is sent with the highest urgency. While it lasts, the notification comes again every 12 hours. Alerts are not sent by email.
+
+The managers are also notified when a server has been off its link for 2 minutes. After a restart from Ponistra, or when a new version was staged from it within the last 24 hours, the alarm waits 15 minutes. Ponistra's own restart is not told as a server's fault. A workstation that is off is no fault.
+
+A guest is faulty when it ran, has not for 2 minutes and nobody stopped it on the server's page. A guest that has an owner and does not start with the server is not told of. A container is faulty when Docker marks it unhealthy, when it restarts over and over, or when it should run and cannot start; one stopped by hand is no fault. A Docker that does not answer is told of after 10 minutes. Of the containers of a guest with an owner only the owner is notified, if a manager too. While a server is off its link, its guests and containers are not told of separately.
+
+A server that watches checks its targets every minute and tells of a fault itself, straight to Telegram, after 5 minutes without an answer, also while Ponistra is down. Ponistra sends it the targets and the Telegram setting when it connects and after every change. Each target says {t:health.answers}, {t:computers.watch.down} with the time, or {t:computers.watch.unchecked}.
 
 The computer hands over its recovery key and backup password by itself, and Ponistra keeps them encrypted. Every opening asks you to [confirm it is you](help:account/confirm) and is recorded on the computer with the person, time and address; the list shows the latest 100. A deleted person stands as {t:computers.someone}. An opened secret stays on the screen until you leave the page.
 
@@ -86,6 +98,11 @@ The list and the state are read again as soon as they change, without reloading 
 - {t:computers.error.secret_unreadable} The key the secret was encrypted with no longer exists on the installation; tell the administrator.
 - {t:computers.error.invalid_upload} The file's upload did not finish; upload it again.
 - {t:computers.error.invalid_taskbar} An app lacks a name of up to 40 characters or an https:// address, or the list has more than 12 apps or two OPUS Players.
+- {t:computers.watch.unsupported} Update Ponistra OS; until then the server watches nothing.
+- {t:computers.watch.failed} The server did not take its targets; Ponistra tries again every minute.
+- A server can watch only while an administrator has {t:alarms.telegram} turned on.
+- {t:computers.error.watch_address} {t:computers.error.watch_no_address}
+- {t:computers.error.not_server} Only a server watches.
 - {t:computers.error.not_workstation} Only a workstation has users and a taskbar.
 - A workstation's screen takes no passkey: someone whose sign-in needs a passkey, or whose only second factor is one, does not sign in there.
 - Only an administrator makes the office's list.

@@ -66,7 +66,7 @@ function Taken({ usage }: { usage: Usage | null | undefined }) {
       />
       <Tile
         label={t('machine.resource.memory')}
-        value={usage ? format.bytes(usage.memory) : null}
+        value={usage ? format.space(usage.memory) : null}
       />
       <Tile label={t('machine.chart.network')} value={usage ? format.rate(usage.network) : null} />
     </>

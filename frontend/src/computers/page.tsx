@@ -31,6 +31,9 @@ import { MachineSlots, type Slots } from '../machines/slots';
 import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
+import { WatchList, WatchView } from '../watches/page';
+import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
+import { ServerAlarms } from './alarms';
 import { Cards, Congestion, described, raised, replacedBy } from './cards';
 import {
   AppClientProvider,
@@ -113,6 +116,18 @@ export function ComputersPage() {
             path="sites/:site"
             element={data.can_add ? <SiteView /> : <Navigate to="/computers" replace />}
           />
+          <Route
+            path="watches"
+            element={data.can_add ? <WatchList /> : <Navigate to="/computers" replace />}
+          />
+          <Route
+            path="watches/:id"
+            element={data.can_add ? <WatchView /> : <Navigate to="/computers" replace />}
+          />
+          <Route
+            path="servers/:id"
+            element={data.can_add ? <ServerView /> : <Navigate to="/computers" replace />}
+          />
           <Route path=":id/*" element={<Opened listed={data} />} />
         </Routes>
       )}
@@ -128,6 +143,7 @@ function Side({ listed }: { listed: Listed }) {
   const navigate = useNavigate();
   const linked = listed.computers.some((computer) => computer.connected);
   const summaries = useSummary(linked);
+  const servers = useServers();
   const choice = useChoice(listed.computers.map((computer) => computer.id));
   const [removing, setRemoving] = useState<Computer[] | null>(null);
   const removed = useRemoved();
@@ -213,11 +229,17 @@ function Side({ listed }: { listed: Listed }) {
             </NavLink>
           )}
         </ChoiceList>
+        {servers.data?.map((server) => (
+          <ServerSide key={server.id} server={server} />
+        ))}
         <NavLink to="/computers/containers" className={sideRow}>
           {t('docker.kind.containers')}
         </NavLink>
         {listed.can_add && (
           <>
+            <NavLink to="/computers/watches" className={sideRow}>
+              {t('watches.title')}
+            </NavLink>
             <NavLink to="/computers/taskbar" className={sideRow}>
               {t('computers.taskbar.office')}
             </NavLink>
@@ -357,8 +379,8 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const pages = useRoutes(MACHINE_ROUTES);
   const docker = useEverywhere(detail.id, app).data?.hosts;
   const [search] = useSearchParams();
-  const storage = useMatch('/computers/:id/storage') !== null;
-  const cloud = useCloud(detail.id, storage, search.get('refused'), t);
+  const backups = useMatch('/computers/:id/backups') !== null;
+  const cloud = useCloud(detail.id, backups, search.get('refused'), t);
   const slots = useMemo<Slots>(
     () => ({
       guestCount: (guest) => (
@@ -427,6 +449,7 @@ function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
       {workstation(detail) && <RemoteHelp detail={detail} />}
       <PeopleList detail={detail} people="managers" />
       {workstation(detail) && <Workstation detail={detail} listed={listed} />}
+      {!workstation(detail) && <ServerAlarms detail={detail} />}
       <Secrets detail={detail} />
       <Removal detail={detail} />
     </div>
@@ -729,9 +752,27 @@ type Network = 'dhcp' | 'static';
 function AddDialog({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const [made, setMade] = useState<Made | null>(null);
+  const [system, setSystem] = useState<'os' | 'other'>('os');
   return (
     <Modal heading={t('computers.add')} wide onClose={onClose}>
-      {made ? <Ready made={made} onClose={onClose} /> : <Asked made={setMade} onClose={onClose} />}
+      {!made && (
+        <Choice
+          label={t('watches.machine')}
+          value={system}
+          change={setSystem}
+          options={[
+            ['os', 'watches.machine.os'],
+            ['other', 'watches.machine.other'],
+          ]}
+        />
+      )}
+      {made ? (
+        <Ready made={made} onClose={onClose} />
+      ) : system === 'os' ? (
+        <Asked made={setMade} onClose={onClose} />
+      ) : (
+        <NewServer onClose={onClose} />
+      )}
     </Modal>
   );
 }
@@ -973,7 +1014,7 @@ function saved(conf: string) {
 }
 
 function Ready({ made, onClose }: { made: Made; onClose: () => void }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatAmount } = useI18n();
   const sticks = useSticks(true);
   return (
     <div className="flex flex-col gap-4 text-sm">
@@ -999,7 +1040,7 @@ function Ready({ made, onClose }: { made: Made; onClose: () => void }) {
                   {t(`computers.stick.${kind}` as MessageKey)}
                 </a>
                 <span className="text-muted">
-                  {formatSize(sticks.data[kind].size, formatNumber)}
+                  {formatSize(sticks.data[kind].size, formatAmount)}
                 </span>
               </li>
             ))}

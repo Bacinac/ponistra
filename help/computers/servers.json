@@ -1,0 +1,19 @@
+{
+  "order": 60,
+  "audience": "admin",
+  "covers": [],
+  "quiet": [
+    "watches.yes",
+    "watches.no",
+    "watches.units.none"
+  ],
+  "describes": {
+    "frontend/src/watches/servers.tsx#ServerView": "dd6654eca3ec",
+    "frontend/src/watches/servers.tsx#NewServer": "5a114910eeb3",
+    "backend/apps/watches/report.py#read": "8c3b7bd6f056",
+    "backend/apps/watches/report.py#judged": "be1b3ba47b59",
+    "backend/apps/watches/report.py#GRACE": "5817da2ae657",
+    "backend/apps/watches/views.py#SILENCE": "abeb5b1e4ec7",
+    "backend/apps/watches/server.sh": "ab9a45d1f319"
+  }
+}

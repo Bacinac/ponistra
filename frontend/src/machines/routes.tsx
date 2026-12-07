@@ -6,7 +6,7 @@ import { lazily } from '../lazily';
 import { useMachine } from './api';
 import { Guest } from './Guest';
 import { Guests } from './Guests';
-import { CopyFiles } from './Backups';
+import { Backups, CopyFiles } from './Backups';
 import { Network } from './Network';
 import { Overview } from './Overview';
 import { Loaded } from './parts';
@@ -23,6 +23,7 @@ export const MACHINE_PAGES: { path: string; label: MessageKey; base?: boolean }[
   { path: '', label: 'machine.page.overview' },
   { path: 'guests', label: 'machine.page.guests', base: true },
   { path: 'storage', label: 'machine.page.storage' },
+  { path: 'backups', label: 'machine.backup', base: true },
   { path: 'network', label: 'machine.page.network', base: true },
   { path: 'system', label: 'machine.page.system' },
 ];
@@ -89,7 +90,15 @@ export const MACHINE_ROUTES: RouteObject[] = [
   },
   { path: 'storage', element: <OnBase>{(base) => <Storage base={base} />}</OnBase> },
   {
-    path: 'storage/copies/:copy',
+    path: 'backups',
+    element: (
+      <BaseOnly>
+        <Backups />
+      </BaseOnly>
+    ),
+  },
+  {
+    path: 'backups/copies/:copy',
     element: (
       <BaseOnly>
         <CopyFiles />

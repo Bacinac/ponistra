@@ -447,7 +447,7 @@ function FolderPick({
 }
 
 function Glance({ source, path, entry }: { source: FileSource; path: string; entry: FileEntry }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatAmount } = useI18n();
   const kind = kindOf(entry);
   const extension = iconExtension(entry);
   const [missing, setMissing] = useState(false);
@@ -492,7 +492,7 @@ function Glance({ source, path, entry }: { source: FileSource; path: string; ent
         {entry.size !== null && (
           <>
             <dt className="text-muted">{t('explorer.size')}</dt>
-            <dd>{formatSize(entry.size, formatNumber)}</dd>
+            <dd>{formatSize(entry.size, formatAmount)}</dd>
           </>
         )}
         {entry.modified && (
@@ -518,7 +518,7 @@ function FileView({
   onBack: () => void;
   onDirty?: (dirty: boolean) => void;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   const queryClient = useQueryClient();
   const [dirty, setDirtyHere] = useState(false);
   const told = useRef(onDirty);
@@ -588,7 +588,7 @@ function FileView({
           <p className="font-mono text-xs text-muted">{path}</p>
           <p>
             {t(opened.data.kind === 'large' ? 'workspace.files.large' : 'workspace.files.binary')}{' '}
-            <span className="text-muted">{formatSize(opened.data.size, formatNumber)}</span>
+            <span className="text-muted">{formatSize(opened.data.size, formatAmount)}</span>
           </p>
           <a href={source.rawHref(path, true)} download={nameOf(path)} className={button}>
             <Download size={14} aria-hidden />
@@ -736,7 +736,7 @@ export function FileBrowser({
   onFocus?: () => void;
   frame: (parts: Framed) => ReactNode;
 }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatNumber, formatAmount } = useI18n();
   const queryClient = useQueryClient();
   const desk = useContext(DeskContext);
   const wide = useWide();
@@ -1319,7 +1319,7 @@ export function FileBrowser({
                 <td className={`${cell} hidden text-right text-sm text-muted md:table-cell`}>
                   {entry.size !== null &&
                     entry.kind !== 'folder' &&
-                    formatSize(entry.size, formatNumber)}
+                    formatSize(entry.size, formatAmount)}
                 </td>
                 {source.columns?.map((column) => (
                   <td key={column.label} className={`${cell} ${column.className}`}>
@@ -1401,7 +1401,7 @@ export function FileBrowser({
                 <dd>
                   {formatSize(
                     glanced.reduce((sum, entry) => sum + (entry.size ?? 0), 0),
-                    formatNumber,
+                    formatAmount,
                   )}
                 </dd>
               </dl>

@@ -4,11 +4,12 @@ at all, which an administrator decides."""
 from django.http import HttpResponse, JsonResponse
 
 from apps.core.api import Refused, api, body
+from apps.core.asyncdb import database
 from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import notices, webpush
+from . import notices, telegram, webpush
 from .models import Subscription
 
 LANGUAGES = ("hr", "en")
@@ -103,3 +104,61 @@ def setting(request):
         entries.wrote(Kind.SETTING_CHANGED, request=request, setting="push", enabled=on)
         return JsonResponse(notices.describe_setting(found))
     return JsonResponse(notices.describe_setting(notices.setting()))
+
+
+def _telegram(request) -> dict:
+    """What the request gives of the setting; a token left out stays the one kept."""
+    given = body(request)
+    on, token, chat = given.get("on"), given.get("token"), given.get("chat")
+    if not isinstance(on, bool):
+        raise Refused(400, "invalid_on")
+    if token is not None and not (isinstance(token, str) and telegram.TOKEN.fullmatch(token)):
+        raise Refused(400, "telegram_token")
+    if not isinstance(chat, str) or not (telegram.CHAT.fullmatch(chat) or (not on and not chat)):
+        raise Refused(400, "telegram_chat")
+    if on and token is None and telegram.opened(telegram.setting()) is None:
+        raise Refused(400, "telegram_token")
+    language = given.get("language", "hr")
+    if language not in LANGUAGES:
+        raise Refused(400, "invalid_language")
+    return {"on": on, "token": token, "chat": chat, "language": language}
+
+
+@database
+def _telegram_setting(request) -> dict:
+    administrator(request)
+    if request.method == "PUT":
+        given = _telegram(request)
+        found = telegram.change(request.user, **given)
+        entries.wrote(
+            Kind.SETTING_CHANGED, request=request, setting="telegram", enabled=given["on"]
+        )
+        return telegram.describe(found)
+    return telegram.describe(telegram.setting())
+
+
+@api("GET", "PUT", confirmed=("PUT",))
+async def telegram_setting(request):
+    """The Telegram bot and chat critical faults go to; the bot's token is never read back."""
+    return JsonResponse(await _telegram_setting(request))
+
+
+@database
+def _trial(request) -> tuple[str | None, str, str]:
+    administrator(request)
+    found = telegram.setting()
+    return telegram.opened(found), found.chat, telegram.TRIAL[found.language]
+
+
+@api("POST")
+async def telegram_trial(request):
+    """A test message to the chat as it is set, sent now; what Telegram refused it with."""
+    token, chat, text = await _trial(request)
+    if token is None or not chat:
+        raise Refused(409, "telegram_unset")
+    error = ""
+    try:
+        await telegram.sent(token, chat, text)
+    except telegram.Unsent as unsent:
+        error = str(unsent)
+    return JsonResponse({"error": error})

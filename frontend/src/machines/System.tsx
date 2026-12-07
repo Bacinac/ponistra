@@ -1,9 +1,17 @@
 import { useState } from 'react';
+import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { button } from '../styles';
 import { ClearedAlerts } from './Alerts';
-import { useAgent, useHealth, useMachine, type Machine } from './api';
+import {
+  MachineError,
+  useAgent,
+  useHealth,
+  useMachine,
+  useMachineWrite,
+  type Machine,
+} from './api';
 import { Image } from './Image';
 import { Interfaces } from './Interfaces';
 import { Fact, Facts, Failure, HealthPill, Loaded, useFormats } from './parts';
@@ -49,6 +57,16 @@ function MachinePart({ machine }: { machine: Machine }) {
   const agent = useAgent();
   const health = useHealth();
   const [renaming, setRenaming] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const restart = useMachineWrite((api, _booted: string) =>
+    api.send('POST', '/v1/machine/restart'),
+  );
+  // Over once the machine says it started at another time than it was asked at.
+  const restarting = restart.isSuccess && restart.variables === machine.booted_at;
+  const refused =
+    restart.error instanceof MachineError && restart.error.status === 404
+      ? new Error(t('machine.restart.unsupported'))
+      : restart.error;
   const { os, hardware, security } = machine;
   const secureBoot =
     security.secure_boot === null
@@ -60,11 +78,39 @@ function MachinePart({ machine }: { machine: Machine }) {
     <Headed
       heading={t('machine.machine')}
       action={
-        <button type="button" className={button} onClick={() => setRenaming(true)}>
-          {t('machine.rename')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {os.variant === 'base' && (
+            <button
+              type="button"
+              className={button}
+              disabled={restart.isPending || restarting}
+              onClick={() => setAsking(true)}
+            >
+              {t('machine.restart')}
+            </button>
+          )}
+          <button type="button" className={button} onClick={() => setRenaming(true)}>
+            {t('machine.rename')}
+          </button>
+        </div>
       }
     >
+      {asking && (
+        <ConfirmDialog
+          heading={`${t('machine.restart')}: ${machine.hostname}`}
+          confirmLabel={t('machine.restart.confirm')}
+          onConfirm={() => restart.mutate(machine.booted_at)}
+          onClose={() => setAsking(false)}
+        >
+          {t('machine.restart.text')}
+        </ConfirmDialog>
+      )}
+      {restarting && (
+        <p role="status" className="text-sm">
+          {t('machine.restart.started')}
+        </p>
+      )}
+      <Failure error={refused} />
       {renaming && <RenameMachine current={machine.hostname} onClose={() => setRenaming(false)} />}
       <Facts>
         <Fact label="machine.health">
@@ -89,7 +135,7 @@ function MachinePart({ machine }: { machine: Machine }) {
         <Fact label="machine.cpu">
           {hardware.cpu} · {format.number(hardware.cpus)} {t('machine.cores')}
         </Fact>
-        <Fact label="machine.memory">{format.bytes(hardware.memory)}</Fact>
+        <Fact label="machine.memory">{format.space(hardware.memory)}</Fact>
         <Fact label="machine.secureBoot">{t(secureBoot)}</Fact>
         <Fact label="machine.tpm">{security.tpm || t('machine.tpm.none')}</Fact>
       </Facts>

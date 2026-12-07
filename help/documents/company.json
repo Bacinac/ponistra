@@ -8,7 +8,7 @@
     "tree.companyEmpty"
   ],
   "describes": {
-    "frontend/src/ponistraFiles.tsx#ponistraSource": "c34dff74ceee",
+    "frontend/src/ponistraFiles.tsx#ponistraSource": "2ba934910254",
     "backend/apps/access/rights.py#company": "06ffd60af76f",
     "backend/apps/documents/views.py#laid_out": "a70679470147"
   }

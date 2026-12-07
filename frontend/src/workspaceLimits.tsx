@@ -1,6 +1,6 @@
 import { ArrowDownUp, Cpu, HardDrive, MemoryStick, type LucideIcon } from 'lucide-react';
 import { Fragment, useId } from 'react';
-import { formatSize } from './explorer';
+import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 
@@ -160,11 +160,11 @@ export function Machine({
   onMeasure?: () => void;
   measuring?: boolean;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatAmount } = useI18n();
   const when = useWhen();
   const heading = useId();
   if (!host) return null;
-  const size = (bytes: number) => formatSize(bytes, formatNumber);
+  const size = (bytes: number) => formatSpace(bytes, formatAmount);
   const shown: Measure[] = [];
   if (host.load !== null && host.cpus)
     shown.push({

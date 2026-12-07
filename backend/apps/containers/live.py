@@ -11,9 +11,11 @@ import logging
 from collections.abc import Awaitable, Callable, Hashable
 from contextlib import suppress
 from dataclasses import dataclass
+from datetime import datetime
 from functools import partial
 
 from django.db import connection
+from django.utils import timezone
 
 from apps.computers import link
 from apps.computers.models import Computer, Manager
@@ -71,8 +73,13 @@ class Watch:
     opening: Callable[[], Awaitable[Engine | None]]
     over: Callable[[str], bool] = lambda error: False
     disk: course.Disk | None = None
+    # The account of the guest's owner, where it has one.
+    owner: str = ""
 
 
+# The hosts watched now by their name, and since when each that does not answer is silent.
+watched: dict[str, Watch] = {}
+silent: dict[str, datetime] = {}
 _hosts_changed: asyncio.Event | None = None
 
 
@@ -132,7 +139,7 @@ def _guest(computer: Computer, guest: dict, account: str) -> Watch:
         told = reach.hostless(computer.pk, name, guest.get("recipe", ""), started, error)
         return told and reach.without(computer.pk, name, started)
 
-    return Watch(f"{computer.pk}/{name}", opening, over)
+    return Watch(f"{computer.pk}/{name}", opening, over, owner=guest.get("owner") or "")
 
 
 async def _guests(watched: dict[Hashable, Watch]) -> dict[Hashable, Watch]:
@@ -157,6 +164,7 @@ async def _watched(engine: Engine, watch: Watch) -> None:
     """The host's events as long as its daemon sends them, its containers sampled meanwhile."""
     query = {"filters": json.dumps(EVENTS)}
     async with engine.answer("GET", path_of("/events", query)) as (answer, _):
+        silent.pop(watch.host, None)
         await database(_told)()
         pending: asyncio.TimerHandle | None = None
         loop = asyncio.get_running_loop()
@@ -189,7 +197,9 @@ async def _kept(name: Hashable, watch: Watch) -> None:
         except (Failed, OSError, asyncio.IncompleteReadError, RuntimeError) as error:
             log.info("docker events of %s: %s", name, error)
             if isinstance(error, Failed) and watch.over(error.error):
+                silent.pop(watch.host, None)
                 return
+            silent.setdefault(watch.host, timezone.now())
         await asyncio.sleep(retry)
         retry = min(retry * 2, LAST_RETRY)
 
@@ -199,11 +209,18 @@ class Watching:
 
     def __init__(self) -> None:
         self.tasks: dict[Hashable, asyncio.Task] = {}
+        self.hosts: set[str] = set()
 
     def only(self, wanted: dict[Hashable, Watch]) -> None:
         for key in list(self.tasks):
             if key not in wanted or self.tasks[key].done():
                 self.tasks.pop(key).cancel()
+        kept = {watch.host: watch for watch in wanted.values()}
+        for host in self.hosts - kept.keys():
+            watched.pop(host, None)
+            silent.pop(host, None)
+        watched.update(kept)
+        self.hosts = set(kept)
         for key in wanted.keys() - self.tasks.keys():
             self.tasks[key] = asyncio.create_task(_kept(key, wanted[key]))
 

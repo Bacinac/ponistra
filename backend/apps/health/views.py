@@ -12,6 +12,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import connection
@@ -22,13 +23,16 @@ from apps.actions.models import RunItem
 from apps.backups import backups, offsite, standby
 from apps.blobs import store
 from apps.blobs.models import Blob
-from apps.core.api import api
+from apps.core.api import Refused, api, body
 from apps.jobs.models import Job
+from apps.journal import entries
+from apps.journal.entries import Kind
 from apps.network import address
 from apps.search import extraction, ocr
 from apps.search.models import BlobText
 from apps.users.accounts import administrator
 
+from . import beacon
 from .models import Problem
 
 # Each service the backend reaches, and its page that answers while it works.
@@ -160,7 +164,36 @@ def health(request):
             "queues": queues(),
             "problems": [
                 {"key": problem.key, "since": problem.since, "detail": problem.detail}
-                for problem in Problem.objects.exclude(raised_at=None).order_by("since")
+                for problem in Problem.objects.filter(source="health")
+                .exclude(raised_at=None)
+                .order_by("since")
             ],
         }
     )
+
+
+def _monitor(given: object) -> str:
+    url = given.strip() if isinstance(given, str) else None
+    if url is None or len(url) > 2000:
+        raise Refused(400, "invalid_url")
+    if not url:
+        return ""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        raise Refused(400, "invalid_url") from None
+    if parts.scheme != "https" or not parts.hostname:
+        raise Refused(400, "invalid_url")
+    return url
+
+
+@api("GET", "PUT")
+def monitor(request):
+    """The outside monitor's address, called every minute while the faults are read; empty for
+    none."""
+    administrator(request)
+    if request.method == "PUT":
+        url = _monitor(body(request).get("url"))
+        beacon.change(request.user, url)
+        entries.wrote(Kind.SETTING_CHANGED, request=request, setting="monitor", enabled=bool(url))
+    return JsonResponse(beacon.describe(beacon.setting()))

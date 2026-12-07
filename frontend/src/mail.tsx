@@ -2411,7 +2411,7 @@ function AttachmentLink({ message, attachment }: { message: number; attachment: 
 }
 
 function Attachments({ message }: { message: Opened }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatAmount } = useI18n();
   const navigate = useNavigate();
   const reachable = useReachable();
   const keep = useTreeChange(async (attachment: Attachment) => {
@@ -2432,7 +2432,7 @@ function Attachments({ message }: { message: Opened }) {
             <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
             <AttachmentLink message={message.id} attachment={attachment} />
             <span className="shrink-0 text-xs text-muted">
-              {formatSize(attachment.size, formatNumber)}
+              {formatSize(attachment.size, formatAmount)}
             </span>
             <button
               type="button"

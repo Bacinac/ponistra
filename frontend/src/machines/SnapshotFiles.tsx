@@ -195,7 +195,7 @@ function FileRow({
         )}
         {file.type === 'link' && <span className="text-muted"> → {file.target}</span>}
       </td>
-      <td className="tabular-nums">{file.type === 'file' ? format.bytes(file.size) : '—'}</td>
+      <td className="tabular-nums">{file.type === 'file' ? format.file(file.size) : '—'}</td>
       <td className="font-mono text-xs">{file.mode}</td>
       <td className="tabular-nums">
         {file.uid}:{file.gid}

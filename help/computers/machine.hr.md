@@ -15,6 +15,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 1. {t:machine.page.overview} pokazuje {t:machine.alerts} i kvarove samo dok ih ima, procesor, memoriju, diskove i mrežu u zadnjih 90 minuta te {t:machine.guests.down}.
 2. Pritisnite graf za cijelo opterećenje: što usporava poslužitelj, udio svakog gosta, čekanje i povijest do 30 dana.
 3. {t:machine.page.system} drži podatke o poslužitelju, temperature, ažuriranje, vezu s Ponistrom, već riješena upozorenja i {t:machine.tasks}. {t:machine.tasks.all} pokazuje više od zadnjih deset.
+4. Ondje je i {t:machine.restart}. Potvrda nosi naziv poslužitelja: {t:machine.restart.text} Nakon potvrde piše: {t:machine.restart.started}
 
 ### Gosti
 
@@ -24,7 +25,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ### Kopije
 
-1. Otvorite {t:machine.page.storage} i pod {t:machine.backup} pritisnite {t:machine.backup.set}.
+1. Otvorite {t:machine.backup} i pritisnite {t:machine.backup.set}.
 2. Odaberite {t:machine.backup.to} i ispunite njegova polja:
    - {t:machine.backup.to.onedrive} i {t:machine.backup.to.gdrive}: pritisnite {t:machine.backup.signIn.onedrive} ili {t:machine.backup.signIn.gdrive}; nakon prijave vraćate se na pravilo. Na vlastitoj stranici poslužitelja, ili kad administrator nije povezao Ponistru s tim pružateljem, umjesto toga zalijepite {t:machine.backup.rclone}.
    - {t:machine.backup.to.r2}, {t:machine.backup.to.b2} i {t:machine.backup.to.s3}: {t:machine.backup.bucket}, {t:machine.backup.accessKey} i {t:machine.backup.secretKey}.
@@ -32,10 +33,10 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
    - {t:machine.backup.to.rest}: {t:machine.backup.address}, i {t:machine.backup.cacert} ako je vlastiti.
    - {t:machine.backup.to.disk}: disk priključen na poslužitelj.
    - {t:machine.backup.to.other}: {t:machine.backup.repository} kako ga piše restic, uz {t:machine.backup.env} kao `NAZIV=vrijednost` u retku.
-3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}. S {t:machine.backup.datasetAdd} odaberite skupove podataka, svaki sa svojim razmakom; {t:machine.backup.exclude} izostavlja ono što je ispod skupa.
+3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}.
 4. Pritisnite {t:machine.backup.save}. Prvi put se pojavljuje {t:machine.backup.password}; spremite je izvan poslužitelja.
-5. {t:machine.backup.run} kopira sve odmah. Pod {t:machine.backup.coverage} je svaki gost i skup podataka sa zadnjom i sljedećom kopijom.
-6. Na stranici gosta pod {t:machine.backup.exceptionEdit} upišite drugačiji raspored snimki ili koliko često se kopira (`6h`, `1d`, `never`). Prazno polje vraća pravilo razreda.
+5. {t:machine.backup.run} kopira sve odmah. Pod {t:machine.backup.coverage} je svaki gost i skup podataka sa zadnjom i sljedećom kopijom. {t:machine.backup.datasetAdd} dodaje skup s njegovim razmakom; {t:machine.backup.exclude} izostavlja ono što je ispod njega. Desnim klikom na redak odaberite {t:machine.backup.coveredEdit} ili {t:machine.backup.datasetRemove}; dugim pritiskom, ili pritiskom uz {k:Mod}, odabirete više gostiju ili više skupova koje mijenjate zajedno.
+6. Uz {t:machine.backup.coveredEdit} na gostu, ili na njegovoj stranici pod {t:machine.backup.exceptionEdit}, upišite drugačiji raspored snimki ili koliko često se kopira (`6h`, `1d`, `never`). Prazno polje vraća pravilo razreda.
 7. Pod {t:machine.backup.copies} pritisnite {t:machine.backup.restore} i upišite slobodan naziv, ili otvorite kopiju spremnika ili skupa podataka i vratite pojedinu datoteku.
 8. Više kopija brišete odjednom: dugo pritisnite kopiju ili je pritisnite uz {k:Mod}, dodajte ostale, pa na traci odabira odaberite {t:machine.backup.deleteCopy} ili pritisnite {k:Delete} i potvrdite.
 
@@ -48,8 +49,8 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ### Diskovi
 
-1. Otvorite {t:machine.page.storage}. Pod {t:machine.data} su podaci poslužitelja pod nazivima koje ima svaki poslužitelj, `apps`, `personal`, `media`, `work` i `backup`, svaki s popunjenošću prostora, zadnjom kopijom i replikom ({t:machine.data.replica}); pritisnite naziv da vidite skupove podataka montirane na `/mnt/<naziv>` i ispod njega, svaki sa svojom popunjenošću. Skupovi montirani drugdje su pod {t:machine.data.other}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, diskovi SMART, a {t:machine.filesystems} slobodan prostor.
-2. Pod {t:machine.pool.scrubEvery} odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} pokreće provjeru odmah.
+1. Otvorite {t:machine.page.storage}. Pod {t:machine.data} su podaci poslužitelja pod nazivima koje ima svaki poslužitelj, Apps, Personal, Media, Work i Backup, svaki s popunjenošću prostora, zadnjom kopijom i replikom ({t:machine.data.replica}); pritisnite naziv da vidite skupove podataka montirane na `/mnt/<naziv>` i ispod njega, svaki sa svojom popunjenošću. Skupovi montirani drugdje su pod {t:machine.data.other}. Pod {t:machine.disks} su bazeni sa zauzećem i greškama; pritisnite bazen da vidite diskove koji ga nose, s njihovim SMART stanjem, i što piše pod {t:machine.pool.scrub}. Disk koji nije ni u jednom bazenu ima svoj redak, kao i svaki disk na poslužitelju koji još nije ažuriran. {t:machine.filesystems} pokazuju slobodan prostor.
+2. U otvorenom bazenu pod {t:machine.pool.scrubEvery} odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} pokreće provjeru odmah.
 
 ### Pomoć na daljinu
 
@@ -79,6 +80,7 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 
 ## Ograničenja
 
+- Poslužitelj se ne pokreće ponovno dok traje ažuriranje, prijenos, kopiranje ili vraćanje, dok se gost izrađuje ili uvozi i dok promjena mreže čeka potvrdu; umjesto toga piše razlog. Starija inačica odgovara: {t:machine.restart.unsupported}
 - {t:machine.guests.down} popisuje goste koji se pokreću s poslužiteljem i one s greškom; gost bez {t:machine.guest.autostart} smatra se namjerno zaustavljenim.
 - Kopije, gosti i bazeni postoje samo na poslužitelju, ne na radnoj stanici.
 - {t:machine.backup.showPassword} postoji samo na vlastitoj stranici poslužitelja; u Ponistri je lozinka pod tajnama računala.

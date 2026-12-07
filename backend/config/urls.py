@@ -19,6 +19,7 @@ from apps.computers import machine as computer_machine
 from apps.computers import persons as computer_persons
 from apps.computers import summary as computer_summary
 from apps.computers import views as computers
+from apps.computers import watching as computer_watching
 from apps.contacts import carddav
 from apps.contacts import views as contacts
 from apps.containers import shell as containers_shell
@@ -55,6 +56,8 @@ from apps.users import views as users
 from apps.vault import company as vault_company
 from apps.vault import views as vault
 from apps.versions import views as versions
+from apps.watches import heard as watches_heard
+from apps.watches import views as watches
 from apps.workspace import views as workspace
 
 urlpatterns = [
@@ -63,11 +66,16 @@ urlpatterns = [
     path("api/crashes", views.crash),
     path("api/crossed", views.crossed),
     path("api/health", health.health),
+    path("api/health/monitor", health.monitor),
     path("api/network", network.network),
     path("api/network/tunnels", network.tunnel_list),
     path("api/network/tunnels/<int:pk>", network.tunnel),
     path("api/network/sites", network.site_list),
     path("api/network/sites/<int:pk>", network.site),
+    path("api/watches", watches.watches),
+    path("api/watches/<int:pk>", watches.watch),
+    path("api/heard/<str:secret>", watches_heard.heard),
+    path("api/heard/<str:secret>/install", watches_heard.install),
     path("api/journal", journal.journal),
     path("api/retention/rules", retention.rules),
     path("api/retention/rules/<int:pk>", retention.rule),
@@ -199,6 +207,8 @@ urlpatterns = [
     path("api/push/subscriptions", push.subscriptions),
     path("api/push/subscriptions/<int:pk>", push.subscription),
     path("api/push/setting", push.setting),
+    path("api/push/telegram", push.telegram_setting),
+    path("api/push/telegram/test", push.telegram_trial),
     path("api/contacts", contacts.contacts),
     path("api/contacts/colleagues", contacts.colleagues),
     path("api/contacts/delete", contacts.delete),
@@ -336,6 +346,7 @@ urlpatterns = [
     path("api/computers/<uuid:pk>/cloud", computer_cloud.cloud),
     path("api/computers/<uuid:pk>/cloud/<str:drive>", computer_cloud.asked),
     path("api/computers/<uuid:pk>/help", computer_help.remote_help),
+    path("api/computers/<uuid:pk>/watch", computer_watching.watch),
     path("api/computers/<uuid:pk>/upload/<path:rest>", computers.uploaded),
     path("api/containers/hosts", containers.hosts),
     path("api/containers/all", containers.everywhere),

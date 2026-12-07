@@ -427,7 +427,7 @@ function Archive({
   password: string | null;
   compact: boolean;
 }) {
-  const { t, formatNumber, formatDate } = useI18n();
+  const { t, formatNumber, formatAmount, formatDate } = useI18n();
   const [failed, setFailed] = useState<Error | null>(null);
   const shown = compact ? held.entries.slice(0, GLANCED_ENTRIES) : held.entries;
   if (held.count === 0) return <p className="text-sm text-muted">{t('shown.emptyArchive')}</p>;
@@ -454,7 +454,7 @@ function Archive({
               )}
               {entry.size !== null && (
                 <span className="shrink-0 text-xs text-muted">
-                  {formatSize(entry.size, formatNumber)}
+                  {formatSize(entry.size, formatAmount)}
                 </span>
               )}
               {!entry.folder && (
@@ -540,7 +540,7 @@ function Message({
   held: Extract<Held, { kind: 'message' | 'outlook' }>;
   title: string;
 }) {
-  const { t, formatDate, formatNumber } = useI18n();
+  const { t, formatDate, formatAmount } = useI18n();
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm">
       <p className="font-semibold break-words">{held.subject || t('mail.noSubject')}</p>
@@ -577,7 +577,7 @@ function Message({
               <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate">{each.name}</span>
               <span className="shrink-0 text-xs text-muted">
-                {formatSize(each.size, formatNumber)}
+                {formatSize(each.size, formatAmount)}
               </span>
               <Taken href={`${base}/shown/${each.part}`} name={each.name} password={null} />
             </li>

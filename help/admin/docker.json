@@ -48,7 +48,7 @@
     "frontend/src/containers/admin.tsx#DockerHostsSection": "85a3d240eea3",
     "frontend/src/containers/aside.tsx#ContainersAside": "19c3ad5d9b9d",
     "frontend/src/containers/all.tsx#ContainersView": "c3f5e63981ef",
-    "frontend/src/containers/host.tsx#DockerHostView": "a7d02d9348cd",
+    "frontend/src/containers/host.tsx#DockerHostView": "3fca051fe2ba",
     "frontend/src/containers/panels.tsx#OutputDialog": "65ba508a54c7",
     "backend/apps/containers/views.py#hosts": "a660658de7c2",
     "backend/apps/containers/views.py#pruned": "45a24ed570f1",

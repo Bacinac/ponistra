@@ -20,11 +20,12 @@ from apps.containers.models import Host
 from apps.core.api import Refused, api, body, optional_id
 from apps.core.asyncdb import database
 from apps.core.sealed import opened
+from apps.locations.guests import named
 from apps.locations.reach import roles
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
-from . import link, machine, seat, streams
+from . import faults, link, machine, seat, streams
 from .models import Code, Computer, Manager, Opening, Person, Taskbar
 
 CHANGES = ("POST", "DELETE")
@@ -81,7 +82,7 @@ def _machine_of(found: Computer) -> tuple[str, str, str] | None:
     return str(hardware.get("vendor") or ""), str(hardware.get("product") or ""), serial
 
 
-def _replaced(computers) -> dict:
+def replaced_by(computers) -> dict:
     """The name of the record that took over each computer installed anew and enrolled again:
     the same machine's later record, whose newest key opens another disk. A linked record is the
     machine itself, never replaced."""
@@ -145,7 +146,7 @@ def _code(found: Code) -> dict:
 def _listed(user) -> dict:
     managed = list(Computer.objects.managed(user))
     orphaned = list(_orphaned()) if user.is_staff else []
-    replaced = _replaced(managed + orphaned)
+    replaced = replaced_by(managed + orphaned)
     codes = Code.objects.filter(made_by=user, used_at__isnull=True, expires_at__gt=timezone.now())
     return {
         "computers": [_described(each, replaced) for each in managed],
@@ -210,7 +211,9 @@ def _detail(user, pk) -> dict:
     ).order_by("first_name", "last_name", "email")
     openings = Opening.objects.filter(computer=found).select_related("by")[:100]
     return {
-        **_described(found, _replaced(_alike(user, found))),
+        **_described(found, replaced_by(_alike(user, found))),
+        "quiet": found.quiet,
+        "quiet_guests": found.quiet_guests,
         "managers": [_person(each) for each in people],
         "persons": [_person(each) for each in persons],
         "openings": [
@@ -228,6 +231,7 @@ def _detail(user, pk) -> dict:
 def _removed(user, pk) -> None:
     found = managed(user, pk)
     with transaction.atomic():
+        faults.forgotten(found)
         found.delete()
         machine.forgotten(found)
 
@@ -258,14 +262,30 @@ def _changed(user, pk, given: dict) -> tuple[Computer, list[dict]]:
     return found, found.taskbar if found.taskbar is not None else seat.office()
 
 
+def _silenced(user, pk, given: dict) -> None:
+    found = managed(user, pk)
+    quiet = given.get("quiet", found.quiet)
+    guests = given.get("quiet_guests", found.quiet_guests)
+    if not isinstance(quiet, bool) or not isinstance(guests, list):
+        raise Refused(400, "invalid_request")
+    found.quiet, found.quiet_guests = quiet, sorted({named(each) for each in guests})
+    with transaction.atomic():
+        found.save(update_fields=["quiet", "quiet_guests"])
+        faults.silenced(found)
+
+
 @api("GET", "PATCH", "DELETE", confirmed=("DELETE",))
 async def computer(request, pk):
     """The computer, its managers and who opened its secrets; PATCH sets a workstation's taskbar
-    and sends it to it; DELETE removes it from Ponistra with its key and password,
+    and sends it to it, or whether a server's managers hear when it (`quiet`) or a guest
+    (`quiet_guests`) goes down; DELETE removes it from Ponistra with its key and password,
     which ends its link."""
     if request.method == "DELETE":
         await database(_removed)(request.user, pk)
         await link.dropped(pk)
+        return HttpResponse(status=204)
+    if request.method == "PATCH" and body(request).keys() & {"quiet", "quiet_guests"}:
+        await database(_silenced)(request.user, pk, body(request))
         return HttpResponse(status=204)
     if request.method == "PATCH":
         found, apps = await database(_changed)(request.user, pk, body(request))
@@ -417,6 +437,8 @@ async def agent(request, pk, rest: str):
     status, content_type, answer = await link.requested(
         found, request.method, path, account, _given(request)
     )
+    if status < 300:
+        await faults.asked(found, request.method, "/" + rest)
     response = HttpResponse(answer, status=status, content_type=content_type or None)
     if not answer:
         del response["Content-Type"]

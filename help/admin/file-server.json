@@ -15,7 +15,7 @@
     "frontend/src/fileServer.tsx#fileServerActions": "6b02969c42e8",
     "frontend/src/fileServer.tsx#FileServerLine": "e10d8041c2f4",
     "frontend/src/fileServer.tsx#SignInDialog": "bd9c66caa30a",
-    "frontend/src/fileServer.tsx#InventoryDialog": "10ae96c33640",
+    "frontend/src/fileServer.tsx#InventoryDialog": "7a234ee47452",
     "frontend/src/fileServer.tsx#FileServerDialog": "41858bf5cc24",
     "backend/apps/shares/views.py#share": "2d64a7a3c85d",
     "backend/apps/shares/views.py#move": "0815b4d160f6",

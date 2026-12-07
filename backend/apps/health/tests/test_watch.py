@@ -1,9 +1,10 @@
+import string
 from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 
-from apps.health import watch
+from apps.health import faults, watch
 from apps.health.models import Problem
 from apps.identity.models import Provider
 from apps.jobs.models import Job
@@ -27,7 +28,7 @@ def installation(monkeypatch):
         "archive": {"at": None, "error": "", "late": False},
         "disk": DISK,
     }
-    told: list[tuple[list[int], str, dict]] = []
+    told: list[tuple[list[int], str, str]] = []
     monkeypatch.setattr(watch.views, "services", lambda: dict(state["services"]))
     monkeypatch.setattr(
         watch.views, "snapshots", lambda: {"late": state["late"], "newest": None, "count": 0}
@@ -35,11 +36,33 @@ def installation(monkeypatch):
     monkeypatch.setattr(watch.views, "archive", lambda: state["archive"])
     monkeypatch.setattr(watch.views, "disks", lambda: [state["disk"]])
     monkeypatch.setattr(watch.offsite, "offsite", lambda: None)
-    monkeypatch.setattr(
-        watch.notices, "tell", lambda users, kind, data: told.append((sorted(users), kind, data))
-    )
+
+    def tell(users, kind, data, **_):
+        if kind == Notice.Kind.FAULT:
+            told.append((sorted(users), data["event"], data["kind"]))
+
+    monkeypatch.setattr(faults.notices, "tell", tell)
     state["told"] = told
     return state
+
+
+def checked() -> None:
+    faults.settle("health", watch.read())
+
+
+def worded(key: str, language: str, detail: dict | None = None) -> str:
+    """What the browser's notification says of the problem."""
+    fault = watch._fault(key, detail or {}, [])
+    data = {
+        "source": "health",
+        "kind": fault.kind,
+        "name": "",
+        "severity": fault.severity,
+        "detail": fault.detail,
+        "event": "raised",
+        "url": fault.url,
+    }
+    return notices.worded(Notice(kind=Notice.Kind.FAULT, data=data), language, 0)["body"]
 
 
 def aged(key: str, by: timedelta) -> None:
@@ -50,28 +73,26 @@ def test_a_silent_service_is_raised_only_after_its_grace(installation):
     admin = User.objects.create_superuser("ivo@example.com", "x")
     User.objects.create_user("ana@example.com", "x")
     installation["services"]["converter"] = False
-    watch.checked()
+    checked()
     assert Problem.objects.get().raised_at is None
     assert not Entry.objects.exists() and not installation["told"]
     aged("service:converter", watch.GRACE["service"])
-    watch.checked()
-    watch.checked()
+    checked()
+    checked()
     entry = Entry.objects.get()
     assert (entry.kind, entry.detail) == (Entry.Kind.PROBLEM, {"problem": "service:converter"})
-    assert installation["told"] == [
-        ([admin.pk], Notice.Kind.HEALTH, {"problem": "service:converter"})
-    ]
+    assert installation["told"] == [([admin.pk], "raised", "service:converter")]
 
 
 def test_a_problem_over_is_written_as_resolved_and_one_never_raised_goes_quietly(installation):
     installation["late"] = True
     installation["services"]["converter"] = False
-    watch.checked()
+    checked()
     aged("snapshots", watch.GRACE["snapshots"])
-    watch.checked()
+    checked()
     installation["late"] = False
     installation["services"]["converter"] = True
-    watch.checked()
+    checked()
     assert list(Entry.objects.order_by("pk").values_list("kind", "detail")) == [
         (Entry.Kind.PROBLEM, {"problem": "snapshots", "error": ""}),
         (Entry.Kind.RESOLVED, {"problem": "snapshots"}),
@@ -111,39 +132,39 @@ def test_the_health_page_lists_the_problems_raised(installation, client):
 
 
 def test_a_problem_is_worded_for_the_administrators_browser():
-    notice = Notice(kind=Notice.Kind.HEALTH, data={"problem": "queue:text"})
-    assert notices.worded(notice, "hr", 0) | {"unread": 0} == {
-        "kind": "health",
-        "title": "Ponistra traži pažnju administratora",
-        "body": "Red stoji: čitanje teksta datoteka",
-        "url": "/health",
-        "tag": "",
-        "unread": 0,
-    }
-    assert (
-        notices.worded(Notice(kind=Notice.Kind.HEALTH, data={"problem": "disk:files"}), "en", 0)[
-            "body"
-        ]
-        == "A disk is almost full"
-    )
+    assert worded("queue:text", "hr") == "Red stoji: čitanje teksta datoteka"
+    assert worded("disk:files+snapshots", "en", {"free": 1, "total": 9}) == "A disk is almost full"
+
+
+def test_every_problem_has_its_words_in_both_languages():
+    kinds = {f"service:{name}" for name in [*watch.views.SERVICES, "relay", "outside", "dns"]}
+    kinds |= {f"queue:{name}" for name in watch.QUEUES}
+    kinds |= (watch.GRACE.keys() | watch.GRAVE) - {"service", "queue"}
+    fields = {}
+    for language, words in watch.WORDS.items():
+        assert words.keys() == kinds
+        fields[language] = {
+            kind: [each[1] for each in string.Formatter().parse(text)]
+            for kind, text in words.items()
+        }
+    assert fields["hr"] == fields["en"]
 
 
 def test_a_user_source_that_cannot_be_read_is_raised_after_its_grace_and_resolved(installation):
     source = Provider.objects.create(name="AD", kind=Provider.Kind.LDAP, error="directory_refused")
     Provider.objects.create(name="Off", kind=Provider.Kind.LDAP, enabled=False, error="x")
-    watch.checked()
+    checked()
     assert Problem.objects.get().raised_at is None
     aged("source:AD", watch.GRACE["source"])
-    watch.checked()
+    checked()
     source.error = ""
     source.save()
-    watch.checked()
+    checked()
     assert list(Entry.objects.order_by("pk").values_list("kind", "detail")) == [
-        (Entry.Kind.PROBLEM, {"problem": "source:AD", "error": "directory_refused"}),
+        (Entry.Kind.PROBLEM, {"problem": "source:AD", "name": "AD", "error": "directory_refused"}),
         (Entry.Kind.RESOLVED, {"problem": "source:AD"}),
     ]
-    notice = Notice(kind=Notice.Kind.HEALTH, data={"problem": "source:AD"})
-    assert notices.worded(notice, "hr", 0)["body"] == "Izvor korisnika se ne može pročitati: AD"
+    assert worded("source:AD", "hr") == "Izvor korisnika se ne može pročitati: AD"
 
 
 def test_a_standby_that_stopped_following_is_a_problem(installation, monkeypatch):
@@ -166,5 +187,4 @@ def test_a_pair_address_the_primary_does_not_hold_is_a_problem_of_its_own(
     assert watch.grace("address") == timedelta(minutes=2)
     address["problem"] = ""
     assert watch.found() == {}
-    notice = Notice(kind=Notice.Kind.HEALTH, data={"problem": "address"})
-    assert notices.worded(notice, "hr", 0)["body"] == "Adresa instalacije nije na glavnoj"
+    assert worded("address", "hr") == "Adresa instalacije nije na glavnoj"

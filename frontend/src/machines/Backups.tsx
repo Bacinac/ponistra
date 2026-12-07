@@ -7,10 +7,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { button, dangerButton, field, iconButton, primaryButton } from '../styles';
 import {
-  BACKUP_EVERY,
   copyPath,
   GUEST_NAME,
-  guestPath,
   KEEPS,
   useBackup,
   useBackupDisks,
@@ -24,8 +22,9 @@ import {
   type Guest,
   type Keep,
 } from './api';
-import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { RuleForm } from './BackupRule';
+import { CoveredList, DatasetName, Exception } from './Covered';
+import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
 
@@ -155,13 +154,6 @@ function BackupParts({ status }: { status: BackupStatus }) {
             <Fact label="machine.backup.keep">
               <KeepText keep={rule.keep} />
             </Fact>
-            {rule.datasets && rule.datasets.length > 0 && (
-              <Fact label="machine.backup.datasets">
-                {rule.datasets
-                  .map((each) => [each.name, each.interval].filter(Boolean).join(' · '))
-                  .join(', ')}
-              </Fact>
-            )}
             {rule.env && rule.env.length > 0 && (
               <Fact label="machine.backup.env">
                 <span className="font-mono text-xs">{rule.env.join(', ')}</span>
@@ -202,7 +194,7 @@ function BackupParts({ status }: { status: BackupStatus }) {
         )}
         {rule && local && <Password />}
       </Headed>
-      {rule && <Coverages status={status} />}
+      {rule && <CoveredList status={status} rule={rule} locked={locked} />}
       {rule && <CopyList />}
       {editing && !locked && hostname !== undefined && (
         <RuleForm
@@ -278,90 +270,7 @@ function Password() {
   );
 }
 
-function Coverages({ status }: { status: BackupStatus }) {
-  const { t } = useI18n();
-  const format = useFormats();
-  const guests = status.guests ?? [];
-  const datasets = status.datasets ?? [];
-  return (
-    <Headed heading={t('machine.backup.coverage')}>
-      {guests.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className={table}>
-            <thead>
-              <tr>
-                <th>{t('machine.guest')}</th>
-                <th>{t('machine.backup.snapshots')}</th>
-                <th>{t('machine.backup.every')}</th>
-                <th>{t('machine.backup.last')}</th>
-                <th>{t('machine.backup.next')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guests.map((each) => (
-                <tr key={each.guest}>
-                  <td>
-                    <Link
-                      to={`../guests/${encodeURIComponent(each.guest)}`}
-                      relative="path"
-                      className="text-link hover:underline"
-                    >
-                      {each.guest}
-                    </Link>
-                  </td>
-                  <td>
-                    <Policy value={each.snapshots} exception={each.snapshots_exception} />
-                  </td>
-                  <td>
-                    <Policy value={each.backup} exception={each.backup_exception} />
-                  </td>
-                  <td>
-                    <LastCopy coverage={each} ruled />
-                  </td>
-                  <td>{format.date(when(each.next_at))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {datasets.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className={table}>
-            <thead>
-              <tr>
-                <th>{t('machine.backup.dataset')}</th>
-                <th>{t('machine.backup.every')}</th>
-                <th>{t('machine.backup.last')}</th>
-                <th>{t('machine.backup.next')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {datasets.map((each) => (
-                <tr key={each.name}>
-                  <td className="font-mono text-xs">{each.name}</td>
-                  <td>{each.interval || t('machine.backup.nightly')}</td>
-                  <td>
-                    {each.last?.error ? (
-                      <span className="text-danger" title={each.last.error}>
-                        {t('machine.backup.failed')} {format.date(each.last.tried_at)}
-                      </span>
-                    ) : (
-                      format.date(when(each.last?.ok_at))
-                    )}
-                  </td>
-                  <td>{format.date(when(each.next_at))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Headed>
-  );
-}
-
-function Policy({ value, exception }: { value: string; exception: boolean }) {
+export function Policy({ value, exception }: { value: string; exception: boolean }) {
   const { t } = useI18n();
   const keeps = useKeeps();
   return (
@@ -412,81 +321,12 @@ export function GuestBackup({ guest }: { guest: Guest }) {
             )}
             {status.rule && <CopyList guest={guest.name} />}
             {excepting && coverage && (
-              <Exception
-                guest={guest.name}
-                coverage={coverage}
-                onClose={() => setExcepting(false)}
-              />
+              <Exception guests={[coverage]} onClose={() => setExcepting(false)} />
             )}
           </section>
         );
       }}
     </Loaded>
-  );
-}
-
-function Exception({
-  guest,
-  coverage,
-  onClose,
-}: {
-  guest: string;
-  coverage: Coverage;
-  onClose: () => void;
-}) {
-  const { t } = useI18n();
-  const [snapshots, setSnapshots] = useState(
-    coverage.snapshots_exception ? coverage.snapshots : '',
-  );
-  const [every, setEvery] = useState(coverage.backup_exception ? coverage.backup : '');
-  const save = useMachineWrite(
-    (api, body: object) => api.send('PUT', `${guestPath(guest)}/backup`, body),
-    onClose,
-  );
-  const valid = every.trim() === '' || BACKUP_EVERY.test(every.trim());
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (valid) save.mutate({ snapshots: snapshots.trim(), backup: every.trim() });
-  };
-  return (
-    <Modal heading={`${t('machine.backup.exceptionEdit')} · ${guest}`} onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Labelled label={t('machine.backup.snapshots')}>
-          {(id) => (
-            <input
-              id={id}
-              value={snapshots}
-              placeholder={coverage.snapshots_exception ? '' : coverage.snapshots}
-              onChange={(event) => setSnapshots(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              className={`${field} font-mono`}
-            />
-          )}
-        </Labelled>
-        <Labelled label={t('machine.backup.every')}>
-          {(id) => (
-            <input
-              id={id}
-              value={every}
-              placeholder={coverage.backup_exception ? '' : coverage.backup}
-              onChange={(event) => setEvery(event.target.value)}
-              aria-invalid={!valid}
-              autoComplete="off"
-              spellCheck={false}
-              className={`${field} font-mono`}
-            />
-          )}
-        </Labelled>
-        <Failure error={save.error} />
-        <div className="flex justify-end gap-2">
-          <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || save.isPending}>
-            {t('machine.backup.save')}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 
@@ -570,13 +410,9 @@ function CopyList({ guest }: { guest?: string }) {
                       )}
                       <span className="block font-mono text-xs text-muted">{copy.id}</span>
                     </td>
-                    {!guest && (
-                      <td>
-                        {copy.guest ?? <span className="font-mono text-xs">{copy.dataset}</span>}
-                      </td>
-                    )}
+                    {!guest && <td>{copy.guest ?? <DatasetName name={copy.dataset ?? ''} />}</td>}
                     <td>{copy.host}</td>
-                    <td className="tabular-nums">{format.bytes(copy.bytes)}</td>
+                    <td className="tabular-nums">{format.space(copy.bytes)}</td>
                     <td className="text-right whitespace-nowrap">
                       {!choosing && (
                         <>

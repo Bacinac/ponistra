@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
+import { segment } from './address';
 import { open, serve } from './testing';
 
 const NAS = '5d2f0c4e-1a7b-4c3d-9e8f-0a1b2c3d4e5f';
@@ -273,4 +274,22 @@ test('This computer whose person has not allowed Ponistra its files says what to
       'Na samom računalu uključite „Ponistra smije vidjeti datoteke ovog računala”.',
     ),
   ).toBeTruthy();
+});
+
+test('the address of a folder of my documents names each folder on the way once', async () => {
+  const folder = (id: string, title: string) => ({ id, kind: 'folder', title });
+  const path = [
+    folder('6b1f3c2d-4e5a-4b7c-8d9e-0f1a2b3c4d5e', 'Projekti'),
+    folder('7c2a4d3e-5f6b-4c8d-9eaf-1a2b3c4d5e6f', 'Most'),
+  ];
+  const place = { path, root: 'mine', role: 'own', confined: false };
+  serve({
+    'GET /api/nodes/:id': () => ({ node: path[1], ...place, room: null, tabs: [], pdf: null }),
+    'GET /api/nodes': () => ({ folder: path[1], ...place, children: [] }),
+  });
+  const { settled } = open(`/f/${segment('Most', path[1].id)}`);
+  const address = await screen.findByRole('navigation', { name: 'Adresa' });
+  await within(address).findByRole('button', { name: 'Projekti' });
+  await settled();
+  expect(within(address).getAllByText('Most')).toHaveLength(1);
 });

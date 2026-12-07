@@ -62,6 +62,11 @@ def noted(files: list[str]) -> None:
         _files.update(files)
 
 
+def named(nodeid: str) -> str:
+    """A test's id without the group xdist sends it by."""
+    return nodeid.rpartition("@")[0] if nodeid.rfind("@") > nodeid.rfind("]") else nodeid
+
+
 def pytest_configure(config):
     if OUT:
         trace()
@@ -71,24 +76,25 @@ def pytest_configure(config):
 def pytest_runtest_protocol(item, nextitem):
     if not OUT:
         return (yield)
-    switch(item.nodeid)
+    test = named(item.nodeid)
+    switch(test)
     try:
         return (yield)
     finally:
-        _tests[item.nodeid] = switch(None)[1]
+        _tests[test] = switch(None)[1]
 
 
 def pytest_collection_finish(session):
     if OUT and session.items:
         worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
         Path(OUT, f"pytest-{worker}.collected").write_text(
-            "".join(f"{item.nodeid}\n" for item in session.items)
+            "".join(f"{named(item.nodeid)}\n" for item in session.items)
         )
 
 
 def pytest_runtest_logreport(report):
     if OUT and report.failed:
-        _failed.add(report.nodeid)
+        _failed.add(named(report.nodeid))
 
 
 def pytest_sessionfinish(session):

@@ -18,7 +18,7 @@ import {
   type Values,
 } from './api';
 import { Chart } from './Chart';
-import { card, Fact, Facts, Loaded, Meter, Pill, table, useFormats } from './parts';
+import { card, Fact, Facts, Loaded, Meter, Pill, table, useFormats, LEAST } from './parts';
 
 /** The machine's load in full, opened from the charts of Overview. */
 export function Pressure() {
@@ -90,7 +90,7 @@ function Now({ now }: { now: PressureNow }) {
           {(
             [
               ['machine.measure.cpu', `${format.number(machine.cpu)} ${t('machine.cores')}`],
-              ['machine.measure.memory', format.bytes(machine.memory)],
+              ['machine.measure.memory', format.space(machine.memory)],
               ['machine.measure.read', format.rate(machine.read)],
               ['machine.measure.write', format.rate(machine.write)],
               ['machine.measure.receive', format.rate(machine.receive)],
@@ -134,7 +134,7 @@ function Now({ now }: { now: PressureNow }) {
                     <td className="tabular-nums">
                       {format.percent(guest.share.memory)}
                       <span className="block text-xs text-muted">
-                        {format.bytes(guest.values.memory)}
+                        {format.space(guest.values.memory)}
                       </span>
                     </td>
                     <td className="tabular-nums">{format.percent(guest.share.disk)}</td>
@@ -178,14 +178,14 @@ function ResourcesPart({ resources }: { resources: Resources }) {
         <Fact label="machine.memory">
           <Meter share={(used / memory.total) * 100} label={t('machine.memory')} />
           <span className="text-xs text-muted">
-            {format.bytes(used)} / {format.bytes(memory.total)}
+            {format.space(used)} / {format.space(memory.total)}
           </span>
         </Fact>
         {memory.swap_total > 0 && (
           <Fact label="machine.swap">
             <Meter share={(swapUsed / memory.swap_total) * 100} label={t('machine.swap')} />
             <span className="text-xs text-muted">
-              {format.bytes(swapUsed)} / {format.bytes(memory.swap_total)}
+              {format.space(swapUsed)} / {format.space(memory.swap_total)}
             </span>
           </Fact>
         )}
@@ -223,7 +223,7 @@ type Measure = keyof Values;
 const CHARTS: {
   title: MessageKey;
   measures: { key: Measure; label: MessageKey }[];
-  unit: 'cores' | 'percent' | 'bytes' | 'rate';
+  unit: 'cores' | 'percent' | 'space' | 'rate';
 }[] = [
   {
     title: 'machine.measure.cpu',
@@ -250,7 +250,7 @@ const CHARTS: {
   {
     title: 'machine.measure.memory',
     measures: [{ key: 'memory', label: 'machine.measure.memory' }],
-    unit: 'bytes',
+    unit: 'space',
   },
   {
     title: 'machine.chart.disk',
@@ -279,7 +279,7 @@ export function PressureHistory({ guest }: { guest?: string }) {
   const units = {
     cores: (value: number) => format.number(value),
     percent: format.percent,
-    bytes: format.bytes,
+    space: format.space,
     rate: format.rate,
   };
   return (
@@ -314,6 +314,7 @@ export function PressureHistory({ guest }: { guest?: string }) {
                   values: points.map((point) => point.values[measure.key]),
                 }))}
                 format={units[chart.unit]}
+                least={LEAST[chart.unit as keyof typeof LEAST]}
               />
             ))}
           </div>

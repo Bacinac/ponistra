@@ -274,6 +274,8 @@ export interface Guest {
   result?: string;
   /** The values its recipe declares as fields, by name, as `url` and `setup_code`. */
   outputs?: Record<string, string>;
+  /** Another machine's guest, of which this is the copy. */
+  standby_copy?: object;
   /** The account whose guest it is; empty for every account's. */
   owner?: string;
 }
@@ -366,6 +368,8 @@ export interface HardwareState {
       errors: number;
     } | null;
     scrub_every: '' | ScrubEvery;
+    /** The disks that carry it, by name; an older agent does not say. */
+    disks?: string[];
   }[];
   batteries: { name: string; status: string; capacity: number; health?: number; cycles?: number }[];
   errors: string[];

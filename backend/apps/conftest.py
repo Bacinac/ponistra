@@ -3,6 +3,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from _pytest.nodeid import NodeId
 from anyio import create_task_group
 from asgiref.sync import SyncToAsync
 from django.db import connections
@@ -22,6 +23,17 @@ def pytest_make_parametrize_id(config, val, argname):
     if isinstance(val, bytes):
         return argname
     return None
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    """xdist 3.8 writes a test's group into `_nodeid`, which pytest 9.2 no longer reads, so tests
+    of one group would run beside each other; the group goes where pytest keeps the id now."""
+    if not getattr(config.option, "loadgroup", False):
+        return
+    for item in items:
+        if group := item.get_closest_marker("xdist_group"):
+            item._id = NodeId.parse(f"{item.nodeid}@{group.args[0]}")
 
 
 @pytest.fixture(autouse=True)

@@ -15,6 +15,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 1. {t:machine.page.overview} shows {t:machine.alerts} and faults only while there are any, the processor, memory, disks and network over the last 90 minutes, and {t:machine.guests.down}.
 2. Press a chart for the load in full: what slows the server, each guest's share, waiting and the history up to 30 days.
 3. {t:machine.page.system} holds what the server is, its temperatures, its updates, its link to Ponistra, the alerts already cleared and the {t:machine.tasks}. {t:machine.tasks.all} shows more than the latest ten.
+4. {t:machine.restart} is there too. The confirmation names the server: {t:machine.restart.text} Once confirmed, the page says: {t:machine.restart.started}
 
 ### Guests
 
@@ -24,7 +25,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ### Backups
 
-1. Open {t:machine.page.storage} and under {t:machine.backup} press {t:machine.backup.set}.
+1. Open {t:machine.backup} and press {t:machine.backup.set}.
 2. Choose the {t:machine.backup.to} and fill in its fields:
    - {t:machine.backup.to.onedrive} and {t:machine.backup.to.gdrive}: press {t:machine.backup.signIn.onedrive} or {t:machine.backup.signIn.gdrive}; after the sign-in you are back on the rule. On the server's own page, or when an administrator has not connected Ponistra to that provider, paste an {t:machine.backup.rclone} instead.
    - {t:machine.backup.to.r2}, {t:machine.backup.to.b2} and {t:machine.backup.to.s3}: the {t:machine.backup.bucket}, {t:machine.backup.accessKey} and {t:machine.backup.secretKey}.
@@ -32,10 +33,10 @@ A server with Ponistra OS has the same page at its address on the local network 
    - {t:machine.backup.to.rest}: its {t:machine.backup.address}, and the {t:machine.backup.cacert} if it is its own.
    - {t:machine.backup.to.disk}: a disk plugged into the server.
    - {t:machine.backup.to.other}: the {t:machine.backup.repository} as restic writes it, with {t:machine.backup.env} as `NAME=value` one per line.
-3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}. With {t:machine.backup.datasetAdd} choose datasets, each with its interval; {t:machine.backup.exclude} leaves out what lies below one.
+3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}.
 4. Press {t:machine.backup.save}. The first time, the {t:machine.backup.password} appears; keep it away from the server.
-5. {t:machine.backup.run} copies everything at once. Under {t:machine.backup.coverage} is every guest and dataset with its last and next copy.
-6. On a guest's page, under {t:machine.backup.exceptionEdit}, enter another snapshot schedule or how often it is copied (`6h`, `1d`, `never`). An empty field returns to its class's rule.
+5. {t:machine.backup.run} copies everything at once. Under {t:machine.backup.coverage} is every guest and dataset with its last and next copy. {t:machine.backup.datasetAdd} adds a dataset with its interval; {t:machine.backup.exclude} leaves out what lies below it. Right-click a row and choose {t:machine.backup.coveredEdit} or {t:machine.backup.datasetRemove}; a long press, or a press with {k:Mod}, chooses several guests or several datasets to change together.
+6. In a guest's {t:machine.backup.coveredEdit}, or on its page under {t:machine.backup.exceptionEdit}, enter another snapshot schedule or how often it is copied (`6h`, `1d`, `never`). An empty field returns to its class's rule.
 7. Under {t:machine.backup.copies} press {t:machine.backup.restore} and enter a free name, or open a container's or a dataset's copy and restore a single file.
 8. To delete several copies at once, long-press a copy or press it with {k:Mod}, add the others, then choose {t:machine.backup.deleteCopy} on the choice bar or press {k:Delete} and confirm.
 
@@ -48,8 +49,8 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ### Disks
 
-1. Open {t:machine.page.storage}. Under {t:machine.data} is the server's data by the names every server has, `apps`, `personal`, `media`, `work` and `backup`, each with how full its space is, its last copy and its {t:machine.data.replica}; press a name to see the datasets mounted at `/mnt/<name>` and below it, each with its own. Datasets mounted elsewhere are under {t:machine.data.other}. Pools show their use, errors and last scrub, disks their SMART state, and {t:machine.filesystems} their free space.
-2. Under {t:machine.pool.scrubEvery} choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
+1. Open {t:machine.page.storage}. Under {t:machine.data} is the server's data by the names every server has, Apps, Personal, Media, Work and Backup, each with how full its space is, its last copy and its {t:machine.data.replica}; press a name to see the datasets mounted at `/mnt/<name>` and below it, each with its own. Datasets mounted elsewhere are under {t:machine.data.other}. Under {t:machine.disks} are the pools with their use and errors; press a pool to see the disks that carry it, with their SMART state, and its {t:machine.pool.scrub}. A disk in no pool has a row of its own, as every disk does on a server that is not updated yet. {t:machine.filesystems} show their free space.
+2. In an opened pool, under {t:machine.pool.scrubEvery}, choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
 
 ### Remote help
 
@@ -79,6 +80,7 @@ Another account's guest stays on the list, but only its owner opens its console 
 
 ## Limits
 
+- The server does not restart while an update, a transfer, a backup or a restore runs, a guest is being made or imported, or a network change waits to be confirmed; the page gives the reason instead. An older version answers: {t:machine.restart.unsupported}
 - {t:machine.guests.down} lists guests that start with the server and those that failed; a guest without {t:machine.guest.autostart} counts as stopped on purpose.
 - Backups, guests and pools exist only on a server, not on a workstation.
 - {t:machine.backup.showPassword} is only on the server's own page; in Ponistra the password is among the computer's secrets.

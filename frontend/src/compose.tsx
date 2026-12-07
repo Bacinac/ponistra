@@ -303,7 +303,7 @@ function ComposeForm({
   heading?: string[];
   onClose: (sent?: boolean) => void;
 }) {
-  const { t, formatDate, formatNumber, language } = useI18n();
+  const { t, formatDate, formatAmount, language } = useI18n();
   const queryClient = useQueryClient();
   const [from, setFrom] = useState(draft.account);
   const [to, setTo] = useState(draft.to);
@@ -713,7 +713,7 @@ function ComposeForm({
                 <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 truncate">{each.name}</span>
                 <span className="shrink-0 text-xs text-muted">
-                  {formatSize(each.size, formatNumber)}
+                  {formatSize(each.size, formatAmount)}
                 </span>
                 <button
                   type="button"

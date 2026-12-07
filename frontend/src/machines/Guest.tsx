@@ -94,11 +94,11 @@ function GuestParts({ guest }: { guest: GuestData }) {
         {t(guest.autostart ? 'machine.yes' : 'machine.no')}
       </Fact>
       <Fact label="machine.memory">
-        {guest.memory ? format.bytes(guest.memory) : '—'}
+        {guest.memory ? format.space(guest.memory) : '—'}
         {guest.memory_peak > 0 && (
           <span className="text-xs text-muted">
             {' '}
-            · {t('machine.guest.peak')} {format.bytes(guest.memory_peak)}
+            · {t('machine.guest.peak')} {format.space(guest.memory_peak)}
           </span>
         )}
       </Fact>
@@ -112,7 +112,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
       </Fact>
       {disks.length > 0 && (
         <Fact label="machine.disk">
-          {disks.map(([device, size]) => `${device} ${format.bytes(size)}`).join(' · ')}
+          {disks.map(([device, size]) => `${device} ${format.space(size)}`).join(' · ')}
         </Fact>
       )}
       <Fact label="machine.addresses">

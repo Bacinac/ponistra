@@ -53,8 +53,12 @@ function item(list: string, text: string) {
 /** The user's tree as the server keeps it: what is listed in a folder, in the trash, gone. */
 function tree(nodes: Node[]) {
   const ids = async (request: Request) => (await request.json()).nodes as string[];
+  const path = (id: string | null): Node[] => {
+    const found = nodes.find((each) => each.id === id);
+    return found ? [...path(found.parent), found] : [];
+  };
   const listing = (parent: string | null) => ({
-    path: nodes.filter((each) => each.id === parent),
+    path: path(parent),
     root: 'mine',
     role: 'own',
     confined: false,
@@ -66,7 +70,6 @@ function tree(nodes: Node[]) {
       listing(new URL(request.url).searchParams.get('parent')),
     'GET /api/nodes/:id': (_: Request, { id }: Record<string, string>) => ({
       ...listing(id),
-      path: [],
       node: nodes.find((each) => each.id === id),
       room: null,
       tabs: [],

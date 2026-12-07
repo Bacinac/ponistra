@@ -9,7 +9,7 @@
     "phoneApp.steps"
   ],
   "describes": {
-    "frontend/src/phoneApp.tsx#Steps": "fd5566e17cd5",
+    "frontend/src/phoneApp.tsx#Steps": "dbf97d39a65f",
     "frontend/src/phoneApp.tsx#ConnectPage": "4c39eb3bd2ed",
     "frontend/src/phoneApp.tsx#Qr": "b1e2af870683",
     "frontend/src/phoneApp.tsx#connectPage": "38cce198253c",

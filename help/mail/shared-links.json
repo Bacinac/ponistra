@@ -6,7 +6,7 @@
     "outside.codeSent"
   ],
   "describes": {
-    "frontend/src/compose.tsx#ComposeForm": "c6f8cd235fc5",
+    "frontend/src/compose.tsx#ComposeForm": "27001c97cec8",
     "frontend/src/outside.tsx#OutsidePage": "31b68d550600",
     "backend/apps/access/mailed.py#shared": "a6b531e4875f",
     "backend/apps/access/mailed.py#given": "0fbc4d64d46b",

@@ -703,7 +703,9 @@ pair() {
 # made the primary's standby. A cluster of another major goes once the new one stands. The rewind
 # reads the segments since the checkpoint the two clusters last shared from the cluster's own
 # archive in /wal, where they have gone from pg_wal once archived; ponistra's snapshots keep
-# /wal back to the base before the newest.
+# /wal back to the base before the newest. The database then replays from that checkpoint, while
+# the primary keeps its log only since the promotion: what the primary no longer has of it comes
+# from /wal too, and a segment neither has means a base backup.
 SEED=$(cat <<'EOF'
 set -eu
 data=$PGDATA
@@ -711,7 +713,39 @@ as() { gosu postgres "$@"; }
 rewound() {
 	[ -s "$data/PG_VERSION" ] && [ ! -f "$data/standby.signal" ] || return 1
 	echo "restore_command = '[ -f /wal/%f.gz ] && gunzip -c /wal/%f.gz > %p'" >> "$data/postgresql.auto.conf"
-	as pg_rewind --target-pgdata="$data" --source-server="$CONN" --restore-target-wal --progress
+	as pg_rewind --target-pgdata="$data" --source-server="$CONN" --restore-target-wal --progress || return 1
+	from=$(sed -n 's/^START WAL LOCATION: \([^ ]*\) .*/\1/p' "$data/backup_label" 2>/dev/null) || true
+	[ -n "$from" ] || from=$(LC_ALL=C pg_controldata "$data" | sed -n "s/^Latest checkpoint's REDO location: *//p")
+	# Each segment from there to the primary's newest, of the timeline it is read from, and whether
+	# the primary has it.
+	segments=$(psql "$CONN" -XAtq -F ' ' -v ON_ERROR_STOP=1 -v from="$from" <<'SQL'
+WITH primary_at AS (
+	SELECT pg_size_bytes(current_setting('wal_segment_size')) AS size, pg_current_wal_lsn() AS lsn,
+		left(pg_walfile_name(pg_current_wal_lsn()), 8) AS timeline
+), ended AS (
+	SELECT lpad(to_hex(line[1]::int), 8, '0') AS timeline, div(line[2]::pg_lsn - '0/0', size) AS segment
+	FROM primary_at, regexp_matches(
+		convert_from(pg_read_binary_file('pg_wal/' || timeline || '.history', 0, 1048576, true), 'UTF8'),
+		'^(\d+)\s+([0-9A-F]+/[0-9A-F]+)', 'gn') AS line
+), needed AS (
+	SELECT upper(coalesce((SELECT min(ended.timeline) FROM ended WHERE ended.segment > n), timeline)
+		|| lpad(to_hex(div(n, 4294967296 / size)::bigint), 8, '0')
+		|| lpad(to_hex(mod(n, 4294967296 / size)::bigint), 8, '0')) AS name
+	FROM primary_at, generate_series(div(:'from'::pg_lsn - '0/0', size), div(lsn - '0/0' - 1, size)) AS n
+)
+SELECT name, name IN (SELECT pg_ls_dir('pg_wal', false, false)) FROM needed ORDER BY right(name, 16);
+SQL
+	) || return 1
+	[ -n "$segments" ] || return 1
+	while read -r segment there; do
+		[ "$there" = f ] && [ ! -f "$data/pg_wal/$segment" ] || continue
+		if ! { [ -f "/wal/$segment.gz" ] && as sh -c 'umask 077 && gunzip -c "$1" > "$2"' - "/wal/$segment.gz" "$data/pg_wal/$segment"; }; then
+			echo "neither the primary nor /wal has $segment, which the rewound database needs: copying the database anew"
+			return 1
+		fi
+	done <<SEGMENTS
+$segments
+SEGMENTS
 }
 if rewound; then
 	echo "rewound onto the primary"
@@ -751,13 +785,26 @@ standby() {
 	if [ ! -e compose.yaml ]; then
 		# The copy names the primary's own front, not this machine's.
 		sed -i '/^PONISTRA_FRONT=/d' .env
-		if [ -z "${PONISTRA_FRONT+set}" ]; then
-			printf 'What %s is pointed at once this standby takes over: its tunnel'\''s <id>.cfargotunnel.com, or empty where TLS ends here or you point it yourself: ' "$(setting PONISTRA_ALLOWED_HOSTS)"
-			read -r PONISTRA_FRONT
-		fi
-		[ -z "$PONISTRA_FRONT" ] || printf 'PONISTRA_FRONT=%s\n' "$PONISTRA_FRONT" >> .env
 		placed
 	fi
+	fronted
+	follows "$1"
+}
+
+# What the domain is pointed at once this side takes over, asked where .env does not say, as on a
+# primary that was never a standby; an empty answer is kept too, so it is asked once.
+fronted() {
+	[ -n "${PONISTRA_FRONT+set}" ] || ! grep -q '^PONISTRA_FRONT=' .env || return 0
+	if [ -z "${PONISTRA_FRONT+set}" ]; then
+		printf 'What %s is pointed at once this standby takes over: its tunnel'\''s <id>.cfargotunnel.com, or empty where TLS ends here or you point it yourself: ' "$(setting PONISTRA_ALLOWED_HOSTS)"
+		read -r PONISTRA_FRONT || fail "PONISTRA_FRONT=<target> or PONISTRA_FRONT= ahead of the command answers it where nobody can"
+	fi
+	sed -i '/^PONISTRA_FRONT=/d' .env
+	printf 'PONISTRA_FRONT=%s\n' "$PONISTRA_FRONT" >> .env
+}
+
+# The installation made the standby of the primary at $1.
+follows() {
 	paired "$1"
 	sed -i '/^PONISTRA_STANDBY=/d' .env
 	printf 'PONISTRA_STANDBY=yes\n' >> .env
@@ -797,7 +844,7 @@ standby_update() {
 	settle "$upstream"
 	if [ "$(major "$was")" != "$(major "$(docker compose config --images postgres)")" ]; then
 		# A cluster of another major cannot stream from the primary's: a new copy replaces it.
-		standby "$(setting PONISTRA_PEER)"
+		follows "$(setting PONISTRA_PEER)"
 		return 0
 	fi
 	following || fail "the standby of $(setting PONISTRA_PEER) did not start again on $upstream"

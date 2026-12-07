@@ -315,7 +315,10 @@ On the old primary, with the address of the new one:
 
 rewinds its database onto the new primary's with `pg_rewind`, taking the log
 it has already archived from `volumes/wal`, or copies it anew where that cannot
-be done, and makes it the new primary's standby. To have
+be done or a segment it then needs is gone from both servers, and makes it the
+new primary's standby. Where `.env` has no `PONISTRA_FRONT`, as on a primary
+that was never a standby, it asks for it as above; `PONISTRA_FRONT=<target>`
+ahead of the command sets it anew. To have
 the original roles back, promote it in turn and run `ponistra standby` on the
 other.
 

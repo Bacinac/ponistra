@@ -129,7 +129,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                     </td>
                     <td>{format.date(snapshot.created_at)}</td>
                     <td>{format.date(snapshot.expires_at)}</td>
-                    <td className="tabular-nums">{format.bytes(snapshot.size)}</td>
+                    <td className="tabular-nums">{format.space(snapshot.size)}</td>
                     <td>
                       {!choosing && (
                         <div className="flex justify-end gap-1">

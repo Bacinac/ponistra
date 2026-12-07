@@ -7,6 +7,7 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Line, Measure, Tile } from '../machines/Line';
 import { Pill, useFormats } from '../machines/parts';
+import { ServerLine, useServers, useServerUrgent } from '../watches/servers';
 import {
   refusalText,
   useSummary,
@@ -99,7 +100,7 @@ function urgent(computer: Computer, summary: Summary | undefined, t: (key: Messa
     });
   if (summary?.backup?.failed)
     found.push({
-      to: `${href}/storage`,
+      to: `${href}/backups`,
       said: `${t('computers.backup')}: ${t('computers.failed')} ${summary.backup.failed}`,
     });
   const { away = [], leads = [], held = [] } = summary?.copies ?? {};
@@ -143,13 +144,15 @@ function Urgent({ found }: { found: Urgency[] }) {
   );
 }
 
-/** Every computer the person manages and every Docker host without Ponistra OS, a line each, below
- * what cannot wait; those off and at rest last. */
+/** Every computer the person manages and every Docker host and server without Ponistra OS, a line
+ * each, below what cannot wait; those off and at rest last. */
 export function Cards({ listed }: { listed: Listed }) {
   const { t } = useI18n();
   const summaries = useSummary(listed.computers.some((computer) => computer.connected));
   const everywhere = useEverywhere();
   const hosts = everywhere.data?.hosts ?? [];
+  const servers = useServers();
+  const serverUrgent = useServerUrgent();
   const summaryOf = (computer: Computer) =>
     computer.connected ? summaries.data?.[computer.id] : undefined;
   const found: Urgency[] = [
@@ -160,6 +163,7 @@ export function Cards({ listed }: { listed: Listed }) {
       to: hostHref(host.host),
       said: <Failing host={host} />,
     })),
+    ...(servers.data ?? []).flatMap(serverUrgent),
   ];
   const computers = [...listed.computers].sort(
     (a, b) => Number(!a.connected && resting(a)) - Number(!b.connected && resting(b)),
@@ -168,6 +172,7 @@ export function Cards({ listed }: { listed: Listed }) {
   const lines = [
     ...awake.map((computer) => ({ computer })),
     ...hosts.filter((host) => !host.computer).map((host) => ({ host })),
+    ...(servers.data ?? []).map((server) => ({ server })),
     ...computers.slice(awake.length).map((computer) => ({ computer })),
   ];
   return (
@@ -183,7 +188,7 @@ export function Cards({ listed }: { listed: Listed }) {
         </p>
       )}
       <Urgent found={found} />
-      {lines.length === 0 && !everywhere.isPending && (
+      {lines.length === 0 && !everywhere.isPending && !servers.isLoading && (
         <p className="text-sm text-muted">{t('computers.none')}</p>
       )}
       {lines.length > 0 && (
@@ -192,6 +197,10 @@ export function Cards({ listed }: { listed: Listed }) {
             'host' in line ? (
               <li key={line.host.host}>
                 <DockerLine host={line.host} />
+              </li>
+            ) : 'server' in line ? (
+              <li key={line.server.id}>
+                <ServerLine server={line.server} />
               </li>
             ) : (
               <li key={line.computer.id}>
@@ -312,7 +321,7 @@ function Measured({
             value={guests && `${formatNumber(guests.running)} / ${formatNumber(guests.total)}`}
           />
           <Tile
-            to={`${href}/storage`}
+            to={`${href}/backups`}
             label={t('computers.backup')}
             value={
               backup &&

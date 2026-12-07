@@ -59,6 +59,7 @@ const site = {
 test('a renamed device keeps its publication, and the site is saved whole', async () => {
   const sent: Record<string, never>[] = [];
   serve({
+    'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
     'PUT /api/network/sites/3': async (request) => {
@@ -100,6 +101,7 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
   const sent: Record<string, unknown>[] = [];
   const tunnel = { account_tag: 'a'.repeat(32), tunnel_id: '6f1d2c3e-1111-4222-8333-444455556666' };
   serve({
+    'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/network/sites': () => ({
       sites: [{ ...site, tunnel: { ...tunnel, secret: true } }],
@@ -130,6 +132,7 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
 test('a new site is built up and what the server refuses is said where it is', async () => {
   const sent: unknown[] = [];
   serve({
+    'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/network/sites': () => ({ sites: [], computers: [{ id: PRD, name: 'prd' }] }),
     'POST /api/network/sites': async (request) => {

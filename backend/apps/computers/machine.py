@@ -19,7 +19,7 @@ from apps.identity import tokens
 from apps.identity.models import Application
 from apps.identity.views import digest
 
-from . import link
+from . import faults, link
 from .models import Code, Computer, Manager
 
 CODE = re.compile(r"[A-Za-z0-9-]{6,64}")
@@ -153,6 +153,7 @@ def itself(request, computer: Computer):
             computer.token = ""
             computer.save(update_fields=["left_at", "token"])
             forgotten(computer)
+            faults.forgotten(computer)
         return HttpResponse(status=204)
     name = valid_name(_given(request).get("name"))
     with transaction.atomic():
