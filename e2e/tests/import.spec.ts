@@ -523,8 +523,8 @@ test('an imported workbook is listed as a spreadsheet by what it holds, the file
   await row.getByText(name, { exact: true }).click();
   const pane = page.getByRole('complementary', { name: 'Pregled' });
   await expect(pane).toContainText('Olovka');
-  await expect(pane).toContainText(/Veličina[\d,]+ (B|kB)/);
-  await expect(pane).toContainText(/IzvornikXLSX datoteka · [\d,]+ (B|kB)/);
+  await expect(pane).toContainText(/Veličina[\d,]+ MB/);
+  await expect(pane).toContainText(/IzvornikXLSX datoteka · [\d,]+ MB/);
   await expect(pane.getByRole('link', { name: 'Preuzmi izvornu datoteku' })).toHaveAttribute(
     'href',
     /\/source\?download=1$/,
