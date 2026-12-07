@@ -590,6 +590,13 @@ const archive = (chats) => {
   writeJson(ARCHIVED, [...kept, ...chats.map(({ id, label }) => ({ id, label, at }))].slice(-KEPT_ARCHIVED));
 };
 
+// A chat another chat's message starts again works, and may ask its owner, where they see it.
+const unarchived = (session) => {
+  const kept = archivedList();
+  const now = kept.filter(({ id }) => id !== session);
+  if (now.length !== kept.length) writeJson(ARCHIVED, now);
+};
+
 // The folder that keeps a chat's words: a round may run in a worktree of its project, led by a
 // chat of the project's own folder, so a round's folder is not that of its every chat.
 const keptAt = (folder, id) =>
@@ -1488,6 +1495,7 @@ const lettered = () => {
     takenOver(session, folder)
       .then((chat) => {
         if (!chat || chat.asked) return;
+        unarchived(session);
         for (const letter of lettersOf().filter((each) => each.session === session)) {
           say(chat, letter.text);
           writeJson(LETTERS, lettersOf().filter((each) => each.id !== letter.id));

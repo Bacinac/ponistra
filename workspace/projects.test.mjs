@@ -228,6 +228,22 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   passed = true;
 });
 
+test('an archived chat another chat writes to is on the page again', async () => {
+  const [from, to] = await Promise.all(
+    [501, 502].map(async (id) => (await asked('POST', 'commands', { id, kind: 'chat', folder: FOLDER, text: 'look' })).body.session),
+  );
+  const caller = await until(() => markOf(from));
+  await until(() => markOf(to) && saidTo(to).length);
+  const archived = join(HOME, '.claude', 'ponistra-archived.json');
+  const isArchived = () => (readJson(archived) ?? []).some(({ id }) => id === to);
+  writeFileSync(archived, JSON.stringify([{ id: to, label: null, at: Date.now() + 60_000 }]));
+  await asked('GET', 'projects');
+  assert.ok(isArchived());
+  assert.deepEqual((await asked('POST', 'agents/message', { caller, to, text: 'go on' })).body, { to });
+  await until(() => saidTo(to).some((text) => text.includes('go on')));
+  assert.ok(!isArchived());
+});
+
 test('a round in a worktree stands under its project alone, with its coordinator and chats by name', async () => {
   const tree = join(FOLDER, '.worktrees', 'branch');
   const kept = (folder) => join(HOME, '.claude', 'projects', folder.replace(/[^a-zA-Z0-9]/g, '-'));

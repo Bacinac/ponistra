@@ -53,7 +53,7 @@ Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgo
    - {t:workspace.moveUnder} premješta razgovor pod koordinatora drugog kruga istog projekta.
    - {t:workspace.auto}, u izborniku koordinatora, uključuje i isključuje da koordinator sam spoji posao kruga.
    - {t:workspace.close} zaustavlja razgovor u radu, u radnom prostoru i u terminalu. Razgovor kruga ostaje u krugu; ostali razgovor koji ne radi nestaje s popisa projekta i arhivira se sam, bez obzira na to gdje je zaustavljen.
-   - {t:workspace.archive} uklanja razgovor s popisa projekta; ako je u radu, najprije se zatvara, kao kod {t:workspace.close}. Arhiviranje koordinatora kruga završava cijeli krug, zatvoren ili ne, i arhivira njegove razgovore. Arhivirani razgovor vraća se na popis tek kad mu ponovno napišete poruku, primjerice nakon `claude --resume` u terminalu.
+   - {t:workspace.archive} uklanja razgovor s popisa projekta; ako je u radu, najprije se zatvara, kao kod {t:workspace.close}. Arhiviranje koordinatora kruga završava cijeli krug, zatvoren ili ne, i arhivira njegove razgovore. Arhivirani razgovor vraća se na popis tek kad mu ponovno napišete poruku, primjerice nakon `claude --resume` u terminalu, ili kad mu poruku pošalje drugi razgovor.
 
 ### Više razgovora odjednom
 

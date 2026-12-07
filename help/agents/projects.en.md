@@ -53,7 +53,7 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
    - {t:workspace.moveUnder} moves the chat under the coordinator of another round of the same project.
    - {t:workspace.auto}, in the coordinator's menu, turns on and off whether the coordinator brings the round's work together by itself.
    - {t:workspace.close} stops a chat in use, in the workspace and in a terminal. A chat of a round stays in the round; any other chat that does not run leaves the project's list and is archived by itself, wherever it was stopped.
-   - {t:workspace.archive} takes the chat off the project's list; one in use is closed first, as with {t:workspace.close}. Archiving a round's coordinator ends the whole round, closed or not, and archives its chats with it. An archived chat comes back to the list only once you write to it again, say after `claude --resume` in a terminal.
+   - {t:workspace.archive} takes the chat off the project's list; one in use is closed first, as with {t:workspace.close}. Archiving a round's coordinator ends the whole round, closed or not, and archives its chats with it. An archived chat comes back to the list only once you write to it again, say after `claude --resume` in a terminal, or another chat sends it a message.
 
 ### Several chats at once
 
