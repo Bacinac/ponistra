@@ -36,7 +36,7 @@ import { button, iconButton } from './styles';
 import { EditPanel, useUndoKeys } from './image/EditPanel';
 import { EDITABLE, edited, type Edits, type Ratio, type Tool } from './image/edits';
 import { ImageView, useBitmap } from './image/ImageView';
-import { useImageRoom, useKept } from './image/room';
+import { sentOf, useImageRoom, useKept } from './image/room';
 import { Headings, outlineStore } from './tabs';
 import { useForeign } from './translation';
 import {
@@ -539,7 +539,9 @@ function Kept({
           submitLabel={t('tree.create')}
           initial={`${node.title.slice(0, LONGEST_TITLE - suffix.length - 1)} ${suffix}`}
           note={t('image.saveAs.note')}
-          onSubmit={(title) => postJson<TreeNode>(`/api/nodes/${node.id}/edited`, { title })}
+          onSubmit={(title) =>
+            postJson<TreeNode>(`/api/nodes/${node.id}/edited`, { title, ...sentOf(kept) })
+          }
           onDone={(copy) => navigate(nodeHref(copy))}
           onClose={() => setSaving(false)}
         />

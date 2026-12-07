@@ -849,32 +849,51 @@ def node_picture(request, pk):
     return response
 
 
+def redrawn(blob: Blob, data: dict) -> Blob:
+    """The image with the edits and marks the request brings drawn into it, a blob of its own."""
+    kept, marks = data.get("edits", {}), data.get("marks", {})
+    if not isinstance(kept, dict) or not isinstance(marks, dict):
+        raise Refused(400, "invalid_edits")
+    if blob.media_type not in edits.FORMATS:
+        raise Refused(415, "not_editable")
+    try:
+        wanted = edits.read(kept, marks)
+        return blob if wanted == edits.Edits() else edits.drawn(blob, wanted)
+    except edits.Unreadable:
+        raise Refused(400, "invalid_edits") from None
+    except edits.FAILURES as error:
+        log.error("The edits of image %s cannot be drawn: %s", blob.sha256, error)
+        raise Refused(422, "unreadable") from None
+
+
 @api("GET", "POST", visitors=True)
 def node_edited(request, pk):
     """The image with its edits drawn in, as it is opened or saved outside PONISTRA; without
-    edits, the image as it came. Posted, the copy becomes a new image beside it, or among the
-    user's own documents where they may not add to its folder."""
+    edits, the image as it came. Posted with the edits and marks its page shows, which may not
+    have reached the file's room yet, the copy becomes a new image beside it, or among the user's
+    own documents where they may not add to its folder."""
     node, reach = live_file(request.user, pk)
     if node.blob.media_type not in edits.FORMATS:
         raise Refused(404, "not_found")
     if request.method == "POST":
-        title = title_of(body(request))
+        data = body(request)
+        title = title_of(data)
         place = kept_in(request.user, [node], beside(request.user, node))
-    elif request.GET.get("download") == "1":
+        edited = redrawn(node.blob, data)
+        if edited == node.blob:
+            raise Refused(409, "not_edited")
+        copy = created(place, Node.Kind.FILE, title, edited, request.user, node.extension)
+        extraction.wake()
+        previews.wake()
+        return JsonResponse(describe(copy), status=201)
+    if request.GET.get("download") == "1":
         taken_out(request.user, node, reach, extension_of(node) or "file")
     try:
         edited = edits.current(node.pk)
     except edits.FAILURES as error:
         log.error("The edits of %s cannot be drawn: %s", node.pk, error)
         raise Refused(422, "unreadable_edits") from None
-    if request.method == "GET":
-        return serve(request, edited or node.blob, file_name(node))
-    if edited is None:
-        raise Refused(409, "not_edited")
-    copy = created(place, Node.Kind.FILE, title, edited, request.user, node.extension)
-    extraction.wake()
-    previews.wake()
-    return JsonResponse(describe(copy), status=201)
+    return serve(request, edited or node.blob, file_name(node))
 
 
 @api("GET", visitors=True)

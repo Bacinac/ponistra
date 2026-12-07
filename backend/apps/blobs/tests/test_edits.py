@@ -238,22 +238,24 @@ def test_a_text_reads_across_the_image_as_it_shows_edged_in_white(upload):
         assert across > down * 2
 
 
-def save(api, file_id, title):
+def save(api, file_id, title, **shown):
     return api.post(
-        f"/api/nodes/{file_id}/edited", {"title": title}, content_type="application/json"
+        f"/api/nodes/{file_id}/edited", {"title": title, **shown}, content_type="application/json"
     )
 
 
-def test_the_copy_is_saved_as_a_new_image_beside_the_file(api, upload):
+def test_the_copy_is_saved_as_a_new_image_beside_the_file_as_its_page_shows_it(api, upload):
     folder = create(api, "folder", "Hale")
     file = create(
         api, "file", "Hala", parent=folder, blob=upload(halves())["sha256"], extension="png"
     )
     assert save(api, file, "Hala 2").json() == {"error": "not_edited"}
+    assert save(api, file, "Hala 2", edits={"turn": 45}).json() == {"error": "invalid_edits"}
 
-    edit(file, crop={"x": 0, "y": 0, "w": 20, "h": 20})
-    copy = save(api, file, "Hala (uređeno)").json()
+    # What the room has stored trails what the page shows.
+    edit(file, crop={"x": 0, "y": 0, "w": 10, "h": 10})
+    shown = {"crop": {"x": 0, "y": 0, "w": 20, "h": 20}}
+    copy = save(api, file, "Hala (uređeno)", edits=shown, marks={}).json()
     saved = Node.objects.get(pk=copy["id"])
     assert (saved.title, str(saved.parent_id), saved.extension) == ("Hala (uređeno)", folder, "png")
-    assert saved.blob_id == Node.objects.get(pk=file).edited_id
     assert opened(saved.blob).size == (20, 20)

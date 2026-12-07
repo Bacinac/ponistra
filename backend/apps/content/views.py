@@ -1,4 +1,3 @@
-import logging
 import tempfile
 from pathlib import Path
 
@@ -9,7 +8,7 @@ from django.http import JsonResponse, StreamingHttpResponse
 
 from apps.access import rights
 from apps.access.models import Role
-from apps.blobs import edits, store
+from apps.blobs import store
 from apps.blobs.models import Blob
 from apps.blobs.views import serve
 from apps.collab import server
@@ -17,7 +16,7 @@ from apps.collab.books import wrote_whole
 from apps.core import fetch
 from apps.core.api import Refused, api, body, optional_id
 from apps.documents.models import Node
-from apps.documents.views import live, live_document, live_pdf, live_tab
+from apps.documents.views import live, live_document, live_pdf, live_tab, redrawn
 from apps.exports import annotated
 from apps.imports.reading import TooLarge, Unreadable
 from apps.reader import client
@@ -25,8 +24,6 @@ from apps.search import extraction, ocr
 
 from . import blocks, finding, pages
 from .models import DocumentBlob, Element, Grid, GridRow
-
-log = logging.getLogger(__name__)
 
 PDFS = {store.PDF}
 # What a glance at a document shows of its first tab.
@@ -59,23 +56,6 @@ def stored(stream, types, refusal: str) -> Blob:
     if blob.media_type not in types:
         raise Refused(415, refusal)
     return blob
-
-
-def redrawn(blob: Blob, data: dict) -> Blob:
-    """The image with the edits and marks the request brings drawn into it, a blob of its own."""
-    kept, marks = data.get("edits", {}), data.get("marks", {})
-    if not isinstance(kept, dict) or not isinstance(marks, dict):
-        raise Refused(400, "invalid_edits")
-    if blob.media_type not in edits.FORMATS:
-        raise Refused(415, "not_editable")
-    try:
-        wanted = edits.read(kept, marks)
-        return blob if wanted == edits.Edits() else edits.drawn(blob, wanted)
-    except edits.Unreadable:
-        raise Refused(400, "invalid_edits") from None
-    except edits.FAILURES as error:
-        log.error("The edits of image %s cannot be drawn: %s", blob.sha256, error)
-        raise Refused(422, "unreadable") from None
 
 
 def received(request) -> Blob:
