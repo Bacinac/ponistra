@@ -885,36 +885,66 @@ test("another account's guest offers no console, and its exception and copies ar
   ).toBeTruthy();
 });
 
-test('a backup rule is given again whole, its variables with their values', async () => {
+const keyed = {
+  ...backup,
+  rule: {
+    ...backup.rule,
+    repository: 's3:s3.example/bucket',
+    env: ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'],
+  },
+};
+
+test('a backup rule is changed without its keys, which another place asks for', async () => {
   const user = userEvent.setup();
   stub({
     ...signedIn('base'),
-    'GET /api/v1/backup': {
-      body: {
-        ...backup,
-        rule: { ...backup.rule, repository: 's3:s3.example/bucket', env: ['AWS_ACCESS_KEY_ID'] },
-      },
-    },
+    'GET /api/v1/backup': { body: keyed },
     'GET /api/v1/backup/copies': { body: [] },
-    'PUT /api/v1/backup': { body: { rule: backup.rule } },
+    'GET /api/v1/backup/disks': { body: [] },
+    'GET /api/v1/datasets': {
+      body: ['tank', 'tank/media', 'tank/media/tmp'].map((name) => ({
+        name,
+        type: 'filesystem',
+        used: 1,
+      })),
+    },
+    'PUT /api/v1/backup': { body: { rule: keyed.rule } },
   });
   open('/storage');
-  expect(await screen.findByText('s3:s3.example/bucket')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Edit rule' }));
-  const dialog = await screen.findByRole('dialog');
-  const save = within(dialog).getByRole('button', { name: 'Save' });
+  const edit = await screen.findByRole('button', { name: 'Edit rule' });
+  await waitFor(() => expect(edit).toHaveProperty('disabled', false));
+  await user.click(edit);
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByLabelText('Destination')).toHaveProperty('value', 's3');
+  const save = dialog.getByRole('button', { name: 'Save' });
+  await user.type(dialog.getByLabelText('Bucket'), '2');
   expect(save).toHaveProperty('disabled', true);
-  await user.type(within(dialog).getByLabelText('Storage variables'), 'key');
+  await user.type(dialog.getByLabelText('Bucket'), '{Backspace}');
+  await user.selectOptions(await dialog.findByLabelText('Add dataset'), 'tank/media');
+  expect(dialog.queryByLabelText('Add dataset')).toBeNull();
+  await user.selectOptions(dialog.getByLabelText('Exclude…'), 'tank/media/tmp');
   await user.click(save);
   await waitFor(() =>
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       repository: 's3:s3.example/bucket',
       at: '01:30',
       keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
-      env: { AWS_ACCESS_KEY_ID: 'key' },
-      datasets: [],
+      datasets: [{ name: 'tank/media', exclude: ['tank/media/tmp'] }],
     }),
   );
+});
+
+test('a rule with keys is not changed on a machine that would drop them', async () => {
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/backup': { body: keyed },
+    'GET /api/v1/backup/copies': { body: [] },
+    'GET /api/v1/backup/disks': { status: 404, body: { error: 'not found' } },
+  });
+  open('/storage');
+  const edit = await screen.findByRole('button', { name: 'Edit rule' });
+  await waitFor(() => expect(edit.title).toBe('Update the machine first.'));
+  expect(edit).toHaveProperty('disabled', true);
 });
 
 test('a server without Ponistra sets one up in a guest and enrolls in it without a code', async () => {

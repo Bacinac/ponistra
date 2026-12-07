@@ -25,8 +25,14 @@ A server with Ponistra OS has the same page at its address on the local network 
 ### Backups
 
 1. Open {t:machine.page.storage} and under {t:machine.backup} press {t:machine.backup.set}.
-2. Enter the {t:machine.backup.repository}, such as `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` or `rclone:onedrive:backups`. For `sftp:`, copy the {t:machine.backup.sshKey} with {t:publicKey.copy} and add it to the target's `authorized_keys`.
-3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}, enter {t:machine.backup.env} as `NAME=value` one per line, a {t:machine.backup.cacert} or {t:machine.backup.rclone}, and add {t:machine.backup.datasets} with their interval (`6h`, `2d`).
+2. Choose the {t:machine.backup.to} and fill in its fields:
+   - {t:machine.backup.to.onedrive} and {t:machine.backup.to.gdrive}: press {t:machine.backup.signIn.onedrive} or {t:machine.backup.signIn.gdrive}; after the sign-in you are back on the rule. On the server's own page, or when an administrator has not connected Ponistra to that provider, paste an {t:machine.backup.rclone} instead.
+   - {t:machine.backup.to.r2}, {t:machine.backup.to.b2} and {t:machine.backup.to.s3}: the {t:machine.backup.bucket}, {t:machine.backup.accessKey} and {t:machine.backup.secretKey}.
+   - {t:machine.backup.to.hetzner} and {t:machine.backup.to.sftp}: copy the {t:machine.backup.sshKey} with {t:publicKey.copy} and add it to the target's `authorized_keys`. A {t:machine.backup.folder} starting with `/` is the server's, any other the account's.
+   - {t:machine.backup.to.rest}: its {t:machine.backup.address}, and the {t:machine.backup.cacert} if it is its own.
+   - {t:machine.backup.to.disk}: a disk plugged into the server.
+   - {t:machine.backup.to.other}: the {t:machine.backup.repository} as restic writes it, with {t:machine.backup.env} as `NAME=value` one per line.
+3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}. With {t:machine.backup.datasetAdd} choose datasets, each with its interval; {t:machine.backup.exclude} leaves out what lies below one.
 4. Press {t:machine.backup.save}. The first time, the {t:machine.backup.password} appears; keep it away from the server.
 5. {t:machine.backup.run} copies everything at once. Under {t:machine.backup.coverage} is every guest and dataset with its last and next copy.
 6. On a guest's page, under {t:machine.backup.exceptionEdit}, enter another snapshot schedule or how often it is copied (`6h`, `1d`, `never`). An empty field returns to its class's rule.
@@ -63,7 +69,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 A guest goes into the group of the recipe that made it. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and among services otherwise.
 
-One rule copies every guest from its first start, without adding it. How often comes from the guest's class, and a guest's exception holds for it alone. Saving the rule replaces it whole, so the {t:machine.backup.env} and the {t:machine.backup.cacert}, which the server never shows, are entered again. The backup password opens the copies even once the server is gone; an enrolled server hands it to Ponistra itself. {t:machine.backup.removeText}
+One rule copies every guest from its first start, without adding it. How often comes from the guest's class, and a guest's exception holds for it alone. The server never shows its keys; while the rule stays with the same repository, fields left empty keep them, and another repository asks for its own. An older server would lose them, so {t:machine.backup.edit} waits there until it is updated. A drive's sign-in is kept on the server, so copying does not depend on Ponistra. In Google Drive the server sees only the files it made itself. The backup password opens the copies even once the server is gone; an enrolled server hands it to Ponistra itself. {t:machine.backup.removeText}
 
 A restore never overwrites: a guest comes back under a new name, stopped, a file to the same place, and what stood there gets a new name.
 
@@ -76,6 +82,7 @@ Another account's guest stays on the list, but only its owner opens its console 
 - {t:machine.guests.down} lists guests that start with the server and those that failed; a guest without {t:machine.guest.autostart} counts as stopped on purpose.
 - Backups, guests and pools exist only on a server, not on a workstation.
 - {t:machine.backup.showPassword} is only on the server's own page; in Ponistra the password is among the computer's secrets.
+- If the sign-in to a drive is refused: {t:computers.error.cloud_no_drive} {t:computers.error.cloud_signed_out}
 - A virtual machine's copy does not open as files; the whole guest is restored.
 - A server enrolls in Ponistra only from its own page, not through Ponistra.
 - {t:machine.ponistra.enroll} under {t:machine.ponistra.here} is refused until someone has entered the code shown and become the administrator. A guest set up by an older version of the server shows no address here; enroll it with a code from {t:computers.title} through the button at the top.

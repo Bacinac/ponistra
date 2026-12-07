@@ -1,6 +1,19 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Guest } from './api';
 
+/** Signing in to a cloud drive for the machine's backups, which takes Ponistra's client. */
+export interface CloudDrives {
+  /** The drives one can sign in to: `onedrive`, `gdrive`. */
+  ready: string[];
+  signed: { drive: string; account: string } | null;
+  /** Why the sign-in one came back from did not succeed. */
+  refused: string;
+  /** Leaves for the provider's page, which leads back to the rule's form. */
+  signIn: (drive: string) => Promise<void>;
+  /** Sets the rule with the drive signed in to. */
+  save: <T>(rule: object) => Promise<T>;
+}
+
 /** What only Ponistra knows of a machine, drawn in places its pages leave for it; the machine's
  * own page, whose bundle holds none of the application, leaves them empty. */
 export interface Slots {
@@ -12,6 +25,7 @@ export interface Slots {
   failedContainers?: ReactNode;
   /** At the end of System. */
   system?: ReactNode;
+  cloud?: CloudDrives;
 }
 
 export const MachineSlots = createContext<Slots>({});

@@ -176,6 +176,7 @@ test("a machine's tabs lead to its pages from any of them", async () => {
     'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], persons: [], openings: [] }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/computers/:id/cloud': () => ({ ready: [], signed: null }),
   });
   open(`/computers/${ID}/storage`);
 
@@ -474,4 +475,61 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
   const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
   expect(within(copies).getByText('mail')).toBeTruthy();
   expect(within(copies).queryByRole('button', { name: 'Pokreni pričuvu' })).toBeNull();
+});
+
+test("a drive signed in to comes back to the rule's form and is set with the rule", async () => {
+  const saved: unknown[] = [];
+  serve({
+    'GET /api/computers': () => ({
+      computers: [base],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      taskbar: office,
+    }),
+    'GET /api/computers/summary': () => ({ [ID]: quiet }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/computers/:id': () => ({ ...base, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id/cloud': () => ({
+      ready: ['onedrive'],
+      signed: { drive: 'onedrive', account: 'kopije@example.com' },
+    }),
+    'PUT /api/computers/:id/cloud': async (request) => {
+      saved.push(await request.json());
+      return {};
+    },
+    'GET /api/computers/:id/agent/v1/machine': () => ({
+      hostname: 'pair-a',
+      machine_id: 'm',
+      boot_id: 'b',
+      booted_at: '2026-11-25T08:00:00Z',
+      os: { name: 'Ponistra OS', image: 'base', version: '0.2.68', variant: 'base', kernel: '6' },
+      hardware: {},
+      security: {},
+    }),
+    'GET /api/computers/:id/agent/v1/backup': () => ({ rule: null, guests: [], datasets: [] }),
+    'GET /api/computers/:id/agent/v1/backup/disks': () => [],
+    'GET /api/computers/:id/agent/v1/datasets': () => [],
+    'GET /api/computers/:id/agent/v1/hardware': () =>
+      Response.json({ error: 'computer_timeout' }, { status: 504 }),
+    'GET /api/computers/:id/agent/v1/resources': () =>
+      Response.json({ error: 'computer_timeout' }, { status: 504 }),
+  });
+  const { user } = open(`/computers/${ID}/storage?backup=onedrive`);
+
+  const dialog = within(await screen.findByRole('dialog', { name: 'Postavi kopije' }));
+  expect(await dialog.findByText('kopije@example.com')).toBeTruthy();
+  await user.click(dialog.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() =>
+    expect(saved).toEqual([
+      {
+        repository: 'rclone:onedrive:ponistra/pair-a',
+        at: '01:30',
+        keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
+        datasets: [],
+        env: { RCLONE_TPSLIMIT: '10' },
+      },
+    ]),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

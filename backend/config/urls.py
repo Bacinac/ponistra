@@ -12,6 +12,7 @@ from apps.calendar import views as calendar
 from apps.chat import views as chat
 from apps.collecting import views as collecting
 from apps.comments import views as comments
+from apps.computers import cloud as computer_cloud
 from apps.computers import help as computer_help
 from apps.computers import install as computer_install
 from apps.computers import machine as computer_machine
@@ -82,7 +83,7 @@ urlpatterns = [
     path("api/mail/mailboxes/<int:pk>/grants", mail.mailbox_grants),
     path("api/mail/mailboxes/<int:pk>/grants/<int:grant>", mail.mailbox_grant),
     path("api/mail/oauth/<str:provider>", mail.oauth),
-    path("api/oauth/<str:provider>", mail.returned),
+    path("api/oauth/<str:provider>", computer_cloud.returned),
     path("api/mail/clients", mail.clients),
     path("api/mail/clients/<str:provider>", mail.client),
     path("api/mail/folders/flagged/messages", mail.flagged),
@@ -332,6 +333,8 @@ urlpatterns = [
     path("api/computers/<uuid:pk>/persons/<int:user>", computers.person),
     path("api/computers/<uuid:pk>/secrets/<str:which>", computers.secret),
     path("api/computers/<uuid:pk>/agent/<path:rest>", computers.agent),
+    path("api/computers/<uuid:pk>/cloud", computer_cloud.cloud),
+    path("api/computers/<uuid:pk>/cloud/<str:drive>", computer_cloud.asked),
     path("api/computers/<uuid:pk>/help", computer_help.remote_help),
     path("api/computers/<uuid:pk>/upload/<path:rest>", computers.uploaded),
     path("api/containers/hosts", containers.hosts),

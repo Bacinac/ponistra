@@ -25,8 +25,14 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 ### Kopije
 
 1. Otvorite {t:machine.page.storage} i pod {t:machine.backup} pritisnite {t:machine.backup.set}.
-2. Upišite {t:machine.backup.repository}, na primjer `sftp:backup@nas:/srv/restic`, `rest:https://…`, `s3:…` ili `rclone:onedrive:kopije`. Za `sftp:` kopirajte {t:machine.backup.sshKey} s {t:publicKey.copy} i dodajte ga u `authorized_keys` odredišta.
-3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}, upišite {t:machine.backup.env} kao `NAZIV=vrijednost` u retku, {t:machine.backup.cacert} ili {t:machine.backup.rclone}, i dodajte {t:machine.backup.datasets} s njihovim razmakom (`6h`, `2d`).
+2. Odaberite {t:machine.backup.to} i ispunite njegova polja:
+   - {t:machine.backup.to.onedrive} i {t:machine.backup.to.gdrive}: pritisnite {t:machine.backup.signIn.onedrive} ili {t:machine.backup.signIn.gdrive}; nakon prijave vraćate se na pravilo. Na vlastitoj stranici poslužitelja, ili kad administrator nije povezao Ponistru s tim pružateljem, umjesto toga zalijepite {t:machine.backup.rclone}.
+   - {t:machine.backup.to.r2}, {t:machine.backup.to.b2} i {t:machine.backup.to.s3}: {t:machine.backup.bucket}, {t:machine.backup.accessKey} i {t:machine.backup.secretKey}.
+   - {t:machine.backup.to.hetzner} i {t:machine.backup.to.sftp}: kopirajte {t:machine.backup.sshKey} s {t:publicKey.copy} i dodajte ga u `authorized_keys` odredišta. {t:machine.backup.folder} koja počinje s `/` je mapa poslužitelja, svaka druga mapa računa.
+   - {t:machine.backup.to.rest}: {t:machine.backup.address}, i {t:machine.backup.cacert} ako je vlastiti.
+   - {t:machine.backup.to.disk}: disk priključen na poslužitelj.
+   - {t:machine.backup.to.other}: {t:machine.backup.repository} kako ga piše restic, uz {t:machine.backup.env} kao `NAZIV=vrijednost` u retku.
+3. Po potrebi promijenite {t:machine.backup.at} i koliko kopija {t:machine.backup.keep}. S {t:machine.backup.datasetAdd} odaberite skupove podataka, svaki sa svojim razmakom; {t:machine.backup.exclude} izostavlja ono što je ispod skupa.
 4. Pritisnite {t:machine.backup.save}. Prvi put se pojavljuje {t:machine.backup.password}; spremite je izvan poslužitelja.
 5. {t:machine.backup.run} kopira sve odmah. Pod {t:machine.backup.coverage} je svaki gost i skup podataka sa zadnjom i sljedećom kopijom.
 6. Na stranici gosta pod {t:machine.backup.exceptionEdit} upišite drugačiji raspored snimki ili koliko često se kopira (`6h`, `1d`, `never`). Prazno polje vraća pravilo razreda.
@@ -63,7 +69,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 Gost ide u skupinu recepta iz kojeg je nastao. Gost uvezen iz Proxmoxa ili vraćen iz kopije ide među radna okruženja ako ima vlasnika, među gradnju ako je razreda {t:machine.class.build}, a inače među servise.
 
-Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Koliko se često kopira, određuje razred gosta, a iznimka gosta vrijedi samo za njega. Spremanje pravila zamjenjuje cijelo pravilo, pa se {t:machine.backup.env} i {t:machine.backup.cacert}, koje poslužitelj nikad ne pokazuje, upisuju ponovno. Lozinka kopija otvara kopije i kad poslužitelja više nema; upisan poslužitelj predaje je Ponistri sam. {t:machine.backup.removeText}
+Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Koliko se često kopira, određuje razred gosta, a iznimka gosta vrijedi samo za njega. Poslužitelj nikad ne pokazuje svoje ključeve; dok pravilo ostaje na istom repozitoriju, prazna polja ih zadržavaju, a drugi repozitorij traži svoje. Stariji poslužitelj bi ih izgubio, pa {t:machine.backup.edit} ondje čeka dok se ne ažurira. Prijava na pohranu ostaje na poslužitelju, pa kopiranje ne ovisi o Ponistri. Na Google Driveu poslužitelj vidi samo datoteke koje je sam napravio. Lozinka kopija otvara kopije i kad poslužitelja više nema; upisan poslužitelj predaje je Ponistri sam. {t:machine.backup.removeText}
 
 Vraćena kopija nikad ne prepisuje postojeće: gost dolazi pod novim nazivom, zaustavljen, a datoteka na isto mjesto, dok ono što je ondje stajalo dobiva novi naziv.
 
@@ -76,6 +82,7 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 - {t:machine.guests.down} popisuje goste koji se pokreću s poslužiteljem i one s greškom; gost bez {t:machine.guest.autostart} smatra se namjerno zaustavljenim.
 - Kopije, gosti i bazeni postoje samo na poslužitelju, ne na radnoj stanici.
 - {t:machine.backup.showPassword} postoji samo na vlastitoj stranici poslužitelja; u Ponistri je lozinka pod tajnama računala.
+- Ako je prijava na pohranu odbijena: {t:computers.error.cloud_no_drive} {t:computers.error.cloud_signed_out}
 - Datoteke kopije virtualnog stroja ne otvaraju se; vraća se cijeli gost.
 - Poslužitelj se u Ponistru upisuje samo sa svoje stranice, ne kroz Ponistru.
 - {t:machine.ponistra.enroll} pod {t:machine.ponistra.here} odbija se dok netko ne upiše pokazani kod i postane administrator. Gost koji je postavila starija inačica poslužitelja ovdje ne pokazuje adresu; upišite ga kodom iz {t:computers.title} gumbom na vrhu.

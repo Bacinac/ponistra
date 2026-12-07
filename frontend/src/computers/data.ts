@@ -14,6 +14,7 @@ import {
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MachineError, type MachineApi } from '../machines/api';
+import type { CloudDrives } from '../machines/slots';
 import { errorMessage } from '../tree';
 
 export type Severity = 'info' | 'warning' | 'critical';
@@ -487,4 +488,47 @@ export function computerApi(id: string, t: (key: MessageKey) => string): Machine
       }
     },
   };
+}
+
+/** The cloud drives a machine's backups may go to (DT13), signed in to with Ponistra's client;
+ * `refused` is the code a sign-in came back with. */
+export function useCloud(
+  id: string,
+  enabled: boolean,
+  refused: string | null,
+  t: (key: MessageKey) => string,
+): CloudDrives | undefined {
+  const client = useClient();
+  const path = `/api/computers/${id}/cloud`;
+  const queryKey = [...LIST, id, 'cloud'];
+  const { data } = useQuery(
+    {
+      queryKey,
+      queryFn: () => getFreshJson<Pick<CloudDrives, 'ready' | 'signed'>>(path),
+      enabled,
+    },
+    client,
+  );
+  return (
+    data && {
+      ...data,
+      refused: refused ? refusalText(new ApiError(path, 409, refused), t) : '',
+      signIn: async (drive) => {
+        try {
+          window.location.assign((await postJson<{ url: string }>(`${path}/${drive}`, {})).url);
+        } catch (error) {
+          throw new Error(refusalText(error as Error, t), { cause: error });
+        }
+      },
+      save: async <T>(rule: object) => {
+        try {
+          return await putJson<T>(path, rule);
+        } catch (error) {
+          return machineError(error, t);
+        } finally {
+          void client.invalidateQueries({ queryKey });
+        }
+      },
+    }
+  );
 }

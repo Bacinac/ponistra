@@ -1,6 +1,6 @@
 import { ArchiveRestore, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
@@ -11,11 +11,13 @@ import {
   copyPath,
   GUEST_NAME,
   guestPath,
+  KEEPS,
   useBackup,
+  useBackupDisks,
   useCopies,
+  useMachine,
   useMachineApi,
   useMachineWrite,
-  type BackupRule,
   type BackupStatus,
   type Copy,
   type Coverage,
@@ -23,6 +25,7 @@ import {
   type Keep,
 } from './api';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { RuleForm } from './BackupRule';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
 
@@ -83,12 +86,25 @@ function BackupParts({ status }: { status: BackupStatus }) {
   const { t } = useI18n();
   const format = useFormats();
   const local = !useMachineApi().throughPonistra;
-  const [editing, setEditing] = useState(false);
+  const [search, setSearch] = useSearchParams();
+  const returned = search.get('backup');
+  const [opened, setEditing] = useState(false);
+  const editing = opened || returned !== null;
+  const close = () => {
+    setEditing(false);
+    if (returned !== null) setSearch({}, { replace: true });
+  };
   const [removing, setRemoving] = useState(false);
   const [made, setMade] = useState('');
   const run = useMachineWrite((api) => api.send('POST', '/v1/backup/run'));
   const remove = useMachineWrite((api) => api.send('DELETE', '/v1/backup'));
   const { rule } = status;
+  // An agent that lists no disks is also one that drops the keys a changed rule leaves out.
+  const disks = useBackupDisks();
+  const keyed =
+    rule && (rule.env?.length || rule.cacert_sha256 || rule.repository.includes(':xxxxx@'));
+  const locked = !!keyed && !disks.data;
+  const hostname = useMachine().data?.hostname;
   return (
     <div className="flex flex-col gap-6">
       <Headed
@@ -115,7 +131,13 @@ function BackupParts({ status }: { status: BackupStatus }) {
                 </button>
               </>
             )}
-            <button type="button" className={primaryButton} onClick={() => setEditing(true)}>
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={locked}
+              title={locked && disks.error ? t('machine.backup.older') : undefined}
+              onClick={() => setEditing(true)}
+            >
               {t(rule ? 'machine.backup.edit' : 'machine.backup.set')}
             </button>
           </div>
@@ -181,12 +203,14 @@ function BackupParts({ status }: { status: BackupStatus }) {
       </Headed>
       {rule && <Coverages status={status} />}
       {rule && <CopyList />}
-      {editing && (
+      {editing && !locked && hostname !== undefined && (
         <RuleForm
-          rule={rule}
-          onClose={() => setEditing(false)}
+          status={status}
+          hostname={hostname}
+          returned={returned}
+          onClose={close}
           made={(password) => {
-            setEditing(false);
+            close();
             setMade(password);
           }}
         />
@@ -682,246 +706,5 @@ export function CopyFiles() {
       files={(path) => `${copyPath(copy)}/files?${new URLSearchParams({ path })}`}
       restore={`${copyPath(copy)}/files/restore`}
     />
-  );
-}
-
-const KEEPS = ['hourly', 'daily', 'weekly', 'monthly'] as const;
-
-const DEFAULT_KEEP: Keep = { hourly: 24, daily: 7, weekly: 4, monthly: 12 };
-
-const REDACTED = 'xxxxx';
-
-type DatasetRow = { name: string; interval: string; exclude: string };
-
-const INTERVAL = /^(?:(?:[1-9]|1\d|2[0-3])h|(?:[1-9]|[1-5]\d|60)d)$/;
-
-/** The rule set whole: a `PUT` replaces it, so the backend's variables and a server's
- * certificate, which the machine never shows, are given again. */
-function RuleForm({
-  rule,
-  onClose,
-  made,
-}: {
-  rule: BackupRule | null;
-  onClose: () => void;
-  made: (password: string) => void;
-}) {
-  const { t } = useI18n();
-  const redacted = !!rule?.repository.includes(REDACTED);
-  const [repository, setRepository] = useState(redacted ? '' : (rule?.repository ?? ''));
-  const [at, setAt] = useState(rule?.at ?? '01:30');
-  const [keep, setKeep] = useState<Keep>(rule?.keep ?? DEFAULT_KEEP);
-  const [env, setEnv] = useState((rule?.env ?? []).map((each) => `${each}=`).join('\n'));
-  const [cacert, setCacert] = useState('');
-  const [rclone, setRclone] = useState('');
-  const [password, setPassword] = useState('');
-  const [datasets, setDatasets] = useState<DatasetRow[]>(
-    (rule?.datasets ?? []).map((each) => ({
-      name: each.name,
-      interval: each.interval ?? '',
-      exclude: (each.exclude ?? []).join(', '),
-    })),
-  );
-  const save = useMachineWrite(
-    (api, body: object) => api.send<{ password?: string }>('PUT', '/v1/backup', body),
-    (answer) => (answer.password ? made(answer.password) : onClose()),
-  );
-  const lines = env
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const pairs = lines.map((line) => {
-    const at = line.indexOf('=');
-    return at > 0 ? [line.slice(0, at).trim(), line.slice(at + 1).trim()] : [line, ''];
-  });
-  const valid =
-    repository.trim() !== '' &&
-    !repository.includes(REDACTED) &&
-    /^\d{2}:\d{2}$/.test(at) &&
-    KEEPS.every((each) => Number.isInteger(keep[each]) && keep[each] >= 0) &&
-    pairs.every(([name, value]) => /^[A-Z][A-Z0-9_]*$/.test(name) && value !== '') &&
-    (!rule?.cacert_sha256 || cacert.trim() !== '') &&
-    datasets.every(
-      (each) => each.name.trim() !== '' && (each.interval === '' || INTERVAL.test(each.interval)),
-    );
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!valid) return;
-    save.mutate({
-      repository: repository.trim(),
-      at,
-      keep,
-      ...(pairs.length > 0 && { env: Object.fromEntries(pairs) }),
-      ...(cacert.trim() && { cacert: cacert.trim() }),
-      ...(rclone.trim() && { rclone_config: rclone.trim() }),
-      ...(password && { password }),
-      datasets: datasets.map((each) => ({
-        name: each.name.trim(),
-        ...(each.interval && { interval: each.interval }),
-        ...(each.exclude.trim() && {
-          exclude: each.exclude
-            .split(',')
-            .map((part) => part.trim())
-            .filter(Boolean),
-        }),
-      })),
-    });
-  };
-
-  const area = (label: string, value: string, set: (value: string) => void, placeholder = '') => (
-    <Labelled label={label}>
-      {(id) => (
-        <textarea
-          id={id}
-          value={value}
-          placeholder={placeholder}
-          onChange={(event) => set(event.target.value)}
-          rows={3}
-          spellCheck={false}
-          className={`${field} font-mono text-xs`}
-        />
-      )}
-    </Labelled>
-  );
-  const setRow = (index: number, change: Partial<DatasetRow>) =>
-    setDatasets((rows) => rows.map((row, at) => (at === index ? { ...row, ...change } : row)));
-
-  return (
-    <Modal wide heading={t(rule ? 'machine.backup.edit' : 'machine.backup.set')} onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Labelled label={t('machine.backup.repository')}>
-          {(id) => (
-            <input
-              id={id}
-              value={repository}
-              placeholder={redacted ? rule!.repository : 'sftp:backup@nas:/srv/restic'}
-              onChange={(event) => setRepository(event.target.value)}
-              autoFocus
-              autoComplete="off"
-              spellCheck={false}
-              className={`${field} font-mono`}
-            />
-          )}
-        </Labelled>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <Labelled label={t('machine.backup.at')}>
-            {(id) => (
-              <input
-                id={id}
-                type="time"
-                value={at}
-                onChange={(event) => setAt(event.target.value)}
-                className={field}
-              />
-            )}
-          </Labelled>
-          {KEEPS.map((each) => (
-            <Labelled
-              key={each}
-              label={`${t('machine.backup.keep')} · ${t(`machine.backup.keep.${each}`)}`}
-            >
-              {(id) => (
-                <input
-                  id={id}
-                  type="number"
-                  min={0}
-                  value={keep[each]}
-                  onChange={(event) =>
-                    setKeep((old) => ({ ...old, [each]: Number(event.target.value) }))
-                  }
-                  className={field}
-                />
-              )}
-            </Labelled>
-          ))}
-        </div>
-        {area(t('machine.backup.env'), env, setEnv, 'AWS_ACCESS_KEY_ID=…')}
-        {area(
-          t('machine.backup.cacert'),
-          cacert,
-          setCacert,
-          rule?.cacert_sha256 ? `SHA-256 ${rule.cacert_sha256}` : '-----BEGIN CERTIFICATE-----',
-        )}
-        {area(
-          t('machine.backup.rclone'),
-          rclone,
-          setRclone,
-          rule?.rclone_remotes?.length
-            ? rule.rclone_remotes.map((each) => `[${each}]`).join(' ')
-            : '[onedrive]',
-        )}
-        <div className="flex flex-col gap-2 text-sm">
-          <span className="text-muted">{t('machine.backup.datasets')}</span>
-          {datasets.map((row, index) => (
-            <div key={index} className="grid grid-cols-[2fr_1fr_2fr_auto] items-center gap-2">
-              <input
-                aria-label={t('machine.backup.dataset')}
-                value={row.name}
-                placeholder="tank/photos"
-                onChange={(event) => setRow(index, { name: event.target.value })}
-                spellCheck={false}
-                className={`${field} font-mono`}
-              />
-              <input
-                aria-label={t('machine.backup.every')}
-                value={row.interval}
-                placeholder={t('machine.backup.nightly')}
-                onChange={(event) => setRow(index, { interval: event.target.value })}
-                aria-invalid={row.interval !== '' && !INTERVAL.test(row.interval)}
-                spellCheck={false}
-                className={`${field} font-mono`}
-              />
-              <input
-                aria-label={t('machine.backup.exclude')}
-                value={row.exclude}
-                placeholder={t('machine.backup.exclude')}
-                onChange={(event) => setRow(index, { exclude: event.target.value })}
-                spellCheck={false}
-                className={`${field} font-mono`}
-              />
-              <button
-                type="button"
-                className={iconButton}
-                aria-label={t('machine.backup.datasetRemove')}
-                onClick={() => setDatasets((rows) => rows.filter((_, at) => at !== index))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <div>
-            <button
-              type="button"
-              className={button}
-              onClick={() =>
-                setDatasets((rows) => [...rows, { name: '', interval: '', exclude: '' }])
-              }
-            >
-              {t('machine.backup.datasetAdd')}
-            </button>
-          </div>
-        </div>
-        <Labelled label={t('machine.backup.repositoryPassword')}>
-          {(id) => (
-            <input
-              id={id}
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="off"
-              className={field}
-            />
-          )}
-        </Labelled>
-        <Failure error={save.error} />
-        <div className="flex justify-end gap-2">
-          <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || save.isPending}>
-            {t('machine.backup.save')}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

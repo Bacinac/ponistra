@@ -170,8 +170,9 @@ def _challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def started(provider: str, redirect: str, hint: str = "") -> tuple[str, dict]:
-    """The provider's page the user signs in on, and what the way back needs kept meanwhile."""
+def started(provider: str, redirect: str, hint: str = "", scope: str = "") -> tuple[str, dict]:
+    """The provider's page the user signs in on, and what the way back needs kept meanwhile; for
+    an account's mail unless another scope is asked for."""
     client_id, _ = client(provider)
     way = WAYS[provider]
     state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
@@ -179,7 +180,7 @@ def started(provider: str, redirect: str, hint: str = "") -> tuple[str, dict]:
         "client_id": client_id,
         "redirect_uri": redirect,
         "response_type": "code",
-        "scope": f"{way.scope} {way.beside}".strip(),
+        "scope": scope or f"{way.scope} {way.beside}".strip(),
         "state": state,
         "code_challenge": _challenge(verifier),
         "code_challenge_method": "S256",
@@ -204,8 +205,9 @@ def _claims(id_token: str) -> dict:
     return claims
 
 
-def granted(provider: str, code: str, verifier: str, redirect: str) -> Granted:
-    """Trades the code the user came back with for the account's tokens and address."""
+def traded(provider: str, code: str, verifier: str, redirect: str, **scope) -> tuple[dict, dict]:
+    """Trades the code the user came back with for the account's tokens, and the claims that say
+    whose they are, its address among them."""
     client_id, secret = client(provider)
     answer = _token(
         provider,
@@ -215,16 +217,28 @@ def granted(provider: str, code: str, verifier: str, redirect: str) -> Granted:
         code=code,
         code_verifier=verifier,
         redirect_uri=redirect,
-        **_scope(provider),
+        **scope,
     )
     claims = _claims(str(answer.get("id_token", "")))
     address = str(claims.get("email") or claims.get("preferred_username") or "").strip().lower()
-    refresh, access = answer.get("refresh_token"), answer.get("access_token")
-    if claims.get("aud") != client_id or "@" not in address or not refresh or not access:
+    given = answer.get("refresh_token") and answer.get("access_token")
+    if claims.get("aud") != client_id or "@" not in address or not given:
         raise Failed("oauth_refused")
+    return answer, claims | {"address": address}
+
+
+def granted(provider: str, code: str, verifier: str, redirect: str) -> Granted:
+    """What the user signed in to connect as a mail account."""
+    answer, claims = traded(provider, code, verifier, redirect, **_scope(provider))
     way = WAYS[provider]
     personal = provider == Provider.MICROSOFT and claims.get("tid") == CONSUMERS
-    return Granted(address, refresh, access, way.imap, PERSONAL_SMTP if personal else way.smtp)
+    return Granted(
+        claims["address"],
+        answer["refresh_token"],
+        answer["access_token"],
+        way.imap,
+        PERSONAL_SMTP if personal else way.smtp,
+    )
 
 
 def forget(account: Account) -> None:

@@ -1,7 +1,17 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Circle, Plus, Settings, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Navigate, NavLink, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
+import {
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useMatch,
+  useNavigate,
+  useParams,
+  useRoutes,
+  useSearchParams,
+} from 'react-router';
 import { useSession } from '../auth';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ContainersView } from '../containers/all';
@@ -26,6 +36,7 @@ import {
   AppClientProvider,
   computerApi,
   refusalText,
+  useCloud,
   useCodeDeleted,
   useComputer,
   useComputers,
@@ -345,6 +356,9 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes(MACHINE_ROUTES);
   const docker = useEverywhere(detail.id, app).data?.hosts;
+  const [search] = useSearchParams();
+  const storage = useMatch('/computers/:id/storage') !== null;
+  const cloud = useCloud(detail.id, storage, search.get('refused'), t);
   const slots = useMemo<Slots>(
     () => ({
       guestCount: (guest) => (
@@ -402,7 +416,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
           </NavLink>
         ))}
       </nav>
-      <MachineSlots value={slots}>{pages}</MachineSlots>
+      <MachineSlots value={{ ...slots, cloud }}>{pages}</MachineSlots>
     </div>
   );
 }

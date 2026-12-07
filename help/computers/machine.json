@@ -26,15 +26,17 @@
     "frontend/src/machines/Overview.tsx#down": "0cb968c6670c",
     "frontend/src/machines/System.tsx#System": "ec829209c661",
     "frontend/src/machines/Guests.tsx#GuestGroups": "ca4f87be6137",
-    "frontend/src/machines/Backups.tsx#BackupParts": "5d972d8c26e0",
+    "frontend/src/machines/Backups.tsx#BackupParts": "c8fcaef8ab84",
     "frontend/src/machines/Backups.tsx#GuestBackup": "f46d83c31803",
-    "frontend/src/machines/Backups.tsx#RuleForm": "1aacdce17d0f",
+    "frontend/src/machines/BackupRule.tsx#RuleForm": "6e5ddef46805",
     "frontend/src/machines/Backups.tsx#CopyList": "c7c6322dceea",
     "frontend/src/machines/Disks.tsx#Pools": "b68edc9b0479",
     "frontend/src/machines/Ponistra.tsx#PonistraHere": "5d2e1bbe2d92",
     "frontend/src/machines/MachinePage.tsx#SignIn": "e45c02f21e40",
     "frontend/src/machines/MachinePage.tsx#Session": "d0470048466f",
     "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "279123ad52af",
-    "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de"
+    "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de",
+    "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
+    "backend/apps/computers/cloud.py#returned": "3a835f842903"
   }
 }

@@ -16,11 +16,11 @@
   "describes": {
     "frontend/src/computers/page.tsx#ComputersPage": "0d310efa9b9b",
     "frontend/src/computers/page.tsx#Side": "c85eba5107f3",
-    "frontend/src/computers/page.tsx#Pages": "c71bb9c5e5e7",
+    "frontend/src/computers/page.tsx#Pages": "2e8e00fc3530",
     "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",
     "frontend/src/computers/page.tsx#Removal": "ed8462636c2a",
-    "frontend/src/computers/data.ts#computerApi": "b09e1dc756db",
+    "frontend/src/computers/data.ts#computerApi": "e0b8aae72a4f",
     "backend/apps/computers/views.py#computers": "5e85d4789cfb",
     "backend/apps/computers/views.py#computer": "6877ee474bb1",
     "backend/apps/computers/views.py#taken_over": "8f05abddff7c",

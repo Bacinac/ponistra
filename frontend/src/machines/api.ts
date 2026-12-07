@@ -540,6 +540,24 @@ export interface Keep {
   monthly: number;
 }
 
+export const KEEPS = ['hourly', 'daily', 'weekly', 'monthly'] as const;
+
+/** A disk of the machine that backups may go to, by its filesystem. */
+export interface BackupDisk {
+  uuid: string;
+  label: string;
+  fstype: string;
+  size: number;
+  model: string;
+}
+
+/** A ZFS dataset of the machine's data. */
+export interface Dataset {
+  name: string;
+  type: 'filesystem' | 'volume';
+  used: number;
+}
+
 export interface BackupDataset {
   name: string;
   exclude?: string[];
@@ -738,6 +756,10 @@ export const useBackup = () =>
   useMachineQuery<BackupStatus>('/v1/backup', {
     refetchInterval: (query) => (query.state.data?.running ? WATCH : MINUTE),
   });
+
+export const useBackupDisks = () => useMachineQuery<BackupDisk[]>('/v1/backup/disks');
+
+export const useDatasets = () => useMachineQuery<Dataset[]>('/v1/datasets');
 
 export const useCopies = (filter: { guest?: string; dataset?: string } = {}) =>
   useMachineQuery<Copy[]>(`/v1/backup/copies?${new URLSearchParams(filter)}`);
