@@ -902,10 +902,11 @@ test('a backup rule is changed without its keys, which another place asks for', 
     'GET /api/v1/backup/copies': { body: [] },
     'GET /api/v1/backup/disks': { body: [] },
     'GET /api/v1/datasets': {
-      body: ['tank', 'tank/media', 'tank/media/tmp'].map((name) => ({
+      body: ['ponistra', 'tank', 'tank/media', 'tank/media/tmp'].map((name) => ({
         name,
         type: 'filesystem',
         used: 1,
+        guests: name === 'ponistra',
       })),
     },
     'PUT /api/v1/backup': { body: { rule: keyed.rule } },

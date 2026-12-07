@@ -556,6 +556,8 @@ export interface Dataset {
   name: string;
   type: 'filesystem' | 'volume';
   used: number;
+  /** Holds Incus' guests, which the backup rule copies one by one. */
+  guests?: boolean;
 }
 
 export interface BackupDataset {

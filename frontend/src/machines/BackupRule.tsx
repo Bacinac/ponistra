@@ -432,7 +432,7 @@ function Datasets({
   const { t } = useI18n();
   const datasets = useDatasets();
   const names = (datasets.data ?? [])
-    .filter((each) => each.type === 'filesystem')
+    .filter((each) => each.type === 'filesystem' && !each.guests)
     .map((each) => each.name);
   const free = names.filter(
     (name) => !chosen.some((each) => within(name, each.name) || within(each.name, name)),
