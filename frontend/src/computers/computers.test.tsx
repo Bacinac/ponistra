@@ -64,6 +64,7 @@ const desk = {
 test('a manager sees the computer, opens its recovery key and adds a manager', async () => {
   const added: unknown[] = [];
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [computer],
       orphaned: [],
@@ -164,6 +165,7 @@ test('an administrator makes a stick: the answers, then the code and install.con
 
 test("a machine's tabs lead to its pages from any of them", async () => {
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [computer],
       orphaned: [],
@@ -186,6 +188,7 @@ test("a machine's tabs lead to its pages from any of them", async () => {
 
 test('the list says what each computer is and what slows it; removing it offers its only key', async () => {
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [desk],
       orphaned: [],
@@ -224,6 +227,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
   const sent: unknown[] = [];
   const seated: unknown[] = [];
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [desk],
       orphaned: [],
@@ -282,6 +286,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
 test('a computer installed anew shows its old record replaced', async () => {
   const old = { ...desk, id: OLD, name: 'stari-stol', connected: false, replaced_by: 'recepcija' };
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [desk, old],
       orphaned: [],
@@ -341,7 +346,7 @@ const base = {
 };
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
-test('the first page shows every computer and Docker host, those with a problem first', async () => {
+test('the first page shows what cannot wait, then a line for every computer and Docker host', async () => {
   const named = (id: string, name: string, more: object) => ({ ...base, id, name, ...more });
   serve({
     'GET /api/computers': () => ({
@@ -380,10 +385,10 @@ test('the first page shows every computer and Docker host, those with a problem 
           name: 'cvor / dok',
           computer: 'c',
           guest: 'dok',
-          containers: [],
-          counts: { total: 9, running: 7, failed: 2 },
+          failed: [{ id: 'x', name: 'baza', status: 'Exited (1)' }],
+          counts: { total: 9, running: 7, failed: 1 },
         },
-        { host: 'nas', name: 'nas', containers: [], counts: { total: 4, running: 4, failed: 0 } },
+        { host: 'nas', name: 'nas', failed: [], counts: { total: 4, running: 4, failed: 0 } },
       ],
     }),
   });
@@ -392,26 +397,33 @@ test('the first page shows every computer and Docker host, those with a problem 
   const cvor = await screen.findByRole('article', { name: 'cvor' });
   await within(cvor).findByText('7 / 9');
   expect(screen.getAllByRole('article').map((each) => each.getAttribute('aria-label'))).toEqual([
+    'arhiva',
     'cvor',
     'dvor',
-    'arhiva',
     'nas',
     'blagajna',
   ]);
+  const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
+  expect(urgent.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+    'cvorSigurnosna kopija: Neuspjelo: 1',
+    'cvorVodi drugo računalo: web → pair-b',
+    'cvorVodi kopije: files',
+    'cvorZadržan web (the copy has run on pair-b)',
+    'dvorNije povezano',
+    'cvor / dokKontejneri koji ne rade: baza',
+  ]);
+  expect(urgent.getByRole('link', { name: 'baza' }).getAttribute('href')).toBe(
+    '/computers/containers/c/dok/c/baza',
+  );
 
   const tile = (card: HTMLElement, name: RegExp) => within(card).getByRole('link', { name });
   expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
   expect(tile(cvor, /^Gosti\s*2 \/ 3/).getAttribute('href')).toBe('/computers/c/guests');
-  expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata\s*Neuspjelo: 1/)).toBeTruthy();
-  expect(within(cvor).getByText(/Zadnja kopija gostiju:\s*prije 2 sata/)).toBeTruthy();
-  expect(within(cvor).getByText('Drži kopija: 1')).toBeTruthy();
-  expect(within(cvor).getByText('Vodi drugo računalo: web → pair-b')).toBeTruthy();
-  expect(within(cvor).getByText('Vodi kopije: files')).toBeTruthy();
-  expect(within(cvor).getByText('Zadržan web')).toBeTruthy();
+  expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata/)).toBeTruthy();
 
   const arhiva = screen.getByRole('article', { name: 'arhiva' });
-  expect(tile(arhiva, /^(CPU|Procesor)\s*Nije javljeno/)).toBeTruthy();
-  expect(tile(arhiva, /^Gosti\s*Nije javljeno/)).toBeTruthy();
+  expect(tile(arhiva, /^Procesor\s*—/)).toBeTruthy();
+  expect(tile(arhiva, /^Gosti\s*—/)).toBeTruthy();
   const dvor = screen.getByRole('article', { name: 'dvor' });
   expect(within(dvor).getByText(/^Nije povezano · zadnji put/)).toBeTruthy();
   expect(within(dvor).getAllByRole('link')).toHaveLength(1);

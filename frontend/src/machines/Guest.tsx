@@ -13,17 +13,21 @@ import {
   MachineError,
   underway,
   useGuest,
+  useHistory,
+  useMachine,
   useMachineWrite,
   type Guest as GuestData,
   type GuestAction,
 } from './api';
 import { Firewall } from './Firewall';
 import { statusTone } from './Guests';
+import { Load, machinePoints } from './Load';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
-import { PressureHistory } from './Pressure';
+import { PressureHistory, Sampled } from './Pressure';
 import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';
+import { Tabs } from './Tabs';
 import { Tasks } from './Tasks';
 
 const BUSY: Record<GuestAction, MessageKey> = {
@@ -45,11 +49,26 @@ export function Guest() {
   );
 }
 
+function GuestLoad({ guest }: { guest: string }) {
+  const { t } = useI18n();
+  const history = useHistory('90m', guest);
+  const machine = useMachine();
+  return (
+    <section aria-label={t('machine.page.pressure')}>
+      <Sampled query={history}>
+        {(points) =>
+          machine.data && <Load points={machinePoints(points, machine.data.hardware.cpus)} />
+        }
+      </Sampled>
+    </section>
+  );
+}
+
 function GuestParts({ guest }: { guest: GuestData }) {
   const { t } = useI18n();
   const format = useFormats();
   const keeps = useKeeps();
-  const { guestContainers } = useSlots();
+  const containers = useSlots().guestContainers?.(guest);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const act = useMachineWrite((api, { action, force }: { action: GuestAction; force: boolean }) =>
@@ -65,6 +84,48 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const kind = guestClass(guest);
   const others = foreign(guest, useContext(MachineAccount));
   const disks = Object.entries(guest.disk ?? {});
+  const details = (
+    <Facts>
+      <Fact label="machine.guest.kind">{guest.kind}</Fact>
+      {guest.description && <Fact label="machine.guest.template">{guest.description}</Fact>}
+      <Fact label="machine.guest.class">{kind ? t(`machine.class.${kind}`) : '—'}</Fact>
+      {guest.owner && <Fact label="machine.guest.owner">{guest.owner}</Fact>}
+      <Fact label="machine.guest.autostart">
+        {t(guest.autostart ? 'machine.yes' : 'machine.no')}
+      </Fact>
+      <Fact label="machine.memory">
+        {guest.memory ? format.bytes(guest.memory) : '—'}
+        {guest.memory_peak > 0 && (
+          <span className="text-xs text-muted">
+            {' '}
+            · {t('machine.guest.peak')} {format.bytes(guest.memory_peak)}
+          </span>
+        )}
+      </Fact>
+      <Fact label="machine.limits">
+        {[
+          guest.cpu_limit && `${guest.cpu_limit} ${t('machine.cpus')}`,
+          guest.memory_limit && format.size(guest.memory_limit),
+        ]
+          .filter(Boolean)
+          .join(' · ') || '—'}
+      </Fact>
+      {disks.length > 0 && (
+        <Fact label="machine.disk">
+          {disks.map(([device, size]) => `${device} ${format.bytes(size)}`).join(' · ')}
+        </Fact>
+      )}
+      <Fact label="machine.addresses">
+        <span className="font-mono text-xs">
+          {guest.addresses?.map((each) => `${each.address} (${each.interface})`).join(', ') || '—'}
+        </span>
+      </Fact>
+      {running && <Fact label="machine.guest.processes">{format.number(guest.processes)}</Fact>}
+      <Fact label="machine.guest.snapshotPolicy">{keeps(guest.snapshot_policy) || '—'}</Fact>
+      <Fact label="machine.guest.createdAt">{format.date(guest.created_at)}</Fact>
+      <Fact label="machine.guest.lastUsedAt">{format.date(guest.last_used_at)}</Fact>
+    </Facts>
+  );
 
   return (
     <>
@@ -179,59 +240,51 @@ function GuestParts({ guest }: { guest: GuestData }) {
             {t('machine.guest.replacedDelete')}
           </p>
         )}
-        <Facts>
-          <Fact label="machine.guest.kind">{guest.kind}</Fact>
-          {guest.description && <Fact label="machine.guest.template">{guest.description}</Fact>}
-          <Fact label="machine.guest.class">{kind ? t(`machine.class.${kind}`) : '—'}</Fact>
-          {guest.owner && <Fact label="machine.guest.owner">{guest.owner}</Fact>}
-          <Fact label="machine.guest.autostart">
-            {t(guest.autostart ? 'machine.yes' : 'machine.no')}
-          </Fact>
-          <Fact label="machine.memory">
-            {guest.memory ? format.bytes(guest.memory) : '—'}
-            {guest.memory_peak > 0 && (
-              <span className="text-xs text-muted">
-                {' '}
-                · {t('machine.guest.peak')} {format.bytes(guest.memory_peak)}
-              </span>
-            )}
-          </Fact>
-          <Fact label="machine.limits">
-            {[
-              guest.cpu_limit && `${guest.cpu_limit} ${t('machine.cpus')}`,
-              guest.memory_limit && format.size(guest.memory_limit),
-            ]
-              .filter(Boolean)
-              .join(' · ') || '—'}
-          </Fact>
-          {disks.length > 0 && (
-            <Fact label="machine.disk">
-              {disks.map(([device, size]) => `${device} ${format.bytes(size)}`).join(' · ')}
-            </Fact>
-          )}
-          <Fact label="machine.addresses">
-            <span className="font-mono text-xs">
-              {guest.addresses?.map((each) => `${each.address} (${each.interface})`).join(', ') ||
-                '—'}
-            </span>
-          </Fact>
-          {running && <Fact label="machine.guest.processes">{format.number(guest.processes)}</Fact>}
-          <Fact label="machine.guest.snapshotPolicy">{keeps(guest.snapshot_policy) || '—'}</Fact>
-          <Fact label="machine.guest.createdAt">{format.date(guest.created_at)}</Fact>
-          <Fact label="machine.guest.lastUsedAt">{format.date(guest.last_used_at)}</Fact>
-        </Facts>
       </section>
-      {guestContainers?.(guest)}
-      {!underway(guest) && guest.status !== 'Error' && (
-        <>
-          <Snapshots guest={guest} files={!others} />
-          <GuestBackup guest={guest} />
-          <GuestStandby guest={guest.name} />
-          <Firewall guest={guest.name} />
-          <PressureHistory guest={guest.name} />
-        </>
-      )}
-      <Tasks target={guest.name} />
+      {running && <GuestLoad guest={guest.name} />}
+      <Tabs
+        label={guest.name}
+        tabs={[
+          ...(containers
+            ? [{ id: 'containers', label: t('docker.kind.containers'), content: () => containers }]
+            : []),
+          { id: 'details', label: t('machine.guest.details'), content: () => details },
+          ...(underway(guest) || guest.status === 'Error'
+            ? []
+            : [
+                {
+                  id: 'snapshots',
+                  label: t('machine.snapshots'),
+                  content: () => <Snapshots guest={guest} files={!others} />,
+                },
+                {
+                  id: 'backup',
+                  label: t('machine.backup'),
+                  content: () => (
+                    <>
+                      <GuestBackup guest={guest} />
+                      <GuestStandby guest={guest.name} />
+                    </>
+                  ),
+                },
+                {
+                  id: 'firewall',
+                  label: t('machine.firewall'),
+                  content: () => <Firewall guest={guest.name} />,
+                },
+                {
+                  id: 'history',
+                  label: t('machine.page.pressure'),
+                  content: () => <PressureHistory guest={guest.name} />,
+                },
+              ]),
+          {
+            id: 'tasks',
+            label: t('machine.tasks'),
+            content: () => <Tasks target={guest.name} />,
+          },
+        ]}
+      />
       {deleting && (
         <ConfirmDialog
           heading={t('machine.guest.deleteHeading')}

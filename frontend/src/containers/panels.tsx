@@ -4,7 +4,7 @@ import { Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { lazily } from '../lazily';
 import { codeText } from '../tree';
-import { CONTAINERS, dockerError, logsPath, stackPath, streamed, type Verb } from './data';
+import { CONTAINERS, dockerError, logsPath, streamed, type Verb } from './data';
 
 const TerminalPanel = lazily(() => import('../Terminal'), 'TerminalPanel');
 
@@ -12,7 +12,15 @@ const TerminalPanel = lazily(() => import('../Terminal'), 'TerminalPanel');
 const KEPT = 400_000;
 const TAIL = 500;
 
-function Stream({ text, failure }: { text: string; failure: string | null }) {
+function Stream({
+  text,
+  failure,
+  label,
+}: {
+  text: string;
+  failure: string | null;
+  label?: string;
+}) {
   const end = useRef<HTMLPreElement>(null);
   useEffect(() => {
     const element = end.current;
@@ -24,6 +32,8 @@ function Stream({ text, failure }: { text: string; failure: string | null }) {
       <pre
         ref={end}
         tabIndex={0}
+        aria-label={label}
+        role={label && 'log'}
         className="h-[60dvh] overflow-auto rounded border border-line bg-raised p-2 font-mono text-xs whitespace-pre-wrap break-all"
       >
         {text}
@@ -60,7 +70,19 @@ function useStreamed(
   return { text, failure, running };
 }
 
+interface Logged {
+  host: string;
+  container: string;
+}
+
 /** A container's log as it is written, its last lines first. */
+export function Logs({ host, container, label }: Logged & { label?: string }) {
+  const { text, failure } = useStreamed((heard, signal) =>
+    streamed(logsPath(host, container, TAIL), heard, signal),
+  );
+  return <Stream text={text} failure={failure} label={label} />;
+}
+
 export function LogsDialog({
   host,
   container,
@@ -73,25 +95,20 @@ export function LogsDialog({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const { text, failure } = useStreamed((heard, signal) =>
-    streamed(logsPath(host, container, TAIL), heard, signal),
-  );
   return (
     <Modal heading={t('docker.logsOf').replace('{name}', name)} wide onClose={onClose}>
-      <Stream text={text} failure={failure} />
+      <Logs host={host} container={container} />
     </Modal>
   );
 }
 
-/** compose running one verb in the stack's folder, what it writes as it goes, and how it ended. */
+/** A verb running for a stack, what it writes as it goes, and how it ended. */
 export function OutputDialog({
-  host,
-  path,
+  at,
   verb,
   onClose,
 }: {
-  host: string;
-  path: string;
+  at: string;
   verb: Verb;
   onClose: () => void;
 }) {
@@ -103,7 +120,7 @@ export function OutputDialog({
     (heard, signal) => {
       let left = '';
       return streamed(
-        stackPath(host, path),
+        at,
         (piece) => {
           const lines = (left + piece).split('\n');
           left = lines.pop() ?? '';

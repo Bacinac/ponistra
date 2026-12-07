@@ -4,7 +4,9 @@ import type { Guest } from './api';
 /** What only Ponistra knows of a machine, drawn in places its pages leave for it; the machine's
  * own page, whose bundle holds none of the application, leaves them empty. */
 export interface Slots {
-  /** Under a guest's row and on its page. */
+  /** In a guest's row: how many containers it has. */
+  guestCount?: (guest: Guest) => ReactNode;
+  /** The first tab of a guest's page; nothing for a guest without containers. */
   guestContainers?: (guest: Guest) => ReactNode;
   /** On Overview. */
   failedContainers?: ReactNode;

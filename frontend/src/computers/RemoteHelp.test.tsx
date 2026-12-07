@@ -43,6 +43,7 @@ const asked = {
 
 function served(handlers: Parameters<typeof serve>[0]) {
   serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [desk],
       orphaned: [],

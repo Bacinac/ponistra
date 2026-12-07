@@ -5094,10 +5094,14 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     text file has. The host itself lists its containers, images, volumes and networks, and
     prunes them: a prune removes exactly what the lists mark unused, named volumes and tagged
     images included, not Docker's narrower default of dangling images and anonymous volumes.
-  - *Hosts stand in Računala* (changed 2026-12-07, RC43): *Containers* in its side column lists the
-    containers of every host, the failed ones first, with each host's page below it and the hosts'
-    setup for administrators; a machine's pages show its guests' containers. Files keeps only the
-    stack beside its folder.
+  - *Hosts stand in Računala* (changed 2026-12-07, RC43, RC44; Ivo: „neko unificirano sučelje koje
+    će prikazivati sve bitno i koje neće zapljusnuti s podacima odjednom … jedino hitne stvari se
+    moraju pokazat na početku”). A server, a guest's Docker, an SSH host, a stack and a container
+    are each the same single line of state, CPU, memory, network and what it holds; a click opens
+    the next level, and what cannot wait stands above, only while there is any. A host's page has
+    its charts and a line for each stack, a container's its buttons, charts, log and record. One
+    daemon reached both ways is shown once, as the guest. The course is a day of samples in the
+    backend's memory, never in the database. Files keeps only the stack beside its folder.
   - *Incus stays with Ponistra OS's „Računala”* (its D11): machines and their guests, through its
     agent. A guest is a source in Files, and Docker in a guest is a Docker host like any other,
     reached through the machine's link instead of SSH (DT9): the agent runs `dial-stdio` and the

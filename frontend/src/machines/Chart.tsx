@@ -253,7 +253,7 @@ export function Sparkline({
       preserveAspectRatio="none"
       role="img"
       aria-label={label}
-      className="block h-7 w-full"
+      className="block h-5 w-full"
     >
       {points.length > 1 && (
         <polyline

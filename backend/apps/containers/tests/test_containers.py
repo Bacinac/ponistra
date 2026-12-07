@@ -13,6 +13,7 @@ from apps.containers import reach, shell
 from apps.containers.engine import Process
 from apps.containers.models import Host
 from apps.core.asyncdb import database
+from apps.locations import reach as locations
 from apps.locations import sftp
 from apps.locations.models import Location
 from apps.locations.remote import Failed
@@ -29,6 +30,7 @@ STACK = """services:
     pull_policy: never
     command: ["sh", "-c", "echo zdravo; exec sleep 3600"]
     stop_grace_period: 1s
+    environment: {KEY: secret}
 """
 
 
@@ -197,9 +199,25 @@ async def test_a_stack_is_brought_up_watched_stopped_and_taken_down_on_the_host(
         assert [(each["service"], each["state"]) for each in running] == [("app", "running")]
         container = running[0]["id"]
 
-        everything = (await browser.get(f"{base}/containers")).json()["containers"]
-        mine = next(each for each in everything if each["id"].startswith(container))
-        assert (mine["project"], mine["service"]) == (name, "app")
+        stacks = (await browser.get(f"{base}/containers")).json()["stacks"]
+        mine = next(each for each in stacks if each["name"] == name)
+        assert mine["containers"][0]["id"].startswith(container)
+        assert (mine["containers"][0]["service"], mine["strays"]) == ("app", [])
+        assert mine["verbs"] == ["up", "pull", "restart", "stop", "down"]
+        again = await browser.post(f"{base}/stacks/{name}", {"verb": "restart"}, content_type=JSON)
+        streamed = b"".join([each async for each in again.streaming_content])
+        assert json.loads(streamed.splitlines()[-1]) == {"status": 0}, streamed
+        one = (await browser.get(f"{base}/containers/{container}")).json()
+        assert one["environment"] == ["KEY"]
+        told = await browser.post(f"{base}/containers/{container}/environment")
+        assert (
+            told.json()["environment"] == {"KEY": "secret"} and told["Cache-Control"] == "no-store"
+        )
+        held_location = await database(Location.objects.get)(pk=location["id"])
+        remote = await locations.reached(held_location)
+        disk = await remote.disk()
+        await remote.close()
+        assert 0 < disk["share"] < 100
         images = (await browser.get(f"{base}/images")).json()["images"]
         assert any("ponistra/test:1" in each["tags"] and each["used"] for each in images)
         networks = (await browser.get(f"{base}/networks")).json()["networks"]

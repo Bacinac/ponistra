@@ -390,10 +390,13 @@ export class TableView implements NodeView {
     }
   }
 
-  /** The number format of the cells, or none. */
+  /** The number format of the cells, or none. Only the cells' names are needed, so a table just
+   * made takes it before its rows come. */
   setFormat(rect: Rect, code: string | null): void {
     const lines = this.lines;
-    if (!lines || !this.loaded(rect)) return;
+    if (!lines) return;
+    const named = placesOf(rect.top, rect.bottom).every((row) => lines.rowId(row) !== undefined);
+    if (!named && !this.loaded(rect)) return;
     const cells: object[] = [];
     const shown: Record<string, Shown | null> = {};
     for (const placed of this.layout.cellsIn(rect)) {

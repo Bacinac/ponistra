@@ -82,6 +82,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   const added = page.getByRole('dialog', { name: 'Novi Docker domaćin' });
   await added.getByLabel('Lokacija').selectOption({ label: name });
   await added.getByRole('button', { name: 'Dodaj' }).click();
+  await hosts.getByText('Ključevi', { exact: true }).click();
   const row = hosts.getByRole('listitem').filter({ hasText: name });
   const authorized = (await row.locator('code').textContent())!;
   expect(authorized).toMatch(/^restrict,command="c=\$SSH_ORIGINAL_COMMAND; .*" ssh-ed25519 /);
@@ -119,21 +120,34 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
 
   await page.goto(`/computers/containers/${locationId}`);
   await expect(page.getByText(/Docker \d+\.\d+/)).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: `${folder}-app-1` })).toContainText(
-    'radi',
-  );
+  const line = page.getByRole('article', { name: folder, exact: true });
+  await expect(line).toContainText('1 / 1');
+  await line.getByRole('button', { name: folder }).click();
+  const container = page.getByRole('article', { name: `${folder}-app-1` });
+  await expect(container).toContainText('radi');
   await page.getByRole('tab', { name: 'Slike' }).click();
+  await page.getByText('U upotrebi').click();
   await expect(page.getByRole('listitem').filter({ hasText: 'ponistra/test:1' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Kontejneri' }).click();
+  await line.getByRole('button', { name: folder }).click();
+  await container.getByRole('link', { name: `${folder}-app-1`, exact: true }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Zapisi' })).toContainText('zdravo');
+  await page.getByRole('button', { name: 'Ponovno pokreni' }).click();
+  await page.getByRole('tab', { name: 'Pojedinosti' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Pojedinosti' })).toContainText('sleep 3600');
 
   await page.goto(folderUrl);
   await stack.getByRole('button', { name: 'Radnje' }).first().click();
   await page.getByRole('menuitem', { name: 'Spusti' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Spusti' }).click();
   const down = page.getByRole('dialog', { name: 'Spusti' });
   await expect(down.getByRole('status')).toHaveText('Gotovo.', { timeout: 60_000 });
   await page.keyboard.press('Escape');
   await expect(stack).toContainText('Stog nije pokrenut.');
 
   await page.goto('/computers/containers');
+  await hosts.getByText('Ključevi', { exact: true }).click();
   await row.getByRole('button', { name: 'Radnje' }).click();
   await page.getByRole('menuitem', { name: 'Ukloni domaćina' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Ukloni domaćina' }).click();

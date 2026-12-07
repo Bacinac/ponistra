@@ -1,5 +1,5 @@
 import { Play, RotateCw, Square } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
@@ -7,19 +7,21 @@ import { useI18n } from '../i18n';
 import { button, primaryButton } from '../styles';
 import {
   GROUPS,
-  guestClass,
   guestGroup,
   guestPath,
   underway,
   useBackup,
   useGuests,
   useImage,
+  useMachine,
   useMachineWrite,
+  usePressure,
   useRecipes,
   useStandbys,
   type Coverage,
   type Guest,
   type GuestAction,
+  type PressureNow,
   type Recipe,
 } from './api';
 import { LastCopy } from './Backups';
@@ -95,7 +97,10 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const recipes = useRecipes();
   const backup = useBackup();
   const standbys = useStandbys();
-  const { guestContainers } = useSlots();
+  const { guestCount } = useSlots();
+  const pressure = usePressure();
+  const cpus = useMachine().data?.hardware.cpus;
+  const loads = pressure.data?.guests;
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
   const ruled = !!backup.data?.rule;
@@ -151,22 +156,23 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
             <>
               <th>{t('machine.guest')}</th>
               <th>{t('machine.state')}</th>
-              <th>{t('machine.guest.class')}</th>
-              <th>{t('machine.memory')}</th>
-              <th>{t('machine.addresses')}</th>
-              <th>{t('machine.guest.opens')}</th>
-              <th>{t('machine.snapshots')}</th>
+              <th>{t('machine.resource.cpu')}</th>
+              <th>{t('machine.resource.memory')}</th>
+              <th>{t('machine.chart.network')}</th>
+              {guestCount && <th>{t('docker.kind.containers')}</th>}
               <th>{t('machine.backup.last')}</th>
             </>
           }
           actions={actionsOf}
-          under={guestContainers}
         >
           {(guest, { opener }) => (
             <GuestRow
               guest={guest}
               opener={opener}
               recipe={list.find((each) => each.id === guest.recipe)}
+              load={loads?.find((each) => each.name === guest.name)}
+              cpus={cpus}
+              containers={guestCount && <td>{guestCount(guest)}</td>}
               coverage={coverage(guest.name)}
               ruled={ruled}
               held={standbys.data?.find((each) => each.guest === guest.name)?.held}
@@ -182,6 +188,9 @@ function GuestRow({
   guest,
   opener,
   recipe,
+  load,
+  cpus,
+  containers,
   coverage,
   ruled,
   held,
@@ -189,13 +198,15 @@ function GuestRow({
   guest: Guest;
   opener: ChoiceRow['opener'];
   recipe: Recipe | undefined;
+  load: PressureNow['guests'][number] | undefined;
+  cpus: number | undefined;
+  containers: ReactNode;
   coverage: Coverage | undefined;
   ruled: boolean;
   held: string | undefined;
 }) {
   const { t } = useI18n();
   const format = useFormats();
-  const kind = guestClass(guest);
   return (
     <>
       <td>
@@ -222,20 +233,19 @@ function GuestRow({
           </span>
         )}
       </td>
-      <td>{kind ? t(`machine.class.${kind}`) : '—'}</td>
+      <td className="tabular-nums">
+        {load && cpus ? format.percent((load.values.cpu / cpus) * 100) : '—'}
+      </td>
       <td className="tabular-nums">
         {guest.memory ? format.bytes(guest.memory) : '—'}
         {guest.memory_limit && (
           <span className="text-xs text-muted"> / {format.size(guest.memory_limit)}</span>
         )}
       </td>
-      <td className="font-mono text-xs">
-        {guest.addresses?.map((each) => each.address).join(', ') || '—'}
+      <td className="tabular-nums">
+        {load ? format.rate(load.values.receive + load.values.send) : '—'}
       </td>
-      <td className="font-mono text-xs">
-        {recipe?.open === 'any' ? t('machine.firewall.any') : recipe?.open || '—'}
-      </td>
-      <td className="tabular-nums">{format.number(guest.snapshots)}</td>
+      {containers}
       <td>
         <LastCopy coverage={coverage} ruled={ruled} />
       </td>

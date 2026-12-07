@@ -1,6 +1,5 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { Alerts } from './Alerts';
 import {
   underway,
@@ -10,12 +9,10 @@ import {
   useMachine,
   useStandbys,
   type Guest,
-  type History,
-  type Machine,
 } from './api';
-import { Plot, Swatch } from './Chart';
 import { statusTone } from './Guests';
-import { card, Failure, HealthPill, Loaded, Pill, useFormats } from './parts';
+import { Load, machinePoints } from './Load';
+import { card, Failure, HealthPill, Loaded, Pill } from './parts';
 import { Sampled } from './Pressure';
 import { useSlots } from './slots';
 import { Held } from './Standby';
@@ -38,7 +35,13 @@ export function Overview() {
             </div>
             <section aria-label={t('machine.page.pressure')}>
               <Sampled query={history}>
-                {(points) => <Load points={points} hardware={hardware} />}
+                {(points) => (
+                  <Load
+                    points={machinePoints(points, hardware.cpus)}
+                    memory={hardware.memory}
+                    to="pressure"
+                  />
+                )}
               </Sampled>
             </section>
             {os.variant === 'base' && <DownGuests />}
@@ -85,109 +88,6 @@ function Faults() {
         </div>
       )}
     </section>
-  );
-}
-
-type Points = History['points'];
-
-function Load({ points, hardware }: { points: Points; hardware: Machine['hardware'] }) {
-  const format = useFormats();
-  const all = (of: (values: Points[number]['values']) => number) =>
-    points.map((point) => of(point.values));
-  return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <LoadTile
-        title="machine.resource.cpu"
-        points={points}
-        series={[
-          { label: 'machine.resource.cpu', values: all(({ cpu }) => (cpu / hardware.cpus) * 100) },
-        ]}
-        format={format.percent}
-        whole={100}
-      />
-      <LoadTile
-        title="machine.resource.memory"
-        points={points}
-        series={[{ label: 'machine.resource.memory', values: all(({ memory }) => memory) }]}
-        format={format.bytes}
-        whole={hardware.memory}
-      />
-      <LoadTile
-        title="machine.chart.disk"
-        points={points}
-        series={[
-          { label: 'machine.measure.read', values: all(({ read }) => read) },
-          { label: 'machine.measure.write', values: all(({ write }) => write) },
-        ]}
-        format={format.rate}
-      />
-      <LoadTile
-        title="machine.chart.network"
-        points={points}
-        series={[
-          { label: 'machine.measure.receive', values: all(({ receive }) => receive) },
-          { label: 'machine.measure.send', values: all(({ send }) => send) },
-        ]}
-        format={format.rate}
-      />
-    </div>
-  );
-}
-
-function LoadTile({
-  title,
-  points,
-  series,
-  format,
-  whole,
-}: {
-  title: MessageKey;
-  points: Points;
-  series: { label: MessageKey; values: number[] }[];
-  format: (value: number) => string;
-  whole?: number;
-}) {
-  const { t } = useI18n();
-  const named = series.map((each) => ({ ...each, label: t(each.label) }));
-  const last = named.map(({ label, values }) => ({ label, value: format(values.at(-1)!) }));
-  const single = last.length === 1;
-  return (
-    <Link
-      to="pressure"
-      aria-label={[
-        t(title),
-        ...last.map(({ label, value }) => (single ? value : `${label} ${value}`)),
-      ].join(' · ')}
-      className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-raised p-3 hover:border-accent"
-    >
-      <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-        <span className="font-medium">{t(title)}</span>
-        <span className="flex flex-wrap gap-x-4">
-          {last.map(({ label, value }, index) => (
-            <span key={label} className="flex items-center gap-1.5 tabular-nums">
-              {!single && (
-                <>
-                  <Swatch index={index} />
-                  <span className="text-xs text-muted">{label}</span>
-                </>
-              )}
-              {value}
-              {single && whole !== undefined && whole !== 100 && (
-                <span className="text-xs text-muted">/ {format(whole)}</span>
-              )}
-            </span>
-          ))}
-        </span>
-      </span>
-      <Plot
-        title={t(title)}
-        times={points.map((point) => new Date(point.at))}
-        series={named}
-        format={format}
-        height={110}
-        whole={whole}
-      />
-    </Link>
   );
 }
 

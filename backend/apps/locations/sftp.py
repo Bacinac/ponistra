@@ -43,6 +43,8 @@ OPENDIR, READDIR, REMOVE, MKDIR, RMDIR, REALPATH, STAT, RENAME = 11, 12, 13, 14,
 READLINK = 19
 EXTENDED = 200
 STATUS, HANDLE, DATA, NAME, ATTRS = 101, 102, 103, 104, 105
+EXTENDED_REPLY = 201
+STATVFS = "statvfs@openssh.com"
 OK, EOF, NO_SUCH_FILE, PERMISSION_DENIED, FAILURE = 0, 1, 2, 3, 4
 A_SIZE, A_UIDGID, A_PERMISSIONS, A_ACMODTIME, A_EXTENDED = 0x1, 0x2, 0x4, 0x8, 0x80000000
 O_READ, O_WRITE, O_CREAT, O_TRUNC, O_EXCL = 0x1, 0x2, 0x8, 0x10, 0x20
@@ -584,6 +586,15 @@ class Connection:
     async def stat(self, path: str, follow: bool = True) -> dict:
         return (await self._expected(ATTRS, STAT if follow else LSTAT, _string(path))).attrs()
 
+    async def space(self, path: str) -> tuple[int, int] | None:
+        """The bytes of the disk the path is on and those free on it, None from a server without
+        OpenSSH's extension."""
+        if STATVFS not in self.extensions:
+            return None
+        reader = await self._expected(EXTENDED_REPLY, EXTENDED, _string(STATVFS), _string(path))
+        _, unit, blocks, _, available = (reader.u64() for _ in range(5))
+        return unit * blocks, unit * available
+
     async def open_file(self, path: str, flags: int, permissions: int | None = None) -> bytes:
         given = _attrs(permissions)
         return (await self._expected(HANDLE, OPEN, _string(path), _u32(flags), given)).raw()
@@ -715,6 +726,13 @@ class Sftp:
 
     async def stat(self, path: str) -> Entry:
         return _entry(posixpath.basename(path), await self.link.stat(self._real(path)))
+
+    async def disk(self) -> dict | None:
+        """The folder the location opens at and how full its disk is, in percent."""
+        found = await self.link.space(self.link.start)
+        if not found or not found[0]:
+            return None
+        return {"name": self.link.start, "share": round(100 * (1 - found[1] / found[0]), 1)}
 
     async def described(self, path: str) -> Stat:
         real = self._real(path)

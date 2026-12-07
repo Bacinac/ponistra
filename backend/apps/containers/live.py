@@ -1,5 +1,6 @@
 """What changes on a Docker host reaches the pages as it happens (D55): one stream of the daemon's
-events per host, each event telling `/api/live` that the area `containers` changed. A host is a
+events per host, each event telling `/api/live` that the area `containers` changed; while it
+lasts, what the containers take is sampled too (`course`). A host is a
 location, or a running guest of a machine on its link (DT12), watched as an account that may open
 it: its owner's alone where it has one. A host that cannot be reached is tried again later, waiting
 longer each time it fails; a guest without Docker once it starts anew."""
@@ -18,9 +19,10 @@ from apps.computers import link
 from apps.computers.models import Computer, Manager
 from apps.core.asyncdb import database
 from apps.locations import guests
+from apps.locations import reach as locations
 from apps.locations.remote import Failed
 
-from . import reach
+from . import course, reach
 from .engine import Engine, path_of
 from .models import Host
 
@@ -62,11 +64,13 @@ EVENTS = {
 
 @dataclass
 class Watch:
-    """A host to watch: `opening` gives its daemon, None once it is no host; `over` tells by an
-    error that it is not to be tried again."""
+    """A host to watch, as the pages name it: `opening` gives its daemon, None once it is no host;
+    `over` tells by an error that it is not to be tried again, `disk` how full its disk is."""
 
+    host: str
     opening: Callable[[], Awaitable[Engine | None]]
     over: Callable[[str], bool] = lambda error: False
+    disk: course.Disk | None = None
 
 
 _hosts_changed: asyncio.Event | None = None
@@ -93,6 +97,21 @@ def _location(pk) -> Engine | None:
     return held and reach.engine(held)
 
 
+async def _disk(pk) -> dict | None:
+    held = await database(Host.objects.select_related("location").filter(pk=pk).first)()
+    if held is None:
+        return None
+    try:
+        remote = await locations.reached(held.location)
+        try:
+            return await remote.disk()
+        finally:
+            await remote.close()
+    except (Failed, OSError) as error:
+        log.info("disk of docker host %s: %s", pk, error)
+        return None
+
+
 def _computers() -> list[tuple[Computer, list[str]]]:
     """Every machine with the accounts that manage it."""
     accounts: dict = {}
@@ -113,7 +132,7 @@ def _guest(computer: Computer, guest: dict, account: str) -> Watch:
         told = reach.hostless(computer.pk, name, guest.get("recipe", ""), started, error)
         return told and reach.without(computer.pk, name, started)
 
-    return Watch(opening, over)
+    return Watch(f"{computer.pk}/{name}", opening, over)
 
 
 async def _guests(watched: dict[Hashable, Watch]) -> dict[Hashable, Watch]:
@@ -134,8 +153,8 @@ async def _guests(watched: dict[Hashable, Watch]) -> dict[Hashable, Watch]:
     return found
 
 
-async def _watched(engine: Engine) -> None:
-    """The host's events as long as its daemon sends them."""
+async def _watched(engine: Engine, watch: Watch) -> None:
+    """The host's events as long as its daemon sends them, its containers sampled meanwhile."""
     query = {"filters": json.dumps(EVENTS)}
     async with engine.answer("GET", path_of("/events", query)) as (answer, _):
         await database(_told)()
@@ -147,10 +166,14 @@ async def _watched(engine: Engine) -> None:
             pending = None
             loop.create_task(database(_told)())
 
-        with suppress(OSError, ValueError, asyncio.IncompleteReadError):
-            async for _ in answer.body():
-                if pending is None:
-                    pending = loop.call_later(GATHERED, tell)
+        sampling = asyncio.create_task(course.sampling(watch.host, engine, watch.disk))
+        try:
+            with suppress(OSError, ValueError, asyncio.IncompleteReadError):
+                async for _ in answer.body():
+                    if pending is None:
+                        pending = loop.call_later(GATHERED, tell)
+        finally:
+            sampling.cancel()
     # The host stopped answering, which its pages show.
     await database(_told)()
 
@@ -161,7 +184,7 @@ async def _kept(name: Hashable, watch: Watch) -> None:
         try:
             if (engine := await watch.opening()) is None:
                 return
-            await _watched(engine)
+            await _watched(engine, watch)
             retry = FIRST_RETRY
         except (Failed, OSError, asyncio.IncompleteReadError, RuntimeError) as error:
             log.info("docker events of %s: %s", name, error)
@@ -200,7 +223,12 @@ async def _follow_locations() -> None:
         while True:
             _hosts_changed.clear()
             hosts = await database(_hosts)()
-            watching.only({pk: Watch(partial(database(_location), pk)) for pk in hosts})
+            watching.only(
+                {
+                    pk: Watch(str(pk), partial(database(_location), pk), disk=partial(_disk, pk))
+                    for pk in hosts
+                }
+            )
             await _hosts_changed.wait()
     finally:
         await watching.ended()

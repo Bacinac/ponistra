@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** A part of a settings page: its heading with what it does at the right, what it holds below. */
@@ -24,3 +25,25 @@ export function Headed({
 /** A field and its buttons in one row, wrapping under the field where the row is narrow. */
 export const inline = 'flex flex-wrap items-end gap-2';
 export const inlineField = 'flex min-w-48 flex-1 flex-col gap-1 text-sm';
+
+/** A list that stays closed under its heading until it is asked for. */
+export function Folded({
+  heading,
+  note,
+  children,
+}: {
+  heading: string;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group flex flex-col rounded-lg border border-line">
+      <summary className="flex cursor-pointer items-center gap-2 px-4 py-2 hover:bg-hover">
+        <ChevronRight size={16} aria-hidden className="shrink-0 text-muted group-open:rotate-90" />
+        <span className="font-semibold">{heading}</span>
+        {note && <span className="text-sm text-muted tabular-nums">{note}</span>}
+      </summary>
+      <div className="px-4 pt-1 pb-3">{children}</div>
+    </details>
+  );
+}

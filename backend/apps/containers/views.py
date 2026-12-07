@@ -7,7 +7,6 @@ a fresh confirmation."""
 import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
-from datetime import UTC, datetime, timedelta
 from functools import partial
 from urllib.parse import urlsplit
 
@@ -23,9 +22,10 @@ from apps.locations import reach as locations
 from apps.locations.models import Location
 from apps.locations.remote import Failed, asked
 
-from . import compose, live, reach
-from .engine import Engine, Refusal, failed, frames, judged, part, path_of
+from . import compose, course, live, reach, stacks
+from .engine import Refusal, frames, part, path_of
 from .models import Host
+from .stacks import when
 
 CHANGES = ("POST", "DELETE")
 KINDS = ("containers", "images", "volumes", "networks")
@@ -36,13 +36,12 @@ PRUNED = {
     "networks": ("/networks/prune", None),
     "builder": ("/build/prune", None),
 }
-ACTIONS = ("start", "stop", "restart")
+ACTIONS = ("start", "stop", "restart", "pause", "unpause", "kill")
 TAIL = 500
+INFO = path_of("/info")
 # How long one host may take to list its containers before it counts as unreachable.
 ALL_WAIT = 20
 MOST_TAIL = 10_000
-# Seconds between the two samples a container's CPU is counted from.
-SAMPLED = 1
 # Docker's own networks, which are never removed.
 BUILT_IN = {"bridge", "host", "none"}
 
@@ -69,6 +68,11 @@ def answered(view):
     answering.__name__ = view.__name__
     answering.__doc__ = view.__doc__
     return answering
+
+
+def _host(where: dict) -> str:
+    """The host as the pages name it."""
+    return str(where["pk"]) if "pk" in where else f"{where['computer']}/{where['guest']}"
 
 
 def _described(held: Host) -> dict:
@@ -156,6 +160,7 @@ async def host(request, **where):
     version = await engine.get("/version")
     reach.answered(where)
     info = await engine.get("/info")
+    held = course.course(_host(where))
     return JsonResponse(
         (_described(docker.held) if docker.held else docker.shown)
         | {
@@ -171,49 +176,10 @@ async def host(request, **where):
                 "paused": info.get("ContainersPaused", 0),
             },
             "images": info.get("Images", 0),
+            "disk": held and held.disk,
+            "history": stacks.day(held),
         }
     )
-
-
-def _when(stamp) -> str | None:
-    if isinstance(stamp, int | float) and stamp > 0:
-        return datetime.fromtimestamp(stamp, UTC).isoformat()
-    if isinstance(stamp, str) and stamp and not stamp.startswith("0001"):
-        return stamp
-    return None
-
-
-def _ports(found: dict) -> list[str]:
-    shown = set()
-    for each in found.get("Ports") or []:
-        if each.get("PublicPort"):
-            address = each.get("IP") or "0.0.0.0"
-            shown.add(f"{address}:{each['PublicPort']}->{each['PrivatePort']}/{each['Type']}")
-    return sorted(shown)
-
-
-def _container(found: dict) -> dict:
-    labels = found.get("Labels") or {}
-    names = found.get("Names") or [""]
-    return {
-        "id": found.get("Id", ""),
-        "name": names[0].lstrip("/"),
-        "image": found.get("Image", ""),
-        "state": found.get("State", ""),
-        "status": found.get("Status", ""),
-        "failed": failed(found.get("State", ""), found.get("Status", "")),
-        "created": _when(found.get("Created")),
-        "project": labels.get("com.docker.compose.project", ""),
-        "service": labels.get("com.docker.compose.service", ""),
-        "folder": labels.get("com.docker.compose.project.working_dir", ""),
-        "ports": _ports(found),
-    }
-
-
-async def _shown(engine: Engine, found: list[dict]) -> list[dict]:
-    """The host's containers as the page lists them, the failed ones first."""
-    shown = await judged(engine, [_container(each) for each in found])
-    return sorted(shown, key=lambda each: (not each["failed"], each["name"]))
 
 
 def _image(found: dict, used: set[str]) -> dict:
@@ -222,7 +188,7 @@ def _image(found: dict, used: set[str]) -> dict:
         "id": found.get("Id", ""),
         "tags": tags,
         "size": found.get("Size"),
-        "created": _when(found.get("Created")),
+        "created": when(found.get("Created")),
         "used": found.get("Id", "") in used,
     }
 
@@ -233,7 +199,7 @@ def _volume(found: dict, used: set[str]) -> dict:
         "id": found.get("Name", ""),
         "name": found.get("Name", ""),
         "driver": found.get("Driver", ""),
-        "created": _when(found.get("CreatedAt")),
+        "created": when(found.get("CreatedAt")),
         "project": labels.get("com.docker.compose.project", ""),
         "used": found.get("Name", "") in used,
     }
@@ -247,7 +213,7 @@ def _network(found: dict, used: set[str]) -> dict:
         "name": name,
         "driver": found.get("Driver", ""),
         "scope": found.get("Scope", ""),
-        "created": _when(found.get("Created")),
+        "created": when(found.get("Created")),
         "project": labels.get("com.docker.compose.project", ""),
         "used": found.get("Id", "") in used or name in BUILT_IN,
         "built_in": name in BUILT_IN,
@@ -293,12 +259,14 @@ async def _guests(user, computer: str | None) -> list[tuple[dict, dict, Hostless
 async def _held(
     user, shown: dict, where: dict, hostless: Hostless = lambda error: False
 ) -> dict | None:
-    """One host's containers and how many there are, or why it gave none; None where
-    `hostless` tells by the error that it is no Docker host."""
+    """One host's line: how many containers it has, the failed ones and what they all take, or
+    why it gave none; None where `hostless` tells by the error that it is no Docker host."""
     try:
         async with asyncio.timeout(ALL_WAIT):
             engine = (await reach.reached(user, where)).engine
-            found = await _shown(engine, await engine.get("/containers/json", all="true"))
+            async with engine.session() as read:
+                found, info = await read([path_of("/containers/json", {"all": "true"}), INFO])
+            containers = await stacks.shown(engine, found)
     except Refused as refused:
         if hostless(refused.error):
             return None
@@ -306,80 +274,62 @@ async def _held(
         return shown | {"error": refused.error} | ({"detail": message} if message else {})
     except OSError, TimeoutError:
         return shown | {"error": "location_unreachable"}
-    counts = {
-        "total": len(found),
-        "running": sum(each["state"] == "running" for each in found),
-        "failed": sum(each["failed"] for each in found),
+    return shown | {
+        "daemon": course.daemon_of(info),
+        "counts": stacks.counts(containers),
+        "failed": [each for each in containers if each["failed"]],
+        **stacks.glance(course.course(shown["host"])),
     }
-    return shown | {"containers": found, "counts": counts}
+
+
+def _once(found: list[dict]) -> list[dict]:
+    """The hosts, a daemon reached both as a location and as a machine's guest once, as the
+    guest; a location that does not answer now is known by the daemon it last was."""
+    daemons = [each.pop("daemon", None) or course.daemon(each["host"]) for each in found]
+    held = {
+        daemon
+        for each, daemon in zip(found, daemons, strict=True)
+        if "guest" in each and "counts" in each
+    }
+    return [
+        each
+        for each, daemon in zip(found, daemons, strict=True)
+        if "guest" in each or daemon is None or daemon not in held
+    ]
 
 
 @api("GET")
 async def everywhere(request):
-    """The containers of every Docker host the user reaches, the locations an administrator made
-    one and the guests with Docker of the machines they manage, or only of `computer`'s guests;
-    each host as its own list read at once, those with a failure first. A host that cannot be
-    reached is one entry with its error."""
+    """Every Docker host the user reaches, the locations an administrator made one and the guests
+    with Docker of the machines they manage, or only `computer`'s guests, each a line of what its
+    containers take, all asked at once, those with a failure first. A host that cannot be reached
+    is one entry with its error."""
     user = request.user
     computer = request.GET.get("computer")
     asked = [] if computer else await database(_reachable)(user)
     asked += await _guests(user, computer)
     found = [each for each in await asyncio.gather(*(_held(user, *each) for each in asked)) if each]
     return JsonResponse(
-        {"hosts": sorted(found, key=lambda each: "counts" in each and not each["counts"]["failed"])}
+        {
+            "hosts": sorted(
+                _once(found), key=lambda each: "counts" in each and not each["counts"]["failed"]
+            )
+        }
     )
-
-
-def _taken(before: dict | None, after: dict | None) -> dict | None:
-    """What a container takes between two of its samples, as `docker stats` counts it: percent
-    of one core, and memory without the page cache it can give back."""
-    if not before or not after:
-        return None
-    memory = after.get("memory_stats") or {}
-    if "usage" not in memory:
-        return None
-    spent = after["cpu_stats"]["cpu_usage"]["total_usage"]
-    spent -= before["cpu_stats"]["cpu_usage"]["total_usage"]
-    passed = datetime.fromisoformat(after["read"]) - datetime.fromisoformat(before["read"])
-    if passed <= timedelta(0) or spent < 0:
-        return None
-    inside = memory.get("stats") or {}
-    cache = inside.get("total_inactive_file", inside.get("inactive_file", 0))
-    return {
-        "cpu": round(spent / (passed.total_seconds() * 1e9) * 100, 1),
-        "memory": max(memory["usage"] - cache, 0),
-    }
-
-
-@api("GET")
-@answered
-async def usage(request, **where):
-    """What each running container of the host takes now, by its id, from two samples a moment
-    apart."""
-    engine = (await reach.reached(request.user, where)).engine
-    async with engine.session() as read:
-        [running] = await read([path_of("/containers/json")])
-        ids = [each["Id"] for each in running]
-        query = {"stream": "false", "one-shot": "true"}
-        paths = [path_of(f"/containers/{part(each)}/stats", query) for each in ids]
-        before = await read(paths)
-        await asyncio.sleep(SAMPLED)
-        after = await read(paths)
-    found = {key: _taken(*pair) for key, *pair in zip(ids, before, after, strict=True)}
-    return JsonResponse({"usage": {key: taken for key, taken in found.items() if taken}})
 
 
 @api("GET")
 @answered
 async def listed(request, kind, **where):
-    """What the host holds of one kind, each image, volume and network with whether a container
-    uses it."""
+    """What the host holds of one kind: its containers by stack, or each image, volume or network
+    with whether a container uses it."""
     if kind not in KINDS:
         raise Refused(404, "not_found")
     engine = (await reach.reached(request.user, where)).engine
     containers = await engine.get("/containers/json", all="true")
     if kind == "containers":
-        return JsonResponse({"containers": await _shown(engine, containers)})
+        shown = await stacks.shown(engine, containers)
+        return JsonResponse({"stacks": stacks.grouped(_host(where), containers, shown)})
     if kind == "images":
         used = {each.get("ImageID", "") for each in containers}
         found = await engine.get("/images/json")
@@ -407,12 +357,17 @@ async def listed(request, kind, **where):
     return JsonResponse({kind: sorted(shown, key=lambda each: each["name"])})
 
 
-@api("DELETE", confirmed=CHANGES)
+@api("GET", "DELETE", confirmed=CHANGES)
 @answered
-async def removed(request, kind, ref, **where):
-    """One container (stopped), image, volume or network removed, as the daemon allows."""
-    if kind not in KINDS:
+async def one(request, kind, ref, **where):
+    """One container in full; DELETE removes a container (stopped), image, volume or network, as
+    the daemon allows."""
+    if kind not in KINDS or (request.method == "GET" and kind != "containers"):
         raise Refused(404, "not_found")
+    if request.method == "GET":
+        engine = (await reach.reached(request.user, where)).engine
+        found = await engine.get(f"/containers/{part(ref)}/json")
+        return JsonResponse(stacks.detailed(_host(where), found))
     engine = (await reach.reached(request.user, where, Role.EDIT)).engine
     await engine.delete(f"/{kind}/{part(ref)}")
     return HttpResponse(status=204)
@@ -449,8 +404,19 @@ async def pruned(request, **where):
 
 @api("POST", confirmed=CHANGES)
 @answered
+async def environment(request, ref, **where):
+    """The container's environment with its values, secrets among them."""
+    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
+    found = await engine.get(f"/containers/{part(ref)}/json")
+    answer = JsonResponse({"environment": stacks.environment(found)})
+    answer["Cache-Control"] = "no-store"
+    return answer
+
+
+@api("POST", confirmed=CHANGES)
+@answered
 async def acted(request, ref, action, **where):
-    """A container started, stopped or restarted."""
+    """A container started, stopped, restarted, paused, resumed or killed."""
     if action not in ACTIONS:
         raise Refused(404, "not_found")
     engine = (await reach.reached(request.user, where, Role.EDIT)).engine
@@ -501,6 +467,26 @@ async def logs(request, ref, **where):
     )
 
 
+def _streamed(said: AsyncIterator[dict]) -> StreamingHttpResponse:
+    async def sent():
+        async for each in said:
+            yield json.dumps(each).encode() + b"\n"
+
+    return StreamingHttpResponse(
+        sent(),
+        content_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@api("POST", confirmed=CHANGES)
+@answered
+async def stacked(request, name, **where):
+    """One verb run for the stack of that name, its output streamed line by line as JSON."""
+    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
+    return _streamed(await stacks.ran(engine, name, body(request).get("verb")))
+
+
 @api("GET", "POST", confirmed=("POST",))
 @answered
 async def stack(request, **where):
@@ -516,16 +502,7 @@ async def stack(request, **where):
     engine = docker.engine
     folder = docker.folder(path)
     if verb is not None:
-
-        async def sent():
-            async for each in compose.ran(engine, folder, verb):
-                yield json.dumps(each).encode() + b"\n"
-
-        return StreamingHttpResponse(
-            sent(),
-            content_type="application/x-ndjson",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
+        return _streamed(compose.ran(engine, folder, verb))
     remote = await docker.files()
     try:
         names = {each.name for each in await remote.listed(path) if each.kind == "file"}
@@ -544,9 +521,10 @@ ROUTES = {
     "": host,
     "/prune": pruned,
     "/stack": stack,
-    "/usage": usage,
+    "/stacks/<str:name>": stacked,
     "/containers/<str:ref>/logs": logs,
+    "/containers/<str:ref>/environment": environment,
     "/containers/<str:ref>/<str:action>": acted,
     "/<str:kind>": listed,
-    "/<str:kind>/<str:ref>": removed,
+    "/<str:kind>/<str:ref>": one,
 }

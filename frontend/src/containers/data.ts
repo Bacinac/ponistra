@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, answered, csrfToken, deleteJson, getJson, postJson } from '../api';
 import type { MessageKey } from '../i18n/hr';
+import type { Point } from '../machines/Load';
 import { codeText, errorMessage } from '../tree';
 
 /** A Docker host as the administrator sees it: the location it is, and the line its account's
@@ -26,6 +27,23 @@ export interface Reached extends Partial<DockerHost> {
   memory: number | null;
   containers: { running: number; stopped: number; paused: number };
   images: number;
+  disk: { name: string; share: number } | null;
+  /** What its containers took over the last day. */
+  history: Point[];
+}
+
+/** What containers take now, `cpu` in percent of the whole host, and took lately. */
+export interface Usage {
+  cpu: number;
+  memory: number;
+  network: number;
+  history: { cpu: number[]; memory: number[] };
+}
+
+export interface Counts {
+  total: number;
+  running: number;
+  failed: number;
 }
 
 export interface Container {
@@ -39,9 +57,51 @@ export interface Container {
   created?: string | null;
   project?: string;
   service: string;
-  folder?: string;
   health?: string;
   ports: string[];
+  usage?: Usage | null;
+}
+
+/** The containers of one compose project, or those outside any under an empty name. */
+export interface Project {
+  name: string;
+  /** Where compose makes them again from; null where it would not find the same stack. */
+  folder: string | null;
+  /** The containers compose removes as it brings the stack up, as its files do not name them. */
+  strays: string[];
+  verbs: Verb[];
+  counts: Counts;
+  usage: Usage | null;
+  containers: Container[];
+}
+
+/** One container with all its record tells, but for the values of its environment. */
+export interface Detail extends Omit<Container, 'status' | 'ports'> {
+  image_id: string;
+  project: string;
+  folder: string;
+  started: string | null;
+  finished: string | null;
+  exit_code: number | null;
+  out_of_memory: boolean;
+  error: string;
+  health: string;
+  health_said: string;
+  restarts: number;
+  restart_policy: string;
+  command: string[];
+  user: string;
+  working_dir: string;
+  privileged: boolean;
+  memory_limit: number | null;
+  cpu_limit: number | null;
+  ports: { inside: string; outside: string[] }[];
+  network_mode: string;
+  networks: { name: string; address: string }[];
+  mounts: { kind: string; source: string; target: string; writable: boolean }[];
+  environment: string[];
+  labels: Record<string, string>;
+  history: Point[];
 }
 
 export interface Image {
@@ -80,11 +140,11 @@ export interface Stack {
 
 export const KINDS = ['containers', 'images', 'volumes', 'networks'] as const;
 export type Kind = (typeof KINDS)[number];
-export type Held = { containers: Container[] } & { images: Image[] } & { volumes: Volume[] } & {
+export type Held = { stacks: Project[] } & { images: Image[] } & { volumes: Volume[] } & {
   networks: Network[];
 };
 export const VERBS = ['up', 'pull', 'restart', 'stop', 'down'] as const;
-export type Verb = (typeof VERBS)[number];
+export type Verb = (typeof VERBS)[number] | 'start';
 export const PRUNED = ['containers', 'images', 'volumes', 'networks', 'builder'] as const;
 export type Pruned = (typeof PRUNED)[number];
 
@@ -96,6 +156,8 @@ export const HOSTS = [CONTAINERS, 'hosts'];
 export const guestHost = (computer: string, guest: string) => `${computer}/${guest}`;
 export const isGuestHost = (host: string) => host.includes('/');
 export const hostHref = (host: string) => `/computers/containers/${host}`;
+export const containerHref = (host: string, name: string) =>
+  `${hostHref(host)}/c/${encodeURIComponent(name)}`;
 const base = (host: string) => {
   const [computer, guest] = host.split('/');
   return guest === undefined
@@ -115,50 +177,41 @@ export function useDockerHosts(enabled = true) {
   });
 }
 
-/** One Docker host's containers in the list of every host, the failed ones first, or why it gave
- * none; a guest names its machine and itself. */
-export interface HostContainers {
+/** One Docker host's line: its containers counted, the failed ones, and the shares they take of
+ * it, null while nothing tells; or why it gave none. A guest names its machine and itself. */
+export interface HostLine {
   host: string;
   name: string;
   computer?: string;
   guest?: string;
-  containers?: Container[];
-  counts?: { total: number; running: number; failed: number };
+  counts?: Counts;
+  failed?: Container[];
+  cpu?: number | null;
+  memory?: number | null;
+  network?: number | null;
+  disk?: { name: string; share: number } | null;
+  history?: { cpu: number[]; memory: number[]; network: number[] } | null;
   error?: string;
   detail?: string;
 }
 
+// The backend samples the containers once a minute.
+const EVERY = 60_000;
+
 /** Every Docker host the user reaches, those with a failure first, or only a machine's guests. */
-export function useEverywhere(computer?: string) {
-  return useQuery({
-    queryKey: [CONTAINERS, 'all', computer ?? ''],
-    queryFn: () =>
-      getJson<{ hosts: HostContainers[] }>(
-        `/api/containers/all${computer ? `?${new URLSearchParams({ computer }).toString()}` : ''}`,
-      ),
-    retry: false,
-  });
-}
-
-/** What a running container takes: `cpu` in percent of one core, `memory` in bytes. */
-export interface Usage {
-  cpu: number;
-  memory: number;
-}
-
-const USAGE_EVERY = 10_000;
-
-/** What each running container of the host takes, by its id, asked again and again only while a
- * list shows it. */
-export function useUsage(host: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ['container-usage', host],
-    queryFn: () => getJson<{ usage: Record<string, Usage> }>(`${base(host)}/usage`),
-    select: (data) => data.usage,
-    enabled,
-    refetchInterval: USAGE_EVERY,
-    retry: false,
-  });
+export function useEverywhere(computer?: string, client?: QueryClient) {
+  return useQuery(
+    {
+      queryKey: [CONTAINERS, 'all', computer ?? ''],
+      queryFn: () =>
+        getJson<{ hosts: HostLine[] }>(
+          `/api/containers/all${computer ? `?${new URLSearchParams({ computer }).toString()}` : ''}`,
+        ),
+      refetchInterval: EVERY,
+      retry: false,
+    },
+    client,
+  );
 }
 
 export function useReached(host: string, enabled = true) {
@@ -166,11 +219,38 @@ export function useReached(host: string, enabled = true) {
     queryKey: [CONTAINERS, 'host', host],
     queryFn: () => getJson<Reached>(base(host)),
     enabled,
+    refetchInterval: EVERY,
     retry: false,
   });
 }
 
-export function useHeld<K extends Kind>(host: string, kind: K) {
+/** The host's containers by stack, those with a failure first. */
+export function useStacks(host: string, enabled = true) {
+  return useQuery({
+    queryKey: [CONTAINERS, 'held', host, 'containers'],
+    queryFn: () => getJson<{ stacks: Project[] }>(`${base(host)}/containers`),
+    select: (data) => data.stacks,
+    enabled,
+    refetchInterval: EVERY,
+    retry: false,
+  });
+}
+
+export function useContainer(host: string, name: string) {
+  return useQuery({
+    queryKey: [CONTAINERS, 'one', host, name],
+    queryFn: () => getJson<Detail>(`${base(host)}/containers/${encodeURIComponent(name)}`),
+    refetchInterval: EVERY,
+    retry: false,
+  });
+}
+
+export const environmentOf = (host: string, name: string) =>
+  postJson<{ environment: Record<string, string> }>(
+    `${base(host)}/containers/${encodeURIComponent(name)}/environment`,
+  );
+
+export function useHeld<K extends Exclude<Kind, 'containers'>>(host: string, kind: K) {
   return useQuery({
     queryKey: [CONTAINERS, 'held', host, kind],
     queryFn: () => getJson<Pick<Held, K>>(`${base(host)}/${kind}`),
@@ -215,6 +295,9 @@ export const logsPath = (host: string, container: string, tail: number) =>
 export const stackPath = (host: string, path: string) =>
   `${base(host)}/stack?${new URLSearchParams({ path }).toString()}`;
 
+export const projectPath = (host: string, name: string) =>
+  `${base(host)}/stacks/${encodeURIComponent(name)}`;
+
 /** Reads what the response sends as it comes, each piece of text to `heard`, until it ends or
  * `signal` aborts it. A change asks the confirmation first, as the streamed request cannot. */
 export async function streamed(
@@ -243,7 +326,7 @@ export async function streamed(
 }
 
 /** What a host in the list of every host gave instead of its containers. */
-export const hostError = (host: HostContainers, t: (key: MessageKey) => string) =>
+export const hostError = (host: HostLine, t: (key: MessageKey) => string) =>
   [codeText(host.error ?? '', t), host.detail].filter(Boolean).join('\n');
 
 /** The error as the page says it, and below it what Docker or compose said in its own words. */

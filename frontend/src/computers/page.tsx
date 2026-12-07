@@ -5,7 +5,9 @@ import { Navigate, NavLink, Route, Routes, useNavigate, useParams, useRoutes } f
 import { useSession } from '../auth';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ContainersView } from '../containers/all';
-import { FailedContainers, GuestContainers } from '../containers/guest';
+import { ContainerView } from '../containers/container';
+import { FailedContainers, GuestContainers, GuestCount } from '../containers/guest';
+import { useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
 import { ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
@@ -84,6 +86,8 @@ export function ComputersPage() {
           <Route path="containers" element={<ContainersView />} />
           <Route path="containers/:location" element={<DockerHostView />} />
           <Route path="containers/:computer/:guest" element={<DockerHostView />} />
+          <Route path="containers/:location/c/:name" element={<ContainerView />} />
+          <Route path="containers/:computer/:guest/c/:name" element={<ContainerView />} />
           <Route
             path="taskbar"
             element={
@@ -340,13 +344,24 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const { t, formatDate } = useI18n();
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes(MACHINE_ROUTES);
+  const docker = useEverywhere(detail.id, app).data?.hosts;
   const slots = useMemo<Slots>(
     () => ({
-      guestContainers: (guest) => (
+      guestCount: (guest) => (
         <QueryClientProvider client={app}>
-          <GuestContainers computer={detail.id} guest={guest.name} />
+          <GuestCount computer={detail.id} guest={guest.name} />
         </QueryClientProvider>
       ),
+      guestContainers: (guest) => {
+        const host = docker?.find((each) => each.guest === guest.name);
+        return (
+          host && (
+            <QueryClientProvider client={app}>
+              <GuestContainers host={host} />
+            </QueryClientProvider>
+          )
+        );
+      },
       failedContainers: (
         <QueryClientProvider client={app}>
           <FailedContainers computer={detail.id} />
@@ -354,7 +369,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
       ),
       system: <Manage detail={detail} listed={listed} />,
     }),
-    [app, detail, listed],
+    [app, detail, listed, docker],
   );
   return (
     <div className="flex flex-col gap-4">

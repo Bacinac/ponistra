@@ -9,7 +9,7 @@ Docker on a server the installation reaches over SSH: stacks from folders with a
 1. In [Files](/files) add the server as an [SFTP location](help:documents/locations), if it is not one yet.
 2. Open {t:rail.computers}, choose {t:docker.kind.containers} in the left column and under {t:docker.hosts} press {t:docker.hostNew}.
 3. Choose the location and press {t:docker.hostAdd}.
-4. In the host's row press {t:docker.copyAuthorized} and add the copied line to `~/.ssh/authorized_keys` of that location's account on the server. The account must be in the `docker` group.
+4. Open {t:docker.hostKeys} and in the host's row press {t:docker.copyAuthorized} and add the copied line to `~/.ssh/authorized_keys` of that location's account on the server. The account must be in the `docker` group.
 5. In the row's menu choose {t:docker.hostOpen}; once the page shows the Docker version, the host works.
 
 The message {t:docker.noCandidates} means you own no SFTP location that is not a host already.
@@ -18,30 +18,37 @@ The message {t:docker.noCandidates} means you own no SFTP location that is not a
 
 1. In [Files](/files) open the host's location under {t:locations.title} and go into the stack's folder, a folder with a `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml` file.
 2. Above the files stands {t:docker.stack} with its containers and their state, or {t:docker.stackDown} while the stack is not running.
-3. Press {t:docker.verb.up} to start the stack, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}. A window writes out what Docker Compose does and how it ended.
+3. Press {t:docker.verb.up} to start the stack, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}. The last two ask first. A window writes out what Docker Compose does and how it ended.
 4. You edit the compose file like any other text file: open it with a double click, and apply the change with {t:docker.verb.up}.
 5. At the root of the location the {t:docker.host} button leads to the host's page.
 
-### A container
+### All hosts
 
-In the menu of a container's row, in the stack or on the host's page:
+{t:docker.kind.containers} in the left column of [Computers](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the host's page. Hosts with a failure come first, and one that does not answer says why.
 
-- {t:docker.logs} opens the last 500 lines of its log and adds new ones while the window is open.
-- {t:docker.shell} opens a terminal in a running container.
-- {t:docker.start}, {t:docker.stop} and {t:docker.restart} change its state.
+Failed are the containers that keep restarting, are dead or {t:docker.state.unhealthy}, or ended with an error. One that did its work and ended, or that somebody stopped, is not a failure.
 
 ### The host's page
 
-1. Open it by the host's name in {t:docker.kind.containers} in [Computers](/computers) or with the {t:docker.host} button in Files.
-2. The tabs {t:docker.kind.containers}, {t:docker.kind.images}, {t:docker.kind.volumes} and {t:docker.kind.networks} list everything Docker on the host holds, marking {t:docker.unused} what no container holds.
-3. You remove a single unused item from its row's menu with {t:docker.remove}; a stopped container too.
-4. The buttons above the list remove everything unused at once: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} and {t:docker.prune.networks}. After you confirm, a line below says how much was removed and how much space was freed.
+1. Open it by the host's line, or with the {t:docker.host} button in Files. At the top are charts of CPU, memory, disk and network over the last day.
+2. {t:docker.kind.containers} has a line for each stack, those outside any under {t:docker.noStack}. A small square stands for each container and leads to its page. Below a stack only its failed containers show; press the stack's name for all of them.
+3. The buttons in a stack's line are {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} and {t:docker.verb.down}. Before the stack stops a window says: {t:docker.warning.stop} Before it is taken down: {t:docker.warning.down} {t:docker.verb.up} asks only when it would also remove containers, and names them.
+4. The buttons in a container's line are {t:docker.logs}, {t:docker.shell}, {t:docker.restart} and {t:docker.stop} or {t:docker.start}.
+5. {t:docker.kind.images}, {t:docker.kind.volumes} and {t:docker.kind.networks} are folded into {t:docker.notInUse} and {t:docker.inUse}, with their number and, for images, size. You remove a single unused item with {t:docker.remove}.
+6. The buttons below the list remove everything unused at once: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} and {t:docker.prune.networks}. After you confirm, a line at the top says how much was removed and how much space was freed.
 
-### All containers
+### A container's page
 
-{t:docker.kind.containers} in the left column of [Computers](/computers) lists the containers of every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. Each host has its own section with the same rows and menu as its page, and the section's name leads to that page. Hosts with a failure come first, and in each the containers that failed: those that keep restarting, are dead or {t:docker.state.unhealthy}, or ended with an error. One that did its work and ended, or that somebody stopped, is not a failure. A row of a running container shows its CPU, where 100 % is one core, and its memory. A host that does not answer is one line with the reason, and the others show as usual.
+1. Press the container's name. Beside its name is its state, and the buttons {t:docker.stop} or {t:docker.start}, {t:docker.restart}, {t:docker.pause} or {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed.
+2. The charts show what it took over the last day.
+3. {t:docker.logs} shows the last 500 lines of its log and adds new ones while it is open.
+4. {t:machine.guest.details} tells its {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} and, for one that ended, the {t:docker.exitCode}.
+5. {t:docker.kind.networks} has its addresses and {t:docker.ports}, {t:docker.kind.volumes} what it has mounted, and {t:docker.labels} its labels.
+6. {t:docker.environment} lists the names of its variables. {t:docker.showValues} shows their values, passwords among them, after a [fresh confirmation](help:account/confirm).
 
-A computer's own pages show the containers of each of its guests by stack, those outside any under {t:docker.noStack}, and {t:docker.failed} on its first page while there are any.
+### On a computer's pages
+
+The list of guests has the column {t:docker.kind.containers}, a guest's page opens with its stacks, and the computer's first page shows {t:docker.failed} while there are any.
 
 ### A guest's Docker on a computer
 
@@ -58,9 +65,9 @@ The installation makes a key of its own, ed25519, for each host and keeps it sea
 
 The connection takes the same way as the location's files: the same server, the server key the location remembered, the jump host and the [VPN tunnel](help:admin/tunnels) if the location uses one. The location's owner adds the host; an administrator the location is shared with for editing manages it, and one who may only read it sees its state and logs.
 
-{t:docker.verb.up} runs `docker compose up -d --remove-orphans`, so the containers the compose file dropped are removed. Every change on a host asks for a [fresh confirmation](help:account/confirm) if the last one is not recent.
+{t:docker.verb.up} runs `docker compose up -d --remove-orphans`, so the containers the compose file dropped are removed. A stack made from compose files Docker Compose would not find in its folder by itself has only {t:docker.verb.start}, {t:docker.verb.restart} and {t:docker.verb.stop}, done container by container. Every change on a host asks for a [fresh confirmation](help:account/confirm) if the last one is not recent.
 
-The installation follows Docker's events on every host, so the stack, the lists and the states on open pages refresh by themselves when a container starts or stops, also when someone does it outside Ponistra. When a host cannot be reached, it tries again, first after five seconds, then ever more rarely, up to five minutes. A guest found without Docker more than five minutes after its start is asked again only once it starts anew, or once you open its Docker page or its stack in Files. CPU and memory are read every ten seconds, only while a list of containers is open.
+The installation follows Docker's events on every host, so the stack, the lists and the states on open pages refresh by themselves when a container starts or stops, also when someone does it outside Ponistra. When a host cannot be reached, it tries again, first after five seconds, then ever more rarely, up to five minutes. A guest found without Docker more than five minutes after its start is asked again only once it starts anew, or once you open its Docker page or its stack in Files. What the containers take is read every minute, whether or not a page is open. The course of the last day is kept in the installation's memory alone, so it starts anew when Ponistra restarts or updates. CPU is a share of the whole host everywhere. A host reached both over SSH and as a computer's guest is shown once, as the guest.
 
 The installation reaches a guest's Docker not over SSH but through the computer's link: the computer runs `docker system dial-stdio` and `docker compose` with the same five actions in the guest, as your account, and records every change among its tasks. It follows the events there too, through an account that manages the computer, and for a guest with an owner only through the owner's. A guest that has just started is followed within half a minute.
 

@@ -346,6 +346,14 @@ test('columns and rows take the size their edges are dragged to, as in Excel, an
 
 test('a document reads its tables in the language chosen from its menu', async ({ page }) => {
   const url = await newDocument(page, 'Jezik dokumenta');
+  // The rows of the table just made come late, as from a busy server.
+  await page.routeWebSocket(/\/api\/grids\//, (socket) => {
+    let late = false;
+    socket.connectToServer().onMessage((message) => {
+      late ||= JSON.parse(String(message)).type === 'rows';
+      setTimeout(() => socket.send(message), late ? 2000 : 0);
+    });
+  });
   await page.goto(url);
   await page.locator('.ProseMirror').first().click();
   await insertTable(page, '2 × 2');

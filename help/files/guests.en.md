@@ -16,10 +16,10 @@ Opening, editing, new folders, uploading, downloading, renaming, moving, deletin
 A guest with Docker is a Docker host itself, with no key and no SSH into the guest.
 
 1. Enter a folder with a `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml` file. Above the files stands {t:docker.stack} with its containers and their state.
-2. Press {t:docker.verb.up}, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}; a window shows what Docker Compose does.
+2. Press {t:docker.verb.up}, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}, the last two asking first; a window shows what Docker Compose does.
 3. A container's row menu holds {t:docker.logs}, {t:docker.shell}, {t:docker.start}, {t:docker.stop} and {t:docker.restart}.
 4. At the guest's top, {t:docker.host} leads to a page with the guest's containers, images, volumes and networks, where what is unused is removed.
-5. {t:docker.kind.containers} in {t:rail.computers} lists the containers of every guest with Docker beside the other hosts'.
+5. {t:docker.kind.containers} in {t:rail.computers} has a line for every guest with Docker beside the other hosts.
 
 Any change may ask you to confirm it is you, and the computer records it among its tasks. A change made elsewhere shows on the open page by itself.
 

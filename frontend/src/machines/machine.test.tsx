@@ -266,7 +266,7 @@ test('a healthy server shows its load, which opens in full, and only the guests 
   expect(router.state.location.pathname).toBe('/');
 });
 
-test('what Ponistra adds stands under a guest, on its page, on Overview and at the end of System', async () => {
+test("what Ponistra adds stands in a guest's row, on its page, on Overview and at the end of System", async () => {
   const user = userEvent.setup();
   stub({
     ...signedIn('base'),
@@ -275,6 +275,7 @@ test('what Ponistra adds stands under a guest, on its page, on Overview and at t
     'GET /api/v1/recipes': { body: [] },
   });
   const slots = {
+    guestCount: ({ name }: { name: string }) => <b>count of {name}</b>,
     guestContainers: ({ name }: { name: string }) =>
       name === 'web' ? <button type="button">containers of {name}</button> : null,
     failedContainers: <p>failed containers</p>,
@@ -286,25 +287,12 @@ test('what Ponistra adds stands under a guest, on its page, on Overview and at t
   expect(await screen.findByText('management')).toBeTruthy();
   await router.navigate('/guests/web');
   expect(await screen.findByRole('button', { name: 'containers of web' })).toBeTruthy();
+  expect(screen.getAllByRole('tab')[0].textContent).toBe('Containers');
+  await user.click(screen.getByRole('tab', { name: 'Details' }));
+  expect(screen.queryByRole('button', { name: 'containers of web' })).toBeNull();
   await router.navigate('/guests');
-  await screen.findByRole('link', { name: 'db' });
-  const containers = await screen.findByRole('button', { name: 'containers of web' });
-  expect(containers.closest('tr')!.previousElementSibling!.textContent).toContain('web');
-
-  const chosen = () => document.querySelectorAll('[data-chosen]').length;
-  await user.keyboard('{Control>}');
-  await user.click(containers);
-  await user.keyboard('a{/Control}');
-  expect(chosen()).toBe(0);
-  await user.pointer({ keys: '[MouseRight]', target: containers });
-  expect(screen.queryByRole('menu')).toBeNull();
-  await user.keyboard('{Control>}');
-  await user.click(screen.getByRole('link', { name: 'web' }));
-  await user.keyboard('{/Control}');
-  expect(chosen()).toBe(1);
-  containers.focus();
-  await user.keyboard('{Escape}');
-  expect(chosen()).toBe(1);
+  const row = (await screen.findByRole('link', { name: 'db' })).closest('tr')!;
+  expect(within(row).getByText('count of db')).toBeTruthy();
 
   cleanup();
   stub({ ...signedIn('base'), 'GET /api/v1/machine': { status: 503, body: { error: 'offline' } } });
@@ -321,7 +309,7 @@ test('what Ponistra adds stands under a guest, on its page, on Overview and at t
   });
   open('/guests');
   await screen.findByRole('link', { name: 'web' });
-  expect(document.querySelector('[data-under]')).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Containers' })).toBeNull();
 });
 
 test('only the latest tasks stand on System until all are asked for', async () => {
@@ -660,6 +648,7 @@ test("a guest's firewall shows its rules and replaces them", async () => {
     'GET /api/v1/tasks': { body: [] },
   });
   open('/guests/web-1');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Firewall' }));
   const part = await screen.findByRole('region', { name: 'Firewall' });
   expect(await within(part).findByText('a macvlan carries no firewall')).toBeTruthy();
   expect(within(part).getByText('web')).toBeTruthy();
@@ -871,9 +860,10 @@ test("another account's guest offers no console, and its exception and copies ar
     },
   });
   open('/guests/desk-1');
+  expect(await screen.findByText('ana@office.example')).toBeTruthy();
+  await userEvent.click(screen.getByRole('tab', { name: 'Backups' }));
   const copies = await screen.findByRole('region', { name: 'Copies in the repository' });
   expect(screen.queryByRole('link', { name: 'Console' })).toBeNull();
-  expect(screen.getByText('ana@office.example')).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: "Guest's exception" }));
   const exception = await screen.findByRole('dialog');
@@ -1260,6 +1250,7 @@ test("a guest's standby is set with how its copy starts and keeps the networks i
     'PUT /api/v1/transfer/standby/web': { body: {} },
   });
   open('/guests/web');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Backups' }));
   const section = within(await screen.findByRole('region', { name: 'Standby' }));
   expect(await section.findByText('2 hours ago')).toBeTruthy();
   expect(section.getByText('Manual')).toBeTruthy();

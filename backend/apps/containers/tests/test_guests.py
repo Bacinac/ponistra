@@ -16,7 +16,7 @@ from apps.access.tests.test_access import JSON, person
 from apps.collab.server import Signed
 from apps.computers import streams
 from apps.computers.models import Computer, Manager
-from apps.containers import live, reach, shell, views
+from apps.containers import course, live, reach, shell, views
 from apps.containers.engine import DIAL, Process, failed
 from apps.locations import guests, sftp
 from apps.locations.models import Location
@@ -174,14 +174,14 @@ async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_witho
         running = (await browser.get(f"{base}/stack", {"path": path})).json()["containers"]
         assert [(each["service"], each["state"]) for each in running] == [("app", "running")]
         container = running[0]["id"]
-        everything = (await browser.get(f"{base}/containers")).json()["containers"]
-        assert any(
-            each["id"].startswith(container) and each["project"] == name for each in everything
-        )
 
-        usage = (await browser.get(f"{base}/usage")).json()["usage"]
-        taken = next(each for key, each in usage.items() if key.startswith(container))
-        assert taken["cpu"] >= 0 and taken["memory"] > 0
+        async def stack() -> dict:
+            stacks = (await browser.get(f"{base}/containers")).json()["stacks"]
+            return next(each for each in stacks if each["name"] == name)
+
+        mine = await stack()
+        assert mine["containers"][0]["id"].startswith(container)
+        assert (mine["counts"], mine["usage"]) == ({"total": 1, "running": 1, "failed": 0}, None)
         volumes = await browser.get(f"{base}/volumes")
         networks = (await browser.get(f"{base}/networks")).json()["networks"]
         assert volumes.status_code == 200
@@ -196,8 +196,16 @@ async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_witho
                     await asyncio.sleep(0.05)
 
         engine = reach.guest_engine(machine, "web", "ivo@example.com")
-        watching = asyncio.create_task(live._watched(engine))
+        monkeypatch.setattr(course, "FIRST", 1)
+        watch = live.Watch(f"{machine.pk}/web", opening=None)
+        watching = asyncio.create_task(live._watched(engine, watch))
         await heard(0)
+        async with asyncio.timeout(20):
+            while (usage := (await stack())["usage"]) is None:
+                await asyncio.sleep(0.2)
+        assert usage["cpu"] >= 0 and usage["memory"] > 0
+        one = (await browser.get(f"{base}/containers/{container}")).json()
+        assert (one["state"], one["project"], len(one["history"])) == ("running", name, 1)
         checked = await engine.post(
             f"/containers/{container}/exec", {"Cmd": ["true"], "AttachStdout": True}
         )
@@ -369,7 +377,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
         (str(location.pk), "Docker"),
         (f"{machine.pk}/web", "ured / web"),
     ]
-    assert all("containers" not in each and each["error"] for each in found)
+    assert all("counts" not in each and each["error"] for each in found)
     of_one = api.get("/api/containers/all", {"computer": str(machine.pk)}).json()["hosts"]
     assert [each["host"] for each in of_one] == [f"{machine.pk}/web"]
     theirs = person("ana@example.com")
@@ -413,17 +421,20 @@ def test_a_guest_is_a_docker_host_by_its_docker_not_its_recipe(api, monkeypatch)
     ]
 
     class Daemon:
-        async def get(self, path, **query):
-            await asyncio.sleep(0)
-            return listed
-
         @asynccontextmanager
         async def session(self):
             async def read(paths):
                 await asyncio.sleep(0)
-                return [{"State": {"OOMKilled": "/d/" in path}} for path in paths]
+                return [answer(path) for path in paths]
 
             yield read
+
+    def answer(path):
+        if "/containers/json" in path:
+            return listed
+        if path.endswith("/info"):
+            return {"ID": "daemon", "Name": "imported"}
+        return {"State": {"OOMKilled": "/d/" in path}}
 
     def engine(computer, guest, account):
         if guest == "imported":
@@ -444,7 +455,7 @@ def test_a_guest_is_a_docker_host_by_its_docker_not_its_recipe(api, monkeypatch)
         "broken": "guest_refused",
     }
     assert found["imported"]["counts"] == {"total": 5, "running": 2, "failed": 2}
-    assert [each["name"] for each in found["imported"]["containers"]] == ["b", "d", "a", "c", "e"]
+    assert [each["name"] for each in found["imported"]["failed"]] == ["b", "d"]
 
 
 @pytest.mark.parametrize(
@@ -574,7 +585,7 @@ def test_a_host_is_tried_again_ever_more_rarely_and_at_once_after_it_answered(mo
     class Enough(Exception):
         pass
 
-    async def watched(engine):
+    async def watched(engine, watch):
         answer = next(answers, Enough())
         if answer:
             raise answer
@@ -588,5 +599,5 @@ def test_a_host_is_tried_again_ever_more_rarely_and_at_once_after_it_answered(mo
     monkeypatch.setattr(live, "_watched", watched)
     monkeypatch.setattr(live.asyncio, "sleep", sleep)
     with pytest.raises(Enough):
-        asyncio.run(live._kept("web", live.Watch(opening)))
+        asyncio.run(live._kept("web", live.Watch("web", opening)))
     assert waited == [5, 10, 20, 5, 10]

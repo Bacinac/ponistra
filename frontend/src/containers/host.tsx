@@ -1,13 +1,15 @@
 import { Eraser } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Loading } from '../frame';
+import { Folded } from '../headed';
 import { useI18n } from '../i18n';
+import { Load } from '../machines/Load';
+import { Tabs } from '../machines/Tabs';
 import { button } from '../styles';
-import { Opened, type Open } from './aside';
 import {
   dockerError,
   guestHost,
@@ -18,34 +20,26 @@ import {
   useDockerChange,
   useHeld,
   useReached,
-  type Container,
-  type Image,
+  type Held,
   type Kind,
-  type Network,
   type Pruned,
-  type Volume,
 } from './data';
-import { ContainerRows, Removal, Row, Rows } from './rows';
+import { Removal, Row, Rows } from './rows';
+import { Stacks } from './stacks';
 
 type Removing = { kind: Kind; ref: string; name: string } | null;
 
-function Unused({ used }: { used: boolean }) {
-  const { t } = useI18n();
-  return used ? null : <span className="text-sm text-muted">{t('docker.unused')}</span>;
-}
+type Other = Exclude<Kind, 'containers'>;
 
+/** The host's images, volumes or networks in two folds, what nothing uses first. */
 function Listed({
   host,
   kind,
-  onOpen,
   onRemove,
-  onFailed,
 }: {
   host: string;
-  kind: Kind;
-  onOpen: (open: Open) => void;
+  kind: Other;
   onRemove: (removing: Removing) => void;
-  onFailed: (error: Error | null) => void;
 }) {
   const { t, formatDate, formatNumber } = useI18n();
   const held = useHeld(host, kind);
@@ -53,75 +47,56 @@ function Listed({
   if (held.isError)
     return <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(held.error, t)}</p>;
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso) : '');
-  const remove = (ref: string, name: string) => () => onRemove({ kind, ref, name });
-  const removeLabel = t('docker.remove');
-  if (kind === 'containers') {
-    const shown = (held.data as { containers: Container[] }).containers;
+  const size = (bytes: number) => formatSize(bytes, formatNumber);
+  const data = held.data as Partial<Held>;
+  const rows = [
+    ...(data.images ?? []).map((each) => ({
+      ref: each.id,
+      name: each.tags.join(', ') || each.id.replace('sha256:', '').slice(0, 12),
+      detail: [each.size === null ? '' : size(each.size), when(each.created)],
+      size: each.size ?? 0,
+      used: each.used,
+    })),
+    ...(data.volumes ?? []).map((each) => ({
+      ref: each.name,
+      name: each.name,
+      detail: [each.project, each.driver, when(each.created)],
+      size: 0,
+      used: each.used,
+    })),
+    ...(data.networks ?? []).map((each) => ({
+      ref: each.id,
+      name: each.name,
+      detail: [each.project, each.driver, each.scope],
+      size: 0,
+      used: each.used || each.built_in,
+    })),
+  ];
+  return [false, true].map((used) => {
+    const shown = rows.filter((each) => each.used === used);
+    if (shown.length === 0) return null;
+    const bytes = shown.reduce((sum, each) => sum + each.size, 0);
     return (
-      <ContainerRows
-        host={host}
-        containers={shown}
-        onOpen={onOpen}
-        onFailed={onFailed}
-        onRemove={(each) => remove(each.id, each.name)()}
-      />
-    );
-  }
-  if (kind === 'images') {
-    const shown = (held.data as { images: Image[] }).images;
-    return (
-      <Rows>
-        {shown.map((each) => {
-          const name = each.tags.join(', ') || each.id.replace('sha256:', '').slice(0, 12);
-          const size = each.size === null ? '' : formatSize(each.size, formatNumber);
-          return (
-            <Row
-              key={each.id}
-              title={name}
-              detail={[size, when(each.created)].filter(Boolean).join(' · ')}
-            >
-              <Unused used={each.used} />
-              {!each.used && <Removal label={removeLabel} onSelect={remove(each.id, name)} />}
+      <Folded
+        key={String(used)}
+        heading={t(used ? 'docker.inUse' : 'docker.notInUse')}
+        note={[formatNumber(shown.length), bytes && size(bytes)].filter(Boolean).join(' · ')}
+      >
+        <Rows>
+          {shown.map((each) => (
+            <Row key={each.ref} title={each.name} detail={each.detail.filter(Boolean).join(' · ')}>
+              {!used && (
+                <Removal
+                  label={t('docker.remove')}
+                  onSelect={() => onRemove({ kind, ref: each.ref, name: each.name })}
+                />
+              )}
             </Row>
-          );
-        })}
-      </Rows>
+          ))}
+        </Rows>
+      </Folded>
     );
-  }
-  if (kind === 'volumes') {
-    const shown = (held.data as { volumes: Volume[] }).volumes;
-    return (
-      <Rows>
-        {shown.map((each) => (
-          <Row
-            key={each.id}
-            title={each.name}
-            detail={[each.project, each.driver, when(each.created)].filter(Boolean).join(' · ')}
-          >
-            <Unused used={each.used} />
-            {!each.used && <Removal label={removeLabel} onSelect={remove(each.name, each.name)} />}
-          </Row>
-        ))}
-      </Rows>
-    );
-  }
-  const shown = (held.data as { networks: Network[] }).networks;
-  return (
-    <Rows>
-      {shown.map((each) => (
-        <Row
-          key={each.id}
-          title={each.name}
-          detail={[each.project, each.driver, each.scope].filter(Boolean).join(' · ')}
-        >
-          <Unused used={each.used || each.built_in} />
-          {!each.used && !each.built_in && (
-            <Removal label={removeLabel} onSelect={remove(each.id, each.name)} />
-          )}
-        </Row>
-      ))}
-    </Rows>
-  );
+  });
 }
 
 const PRUNES: Record<Kind, Pruned[]> = {
@@ -131,28 +106,30 @@ const PRUNES: Record<Kind, Pruned[]> = {
   networks: ['networks'],
 };
 
-/** A Docker host as a whole (D55): its containers, images, volumes and networks, what nothing
- * uses removed one by one or pruned at once. A location's only for an administrator, a guest's for
+/** The host a page's address names. */
+export function useHostParam() {
+  const { location, computer, guest } = useParams();
+  return computer && guest ? guestHost(computer, guest) : (location ?? '');
+}
+
+/** A Docker host as a whole (D55): its load, its containers by stack, and its images, volumes and
+ * networks, what nothing uses removed one by one or pruned at once. A location's only for an administrator, a guest's for
  * who manages its machine (DT9). */
 export function DockerHostView() {
   const { t, formatNumber } = useI18n();
-  const { location, computer, guest } = useParams();
-  const host = computer && guest ? guestHost(computer, guest) : (location ?? '');
+  const host = useHostParam();
   const admin = useSession().data?.user?.is_admin;
   const reached = useReached(host);
-  const [kind, setKind] = useState<Kind>('containers');
-  const [open, setOpen] = useState<Open>(null);
   const [removing, setRemoving] = useState<Removing>(null);
   const [pruning, setPruning] = useState<Pruned | null>(null);
   const [pruned, setPruned] = useState<string | null>(null);
-  const [failed, setFailed] = useState<Error | null>(null);
   const removal = useDockerChange((given: NonNullable<Removing>) =>
     removeHeld(host, given.kind, given.ref),
   );
   const cleared = useDockerChange((given: Pruned) => prune(host, given));
   if (admin === false && !isGuestHost(host)) return <Navigate to="/computers" replace />;
   const shown = reached.data;
-  const failure = reached.error ?? removal.error ?? cleared.error ?? failed;
+  const failure = reached.error ?? removal.error ?? cleared.error;
   const facts = shown && [
     `Docker ${shown.version}`,
     shown.os,
@@ -162,7 +139,10 @@ export function DockerHostView() {
   ];
   return (
     <>
-      <div className="flex w-full max-w-5xl flex-col gap-3">
+      <div className="flex w-full flex-col gap-4">
+        <Link to="/computers/containers" className="text-sm text-link hover:underline">
+          ← {t('docker.kind.containers')}
+        </Link>
         <h2 className="text-lg font-semibold">{shown?.name ?? t('docker.host')}</h2>
         {shown && (
           <p className="text-sm text-muted">
@@ -179,48 +159,43 @@ export function DockerHostView() {
         )}
         {(shown || !reached.isError) && (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                role="tablist"
-                aria-label={t('docker.host')}
-                className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
-              >
-                {KINDS.map((each) => (
-                  <button
-                    key={each}
-                    type="button"
-                    role="tab"
-                    aria-selected={each === kind}
-                    onClick={() => setKind(each)}
-                    className="rounded-lg px-2 py-1 text-sm aria-selected:bg-selected"
-                  >
-                    {t(`docker.kind.${each}`)}
-                  </button>
-                ))}
-              </div>
-              {PRUNES[kind].map((each) => (
-                <button
-                  key={each}
-                  type="button"
-                  className={button}
-                  onClick={() => setPruning(each)}
-                >
-                  <Eraser size={16} aria-hidden />
-                  {t(`docker.prune.${each}`)}
-                </button>
-              ))}
-            </div>
-            <Listed
-              host={host}
-              kind={kind}
-              onOpen={setOpen}
-              onRemove={setRemoving}
-              onFailed={setFailed}
+            {shown && shown.history.length > 1 && (
+              <section aria-label={t('machine.page.pressure')}>
+                <Load points={shown.history} memory={shown.memory ?? undefined} />
+              </section>
+            )}
+            <Tabs
+              label={t('docker.host')}
+              tabs={KINDS.map((kind) => ({
+                id: kind,
+                label: t(`docker.kind.${kind}`),
+                content: () => (
+                  <>
+                    {kind === 'containers' ? (
+                      <Stacks host={host} />
+                    ) : (
+                      <Listed host={host} kind={kind} onRemove={setRemoving} />
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {PRUNES[kind].map((each) => (
+                        <button
+                          key={each}
+                          type="button"
+                          className={button}
+                          onClick={() => setPruning(each)}
+                        >
+                          <Eraser size={16} aria-hidden />
+                          {t(`docker.prune.${each}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ),
+              }))}
             />
           </>
         )}
       </div>
-      <Opened host={host} path="" open={open} onClose={() => setOpen(null)} />
       {removing && (
         <ConfirmDialog
           heading={t('docker.removeTitle')}

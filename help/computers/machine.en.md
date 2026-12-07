@@ -19,7 +19,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 ### Guests
 
 1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.services} and {t:machine.recipes.build}.
-2. Below a guest's name is what runs on it and, for a workspace, whose it is. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
+2. Below a guest's name is what runs on it and, for a workspace, whose it is. The columns {t:machine.resource.cpu}, {t:machine.resource.memory} and {t:machine.chart.network} tell what it takes now, and in Ponistra {t:docker.kind.containers} how many of its Docker containers run. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
 3. Right-clicking a guest offers {t:machine.guest.start}, {t:machine.guest.restart} and {t:machine.guest.stop}. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar.
 
 ### Backups

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { deleteJson, postJson } from '../api';
 import { ConfirmDialog, Modal, Picker } from '../dialogs';
-import { Headed } from '../headed';
+import { Folded, Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { button, primaryButton } from '../styles';
@@ -55,7 +55,7 @@ function Added({ onClose }: { onClose: () => void }) {
 /** The Docker hosts of the installation (D55): an SFTP location made one, and the line its
  * account's `authorized_keys` takes, which lets Ponistra's key do nothing but Docker. */
 export function DockerHostsSection() {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const navigate = useNavigate();
   const hosts = useDockerHosts();
   const [adding, setAdding] = useState(false);
@@ -81,38 +81,40 @@ export function DockerHostsSection() {
         (hosts.data.hosts.length === 0 ? (
           <p className="text-sm text-muted">{t('docker.hostNone')}</p>
         ) : (
-          <ul className="divide-y divide-line rounded border border-line">
-            {hosts.data.hosts.map((host) => (
-              <li key={host.location} className="flex flex-col gap-1 px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate">{host.name}</p>
-                    <p className="truncate text-xs text-muted">{host.address}</p>
+          <Folded heading={t('docker.hostKeys')} note={formatNumber(hosts.data.hosts.length)}>
+            <ul className="divide-y divide-line rounded border border-line">
+              {hosts.data.hosts.map((host) => (
+                <li key={host.location} className="flex flex-col gap-1 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate">{host.name}</p>
+                      <p className="truncate text-xs text-muted">{host.address}</p>
+                    </div>
+                    <ActionsMenu>
+                      <MenuItem
+                        icon={Server}
+                        label={t('docker.hostOpen')}
+                        onSelect={() => navigate(hostHref(host.location))}
+                      />
+                      <MenuSeparator />
+                      <MenuItem
+                        icon={Trash2}
+                        label={t('docker.hostRemove')}
+                        onSelect={() => setRemoving(host)}
+                      />
+                    </ActionsMenu>
                   </div>
-                  <ActionsMenu>
-                    <MenuItem
-                      icon={Server}
-                      label={t('docker.hostOpen')}
-                      onSelect={() => navigate(hostHref(host.location))}
-                    />
-                    <MenuSeparator />
-                    <MenuItem
-                      icon={Trash2}
-                      label={t('docker.hostRemove')}
-                      onSelect={() => setRemoving(host)}
-                    />
-                  </ActionsMenu>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <KeyRound size={14} aria-hidden className="shrink-0 text-muted" />
-                  <code className="min-w-0 flex-1 truncate font-mono text-xs">
-                    {host.authorized}
-                  </code>
-                  <CopyButton text={host.authorized} label={t('docker.copyAuthorized')} />
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <div className="flex items-center gap-2 text-sm">
+                    <KeyRound size={14} aria-hidden className="shrink-0 text-muted" />
+                    <code className="min-w-0 flex-1 truncate font-mono text-xs">
+                      {host.authorized}
+                    </code>
+                    <CopyButton text={host.authorized} label={t('docker.copyAuthorized')} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Folded>
         ))}
       {adding && <Added onClose={() => setAdding(false)} />}
       {removing && (

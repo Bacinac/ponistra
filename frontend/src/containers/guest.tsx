@@ -1,87 +1,97 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
-import { Opened, type Open } from './aside';
-import { dockerError, guestHost, hostError, hostHref, useEverywhere, type Container } from './data';
-import { ContainerRows, HostFailure } from './rows';
+import {
+  containerHref,
+  dockerError,
+  guestHost,
+  hostError,
+  hostHref,
+  useEverywhere,
+  type HostLine,
+} from './data';
+import { Stacks } from './stacks';
 
-/** The containers by the stack compose made them in, those outside any last. */
-function stacks(containers: Container[]): [string, Container[]][] {
-  const found = new Map<string, Container[]>();
-  for (const each of containers) {
-    const project = each.project ?? '';
-    found.set(project, [...(found.get(project) ?? []), each]);
-  }
-  return [...found].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+const failure = 'text-sm whitespace-pre-wrap text-danger';
+
+function useGuestHost(computer: string, guest: string) {
+  const host = guestHost(computer, guest);
+  return useEverywhere(computer).data?.hosts.find((each) => each.host === host);
 }
 
-/** A guest's containers by stack on its machine's pages (RC43); nothing for a guest without
- * Docker. */
-export function GuestContainers({ computer, guest }: { computer: string; guest: string }) {
-  const { t } = useI18n();
-  const everywhere = useEverywhere(computer);
-  const [open, setOpen] = useState<Open>(null);
-  const [failed, setFailed] = useState<Error | null>(null);
-  const host = guestHost(computer, guest);
-  const found = everywhere.data?.hosts.find((each) => each.host === host);
+/** A guest's containers in its row: how many run; nothing for a guest without Docker. */
+export function GuestCount({ computer, guest }: { computer: string; guest: string }) {
+  const { t, formatNumber } = useI18n();
+  const found = useGuestHost(computer, guest);
   if (!found) return null;
-  if (!found.containers) return <HostFailure>{hostError(found, t)}</HostFailure>;
+  if (!found.counts) return <span className={failure}>{hostError(found, t)}</span>;
+  const { running, total, failed } = found.counts;
   return (
-    <div className="flex flex-col gap-2">
-      {failed && (
-        <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(failed, t)}</p>
+    <Link to={hostHref(found.host)} className="tabular-nums hover:underline">
+      {formatNumber(running)} / {formatNumber(total)}
+      {failed > 0 && (
+        <span className="block text-xs text-danger">
+          {t('computers.failed')} {formatNumber(failed)}
+        </span>
       )}
-      {stacks(found.containers).map(([project, containers]) => (
-        <section key={project} aria-label={project || t('docker.noStack')}>
-          <h4 className="text-sm text-muted">{project || t('docker.noStack')}</h4>
-          <ContainerRows
-            host={host}
-            containers={containers}
-            onOpen={setOpen}
-            onFailed={setFailed}
-            inStack
-          />
-        </section>
-      ))}
-      <Opened host={host} path="" open={open} onClose={() => setOpen(null)} />
-    </div>
+    </Link>
   );
 }
 
-/** What of Docker in the machine's guests does not work: the failed containers, and the guests
- * whose Docker does not answer; nothing while all of it works. */
+/** A guest's containers by stack on its page. */
+export function GuestContainers({ host }: { host: HostLine }) {
+  const { t } = useI18n();
+  if (!host.counts) return <p className={failure}>{hostError(host, t)}</p>;
+  return <Stacks host={host.host} />;
+}
+
+/** What does not work of one Docker host: its failed containers, each the way to its page, or why
+ * its Docker does not answer. */
+export function Failing({ host }: { host: HostLine }) {
+  const { t } = useI18n();
+  if (!host.counts) return <span className={failure}>{hostError(host, t)}</span>;
+  return (
+    <span className="min-w-0">
+      <span className="text-danger">{t('docker.failed')}: </span>
+      {host.failed?.map((each, index) => (
+        <span key={each.id}>
+          {index > 0 && ', '}
+          <Link
+            to={containerHref(host.host, each.name)}
+            title={each.status}
+            className="hover:underline"
+          >
+            {each.name}
+          </Link>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export const failing = (host: HostLine) => !host.counts || host.counts.failed > 0;
+
+/** What of Docker in the machine's guests does not work; nothing while all of it works. */
 export function FailedContainers({ computer }: { computer: string }) {
   const { t } = useI18n();
   const everywhere = useEverywhere(computer);
-  const [open, setOpen] = useState<{ host: string; open: Open } | null>(null);
-  const [failed, setFailed] = useState<Error | null>(null);
-  const hosts = everywhere.data?.hosts.filter((each) => !each.counts || each.counts.failed > 0);
-  if (everywhere.error) return <HostFailure>{dockerError(everywhere.error, t)}</HostFailure>;
+  const hosts = everywhere.data?.hosts.filter(failing);
+  if (everywhere.error) return <p className={failure}>{dockerError(everywhere.error, t)}</p>;
   if (!hosts?.length) return null;
   return (
-    <section aria-label={t('docker.failed')} className="flex flex-col gap-2">
-      <h3 className="font-semibold">{t('docker.failed')}</h3>
-      {failed && (
-        <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(failed, t)}</p>
-      )}
-      {hosts.map((each) => (
-        <div key={each.host}>
-          <Link to={hostHref(each.host)} className="text-sm text-muted">
-            {each.guest}
-          </Link>
-          {each.containers ? (
-            <ContainerRows
-              host={each.host}
-              containers={each.containers.filter((container) => container.failed)}
-              onOpen={(given) => setOpen({ host: each.host, open: given })}
-              onFailed={setFailed}
-            />
-          ) : (
-            <HostFailure>{hostError(each, t)}</HostFailure>
-          )}
-        </div>
-      ))}
-      {open && <Opened host={open.host} path="" open={open.open} onClose={() => setOpen(null)} />}
+    <section
+      aria-label={t('docker.failed')}
+      className="rounded-lg border border-danger bg-raised px-4 py-2 text-sm"
+    >
+      <ul className="flex flex-col gap-1">
+        {hosts.map((each) => (
+          <li key={each.host} className="flex gap-3">
+            <Link to={hostHref(each.host)} className="shrink-0 font-semibold hover:underline">
+              {each.guest}
+            </Link>
+            <Failing host={each} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

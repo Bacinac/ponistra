@@ -10,10 +10,11 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiError } from '../api';
 import { useSession } from '../auth';
+import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { button, primaryButton } from '../styles';
@@ -22,6 +23,7 @@ import {
   dockerError,
   hostHref,
   isGuestHost,
+  stackPath,
   useDockerChange,
   useDockerHosts,
   useReached,
@@ -32,19 +34,33 @@ import {
 } from './data';
 import { LogsDialog, OutputDialog, ShellDialog } from './panels';
 
-const VERB_ICONS: Record<Verb, LucideIcon> = {
+export const VERB_ICONS: Record<Verb, LucideIcon> = {
   up: Play,
   pull: Download,
   restart: RotateCw,
   stop: Square,
   down: ArrowDownToLine,
+  start: Play,
 };
 
+/** What a page opened over itself: a verb for the stack `at` an address, under the name it is
+ * asked by, with the containers it removes; or a container's log or shell. */
 export type Open =
-  { type: 'verb'; verb: Verb } | { type: 'logs' | 'shell'; container: Container } | null;
+  | { type: 'verb'; verb: Verb; at: string; name: string; strays?: string[] }
+  | { type: 'logs' | 'shell'; container: Pick<Container, 'id' | 'name'> }
+  | null;
+
+/** Asked before it runs: what stops a stack, and what removes containers along the way. */
+const asks = (open: Open) =>
+  open?.type === 'verb' &&
+  (['stop', 'down'].includes(open.verb) || (open.verb === 'up' && Boolean(open.strays?.length)));
 
 /** The state of a container as a word and a colour, the same in every list of Docker. */
-export function StateLabel({ container }: { container: Container }) {
+export function StateLabel({
+  container,
+}: {
+  container: Pick<Container, 'state' | 'failed'> & { status?: string };
+}) {
   const { t } = useI18n();
   const { state, failed } = container;
   // Docker says unhealthy only in its status, the container's state being running all the same.
@@ -105,20 +121,32 @@ export function ContainerMenu({
   );
 }
 
-export function Opened({
-  host,
-  path,
-  open,
-  onClose,
-}: {
-  host: string;
-  path: string;
-  open: Open;
-  onClose: () => void;
-}) {
+export function Opened({ host, open, onClose }: { host: string; open: Open; onClose: () => void }) {
+  const { t } = useI18n();
+  const [agreed, setAgreed] = useState<Open>(null);
+  // The dialog closes itself in the very click that agrees.
+  const agreeing = useRef<Open>(null);
   if (open === null) return null;
-  if (open.type === 'verb')
-    return <OutputDialog host={host} path={path} verb={open.verb} onClose={onClose} />;
+  if (open.type === 'verb') {
+    const verb = t(`docker.verb.${open.verb}`);
+    if (asks(open) && agreed !== open)
+      return (
+        <ConfirmDialog
+          heading={`${verb}: ${open.name}`}
+          confirmLabel={verb}
+          onConfirm={() => {
+            agreeing.current = open;
+            setAgreed(open);
+          }}
+          onClose={() => agreeing.current !== open && onClose()}
+        >
+          {open.verb === 'up'
+            ? t('docker.strays').replace('{names}', open.strays!.join(', '))
+            : t(`docker.warning.${open.verb as 'stop' | 'down'}`)}
+        </ConfirmDialog>
+      );
+    return <OutputDialog at={open.at} verb={open.verb} onClose={onClose} />;
+  }
   const Dialog = open.type === 'logs' ? LogsDialog : ShellDialog;
   return (
     <Dialog
@@ -182,6 +210,8 @@ export function ContainersAside({
       <div className="pb-2">{toHost}</div>
     ) : null;
   const { file, containers, said } = stack.data;
+  const run = (verb: Verb) =>
+    setOpen({ type: 'verb', verb, at: stackPath(host, path), name: path.split('/').pop() || file });
   return (
     <section
       aria-label={t('docker.stack')}
@@ -192,11 +222,7 @@ export function ContainersAside({
         <h2 className="min-w-0 flex-1 truncate font-semibold">
           {t('docker.stack')} <span className="font-normal text-muted">· {file}</span>
         </h2>
-        <button
-          type="button"
-          className={primaryButton}
-          onClick={() => setOpen({ type: 'verb', verb: 'up' })}
-        >
+        <button type="button" className={primaryButton} onClick={() => run('up')}>
           <Play size={16} aria-hidden />
           {t('docker.verb.up')}
         </button>
@@ -206,7 +232,7 @@ export function ContainersAside({
               key={verb}
               icon={VERB_ICONS[verb]}
               label={t(`docker.verb.${verb}`)}
-              onSelect={() => setOpen({ type: 'verb', verb })}
+              onSelect={() => run(verb)}
             />
           ))}
           <MenuSeparator />
@@ -248,7 +274,7 @@ export function ContainersAside({
           ))}
         </ul>
       )}
-      <Opened host={host} path={path} open={open} onClose={() => setOpen(null)} />
+      <Opened host={host} open={open} onClose={() => setOpen(null)} />
     </section>
   );
 }

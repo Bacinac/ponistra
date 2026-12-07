@@ -9,7 +9,7 @@ Docker na poslužitelju do kojega instalacija dolazi SSH-om: stogovi iz mapa s c
 1. U [Datotekama](/files) dodajte poslužitelj kao [SFTP lokaciju](help:documents/locations), ako već nije.
 2. Otvorite {t:rail.computers}, u lijevom stupcu odaberite {t:docker.kind.containers} i pod {t:docker.hosts} pritisnite {t:docker.hostNew}.
 3. Odaberite lokaciju i pritisnite {t:docker.hostAdd}.
-4. U retku domaćina pritisnite {t:docker.copyAuthorized} i dodajte kopirani redak u `~/.ssh/authorized_keys` računa te lokacije na poslužitelju. Račun mora biti u grupi `docker`.
+4. Otvorite {t:docker.hostKeys} i u retku domaćina pritisnite {t:docker.copyAuthorized} i dodajte kopirani redak u `~/.ssh/authorized_keys` računa te lokacije na poslužitelju. Račun mora biti u grupi `docker`.
 5. U izborniku retka odaberite {t:docker.hostOpen}; kad stranica pokaže inačicu Dockera, domaćin radi.
 
 Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a koja već nije domaćin.
@@ -18,30 +18,37 @@ Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a 
 
 1. U [Datotekama](/files) otvorite lokaciju domaćina pod {t:locations.title} i uđite u mapu stoga, mapu s datotekom `compose.yaml`, `compose.yml`, `docker-compose.yaml` ili `docker-compose.yml`.
 2. Iznad datoteka stoji {t:docker.stack} s kontejnerima i njihovim stanjem, a uz njih {t:docker.stackDown} dok stog ne radi.
-3. Pritisnite {t:docker.verb.up} za pokretanje stoga ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}. Prozor ispisuje što Docker Compose radi i kako je završio.
+3. Pritisnite {t:docker.verb.up} za pokretanje stoga ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}. Posljednje dvije najprije traže potvrdu. Prozor ispisuje što Docker Compose radi i kako je završio.
 4. Compose datoteku uređujete kao svaku drugu tekstnu datoteku: otvorite je dvoklikom, a izmjenu primijenite s {t:docker.verb.up}.
 5. U korijenu lokacije gumb {t:docker.host} vodi na stranicu domaćina.
 
-### Kontejner
+### Svi domaćini
 
-U izborniku retka kontejnera, u stogu ili na stranici domaćina:
+{t:docker.kind.containers} u lijevom stupcu [Računala](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na njegovu stranicu. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog.
 
-- {t:docker.logs} otvara zadnjih 500 redaka zapisa i dopisuje nove dok je prozor otvoren.
-- {t:docker.shell} otvara terminal u kontejneru koji radi.
-- {t:docker.start}, {t:docker.stop} i {t:docker.restart} mijenjaju njegovo stanje.
+U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u stanju {t:docker.state.unhealthy} i oni koji su završili s greškom. Kontejner koji je odradio svoje i završio, ili ga je netko zaustavio, nije kvar.
 
 ### Stranica domaćina
 
-1. Otvorite je nazivom domaćina pod {t:docker.kind.containers} u [Računalima](/computers) ili gumbom {t:docker.host} u Datotekama.
-2. Kartice {t:docker.kind.containers}, {t:docker.kind.images}, {t:docker.kind.volumes} i {t:docker.kind.networks} navode sve što Docker na domaćinu ima, uz oznaku {t:docker.unused} za ono što nijedan kontejner ne drži.
-3. Pojedinačnu stavku koja se ne koristi uklanjate u izborniku njezina retka s {t:docker.remove}; zaustavljeni kontejner također.
-4. Gumbi iznad popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Nakon potvrde ispod stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
+1. Otvorite je retkom domaćina ili gumbom {t:docker.host} u Datotekama. Na vrhu su grafovi CPU-a, memorije, diska i mreže za zadnji dan.
+2. {t:docker.kind.containers} ima redak za svaki stog, a kontejneri izvan stogova su pod {t:docker.noStack}. Svaki kontejner ima kvadratić koji vodi na njegovu stranicu. Ispod stoga vide se samo kontejneri u kvaru; za sve pritisnite naziv stoga.
+3. Gumbi u retku stoga su {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} i {t:docker.verb.down}. Prije zaustavljanja prozor kaže: {t:docker.warning.stop} Prije spuštanja: {t:docker.warning.down} {t:docker.verb.up} traži potvrdu samo kad bi uz to uklonio kontejnere, i navodi ih.
+4. Gumbi u retku kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.restart} i {t:docker.stop} ili {t:docker.start}.
+5. {t:docker.kind.images}, {t:docker.kind.volumes} i {t:docker.kind.networks} složeni su pod {t:docker.notInUse} i {t:docker.inUse}, s brojem i, za slike, veličinom. Pojedinačnu stavku koja se ne koristi uklanjate s {t:docker.remove}.
+6. Gumbi ispod popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Nakon potvrde na vrhu stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
 
-### Svi kontejneri
+### Stranica kontejnera
 
-{t:docker.kind.containers} u lijevom stupcu [Računala](/computers) navodi kontejnere svih Docker domaćina do kojih dopirete: lokacija koje je administrator učinio domaćinima i pokrenutih gostiju s Dockerom na računalima kojima upravljate. Svaki domaćin ima svoj odjeljak s istim retcima i izbornikom kao njegova stranica, a naziv odjeljka vodi na tu stranicu. Domaćini s kvarom stoje prvi, a u svakome prvi su kontejneri u kvaru: oni koji se stalno ponovno pokreću, koji su neispravni ili u stanju {t:docker.state.unhealthy} i oni koji su završili s greškom. Kontejner koji je odradio svoje i završio, ili ga je netko zaustavio, nije kvar. Redak kontejnera koji radi pokazuje njegov CPU, gdje je 100 % jedna jezgra, i memoriju. Domaćin koji ne odgovara jedan je redak s razlogom, a ostali se normalno prikazuju.
+1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.stop} ili {t:docker.start}, {t:docker.restart}, {t:docker.pause} ili {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner.
+2. Grafovi pokazuju koliko je trošio zadnji dan.
+3. {t:docker.logs} pokazuje zadnjih 500 redaka zapisa i dopisuje nove dok je otvoren.
+4. {t:machine.guest.details} navodi {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} i, za kontejner koji je završio, {t:docker.exitCode}.
+5. {t:docker.kind.networks} ima njegove adrese i {t:docker.ports}, {t:docker.kind.volumes} ono što je u njega montirano, a {t:docker.labels} njegove oznake.
+6. {t:docker.environment} navodi nazive varijabli. {t:docker.showValues} pokazuje njihove vrijednosti, među njima i lozinke, nakon [ponovne potvrde](help:account/confirm).
 
-Stranice pojedinog računala pokazuju kontejnere svakog njegova gosta po stogu, one izvan stogova pod {t:docker.noStack}, a na prvoj stranici {t:docker.failed} dok ih ima.
+### Na stranicama računala
+
+Popis gostiju ima stupac {t:docker.kind.containers}, stranica gosta otvara se s njegovim stogovima, a prva stranica računala pokazuje {t:docker.failed} dok ih ima.
 
 ### Docker gosta na računalu
 
@@ -58,9 +65,9 @@ Instalacija za svaki domaćin stvara vlastiti ključ ed25519 i čuva ga zapeča�
 
 Veza ide istim putem kao datoteke lokacije: isti poslužitelj, ključ poslužitelja koji je lokacija upamtila, posredni poslužitelj i [VPN tunel](help:admin/tunnels) ako ga lokacija koristi. Domaćina dodaje vlasnik lokacije; administrator s kojim je lokacija podijeljena za uređivanje upravlja njime, a onaj koji je smije samo čitati vidi stanje i zapise.
 
-{t:docker.verb.up} izvodi `docker compose up -d --remove-orphans`, pa se kontejneri koje je compose datoteka izgubila uklanjaju. Svaka izmjena na domaćinu traži [ponovnu potvrdu](help:account/confirm) ako zadnja nije svježa.
+{t:docker.verb.up} izvodi `docker compose up -d --remove-orphans`, pa se kontejneri koje je compose datoteka izgubila uklanjaju. Stog izrađen iz compose datoteka koje Docker Compose ne bi sam našao u njegovoj mapi ima samo {t:docker.verb.start}, {t:docker.verb.restart} i {t:docker.verb.stop}, a izvode se kontejner po kontejner. Svaka izmjena na domaćinu traži [ponovnu potvrdu](help:account/confirm) ako zadnja nije svježa.
 
-Instalacija prati događaje Dockera na svakom domaćinu, pa se stog, popisi i stanja na otvorenim stranicama osvježavaju sami kad se kontejner pokrene ili zaustavi, i kad to učini netko izvan Ponistre. Kad domaćin nije dostupan, pokušava ponovno, najprije nakon pet sekundi, zatim sve rjeđe, do pet minuta. Gosta u kojem više od pet minuta nakon pokretanja nije našla Docker pita ponovno tek kad se iznova pokrene ili kad otvorite njegovu stranicu Dockera ili njegov stog u Datotekama. CPU i memorija čitaju se svakih deset sekundi, samo dok je otvoren popis kontejnera.
+Instalacija prati događaje Dockera na svakom domaćinu, pa se stog, popisi i stanja na otvorenim stranicama osvježavaju sami kad se kontejner pokrene ili zaustavi, i kad to učini netko izvan Ponistre. Kad domaćin nije dostupan, pokušava ponovno, najprije nakon pet sekundi, zatim sve rjeđe, do pet minuta. Gosta u kojem više od pet minuta nakon pokretanja nije našla Docker pita ponovno tek kad se iznova pokrene ili kad otvorite njegovu stranicu Dockera ili njegov stog u Datotekama. Potrošnja kontejnera čita se svake minute, bila stranica otvorena ili ne. Tijek zadnjeg dana čuva se samo u memoriji instalacije, pa počinje iznova kad se Ponistra ponovno pokrene ili ažurira. CPU je svugdje udio cijelog domaćina. Domaćin do kojega se dolazi i SSH-om i kao do gosta računala prikazuje se jednom, kao gost.
 
 Dockeru gosta instalacija ne dolazi SSH-om nego kroz vezu računala: računalo u gostu izvodi `docker system dial-stdio` i `docker compose` s istih pet radnji, kao vaš račun, i svaku izmjenu bilježi u svojim zadacima. Događaje prati i ondje, kroz račun koji upravlja računalom, a u gostu s vlasnikom samo kroz vlasnikov. Gosta koji se tek pokrenuo počinje pratiti unutar pola minute.
 

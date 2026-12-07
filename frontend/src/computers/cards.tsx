@@ -1,17 +1,17 @@
-import { Circle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { hostError, hostHref, useEverywhere, type HostContainers } from '../containers/data';
+import { hostHref, useEverywhere, type HostLine } from '../containers/data';
+import { Failing, failing } from '../containers/guest';
+import { ContainersTile, DockerLine, ServerLines } from '../containers/line';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { Sparkline } from '../machines/Chart';
+import { Line, Measure, Tile } from '../machines/Line';
 import { Pill, useFormats } from '../machines/parts';
 import {
   refusalText,
   useSummary,
   type Cause,
   type Computer,
-  type Copies,
   type Listed,
   type Summary,
 } from './data';
@@ -73,50 +73,103 @@ export function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
 const resting = (computer: Computer) =>
   Boolean(computer.replaced_by || computer.left_at) || workstation(computer);
 
-/** Whether something of the computer needs its manager. */
-function troubled(computer: Computer, summary: Summary | undefined, hosts: HostContainers[]) {
-  if (computer.replaced_by || computer.left_at) return false;
-  if (raised(computer).some((alert) => alert.severity !== 'info')) return true;
-  if (!computer.connected) return !resting(computer);
-  const copies = summary?.copies;
-  return Boolean(
-    summary?.causes?.some((cause) => cause.level === 'congested') ||
-    summary?.disk?.full ||
-    summary?.backup?.failed ||
-    copies?.away.length ||
-    copies?.leads.length ||
-    copies?.held.length ||
-    hosts.some(failing),
+interface Urgency {
+  key: string;
+  name: string;
+  to: string;
+  said: ReactNode;
+}
+
+/** What of a computer cannot wait, each in a line of its own: alerts, a server off, what slows it
+ * down, a full disk, failed backups, and guests that do not run where they should. */
+function urgent(computer: Computer, summary: Summary | undefined, t: (key: MessageKey) => string) {
+  if (computer.replaced_by || computer.left_at) return [];
+  const href = `/computers/${computer.id}`;
+  const found: { to: string; said: string }[] = raised(computer)
+    .filter((alert) => alert.severity !== 'info')
+    .map((alert) => ({ to: href, said: alert.text }));
+  if (!computer.connected && !resting(computer))
+    found.push({ to: href, said: t('computers.offline') });
+  for (const cause of summary?.causes ?? [])
+    if (cause.level === 'congested') found.push({ to: `${href}/pressure`, said: cause.text });
+  if (summary?.disk?.full)
+    found.push({
+      to: `${href}/storage`,
+      said: `${t('computers.disk')} ${summary.disk.name}: ${Math.round(summary.disk.share)} %`,
+    });
+  if (summary?.backup?.failed)
+    found.push({
+      to: `${href}/storage`,
+      said: `${t('computers.backup')}: ${t('computers.failed')} ${summary.backup.failed}`,
+    });
+  const { away = [], leads = [], held = [] } = summary?.copies ?? {};
+  const guests = (label: MessageKey, names: string[]) =>
+    names.length && found.push({ to: `${href}/guests`, said: `${t(label)} ${names.join(', ')}` });
+  guests(
+    'computers.copies.ledAway',
+    away.map((each) => `${each.guest} → ${each.target}`),
+  );
+  guests('computers.copies.leads', leads);
+  guests(
+    'machine.standby.held',
+    held.map((each) => `${each.guest} (${each.why})`),
+  );
+  return found.map((each, index) => ({
+    ...each,
+    key: `${computer.id}-${index}`,
+    name: computer.name,
+  }));
+}
+
+function Urgent({ found }: { found: Urgency[] }) {
+  const { t } = useI18n();
+  if (found.length === 0) return null;
+  return (
+    <section
+      aria-label={t('computers.urgent')}
+      className="rounded-lg border border-danger bg-raised px-4 py-2 text-sm"
+    >
+      <ul className="flex flex-col gap-1">
+        {found.map((each) => (
+          <li key={each.key} className="flex gap-x-3 max-sm:flex-col">
+            <Link to={each.to} className="w-32 shrink-0 truncate font-semibold hover:underline">
+              {each.name}
+            </Link>
+            <span className="min-w-0">{each.said}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-const failing = (host: HostContainers) => !host.counts || host.counts.failed > 0;
-
-/** Every computer the person manages and every Docker host without Ponistra OS, a card each:
- * those with a problem first, those off and at rest last. */
+/** Every computer the person manages and every Docker host without Ponistra OS, a line each, below
+ * what cannot wait; those off and at rest last. */
 export function Cards({ listed }: { listed: Listed }) {
   const { t } = useI18n();
   const summaries = useSummary(listed.computers.some((computer) => computer.connected));
   const everywhere = useEverywhere();
   const hosts = everywhere.data?.hosts ?? [];
-  const cards = [
-    ...listed.computers.map((computer) => {
-      const summary = computer.connected ? summaries.data?.[computer.id] : undefined;
-      const guests = hosts.filter((host) => host.computer === computer.id);
-      return {
-        key: computer.id,
-        rank: troubled(computer, summary, guests) ? 0 : computer.connected ? 1 : 2,
-        card: <ComputerCard computer={computer} summary={summary} hosts={guests} />,
-      };
-    }),
-    ...hosts
-      .filter((host) => !host.computer)
-      .map((host) => ({
-        key: host.host,
-        rank: failing(host) ? 0 : 1,
-        card: <HostCard host={host} />,
-      })),
-  ].sort((a, b) => a.rank - b.rank);
+  const summaryOf = (computer: Computer) =>
+    computer.connected ? summaries.data?.[computer.id] : undefined;
+  const found: Urgency[] = [
+    ...listed.computers.flatMap((computer) => urgent(computer, summaryOf(computer), t)),
+    ...hosts.filter(failing).map((host) => ({
+      key: host.host,
+      name: host.name,
+      to: hostHref(host.host),
+      said: <Failing host={host} />,
+    })),
+  ];
+  const computers = [...listed.computers].sort(
+    (a, b) => Number(!a.connected && resting(a)) - Number(!b.connected && resting(b)),
+  );
+  const awake = computers.filter((computer) => computer.connected || !resting(computer));
+  const lines = [
+    ...awake.map((computer) => ({ computer })),
+    ...hosts.filter((host) => !host.computer).map((host) => ({ host })),
+    ...computers.slice(awake.length).map((computer) => ({ computer })),
+  ];
   return (
     <div className="flex flex-col gap-3">
       {summaries.error && (
@@ -129,76 +182,74 @@ export function Cards({ listed }: { listed: Listed }) {
           {refusalText(everywhere.error, t)}
         </p>
       )}
-      {cards.length === 0 && !everywhere.isPending && (
+      <Urgent found={found} />
+      {lines.length === 0 && !everywhere.isPending && (
         <p className="text-sm text-muted">{t('computers.none')}</p>
       )}
-      <ul className="flex flex-col gap-3">
-        {cards.map(({ key, card }) => (
-          <li key={key}>{card}</li>
-        ))}
-      </ul>
+      {lines.length > 0 && (
+        <ServerLines>
+          {lines.map((line) =>
+            'host' in line ? (
+              <li key={line.host.host}>
+                <DockerLine host={line.host} />
+              </li>
+            ) : (
+              <li key={line.computer.id}>
+                <ComputerLine
+                  computer={line.computer}
+                  summary={summaryOf(line.computer)}
+                  hosts={hosts.filter((host) => host.computer === line.computer.id)}
+                />
+              </li>
+            ),
+          )}
+        </ServerLines>
+      )}
     </div>
   );
 }
 
-const card = 'flex flex-col gap-2 rounded-lg border border-line bg-raised px-4 py-3';
-const tiles = 'grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-7';
-
-function ComputerCard({
+function ComputerLine({
   computer,
   summary,
   hosts,
 }: {
   computer: Computer;
   summary: Summary | undefined;
-  hosts: HostContainers[];
+  hosts: HostLine[];
 }) {
   const { t, formatDate } = useI18n();
-  const alerts = raised(computer);
   const href = `/computers/${computer.id}`;
   return (
-    <article aria-label={computer.name} className={card}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Circle
-          size={8}
-          aria-hidden
-          className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
-        />
-        <h2 className="font-semibold">
-          <Link to={href} className="hover:underline">
-            {computer.name}
-          </Link>
-        </h2>
-        <span className="text-sm text-muted">{described(computer, t)}</span>
-        {!computer.connected && (
-          <span className={`text-sm ${resting(computer) ? 'text-muted' : 'text-danger'}`}>
+    <div className="rounded-lg border border-line bg-raised">
+      <Line
+        label={computer.name}
+        state={computer.connected ? 'on' : resting(computer) ? 'off' : 'bad'}
+        title={
+          <>
+            <h2 className="truncate font-semibold">
+              <Link to={href} className="hover:underline">
+                {computer.name}
+              </Link>
+            </h2>
+            <Congestion causes={summary?.causes} />
+          </>
+        }
+        detail={described(computer, t)}
+      >
+        {!computer.connected ? (
+          <p className="col-span-full text-sm text-muted">
             {computer.seen_at
               ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(computer.seen_at)}`
               : t('computers.offline')}
-          </span>
-        )}
-        <Congestion causes={summary?.causes} />
-        {alerts.length > 0 && (
-          <Link
-            to={href}
-            title={alerts.map((alert) => alert.text).join('\n')}
-            className="flex min-w-0 items-center gap-2 text-sm hover:underline"
-          >
-            <Pill tone={alerts[0].severity === 'critical' ? 'bad' : 'quiet'}>
-              {t(`computers.severity.${alerts[0].severity}`)}
-            </Pill>
-            <span className="truncate">{alerts[0].text}</span>
-            {alerts.length > 1 && <span className="shrink-0">+{alerts.length - 1}</span>}
-          </Link>
-        )}
-      </div>
-      {computer.connected &&
-        (summary ? (
+          </p>
+        ) : summary ? (
           <Measured computer={computer} summary={summary} hosts={hosts} href={href} />
         ) : (
-          <p className="text-sm text-muted">{t('computers.loading')}</p>
-        ))}
-    </article>
+          <p className="col-span-full text-sm text-muted">{t('computers.loading')}</p>
+        )}
+      </Line>
+    </div>
   );
 }
 
@@ -210,55 +261,56 @@ function Measured({
 }: {
   computer: Computer;
   summary: Summary;
-  hosts: HostContainers[];
+  hosts: HostLine[];
   href: string;
 }) {
   const { t, formatNumber } = useI18n();
   const format = useFormats();
   const { history, disk, guests, backup } = summary;
   const load = `${href}/pressure`;
-  const course = (label: string, values: number[] | null, top?: number) =>
-    values && <Sparkline values={values} label={`${label}, ${t('computers.course')}`} top={top} />;
+  const share = (value: number | null) => (value === null ? null : format.percent(value));
   return (
     <>
-      <div className={tiles}>
-        <Tile
-          to={load}
-          label={t('machine.resource.cpu')}
-          value={summary.cpu === null ? null : format.percent(summary.cpu)}
-        >
-          {course(t('machine.resource.cpu'), history.cpu, 100)}
-        </Tile>
-        <Tile
-          to={load}
-          label={t('machine.resource.memory')}
-          value={summary.memory === null ? null : format.percent(summary.memory)}
-        >
-          {course(t('machine.resource.memory'), history.memory, 100)}
-        </Tile>
-        <Tile
-          to={`${href}/storage`}
-          label={t('computers.disk')}
-          value={disk && format.percent(disk.share)}
-          bad={disk?.full}
-        >
-          {disk && <span className="truncate text-xs text-muted">{disk.name}</span>}
-        </Tile>
-        <Tile
-          to={load}
-          label={t('machine.chart.network')}
-          value={summary.network === null ? null : format.rate(summary.network)}
-        >
-          {course(t('machine.chart.network'), history.network)}
-        </Tile>
-        {!workstation(computer) && (
+      <Measure
+        to={load}
+        label={t('machine.resource.cpu')}
+        value={share(summary.cpu)}
+        values={history.cpu}
+        top={100}
+      />
+      <Measure
+        to={load}
+        label={t('machine.resource.memory')}
+        value={share(summary.memory)}
+        values={history.memory}
+        top={100}
+      />
+      <Tile
+        to={`${href}/storage`}
+        label={t('computers.disk')}
+        value={disk && format.percent(disk.share)}
+        bad={disk?.full}
+      >
+        {disk && <span className="truncate text-xs text-muted">{disk.name}</span>}
+      </Tile>
+      <Measure
+        to={load}
+        label={t('machine.chart.network')}
+        value={summary.network === null ? null : format.rate(summary.network)}
+        values={history.network}
+      />
+      {hosts.length > 0 ? (
+        <ContainersTile to={`${href}/guests`} hosts={hosts} />
+      ) : (
+        <span className="hidden @min-[54rem]:block" />
+      )}
+      {!workstation(computer) && (
+        <>
           <Tile
             to={`${href}/guests`}
             label={t('machine.guests')}
             value={guests && `${formatNumber(guests.running)} / ${formatNumber(guests.total)}`}
           />
-        )}
-        {!workstation(computer) && (
           <Tile
             to={`${href}/storage`}
             label={t('computers.backup')}
@@ -268,143 +320,10 @@ function Measured({
                 ? format.age(backup.last)
                 : t(backup.set ? 'computers.backup.none' : 'computers.backup.unset'))
             }
-          >
-            <Failed count={backup?.failed} />
-          </Tile>
-        )}
-        {hosts.length > 0 && <Containers to={`${href}/guests`} hosts={hosts} />}
-      </div>
-      {!workstation(computer) && <CopyLine copies={summary.copies} />}
+            bad={Boolean(backup?.failed)}
+          />
+        </>
+      )}
     </>
-  );
-}
-
-/** A Docker host without Ponistra OS: all Ponistra knows of it are its containers. */
-function HostCard({ host }: { host: HostContainers }) {
-  const { t } = useI18n();
-  const href = hostHref(host.host);
-  return (
-    <article aria-label={host.name} className={card}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Circle
-          size={8}
-          aria-hidden
-          className={`shrink-0 ${host.counts ? 'fill-accent text-accent' : 'text-muted'}`}
-        />
-        <h2 className="font-semibold">
-          <Link to={href} className="hover:underline">
-            {host.name}
-          </Link>
-        </h2>
-        <span className="text-sm text-muted">Docker</span>
-      </div>
-      {host.counts ? (
-        <div className={tiles}>
-          <Containers to={href} hosts={[host]} />
-        </div>
-      ) : (
-        <p className="text-sm whitespace-pre-wrap text-danger">{hostError(host, t)}</p>
-      )}
-    </article>
-  );
-}
-
-/** The containers of the hosts together; a host that gave none leaves the sum unknown. */
-function Containers({ to, hosts }: { to: string; hosts: HostContainers[] }) {
-  const { t, formatNumber } = useI18n();
-  const sum = (of: 'running' | 'total' | 'failed') =>
-    hosts.reduce((all, host) => all + (host.counts?.[of] ?? 0), 0);
-  const known = hosts.every((host) => host.counts);
-  return (
-    <Tile
-      to={to}
-      label={t('docker.kind.containers')}
-      value={known ? `${formatNumber(sum('running'))} / ${formatNumber(sum('total'))}` : null}
-    >
-      <Failed count={sum('failed')} />
-    </Tile>
-  );
-}
-
-function Failed({ count }: { count: number | undefined }) {
-  const { t, formatNumber } = useI18n();
-  if (!count) return null;
-  return (
-    <span className="text-xs text-danger">
-      {t('computers.failed')} {formatNumber(count)}
-    </span>
-  );
-}
-
-/** One measure and the way to its detail; a null value is one the machine did not say. */
-function Tile({
-  to,
-  label,
-  value,
-  bad,
-  children,
-}: {
-  to: string;
-  label: string;
-  value: string | null;
-  bad?: boolean;
-  children?: ReactNode;
-}) {
-  const { t } = useI18n();
-  return (
-    <Link to={to} className="-mx-2 flex min-w-0 flex-col rounded px-2 py-1 hover:bg-hover">
-      <span className="text-xs text-muted">{label}</span>
-      <span
-        className={`truncate tabular-nums ${value === null ? 'text-sm text-muted' : bad ? 'text-danger' : ''}`}
-      >
-        {value ?? t('computers.unsaid')}
-      </span>
-      {children}
-    </Link>
-  );
-}
-
-/** What a computer's guest copies say: how old its stalest copy is, which of its guests are led by
- * another machine (the copy runs or ran) or by this one (it runs a copy), and those held stopped. */
-function CopyLine({ copies }: { copies: Copies | null }) {
-  const { t, formatNumber } = useI18n();
-  const format = useFormats();
-  if (!copies) {
-    return (
-      <p className="text-xs text-muted">
-        {t('computers.copies')} {t('computers.unsaid')}
-      </p>
-    );
-  }
-  if (copies.standby === 0 && copies.kept === 0) return null;
-  return (
-    <p className="flex flex-wrap gap-x-4 text-xs text-muted">
-      {copies.standby > 0 && (
-        <span>
-          {t('computers.copies.last')} {format.age(copies.last)}
-        </span>
-      )}
-      {copies.kept > 0 && (
-        <span>
-          {t('computers.copies.kept')} {formatNumber(copies.kept)}
-        </span>
-      )}
-      {copies.away.length > 0 && (
-        <span className="text-danger">
-          {t('computers.copies.ledAway')}{' '}
-          {copies.away.map((each) => `${each.guest} → ${each.target}`).join(', ')}
-        </span>
-      )}
-      {copies.leads.length > 0 && (
-        <span className="text-danger">
-          {t('computers.copies.leads')} {copies.leads.join(', ')}
-        </span>
-      )}
-      {copies.held.length > 0 && (
-        <span className="text-danger" title={copies.held.map((each) => each.why).join('\n')}>
-          {t('machine.standby.held')} {copies.held.map((each) => each.guest).join(', ')}
-        </span>
-      )}
-    </p>
   );
 }

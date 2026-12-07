@@ -19,7 +19,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 ### Gosti
 
 1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.services} i {t:machine.recipes.build}.
-2. Ispod naziva gosta piše što na njemu radi i, za radno okruženje, čije je. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
+2. Ispod naziva gosta piše što na njemu radi i, za radno okruženje, čije je. Stupci {t:machine.resource.cpu}, {t:machine.resource.memory} i {t:machine.chart.network} kažu koliko sada troši, a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
 3. Desni klik na gosta nudi {t:machine.guest.start}, {t:machine.guest.restart} i {t:machine.guest.stop}. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i radnju odaberite na traci odabira.
 
 ### Kopije

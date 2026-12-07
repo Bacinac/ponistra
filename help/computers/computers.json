@@ -14,9 +14,9 @@
     "computers.replacedBy"
   ],
   "describes": {
-    "frontend/src/computers/page.tsx#ComputersPage": "69144a2af2b1",
+    "frontend/src/computers/page.tsx#ComputersPage": "0d310efa9b9b",
     "frontend/src/computers/page.tsx#Side": "c85eba5107f3",
-    "frontend/src/computers/page.tsx#Pages": "f855005bddc7",
+    "frontend/src/computers/page.tsx#Pages": "c71bb9c5e5e7",
     "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",
     "frontend/src/computers/page.tsx#Removal": "ed8462636c2a",
@@ -43,11 +43,11 @@
     "backend/apps/computers/views.py#person": "afa0224ff8e3",
     "backend/apps/computers/persons.py#verify": "e22ee7b5a85d",
     "backend/apps/computers/persons.py#session": "6161e974937d",
-    "frontend/src/computers/cards.tsx#Cards": "46d5d3ed51dd",
-    "frontend/src/computers/cards.tsx#troubled": "cda24b774b6d",
-    "frontend/src/computers/cards.tsx#ComputerCard": "407c9c3b7ff7",
-    "frontend/src/computers/cards.tsx#Measured": "b549b8f65af0",
-    "frontend/src/computers/cards.tsx#HostCard": "da97253aef94",
-    "backend/apps/computers/summary.py#summary": "d8a19a113d9a"
+    "frontend/src/computers/cards.tsx#Cards": "b74e3d1ba090",
+    "frontend/src/computers/cards.tsx#Measured": "9c255448e4f1",
+    "backend/apps/computers/summary.py#summary": "d8a19a113d9a",
+    "frontend/src/computers/cards.tsx#urgent": "d276390a82e7",
+    "frontend/src/computers/cards.tsx#ComputerLine": "8ca7d647f8df",
+    "frontend/src/containers/line.tsx#DockerLine": "5bb82e93f744"
   }
 }

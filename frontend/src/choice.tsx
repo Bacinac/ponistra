@@ -57,7 +57,7 @@ export function rowOpener(
 }
 
 /** The keys of a list being chosen from. A menu or dialog opened from the list sends its keys here
-    through its portal, and a field and what stands under a row keep their own. */
+    through its portal, and a field keeps its own. */
 export function choiceKeys(
   event: KeyboardEvent,
   many: number,
@@ -65,8 +65,6 @@ export function choiceKeys(
 ) {
   const target = event.target as HTMLElement;
   if (!event.currentTarget.contains(target)) return;
-  const under = target.closest('[data-under]');
-  if (under && event.currentTarget.contains(under)) return;
   if (target.closest('input:not([type=checkbox]), textarea, select, [contenteditable]')) return;
   if (event.key === 'Escape' && many > 0) clear();
   if (event.key === 'Delete' && many > 0) remove?.();
@@ -357,7 +355,6 @@ export function ChoiceList<T, Id extends string | number>({
   onRemove,
   onMenuOpen,
   whole = false,
-  under,
   children,
 }: {
   items: readonly T[];
@@ -396,9 +393,6 @@ export function ChoiceList<T, Id extends string | number>({
   onMenuOpen?: (item: T, event: MouseEvent) => void;
   /** Whether the whole row is what opens it, where it holds no link or button of its own. */
   whole?: boolean;
-  /** What a table shows under a row across its columns, apart from the row's choice and menu; a
-      row under which nothing is drawn takes no place. */
-  under?: (item: T) => ReactNode;
   children: (item: T, row: ChoiceRow) => ReactNode;
 }) {
   const own = useChoice(items.filter((item) => choosable?.(item) ?? true).map(idOf));
@@ -453,17 +447,6 @@ export function ChoiceList<T, Id extends string | number>({
       </ContextMenuArea>
     );
   };
-  const tableRow = (item: T) =>
-    under ? (
-      <Fragment key={idOf(item)}>
-        {rowOf(item)}
-        <tr data-under className="border-t-0! has-[>td:empty]:hidden">
-          <td colSpan={1000}>{under(item)}</td>
-        </tr>
-      </Fragment>
-    ) : (
-      rowOf(item)
-    );
   const segments: { group: string | null; items: T[] }[] = [];
   for (const item of items) {
     const group = groupOf?.(item) ?? null;
@@ -484,7 +467,7 @@ export function ChoiceList<T, Id extends string | number>({
         )}
         <tbody>
           {first && lead}
-          {rows.map(tableRow)}
+          {rows.map(rowOf)}
         </tbody>
       </table>
     ) : (
@@ -530,7 +513,7 @@ export function ChoiceList<T, Id extends string | number>({
                   </tr>
                 )}
                 {at === 0 && lead}
-                {rows.map(tableRow)}
+                {rows.map(rowOf)}
               </tbody>
             );
           })}
