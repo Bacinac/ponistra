@@ -558,6 +558,13 @@ export interface Dataset {
   used: number;
   /** Holds Incus' guests, which the backup rule copies one by one. */
   guests?: boolean;
+  mountpoint?: string;
+  available: number;
+  /** Where it is replicated, with the last run; `ok_at` is the last good one's. */
+  replication: {
+    target: string;
+    last: { at: string; ok_at?: string; error?: string } | null;
+  } | null;
 }
 
 export interface BackupDataset {

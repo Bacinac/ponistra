@@ -30,7 +30,8 @@ import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
 
 /** Go's zero time, which the agent sends for a moment that has not come yet. */
-const when = (iso: string | undefined) => (iso && !iso.startsWith('0001-') ? iso : undefined);
+export const when = (iso: string | undefined) =>
+  iso && !iso.startsWith('0001-') ? iso : undefined;
 
 /** A policy as the agent keeps it, `hourly=24 daily=14`, in words: `24 hourly · 14 daily`. */
 export function useKeeps() {

@@ -30,6 +30,8 @@
     "frontend/src/machines/Backups.tsx#GuestBackup": "f46d83c31803",
     "frontend/src/machines/BackupRule.tsx#RuleForm": "6e5ddef46805",
     "frontend/src/machines/Backups.tsx#CopyList": "c7c6322dceea",
+    "frontend/src/machines/Datasets.tsx#Datasets": "1604bc69463c",
+    "frontend/src/machines/names.ts#paired": "16005837e040",
     "frontend/src/machines/Disks.tsx#Pools": "b68edc9b0479",
     "frontend/src/machines/Ponistra.tsx#PonistraHere": "5d2e1bbe2d92",
     "frontend/src/machines/MachinePage.tsx#SignIn": "e45c02f21e40",

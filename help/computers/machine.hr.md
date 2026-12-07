@@ -48,7 +48,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ### Diskovi
 
-1. Otvorite {t:machine.page.storage}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, diskovi SMART, a {t:machine.filesystems} slobodan prostor.
+1. Otvorite {t:machine.page.storage}. Pod {t:machine.data} su podaci poslužitelja pod nazivima koje ima svaki poslužitelj, `apps`, `personal`, `media`, `work` i `backup`, svaki sa skupom podataka montiranim na `/mnt/<naziv>`, njegovim prostorom, zadnjom kopijom i replikom ({t:machine.data.replica}); pritisnite naziv da vidite što je ispod njega. Skupovi montirani drugdje su pod {t:machine.data.other}. Bazeni pokazuju zauzeće, greške i zadnju provjeru, diskovi SMART, a {t:machine.filesystems} slobodan prostor.
 2. Pod {t:machine.pool.scrubEvery} odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} pokreće provjeru odmah.
 
 ### Pomoć na daljinu

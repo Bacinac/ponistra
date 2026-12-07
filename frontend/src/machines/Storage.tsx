@@ -2,13 +2,15 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useResources } from './api';
 import { Backups } from './Backups';
+import { Datasets } from './Datasets';
 import { Disks } from './Disks';
 import { Loaded, Meter, table, useFormats } from './parts';
 
-/** The machine's disks and file systems and, on the hypervisor, its pools and backups. */
+/** The machine's disks and file systems and, on the hypervisor, its data, pools and backups. */
 export function Storage({ base }: { base: boolean }) {
   return (
     <div className="flex flex-col gap-6">
+      {base && <Datasets />}
       <Disks pools={base} />
       <Filesystems />
       {base && <Backups />}

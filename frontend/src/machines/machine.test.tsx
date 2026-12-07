@@ -1298,3 +1298,35 @@ test("a guest's standby is set with how its copy starts and keeps the networks i
     }),
   );
 });
+
+test("a server's data stands under its standard names, each opened to the datasets that carry it", async () => {
+  const user = userEvent.setup();
+  const dataset = (name: string, mountpoint: string, replication: object | null = null) => ({
+    name,
+    type: 'filesystem',
+    mountpoint,
+    used: 1e9,
+    available: 2e9,
+    replication,
+  });
+  const failed = { target: 'nas:photos', last: { at: '2026-11-29T01:40:00Z', error: 'no route' } };
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/backup/copies': { body: [] },
+    'GET /api/v1/datasets': {
+      body: [
+        dataset('fast/apps', '/mnt/apps'),
+        dataset('media/photos', '/mnt/personal/photos', failed),
+      ],
+    },
+  });
+  open('/storage');
+  const data = within(await screen.findByRole('region', { name: 'Data' }));
+  expect((await data.findByText('fast/apps')).closest('tr')!.textContent).toContain('apps');
+  expect(data.queryByRole('button', { name: 'apps' })).toBeNull();
+  expect(data.getByTitle('no route').textContent).toBe('Failed');
+  expect(data.queryByText('personal/photos')).toBeNull();
+  await user.click(data.getByRole('button', { name: 'personal' }));
+  expect(data.getByText('personal/photos')).toBeTruthy();
+});
