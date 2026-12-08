@@ -845,6 +845,14 @@ export const hr = {
   'computers.error.site_floating_address': 'Plutajuća adresa nije valjana.',
   'computers.error.site_floating_role': 'Namjena plutajuće adrese nije valjana.',
   'computers.error.site_witness_address': 'Adresa svjedoka nije valjana.',
+  'computers.error.site_elsewhere_machines':
+    'Lokacija čiju mrežu vodi drugi usmjernik smije imati najviše dva računala.',
+  'computers.error.site_elsewhere_agent':
+    'Računalo prvo treba nadograditi, jer njegova verzija ne podržava lokaciju čiju mrežu vodi drugi usmjernik.',
+  'computers.error.site_elsewhere_wan':
+    'Lokacija čiju mrežu vodi drugi usmjernik ne smije imati WAN priključak.',
+  'computers.error.site_elsewhere_token':
+    'Lokacija čiju mrežu vodi drugi usmjernik ne smije imati plutajuću adresu namjene Žeton.',
   'computers.error.site_segment_ref': 'Navedeni segment ne postoji.',
   'sites.title': 'Mreže lokacija',
   'sites.one': 'Mreža lokacije',
@@ -874,6 +882,7 @@ export const hr = {
   'sites.error.site_tunnel_secret': 'Tajna tunela nije valjana ili nedostaje.',
   'sites.error.site_email': 'E-adresa nije valjana.',
   'sites.ipv6': 'IPv6',
+  'sites.routedElsewhere': 'Mrežu vodi drugi usmjernik',
   'sites.edit': 'Uredi',
   'sites.delete': 'Ukloni',
   'sites.done': 'Gotovo',

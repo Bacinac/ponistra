@@ -2,7 +2,7 @@ import copy
 import json
 
 import pytest
-from asgiref.sync import sync_to_async
+from asgiref.sync import async_to_sync, sync_to_async
 
 from apps.access.tests.test_access import JSON, person
 from apps.computers import link
@@ -218,6 +218,58 @@ def test_what_does_not_hold_is_refused_by_name(agents):
     }
     for problem, change in cases.items():
         assert refused(change)["error"] == f"site_{problem}", problem
+
+
+def elsewhere(prd: str, dev: str) -> dict:
+    """The house while another router runs its network: both machines only publish."""
+    given = house(prd, dev)
+    given["routed_elsewhere"] = True
+    given["ports"].pop(1)
+    given["floating"] = [{"address": "192.168.1.5", "segment": "lan", "role": "ingress"}]
+    return given
+
+
+def test_a_site_routed_elsewhere_has_two_machines_that_only_publish(agents):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    Computer.objects.update(agent="0.2.108")
+
+    def refused(change) -> str:
+        given = elsewhere(prd, dev)
+        change(given)
+        answer = staff.post(SITES, given, content_type=JSON)
+        assert answer.status_code == 400
+        return answer.json()["error"]
+
+    wan = house(prd, dev)["ports"][1]
+    third = {"computer": str(enrolled(staff, "third")["id"]), "priority": 50}
+    token = {"address": "192.168.100.2", "role": "token"}
+    assert refused(lambda g: g["ports"].append(wan)) == "site_elsewhere_wan"
+    assert refused(lambda g: g["machines"].append(third)) == "site_elsewhere_machines"
+    assert refused(lambda g: g["floating"].append(token)) == "site_elsewhere_token"
+    assert refused(lambda g: g["ports"].pop()) == "site_machine_trunk"
+    answer = staff.post(SITES, elsewhere(prd, dev), content_type=JSON)
+    assert answer.status_code == 201 and answer.json()["refused"] == []
+    assert len(asked) == 2 and all(body["site"]["routed_elsewhere"] for _, _, body in asked)
+
+
+@pytest.mark.parametrize("agent", ["0.2.107", "", "dev"])
+def test_an_agent_that_would_take_the_network_over_is_never_sent_such_a_site(agents, agent):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    Computer.objects.update(agent="0.10.1")
+    Computer.objects.filter(pk=dev).update(agent=agent)
+    answer = staff.post(SITES, elsewhere(prd, dev), content_type=JSON)
+    assert answer.json() == {"error": "site_elsewhere_agent", "detail": "dev"}
+    # One rolled back to an older image after the site was saved.
+    Computer.objects.update(agent="0.2.108")
+    assert staff.post(SITES, elsewhere(prd, dev), content_type=JSON).status_code == 201
+    asked.clear()
+    Computer.objects.filter(pk=dev).update(agent=agent)
+    async_to_sync(sites.caught_up)(dev)
+    assert asked == []
 
 
 def test_a_machine_belongs_to_one_site_and_a_workstation_to_none(agents):

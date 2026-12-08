@@ -5,7 +5,7 @@ Mreža lokacije jedan je dokument u Ponistri iz kojeg računala s Ponistra OS-om
 ## Kako se koristi
 
 1. Otvorite [Infrastrukturu](/computers) i u lijevom stupcu pritisnite {t:sites.title}.
-2. Pritisnite {t:sites.add}, ili postojeću lokaciju na popisu. Upišite {t:sites.name}, {t:sites.domain} i, ako nešto objavljujete, {t:sites.zone} te {t:sites.email}. {t:sites.ipv6} uključite samo ako ga lokacija koristi.
+2. Pritisnite {t:sites.add}, ili postojeću lokaciju na popisu. Upišite {t:sites.name}, {t:sites.domain} i, ako nešto objavljujete, {t:sites.zone} te {t:sites.email}. {t:sites.ipv6} uključite samo ako ga lokacija koristi. {t:sites.routedElsewhere} uključite ako lokacija zadržava usmjernik koji ima, a računala trebaju samo objavljivati.
 3. Pod {t:sites.machines} pritisnite {t:sites.machine.add}, odaberite {t:sites.machine} i {t:sites.priority}; veća prednost preuzima prva.
 4. Pod {t:sites.ports} pritisnite {t:sites.port.add} i odaberite računalo, {t:sites.mac} (dok je računalo povezano, polje nudi njegove priključke) i {t:sites.role}: {t:sites.role.trunk}, {t:sites.role.wan}, {t:sites.role.access}, {t:sites.role.direct} ili {t:sites.role.guest}. Uz {t:sites.role.access} upisuje se {t:sites.vlan}. Uz {t:sites.role.wan} bira se {t:sites.mode}: {t:sites.mode.dhcp} ili {t:sites.mode.static}, s poljima {t:sites.addressPrefix}, {t:sites.gateway} i {t:sites.dns}.
 5. Pod {t:sites.segments} pritisnite {t:sites.segment.add}: naziv, {t:sites.vlan} (0 je neoznačeni segment), {t:sites.subnet}, {t:sites.gateway}, {t:sites.ownAddress} svakog računala i {t:sites.trust}: {t:sites.trust.all} ili {t:sites.trust.internet}. Uz {t:sites.dhcp} upisuju se {t:sites.dhcp.from}, {t:sites.dhcp.to}, {t:sites.dhcp.lease}, {t:sites.dns} i {t:sites.ntp}.
@@ -22,6 +22,8 @@ Stavku popisa otvarate pritiskom, a dijalog zatvarate gumbom {t:sites.done} (nov
 ## Kako radi
 
 Do pritiska na {t:sites.save} sve izmjene žive samo na stranici. Spremljena mreža dobiva novu oznaku {t:sites.revision} i odmah se šalje svakom povezanom računalu lokacije; računalo koje nije povezano dobiva je kad se spoji. Računalo novu mrežu drži na probi i zadržava je tek ako 90 sekundi nakon promjene i dalje ima vezu s Ponistrom; inače vraća prethodnu. Računalo maknuto iz lokacije, ili računalo obrisane lokacije, zaboravlja model, a njegova mreža ostaje kakva jest. Dok lokacija drži računalo, njegova se mreža ne mijenja na stranici računala. Preimenovani segment i uređaj sami se preimenuju ondje gdje su navedeni, a uklonjeno računalo gubi svoje priključke i adrese.
+
+Uz {t:sites.routedElsewhere} računala ne diraju mrežu, DHCP ni DNS: poslužuju objave i, ako postoji plutajuća adresa namjene {t:sites.float.ingress}, drže je između sebe. Usmjernik tada na imena objava mora odgovarati tom adresom. {t:sites.role.wan} i {t:sites.float.token} se ne nude.
 
 Nakon spremanja Ponistra imena objava s dosegom {t:sites.reach.both} i {t:sites.reach.outside} u DNS-u zone usmjerava na tunel lokacije (CNAME); ime koje već vodi drugamo ne dira, nego ga navodi uz poruku {t:sites.unpointed} ({t:sites.unpointed.elsewhere}) ili drugim razlogom. Ako ga želite preuzeti, uklonite taj zapis u Cloudflareu i spremite ponovo. Zapisi imena koje više ne objavljujete ostaju.
 
@@ -90,6 +92,10 @@ Mreže lokacija uređuje samo administrator, uz [potvrdu da ste to vi](help:acco
 - {t:computers.error.site_forward_target}
 - {t:computers.error.site_floating_address}
 - {t:computers.error.site_floating_role}
+- {t:computers.error.site_elsewhere_machines}
+- {t:computers.error.site_elsewhere_agent}
+- {t:computers.error.site_elsewhere_wan}
+- {t:computers.error.site_elsewhere_token}
 - {t:computers.error.site_segment_ref}
 - {t:computers.error.site_witness_address}
 

@@ -848,6 +848,14 @@ export const en: Record<MessageKey, string> = {
   'computers.error.site_floating_address': 'The floating address is not valid.',
   'computers.error.site_floating_role': "The floating address's use is not valid.",
   'computers.error.site_witness_address': "The witness's address is not valid.",
+  'computers.error.site_elsewhere_machines':
+    'A site whose network another router runs may have at most two computers.',
+  'computers.error.site_elsewhere_agent':
+    'Update the computer first: its version does not support a site whose network another router runs.',
+  'computers.error.site_elsewhere_wan':
+    'A site whose network another router runs may have no WAN port.',
+  'computers.error.site_elsewhere_token':
+    'A site whose network another router runs may have no floating address of the use Token.',
   'computers.error.site_segment_ref': 'The segment named does not exist.',
   'sites.title': 'Site networks',
   'sites.one': 'Site network',
@@ -879,6 +887,7 @@ export const en: Record<MessageKey, string> = {
   'sites.error.site_tunnel_secret': "The tunnel's secret is not valid or missing.",
   'sites.error.site_email': 'The email address is not valid.',
   'sites.ipv6': 'IPv6',
+  'sites.routedElsewhere': 'Another router runs this network',
   'sites.edit': 'Edit',
   'sites.delete': 'Remove',
   'sites.done': 'Done',

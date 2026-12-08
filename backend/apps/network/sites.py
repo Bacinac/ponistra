@@ -29,6 +29,9 @@ log = logging.getLogger(__name__)
 PATH = "/v1/site"
 PROBE = "/v1/ingress/probe"
 SEALED = "network site tunnel"
+# The first agent that knows `routed_elsewhere`: an older one ignores it and takes the site's whole
+# network over.
+ELSEWHERE = (0, 2, 108)
 
 ROLES = ("wan", "trunk", "access", "direct", "guest")
 MODES = ("dhcp", "static")
@@ -121,6 +124,11 @@ def _items(given, problem: str, most: int = 1000) -> list[dict]:
 def _host_in(address: str, network: ipaddress.IPv4Network) -> bool:
     found = ipaddress.ip_address(address)
     return found in network and found not in (network.network_address, network.broadcast_address)
+
+
+def _knows_elsewhere(computer: Computer) -> bool:
+    found = re.match(r"(\d+)\.(\d+)\.(\d+)", computer.agent)
+    return found is not None and tuple(map(int, found.groups())) >= ELSEWHERE
 
 
 def _machines(given, computers: dict[str, Computer], site: Site | None) -> list[dict]:
@@ -323,11 +331,20 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     machines = _machines(given.get("machines"), computers, site)
     ids = {each["computer"] for each in machines}
     names = {each: computers[each].name for each in ids}
+    elsewhere = given.get("routed_elsewhere") is True
+    if elsewhere:
+        if len(machines) > 2:
+            raise Invalid("elsewhere_machines")
+        for each in machines:
+            if not _knows_elsewhere(computers[each["computer"]]):
+                raise Invalid("elsewhere_agent", names[each["computer"]])
     ports, macs = [], set()
     for each in _items(given.get("ports"), "port_mac", 128):
         port = _port(each, ids, names)
         if port["mac"] in macs:
             raise Invalid("port_mac", port["mac"])
+        if elsewhere and port["role"] == "wan":
+            raise Invalid("elsewhere_wan", names[port["computer"]])
         macs.add(port["mac"])
         ports.append(port)
     for role in ("wan", "trunk"):
@@ -458,6 +475,8 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     for each in _items(given.get("floating"), "floating_address", 64):
         found = _on_segment(each, segments, "floating_address")
         found["role"] = _choice(each.get("role"), FLOATS, "floating_role", found["address"])
+        if elsewhere and found["role"] == "token":
+            raise Invalid("elsewhere_token", found["address"])
         floating.append(found)
     witnesses = [
         _on_segment(each, segments, "witness_address")
@@ -470,6 +489,7 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
         "email": _email(given.get("email")),
         "tunnel": tunnel,
         "ipv6": given.get("ipv6") is True,
+        "routed_elsewhere": elsewhere,
         "machines": machines,
         "ports": ports,
         "segments": list(segments.values()),
@@ -522,6 +542,7 @@ def machine_model(
             "domain": doc["domain"],
             "zone": doc["zone"],
             "ipv6": doc["ipv6"],
+            "routed_elsewhere": doc.get("routed_elsewhere", False),
         },
         "machines": [
             {
@@ -584,6 +605,9 @@ async def told(
     if site is None:
         status, _, answer = await link.requested(computer, "DELETE", PATH, account)
         ok = status in (200, 404, 503)
+    elif site.model.get("routed_elsewhere") and not _knows_elsewhere(computer):
+        log.error("computer %s runs agent %s, too old for its site", computer.pk, computer.agent)
+        return f"agent {computer.agent}"
     else:
         model = machine_model(site, computer, names, published)
         status, _, answer = await link.requested(computer, "PUT", PATH, account, model)

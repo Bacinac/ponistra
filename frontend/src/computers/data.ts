@@ -461,6 +461,8 @@ export interface SiteDoc {
   email: string;
   tunnel: SiteTunnel | null;
   ipv6: boolean;
+  /** Another router runs the network: the machines only publish the services. */
+  routed_elsewhere: boolean;
   machines: SiteMachine[];
   ports: SitePort[];
   segments: SiteSegment[];

@@ -16,6 +16,7 @@ const site = {
   email: '',
   tunnel: null,
   ipv6: false,
+  routed_elsewhere: false,
   machines: [{ computer: PRD, priority: 150 }],
   ports: [{ computer: PRD, mac: 'aa:00:00:00:00:01', role: 'trunk' }],
   segments: [
@@ -173,4 +174,39 @@ test('a new site is built up and what the server refuses is said where it is', a
       },
     ],
   });
+});
+
+test('a site another router runs offers no WAN port and no token address', async () => {
+  const sent: unknown[] = [];
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    [`GET /api/computers/${PRD}/agent/v1/network`]: () => ({ ports: [] }),
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    'PUT /api/network/sites/3': async (request) => {
+      const doc = await request.json();
+      sent.push(doc);
+      return { site: { ...site, ...doc, revision: 3 }, refused: [], unpointed: [] };
+    },
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  const uses = async (add: string) => {
+    await user.click(screen.getByRole('button', { name: add }));
+    const choice = within(await screen.findByRole('dialog')).getByLabelText('Uloga');
+    const offered = within(choice)
+      .getAllByRole('option')
+      .map((each) => each.textContent);
+    await user.keyboard('{Escape}');
+    return offered;
+  };
+  const elsewhere = await screen.findByLabelText('Mrežu vodi drugi usmjernik');
+  expect(await uses('Dodaj priključak')).toContain('WAN');
+  expect(await uses('Dodaj plutajuću adresu')).toContain('Žeton');
+  await user.click(elsewhere);
+  expect(await uses('Dodaj priključak')).not.toContain('WAN');
+  expect(await uses('Dodaj plutajuću adresu')).toEqual(['Ulaz', 'Aplikacija']);
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ routed_elsewhere: true });
 });

@@ -38,6 +38,7 @@ const NEW: SiteDoc = {
   email: '',
   tunnel: null,
   ipv6: false,
+  routed_elsewhere: false,
   machines: [],
   ports: [],
   segments: [],
@@ -196,6 +197,11 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
           </div>
           <Text label={t('sites.email')} value={draft.email} onChange={(email) => set({ email })} />
           <Check label={t('sites.ipv6')} checked={draft.ipv6} onChange={(ipv6) => set({ ipv6 })} />
+          <Check
+            label={t('sites.routedElsewhere')}
+            checked={draft.routed_elsewhere}
+            onChange={(routed_elsewhere) => set({ routed_elsewhere })}
+          />
           {saved.error && <Refusal error={saved.error} />}
           {saved.data && saved.data.unpointed.length > 0 && (
             <div role="alert" className="text-sm text-danger">
@@ -665,7 +671,9 @@ function Ports({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }
         key: 'role',
         label: t('sites.role'),
         kind: 'choice',
-        options: ROLES.map((role) => [role, t(`sites.role.${role}`)] as const),
+        options: ROLES.filter((role) => role !== 'wan' || !draft.routed_elsewhere).map(
+          (role) => [role, t(`sites.role.${role}`)] as const,
+        ),
       },
       ...(values.role === 'access'
         ? [{ key: 'vlan', label: t('sites.vlan'), kind: 'text' } as const]
@@ -1071,7 +1079,9 @@ function Floating({ draft, set }: Part) {
         key: 'role',
         label: t('sites.role'),
         kind: 'choice',
-        options: FLOATS.map((role) => [role, t(`sites.float.${role}`)] as const),
+        options: FLOATS.filter((role) => role !== 'token' || !draft.routed_elsewhere).map(
+          (role) => [role, t(`sites.float.${role}`)] as const,
+        ),
       },
     ],
     blank: () => ({ address: '', segment: draft.segments[0]?.name ?? '', role: 'ingress' }),
