@@ -60,13 +60,17 @@ test('a document is shared with people outside chosen among the contacts as one 
   page,
 }) => {
   await page.goto('/documents');
-  await posted(page, '/api/mail/accounts', {
-    address: 'mox@localhost',
-    username: 'mox@localhost',
-    password: 'moxmoxmox',
-    imap: { host: 'mox', port: 1143, security: 'none' },
-    smtp: { host: 'mox', port: 1587, security: 'none' },
-  });
+  // A test of the same user before this one may have connected it already.
+  const { accounts } = await (await page.request.get('/api/mail/accounts')).json();
+  if (!accounts.length) {
+    await posted(page, '/api/mail/accounts', {
+      address: 'mox@localhost',
+      username: 'mox@localhost',
+      password: 'moxmoxmox',
+      imap: { host: 'mox', port: 1143, security: 'none' },
+      smtp: { host: 'mox', port: 1587, security: 'none' },
+    });
+  }
   await posted(page, '/api/contacts', {
     fields: { given: 'Vesna', family: 'Vanjska' },
     points: [{ kind: 'email', label: '', value: 'vesna@example.org', parts: [] }],
