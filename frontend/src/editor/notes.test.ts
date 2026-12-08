@@ -112,6 +112,7 @@ function contextOf(view: EditorView, outer: EditorView, ydoc: Y.Doc): Context {
     present: null,
     lists: ACTIONS.lists,
     open: ACTIONS.open,
+    written: () => Promise.resolve(),
     ran: ACTIONS.ran,
     consent: ACTIONS.consent,
     fail: ACTIONS.fail,

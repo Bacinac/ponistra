@@ -916,6 +916,7 @@ export class GridClient implements GridSource {
   private shown = new Map<object, Map<string, readonly Span[]>>();
   private asked = new Map<string, string>();
   private pending = new Map<string, Pending>();
+  private answers = new Set<Promise<void>>();
   private questions = new Map<string, Question>();
   private socket: WebSocket | null = null;
   private open = false;
@@ -1179,11 +1180,21 @@ export class GridClient implements GridSource {
   }
 
   private sent(token: string, message: Record<string, unknown>): Promise<void> {
-    return new Promise<void>((done, refused) => {
+    const answer = new Promise<void>((done, refused) => {
       if (this.closed) return refused(new Refusal('closed', null));
       this.pending.set(token, { message, done, refused, behind: 0 });
       this.send(message);
     });
+    const over = () => void this.answers.delete(answer);
+    this.answers.add(answer);
+    answer.then(over, over);
+    return answer;
+  }
+
+  /** Once the server answered every edit made so far, which what is asked of it over another
+   * connection is then to find. */
+  async answeredAll(): Promise<void> {
+    await Promise.allSettled(this.answers);
   }
 
   private settled(token: string): void {

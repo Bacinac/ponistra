@@ -32,6 +32,7 @@ import {
 } from './grids';
 import {
   GAP,
+  keepShown,
   pagingOf,
   repaginate,
   type Row,
@@ -1939,6 +1940,9 @@ export class TableView implements NodeView {
         if (shown !== this.shows || this.gone || !from || !to) return;
         this.scrollTo(from.key);
         this.select(from.key, to.key, this.focusing);
+        keepShown(this.outer, () => {
+          if (shown === this.shows && !this.gone) this.scrollTo(from.key);
+        });
       })
       .catch(this.spec.fail);
   }

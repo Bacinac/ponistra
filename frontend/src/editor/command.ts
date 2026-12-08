@@ -102,6 +102,8 @@ export interface Context {
   lists: ListStore;
   open: (dialog: Dialog) => void;
   fail: (error: unknown) => void;
+  /** Once the server has the tables as they were edited here. */
+  written: () => Promise<void>;
   /** Tells the editor that a run of an action is done, or under way in the background, to offer
    * taking it back once it ends. */
   ran: (run: Run) => void;

@@ -86,7 +86,7 @@ def _placed(doc: Doc, sheets: Sheets, id: str) -> tuple[Laid | Draft, XmlElement
 def _found(
     tab: Tab, id: str, shown: tuple[str, ...] = ()
 ) -> tuple[Laid | Draft, Data, list[blocks.Cell]]:
-    """The table to read, its data as the engine last calculated it and the cells it keeps as
+    """The table to read, its data once what was written is calculated and the cells it keeps as
     nodes in the text."""
     locale = tab.document.locale
 
@@ -98,7 +98,7 @@ def _found(
         data = data_of(held.document, grid, element, locale, shown)
         return grid, data, blocks.table_of(element, {}).cells
 
-    found = server.read_grids(tab.room, reading)
+    found = server.read_grids(tab.room, reading, settled=True)
     if found is None:
         raise Refused("no_table", id)
     return found

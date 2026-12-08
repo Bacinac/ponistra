@@ -358,6 +358,20 @@ describe('a grid client', () => {
     await expect(refused.answer).rejects.toEqual(new Refusal('invalid', 'no table'));
   });
 
+  it('tells once every edit made so far is answered, refused ones too', async () => {
+    const socket = connected();
+    const [done, refused] = [client.do('tab', []), client.do('tab', [])];
+    const failed = expect(refused.answer).rejects.toThrow();
+    let all = false;
+    const waiting = client.answeredAll().then(() => (all = true));
+    socket.receive({ type: 'done', token: done.token });
+    await done.answer;
+    expect(all).toBe(false);
+    socket.receive({ type: 'refused', token: refused.token, code: 'invalid' });
+    await waiting;
+    await failed;
+  });
+
   it('refuses what waits, and what is asked of it, once closed', async () => {
     connected();
     const waiting = client.do('tab', []);

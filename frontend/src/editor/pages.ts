@@ -1200,6 +1200,8 @@ function shown(doc: Node, gaps: DecorationSet, sheets: readonly Geometry[] | nul
   return insets.length ? gaps.add(doc, insets) : gaps;
 }
 
+const MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
 const paginators = new WeakMap<EditorView, Paginator>();
 
 /** Lays the pages out again where what they measure changed while the text and its size did not,
@@ -1208,7 +1210,18 @@ export function repaginate(view: EditorView): void {
   paginators.get(view)?.schedule();
 }
 
+/** How long what was shown is kept in view as the pages are laid out. */
+const KEPT_MS = 4000;
+
+/** Has `show` bring what was just shown back into view as the pages laid out after it move it,
+ * until something else is shown or the user moves the page. */
+export function keepShown(view: EditorView, show: () => void): void {
+  paginators.get(view)?.keep(show);
+}
+
 class Paginator {
+  private kept: (() => void) | null = null;
+  private keeping: ReturnType<typeof setTimeout> | undefined;
   private frame = 0;
   private observer: ResizeObserver | null = null;
   private fonts = () => this.schedule();
@@ -1244,6 +1257,20 @@ class Paginator {
     this.frame = requestAnimationFrame(() => this.lay());
   }
 
+  keep(show: () => void): void {
+    this.release();
+    this.kept = show;
+    this.keeping = setTimeout(this.release, KEPT_MS);
+    for (const type of MOVES)
+      addEventListener(type, this.release, { capture: true, passive: true });
+  }
+
+  private release = (): void => {
+    this.kept = null;
+    clearTimeout(this.keeping);
+    for (const type of MOVES) removeEventListener(type, this.release, { capture: true });
+  };
+
   private lay(): void {
     const view = this.view;
     if (view.isDestroyed) return;
@@ -1263,9 +1290,11 @@ class Paginator {
     const found = before === undefined ? null : marked(view);
     if (found && (moved || found.getBoundingClientRect().top !== before))
       found.scrollIntoView({ block: 'center' });
+    this.kept?.();
   }
 
   destroy(): void {
+    this.release();
     cancelAnimationFrame(this.frame);
     this.watch(false);
   }

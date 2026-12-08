@@ -368,7 +368,8 @@ function actionCommands(
 export type Parameters = Record<string, string | string[]>;
 
 /** Runs the action on the target in the tab, offering to take the run back once done; a
- * model's action the document has not been let send out asks the user first. */
+ * model's action the document has not been let send out asks the user first. It starts once the
+ * server has the tables as they were edited. */
 export function runAction(
   context: Context,
   action: string,
@@ -378,10 +379,13 @@ export function runAction(
   const { tab } = context.place;
   if (!tab) return;
   const start = (once?: 'once'): Promise<void> =>
-    startRun(tab, action, target, parameters, once).then(context.ran, (error: unknown) => {
-      if (!(error instanceof ApiError && error.code === 'consent_needed')) throw error;
-      context.consent((given) => later(context, start(given === 'once' ? given : undefined)));
-    });
+    context
+      .written()
+      .then(() => startRun(tab, action, target, parameters, once))
+      .then(context.ran, (error: unknown) => {
+        if (!(error instanceof ApiError && error.code === 'consent_needed')) throw error;
+        context.consent((given) => later(context, start(given === 'once' ? given : undefined)));
+      });
   later(context, start());
 }
 

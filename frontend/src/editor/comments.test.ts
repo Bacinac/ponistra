@@ -110,6 +110,7 @@ function contextOf(view: EditorView, with_: Desk | null): Context {
     present: null,
     lists: ACTIONS.lists,
     open: ACTIONS.open,
+    written: () => Promise.resolve(),
     ran: ACTIONS.ran,
     consent: ACTIONS.consent,
     fail: ACTIONS.fail,

@@ -220,6 +220,7 @@ describe('the contents block', () => {
       present: null,
       lists: actions.lists,
       open: actions.open,
+      written: () => Promise.resolve(),
       ran: actions.ran,
       consent: actions.consent,
       fail: actions.fail,
