@@ -15,7 +15,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 1. {t:machine.page.overview} pokazuje {t:machine.alerts} i kvarove samo dok ih ima, procesor, memoriju, diskove i mrežu u zadnjih 90 minuta te {t:machine.guests.down}.
 2. Pritisnite graf za cijelo opterećenje: što usporava poslužitelj, udio svakog gosta, čekanje i povijest do 30 dana.
 3. {t:machine.page.system} drži podatke o poslužitelju, temperature, ažuriranje, vezu s Ponistrom, već riješena upozorenja i {t:machine.tasks}. {t:machine.tasks.all} pokazuje više od zadnjih deset.
-4. Ondje je i {t:machine.restart}. Potvrda nosi naziv poslužitelja: {t:machine.restart.text} Nakon potvrde piše: {t:machine.restart.started}
+4. Ondje je i {t:machine.restart}. Potvrda nosi naziv poslužitelja: {t:machine.restart.text} Na poslužitelju na kojem radi Ponistra, dok je pričuvna instalacija ne može preuzeti, piše i {t:computers.restart.alone} Nakon potvrde piše: {t:machine.restart.started}
 
 ### Gosti
 

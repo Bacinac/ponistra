@@ -131,6 +131,7 @@ class Holding:
     answered_at: float = 0.0
     asked_at: float = float("-inf")
     vouched: bool = False
+    following: bool = False
     reachable: bool | None = None
     held: bool = False
     elsewhere: str = ""
@@ -147,10 +148,16 @@ class Holding:
                 own = standby.side(cursor)
             self.answered_at = now
             if own.recovering or standby.noted():
+                self.following = own.recovering
                 return False
         except DatabaseError:
             connection.close()
             return None if now - self.answered_at < STALE.total_seconds() else False
+        if self.following:
+            # Promoted since the last look: no peer was promoted past it, and one that just went
+            # down would hold the address back for as long as it takes to ask it.
+            self.following = False
+            return True
         if now - self.asked_at >= ASK.total_seconds():
             self.asked_at = now
             other = standby.asked(quiet=True)

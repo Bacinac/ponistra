@@ -97,6 +97,8 @@ function urgent(computer: Computer, summary: Summary | undefined, t: (key: Messa
       to: `${href}/backups`,
       said: `${t('computers.backup')}: ${t('computers.failed')} ${summary.backup.failed}`,
     });
+  if (summary?.alone)
+    found.push({ to: '/health', said: t(`health.standby.problem.${summary.alone}`) });
   const { away = [], leads = [], held = [] } = summary?.copies ?? {};
   const guests = (label: MessageKey, names: string[]) =>
     names.length && found.push({ to: `${href}/guests`, said: `${t(label)} ${names.join(', ')}` });

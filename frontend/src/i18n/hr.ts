@@ -408,6 +408,7 @@ export const hr = {
   'machine.restart': 'Ponovno pokreni poslužitelj',
   'machine.restart.confirm': 'Ponovno pokreni',
   'machine.restart.text': 'Poslužitelj zaustavlja sve svoje goste i ponovno se pokreće.',
+  'computers.restart.alone': 'Ponistra neće raditi dok se poslužitelj ne vrati.',
   'machine.restart.started': 'Poslužitelj se ponovno pokreće.',
   'machine.restart.unsupported':
     'Inačica Ponistra OS-a na poslužitelju nema ponovno pokretanje. Poslužitelj se ne pokreće ponovno.',
@@ -3997,6 +3998,10 @@ export const hr = {
   'health.standby.problem.files_silent': 'Pričuvna instalacija ne javlja stanje datoteka.',
   'health.standby.problem.files_failed': 'Pričuvna instalacija ne uspijeva preuzeti datoteke:',
   'health.standby.problem.files_late': 'Datoteke pričuvne instalacije zaostaju.',
+  'health.standby.problem.keeper_silent':
+    'Na poslužitelju pričuvne instalacije ne radi servis ponistra-keeper, pa ona ne bi sama preuzela rad.',
+  'health.standby.problem.other_release':
+    'Pričuvna instalacija nije na istom izdanju; na njezinu poslužitelju pokrenite ponistra update.',
   'health.standby.address': 'Adresa para',
   'health.standby.addressHere': 'Na ovoj instalaciji',
   'health.standby.addressHere.yes': 'Da',

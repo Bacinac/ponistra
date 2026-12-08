@@ -10,7 +10,7 @@ from django.test import AsyncClient, Client
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
-from apps.computers import faults, link, seat, streams
+from apps.computers import faults, link, seat, streams, summary
 from apps.computers.models import Code, Computer, Opening, Taskbar
 from apps.health.faults import settle
 from apps.identity import tokens
@@ -756,6 +756,7 @@ async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_n
                 "leads": ["mail"],
                 "held": [{"guest": "db", "why": "it ran on b"}],
             },
+            "alone": None,
         }
 
         # Nothing of the pools, so nothing of the fullest disk; a guest of an unknown shape.
@@ -770,5 +771,16 @@ async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_n
             "guests": None,
             "backup": None,
             "copies": None,
+            "alone": None,
         }
         agent.close()
+
+
+def test_the_server_whose_guest_holds_the_pairs_address_takes_ponistra_down_with_it():
+    pair = {"address": "192.0.2.10", "problem": "disconnected"}
+    other = {"name": "web", "addresses": None}
+    ours = {"name": "ponistra", "addresses": [{"interface": "eth0", "address": "192.0.2.10"}]}
+    assert summary._alone([other, ours], pair) == "disconnected"
+    assert summary._alone([other, ours], pair | {"problem": ""}) == ""
+    assert summary._alone([other], pair) == ""
+    assert summary._alone([ours], None) is None

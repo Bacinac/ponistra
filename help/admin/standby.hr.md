@@ -1,6 +1,6 @@
 # Pričuvna instalacija
 
-Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavne, pa je administrator jednom naredbom pokreće umjesto glavne kad ona propadne.
+Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavne, pa sama preuzima rad kad se poslužitelj glavne gasi ili ponovno pokreće, a administrator je jednom naredbom pokreće umjesto glavne koja je propala.
 
 ## Kako se koristi
 
@@ -13,7 +13,13 @@ Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavn
 5. Na pitanje kamo domena pokazuje nakon preuzimanja upišite adresu `<id>.cfargotunnel.com` Cloudflareova tunela pričuvnog poslužitelja ili ostavite prazno ako TLS završava na pričuvi ili imena preusmjeravate sami.
 6. Na stranici {t:health.title} glavne instalacije, pod {t:health.standby}, provjerite da se pričuva javlja.
 
-### Preuzimanje
+### Ponovno pokretanje poslužitelja
+
+1. Ponovno pokrenite ili ugasite poslužitelj glavne kao i inače. Ponistra prije toga prelazi na drugi poslužitelj i nema je desetak sekundi.
+2. Drugi poslužitelj ponovno pokrenite tek kad prvi opet prati. Dok ne prati, na prvoj stranici [Infrastrukture](help:computers/computers) piše zašto, a na pitanje prije ponovnog pokretanja stoji {t:computers.restart.alone}
+3. Želite li prijeći na drugi poslužitelj bez gašenja, na glavnom pokrenite `./ponistra handover`.
+
+### Preuzimanje nakon kvara
 
 1. Ako se glavnom poslužitelju još može pristupiti, zaustavite ga.
 2. Na pričuvnom poslužitelju pokrenite `./ponistra promote`.
@@ -27,7 +33,7 @@ Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavn
 
 ## Kako radi
 
-Baza pričuve stalno prima izmjene baze glavne, unutar nekoliko sekundi. Pričuva svakih 10 sekundi preuzima s glavne datoteke koje baza navodi, a nije ih još dobila, i provjerava svaku prije nego što je spremi. Jednom na sat prođe sve datoteke te izbrisane premjesti na stranu i čuva 7 dana, kao i glavna. Na pričuvi ne radi ništa drugo dok se ne preuzme, pa se ondje nitko ne može prijaviti. Veza među poslužiteljima ide kroz TLS, s lozinkom izvedenom iz tajne instalacije.
+Baza pričuve stalno prima izmjene baze glavne, unutar nekoliko sekundi. Pričuva svakih 10 sekundi preuzima s glavne datoteke koje baza navodi, a nije ih još dobila, i provjerava svaku prije nego što je spremi. Jednom na sat prođe sve datoteke te izbrisane premjesti na stranu i čuva 7 dana, kao i glavna. Na pričuvi uz to samo čeka učitana Ponistra, koja ne poslužuje nikoga dok se ne preuzme, pa se ondje nitko ne može prijaviti. Veza među poslužiteljima ide kroz TLS, s lozinkom izvedenom iz tajne instalacije.
 
 Pod {t:health.standby} stoje {t:health.standby.peer}, posljednji trenutak koji baza i datoteke pričuve sadrže ({t:health.standby.database}, {t:health.standby.files}), koliko koje zaostaje ({t:health.standby.databaseLag}, {t:health.standby.filesLag}) i {t:health.standby.missing}. Ima li par adresu, ondje stoje i {t:health.standby.address} te je li {t:health.standby.addressHere}. Kad pričuva ne prati, ispod naslova piše zašto:
 
@@ -40,6 +46,8 @@ Pod {t:health.standby} stoje {t:health.standby.peer}, posljednji trenutak koji b
 - {t:health.standby.problem.files_silent} Pričuva se nije javila više od 5 minuta.
 - {t:health.standby.problem.files_failed} Iza toga stoji razlog.
 - {t:health.standby.problem.files_late} Najstarija datoteka koja nedostaje zaostaje više od 30 minuta.
+- {t:health.standby.problem.keeper_silent}
+- {t:health.standby.problem.other_release}
 
 Kad glavna ne drži adresu para, ondje piše i zašto:
 
@@ -52,13 +60,16 @@ Potraje li problem adrese 2 minute, problem {t:health.problem.address} stoji me�
 
 Adresu para drži samo glavna: dodaje je svom mrežnom sučelju i najavljuje lokalnoj mreži, pa usmjerivač i ostali uređaji odmah šalju njoj. Pričuva i stara glavna koja je zamijenjena otpuštaju je. Glavna koja adresu ne drži uzima je kad pričuva potvrdi da je ona glavna ili kad se za adresu ne javlja nijedan drugi uređaj u mreži, pa stara glavna koja se vrati dok ne može doći do nove ostavlja adresu novoj.
 
+Na oba poslužitelja radi servis `ponistra-keeper`. Kad se poslužitelj glavne gasi, servis najprije provjeri da pričuva prati bazu, ima sve datoteke i istu inačicu, zatim zaustavi Ponistru, pričeka da pričuva primi posljednju izmjenu i tek joj tada preda rad, pa se ništa ne gubi. Kad se ugašeni poslužitelj vrati, sam postaje pričuva nove glavne. Ako pričuva ne može preuzeti, Ponistra se ne predaje i ponovno radi kad se poslužitelj vrati. Ako se pričuva izgubi baš u trenutku predaje, stara glavna ne radi dok se pričuva ne javi; `./ponistra promote` na njoj pokreće je svejedno.
+
 Pri preuzimanju pričuva postaje glavna i u nekoliko sekundi drži adresu para, zatim pokreće Ponistru i radi prvu sigurnosnu kopiju. Ako je pod [Mrežom](help:admin/network) spremljen Cloudflareov token, izravna imena usmjerava na svoju javnu adresu, a domenu na svoj tunel. Kopija izvan poslužitelja nastavlja se u istom spremniku, pa snimke stare glavne ostaju dostupne za povrat.
 
 Stara glavna kad se vrati pita pričuvu je li preuzela i, ako jest, prestaje raditi. To pamti i nakon ponovnih pokretanja, bez obzira na to može li doći do nove glavne. Dok čeka, `ponistra status` na njoj kaže da je zamijenjena, a `ponistra update` i `ponistra backup` ondje ne rade. Naredba `ponistra standby` na njoj dovodi njezinu bazu na stanje nove glavne, a kopira je cijelu kad promjene od razilaska više nisu sačuvane ni na jednom poslužitelju, i čini je njezinom pričuvom.
 
 ## Ograničenja
 
-- Preuzimanje je uvijek odluka čovjeka; pričuva nikad ne preuzima sama.
+- Nakon kvara glavne preuzimanje je uvijek odluka čovjeka; pričuva sama preuzima samo kad se poslužitelj glavne uredno gasi.
+- Servis `ponistra-keeper` traži systemd i administratorska prava na poslužitelju. Predaja može trajati do 3 minute, pa domaćin kontejnera ili virtualnog stroja u kojem je Ponistra mora toliko čekati da se on ugasi.
 - Stara glavna koja se vrati dok ne može doći do nove ne zna da je zamijenjena i radi dalje. Ono što se u to vrijeme upiše u nju gubi se pri povratku, zato je zaustavite prije preuzimanja kad god možete.
 - Pričuva radi istu inačicu Ponistre kao glavna: naredba `./ponistra update` na pričuvi uzima onu na koju je ažurirana baza glavne, pa najprije ažurirajte glavnu.
 - Ponistra na pričuvi ne radi sigurnosne kopije dok se ne preuzme.

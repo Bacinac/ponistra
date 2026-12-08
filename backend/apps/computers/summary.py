@@ -10,6 +10,7 @@ from functools import wraps
 
 from django.http import JsonResponse
 
+from apps.backups import lan, standby
 from apps.core.api import api
 from apps.core.asyncdb import database
 
@@ -199,7 +200,28 @@ def _copies(standby: list, kept: list) -> dict:
     }
 
 
-async def _summed(found: Computer, account: str) -> dict:
+@database
+def _pair() -> dict | None:
+    """The address this installation's pair has and why its standby would not take over."""
+    address, state = lan.configured(), standby.state()
+    if address is None or state is None:
+        return None
+    return {"address": str(address), "problem": state["problem"]}
+
+
+@_read
+def _alone(guests: list, pair: dict) -> str:
+    """Why Ponistra would go down with the machine that runs it, empty while its standby would
+    take over and on every other machine."""
+    held = any(
+        each["address"] == pair["address"]
+        for guest in guests
+        for each in guest.get("addresses") or []
+    )
+    return pair["problem"] if held else ""
+
+
+async def _summed(found: Computer, account: str, pair: dict | None) -> dict:
     workstation = seat.workstation(found)
     asked = EVERY if workstation else EVERY | SERVER
     answers = await asyncio.gather(
@@ -222,6 +244,7 @@ async def _summed(found: Computer, account: str) -> dict:
         "guests": _guests(said.get(GUESTS)),
         "backup": _backup(said.get(BACKUP)),
         "copies": _copies(said.get(STANDBY), said.get(COPIES)),
+        "alone": _alone(said.get(GUESTS), pair),
     }
 
 
@@ -229,8 +252,9 @@ async def _summed(found: Computer, account: str) -> dict:
 async def summary(request):
     """Each linked computer the person manages at a glance, by its id: what slows it down this
     minute, its CPU, memory and network now and over the last 90 minutes, its fullest disk, its
-    guests, last backup and guest copies."""
+    guests, last backup and guest copies, and why Ponistra would go down with it."""
     linked = await _linked(request.user)
     account = link.account(request.user)
-    summed = await asyncio.gather(*(_summed(each, account) for each in linked))
+    pair = await _pair()
+    summed = await asyncio.gather(*(_summed(each, account, pair) for each in linked))
     return JsonResponse({str(each.pk): given for each, given in zip(linked, summed, strict=True)})

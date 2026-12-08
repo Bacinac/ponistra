@@ -4,17 +4,20 @@ from django.utils import timezone
 
 from apps.backups import lan, standby
 
-# The exit by which entrypoint.sh tells a replaced installation from a fence that failed.
+# The exits by which entrypoint.sh tells a replaced installation and a standby from a fence that
+# failed.
 REPLACED = 3
+FOLLOWING = 4
 
 
 class Command(BaseCommand):
     help = (
         "The installation's side of a standby pair: fence refuses to start one its standby was "
-        "promoted past, allow lets the peer in, forget lets it out again, conninfo prints how the "
-        "peer is reached, upstream names the release the primary runs, follow runs the standby's "
-        "follower, address holds the pair's address while this installation is the primary and "
-        "promoted settles a promoted standby, printing the names left to point."
+        "promoted past or a standby, allow lets the peer in, forget lets it out again, conninfo "
+        "prints how the peer is reached, upstream names the release the primary runs, follow "
+        "runs the standby's follower, address holds the pair's address while this installation "
+        "is the primary and promoted settles a promoted standby, printing the names left to "
+        "point."
     )
     requires_system_checks = []
 
@@ -58,6 +61,8 @@ class Command(BaseCommand):
     def fence(self) -> None:
         if standby.peer() is None:
             return
+        if standby.recovering():
+            raise CommandError("this installation is a standby", returncode=FOLLOWING)
         try:
             found = standby.checked()
         except ProgrammingError:

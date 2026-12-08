@@ -15,7 +15,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 1. {t:machine.page.overview} shows {t:machine.alerts} and faults only while there are any, the processor, memory, disks and network over the last 90 minutes, and {t:machine.guests.down}.
 2. Press a chart for the load in full: what slows the server, each guest's share, waiting and the history up to 30 days.
 3. {t:machine.page.system} holds what the server is, its temperatures, its updates, its link to Ponistra, the alerts already cleared and the {t:machine.tasks}. {t:machine.tasks.all} shows more than the latest ten.
-4. {t:machine.restart} is there too. The confirmation names the server: {t:machine.restart.text} Once confirmed, the page says: {t:machine.restart.started}
+4. {t:machine.restart} is there too. The confirmation names the server: {t:machine.restart.text} On the server Ponistra runs on, while the standby installation cannot take over, it also says {t:computers.restart.alone} Once confirmed, the page says: {t:machine.restart.started}
 
 ### Guests
 

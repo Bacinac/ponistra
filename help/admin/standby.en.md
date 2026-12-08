@@ -1,6 +1,6 @@
 # Standby installation
 
-A second installation on another server continuously follows the primary's database and files, so an administrator starts it in the primary's place by one command when the primary is lost.
+A second installation on another server continuously follows the primary's database and files, so it takes over by itself when the primary's server shuts down or restarts, and an administrator starts it by one command in place of a primary that is lost.
 
 ## How to use it
 
@@ -13,7 +13,13 @@ A second installation on another server continuously follows the primary's datab
 5. When asked where the domain points after a takeover, enter the `<id>.cfargotunnel.com` address of the standby server's Cloudflare tunnel, or leave it empty if TLS ends on the standby or you point the names yourself.
 6. On the primary installation's {t:health.title} page, under {t:health.standby}, check that the standby reports.
 
-### Taking over
+### Restarting a server
+
+1. Restart or shut down the primary's server as usual. Ponistra first passes to the other server and is away for about ten seconds.
+2. Restart the other server only once the first one follows again. Until it does, the first page of [Infrastructure](help:computers/computers) says why, and the question before a restart says {t:computers.restart.alone}
+3. To pass to the other server without a shutdown, run `./ponistra handover` on the primary.
+
+### Taking over after a failure
 
 1. If the primary server can still be reached, stop it.
 2. On the standby server, run `./ponistra promote`.
@@ -27,7 +33,7 @@ A second installation on another server continuously follows the primary's datab
 
 ## How it works
 
-The standby's database receives the primary's database changes continuously, within a few seconds. Every 10 seconds the standby fetches from the primary the files the database names that it does not have yet, and checks each before keeping it. Once an hour it goes through all files, moves the deleted ones aside and keeps them for 7 days, as the primary does. Nothing else runs on the standby until it takes over, so nobody can sign in there. The connection between the servers goes over TLS, with a password derived from the installation's secret.
+The standby's database receives the primary's database changes continuously, within a few seconds. Every 10 seconds the standby fetches from the primary the files the database names that it does not have yet, and checks each before keeping it. Once an hour it goes through all files, moves the deleted ones aside and keeps them for 7 days, as the primary does. Beside that only a loaded Ponistra waits on the standby, serving nobody until it takes over, so nobody can sign in there. The connection between the servers goes over TLS, with a password derived from the installation's secret.
 
 Under {t:health.standby} stand the {t:health.standby.peer}, the last moment the standby's database and files hold ({t:health.standby.database}, {t:health.standby.files}), how far each is behind ({t:health.standby.databaseLag}, {t:health.standby.filesLag}) and the {t:health.standby.missing}. If the pair has an address, the {t:health.standby.address} and whether it is {t:health.standby.addressHere} stand there too. When the standby does not follow, the reason stands below the heading:
 
@@ -40,6 +46,8 @@ Under {t:health.standby} stand the {t:health.standby.peer}, the last moment the 
 - {t:health.standby.problem.files_silent} The standby has not reported for more than 5 minutes.
 - {t:health.standby.problem.files_failed} The reason follows.
 - {t:health.standby.problem.files_late} The oldest missing file is more than 30 minutes behind.
+- {t:health.standby.problem.keeper_silent}
+- {t:health.standby.problem.other_release}
 
 When the primary does not hold the pair's address, the reason stands there as well:
 
@@ -52,13 +60,16 @@ If it lasts 2 minutes, the problem {t:health.problem.address} stands among the [
 
 The pair's address is held by the primary only: it adds the address to its network interface and announces it to the local network, so the router and the other devices send to it at once. The standby and an old primary that was replaced let it go. A primary that does not hold the address takes it when the standby confirms it is the primary, or when no other device in the network answers for it, so an old primary that comes back while it cannot reach the new one leaves the address to it.
 
+The service `ponistra-keeper` runs on both servers. As the primary's server shuts down, it first checks that the standby follows the database, has every file and runs the same version, then stops Ponistra, waits until the standby has received the last change and only then hands over, so nothing is lost. Once the server is back, it becomes the new primary's standby by itself. If the standby cannot take over, nothing is handed over and Ponistra runs again once the server is back. If the standby is lost at the very moment of the handover, the old primary stays down until the standby answers; `./ponistra promote` on it starts it all the same.
+
 On a takeover the standby becomes the primary and holds the pair's address within a few seconds, then starts Ponistra and takes its first snapshot. If a Cloudflare token is saved under [Network](help:admin/network), it points the direct names at its own public address and the domain at its own tunnel. The off-site copy continues in the same bucket, so the old primary's snapshots stay available for a restore.
 
 The old primary, once back, asks the standby whether it took over and, if it did, stops working. It remembers that across restarts, whether or not it can reach the new primary. While it waits, `ponistra status` on it says it was replaced, and `ponistra update` and `ponistra backup` do not run there. The `ponistra standby` command on it brings its database to the new primary's state, copying it whole when the changes since the two parted are no longer kept on either server, and makes it the new primary's standby.
 
 ## Limits
 
-- Taking over is always a person's decision; the standby never takes over by itself.
+- After a failure of the primary, taking over is always a person's decision; the standby takes over by itself only when the primary's server shuts down in order.
+- The service `ponistra-keeper` needs systemd and administrator rights on the server. A handover may take up to 3 minutes, so the host of a container or virtual machine Ponistra runs in must wait that long for it to stop.
 - An old primary that comes back while it cannot reach the new one does not know it was replaced and keeps working. What is written to it meanwhile is lost when going back, so stop it before a takeover whenever you can.
 - The standby runs the same version of Ponistra as the primary: `./ponistra update` on the standby takes the one the primary's database was updated to, so update the primary first.
 - Ponistra on the standby takes no snapshots until it takes over.

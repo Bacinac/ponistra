@@ -1,5 +1,6 @@
 """The installation's standby (PR): a second installation of the same release on another machine
-that follows this one, to be promoted by hand when this one is lost. Its Postgres is a hot standby
+that follows this one, to be promoted by hand when this one is lost, and by this one when its
+server goes down in order (ponistra handover). Its Postgres is a hot standby
 streaming the WAL through the replication slot SLOT, and its follower fetches the files the
 replicated database names. Both reach this installation's Postgres at the peer's address as the
 role ROLE, over TLS with the password bound to the channel, the password derived from the
@@ -20,16 +21,19 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from logging import getLogger
+from pathlib import Path
 
 import psycopg
 from anyio import sleep
 from django.conf import settings
 from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.blobs import store
 from apps.blobs.models import Blob
 from apps.core.asyncdb import database
+from apps.core.views import shipped
 
 from .models import Standby
 
@@ -55,6 +59,12 @@ FILES_LATE = timedelta(minutes=30)
 REPORT_LATE = timedelta(minutes=5)
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PURPOSE = b"ponistra standby"
+# What ponistra handover tells the follower, so that it does not wait out FOLLOW.
+CHANNEL = "standby"
+# Where the standby's keeper (ponistra keeper) names its release while it watches for a promotion,
+# every few seconds (compose.yaml).
+KEEPER = Path("/keeper/ready")
+KEEPER_SILENT = timedelta(seconds=15)
 
 
 @dataclass(frozen=True)
@@ -101,6 +111,10 @@ def conninfo(host: str, port: int) -> str:
         sslmode="require",
         channel_binding="require",
         connect_timeout=TIMEOUT,
+        keepalives_idle=10,
+        keepalives_interval=5,
+        keepalives_count=3,
+        tcp_user_timeout=25000,
         application_name=SLOT,
     )
 
@@ -117,6 +131,11 @@ def side(cursor) -> Side:
         cursor.execute("SELECT pg_walfile_name(pg_current_wal_lsn())")
         timeline = int(cursor.fetchone()[0][:8], 16)
     return Side(int(system), timeline, recovering)
+
+
+def recovering() -> bool:
+    with connection.cursor() as cursor:
+        return side(cursor).recovering
 
 
 def replaced(own: Side, other: Side) -> bool:
@@ -221,13 +240,15 @@ def allowed() -> None:
             "pg_read_binary_file(text, bigint, bigint, boolean)",
             "pg_ls_dir(text, boolean, boolean)",
             "pg_stat_file(text, boolean)",
+            # ponistra handover promotes the standby through it.
+            "pg_promote(boolean, integer)",
         ):
             cursor.execute(f"GRANT EXECUTE ON FUNCTION {function} TO {ROLE}")
         cursor.execute(f"GRANT SELECT ON backups_migrated TO {ROLE}")
         cursor.execute(f"GRANT SELECT (id) ON backups_standby TO {ROLE}")
         cursor.execute(
-            "GRANT UPDATE (files_at, files_missing, files_behind, files_error) "
-            f"ON backups_standby TO {ROLE}"
+            "GRANT UPDATE (files_at, files_missing, files_behind, files_error, files_through, "
+            f"release) ON backups_standby TO {ROLE}"
         )
         cursor.execute("SELECT wal_status FROM pg_replication_slots WHERE slot_name = %s", [SLOT])
         slot = cursor.fetchone()
@@ -262,7 +283,7 @@ def forgotten() -> None:
 
 
 def promoted() -> list[str]:
-    """Settles a standby promoted by hand: drops the reports its follower and the primary's address
+    """Settles a promoted standby: drops the reports its follower and the primary's address
     service wrote on its primary's side, which are no longer of anything, and points the
     installation's names at it; returns those left to point by hand. Its peer is now the primary
     it replaced, for which watch keeps a slot here against when it comes back as this one's
@@ -274,6 +295,8 @@ def promoted() -> list[str]:
         files_missing=0,
         files_behind=None,
         files_error="",
+        files_through="",
+        release="",
         address_at=None,
         address_held=False,
         address_elsewhere="",
@@ -338,6 +361,7 @@ def state() -> dict | None:
             "lag": lag.total_seconds(),
             "missing": row.files_missing,
             "error": row.files_error,
+            "release": row.release,
         }
     reason = problem(slot, database, files, now)
     if database is None and waiting():
@@ -371,6 +395,10 @@ def problem(slot, database: dict | None, files: dict | None, now: datetime) -> s
         return "files_failed"
     if files["lag"] > FILES_LATE.total_seconds():
         return "files_late"
+    if not files["release"]:
+        return "keeper_silent"
+    if files["release"] != shipped():
+        return "other_release"
     return ""
 
 
@@ -440,15 +468,36 @@ def laid_aside(known: set[str]) -> None:
             day.rmdir()
 
 
+def replayed() -> str:
+    """How far the standby's database is in the primary's WAL."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_last_wal_replay_lsn()::text")
+        return cursor.fetchone()[0] or ""
+
+
+def kept_by() -> str:
+    """The release the keeper beside this standby starts once the database is promoted, empty
+    while none watches."""
+    try:
+        if time.time() - KEEPER.stat().st_mtime > KEEPER_SILENT.total_seconds():
+            return ""
+        return KEEPER.read_text().strip()
+    except OSError:
+        return ""
+
+
 @dataclass
 class Follower:
     since: datetime | None = None
     swept: datetime | None = None
+    lacking: frozenset[str] = frozenset()
 
     def named(self, full: bool) -> list[tuple[str, int, datetime]]:
         rows = Blob.objects.order_by("uploaded_at")
         if not full and self.since is not None:
-            rows = rows.filter(uploaded_at__gte=self.since - OVERLAP)
+            rows = rows.filter(
+                Q(uploaded_at__gte=self.since - OVERLAP) | Q(sha256__in=self.lacking)
+            )
         return list(rows.values_list("sha256", "size", "uploaded_at"))
 
     def passed(self, primary) -> tuple[int, datetime | None, str]:
@@ -458,7 +507,7 @@ class Follower:
         now = timezone.now()
         full = self.swept is None or now - self.swept >= SWEEP
         named = self.named(full)
-        missing, behind, error = 0, None, ""
+        lacking, behind, error = set(), None, ""
         with primary.cursor(binary=True) as cursor:
             for sha256, size, uploaded in named:
                 if present(sha256):
@@ -468,27 +517,31 @@ class Follower:
                         continue
                 except (OSError, ValueError) as failed:
                     error = str(failed)
-                missing += 1
+                lacking.add(sha256)
                 behind = uploaded if behind is None else min(behind, uploaded)
         if full:
             laid_aside({sha256 for sha256, _, _ in named})
             self.swept = now
         if named:
             self.since = max(uploaded for _, _, uploaded in named)
-        return missing, behind, error
+        self.lacking = frozenset(lacking)
+        return len(lacking), behind, error
 
-    def reported(self, primary, missing: int, behind: datetime | None, error: str) -> None:
+    def reported(
+        self, primary, through: str, missing: int, behind: datetime | None, error: str
+    ) -> None:
         with primary.cursor() as cursor:
             cursor.execute(
                 "UPDATE backups_standby SET files_at = now(), files_missing = %s, "
-                "files_behind = %s, files_error = %s WHERE id = 1",
-                [missing, behind, error],
+                "files_behind = %s, files_error = %s, files_through = %s, release = %s "
+                "WHERE id = 1",
+                [missing, behind, error, through, kept_by()],
             )
 
 
 def follow() -> None:
-    """The follower's loop, on the standby while it is one: a pass every FOLLOW, and on any
-    failure the connections opened anew."""
+    """The follower's loop, on the standby while it is one: a pass every FOLLOW, or at once when
+    the primary hands over, and on any failure the connections opened anew."""
     found = peer()
     if found is None:
         raise RuntimeError("PONISTRA_PEER names no primary to follow")
@@ -498,9 +551,12 @@ def follow() -> None:
             # Each read its own transaction: one held through a pass would hold back the
             # primary's vacuum.
             with psycopg.connect(conninfo(*found), autocommit=True) as primary:
+                primary.execute(f"LISTEN {CHANNEL}")
                 while True:
-                    follower.reported(primary, *follower.passed(primary))
-                    time.sleep(FOLLOW.total_seconds())
+                    through = replayed()
+                    follower.reported(primary, through, *follower.passed(primary))
+                    for _ in primary.notifies(timeout=FOLLOW.total_seconds(), stop_after=1):
+                        pass
         except Exception:
             log.exception("standby: following the primary at %s:%s failed", *found)
             connection.close()

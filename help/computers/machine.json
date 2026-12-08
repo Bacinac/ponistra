@@ -41,6 +41,6 @@
     "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de",
     "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
     "backend/apps/computers/cloud.py#returned": "35094ceea539",
-    "frontend/src/machines/System.tsx#MachinePart": "f8757ec04899"
+    "frontend/src/machines/System.tsx#MachinePart": "449d71dfbb00"
   }
 }

@@ -58,6 +58,7 @@ function MachinePart({ machine }: { machine: Machine }) {
   const health = useHealth();
   const [renaming, setRenaming] = useState(false);
   const [asking, setAsking] = useState(false);
+  const { restart: slot } = useSlots();
   const restart = useMachineWrite((api, _booted: string) =>
     api.send('POST', '/v1/machine/restart'),
   );
@@ -103,6 +104,7 @@ function MachinePart({ machine }: { machine: Machine }) {
           onClose={() => setAsking(false)}
         >
           {t('machine.restart.text')}
+          {slot}
         </ConfirmDialog>
       )}
       {restarting && (

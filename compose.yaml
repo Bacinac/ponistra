@@ -68,6 +68,8 @@ services:
     environment:
       PONISTRA_ENV: prod
       PONISTRA_LIVEKIT: *livekit
+      # Over .env's: a container made on the standby is then the one a promotion starts.
+      PONISTRA_STANDBY: ""
       RESTIC_REPOSITORY: /backup
       RESTIC_CACHE_DIR: /tmp/restic
     extra_hosts:
@@ -406,6 +408,7 @@ services:
       PONISTRA_LIVEKIT: *livekit
     volumes:
       - ./volumes/blobs:/data/blobs
+      - ./volumes/keeper:/keeper:ro
     read_only: true
     tmpfs:
       - /tmp

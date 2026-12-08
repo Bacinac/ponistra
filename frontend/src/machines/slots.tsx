@@ -23,6 +23,8 @@ export interface Slots {
   guestContainers?: (guest: Guest) => ReactNode;
   /** On Overview. */
   failedContainers?: ReactNode;
+  /** In the question before the server restarts. */
+  restart?: ReactNode;
   /** At the end of System. */
   system?: ReactNode;
   cloud?: CloudDrives;

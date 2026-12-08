@@ -153,6 +153,20 @@ def test_a_primary_whose_peer_does_not_answer_leaves_an_answered_address_alone(
     assert row.address_held and lan.state(row)["problem"] == ""
 
 
+def test_a_standby_just_promoted_takes_the_address_without_asking_its_peer(
+    holding, network, monkeypatch, own_side
+):
+    def asked(quiet=False):
+        raise AssertionError("the peer was asked")
+
+    monkeypatch.setattr(standby, "asked", asked)
+    monkeypatch.setattr(standby, "side", lambda cursor: standby.Side(own_side.system, 0, True))
+    holding.looked()
+    monkeypatch.setattr(standby, "side", lambda cursor: own_side)
+    holding.looked()
+    assert network.looks == ["standby", "primary"]
+
+
 def test_a_primary_its_standby_was_promoted_past_lets_the_address_go_for_good(
     holding, network, monkeypatch, own_side
 ):

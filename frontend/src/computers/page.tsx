@@ -501,6 +501,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
           <FailedContainers computer={detail.id} />
         </QueryClientProvider>
       ),
+      restart: <Alone id={detail.id} />,
       system: <Manage detail={detail} listed={listed} />,
     }),
     [app, detail, listed, docker],
@@ -552,6 +553,18 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
       </nav>
       <MachineSlots value={{ ...slots, cloud }}>{pages}</MachineSlots>
     </div>
+  );
+}
+
+/** Why a restart of this server takes Ponistra down with it, when it would. */
+function Alone({ id }: { id: string }) {
+  const { t } = useI18n();
+  const alone = useSummary(true).data?.[id]?.alone;
+  if (!alone) return null;
+  return (
+    <p role="alert" className="mt-2 text-danger">
+      {t('computers.restart.alone')} {t(`health.standby.problem.${alone}`)}
+    </p>
   );
 }
 

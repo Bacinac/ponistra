@@ -13,6 +13,10 @@ python manage.py standby fence || fenced=$?
 if [ "$fenced" = 3 ] && [ "${1:-}" = uvicorn ]; then
 	exec sleep infinity
 fi
+# A standby's server waits loaded for its database to be promoted.
+if [ "$fenced" = 4 ] && [ "${1:-}" = uvicorn ]; then
+	exec python -m config.warm "$@"
+fi
 [ "$fenced" = 0 ] || exit "$fenced"
 python manage.py migrate --noinput
 exec "$@"

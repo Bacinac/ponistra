@@ -410,6 +410,7 @@ export const en: Record<MessageKey, string> = {
   'machine.restart': 'Restart server',
   'machine.restart.confirm': 'Restart',
   'machine.restart.text': 'The server stops all its guests and restarts.',
+  'computers.restart.alone': 'Ponistra will be down until the server is back.',
   'machine.restart.started': 'The server is restarting.',
   'machine.restart.unsupported':
     "The server's version of Ponistra OS has no restart. The server is not restarting.",
@@ -4008,6 +4009,10 @@ export const en: Record<MessageKey, string> = {
   'health.standby.problem.files_silent': 'The standby installation does not report its files.',
   'health.standby.problem.files_failed': 'The standby installation fails to fetch files:',
   'health.standby.problem.files_late': "The standby installation's files are behind.",
+  'health.standby.problem.keeper_silent':
+    "The service ponistra-keeper does not run on the standby installation's server, so it would not take over by itself.",
+  'health.standby.problem.other_release':
+    'The standby installation is not on the same release; on its server, run ponistra update.',
   'health.standby.address': "Pair's address",
   'health.standby.addressHere': 'On this installation',
   'health.standby.addressHere.yes': 'Yes',

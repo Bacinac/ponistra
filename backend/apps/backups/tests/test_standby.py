@@ -11,9 +11,10 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.backups import standby
-from apps.backups.models import Standby
+from apps.backups.models import Migrated, Standby
 from apps.blobs import store
 from apps.blobs.models import Blob
+from config import warm
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -171,6 +172,8 @@ ENTRYPOINT = Path(__file__).resolve().parents[3] / "entrypoint.sh"
     [
         (3, "uvicorn", ["python manage.py standby fence", "sleep infinity"], 0),
         (3, "backup", ["python manage.py standby fence"], 3),
+        (4, "uvicorn", ["python manage.py standby fence", "python -m config.warm uvicorn"], 0),
+        (4, "backup", ["python manage.py standby fence"], 4),
         (1, "uvicorn", ["python manage.py standby fence"], 1),
         (
             0,
@@ -214,10 +217,11 @@ def test_the_peer_is_let_in_with_a_slot_and_out_again(paired, own_role, monkeypa
             "'pg_read_binary_file(text, bigint, bigint, boolean)', 'EXECUTE'), "
             "has_column_privilege(%s, 'backups_standby', 'files_at', 'UPDATE'), "
             "has_column_privilege(%s, 'backups_standby', 'replaced_at', 'UPDATE'), "
-            "has_table_privilege(%s, 'backups_migrated', 'SELECT')",
-            [OWN] * 4,
+            "has_table_privilege(%s, 'backups_migrated', 'SELECT'), "
+            "has_function_privilege(%s, 'pg_promote(boolean, integer)', 'EXECUTE')",
+            [OWN] * 5,
         )
-        assert cursor.fetchone() == (True, True, False, True)
+        assert cursor.fetchone() == (True, True, False, True, True)
         cursor.execute("SELECT wal_status FROM pg_replication_slots WHERE slot_name = %s", [OWN])
         assert cursor.fetchone() == ("reserved",)
     state = standby.state()
@@ -241,10 +245,15 @@ def test_no_state_without_a_peer_and_no_slot_is_a_problem(monkeypatch, own_role)
     assert standby.state()["problem"] == "no_slot"
 
 
-def _following(lag=0.0, reported_ago=timedelta(0), error="", files_lag=0.0):
+def _following(lag=0.0, reported_ago=timedelta(0), error="", files_lag=0.0, release="1.2.3"):
     now = timezone.now()
     database = {"at": now, "lag": lag, "behind": 0}
-    files = {"reported": now - reported_ago, "error": error, "lag": files_lag}
+    files = {
+        "reported": now - reported_ago,
+        "error": error,
+        "lag": files_lag,
+        "release": release,
+    }
     return database, files, now
 
 
@@ -262,10 +271,13 @@ def _following(lag=0.0, reported_ago=timedelta(0), error="", files_lag=0.0):
             "files_failed",
         ),
         (("reserved", True), _following(files_lag=1801), "files_late"),
+        (("reserved", True), _following(release=""), "keeper_silent"),
+        (("reserved", True), _following(release="0.0.1"), "other_release"),
         (("reserved", True), _following(), ""),
     ],
 )
-def test_the_standby_is_late_by_the_first_reason_that_holds(slot, following, reason):
+def test_the_standby_is_late_by_the_first_reason_that_holds(monkeypatch, slot, following, reason):
+    monkeypatch.setattr(standby, "shipped", lambda: "1.2.3")
     database, files, now = following
     assert standby.problem(slot, database, files, now) == reason
 
@@ -351,7 +363,9 @@ def test_a_file_that_does_not_match_its_name_or_size_is_refused(blobs):
     assert standby.fetched(_Primary({}), sha256, len(data)) is False
 
 
-def test_a_pass_fetches_what_is_missing_lays_aside_the_unnamed_and_reports_it(blobs, paired):
+def test_a_pass_fetches_what_is_missing_lays_aside_the_unnamed_and_reports_it(
+    blobs, paired, tmp_path, monkeypatch
+):
     here, there, gone = b"already here", b"on the primary", b"gone from the primary"
     old = timezone.now() - timedelta(hours=2)
     for data in (here, there, gone):
@@ -374,7 +388,45 @@ def test_a_pass_fetches_what_is_missing_lays_aside_the_unnamed_and_reports_it(bl
     assert follower.since == old and follower.swept is not None
 
     Standby.objects.create()
-    follower.reported(connection, missing, behind, error)
+    monkeypatch.setattr(standby, "KEEPER", tmp_path / "ready")
+    follower.reported(connection, "0/3000060", missing, behind, error)
     row = Standby.objects.get()
     assert (row.files_missing, row.files_behind, row.files_error) == (1, old, "")
+    assert (row.files_through, row.release) == ("0/3000060", "")
     assert row.files_at is not None and row.replaced_at is None
+
+    # A file it lacks stays missing in the passes that read only what is new, until it is here.
+    Blob.objects.create(
+        sha256=_named(b"new"), size=3, media_type="text/plain", uploaded_at=timezone.now()
+    )
+    primary.kept[standby.path_there(_named(b"new"))] = b"new"
+    assert follower.passed(primary)[0] == 1
+    assert follower.passed(primary)[0] == 1
+    primary.kept[standby.path_there(_named(gone))] = gone
+    assert follower.passed(primary) == (0, None, "")
+
+
+def test_a_standby_names_its_keepers_release_only_while_the_keeper_watches(tmp_path, monkeypatch):
+    ready = tmp_path / "ready"
+    monkeypatch.setattr(standby, "KEEPER", ready)
+    assert standby.kept_by() == ""
+    ready.write_text("1.2.3\n")
+    assert standby.kept_by() == "1.2.3"
+    long_ago = ready.stat().st_mtime - 60
+    os.utime(ready, (long_ago, long_ago))
+    assert standby.kept_by() == ""
+
+
+def test_the_waiting_server_starts_once_the_promoted_database_is_of_its_release(monkeypatch, db):
+    Migrated.objects.all().delete()
+    Migrated.objects.create(version="1.2.2", at=timezone.now())
+    monkeypatch.setattr("apps.core.views.shipped", lambda: "1.2.3")
+    waits = []
+
+    def slept(seconds):
+        waits.append(seconds)
+        Migrated.objects.update(version="1.2.3")
+
+    monkeypatch.setattr(warm.time, "sleep", slept)
+    warm.promoted()
+    assert waits == [warm.LOOK]

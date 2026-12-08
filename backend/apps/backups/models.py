@@ -60,6 +60,10 @@ class Standby(models.Model):
     files_missing = models.PositiveIntegerField(default=0)
     files_behind = models.DateTimeField(null=True)
     files_error = models.TextField(blank=True)
+    # How far in the primary's WAL the files were complete but for the missing, and the release
+    # the standby's keeper would start on if the database were promoted, empty without one.
+    files_through = models.CharField(max_length=17, blank=True)
+    release = models.CharField(max_length=32, blank=True)
     replaced_at = models.DateTimeField(null=True)
     # The pair's address as this installation's address service (lan.py) last reported it.
     address_at = models.DateTimeField(null=True)

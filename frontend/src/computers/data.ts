@@ -11,6 +11,7 @@ import {
   putJson,
   uploadThrough,
 } from '../api';
+import type { StandbyProblem } from '../health';
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MachineError, type MachineApi } from '../machines/api';
@@ -110,6 +111,8 @@ export interface Summary {
   guests: { running: number; total: number } | null;
   backup: { set: boolean; last: string | null; failed: number } | null;
   copies: Copies | null;
+  /** Why Ponistra, run on this server, would go down with it; empty while its standby takes over. */
+  alone: StandbyProblem | '' | null;
 }
 
 export interface Sent {

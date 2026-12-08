@@ -216,10 +216,12 @@ new server.
 
 A standby is a second installation on another server that follows this one
 continuously, the database within seconds and the files within a minute, and
-takes over by one command when this one is lost. Its Postgres is a hot standby
+takes over within seconds when this one's server goes down in order, and by one
+command when this one is lost. Its Postgres is a hot standby
 streaming this one's log through a replication slot; its follower fetches every
-file the replicated database names. Nothing runs there but those two until it is
-promoted, and promoting it is always a person's decision.
+file the replicated database names. Beside those two a backend waits there,
+loaded and serving nothing, until the standby is promoted. Promoting it after a
+crash is always a person's decision.
 
 The standby reaches the primary's Postgres, published on port 5432
 (`PONISTRA_POSTGRES_PORT` in `.env` moves it), and the primary reaches the
@@ -238,6 +240,9 @@ both servers stand in, which whichever of them is the primary holds, or empty
 for none (`PONISTRA_ADDRESS=` ahead answers it). Point what in that network
 leads to the installation, the router's forwarded ports and a local proxy's
 origin, at this address rather than at either server's own.
+
+It also asks what the domain points at when this server takes over again, as
+the standby is asked below.
 
 On the standby, in an empty directory holding a copy of the primary's `.env`
 and its `ponistra` command, with the address the primary is reached at from
@@ -260,7 +265,8 @@ until the log streams.
 the last moment its database and its files hold and how far each is behind,
 and the pair's address and whether this installation holds it.
 A standby disconnected, more than five minutes behind on the database or thirty
-on the files is reported as a problem after ten minutes, as a failed snapshot
+on the files, on another release or without its keeper (below) is reported as a
+problem after ten minutes, as a failed snapshot
 is. The primary keeps up to 16 GB of log for a standby that does not receive
 it; one further behind has to be set up again with `ponistra standby`.
 
@@ -283,9 +289,37 @@ an ARP probe for it: an old primary back while it cannot reach the new one
 finds the address answered and leaves it, and **System health** says which
 hardware address holds it. Only IPv4, and both servers in one broadcast domain.
 
+### Handover
+
+`pair`, `standby` and `update` put a systemd unit, `ponistra-keeper`, on both
+servers; it takes systemd and root. As the primary's server shuts down or
+restarts, the unit hands over: while Ponistra still serves it checks that the
+standby streams, has its files, runs the same release and has its own keeper;
+it stops the services and Postgres, waits until the standby has replayed the log
+to its last record, and only then promotes it. The standby's keeper starts the
+rest. Ponistra is away for about ten seconds and nothing is lost. Once the old
+primary's server is back, its keeper makes it the new primary's standby; there
+is no preferred side. Restart the second server only once the first one follows:
+until then the first page of **Infrastructure** and the question before a
+restart of the server say that Ponistra would go down with it.
+
+```bash
+./ponistra handover
+```
+
+on the primary does the same by hand. Where the standby cannot take over,
+nothing is stopped by hand, and a server going down starts Ponistra again once
+it is back. If the standby is lost just after it was told to take over, the old
+primary stays down until it answers, since both must not serve;
+`./ponistra promote` on the old primary starts it all the same.
+
+A handover may take up to 180 seconds as the server goes down. Where the
+installation runs in a container or a virtual machine, let its host wait longer
+than that for it to stop: 240 seconds (`boot.host_shutdown_timeout` in Incus).
+
 ### Promotion
 
-On the standby:
+Where the primary is lost, on the standby:
 
 ```bash
 ./ponistra promote
@@ -313,7 +347,8 @@ On the old primary, with the address of the new one:
 ./ponistra standby 10.0.0.7
 ```
 
-rewinds its database onto the new primary's with `pg_rewind`, taking the log
+(one that handed over does it by itself) rewinds its database onto the new
+primary's with `pg_rewind`, taking the log
 it has already archived from `volumes/wal`, or copies it anew where that cannot
 be done or a segment it then needs is gone from both servers, and makes it the
 new primary's standby. Where `.env` has no `PONISTRA_FRONT`, as on a primary
@@ -349,6 +384,7 @@ old release runs again on the old cluster.
 ./ponistra access <email>      # a new password for someone locked out, printed once
 ./ponistra pair <address>      # let a standby follow this installation (Standby)
 ./ponistra promote             # on a standby: take over as the primary
+./ponistra handover            # on a primary: its standby takes over, and this one follows it
 docker compose logs -f backend
 docker compose down            # stops the stack; the data stays
 ```

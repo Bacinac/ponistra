@@ -60,7 +60,7 @@ interface Offsite {
   trial_error: string;
 }
 
-type StandbyProblem =
+export type StandbyProblem =
   | 'no_slot'
   | 'slot_lost'
   | 'disconnected'
@@ -69,7 +69,9 @@ type StandbyProblem =
   | 'slot_unreserved'
   | 'files_silent'
   | 'files_failed'
-  | 'files_late';
+  | 'files_late'
+  | 'keeper_silent'
+  | 'other_release';
 
 type AddressProblem = 'address_silent' | 'address_failed' | 'address_elsewhere' | 'address_free';
 

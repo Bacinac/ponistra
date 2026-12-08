@@ -52,6 +52,7 @@ const quiet = {
   guests: null,
   backup: null,
   copies: null,
+  alone: '',
 };
 
 const desk = {
@@ -477,6 +478,7 @@ test('the first page shows what cannot wait, then a line for every computer and 
         ...quiet,
         guests: { running: 2, total: 3 },
         backup: { set: true, last: hoursAgo(3), failed: 1 },
+        alone: 'disconnected',
         copies: {
           standby: 1,
           last: hoursAgo(2),
@@ -515,6 +517,7 @@ test('the first page shows what cannot wait, then a line for every computer and 
   const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
   expect(urgent.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
     'cvorSigurnosna kopija: Neuspjelo: 1',
+    'cvorPričuvna instalacija nije spojena.',
     'cvorVodi drugo računalo: web → pair-b',
     'cvorVodi kopije: files',
     'cvorZadržan web (the copy has run on pair-b)',
