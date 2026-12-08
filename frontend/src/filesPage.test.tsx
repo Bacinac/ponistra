@@ -156,6 +156,11 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
       path: new URL(request.url).searchParams.get('path') ?? '',
       entries: [{ name: 'compose.yaml', kind: 'file', size: 40, modified: null }],
     }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/containers/guests/:computer/:guest': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/containers/guests/:computer/:guest/containers': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/containers/guests/:computer/:guest/stack': (request, { computer, guest }) => {
       asked.push(`${computer}/${guest}:${new URL(request.url).searchParams.get('path')}`);
       return {
@@ -187,6 +192,7 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(`/computers/containers/${URED}/dok`),
   );
+  await settled();
 });
 
 test('A guest without Docker in Files: its folder with a compose file shows no stack and no host', async () => {
