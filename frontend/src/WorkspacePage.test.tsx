@@ -174,6 +174,35 @@ function served(more: Parameters<typeof serve>[0] = {}) {
   return opened;
 }
 
+test('a workspace that does not answer is shown as it last was, and words for it wait', async () => {
+  const asked: Asked[] = [];
+  const held = { ...COMMAND, id: 7, kind: 'chat', when: null, state: 'waiting' };
+  served({
+    'GET /api/workspace/projects': () => ({ ...PROJECTS, restart: null, away: AT }),
+    'GET /api/workspace/commands': () => ({
+      commands: [
+        { ...held, folder: '/work/alpha', text: 'Novi izvoz' },
+        { ...held, id: 8, kind: 'say', session: 'lead', text: 'i slike' },
+      ],
+    }),
+    'POST /api/workspace/commands': async (request) => {
+      asked.push((await request.json()) as Asked);
+      return { ...held, id: 9, kind: 'cancel', state: 'done' };
+    },
+  });
+  const { user } = open('/workspace', OWNER);
+  await screen.findByText(/^Radni prostor se ne javlja/);
+  const alpha = screen.getByRole('region', { name: 'Alpha' });
+  for (const name of ['Otvori terminal', 'Otvori datoteke'])
+    expect(within(alpha).getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+  expect(await within(alpha).findByText('Novi izvoz')).toBeTruthy();
+  expect(within(alpha).getByText('Čeka radni prostor')).toBeTruthy();
+  const said = (await screen.findByText(/i slike/)).closest('li')!;
+  expect(said.textContent).toContain('Čeka radni prostor');
+  await user.click(within(said).getByRole('button', { name: 'Povuci poruku' }));
+  expect(asked).toEqual([{ kind: 'cancel', text: '8' }]);
+});
+
 test('a new chat starts in its project with its first message', async () => {
   const asked: Asked[] = [];
   served({

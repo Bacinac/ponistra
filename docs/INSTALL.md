@@ -28,7 +28,7 @@ that release; `ghcr.io/bacinac/ponistra:<version>` pins one. `install` asks:
 | Domain Ponistra is opened on | `office.example.com` | `PONISTRA_DOMAIN` |
 | Where TLS ends | `here`: Caddy fetches and renews the certificate on port 443; `front`: a proxy or tunnel in front ends it and reaches Ponistra on port 80 | `PONISTRA_TLS` |
 | Who gets the code workspace | an e-mail, or empty for none (below) | `PONISTRA_WORKSPACE` |
-| Where the code workspace runs | `here`, or the `https://` address of one run elsewhere (below) | `PONISTRA_WORKSPACE_URL` |
+| Where the code workspace runs | `here`, or the address of one run elsewhere (below) | `PONISTRA_WORKSPACE_URL` |
 | May its agent run Docker on this host | `no`, or `yes`, which is root on the host | `PONISTRA_WORKSPACE_DOCKER` |
 
 It writes `.env` with every secret generated, prepares `volumes/`, starts the
@@ -145,7 +145,8 @@ the workspace with its button, so without Docker the button is not shown.
 The workspace can run on a machine of the owner's, for example one with more
 memory or the owner's own files, from the release's image
 `ghcr.io/bacinac/ponistra-workspace:<version>` at an `https://` address of its
-own. The installation reaches its projects there with a token, which the
+own, or, on the installation's own network, at `http://` and its private IP
+address, such as `http://10.0.0.20:8081`. The installation reaches its projects there with a token, which the
 workspace checks on every request, and the workspace tells the installation of
 every change with the same one.
 
@@ -175,9 +176,12 @@ services:
 
 3. `mkdir home && sudo chown 1000:1000 home`, then `docker compose up -d`, and
    lead `https://code.example.com` to port 8081 through the proxy or tunnel that
-   ends its TLS.
+   ends its TLS; a private IP address needs neither.
 4. In the installation's directory, `./ponistra workspace` with the owner's
    e-mail, the address and the token.
+
+While the workspace does not answer, **Projects** and its memory show what it
+last said, and messages and new chats written meanwhile wait for it.
 
 The owner signs in to Claude Code as above. A workspace elsewhere has no
 **Projects** restart button: it is restarted where it runs, and updated by

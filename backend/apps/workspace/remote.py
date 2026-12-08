@@ -15,6 +15,10 @@ from apps.locations.remote import Entry, Stat
 logger = logging.getLogger(__name__)
 
 ASKED_WITHIN = 10
+# A workspace whose server is down answers no connection at all.
+REACHED_WITHIN = 3
+# A proxy in front of the workspace saying it did not reach it.
+UNREACHED = {502, 503}
 # What the workspace says of a command its owner should hear: gone, closed or busy meanwhile.
 PASSED = {404, 409}
 FILES_PASSED = {400, 403, 404, 409, 413}
@@ -30,6 +34,13 @@ def address(path: str) -> tuple[str, dict]:
         raise Refused(503, "workspace_not_linked")
     base = "http://workspace:8081" if kept_here() else settings.WORKSPACE_URL.rstrip("/")
     return f"{base}/ponistra/{path}", {"Authorization": f"Bearer {settings.WORKSPACE_TOKEN}"}
+
+
+class Away(Refused):
+    """The workspace was not reached, so nothing it was asked has begun there."""
+
+    def __init__(self):
+        super().__init__(502, "workspace_unreachable")
 
 
 def refused(method: str, path: str, answer, passed: set[int]) -> Refused:
@@ -51,12 +62,19 @@ async def asked(
     within: float = ASKED_WITHIN,
 ) -> dict:
     url, headers = address(path)
+    timeout = httpx2.Timeout(within, connect=min(within, REACHED_WITHIN))
     try:
-        async with httpx2.AsyncClient(timeout=within, trust_env=False) as client:
+        async with httpx2.AsyncClient(timeout=timeout, trust_env=False) as client:
             answer = await client.request(method, url, headers=headers, json=payload, params=params)
+    except (httpx2.ConnectError, httpx2.ConnectTimeout) as error:
+        logger.warning("the code workspace was not reached for %s %s: %s", method, path, error)
+        raise Away from error
     except httpx2.HTTPError as error:
         logger.warning("the code workspace did not answer %s %s: %s", method, path, error)
         raise Refused(502, "workspace_unreachable") from error
+    if answer.status_code in UNREACHED:
+        logger.warning("the code workspace's proxy did not reach it for %s %s", method, path)
+        raise Away
     if answer.status_code != 200:
         raise refused(method, path, answer, set() if path == "projects" else passed)
     return answer.json()

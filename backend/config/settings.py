@@ -1,6 +1,8 @@
 import os
 from datetime import time, timedelta
+from ipaddress import ip_address
 from pathlib import Path
+from urllib.parse import urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -15,6 +17,18 @@ def required(name: str) -> str:
     if not value and not READER:
         raise RuntimeError(f"{name} is not set; see .env.example")
     return value
+
+
+def protected(url: str) -> bool:
+    """Whether what goes to the address stays unread on its way: over TLS, or within a private
+    network named by its IP address."""
+    given = urlsplit(url)
+    if given.scheme == "https":
+        return True
+    try:
+        return given.scheme == "http" and ip_address(given.hostname or "").is_private
+    except ValueError:
+        return False
 
 
 ENV = required("PONISTRA_ENV")
@@ -218,14 +232,16 @@ DIRECT_NAMES = [
 FRONT = os.environ.get("PONISTRA_FRONT", "").strip()
 
 # The one user whose code workspace this installation keeps (D34), that workspace's home while it
-# runs here, and its https:// address when it runs elsewhere.
+# runs here, and its address when it runs elsewhere: https://, or http:// to a private IP address,
+# which needs no name or proxy that may be down while the workspace is up.
 WORKSPACE = os.environ.get("PONISTRA_WORKSPACE", "").strip().lower()
 WORKSPACE_ROOT = Path("/data/workspace")
 WORKSPACE_TOKEN = os.environ.get("PONISTRA_WORKSPACE_TOKEN", "").strip()
 WORKSPACE_URL = os.environ.get("PONISTRA_WORKSPACE_URL", "").strip()
-if WORKSPACE_URL and not WORKSPACE_URL.startswith("https://"):
+if WORKSPACE_URL and not protected(WORKSPACE_URL):
     raise RuntimeError(
-        "PONISTRA_WORKSPACE_URL must be https://, as the workspace's token goes with every request"
+        "PONISTRA_WORKSPACE_URL must be https://, or http:// to a private IP address, as the "
+        "workspace's token goes with every request"
     )
 
 VERSION_QUIET = timedelta(minutes=10)

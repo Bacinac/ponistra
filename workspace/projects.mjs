@@ -1924,9 +1924,9 @@ const chatAt = (id, place = {}) => {
 };
 
 // One page of what was said: from `from` to the end, or else back from `before` (the end by
-// default) until the owner's words of PAGE_TURNS turns are in it. `earlier` is where the page
-// begins, the `before` of the page ahead of it, null at the transcript's start.
-const pageOf = (transcript, size, { before, from }) => {
+// default) until the owner's words of `turns` turns (PAGE_TURNS by default) are in it. `earlier`
+// is where the page begins, the `before` of the page ahead of it, null at the transcript's start.
+const pageOf = (transcript, size, { before, from, turns: most = PAGE_TURNS }) => {
   if (from !== undefined) {
     const start = Math.min(from, size);
     return { said: saidIn(linesOf(transcript, start, size - start)), earlier: start || null };
@@ -1946,14 +1946,14 @@ const pageOf = (transcript, size, { before, from }) => {
     const whole = start && !cut ? end : start + cut;
     const said = saidIn(buffer.subarray(whole - start).toString('utf8').split('\n'));
     const turns = said.filter((each) => each.role === 'user').length;
-    if (!start || turns >= PAGE_TURNS || span >= PAGE_READ) return { said, earlier: whole || null };
+    if (!start || turns >= most || span >= PAGE_READ) return { said, earlier: whole || null };
     span *= 2;
   }
 };
 
 const placeOf = (address) => {
   const place = {};
-  for (const name of ['before', 'from']) {
+  for (const name of ['before', 'from', 'turns']) {
     const value = address.searchParams.get(name);
     if (value === null) continue;
     if (!/^\d{1,15}$/.test(value)) throw new Refusal(400, `invalid_${name}`);

@@ -19,6 +19,7 @@ from apps.core.api import Refused
 from apps.core.asyncdb import released
 from apps.push import notices as push
 from apps.push.models import Notice
+from apps.workspace import kept
 from apps.workspace.models import Command
 from apps.workspace.remote import asked
 from apps.workspace.views import sent
@@ -65,7 +66,9 @@ def told() -> None:
 
 def read() -> dict:
     released()
-    return async_to_sync(asked)("GET", "memory")
+    listed = async_to_sync(asked)("GET", "memory")
+    kept.keep(kept.MEMORY, listed)
+    return listed
 
 
 def synced(listed: dict) -> list[Proposal]:

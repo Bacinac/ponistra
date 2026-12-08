@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from apps.locations.remote import Failed
 
-from .engine import STOPPED, Engine, part, path_of
+from .engine import STOPPED, Engine, part, passing, path_of
 
 log = logging.getLogger(__name__)
 
@@ -244,7 +244,10 @@ async def _ailing(read, found: list[dict]) -> list[Ailing]:
     doubted = [
         each
         for each in found
-        if each["State"] != "running" or "(unhealthy)" in each["Status"] or _recent(each["Status"])
+        if not passing(each)
+        and (
+            each["State"] != "running" or "(unhealthy)" in each["Status"] or _recent(each["Status"])
+        )
     ]
     paths = [path_of(f"/containers/{part(each['Id'])}/json") for each in doubted]
     records = [each for each in (await read(paths) if paths else []) if each]

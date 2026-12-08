@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.core.api import Refused
 from apps.search.text import Folded
 
-from .models import SKILL, Imported, Record, Scope
+from .models import SKILL, Imported, Record, Scope, Unwritten
 from .published import OverBudget, published, publishes
 from .records import fields_of, linked, removed, revised
 
@@ -244,7 +244,16 @@ def republished(owner, scope: Scope | None) -> dict:
     except (Refused, OverBudget) as failed:
         where = scope.key if scope else "general"
         logger.warning("memory of %s was not published: %s", where, failed)
+        if isinstance(failed, Refused) and failed.error == "workspace_unreachable":
+            Unwritten.objects.get_or_create(owner=owner, scope=scope)
         return {"not_published": str(failed)}
+
+
+def written_again() -> None:
+    """The files of each scope the workspace could not be given before."""
+    for each in Unwritten.objects.select_related("owner", "scope"):
+        each.delete()
+        republished(each.owner, each.scope)
 
 
 def replaced_ones(owner_id: int, scope: Scope | None, replaces, name: str) -> list[Record]:

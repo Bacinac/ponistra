@@ -1060,6 +1060,8 @@ export const en: Record<MessageKey, string> = {
   'workspace.images': 'Images with the message',
   'workspace.unread': 'Waiting for the agent to read it',
   'workspace.withdraw': 'Withdraw the message',
+  'workspace.held': 'Waiting for the workspace',
+  'workspace.away': 'The workspace does not answer. As of {when}',
   'workspace.imagesSent': 'Images: {count}',
   'workspace.yes': 'Yes',
   'workspace.no': 'No',

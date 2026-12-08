@@ -252,6 +252,8 @@ interface Listed {
   /** The engines whose plan's limits their owner took out of the side bar. */
   hidden: string[];
   host: Host | null;
+  /** When the workspace last answered, while it does not and this is what it said then. */
+  away: string | null;
 }
 
 type Kind =
@@ -331,6 +333,8 @@ interface Transcript {
   earlier: number | null;
   from?: Link | null;
   to?: Link | null;
+  /** When this was read, while the workspace does not answer. */
+  away?: string;
 }
 
 /** The pages of a chat read before its latest one, and where its latest one begins. */
@@ -390,6 +394,12 @@ const STATES: Record<Look, { label: MessageKey; look: string }> = {
 
 const COMMANDS = ['workspace', 'commands'];
 
+/** Words that wait here for the workspace to answer rather than there on a condition. */
+const heldBack = (command: Command) =>
+  command.state === 'waiting' &&
+  !command.when &&
+  (command.kind === 'say' || command.kind === 'chat');
+
 const PROGRESS: Record<Progress, { label: MessageKey; look: string }> = {
   sent: { label: 'workspace.progress.sent', look: 'text-muted' },
   waiting: { label: 'workspace.progress.waiting', look: 'text-muted' },
@@ -438,6 +448,7 @@ function useSentOnce() {
 }
 
 const PROJECTS = ['workspace', 'projects'];
+const CHATS = ['workspace', 'chats'];
 
 function useAside() {
   const client = useQueryClient();
@@ -851,7 +862,7 @@ function Awaiting({
   disabled,
   onCancel,
 }: {
-  when: When;
+  when: When | null;
   rounds: OtherRound[];
   disabled: boolean;
   onCancel: () => void;
@@ -862,7 +873,7 @@ function Awaiting({
     <div className="flex items-center justify-end gap-2 px-2 pb-1 text-sm">
       <span className="flex min-w-0 items-center gap-1 text-muted">
         <CalendarClock size={14} aria-hidden className="shrink-0" />
-        <span className="truncate">{said(when, rounds)}</span>
+        <span className="truncate">{when ? said(when, rounds) : t('workspace.held')}</span>
       </span>
       <button type="button" disabled={disabled} onClick={onCancel} className={button}>
         {t('workspace.cancelWhen')}
@@ -883,6 +894,8 @@ const Moving = createContext<Moves | null>(null);
 const OpenRounds = createContext<OtherRound[]>([]);
 /** The models a chat may go on in and their engines, for each chat's menu. */
 const Offered = createContext<{ models: Model[]; engines: Engine[] }>({ models: [], engines: [] });
+/** When the workspace last answered, while it does not. */
+const Away = createContext<string | null>(null);
 
 /** The chat being dragged, which a round's drop target reads before the drop shows it. */
 let carried: { session: string; folder: string } | null = null;
@@ -1381,6 +1394,7 @@ function ProjectSection({
   const commands = useCommands();
   const rounds = useContext(OpenRounds);
   const [sent, setSent] = useState<readonly number[]>([]);
+  const away = useContext(Away) !== null;
   const [droppedOn, setDroppedOn] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Entry | null>(null);
@@ -1403,7 +1417,9 @@ function ProjectSection({
   }, [client, commands.data, handing, onChoose]);
   const timed = (commands.data?.commands ?? []).filter(
     (each) =>
-      each.kind === 'chat' && each.state === 'waiting' && each.when && each.folder === project.path,
+      each.kind === 'chat' &&
+      each.folder === project.path &&
+      (heldBack(each) || (each.state === 'waiting' && each.when)),
   );
   const moved = useAside();
   const folder = project.name;
@@ -1618,6 +1634,7 @@ function ProjectSection({
               type="button"
               aria-label={t('workspace.terminal.open')}
               title={t('workspace.terminal.open')}
+              disabled={away}
               onClick={() => onTerminal(project.path, name)}
               className={`${small} shrink-0`}
             >
@@ -1627,6 +1644,7 @@ function ProjectSection({
               type="button"
               aria-label={t('workspace.files.open')}
               title={t('workspace.files.open')}
+              disabled={away}
               onClick={() => onFiles(project.path)}
               className={`${small} shrink-0`}
             >
@@ -1648,7 +1666,7 @@ function ProjectSection({
         <div key={each.id} className="mt-1 px-2 py-1">
           <p className="truncate text-sm">{each.text?.split('\n')[0]}</p>
           <Awaiting
-            when={each.when!}
+            when={each.when}
             rounds={rounds}
             disabled={asked.isPending}
             onCancel={() => asked.mutate({ kind: 'cancel', text: String(each.id) })}
@@ -2165,7 +2183,7 @@ function Conversation({
   const [loaded, setLoaded] = useState<Older | null>(null);
   const older = loaded?.id === id ? loaded : null;
   const transcript = useQuery({
-    queryKey: ['workspace', 'chats', id, older?.boundary ?? null],
+    queryKey: [...CHATS, id, older?.boundary ?? null],
     queryFn: () =>
       getJson<Transcript>(`/api/workspace/chats/${id}${older ? `?from=${older.boundary}` : ''}`),
     enabled: Boolean(id),
@@ -2173,6 +2191,13 @@ function Conversation({
     refetchInterval: chat?.state === 'working' ? WATCHED : false,
     placeholderData: (previous, query) => (query?.queryKey[2] === id ? previous : undefined),
   });
+  // The chat read as kept tells that the list, read before, is of a workspace gone since.
+  const away = useContext(Away) !== null;
+  const gone = Boolean(transcript.data?.away);
+  const client = useQueryClient();
+  useEffect(() => {
+    if (gone !== away) void client.invalidateQueries({ queryKey: gone ? PROJECTS : CHATS });
+  }, [away, client, gone]);
   const reading = useMutation({
     mutationFn: (before: number) =>
       getJson<Transcript>(`/api/workspace/chats/${id}?before=${before}`),
@@ -2370,7 +2395,9 @@ function Conversation({
                     : t(
                         command.state === 'done'
                           ? 'workspace.unread'
-                          : PROGRESS[command.state].label,
+                          : heldBack(command)
+                            ? 'workspace.held'
+                            : PROGRESS[command.state].label,
                       )}
               </span>
             </li>
@@ -2484,6 +2511,7 @@ function Conversation({
 /** The model the chat runs on, which a click changes for its next answer. */
 function ModelChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
   const command = useCommand();
+  const away = useContext(Away) !== null;
   const own = models.filter((model) => model.engine === chat.engine);
   const current = own.find((model) => model.resolved === chat.model);
   const name = current?.name ?? chat.model;
@@ -2494,7 +2522,7 @@ function ModelChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
       engine={chat.engine}
       value={current?.value ?? ''}
       name={name}
-      disabled={command.isPending}
+      disabled={command.isPending || away}
       onChange={(model) => command.mutate({ kind: 'model', session: chat.id, text: model.value })}
     />
   );
@@ -2790,6 +2818,7 @@ function Pult({
   engines,
   hidden,
   host,
+  away,
   beside = false,
 }: {
   projects: Project[];
@@ -2798,9 +2827,11 @@ function Pult({
   engines: Engine[];
   hidden: string[];
   host: Host | null;
+  away: string | null;
   beside?: boolean;
 }) {
   const { t, formatNumber } = useI18n();
+  const when = useWhen();
   useThemeOf('projects');
   const wide = useWide();
   const navigate = useNavigate();
@@ -3031,6 +3062,11 @@ function Pult({
           {errorMessage((commands.error ?? measured.error) as Error, t)}
         </p>
       )}
+      {away && (
+        <p role="status" className="mb-2 text-sm text-danger">
+          {t('workspace.away').replace('{when}', when(away))}
+        </p>
+      )}
       {blocked && (
         <p role="alert" className="mb-2 text-sm text-danger">
           {t('workspace.beside.blocked')}
@@ -3090,7 +3126,7 @@ function Pult({
     </div>
   );
   return (
-    <>
+    <Away value={away}>
       {beside ? (
         <div className="flex h-dvh flex-col bg-surface text-ink">
           <header className="flex items-center gap-2 border-b border-line px-4 py-2">
@@ -3158,7 +3194,7 @@ function Pult({
           {page}
         </Frame>
       )}
-    </>
+    </Away>
   );
 }
 
@@ -3320,6 +3356,7 @@ function listed(given: Listed): Listed {
     engines: given.engines ?? [],
     hidden: given.hidden ?? [],
     host: given.host ?? null,
+    away: given.away ?? null,
     projects: given.projects.map((project) => ({
       ...project,
       gate: project.gate ?? null,
@@ -3354,6 +3391,7 @@ function useProjects() {
     queryFn: () => read(),
     retry: false,
     refetchOnWindowFocus: 'always',
+    refetchInterval: (query) => (query.state.data?.away ? WATCHED : false),
     staleTime: 0,
   });
 }

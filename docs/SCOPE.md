@@ -4402,8 +4402,16 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     every request, and the owner reaches it only through the Projects page.
   - *Here or elsewhere.* At install the owner chooses where it runs: here, as the
     `workspace` service, or elsewhere, on a machine of their own at an https://
-    address (`PONISTRA_WORKSPACE_URL`) that the installation reaches with the same
-    token. The same image serves there, run with the installation's public address.
+    address (`PONISTRA_WORKSPACE_URL`), or http:// and a private IP address, that the
+    installation reaches with the same token. The same image serves there, run with
+    the installation's public address.
+  - *Away (PJ13).* The installation keeps what the workspace last said: its projects,
+    its reading of the memory and the last 30 turns of each chat listed, read as the
+    workspace tells of a change and every two minutes. While it does not answer, the
+    page shows that and since when; messages and new chats wait in the database and
+    go on in their order once it answers, and so do the memory's files. What acts on
+    the moment (stop, push, a terminal, files) is refused, and so is a command that
+    may have reached the workspace, as it would be carried out twice.
   - *Docker.* For a workspace here the owner chooses whether the agent may run
     Docker on the host (`compose.docker.yaml`, the socket mounted in). That is root
     on the host, and the question says so. Without it the workspace edits files and

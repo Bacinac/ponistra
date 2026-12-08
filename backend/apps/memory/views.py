@@ -12,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database
+from apps.workspace import kept
 from apps.workspace.views import owns
 from apps.workspace.views import shown as shown_command
 
@@ -27,7 +28,13 @@ def _owner(request) -> None:
 
 
 def _overview() -> dict:
-    listed = ledger.read()
+    try:
+        listed = ledger.read()
+    except Refused as refused:
+        found = kept.last(kept.MEMORY)
+        if refused.error != kept.UNANSWERED or found is None:
+            raise
+        return ledger.overview(found[0])
     ledger.synced(listed)
     return ledger.overview(listed)
 

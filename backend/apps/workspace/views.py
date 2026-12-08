@@ -43,7 +43,7 @@ from apps.reader import client as reading
 from apps.users.sessions import CONFIRMED as CONFIRMED_AT
 from apps.users.sessions import fresh
 
-from . import plans, remote, sheets
+from . import kept, plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
 from .models import Aside, Command, Hidden, Limits, Removal, Sheet
@@ -189,9 +189,12 @@ async def projects(request):
         else:
             await database(Aside.objects.filter(owner=request.user, name=name).delete)()
         return HttpResponse(status=204)
-    listed = await remote.asked(
-        "GET", "projects", params={"measured": 1} if "measured" in request.GET else None
-    )
+    try:
+        listed = await remote.asked(
+            "GET", "projects", params={"measured": 1} if "measured" in request.GET else None
+        )
+    except Refused as refused:
+        listed = await kept.projects(refused)
     found = listed.get("projects", [])
     named = [project["name"] for project in found if project.get("name")]
     plans = await database(_plans)(request.user, named)
@@ -241,7 +244,12 @@ async def chat(request, session):
         if not PLACE.fullmatch(value):
             raise Refused(400, f"invalid_{name}")
         place[name] = value
-    return JsonResponse(await remote.asked("GET", f"chats/{session}", params=place or None))
+    try:
+        return JsonResponse(await remote.asked("GET", f"chats/{session}", params=place or None))
+    except Refused as refused:
+        if "before" in place:
+            raise
+        return JsonResponse(await kept.chat(session, refused))
 
 
 @api("GET")
@@ -822,6 +830,15 @@ def settled(pk: int, state: str, error: str = "", session=None) -> None:
     Command.objects.filter(pk=pk, state__in=AFTER[state]).update(**moved)
 
 
+def _let_go(command: Command) -> bool:
+    """Whether the command withdraws one that still waits here for the workspace to answer."""
+    if command.kind != Kind.CANCEL or command.round or kept.taken(int(command.text)) is None:
+        return False
+    command.state = State.DONE
+    command.save(update_fields=["state", "changed_at"])
+    return True
+
+
 def _withdrawn(command: Command) -> None:
     """A message, a start or a restart the workspace took back, which no later report moves on."""
     if command.kind == Kind.CANCEL and not command.round and command.state == State.DONE:
@@ -846,7 +863,10 @@ async def sent(command: Command, carried: dict | None = None) -> Command:
     try:
         answer = await remote.asked("POST", "commands", payload)
     except Refused as refused:
-        await database(settled)(command.pk, State.FAILED, refused.error)
+        if isinstance(refused, remote.Away) and kept.holds(command):
+            await database(kept.hold)(command, carried)
+        else:
+            await database(settled)(command.pk, State.FAILED, refused.error)
     else:
         await database(_begun)(command.pk, answer.get("session"))
         if answer.get("state") in AFTER:
@@ -873,7 +893,9 @@ async def commands(request):
         await request.session.aget(CONFIRMED_AT), CONFIRMED_FOR
     ):
         return JsonResponse({"error": "confirm_required"}, status=403)
-    command = await sent(await database(Command.objects.create)(**fields), carried)
+    command = await database(Command.objects.create)(**fields)
+    if not await database(_let_go)(command):
+        command = await sent(command, carried)
     await database(_withdrawn)(command)
     return JsonResponse(shown(command))
 
@@ -996,6 +1018,7 @@ def changed(request):
     from apps.workspace.notices import told
 
     told()
+    kept.wake()
     return HttpResponse(status=204)
 
 

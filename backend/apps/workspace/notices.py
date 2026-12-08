@@ -22,7 +22,7 @@ from apps.core.asyncdb import released
 from apps.push import notices as push
 from apps.push.models import Notice
 
-from . import remote
+from . import kept, remote
 from .models import Command, Seen
 from .views import sent
 
@@ -183,6 +183,7 @@ def told() -> None:
             listed = async_to_sync(remote.asked)("GET", "projects")
         except Refused:
             return
+        kept.keep(kept.PROJECTS, listed)
         with transaction.atomic():
             seen, first = Seen.objects.select_for_update().get_or_create(pk=1)
             before = seen.shown

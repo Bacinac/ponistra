@@ -300,3 +300,30 @@ class Removal(models.Model):
 
     def __str__(self) -> str:
         return "removal"
+
+
+class Kept(models.Model):
+    """What the workspace last answered, shown while it does not answer (PJ13): its projects, its
+    reading of the agent's memory, and the last turns of each chat it lists, by the chat's
+    session. `mark` is the state of the chat they were read at."""
+
+    key = models.CharField(max_length=64, primary_key=True)
+    answer = models.JSONField()
+    mark = models.CharField(max_length=100, blank=True)
+    at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return self.key
+
+
+class Held(models.Model):
+    """A command that waits for the workspace to answer again, with what only goes along with it
+    there, which is gone once it is handed on."""
+
+    command = models.OneToOneField(
+        Command, on_delete=models.CASCADE, primary_key=True, related_name="held"
+    )
+    carried = models.JSONField(default=dict)
+
+    def __str__(self) -> str:
+        return str(self.command_id)

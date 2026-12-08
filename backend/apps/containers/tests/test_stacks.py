@@ -102,6 +102,15 @@ def test_compose_runs_a_stack_from_its_folder_and_names_those_it_would_remove(co
     assert shown[""]["verbs"] == []
 
 
+def test_a_container_of_compose_run_is_no_part_of_its_stacks_count(courses):
+    run = _container("web-run", State="exited", Status="Exited (1) 2 minutes ago")
+    run["Labels"]["com.docker.compose.oneoff"] = "True"
+    found = [_container("web-1"), run]
+    [web] = stacks.grouped("a", found, [stacks._container(each) for each in found])
+    assert web["counts"] == {"total": 1, "running": 1, "failed": 0}
+    assert len(web["containers"]) == 2
+
+
 def test_a_containers_record_names_its_environment_without_the_values(courses):
     found = {"Name": "/web", "Config": {"Env": ["KEY=a=b", "EMPTY="]}, "State": {}}
     assert stacks.detailed("a", found)["environment"] == ["EMPTY", "KEY"]

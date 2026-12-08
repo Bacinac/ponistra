@@ -55,7 +55,8 @@ def far(folder: str, cols: int, rows: int) -> str:
     if kept_here():
         base = "ws://workspace:8081"
     else:
-        base = "wss://" + settings.WORKSPACE_URL.removeprefix("https://").rstrip("/")
+        # https:// becomes wss:// and http:// ws://.
+        base = "ws" + settings.WORKSPACE_URL.removeprefix("http").rstrip("/")
     return f"{base}/ponistra/terminal?{urlencode({'folder': folder, 'cols': cols, 'rows': rows})}"
 
 

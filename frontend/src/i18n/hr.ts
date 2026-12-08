@@ -1054,6 +1054,8 @@ export const hr = {
   'workspace.images': 'Slike uz poruku',
   'workspace.unread': 'Čeka da je agent pročita',
   'workspace.withdraw': 'Povuci poruku',
+  'workspace.held': 'Čeka radni prostor',
+  'workspace.away': 'Radni prostor se ne javlja. Stanje: {when}',
   'workspace.imagesSent': 'Slika: {count}',
   'workspace.yes': 'Da',
   'workspace.no': 'Ne',

@@ -31,7 +31,7 @@
 #
 # install asks for the domain, for where TLS ends and for the owner of the code workspace (D34);
 # PONISTRA_DOMAIN, PONISTRA_TLS (here, or front for a proxy or tunnel in front that ends it),
-# PONISTRA_WORKSPACE (an e-mail, or none), PONISTRA_WORKSPACE_URL (here, or the https:// address
+# PONISTRA_WORKSPACE (an e-mail, or none), PONISTRA_WORKSPACE_URL (here, or the address
 # of one the owner runs elsewhere) and PONISTRA_WORKSPACE_DOCKER (yes or no) in the environment
 # answer them ahead.
 #
@@ -321,12 +321,12 @@ workspace() {
 	fi
 	[ -n "$PONISTRA_WORKSPACE" ] && [ "$PONISTRA_WORKSPACE" != none ] || return 0
 	if [ -z "${PONISTRA_WORKSPACE_URL:-}" ]; then
-		printf 'Runs here, or elsewhere behind a door of its own (its https:// address)? [here] '
+		printf 'Runs here, or elsewhere (its https:// address, or http:// and a private IP address)? [here] '
 		read -r PONISTRA_WORKSPACE_URL
 	fi
 	case "${PONISTRA_WORKSPACE_URL:-here}" in
 		here) ;;
-		https://*)
+		https://* | http://10.* | http://192.168.* | http://172.*)
 			if [ -z "${PONISTRA_WORKSPACE_TOKEN:-}" ]; then
 				printf 'The PONISTRA_WORKSPACE_TOKEN that workspace was started with: '
 				read -r PONISTRA_WORKSPACE_TOKEN
@@ -339,7 +339,7 @@ workspace() {
 			EOF
 			return 0
 			;;
-		*) fail "the code workspace runs here or at an https:// address, not $PONISTRA_WORKSPACE_URL" ;;
+		*) fail "the code workspace runs here, at an https:// address or at http:// and a private IP address, not $PONISTRA_WORKSPACE_URL" ;;
 	esac
 	if [ -z "${PONISTRA_WORKSPACE_DOCKER:-}" ]; then
 		printf 'May its agent run Docker on this host? That is root on it. [no] '

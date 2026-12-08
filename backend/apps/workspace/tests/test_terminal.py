@@ -144,6 +144,8 @@ def test_a_workspace_elsewhere_opens_its_terminal_at_its_own_address(settings):
     assert terminal.far("/home/owner/a b", 80, 24) == (
         "wss://code.example/ponistra/terminal?folder=%2Fhome%2Fowner%2Fa+b&cols=80&rows=24"
     )
+    settings.WORKSPACE_URL = "http://192.168.1.210:8081"
+    assert terminal.far("/home", 80, 24).startswith("ws://192.168.1.210:8081/ponistra/terminal?")
 
 
 @pytest.mark.anyio

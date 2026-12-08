@@ -10,7 +10,7 @@ from apps.core.api import Refused
 
 from . import compose, course
 from .course import Course, Taken
-from .engine import Engine, Refusal, failed, judged, part
+from .engine import Engine, Refusal, failed, judged, part, passing
 
 PROJECT = "com.docker.compose.project"
 SERVICE = "com.docker.compose.service"
@@ -56,7 +56,8 @@ def _container(found: dict) -> dict:
         "image": found.get("Image", ""),
         "state": found.get("State", ""),
         "status": found.get("Status", ""),
-        "failed": failed(found.get("State", ""), found.get("Status", "")),
+        "failed": not passing(found) and failed(found.get("State", ""), found.get("Status", "")),
+        "passing": passing(found),
         "created": when(found.get("Created")),
         "project": labels.get(PROJECT, ""),
         "service": labels.get(SERVICE, ""),
@@ -71,6 +72,7 @@ async def shown(engine: Engine, found: list[dict]) -> list[dict]:
 
 
 def counts(containers: list[dict]) -> dict:
+    containers = [each for each in containers if not each["passing"]]
     return {
         "total": len(containers),
         "running": sum(each["state"] == "running" for each in containers),

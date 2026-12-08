@@ -433,6 +433,12 @@ class Engine:
         return await self.call("DELETE", path, query)
 
 
+def passing(found: dict) -> bool:
+    """Whether a container of Docker's list is one of `docker compose run`, a test or a command
+    someone waits on: no part of its stack, and how it ends is told to them."""
+    return (found.get("Labels") or {}).get("com.docker.compose.oneoff") == "True"
+
+
 # How `docker stop` ends a container: by SIGTERM, or by SIGKILL once it did not heed it.
 STOPPED = {137, 143}
 
@@ -452,7 +458,11 @@ def failed(state: str, status: str) -> bool:
 async def judged(engine: Engine, containers: list[dict]) -> list[dict]:
     """The containers as given, one that ran out of memory failed too: it ends by SIGKILL as a
     stopped one does, and only its own record tells them apart."""
-    killed = [each for each in containers if each["status"].startswith("Exited (137)")]
+    killed = [
+        each
+        for each in containers
+        if each["status"].startswith("Exited (137)") and not each.get("passing")
+    ]
     if killed:
         async with engine.session() as read:
             found = await read([path_of(f"/containers/{part(each['id'])}/json") for each in killed])

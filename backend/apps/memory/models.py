@@ -183,6 +183,28 @@ class General(models.Model):
 SKILL = "skill"
 
 
+class Unwritten(models.Model):
+    """A scope whose files the workspace could not be given while it did not answer, or the
+    owner's general ones, written once it answers again (PJ13)."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    scope = models.ForeignKey(
+        Scope, null=True, blank=True, on_delete=models.DB_CASCADE, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "scope"], nulls_distinct=False, name="memory_unwritten_once"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return str(self.scope or "general")
+
+
 class Record(models.Model):
     """One thing an owner's agents keep knowing (MB1), the store of it being this table alone:
     for everything (no scope), a host or a project. A rule is given to every session within the
