@@ -159,4 +159,4 @@ async def spread(apps: list[dict], account: str) -> list[str]:
     that refused it."""
     following = await _following()
     errors = await asyncio.gather(*(sent(each, apps, account) for each in following))
-    return [each.name for each, error in zip(following, errors, strict=True) if error]
+    return [each.title for each, error in zip(following, errors, strict=True) if error]

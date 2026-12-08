@@ -13,7 +13,8 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihovo stanje
 5. Docker domaćin bez Ponistra OS-a ima isti redak, s CPU-om, memorijom, diskom, mrežom i kontejnerima. Administrator tako vidi i poslužitelje s drugim Linuxom koje Ponistra nadzire.
 6. U lijevom stupcu su ista računala, svako s oznakom {t:computers.connected} ili {t:computers.offline}, oznakom zagušenosti i brojem upozorenja koja traju. {t:docker.kind.containers} otvara popis svih Docker domaćina. Računalo koje je ponovno instalirano i upisano pod drugim nazivom pokazuje Zamijenjeno računalom s nazivom svog novog zapisa, u svom retku, ondje i uz svoj naziv na svojoj stranici.
 7. Pritisnite računalo. Ispod naziva su stranice računala, iste kao na njegovoj vlastitoj stranici. Na kraju stranice {t:machine.page.system} je ono što o računalu čuva Ponistra, i dok računalo nije povezano.
-8. Dok nema ničega za prikaz, stranica piše: {t:computers.none}
+8. {t:computers.rename} uz naziv računala, ili desnim klikom na njega u lijevom stupcu, daje mu naziv po želji dok je povezano. Ostavite li polje prazno, računalo opet nosi naziv u mreži. {t:machine.rename} na stranici {t:machine.page.system} mijenja sam naziv u mreži.
+9. Dok nema ničega za prikaz, stranica piše: {t:computers.none}
 
 ### Što Ponistra čuva o računalu
 
@@ -67,7 +68,7 @@ Poslužitelj koji nadzire provjerava svoje ciljeve svake minute i kvar javlja sa
 
 Ključ za oporavak i lozinku sigurnosnih kopija računalo predaje samo, a Ponistra ih čuva šifrirane. Svako otvaranje traži [potvrdu da ste to vi](help:account/confirm) i bilježi se uz računalo s osobom, vremenom i adresom; popis pokazuje zadnjih 100. Obrisana osoba stoji kao {t:computers.someone}. Otvorena tajna ostaje na zaslonu dok ne napustite stranicu.
 
-Upravitelji se na vlastitu stranicu računala prijavljuju Ponistrinim računom, kroz aplikaciju koju Ponistra za računalo čuva pod njegovim nazivom. Preimenovanje mijenja i nju; kad računalo napusti Ponistru ili se ukloni, aplikacija nestaje i kroz Ponistru se više nitko ne prijavljuje.
+Upravitelji se na vlastitu stranicu računala prijavljuju Ponistrinim računom, kroz aplikaciju koju Ponistra za računalo čuva pod njegovim nazivom u mreži. Novi naziv u mreži mijenja i nju; naziv po želji čuva samo računalo i ne mijenja ni jedno ni drugo. Kad računalo napusti Ponistru ili se ukloni, aplikacija nestaje i kroz Ponistru se više nitko ne prijavljuje.
 
 Uklanjanje briše računalo iz Ponistre zajedno s ključem i lozinkom i prekida njegovu vezu, a računalo se zatim može ponovno upisati samo novim kodom. Ključ za oporavak u Ponistri jedina je kopija: računalo ga briše čim ga preda, a zamijeni li ga novim, predaje novi. Bez njega se disk ne otvara kad TPM odbije, na primjer nakon promjene Secure Boota ili BIOS-a ili druge matične ploče. Ključ se na zaslonu računala upisuje s crticama, bez njih ili s razmacima. Računalo koje je sa svoje stranice izašlo iz Ponistre ostaje na popisu s ključem i lozinkom, ali mu se stranice više ne otvaraju. Ključ stiže s diskom koji otvara, a računalo pri svakom spajanju pita Ponistru koji disk otvara njezin ključ: kad Ponistra nema nijedan, na primjer nakon što je računalo napustilo drugu Ponistru i upisalo se ovdje, ili ima ključ drugog diska, računalo napravi novi ključ, preda ga i tek tada stari briše s diska. Ključ predan prije nego što je Ponistra pamtila disk tako se jednom obnovi.
 

@@ -8,7 +8,7 @@ import re
 import uuid
 
 from apps.computers import link, streams
-from apps.computers.models import Computer
+from apps.computers.models import Computer, by_title
 from apps.core.api import Refused
 from apps.core.asyncdb import database
 
@@ -67,12 +67,12 @@ async def listed(user, computer: object = None) -> list[dict]:
     machine answers now; one off its link says so and the rest are listed all the same."""
     account = link.account(user)
     if computer is None:
-        computers = await database(lambda: list(_managed(user).order_by("name")))()
+        computers = await database(lambda: by_title(_managed(user)))()
     else:
         computers = [await database(managed)(user, computer)]
     found = []
     for computer in computers:
-        shown = {"id": str(computer.pk), "name": computer.name, "guests": []}
+        shown = {"id": str(computer.pk), "name": computer.title, "guests": []}
         status, _, body = await link.requested(computer, "GET", "/v1/guests", account)
         if status != 200:
             shown["error"] = LISTING.get(status, "guest_refused")

@@ -76,7 +76,7 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
     assert listed == [
         {
             "id": str(machine.pk),
-            "name": "ured",
+            "name": "Ured",
             "guests": [
                 {"name": "baza", "kind": "vm", "status": "Stopped", "recipe": "", "started": ""},
                 {"name": "ivin", "kind": "lxc", "status": "Running", "recipe": "", "started": ""},
@@ -100,7 +100,7 @@ def test_a_machine_off_its_link_is_listed_with_why(api, machine, monkeypatch):
     monkeypatch.setattr(link, "requested", requested)
     listed = api.get("/api/guests").json()["computers"]
     assert listed == [
-        {"id": str(machine.pk), "name": "ured", "guests": [], "error": "guest_offline"}
+        {"id": str(machine.pk), "name": "Ured", "guests": [], "error": "guest_offline"}
     ]
 
 

@@ -12,7 +12,7 @@ import re
 import uuid
 
 from apps.computers import link, streams
-from apps.computers.models import Computer, Person
+from apps.computers.models import Computer, Person, by_title
 from apps.computers.seat import workstation
 from apps.core.api import Refused
 from apps.core.asyncdb import database
@@ -117,11 +117,11 @@ async def listed(user) -> list[dict]:
     that refuses for another reason says why."""
     account = link.account(user)
     computers = await database(
-        lambda: [each for each in _used(user).order_by("name") if workstation(each)]
+        lambda: [each for each in by_title(_used(user)) if workstation(each)]
     )()
     found = []
     for computer in computers:
-        row = {"id": str(computer.pk), "name": computer.name, "places": []}
+        row = {"id": str(computer.pk), "name": computer.title, "places": []}
         try:
             row["places"] = shown(await places(computer, account))
         except Failed as refused:

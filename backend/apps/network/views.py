@@ -217,7 +217,7 @@ def _invalid(error: sites.Invalid) -> JsonResponse:
 def _site_candidates() -> list[dict]:
     """The servers a site may hold."""
     return [
-        {"id": pk, "name": each.name}
+        {"id": pk, "name": each.title}
         for pk, each in sites.candidates().items()
         if not seat.workstation(each)
     ]

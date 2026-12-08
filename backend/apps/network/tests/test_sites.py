@@ -138,8 +138,8 @@ def test_an_administrator_alone_keeps_sites_and_only_once_confirmed(agents):
     prd, dev = machines(staff)
     listed = staff.get(SITES).json()
     assert listed["sites"] == [] and {each["name"] for each in listed["computers"]} == {
-        "mlaka",
-        "dev",
+        "Mlaka",
+        "Dev",
     }
     assert ana.post(SITES, house(prd, dev), content_type=JSON).status_code == 403
 
@@ -247,7 +247,7 @@ def test_a_machine_that_refuses_is_named_and_one_taken_out_forgets(agents):
     assert made["refused"] == [
         {
             "computer": dev,
-            "name": "dev",
+            "name": "Dev",
             "error": "invalid site model: this machine has no trunk port in the site",
         }
     ]

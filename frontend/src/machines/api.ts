@@ -111,6 +111,8 @@ export function useMachineApi(): MachineApi {
 
 export interface Machine {
   hostname: string;
+  /** The name given to it for people, absent while there is none. */
+  title?: string;
   machine_id: string;
   boot_id: string;
   booted_at: string;
@@ -195,7 +197,7 @@ export interface ImageStatus {
   job: ImageJob | null;
 }
 
-export const GROUPS = ['workspaces', 'services', 'build'] as const;
+export const GROUPS = ['workspaces', 'apps', 'services', 'build'] as const;
 export type RecipeGroup = (typeof GROUPS)[number];
 
 export interface Recipe {
@@ -278,6 +280,15 @@ export interface Guest {
   standby_copy?: object;
   /** The account whose guest it is; empty for every account's. */
   owner?: string;
+  /** The group chosen for it instead of its recipe's. */
+  group?: RecipeGroup;
+}
+
+/** Whether a running guest installs its security updates itself. */
+export interface GuestUpdates {
+  unattended: boolean;
+  updated_at?: string;
+  restart_since?: string;
 }
 
 export interface Snapshot {
@@ -515,9 +526,10 @@ export function guestClass(guest: Guest): GuestClass | undefined {
   return CLASSES.find((each) => guest.profiles?.includes(each));
 }
 
-/** The recipe's group, or for a guest no recipe of the catalogue made (an import, a restore) the
+/** The group chosen for the guest, else its recipe's, or for a guest no recipe of the catalogue made (an import, a restore) the
  * group its owner or class points to. */
 export function guestGroup(guest: Guest, recipes: Recipe[]): RecipeGroup {
+  if (guest.group) return guest.group;
   const recipe = recipes.find((each) => each.id === guest.recipe);
   if (recipe) return recipe.group;
   if (guest.owner) return OWNED;
@@ -749,6 +761,14 @@ export const useGuest = (name: string) =>
   useMachineQuery<Guest>(`/v1/guests/${encodeURIComponent(name)}`, {
     refetchInterval: (query) => (query.state.data && underway(query.state.data) ? WATCH : false),
   });
+
+/** 409 for a guest that cannot be asked: stopped, without apt, or a VM without Incus' agent. */
+export const useGuestUpdates = (name: string, enabled = true) =>
+  useMachineQuery<GuestUpdates>(`${guestPath(name)}/updates`, { enabled });
+
+/** The machine's image is older than what was asked of it. */
+export const unsupported = (error: Error | null) =>
+  error instanceof MachineError && (error.status === 404 || error.status === 405);
 
 export const useSnapshots = (name: string) =>
   useMachineQuery<Snapshot[]>(`/v1/guests/${encodeURIComponent(name)}/snapshots`);

@@ -19,9 +19,11 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ### Gosti
 
-1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.services} i {t:machine.recipes.build}.
+1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} i {t:machine.recipes.build}.
 2. Ispod naziva gosta piše što na njemu radi i, za radno okruženje, čije je. Stupci {t:machine.resource.cpu}, {t:machine.resource.memory} i {t:machine.chart.network} kažu koliko sada troši, a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
-3. Desni klik na gosta nudi {t:machine.guest.start}, {t:machine.guest.restart} i {t:machine.guest.stop}. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i radnju odaberite na traci odabira.
+3. Na kraju retka gosta, i desnim klikom na njega, stoji {t:machine.guest.start}, a dok gost radi {t:machine.guest.restart} i {t:machine.guest.stop}. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i radnju odaberite na traci odabira.
+4. Na stranici gosta {t:machine.guest.settings} određuju {t:machine.memory}, {t:machine.cpus}, {t:machine.guest.group}, {t:machine.guest.autostart} i {t:machine.guest.description}. Kontejner dobiva memoriju i procesore dok radi, ali nikad manje memorije nego što je sada drži; virtualni stroj koji radi dobiva ih uz {t:machine.guest.saveRestart}.
+5. Pod {t:machine.guest.details} se {t:machine.guest.updates} mijenja s {t:machine.guest.updates.on} i {t:machine.guest.updates.off}; prvo stoji i uz upozorenje gosta koji ih nema. Može potrajati nekoliko minuta. Gost mora raditi i koristiti apt.
 
 ### Kopije
 
@@ -68,7 +70,7 @@ Poslužitelj s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mre�
 
 ## Kako radi
 
-Gost ide u skupinu recepta iz kojeg je nastao. Gost uvezen iz Proxmoxa ili vraćen iz kopije ide među radna okruženja ako ima vlasnika, među gradnju ako je razreda {t:machine.class.build}, a inače među servise.
+Gost ide u skupinu recepta iz kojeg je nastao, osim ako mu je u postavkama odabrana druga {t:machine.guest.group}. Gost uvezen iz Proxmoxa ili vraćen iz kopije ide među radna okruženja ako ima vlasnika, među gradnju ako je razreda {t:machine.class.build}, a inače među servise.
 
 Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Koliko se često kopira, određuje razred gosta, a iznimka gosta vrijedi samo za njega. Poslužitelj nikad ne pokazuje svoje ključeve; dok pravilo ostaje na istom repozitoriju, prazna polja ih zadržavaju, a drugi repozitorij traži svoje. Stariji poslužitelj bi ih izgubio, pa {t:machine.backup.edit} ondje čeka dok se ne ažurira. Prijava na pohranu ostaje na poslužitelju, pa kopiranje ne ovisi o Ponistri. Na Google Driveu poslužitelj vidi samo datoteke koje je sam napravio. Lozinka kopija otvara kopije i kad poslužitelja više nema; upisan poslužitelj predaje je Ponistri sam. {t:machine.backup.removeText}
 

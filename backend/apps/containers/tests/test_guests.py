@@ -149,7 +149,7 @@ async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_witho
         assert (host["computer"], host["guest"], host["name"]) == (
             str(machine.pk),
             "web",
-            "ured / web",
+            "Ured / web",
         )
         assert host["version"] and "public_key" not in host
         assert asked[0] == ("GET", "/v1/guests/web/docker", "ivo@example.com")
@@ -331,7 +331,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
         return [
             {
                 "id": str(machine.pk),
-                "name": "ured",
+                "name": "Ured",
                 "guests": [
                     {
                         "name": "web",
@@ -351,7 +351,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
         "hosts": [
             {
                 "host": f"{machine.pk}/web",
-                "name": "ured / web",
+                "name": "Ured / web",
                 "computer": str(machine.pk),
                 "guest": "web",
                 "error": "guest_offline",
@@ -375,7 +375,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
     found = api.get("/api/containers/all").json()["hosts"]
     assert [(each["host"], each["name"]) for each in found] == [
         (str(location.pk), "Docker"),
-        (f"{machine.pk}/web", "ured / web"),
+        (f"{machine.pk}/web", "Ured / web"),
     ]
     assert all("counts" not in each and each["error"] for each in found)
     of_one = api.get("/api/containers/all", {"computer": str(machine.pk)}).json()["hosts"]

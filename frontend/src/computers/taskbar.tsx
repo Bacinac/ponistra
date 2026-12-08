@@ -216,7 +216,7 @@ function Adding({
               setHost(value);
               setGuest('');
             }}
-            options={servers.map((each) => [each.id, each.name])}
+            options={servers.map((each) => [each.id, each.title])}
           />
           <Pick
             label={t('computers.app.guest')}

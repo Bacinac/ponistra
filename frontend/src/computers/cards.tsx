@@ -118,7 +118,7 @@ function urgent(computer: Computer, summary: Summary | undefined, t: (key: Messa
   return found.map((each, index) => ({
     ...each,
     key: `${computer.id}-${index}`,
-    name: computer.name,
+    name: computer.title,
   }));
 }
 
@@ -232,13 +232,13 @@ function ComputerLine({
   return (
     <div className="rounded-lg border border-line bg-raised">
       <Line
-        label={computer.name}
+        label={computer.title}
         state={computer.connected ? 'on' : resting(computer) ? 'off' : 'bad'}
         title={
           <>
             <h2 className="truncate font-semibold">
               <Link to={href} className="hover:underline">
-                {computer.name}
+                {computer.title}
               </Link>
             </h2>
             <Congestion causes={summary?.causes} />

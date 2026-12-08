@@ -19,6 +19,13 @@ const SIZE_UNITS: Record<string, number> = {
   TiB: 2 ** 40,
 };
 
+/** The bytes of a size as Incus keeps a limit, `512MiB` or `2GB`; none for one in no known form. */
+export function bytesOf(value: string): number | undefined {
+  const [, amount, unit] = /^(\d+(?:\.\d+)?)\s*([kKMGT]i?B|B)?$/.exec(value.trim()) ?? [];
+  const factor = amount && SIZE_UNITS[unit ?? ''];
+  return factor ? Number(amount) * factor : undefined;
+}
+
 /** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
 export const LEAST = { space: 1e8, rate: 1e5 };
 
@@ -28,11 +35,10 @@ export function useFormats() {
   return {
     space,
     file: (value: number) => formatSize(value, formatAmount),
-    /** A size as Incus keeps a limit, `512MiB` or `2GB`, in the page's own units. */
+    /** A limit of Incus' in the page's own units. */
     size: (value: string) => {
-      const [, amount, unit] = /^(\d+(?:\.\d+)?)\s*([kKMGT]i?B|B)?$/.exec(value.trim()) ?? [];
-      const factor = amount && SIZE_UNITS[unit ?? ''];
-      return factor ? space(Number(amount) * factor) : value;
+      const bytes = bytesOf(value);
+      return bytes === undefined ? value : space(bytes);
     },
     /** A size in whole gigabytes, so that sizes in a column compare by their digits alone. */
     gigabytes: (value: number) =>

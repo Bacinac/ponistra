@@ -13,6 +13,7 @@ import {
   newMachineQueryClient,
   useMachine,
 } from './api';
+import { titled } from './names';
 import { Failure } from './parts';
 import { MACHINE_PAGES } from './routes';
 
@@ -290,18 +291,18 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
   const { t } = useI18n();
   const machine = useMachine();
   const base = machine.data?.os.variant === 'base';
-  const hostname = machine.data?.hostname;
+  const name = machine.data && (machine.data.title ?? titled(machine.data.hostname));
 
   useEffect(() => {
-    document.title = hostname ? `${hostname} – Ponistra` : 'Ponistra';
-  }, [hostname]);
+    document.title = name ? `${name} – Ponistra` : 'Ponistra';
+  }, [name]);
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2">
         <div className="flex items-center gap-3">
           <Brand compact />
-          {hostname && <span className="text-sm font-semibold">{hostname}</span>}
+          {name && <span className="text-sm font-semibold">{name}</span>}
         </div>
         <nav
           aria-label={t('machine.pages')}

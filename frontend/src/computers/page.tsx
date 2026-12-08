@@ -1,5 +1,5 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Circle, Plus, Settings, Trash2 } from 'lucide-react';
+import { Circle, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   Navigate,
@@ -19,13 +19,20 @@ import { ContainerView } from '../containers/container';
 import { FailedContainers, GuestContainers, GuestCount } from '../containers/guest';
 import { useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
-import { ConfirmDialog, Labelled, Modal } from '../dialogs';
+import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Frame, PrimaryAction } from '../frame';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { MachineAccount, MachineContext, newMachineQueryClient, useMachine } from '../machines/api';
+import {
+  MachineAccount,
+  MachineContext,
+  newMachineQueryClient,
+  unsupported,
+  useMachine,
+} from '../machines/api';
+import { titled as capitalised } from '../machines/names';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { MachineSlots, type Slots } from '../machines/slots';
 import { usePeople } from '../people';
@@ -52,6 +59,7 @@ import {
   useSticks,
   useSummary,
   useTakenOver,
+  useTitled,
   useWorkstation,
   type Answers,
   type App,
@@ -146,11 +154,18 @@ function Side({ listed }: { listed: Listed }) {
   const servers = useServers();
   const choice = useChoice(listed.computers.map((computer) => computer.id));
   const [removing, setRemoving] = useState<Computer[] | null>(null);
+  const [renaming, setRenaming] = useState<Computer | null>(null);
   const removed = useRemoved();
   // A recovery key is shown before its computer goes, its only copy, one computer at a time.
   const removable = (on: Computer[]) =>
     on.length === 1 || on.every((computer) => !computer.recovery_key_at);
   const actionsOf = (on: Computer[]): RowAction[] => [
+    {
+      icon: Pencil,
+      label: t('computers.rename'),
+      disabled: on.length !== 1 || !on[0].connected,
+      onSelect: () => setRenaming(on[0]),
+    },
     {
       icon: Settings,
       label: t('machine.page.system'),
@@ -166,6 +181,7 @@ function Side({ listed }: { listed: Listed }) {
   ];
   return (
     <nav aria-label={t('computers.title')} className="flex flex-col gap-4">
+      {renaming && <TitleDialog computer={renaming} onClose={() => setRenaming(null)} />}
       {removing?.length === 1 && (
         <RemoveDialog
           computer={removing[0]}
@@ -214,7 +230,7 @@ function Side({ listed }: { listed: Listed }) {
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-2">
-                  <span className="flex-1 truncate">{computer.name}</span>
+                  <span className="flex-1 truncate">{computer.title}</span>
                   {computer.connected && (
                     <Congestion causes={summaries.data?.[computer.id]?.causes} />
                   )}
@@ -278,7 +294,7 @@ function Side({ listed }: { listed: Listed }) {
           </h2>
           {listed.orphaned.map((computer) => (
             <div key={computer.id} className="flex items-center gap-2 px-2 py-1 text-sm">
-              <span className="flex-1 truncate">{computer.name}</span>
+              <span className="flex-1 truncate">{computer.title}</span>
               <button
                 type="button"
                 className={button}
@@ -377,6 +393,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const { t, formatDate } = useI18n();
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes(MACHINE_ROUTES);
+  const [renaming, setRenaming] = useState(false);
   const docker = useEverywhere(detail.id, app).data?.hosts;
   const [search] = useSearchParams();
   const backups = useMatch('/computers/:id/backups') !== null;
@@ -410,7 +427,20 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h1 className="text-lg font-semibold">{detail.name}</h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-lg font-semibold">{detail.title}</h1>
+          <button
+            type="button"
+            className={iconButton}
+            aria-label={t('computers.rename')}
+            title={t('computers.rename')}
+            disabled={!detail.connected}
+            onClick={() => setRenaming(true)}
+          >
+            <Pencil size={14} aria-hidden />
+          </button>
+        </div>
+        {renaming && <TitleDialog computer={detail} onClose={() => setRenaming(false)} />}
         <span className={`text-sm ${detail.connected ? 'text-accent' : 'text-muted'}`}>
           {detail.connected
             ? t('computers.connected')
@@ -676,6 +706,54 @@ function SecretValue({ secret, value }: { secret: Secret; value: string }) {
   );
 }
 
+/** The computer's name for people; left empty, it goes by its hostname again. */
+function TitleDialog({ computer, onClose }: { computer: Computer; onClose: () => void }) {
+  const { t } = useI18n();
+  const given = computer.facts.machine?.title ?? '';
+  const [title, setTitle] = useState(given);
+  const titled = useTitled(computer.id, t);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    titled.mutate(title.trim(), { onSuccess: onClose });
+  };
+  return (
+    <Modal heading={t('computers.rename')} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Labelled label={t('tree.name')}>
+          {(id) => (
+            <input
+              id={id}
+              value={title}
+              placeholder={capitalised(computer.name)}
+              maxLength={100}
+              autoFocus
+              autoComplete="off"
+              onChange={(event) => setTitle(event.target.value)}
+              onFocus={(event) => event.currentTarget.select()}
+              className={field}
+            />
+          )}
+        </Labelled>
+        {titled.error && (
+          <p role="alert" className="text-sm text-danger">
+            {unsupported(titled.error) ? t('machine.unsupported') : titled.error.message}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Cancel />
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={titled.isPending || title.trim() === given}
+          >
+            {t('computers.rename')}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function Removal({ detail }: { detail: Detail }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
@@ -713,7 +791,7 @@ function RemoveDialog({
       onClose={onClose}
       onConfirm={() => removed.mutate(computer.id, { onSuccess: onRemoved })}
     >
-      {t('computers.remove.text').replace('{name}', computer.name)}
+      {t('computers.remove.text').replace('{name}', computer.title)}
       {computer.recovery_key_at && (
         <span className="mt-3 flex flex-col gap-2">
           <span>{t('computers.remove.onlyCopy')}</span>

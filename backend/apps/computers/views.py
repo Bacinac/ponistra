@@ -26,7 +26,7 @@ from apps.users.models import User
 from apps.users.sessions import client_ip
 
 from . import faults, link, machine, seat, streams
-from .models import Code, Computer, Manager, Opening, Person, Taskbar
+from .models import Code, Computer, Manager, Opening, Person, Taskbar, by_title
 
 CHANGES = ("POST", "DELETE")
 LIFETIME = timedelta(days=7)
@@ -83,7 +83,7 @@ def _machine_of(found: Computer) -> tuple[str, str, str] | None:
 
 
 def replaced_by(computers) -> dict:
-    """The name of the record that took over each computer installed anew and enrolled again:
+    """The title of the record that took over each computer installed anew and enrolled again:
     the same machine's later record, whose newest key opens another disk. A linked record is the
     machine itself, never replaced."""
     machines = defaultdict(list)
@@ -102,7 +102,7 @@ def replaced_by(computers) -> dict:
                 and each.recovery_key_disk != newest.recovery_key_disk
                 and not link.connected(each)
             ):
-                replaced[each.pk] = newest.name
+                replaced[each.pk] = newest.title
     return replaced
 
 
@@ -118,6 +118,7 @@ def _described(found: Computer, replaced: dict) -> dict:
     return {
         "id": str(found.pk),
         "name": found.name,
+        "title": found.title,
         "connected": link.connected(found),
         "connected_at": found.connected_at,
         "seen_at": found.seen_at,
@@ -144,8 +145,8 @@ def _code(found: Code) -> dict:
 
 
 def _listed(user) -> dict:
-    managed = list(Computer.objects.managed(user))
-    orphaned = list(_orphaned()) if user.is_staff else []
+    managed = by_title(Computer.objects.managed(user))
+    orphaned = by_title(_orphaned()) if user.is_staff else []
     replaced = replaced_by(managed + orphaned)
     codes = Code.objects.filter(made_by=user, used_at__isnull=True, expires_at__gt=timezone.now())
     return {
@@ -290,7 +291,7 @@ async def computer(request, pk):
     if request.method == "PATCH":
         found, apps = await database(_changed)(request.user, pk, body(request))
         refused = await seat.sent(found, apps, link.account(request.user))
-        return JsonResponse({"unsent": [found.name] if refused else []})
+        return JsonResponse({"unsent": [found.title] if refused else []})
     return JsonResponse(await database(_detail)(request.user, pk))
 
 

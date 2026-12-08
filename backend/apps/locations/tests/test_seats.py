@@ -100,7 +100,7 @@ def test_the_person_on_the_screen_is_offered_its_home_downloads_and_sticks(api, 
     assert listed == [
         {
             "id": str(desk.pk),
-            "name": "stol",
+            "name": "Stol",
             "places": [
                 {"place": "home", "kind": "home"},
                 {"place": "downloads", "kind": "downloads"},
@@ -147,7 +147,7 @@ def test_without_the_consent_at_the_machine_the_files_say_why(api, desk, agent):
     assert api.get(f"{at(desk)}/files").status_code == 200
     agent[1]["allowed"] = False
     listed = api.get("/api/seats").json()["computers"]
-    assert listed == [{"id": str(desk.pk), "name": "stol", "places": [], "error": "seat_files_off"}]
+    assert listed == [{"id": str(desk.pk), "name": "Stol", "places": [], "error": "seat_files_off"}]
     refused = api.get(f"{at(desk)}/files")
     assert (refused.status_code, refused.json()["error"]) == (403, "seat_files_off")
 

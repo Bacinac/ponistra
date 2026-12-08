@@ -206,10 +206,10 @@ def test_a_machine_installed_anew_shows_its_old_record_replaced():
     assert listed == {
         "office-pc": None,
         "other-pc": None,
-        "old-office-pc": "office-pc",
+        "old-office-pc": "Office-pc",
         "twin-pc": None,
     }
-    assert staff.get(f"/api/computers/{old.pk}").json()["replaced_by"] == "office-pc"
+    assert staff.get(f"/api/computers/{old.pk}").json()["replaced_by"] == "Office-pc"
     assert staff.get(f"/api/computers/{new.pk}").json()["replaced_by"] is None
     # The same disk again is the same install that renewed its key, not another.
     Computer.objects.filter(pk=new.pk).update(recovery_key_disk=DISK)
@@ -431,6 +431,20 @@ async def _linked(token: str, tg, facts: dict = FACTS) -> Agent:
     return agent
 
 
+@pytest.mark.parametrize(
+    ("facts", "title"),
+    [
+        ({}, "Prd"),
+        ({"machine": None}, "Prd"),
+        ({"machine": {"title": ""}}, "Prd"),
+        ({"machine": {"title": 5}}, "Prd"),
+        ({"machine": {"title": "Glavni poslužitelj"}}, "Glavni poslužitelj"),
+    ],
+)
+def test_a_computer_goes_by_the_name_the_machine_keeps_or_its_hostname(facts, title):
+    assert Computer(name="prd", facts=facts).title == title
+
+
 @pytest.mark.anyio
 @pytest.mark.django_db(transaction=True)
 async def test_a_request_goes_over_the_link_as_the_person_and_its_answer_comes_back():
@@ -616,7 +630,7 @@ async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
 
         tg.start_soon(refusing)
         answer = await browser.put("/api/computers/taskbar", {"apps": [MAIL]}, content_type=JSON)
-        assert answer.json() == {"unsent": ["thinkpad-e14-bc1x"]}
+        assert answer.json() == {"unsent": ["Thinkpad-e14-bc1x"]}
 
         async def answering():
             frame = await agent.frame()

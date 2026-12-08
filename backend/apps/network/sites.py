@@ -660,7 +660,7 @@ async def spread(site: Site, before: list[str], account: str) -> list[dict]:
     )
     every = [*staying, *gone]
     return [
-        {"computer": str(each.pk), "name": each.name, "error": error}
+        {"computer": str(each.pk), "name": each.title, "error": error}
         for each, error in zip(every, sent, strict=True)
         if error
     ]

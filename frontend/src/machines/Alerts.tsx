@@ -1,6 +1,7 @@
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useAlerts, type Alert } from './api';
+import { UpdatesOn } from './GuestSettings';
 import { card, Failure, Pill, useFormats } from './parts';
 
 /** What needs the machine's manager now; nothing while nothing does. */
@@ -65,6 +66,7 @@ function AlertRow({ alert }: { alert: Alert }) {
         {format.date(alert.raised_at)}
         {alert.cleared_at && ` – ${format.date(alert.cleared_at)}`}
       </span>
+      {alert.kind === 'guest-updates' && !alert.cleared_at && <UpdatesOn guest={alert.subject} />}
     </li>
   );
 }

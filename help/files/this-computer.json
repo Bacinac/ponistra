@@ -4,7 +4,7 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "backend/apps/locations/seats.py#listed": "e213a8ba5096",
+    "backend/apps/locations/seats.py#listed": "943df5e79dea",
     "backend/apps/locations/seats.py#shown": "54dcaf235ea1",
     "backend/apps/locations/seats.py#failure": "99a981fd0ab4",
     "backend/apps/locations/seats.py#based": "f6d0b4f9b523",

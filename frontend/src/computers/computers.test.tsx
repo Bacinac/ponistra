@@ -11,6 +11,7 @@ const ana = { id: 2, name: 'Ana Horvat', email: 'ana@example.com' };
 const computer = {
   id: ID,
   name: 'recepcija',
+  title: 'Recepcija',
   connected: false,
   connected_at: null,
   seen_at: '2026-11-26T14:00:00Z',
@@ -96,7 +97,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
   const { user } = open(`/computers/${ID}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Računala' });
-  expect(within(side).getByRole('link', { name: /recepcija/ })).toBeTruthy();
+  expect(within(side).getByRole('link', { name: /Recepcija/ })).toBeTruthy();
   expect(await screen.findByText(/Nije povezano · zadnji put/)).toBeTruthy();
   // The secrets are needed most while the machine does not answer.
   expect(await screen.findByText('Računalo ga još nije predalo.')).toBeTruthy();
@@ -295,7 +296,14 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
 });
 
 test('a computer installed anew shows its old record replaced', async () => {
-  const old = { ...desk, id: OLD, name: 'stari-stol', connected: false, replaced_by: 'recepcija' };
+  const old = {
+    ...desk,
+    id: OLD,
+    name: 'stari-stol',
+    title: 'Stari stol',
+    connected: false,
+    replaced_by: 'Recepcija',
+  };
   serve({
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
@@ -315,9 +323,9 @@ test('a computer installed anew shows its old record replaced', async () => {
   open(`/computers/${OLD}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Računala' });
-  expect(await within(side).findByText('Zamijenjeno računalom recepcija')).toBeTruthy();
-  expect(await screen.findByRole('heading', { name: 'stari-stol' })).toBeTruthy();
-  expect(screen.getAllByText('Zamijenjeno računalom recepcija')).toHaveLength(2);
+  expect(await within(side).findByText('Zamijenjeno računalom Recepcija')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Stari stol' })).toBeTruthy();
+  expect(screen.getAllByText('Zamijenjeno računalom Recepcija')).toHaveLength(2);
 });
 
 test('removing the last computer from its page leaves an empty list, not a refusal', async () => {
@@ -360,13 +368,19 @@ const base = {
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
 test('the first page shows what cannot wait, then a line for every computer and Docker host', async () => {
-  const named = (id: string, name: string, more: object) => ({ ...base, id, name, ...more });
+  const named = (id: string, name: string, more: object) => ({
+    ...base,
+    id,
+    name,
+    title: name,
+    ...more,
+  });
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => ({
       computers: [
         named('a', 'arhiva', {}),
-        { ...desk, id: 'b', name: 'blagajna', connected: false },
+        { ...desk, id: 'b', name: 'blagajna', title: 'blagajna', connected: false },
         named('c', 'cvor', {}),
         named('d', 'dvor', { connected: false }),
       ],
@@ -609,4 +623,41 @@ test('a server tells of its guests as chosen and watches others; an image that c
   await user.click(within(watches).getByRole('button', { name: 'Spremi' }));
   await within(watches).findByText('Inačica Ponistra OS-a na poslužitelju ne može nadzirati.');
   expect(sent[1]).toEqual({ ponistra: false, computers: { [OLD]: '192.168.1.20' } });
+});
+
+test('a computer is renamed beside its name, and an older image says it cannot', async () => {
+  const sent: unknown[] = [];
+  let old = true;
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/computers/summary': () => ({}),
+    'GET /api/computers': () => ({
+      computers: [desk],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      taskbar: office,
+    }),
+    'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id/agent/v1/machine': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/computers/:id/agent/v1/pressure/history': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'PUT /api/computers/:id/agent/v1/machine/title': async (request) => {
+      if (old) return Response.json({ error: 'not found' }, { status: 404 });
+      sent.push(await request.json());
+      return {};
+    },
+  });
+  const { user } = open(`/computers/${ID}`);
+  await user.click(await screen.findByRole('button', { name: 'Preimenuj' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.type(dialog.getByLabelText('Naziv'), ' Prijam ');
+  await user.click(dialog.getByRole('button', { name: 'Preimenuj' }));
+  expect(await dialog.findByText(/to još ne podržava/)).toBeTruthy();
+  old = false;
+  await user.click(dialog.getByRole('button', { name: 'Preimenuj' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent).toEqual([{ title: 'Prijam' }]);
 });

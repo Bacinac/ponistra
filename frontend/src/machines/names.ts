@@ -23,7 +23,7 @@ export interface Named {
   free: number;
 }
 
-/** A name as a page shows it: the path under `/mnt` with a capital. */
+/** A technical name as a page shows it, a hostname or the path under `/mnt`: with a capital. */
 export const titled = (path: string) => path.charAt(0).toUpperCase() + path.slice(1);
 
 /** What a dataset goes by under the five names, null for one that carries none. */

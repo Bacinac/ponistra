@@ -384,7 +384,7 @@ test('a session that ends brings the sign-in back in place of the page', async (
       expired ? { status: 401, body: { error: 'expired' } } : { body: [] },
   });
   const router = open('/');
-  await screen.findByText('office-pc', { selector: 'span' });
+  await screen.findByText('Office-pc', { selector: 'span' });
   expired = true;
   await router.navigate('/system');
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
@@ -681,7 +681,7 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
   await user.click(await screen.findByRole('button', { name: 'Enroll in Ponistra' }));
   const dialog = await screen.findByRole('dialog');
   await user.type(within(dialog).getByLabelText('Code from Ponistra'), 'abc-123');
-  expect(within(dialog).getByLabelText('Machine name')).toHaveProperty('value', 'office-pc');
+  expect(within(dialog).getByLabelText('Hostname')).toHaveProperty('value', 'office-pc');
   await user.click(within(dialog).getByRole('button', { name: 'Enroll in Ponistra' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(calls.find((call) => call.path === '/api/v1/ponistra/enroll')?.body).toEqual({
@@ -1456,6 +1456,91 @@ test('a server restarts once asked, by name; a refusal or an older image is no r
   cleanup();
   stub(signedIn('desktop'));
   open('/system');
-  await screen.findByRole('button', { name: 'Rename' });
+  await screen.findByRole('button', { name: 'Change hostname' });
   expect(screen.queryByRole('button', { name: 'Restart server' })).toBeNull();
+});
+
+test("a guest's settings send only what changed, and a running VM's say that it restarts", async () => {
+  const vm = guest('mail', {
+    kind: 'vm',
+    recipe: 'debian',
+    memory_limit: '4GiB',
+    cpu_limit: '2',
+    description: 'Imported notes',
+    group: 'apps',
+  });
+  let unattended = false;
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [vm, guest('db', { status: 'Stopped' })] },
+    'GET /api/v1/guests/mail': { body: vm },
+    'GET /api/v1/recipes': { body: [recipe('debian', 'services', 'Debian')] },
+    'GET /api/v1/tasks': { body: [] },
+    'GET /api/v1/guests/mail/updates': () => ({ body: { unattended } }),
+    'PUT /api/v1/guests/mail/updates': () => {
+      unattended = true;
+      return { body: { unattended } };
+    },
+    'PUT /api/v1/guests/mail': { body: vm },
+    'POST /api/v1/guests/db/start': { body: {} },
+  });
+  const router = open('/guests');
+  const user = userEvent.setup();
+  const apps = within(await screen.findByRole('rowgroup', { name: 'Apps' }));
+  expect(apps.getByText('vm · Debian')).toBeTruthy();
+  expect(screen.queryByText(/Imported notes/)).toBeNull();
+  expect(apps.queryByRole('button', { name: 'Start' })).toBeNull();
+  expect(apps.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  const services = within(screen.getByRole('rowgroup', { name: 'Services' }));
+  expect(services.queryByRole('button', { name: 'Stop' })).toBeNull();
+  await user.click(services.getByRole('button', { name: 'Start' }));
+  expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/guests/db/start', body: {} });
+
+  await router.navigate('/guests/mail');
+  expect(await screen.findByText('Imported notes')).toBeTruthy();
+  await user.click(await screen.findByRole('button', { name: 'Turn on' }));
+  expect(await screen.findByRole('button', { name: 'Turn off' })).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+  await user.selectOptions(dialog.getByLabelText('Group'), '');
+  expect(dialog.getByRole('button', { name: 'Save' })).toBeTruthy();
+  const memory = dialog.getByLabelText<HTMLInputElement>('Memory (GB)');
+  expect(memory.value).toBe('4.29');
+  await user.clear(memory);
+  await user.type(memory, '8');
+  await user.click(dialog.getByRole('button', { name: 'Save and restart' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(calls).toContainEqual({
+    method: 'PUT',
+    path: '/api/v1/guests/mail',
+    body: { memory: '7629MiB', group: '', restart: true },
+  });
+});
+
+test('an alert of a guest without its own updates turns them on; an older image offers nothing', async () => {
+  const alert = (subject: string) => ({
+    id: `guest-updates:${subject}`,
+    kind: 'guest-updates',
+    subject,
+    severity: 'warning',
+    text: `Guest ${subject} does not install its security updates itself`,
+    raised_at: '2026-12-08T09:00:00Z',
+  });
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/alerts': { body: [alert('web'), alert('old')] },
+    'GET /api/v1/tasks': { body: [] },
+    'GET /api/v1/guests/web/updates': { body: { unattended: false } },
+    'PUT /api/v1/guests/web/updates': {
+      status: 409,
+      body: { error: 'no package archive answers' },
+    },
+  });
+  open();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Turn on' }));
+  expect(await screen.findByText('no package archive answers')).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
 });

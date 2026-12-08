@@ -79,6 +79,18 @@ class Computer(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    @property
+    def title(self) -> str:
+        """What people read for the computer: the name given to it, which the machine keeps and
+        tells with its facts, or its hostname with a capital."""
+        machine = self.facts.get("machine")
+        given = machine.get("title") if isinstance(machine, dict) else None
+        return given if isinstance(given, str) and given else self.name[:1].upper() + self.name[1:]
+
+
+def by_title(computers) -> list[Computer]:
+    return sorted(computers, key=lambda each: each.title.lower())
+
 
 class Manager(models.Model):
     computer = models.ForeignKey(Computer, on_delete=models.DB_CASCADE, related_name="+")

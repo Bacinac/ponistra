@@ -19,9 +19,11 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ### Guests
 
-1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.services} and {t:machine.recipes.build}.
+1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} and {t:machine.recipes.build}.
 2. Below a guest's name is what runs on it and, for a workspace, whose it is. The columns {t:machine.resource.cpu}, {t:machine.resource.memory} and {t:machine.chart.network} tell what it takes now, and in Ponistra {t:docker.kind.containers} how many of its Docker containers run. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
-3. Right-clicking a guest offers {t:machine.guest.start}, {t:machine.guest.restart} and {t:machine.guest.stop}. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar.
+3. At the end of a guest's row, and on right-clicking it, are {t:machine.guest.start}, or {t:machine.guest.restart} and {t:machine.guest.stop} while it runs. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar.
+4. On a guest's page, {t:machine.guest.settings} sets {t:machine.memory}, {t:machine.cpus}, {t:machine.guest.group}, {t:machine.guest.autostart} and {t:machine.guest.description}. A container gets its memory and processors while it runs, but never less memory than it holds now; a virtual machine that runs gets them with {t:machine.guest.saveRestart}.
+5. Under {t:machine.guest.details}, {t:machine.guest.updates} is switched with {t:machine.guest.updates.on} and {t:machine.guest.updates.off}; the first also stands beside the alert of a guest without them. It can take a few minutes. The guest must run and use apt.
 
 ### Backups
 
@@ -68,7 +70,7 @@ A server with Ponistra OS has the same page at its address on the local network 
 
 ## How it works
 
-A guest goes into the group of the recipe that made it. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and among services otherwise.
+A guest goes into the group of the recipe that made it, unless another {t:machine.guest.group} is chosen in its settings. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and among services otherwise.
 
 One rule copies every guest from its first start, without adding it. How often comes from the guest's class, and a guest's exception holds for it alone. The server never shows its keys; while the rule stays with the same repository, fields left empty keep them, and another repository asks for its own. An older server would lose them, so {t:machine.backup.edit} waits there until it is updated. A drive's sign-in is kept on the server, so copying does not depend on Ponistra. In Google Drive the server sees only the files it made itself. The backup password opens the copies even once the server is gone; an enrolled server hands it to Ponistra itself. {t:machine.backup.removeText}
 

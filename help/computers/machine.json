@@ -25,7 +25,7 @@
     "frontend/src/machines/Overview.tsx#Overview": "c19e0a0c1064",
     "frontend/src/machines/Overview.tsx#down": "0cb968c6670c",
     "frontend/src/machines/System.tsx#System": "ec829209c661",
-    "frontend/src/machines/Guests.tsx#GuestGroups": "ca4f87be6137",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "f7d7111aad97",
     "frontend/src/machines/Backups.tsx#BackupParts": "183c0fa3d29f",
     "frontend/src/machines/Backups.tsx#GuestBackup": "6384adca5605",
     "frontend/src/machines/BackupRule.tsx#RuleForm": "ba9d9fcbc5c2",

@@ -100,7 +100,7 @@ def host(monkeypatch):
 @pytest.mark.django_db
 def test_an_ailing_container_is_told_to_the_servers_managers_or_the_guests_owner(host):
     [fault] = faults._read()
-    assert (fault.key, fault.kind, fault.name) == (f"{host}/db", "ended", "srv / web")
+    assert (fault.key, fault.kind, fault.name) == (f"{host}/db", "ended", "Srv / web")
     assert fault.url == f"/computers/containers/{host}/c/db" and len(fault.users) == 2
     live.watched[host] = live.Watch(host, None, owner="ana@example.com")
     [fault] = faults._read()

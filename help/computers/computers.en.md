@@ -13,7 +13,8 @@ The Ponistra OS computers you manage are run from Ponistra: their state on one s
 5. A Docker host without Ponistra OS has the same line, with its CPU, memory, disk, network and containers. An administrator sees the servers with another Linux that Ponistra watches the same way.
 6. The left column lists the same computers, each with {t:computers.connected} or {t:computers.offline}, the congestion mark and the number of alerts that last. {t:docker.kind.containers} lists every Docker host. A computer that was installed anew and enrolled again under another name shows Replaced by with the name of its new entry, in its line, there and beside its name on its page.
 7. Press a computer. Below its name are the computer's pages, the same as on its own page. At the end of {t:machine.page.system} is what Ponistra keeps of it, also while the computer is not connected.
-8. While there is nothing to show, the page says: {t:computers.none}
+8. {t:computers.rename} beside the computer's name, or on right-clicking it in the left column, gives it a name of your choice while it is connected. Left empty, the computer goes by its hostname again. {t:machine.rename} on {t:machine.page.system} changes the hostname itself.
+9. While there is nothing to show, the page says: {t:computers.none}
 
 ### What Ponistra keeps of a computer
 
@@ -67,7 +68,7 @@ A server that watches checks its targets every minute and tells of a fault itsel
 
 The computer hands over its recovery key and backup password by itself, and Ponistra keeps them encrypted. Every opening asks you to [confirm it is you](help:account/confirm) and is recorded on the computer with the person, time and address; the list shows the latest 100. A deleted person stands as {t:computers.someone}. An opened secret stays on the screen until you leave the page.
 
-Managers sign in to the computer's own page with their Ponistra account through an application Ponistra keeps for the computer under its name. A rename renames it too; when the computer leaves Ponistra or is removed, the application goes and nobody signs in through Ponistra any more.
+Managers sign in to the computer's own page with their Ponistra account through an application Ponistra keeps for the computer under its hostname. A new hostname renames it too; the name of your choice is kept on the computer and changes neither. When the computer leaves Ponistra or is removed, the application goes and nobody signs in through Ponistra any more.
 
 Removing deletes the computer from Ponistra with its key and password and ends its link; the computer can then enroll again only with a new code. The recovery key in Ponistra is its only copy: the computer deletes it as soon as it hands it over, and when it replaces it, it hands over the new one. Without it the disk does not open when the TPM refuses, such as after a change of Secure Boot or the BIOS, or another mainboard. On the computer's screen the key is typed with dashes, without them or with spaces. A computer that left Ponistra from its own page stays on the list with its key and password, but its pages no longer open. The key comes with the disk it opens, and the computer asks Ponistra each time it connects which disk its key opens: when Ponistra keeps none, such as after the computer left another Ponistra and enrolled here, or one of another disk, the computer makes a new key, hands it over and only then deletes the old one from the disk. A key handed over before Ponistra kept the disk is renewed this way once.
 

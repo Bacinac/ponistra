@@ -223,7 +223,7 @@ def test_a_server_is_handed_what_it_watches_and_again_once_that_changes(machines
     address = f"/api/computers/{found.pk}/watch"
     shown = staff.get(address).json()
     assert shown["computers"] == [
-        {"id": str(other.pk), "name": "drugi", "address": "192.168.1.20", "on": False}
+        {"id": str(other.pk), "name": "Drugi", "address": "192.168.1.20", "on": False}
     ]
     given = {"ponistra": True, "computers": {str(other.pk): "192.168.1.20"}}
     assert staff.put(address, given, content_type=JSON).json() == {"error": "telegram_unset"}
@@ -241,7 +241,7 @@ def test_a_server_is_handed_what_it_watches_and_again_once_that_changes(machines
     config = {
         "targets": [
             {"name": "Ponistra", "url": "https://ured.example/api/ping"},
-            {"name": "drugi", "url": "tcp://192.168.1.20:443"},
+            {"name": "Drugi", "url": "tcp://192.168.1.20:443"},
         ],
         "telegram": {"token": TOKEN, "chat": "-100"},
     }

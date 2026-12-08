@@ -1,7 +1,7 @@
 import { Play, RotateCw, Square } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { button, primaryButton } from '../styles';
@@ -161,11 +161,12 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               <th>{t('machine.chart.network')}</th>
               {guestCount && <th>{t('docker.kind.containers')}</th>}
               <th>{t('machine.backup.last')}</th>
+              <th />
             </>
           }
           actions={actionsOf}
         >
-          {(guest, { opener }) => (
+          {(guest, { opener, choosing }) => (
             <GuestRow
               guest={guest}
               opener={opener}
@@ -176,6 +177,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               coverage={coverage(guest.name)}
               ruled={ruled}
               held={standbys.data?.find((each) => each.guest === guest.name)?.held}
+              actions={choosing ? [] : actionsOf([guest]).slice(...(running(guest) ? [1] : [0, 1]))}
             />
           )}
         </ChoiceList>
@@ -194,6 +196,7 @@ function GuestRow({
   coverage,
   ruled,
   held,
+  actions,
 }: {
   guest: Guest;
   opener: ChoiceRow['opener'];
@@ -204,6 +207,7 @@ function GuestRow({
   coverage: Coverage | undefined;
   ruled: boolean;
   held: string | undefined;
+  actions: RowAction[];
 }) {
   const { t } = useI18n();
   const format = useFormats();
@@ -218,9 +222,7 @@ function GuestRow({
           {guest.name}
         </Link>
         <span className="block text-xs text-muted">
-          {[guest.kind, recipe?.title || guest.description || guest.recipe, guest.owner]
-            .filter(Boolean)
-            .join(' · ')}
+          {[guest.kind, recipe?.title || guest.recipe, guest.owner].filter(Boolean).join(' · ')}
         </span>
       </td>
       <td>
@@ -248,6 +250,9 @@ function GuestRow({
       {containers}
       <td>
         <LastCopy coverage={coverage} ruled={ruled} />
+      </td>
+      <td className="pr-0! text-right whitespace-nowrap">
+        <ActionButtons actions={actions} />
       </td>
     </>
   );

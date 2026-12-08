@@ -12,14 +12,18 @@ import {
   MachineAccount,
   MachineError,
   underway,
+  unsupported,
   useGuest,
+  useGuestUpdates,
   useHistory,
   useMachine,
   useMachineWrite,
+  useRecipes,
   type Guest as GuestData,
   type GuestAction,
 } from './api';
 import { Firewall } from './Firewall';
+import { GuestSettings, UpdatesState } from './GuestSettings';
 import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
@@ -71,6 +75,10 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const containers = useSlots().guestContainers?.(guest);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const recipe = useRecipes().data?.find((each) => each.id === guest.recipe)?.title ?? guest.recipe;
+  // The settings came to the agent together with the updates, which can be asked for unchanged.
+  const old = unsupported(useGuestUpdates(guest.name).error);
   const act = useMachineWrite((api, { action, force }: { action: GuestAction; force: boolean }) =>
     api.send('POST', `${guestPath(guest.name)}/${action}`, force ? { force } : {}),
   );
@@ -87,7 +95,12 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const details = (
     <Facts>
       <Fact label="machine.guest.kind">{guest.kind}</Fact>
-      {guest.description && <Fact label="machine.guest.template">{guest.description}</Fact>}
+      {recipe && <Fact label="machine.guest.template">{recipe}</Fact>}
+      {guest.description && guest.description !== recipe && (
+        <Fact label="machine.guest.description">
+          <span className="whitespace-pre-wrap">{guest.description}</span>
+        </Fact>
+      )}
       <Fact label="machine.guest.class">{kind ? t(`machine.class.${kind}`) : '—'}</Fact>
       {guest.owner && <Fact label="machine.guest.owner">{guest.owner}</Fact>}
       <Fact label="machine.guest.autostart">
@@ -121,6 +134,9 @@ function GuestParts({ guest }: { guest: GuestData }) {
         </span>
       </Fact>
       {running && <Fact label="machine.guest.processes">{format.number(guest.processes)}</Fact>}
+      <Fact label="machine.guest.updates">
+        <UpdatesState guest={guest.name} />
+      </Fact>
       <Fact label="machine.guest.snapshotPolicy">{keeps(guest.snapshot_policy) || '—'}</Fact>
       <Fact label="machine.guest.createdAt">{format.date(guest.created_at)}</Fact>
       <Fact label="machine.guest.lastUsedAt">{format.date(guest.last_used_at)}</Fact>
@@ -176,6 +192,15 @@ function GuestParts({ guest }: { guest: GuestData }) {
                   onClick={() => act.mutate({ action: 'stop', force: false })}
                 >
                   {t('machine.guest.stop')}
+                </button>
+                <button
+                  type="button"
+                  className={button}
+                  disabled={busy || old}
+                  title={old ? t('machine.unsupported') : undefined}
+                  onClick={() => setSetting(true)}
+                >
+                  {t('machine.guest.settings')}
                 </button>
               </>
             )}
@@ -285,6 +310,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
           },
         ]}
       />
+      {setting && <GuestSettings guest={guest} onClose={() => setSetting(false)} />}
       {deleting && (
         <ConfirmDialog
           heading={t('machine.guest.deleteHeading')}

@@ -182,7 +182,7 @@ def guest(user, computer: object, name: object) -> Docker:
     named = guests.named(name)
     return Docker(
         guest_engine(found, named, link.account(user)),
-        {"computer": str(found.pk), "guest": named, "name": f"{found.name} / {named}"},
+        {"computer": str(found.pk), "guest": named, "name": f"{found.title} / {named}"},
         compose.guest_folder,
         lambda: guests.reached(found, named, user),
     )

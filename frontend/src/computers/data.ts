@@ -37,13 +37,16 @@ export interface App {
 }
 
 export interface Facts {
-  machine?: { os?: { variant?: string } };
+  machine?: { os?: { variant?: string }; title?: string };
   image?: { role?: string; channel?: string; booted?: { version?: string } | null };
 }
 
 export interface Computer {
   id: string;
+  /** Its hostname. */
   name: string;
+  /** What people read: the name given to it, else its hostname with a capital. */
+  title: string;
   connected: boolean;
   connected_at: string | null;
   seen_at: string | null;
@@ -55,7 +58,7 @@ export interface Computer {
   recovery_key_at: string | null;
   /** The LUKS UUID of the root the key opens, empty for a key handed over without it. */
   recovery_key_disk: string;
-  /** The name of the machine's later record, once it was installed anew on another disk. */
+  /** The title of the machine's later record, once it was installed anew on another disk. */
   replaced_by: string | null;
   backup_password_at: string | null;
   taskbar: App[] | null;
@@ -243,6 +246,10 @@ function useChanged<A, R>(change: (given: A) => Promise<R>) {
     client,
   );
 }
+
+/** The computer's name for people, which the machine itself keeps; an empty one takes it away. */
+export const useTitled = (id: string, t: (key: MessageKey) => string) =>
+  useChanged((title: string) => computerApi(id, t).send('PUT', '/v1/machine/title', { title }));
 
 export const useInstall = () =>
   useChanged((answers: Answers) => postJson<Made>('/api/computers/install', answers));

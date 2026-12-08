@@ -74,7 +74,7 @@ async def test_the_manager_asks_for_the_screen_in_a_meeting_made_for_it():
         meeting = await sync_to_async(Meeting.objects.get)(pk=given["meeting"])
         assert given["request"]["meeting"] == f"/meet/{meeting.pk}"
         assert meeting.help == {"computer": made["id"], "by": staff.user.pk, "id": "h1"}
-        assert meeting.title == "thinkpad-e14-bc1x"
+        assert meeting.title == "Thinkpad-e14-bc1x"
 
         async def refusing():
             frame = await agent.frame()

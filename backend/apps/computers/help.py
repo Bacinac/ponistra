@@ -41,7 +41,7 @@ def _made(user, pk) -> tuple[Computer, Meeting]:
         raise Refused(409, "not_workstation")
     if not link.connected(found):
         raise Refused(503, "computer_offline")
-    made = Meeting.objects.made(found.name, user, help={"computer": str(found.pk), "by": user.pk})
+    made = Meeting.objects.made(found.title, user, help={"computer": str(found.pk), "by": user.pk})
     return found, made
 
 

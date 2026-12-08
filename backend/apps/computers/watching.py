@@ -56,7 +56,7 @@ def wanted(computer: Computer) -> dict | None:
     for each in _others(computer):
         if address := addresses.get(str(each.pk)):
             host = f"[{address}]" if ":" in address else address
-            targets.append({"name": each.name, "url": f"tcp://{host}:{PAGE}"})
+            targets.append({"name": each.title, "url": f"tcp://{host}:{PAGE}"})
     if not targets:
         return None
     return {"targets": targets, "telegram": {"token": token, "chat": outside.chat}}
@@ -163,7 +163,7 @@ async def _described(user, found: Computer, others: list[Computer]) -> dict:
         computers.append(
             {
                 "id": str(each.pk),
-                "name": each.name,
+                "name": each.title,
                 "address": address,
                 "on": str(each.pk) in chosen,
             }

@@ -45,7 +45,7 @@ def _guest_hosts(hosts: list[str]) -> dict[str, tuple[str, list[int]]]:
     """Each guest's name and who is told of it: its machine's managers, of one with an owner only
     the owner."""
     found = {}
-    names = dict(Computer.objects.filter(left_at__isnull=True).values_list("pk", "name"))
+    names = {each.pk: each.title for each in Computer.objects.filter(left_at__isnull=True)}
     managers = list(Manager.objects.filter(user__is_active=True).select_related("user"))
     for host in hosts:
         computer, _, guest = host.partition("/")

@@ -16,7 +16,7 @@
     "frontend/src/computers/sites.tsx#Devices": "37c9c9cddfa5",
     "frontend/src/computers/sites.tsx#Services": "917f3d4858e5",
     "backend/apps/network/sites.py#checked": "38b7ec5f18eb",
-    "backend/apps/network/sites.py#spread": "607e8b0e0d41",
+    "backend/apps/network/sites.py#spread": "48561d7740fb",
     "backend/apps/network/sites.py#caught_up": "48ea35a9ae1c",
     "backend/apps/network/views.py#site_list": "d548e46ac6bb",
     "backend/apps/network/views.py#site": "3a97d414135a"
