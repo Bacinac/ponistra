@@ -222,6 +222,7 @@ def told(**changed) -> str:
         "containers": "ts/web|running|0|false|healthy\n"
         "/web|running|0|false|healthy\n/done|exited|0|false|\n"
         "/stopped|exited|137|false|",
+        "usage": "ts/web|50.00%|1.5GiB / 61GiB\n/web|1.00%|512KiB / 61GiB\n/gone|--|-- / --",
         **changed,
     }
     return "".join(
@@ -253,7 +254,11 @@ def test_a_server_posts_its_state_and_the_next_report_measures_it(client, admin)
     assert (read["cpu"], read["memory"], read["network"]) == (30.0, 40.0, 100.0)
     assert read["disk"] == {"name": "/", "share": 50.0, "full": False}
     assert read["counts"] == {"total": 4, "running": 2, "failed": 0}
-    assert [each["name"] for each in read["containers"]] == ["done", "stopped", "ts/web", "web"]
+    root, ts = read["dockers"]
+    assert [each["name"] for each in root["containers"]] == ["done", "stopped", "web"]
+    assert (root["user"], root["running"], root["cpu"], root["memory"]) == ("", 1, 0.5, 512 << 10)
+    assert (ts["user"], ts["total"], ts["cpu"], ts["memory"]) == ("ts", 1, 25.0, 3 << 29)
+    assert [each["name"] for each in ts["containers"]] == ["web"]
     assert read["history"]["cpu"] == [30.0]
     assert "counters" not in read
 

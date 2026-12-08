@@ -70,7 +70,17 @@ const server = {
     pools: null,
     units: null,
     restart: null,
-    containers: [{ name: 'app', state: 'unhealthy', failed: true }],
+    dockers: [
+      {
+        user: 'ts-staging',
+        total: 1,
+        running: 1,
+        failed: 1,
+        cpu: 12.5,
+        memory: 3e9,
+        containers: [{ name: 'app', state: 'unhealthy', failed: true, cpu: 12.5, memory: 3e9 }],
+      },
+    ],
     counts: { total: 1, running: 1, failed: 1 },
     history: { cpu: [10, 12.5], memory: [40, 40], network: [0, 2048] },
   },
@@ -193,6 +203,8 @@ test('A server without Ponistra OS is a line like the others, and its page tells
   await user.click(within(line).getByRole('link', { name: 'Daleki' }));
   expect(await screen.findByText(`curl -fsS ${HEARD}/install | sudo sh`)).toBeTruthy();
   expect(screen.getByText('2 d 3 h')).toBeTruthy();
-  expect(screen.getByText('nezdrav')).toBeTruthy();
+  const staging = screen.getByRole('table', { name: 'Kontejneri · ts-staging' });
+  expect(within(staging).getByText('nezdrav')).toBeTruthy();
+  expect(within(staging).getAllByText('12,5 %')).toHaveLength(2);
   expect(screen.getAllByText('Nije javljeno')).toHaveLength(2);
 });

@@ -30,13 +30,40 @@ fi
 part() {
 	printf '#ponistra %s\n' "$1"
 	shift
-	timeout 10 "$@" 2>/dev/null </dev/null
+	timeout "$longest" "$@" 2>/dev/null </dev/null
 	printf '\n#ponistra = %s\n' "$?"
 }
 
 has() { command -v "$1" >/dev/null 2>&1; }
 
+# What every Docker of this server says of its containers: root's, and that of each user who runs
+# one, told by the user's name. $0 is containers for their state or usage for what they take.
+dockers='
+told() {
+	ids=$(docker ps -aq --no-trunc) || return 1
+	[ -n "$ids" ] || return 0
+	if [ "$0" = usage ]; then
+		docker stats --no-stream --format "$1/{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}"
+	else
+		docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}" $ids
+	fi || [ "$ids" != "$(docker ps -aq --no-trunc)" ]
+}
+code=0 rootless= asked=
+for socket in /run/user/*/docker.sock; do
+	[ -S "$socket" ] || continue
+	rootless=yes
+	(export DOCKER_HOST="unix://$socket" && said=$(told "$(stat -c %U "$socket")") && printf "%s\n" "$said") &
+	asked="$asked $!"
+done
+# Where users run Docker of their own, the one of root may be off on purpose.
+if [ -z "$rootless" ] || systemctl -q is-enabled docker.service docker.socket || systemctl -q is-active docker.service; then
+	told "" || code=1
+fi
+for each in $asked; do wait "$each" || code=1; done
+exit $code'
+
 report() {
+	longest=10
 	part host uname -n
 	part kernel uname -r
 	part system cat /etc/os-release
@@ -60,23 +87,10 @@ report() {
 		part restart sh -c 'needs-restarting -r >/dev/null; case $? in 0) echo no ;; 1) echo yes ;; *) exit 2 ;; esac'
 	fi
 	if has docker; then
-		part containers sh -c '
-told() {
-	ids=$(docker ps -aq --no-trunc) || return 1
-	[ -z "$ids" ] || docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}" $ids ||
-		[ "$ids" != "$(docker ps -aq --no-trunc)" ]
-}
-code=0 rootless=
-for socket in /run/user/*/docker.sock; do
-	[ -S "$socket" ] || continue
-	rootless=yes
-	(export DOCKER_HOST="unix://$socket" && told "$(stat -c %U "$socket")") || code=1
-done
-# Where users run Docker of their own, the one of root may be off on purpose.
-if [ -z "$rootless" ] || systemctl -q is-enabled docker.service docker.socket || systemctl -q is-active docker.service; then
-	told "" || code=1
-fi
-exit $code'
+		part containers sh -c "$dockers" containers
+		# Docker measures for a while, longer the more containers there are.
+		longest=30
+		part usage sh -c "$dockers" usage
 	fi
 }
 

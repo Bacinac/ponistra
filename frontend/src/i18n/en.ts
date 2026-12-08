@@ -3484,6 +3484,7 @@ export const en: Record<MessageKey, string> = {
   'watches.restart': 'Waits for a restart',
   'watches.yes': 'Yes',
   'watches.no': 'No',
+  'watches.total': 'Total',
   'watches.units': 'Failed services',
   'watches.units.none': 'None',
   'watches.arrays': 'Disk arrays',

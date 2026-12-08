@@ -15,6 +15,7 @@ import {
   useStateWords,
   useWatch,
   watchError,
+  type Docker,
   type Opened,
   type Report,
   type Server,
@@ -241,26 +242,57 @@ function Reported({ report, heard }: { report: Report; heard: string | null }) {
           )}
         </ul>
       </Headed>
-      {report.containers && report.containers.length > 0 && (
-        <Headed heading={t('docker.kind.containers')}>
-          <table className={table}>
-            <tbody>
-              {report.containers.map((each) => {
-                const state = `docker.state.${each.state}`;
-                return (
-                  <tr key={each.name}>
-                    <td className="break-all">{each.name}</td>
-                    <td className={each.failed ? 'text-danger' : 'text-muted'}>
-                      {isMessageKey(state) ? t(state) : each.state}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Headed>
-      )}
+      {report.dockers.map((each) => (
+        <Containers key={each.user} docker={each} />
+      ))}
     </>
+  );
+}
+
+function Containers({ docker }: { docker: Docker }) {
+  const { t, formatNumber } = useI18n();
+  const format = useFormats();
+  const taken = ({ cpu, memory }: Pick<Docker, 'cpu' | 'memory'>) => (
+    <>
+      <td className="text-right">{cpu === null ? '' : format.percent(cpu)}</td>
+      <td className="text-right">{memory === null ? '' : format.space(memory)}</td>
+    </>
+  );
+  const heading = [t('docker.kind.containers'), docker.user].filter(Boolean).join(' · ');
+  return (
+    <Headed heading={heading}>
+      <table aria-label={heading} className={table}>
+        <thead>
+          <tr>
+            <th>{t('tree.name')}</th>
+            <th>{t('machine.state')}</th>
+            <th className="text-right!">{t('machine.resource.cpu')}</th>
+            <th className="text-right!">{t('machine.resource.memory')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {docker.containers.map((each) => {
+            const state = `docker.state.${each.state}`;
+            return (
+              <tr key={each.name}>
+                <td className="break-all">{each.name}</td>
+                <td className={each.failed ? 'text-danger' : 'text-muted'}>
+                  {isMessageKey(state) ? t(state) : each.state}
+                </td>
+                {taken(each)}
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="font-medium">
+            <td>{t('watches.total')}</td>
+            <td>{`${formatNumber(docker.running)} / ${formatNumber(docker.total)}`}</td>
+            {taken(docker)}
+          </tr>
+        </tfoot>
+      </table>
+    </Headed>
   );
 }
 

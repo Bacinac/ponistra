@@ -122,9 +122,22 @@ def _units(text: str) -> list[str]:
     return [line.split()[0] for line in text.splitlines() if line.strip()]
 
 
+def _usage(text: str) -> dict[str, tuple[float, int]]:
+    """What each running container takes, by its name: percent of one core, and bytes. One that
+    ended meanwhile has dashes."""
+    taken = {}
+    for line in filter(None, text.splitlines()):
+        name, cpu, memory = line.split("|")
+        if "--" not in cpu + memory:
+            amount, unit = re.fullmatch(r"([\d.]+)([KMGT]i)?B", memory.split(" / ")[0]).groups()
+            size = float(amount) * 1024 ** (" KMGT".index(unit[0]) if unit else 0)
+            taken[name.removeprefix("/")] = float(cpu.removesuffix("%")), round(size)
+    return taken
+
+
 def _containers(text: str) -> list[dict]:
     found = []
-    for line in text.splitlines():
+    for line in filter(None, text.splitlines()):
         name, state, code, killed, health = line.split("|")
         broken = (
             failed(state, f"Exited ({code})")
@@ -159,7 +172,7 @@ def read(sent: str, before: dict) -> dict:
             return None
         try:
             return made(said)
-        except (ArithmeticError, IndexError, KeyError, ValueError) as error:
+        except (ArithmeticError, IndexError, KeyError, ValueError, AttributeError) as error:
             log.warning("a server's %s does not read: %r", name, error)
             unread.append(name)
             return None
@@ -181,6 +194,11 @@ def read(sent: str, before: dict) -> dict:
     if disks is not None and pools:
         # Datasets share their pool's space, which the pool tells.
         disks = [each for each in disks if each["kind"] != "zfs"]
+    containers, usage = of("containers", _containers), of("usage", _usage) or {}
+    for each in containers or []:
+        share, size = usage.get(each["name"], (None, None))
+        each["cpu"] = share / cpu["cores"] if share is not None and cpu else None
+        each["memory"] = size
     return {
         "host": of("host", str),
         "system": of("system", _system),
@@ -197,7 +215,7 @@ def read(sent: str, before: dict) -> dict:
         "pools": pools,
         "units": of("units", _units),
         "restart": of("restart", lambda said: said == "yes"),
-        "containers": of("containers", _containers),
+        "containers": containers,
         "unread": sorted(set(unread)),
         "counters": counters,
     }

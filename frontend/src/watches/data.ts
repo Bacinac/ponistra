@@ -47,6 +47,25 @@ interface Part {
   state: string;
 }
 
+interface Counts {
+  total: number;
+  running: number;
+  failed: number;
+}
+
+/** What is taken now, `cpu` in percent of the whole server; null where it is not told. */
+interface Taken {
+  cpu: number | null;
+  memory: number | null;
+}
+
+/** The containers of one Docker: root's, whose `user` is empty, or that of a user. */
+export type Docker = Counts &
+  Taken & {
+    user: string;
+    containers: (Taken & { name: string; state: string; failed: boolean })[];
+  };
+
 /** A server's last report, null for each part it could not read or does not have. */
 export interface Report {
   host: string | null;
@@ -65,8 +84,8 @@ export interface Report {
   pools: (Part & { share: number | null })[] | null;
   units: string[] | null;
   restart: boolean | null;
-  containers: { name: string; state: string; failed: boolean }[] | null;
-  counts: { total: number; running: number; failed: number } | null;
+  counts: Counts | null;
+  dockers: Docker[];
   history: { cpu: number[]; memory: number[]; network: number[] };
 }
 

@@ -86,19 +86,45 @@ def _disk(read: dict) -> dict | None:
     return {"name": fullest["name"], "share": fullest["share"], "full": full}
 
 
+def _counts(containers: list[dict]) -> dict:
+    return {
+        "total": len(containers),
+        "running": sum(each["state"] in ("running", "unhealthy") for each in containers),
+        "failed": sum(each["failed"] for each in containers),
+    }
+
+
+def _dockers(containers: list[dict]) -> list[dict]:
+    """The containers by whose Docker runs them, root's under no name, each with what it takes."""
+    whose: dict[str, list[dict]] = {}
+    for each in containers:
+        user, _, name = each["name"].rpartition("/")
+        whose.setdefault(user, []).append({"cpu": None, "memory": None, **each, "name": name})
+
+    def taken(held: list[dict], key: str) -> float | None:
+        known = [each[key] for each in held if each[key] is not None]
+        return sum(known) if known else None
+
+    return [
+        {
+            "user": user,
+            **_counts(held),
+            "cpu": taken(held, "cpu"),
+            "memory": taken(held, "memory"),
+            "containers": held,
+        }
+        for user, held in sorted(whose.items())
+    ]
+
+
 def _server(watch: Watch) -> dict:
     read = {key: value for key, value in watch.report.items() if key != "counters"}
     if read:
-        containers = read["containers"]
+        containers = read.pop("containers")
         read["disk"] = _disk(read)
         read["history"] = _course(watch)
-        read["counts"] = None
-        if containers is not None:
-            read["counts"] = {
-                "total": len(containers),
-                "running": sum(each["state"] in ("running", "unhealthy") for each in containers),
-                "failed": sum(each["failed"] for each in containers),
-            }
+        read["counts"] = None if containers is None else _counts(containers)
+        read["dockers"] = _dockers(containers or [])
     wrong = {} if watch.paused else report.raised(watch.faults, timezone.now())
     return {"report": read or None, "faults": [{"key": key, **each} for key, each in wrong.items()]}
 

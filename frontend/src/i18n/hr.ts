@@ -3471,6 +3471,7 @@ export const hr = {
   'watches.restart': 'Čeka ponovno pokretanje',
   'watches.yes': 'Da',
   'watches.no': 'Ne',
+  'watches.total': 'Ukupno',
   'watches.units': 'Pali servisi',
   'watches.units.none': 'Nijedan',
   'watches.arrays': 'Polja diskova',
