@@ -11,7 +11,7 @@
     "backend/apps/users/confirmation.py#confirm": "ef29b2a5a49a",
     "backend/apps/users/confirmation.py#by_password": "cc59a1aaa1b0",
     "backend/apps/users/sessions.py#fresh": "8659074704c4",
-    "backend/apps/core/api.py#api": "164dbe30461b",
+    "backend/apps/core/api.py#api": "9a7f587feaaa",
     "frontend/src/confirmation.tsx#confirmAt": "492823108455",
     "backend/apps/identity/signin.py#_finished": "e3652c9763c3",
     "backend/apps/identity/models.py#Provider": "a84de49ac769"
