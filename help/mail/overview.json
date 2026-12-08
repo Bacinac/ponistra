@@ -12,7 +12,7 @@
     "mail.unseen"
   ],
   "describes": {
-    "frontend/src/mail.tsx#MailPage": "a9b2f8237095",
+    "frontend/src/mail.tsx#MailPage": "b63f088096ab",
     "frontend/src/mail.tsx#AccountsPanel": "ceef289e6e15",
     "frontend/src/mail.tsx#SortMenu": "7ad651c653c6",
     "frontend/src/mail.tsx#Waiting": "2267206e6835",

@@ -2505,6 +2505,10 @@ export function MailPage() {
   );
 }
 
+/** Whether the address asks for a new message, which the page opens and takes out of it. */
+const asksMessage = (search: URLSearchParams) =>
+  ['to', 'compose', 'mailto'].some((name) => search.has(name));
+
 function MailShown() {
   const { t } = useI18n();
   const href = useMailHref();
@@ -2534,9 +2538,9 @@ function MailShown() {
     );
   }, [search, setSearch]);
   useEffect(() => {
+    if (!asksMessage(search) || !accounts.data) return;
     const to = search.getAll('to');
     const link = search.get('mailto');
-    if ((to.length === 0 && !search.has('compose') && link === null) || !accounts.data) return;
     const { accounts: mine } = accounts.data;
     const sender = mine.find((account) => account.default) ?? mine[0];
     if (sender) {
@@ -2609,11 +2613,12 @@ function MailShown() {
       : folders.find((each) => each.id === here);
   const idle = mine.length === 0 && !folders.some((each) => each.count > 0);
   const start =
-    here === undefined && !idle
+    here === undefined && !idle && !asksMessage(search)
       ? (folders.find((each) => each.role === 'inbox') ?? folders.find((each) => each.count > 0))
       : undefined;
   const asked = search.get('account');
   const alone = folder?.role ? mine.find((account) => String(account.id) === asked) : undefined;
+  // With a message still asked for, it would carry it to the folder and open it once more.
   // Rendered inside the frame: one in its place would unmount an open dialog while its state stays.
   const redirect =
     here !== undefined && (!folder || idle)

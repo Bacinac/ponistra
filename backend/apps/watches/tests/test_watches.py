@@ -273,7 +273,9 @@ def test_what_is_wrong_on_a_server_is_judged_here():
             arrays="md0 : active raid1 sdb1[1](F) sda1[0]\n      9 blocks [2/1] [U_]\n",
             pools="tank\t100\t50\tDEGRADED",
             units="nginx.service loaded failed failed A web server",
-            containers="/a|running|0|false|unhealthy\n/b|exited|137|true|\n/c|exited|1|false|",
+            containers="/a|running|0|false|unhealthy\n/b|exited|137|true|\n/c|exited|1|false|\n"
+            "/shop-web-run-64ad00e89f29|running|0|false|unhealthy\n"
+            "/shop-web-run-0123456789ab|exited|1|false|",
             restart=None,
         ),
         {},

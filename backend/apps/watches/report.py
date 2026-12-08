@@ -135,11 +135,18 @@ def _usage(text: str) -> dict[str, tuple[float, int]]:
     return taken
 
 
+# How Compose names a container of `docker compose run`, a command someone waits on: no part of
+# its stack, though it takes over its service's health check (as `engine.passing`).
+PASSING = re.compile(r"-run-[0-9a-f]{12}$")
+
+
 def _containers(text: str) -> list[dict]:
     found = []
     for line in filter(None, text.splitlines()):
         name, state, code, killed, health = line.split("|")
-        broken = (
+        if passing := PASSING.search(name) is not None:
+            health = ""
+        broken = not passing and (
             failed(state, f"Exited ({code})")
             or (state == "exited" and killed == "true")
             or (state == "running" and health == "unhealthy")
