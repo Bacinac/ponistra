@@ -70,6 +70,11 @@ export function Modal({
           className={wide ? widePanel : panel}
           aria-describedby={undefined}
           onCloseAutoFocus={returnFocus}
+          onEscapeKeyDown={(event) => {
+            // Escape first closes the list a field has open, which the field does itself, later.
+            if (document.activeElement?.matches('[role="combobox"][aria-expanded="true"]'))
+              event.preventDefault();
+          }}
         >
           <Dialog.Title className="text-lg font-semibold">{heading}</Dialog.Title>
           {children}

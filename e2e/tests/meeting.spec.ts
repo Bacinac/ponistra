@@ -229,9 +229,23 @@ test('a meeting made now is made once it is used, and left before that leaves no
   await expect(page).toHaveURL(/\/chat$/);
   expect(made).toBe(0);
 
+  const people = [{ name: 'Ana Kovač', address: 'ana@example.com' }];
+  await page
+    .context()
+    .route('**/api/mail/people?*', (route) => route.fulfill({ json: { people, unanswered: [] } }));
   const meeting = await meetingNow(page);
   await meeting.getByRole('button', { name: 'Dodaj osobe' }).click();
   await expect(meeting.getByRole('dialog', { name: 'Dodaj osobe' })).toBeVisible();
+  const field = meeting.getByRole('combobox', { name: 'Osobe' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-expanded', 'false');
+  await field.click();
+  await expect(meeting.getByRole('option', { name: /Ana Kovač/ })).toBeVisible();
+  await field.press('Escape');
+  await expect(field).toHaveAttribute('aria-expanded', 'false');
+  await field.press('ArrowDown');
+  await expect(field).toHaveAttribute('aria-expanded', 'true');
+  await field.press('Escape');
   await expect(meeting).toHaveURL(/\/meet\/[0-9a-f-]{36}$/);
   await meeting
     .getByRole('dialog', { name: 'Dodaj osobe' })

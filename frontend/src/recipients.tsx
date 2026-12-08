@@ -1,6 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useId, useState, type ClipboardEvent, type FocusEvent, type KeyboardEvent } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react';
 import { getJson } from './api';
 import { useI18n } from './i18n';
 import { useSettled } from './settled';
@@ -97,6 +104,7 @@ export function Recipients({
   const [typed, setTyped] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const untouched = useRef(autoFocus);
   const settled = useSettled(typed.trim(), 150);
   const found = useQuery({
     queryKey: ['people', source, settled],
@@ -123,9 +131,9 @@ export function Recipients({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const quoting = (typed.match(/"/g)?.length ?? 0) % 2 === 1;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      setOpen(true);
       if (offered.length === 0) return;
       event.preventDefault();
-      setOpen(true);
       const next = active + (event.key === 'ArrowDown' ? 1 : -1);
       setActive(next >= offered.length ? -1 : next < -1 ? offered.length - 1 : next);
     } else if (event.key === 'Enter' || ((event.key === ',' || event.key === ';') && !quoting)) {
@@ -195,7 +203,11 @@ export function Recipients({
             setActive(-1);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            // The list would cover the buttons of the dialog that focuses the field as it opens.
+            if (!untouched.current) setOpen(true);
+            untouched.current = false;
+          }}
           onClick={() => setOpen(true)}
           onBlur={onBlur}
           onKeyDown={onKeyDown}
