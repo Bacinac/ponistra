@@ -5,6 +5,7 @@ they were written; and the memory's files it could not be given, written then. T
 when what it lists changed, and is looked at every SWEEP besides."""
 
 import logging
+from contextlib import suppress
 from datetime import datetime, timedelta
 
 from django.conf import settings
@@ -23,6 +24,8 @@ CHANNEL = "workspace_kept"
 SWEEP = timedelta(minutes=2)
 # A listing read this lately, as the workspace told of a change, is not asked for again.
 FRESH = timedelta(seconds=20)
+# The memory is read whenever its page opens, and at least this often for one nobody opened.
+REREAD = timedelta(hours=1)
 PROJECTS = "projects"
 MEMORY = "memory"
 # As many of the owner's turns of a chat as are kept.
@@ -142,6 +145,13 @@ def _stale(listed: dict) -> list[tuple[str, str]]:
     return found
 
 
+async def _remembered() -> None:
+    found = await database(last)(MEMORY)
+    if found is None or timezone.now() - found[1] > REREAD:
+        with suppress(Refused):
+            await database(keep)(MEMORY, await remote.asked("GET", "memory"))
+
+
 async def _read(listed: dict) -> None:
     for session, mark in await database(_stale)(listed):
         try:
@@ -176,6 +186,7 @@ async def step() -> bool:
         await database(keep)(PROJECTS, listed)
     await _handed_on()
     await _read(listed)
+    await _remembered()
     await database(written_again, own_thread=True)()
     return False
 

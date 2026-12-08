@@ -119,7 +119,7 @@ def test_a_workspace_never_heard_of_is_still_reported(owner, workspace):
 
 def test_a_chat_is_read_again_once_it_moved_on_and_let_go_once_unlisted(owner, workspace):
     step()
-    assert workspace.asked == ["projects", f"chats/{ONE}", f"chats/{TWO}"]
+    assert workspace.asked == ["projects", f"chats/{ONE}", f"chats/{TWO}", "memory"]
     workspace.asked.clear()
     step()
     assert workspace.asked == []
@@ -132,7 +132,7 @@ def test_a_chat_is_read_again_once_it_moved_on_and_let_go_once_unlisted(owner, w
     assert workspace.asked == [f"chats/{ONE}"]
     kept.keep(kept.PROJECTS, {"projects": []})
     step()
-    assert [each.key for each in Kept.objects.all()] == ["projects"]
+    assert {each.key for each in Kept.objects.all()} == {"projects", "memory"}
 
 
 def test_words_written_meanwhile_go_on_in_their_order_once_it_answers(owner, workspace):
