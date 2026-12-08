@@ -139,6 +139,10 @@ done
 # 16 processors the browser's workers and pytest's share. The browser keeps check.sh's four
 # workers: the stack's one backend process serves them all, and eight failed a tenth of the tests
 # on time (VR14, 5.12.2026).
+# The networks have addresses of their own, 64 each of the check's 1024 in 172.16.0.0/16: Docker
+# gives each 4096 and more, with no room for two checks beside the host's other stacks, and asked
+# for fewer (0.0.0.0/26) takes them from the host's own LAN.
+block=$(($(printf %s "$name" | cksum | cut -d' ' -f1) % 64 * 4))
 $ssh "$host" "cat >$place/$name.run.sh" <<EOF
 set -e
 cd \$HOME/$place/$name
@@ -147,6 +151,8 @@ slice=\$HOME/$place/$name.slice.yml
 export PONISTRA_RUN=/nonexistent COMPOSE_FILE=compose.yaml:compose.override.yaml:\$PWD/compose.check.yml
 docker compose --profile check config --services |
   awk 'BEGIN { print "services:" } { print "  " \$0 ":"; print "    cgroup_parent: ponistra-check.slice" }' >\$slice
+docker compose --profile check config --networks | sort |
+  awk 'BEGIN { print "networks:" } { printf "  %s:\n    ipam: { config: [{ subnet: 172.16.%d.%d/26 }] }\n", \$0, $block + int((NR - 1) / 4), (NR - 1) % 4 * 64 }' >>\$slice
 COMPOSE_FILE=\$COMPOSE_FILE:\$slice docker compose --profile check build -q
 unset PONISTRA_RUN
 exec env PONISTRA_APP_UID=\$(id -u) PONISTRA_APP_GID=\$(id -g) PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_SHOTS=\$HOME/$shots \\
