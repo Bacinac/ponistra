@@ -84,6 +84,27 @@ def test_a_lock_a_killed_restic_left_does_not_stop_the_next_snapshot(tmp_path):
     assert not left()
 
 
+def test_a_lock_of_a_replaced_container_goes_at_once_and_one_at_work_here_stays(
+    tmp_path, monkeypatch
+):
+    backups.backup()
+    held = tmp_path / "large"
+    held.write_bytes(os.urandom(64 << 20))
+    locks = tmp_path / "repository" / "locks"
+    working = subprocess.Popen(["restic", "backup", "--quiet", str(held)])
+    try:
+        while not any(re.fullmatch(r"[0-9a-f]{64}", path.name) for path in locks.iterdir()):
+            time.sleep(0.05)
+        working.send_signal(signal.SIGSTOP)
+        with pytest.raises(backups.Failed, match="already locked"):
+            backups.backup()
+        monkeypatch.setattr(backups, "gethostname", lambda: "the-container-after")
+        backups.backup()
+    finally:
+        working.kill()
+        working.wait()
+
+
 def test_a_slot_a_killed_snapshot_left_does_not_stop_the_next_and_none_stays():
     name = "base_" + django_settings.DATABASES["default"]["NAME"].lower()
     with connection.cursor() as cursor:

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from logging import getLogger
 from pathlib import Path
+from socket import gethostname
 from string import hexdigits
 
 import psycopg
@@ -153,6 +154,14 @@ def repository() -> None:
         raise Failed(f"restic cat: {probe.stderr.strip()}")
     else:
         restic("unlock")
+        # restic tells a dead process only on its own host and waits 30 minutes for any other, and
+        # a container an update replaced was another host, though none but this one works here.
+        left = [
+            json.loads(restic("--no-lock", "cat", "lock", lock))["hostname"]
+            for lock in restic("--no-lock", "list", "locks").split()
+        ]
+        if left and gethostname() not in left:
+            restic("unlock", "--remove-all")
 
 
 def place(name: str) -> str | None:
