@@ -10,6 +10,8 @@ from django.middleware.csrf import CsrfViewMiddleware
 
 from apps.users.sessions import CONFIRMED, CONFIRMED_FOR, DUE, fresh
 
+from .asyncdb import released
+
 _csrf = CsrfViewMiddleware(lambda request: None)
 
 
@@ -90,6 +92,8 @@ def api(
                         return refused
                 if refused := refusal(request, request.user, owed, since):
                     return refused
+                # Held while the view waits on another server, a few connections are all the pool.
+                await sync_to_async(released)()
                 try:
                     return await view(request, *args, **kwargs)
                 except Refused as refused:

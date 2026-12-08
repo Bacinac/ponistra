@@ -267,6 +267,9 @@ def test_an_unchanged_state_is_written_again_only_after_a_while(holding, network
     first = Standby.objects.get(pk=1).address_at
     holding.looked()
     assert Standby.objects.get(pk=1).address_at == first
+    Standby.objects.filter(pk=1).update(address_at=None)
+    holding.looked()
+    assert Standby.objects.get(pk=1).address_at > first
     holding.reported_at -= lan.REPORT.total_seconds()
     holding.looked()
     assert Standby.objects.get(pk=1).address_at > first

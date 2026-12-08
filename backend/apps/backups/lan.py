@@ -205,9 +205,11 @@ class Holding:
         """The state for the health page, in the own database while it is the primary's."""
         now = time.monotonic()
         state = (self.held, self.elsewhere, self.error)
-        if state == self.reported and now - self.reported_at < REPORT.total_seconds():
-            return
+        fresh = state == self.reported and now - self.reported_at < REPORT.total_seconds()
         try:
+            # A promotion drops the report (standby.promoted) and then waits for a new one.
+            if fresh and Standby.objects.filter(pk=1, address_at__isnull=False).exists():
+                return
             with connection.cursor() as cursor:
                 if standby.side(cursor).recovering:
                     return

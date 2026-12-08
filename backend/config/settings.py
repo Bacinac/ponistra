@@ -134,7 +134,8 @@ DATABASES = {
         "NAME": "ponistra",
         "USER": "ponistra",
         "PASSWORD": required("POSTGRES_PASSWORD"),
-        "OPTIONS": {"pool": True},
+        # psycopg's own ceiling is its floor of 4, few for pages that ask many things at once.
+        "OPTIONS": {"pool": {"max_size": 16}},
     }
 }
 
