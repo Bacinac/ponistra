@@ -266,7 +266,12 @@ class Watching:
             )
 
         performed = await server.collab.perform(
-            room, edit, settle=False, by=token, after=_after(message)
+            room,
+            edit,
+            settle=False,
+            by=token,
+            after=_after(message),
+            computed=operations.reads_computed(given),
         )
         if performed.change:
             self.book.keep(token, room, performed.change, pages.fragments if own else None)

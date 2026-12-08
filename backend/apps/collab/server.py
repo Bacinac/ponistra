@@ -421,6 +421,7 @@ class CollabServer(WebsocketServer):
         settle: bool = True,
         by: str | None = None,
         after: tuple[int, int] | None = None,
+        computed: bool = False,
     ) -> T:
         """Changes a tab's state in its room, opened for the change where nobody has it
         open: the change prepared, its grids' patches applied, then the rest committed to the
@@ -428,13 +429,17 @@ class CollabServer(WebsocketServer):
         change is not to wait for them. Leaving the room, the last one there stores it.
 
         A browser's change comes `after` its own edits to the room's state up to a clock of
-        its client, which reach the room over another socket: it waits for them."""
+        its client, which reach the room over another socket: it waits for them. One that
+        reads what the cells compute (`computed`), or is to wait for the tables after it, also
+        waits until the edits before it are computed."""
         room = await self._join(name)
         try:
             if after is not None:
                 await _reached(room.ydoc, *after)
             held = self._held[name]
             book = self.books[held.document]
+            if computed or settle:
+                await book.settled()
             async with self._rooms_lock, book.lock:
                 order = blocks.table_ids(blocks.body_of(room.ydoc)) if held.tab else None
                 state = _copied(room.ydoc)

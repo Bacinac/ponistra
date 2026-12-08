@@ -505,6 +505,16 @@ def _checking(kind: str):
     return schema.validator({**OPERATIONS, **OWN_OPERATIONS}[kind])
 
 
+def reads_computed(given: list) -> bool:
+    """Whether any of the operations reads what the cells compute: a sort, or a copy of a table
+    with its values in place of its formulas."""
+    return any(
+        isinstance(each, dict)
+        and (each.get("op") == "order" or (each.get("op") == "copy" and bool(each.get("values"))))
+        for each in given
+    )
+
+
 def _kind(operation, known: dict = OPERATIONS) -> str:
     kind = operation.get("op") if isinstance(operation, dict) else None
     if kind not in known:

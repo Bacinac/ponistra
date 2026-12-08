@@ -3,13 +3,15 @@ from dataclasses import replace
 from math import inf
 
 import pytest
-from anyio import create_memory_object_stream, create_task_group, fail_after
+from anyio import create_memory_object_stream, create_task_group, fail_after, sleep
 
 from apps.access.models import Grant, Role
+from apps.collab.books import Book
 from apps.collab.server import REFUSED
 from apps.collab.watch import watch
 from apps.content import grids
 from apps.content.blocks import Block, Grid, light_cell
+from apps.content.models import GridRow
 from apps.content.tests.helpers import afill
 from apps.core.asyncdb import database
 from apps.documents.models import Node, Tab
@@ -239,6 +241,40 @@ async def test_lines_put_in_and_reordered_are_told_by_where_they_stand(live):
             {"out": [0]},
         ]
         await browser.leave()
+
+
+async def test_a_sort_right_after_typing_waits_until_what_was_typed_is_computed(live, monkeypatch):
+    cookie = await session_cookie()
+    document = await Node.objects.acreate(kind=Node.Kind.DOCUMENT, title="Imena")
+    tab = await Tab.objects.acreate(document=document, position=0)
+    await afill(tab, [Block("table", "t", grid=Grid(["r1", "r2", "r3"], ["a"]))])
+    user = await User.objects.aget(email="ivo@example.com")
+    await Grant.objects.acreate(node=document, user=user, role=Role.OWN)
+    passed = Book._pass
+
+    async def slow(book):
+        await sleep(0.3)
+        await passed(book)
+
+    monkeypatch.setattr(Book, "_pass", slow)
+    async with create_task_group() as tg:
+        browser = Browser(document, cookie, tg)
+        assert await browser.answer() == {"type": "websocket.accept"}
+        await browser.say({"type": "watch", "tab": str(tab.pk)})
+        await browser.heard("grids")
+        typed = [
+            {"op": "cells", "table": "t", "cells": [{"row": row, "col": "a", "value": value}]}
+            for row, value in (("r1", "c"), ("r2", "b"), ("r3", "a"))
+        ]
+        sort = {"op": "order", "table": "t", "col": "a"}
+        for at, operation in enumerate([*typed, sort]):
+            await browser.say(
+                {"type": "do", "token": f"k{at}", "tab": str(tab.pk), "operations": [operation]}
+            )
+            assert (await browser.heard("done"))["token"] == f"k{at}"
+        await browser.leave()
+    rows = GridRow.objects.filter(grid__document=document).order_by("position")
+    assert [row async for row in rows.values_list("row", flat=True)] == ["r3", "r2", "r1"]
 
 
 async def relaid(browser: Browser) -> list[dict]:
