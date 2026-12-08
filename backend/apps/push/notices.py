@@ -189,14 +189,18 @@ def unread(user: int) -> int:
     return sum(count(user) for count in UNREAD)
 
 
+def wrong(source: str, kind: str, detail: dict, language: str) -> str:
+    """What is wrong, as the fault's source words it."""
+    texts = FAULTS[source]
+    return texts.get(language, texts["hr"])[kind].format(**detail)
+
+
 def faulty(data: dict, language: str) -> tuple[str, str]:
-    """A fault's title and text, as its source words them."""
+    """A fault's title and text."""
     words = WORDS.get(language, WORDS["hr"])
-    texts = FAULTS[data["source"]]
     ending = {"lasts": "_lasts", "over": "_over"}.get(data["event"], "")
     title = words[f"fault_{data['severity']}{ending}"].format(name=data["name"] or "Ponistra")
-    text = texts.get(language, texts["hr"])[data["kind"]]
-    return title, text.format(**data["detail"])
+    return title, wrong(data["source"], data["kind"], data["detail"], language)
 
 
 def worded(notice: Notice, language: str, waiting: int) -> dict:

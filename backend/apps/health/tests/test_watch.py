@@ -123,12 +123,36 @@ def test_a_queue_stalls_when_work_waits_and_none_finished_within_the_hour(instal
     assert watch.found() == {}
 
 
-def test_the_health_page_lists_the_problems_raised(installation, client):
-    client.force_login(User.objects.create_superuser("ivo@example.com", "x"))
-    Problem.objects.create(key="queue:text", since=timezone.now(), raised_at=timezone.now())
-    Problem.objects.create(key="service:ocr", since=timezone.now())
-    problems = client.get("/api/health").json()["problems"]
-    assert [(problem["key"], problem["detail"]) for problem in problems] == [("queue:text", {})]
+def test_each_is_listed_the_raised_faults_they_are_told_of_the_critical_first(client):
+    ivo = User.objects.create_superuser("ivo@example.com", "x")
+    ana = User.objects.create_user("ana@example.com", "x")
+    now = timezone.now()
+
+    def wrong(key, users, **more):
+        given = {"kind": key, "since": now, "raised_at": now, "users": users, **more}
+        Problem.objects.create(key=key, **given)
+
+    wrong("queue:text", [ivo.pk])
+    wrong("queue:jobs", [ivo.pk], raised_at=None)
+    wrong(
+        "7/down",
+        [ivo.pk, ana.pk],
+        source="watches",
+        kind="status",
+        name="Web",
+        severity="critical",
+        detail={"detail": "502"},
+        url="/computers/watches/7",
+    )
+
+    def listed(user):
+        client.force_login(user)
+        found = client.get("/api/health/problems?language=en").json()["problems"]
+        return [(each["name"], each["text"], each["critical"], each["url"]) for each in found]
+
+    web = ("Web", "Answers with status 502.", True, "/computers/watches/7")
+    assert listed(ivo) == [web, ("Ponistra", worded("queue:text", "en"), False, "/health")]
+    assert listed(ana) == [web]
 
 
 def test_a_problem_is_worded_for_the_administrators_browser():

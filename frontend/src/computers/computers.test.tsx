@@ -387,7 +387,6 @@ test('the first page shows what cannot wait, then a line for every computer and 
       orphaned: [],
       codes: [],
       can_add: false,
-      docker: true,
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({
@@ -561,7 +560,7 @@ test("a drive signed in to comes back to the rule's form and is set with the rul
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
-test('a server tells of its guests as chosen and watches others; an image that cannot says so', async () => {
+test('the alarms stand on one page: what is wrong, what a server watches and what is told of it', async () => {
   const sent: unknown[] = [];
   const other = { id: OLD, name: 'drugi', address: '192.168.1.20', on: false };
   let watch = {
@@ -579,14 +578,15 @@ test('a server tells of its guests as chosen and watches others; an image that c
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers/summary': () => ({}),
     'GET /api/computers': () => ({
-      computers: [server],
+      computers: [server, { ...server, id: OLD, name: 'drugi', title: 'drugi' }],
       orphaned: [],
       codes: [],
       can_add: true,
       taskbar: office,
     }),
-    'GET /api/computers/:id': () => ({
+    'GET /api/computers/:id': (_, { id }) => ({
       ...server,
+      id,
       managers: [ivo],
       persons: [],
       openings: [],
@@ -597,7 +597,20 @@ test('a server tells of its guests as chosen and watches others; an image that c
       { name: 'web', status: 'Running' },
       { name: 'kopija', status: 'Stopped', standby_copy: {} },
     ],
-    'GET /api/people': () => ({ users: [ivo], groups: [] }),
+    'GET /api/health/problems': () => ({
+      problems: [
+        {
+          id: 1,
+          name: 'Web',
+          text: 'Odbija vezu.',
+          critical: true,
+          url: '/computers/watches/7',
+          since: '2026-12-08T08:00:00Z',
+        },
+      ],
+    }),
+    'GET /api/push/telegram': () => ({ on: true, hint: 'x', chat: '1', lost: false, error: '' }),
+    'GET /api/health/monitor': () => ({ url: '', called_at: null, error: '' }),
     'PATCH /api/computers/:id': async (request) => {
       sent.push(await request.json());
     },
@@ -608,20 +621,24 @@ test('a server tells of its guests as chosen and watches others; an image that c
       return watch;
     },
   });
-  const { user } = open(`/computers/${ID}/system`, { is_admin: true });
-  const alarms = await screen.findByRole('region', { name: 'Alarmi' });
+  const { user } = open('/computers/alarms', { is_admin: true });
+  const problem = await screen.findByRole('link', { name: /^Web\s*Odbija vezu\./ });
+  expect(problem.getAttribute('href')).toBe('/computers/watches/7');
+  await screen.findByRole('region', { name: 'Kritični kvarovi na Telegram' });
+  const told = screen.getByRole('region', { name: 'Javljaj kvarove' });
+  const alarms = within(told).getByRole('region', { name: 'Recepcija' });
   await user.click(await within(alarms).findByLabelText('Ne radi gost web'));
   expect(within(alarms).queryByLabelText(/kopija/)).toBeNull();
   await waitFor(() => expect(sent).toEqual([{ quiet_guests: ['web'] }]));
 
-  const watches = screen.getByRole('region', { name: 'Poslužitelj nadzire' });
-  await user.click(await within(watches).findByLabelText('drugi'));
-  expect(within(watches).getByLabelText('Adresa poslužitelja drugi')).toHaveProperty(
+  const watches = screen.getByRole('region', { name: 'Poslužitelji nadziru' });
+  await user.click(await within(watches).findByLabelText('Recepcija: drugi'));
+  expect(within(watches).getByLabelText('Recepcija: Adresa poslužitelja drugi')).toHaveProperty(
     'value',
     '192.168.1.20',
   );
   await user.click(within(watches).getByRole('button', { name: 'Spremi' }));
-  await within(watches).findByText('Inačica Ponistra OS-a na poslužitelju ne može nadzirati.');
+  await within(watches).findAllByText('Inačica Ponistra OS-a na poslužitelju ne može nadzirati.');
   expect(sent[1]).toEqual({ ponistra: false, computers: { [OLD]: '192.168.1.20' } });
 });
 
@@ -660,4 +677,50 @@ test('a computer is renamed beside its name, and an older image says it cannot',
   await user.click(dialog.getByRole('button', { name: 'Preimenuj' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent).toEqual([{ title: 'Prijam' }]);
+});
+
+test('an administrator sends critical faults to Telegram, hears why a test fails and sets the monitor', async () => {
+  const sent: unknown[] = [];
+  let telegram = { on: false, hint: '', chat: '', lost: false, error: '' };
+  let monitor = { url: '', called_at: null, error: '' };
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/health/problems': () => ({ problems: [] }),
+    'GET /api/computers': () => ({
+      computers: [],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      taskbar: office,
+    }),
+    'GET /api/push/telegram': () => telegram,
+    'PUT /api/push/telegram': async (request) => {
+      sent.push(await request.json());
+      return (telegram = { ...telegram, on: true, hint: 'wxyz', chat: '-100' });
+    },
+    'POST /api/push/telegram/test': () => ({ error: 'Bad Request: chat not found' }),
+    'GET /api/health/monitor': () => monitor,
+    'PUT /api/health/monitor': async (request) => {
+      const { url } = await request.json();
+      return (monitor = { ...monitor, url });
+    },
+  });
+  const { user } = open('/computers/alarms', { is_admin: true });
+  const section = await screen.findByRole('region', { name: 'Kritični kvarovi na Telegram' });
+  await user.click(await within(section).findByRole('button', { name: 'Postavi…' }));
+  const form = screen.getByRole('dialog');
+  await user.type(within(form).getByLabelText('Token bota'), '123:abc');
+  await user.type(within(form).getByLabelText('ID razgovora'), '-100');
+  await user.click(within(form).getByRole('button', { name: 'Spremi' }));
+  await within(section).findByText('Uključeno · -100');
+  expect(sent).toEqual([{ on: true, token: '123:abc', chat: '-100', language: 'hr' }]);
+  await user.click(within(section).getByRole('button', { name: 'Pošalji probnu poruku' }));
+  await within(section).findByText(/Bad Request: chat not found/);
+
+  const watched = screen.getByRole('region', { name: 'Vanjski nadzor Ponistre' });
+  await user.click(await within(watched).findByRole('button', { name: 'Postavi…' }));
+  await user.type(screen.getByLabelText('Adresa koju Ponistra poziva'), 'https://hc.test/1');
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await within(watched).findByText('Još nije pozvano');
 });

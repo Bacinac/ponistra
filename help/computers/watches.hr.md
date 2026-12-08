@@ -4,8 +4,8 @@ Ponistra redovito provjerava odgovaraju li web adrese i mrežne usluge te javlja
 
 ## Kako se koristi
 
-1. Otvorite [Računala](/computers) i u lijevom stupcu pritisnite {t:watches.title}.
-2. Pritisnite {t:watches.new} i pod {t:watches.kind} odaberite {t:watches.kind.address} ili {t:watches.kind.job}.
+1. Otvorite [Računala](/computers) i u lijevom stupcu pritisnite {t:computers.alarms}.
+2. Pod {t:watches.title} pritisnite {t:watches.new} i pod {t:watches.kind} odaberite {t:watches.kind.address} ili {t:watches.kind.job}.
 3. Upišite {t:tree.name}, ispunite ostala polja i potvrdite.
 
 ### Adresa
@@ -54,5 +54,6 @@ Tko zna adresu za javljanje, može javiti stanje tog posla i ništa drugo. Ako j
 
 ## Povezano
 
+- [Alarmi](help:computers/alarms)
 - [Serveri bez Ponistra OS-a](help:computers/servers)
 - [Računala](help:computers/computers)

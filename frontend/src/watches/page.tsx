@@ -162,7 +162,7 @@ function Shown({ watch }: { watch: Opened<Listed> }) {
   const [editing, setEditing] = useState(false);
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <WatchHead watch={watch} back="/computers/watches" onEdit={() => setEditing(true)} />
+      <WatchHead watch={watch} back="/computers/alarms" onEdit={() => setEditing(true)} />
       {watch.kind === 'address' ? (
         <Facts>
           <Fact label="watches.target">{watch.target}</Fact>

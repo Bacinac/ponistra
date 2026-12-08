@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleX, Copy, Download } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
-import { MonitorSection, TelegramSection } from './alarms';
 import { getJson, patchJson, postJson } from './api';
 import { useSession } from './auth';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from './dialogs';
@@ -11,7 +10,6 @@ import { Loaded } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
 import { Headed } from './headed';
-import { problemText } from './problems';
 import type { MessageKey } from './i18n/hr';
 import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
@@ -37,7 +35,6 @@ interface Health {
   /** Only where the installation names a peer. */
   standby: Standby | null;
   /** What the watch found wrong for longer than its grace, oldest first. */
-  problems: { key: string; since: string }[];
 }
 
 /** The bucket the snapshots are mirrored to, as the server tells an administrator: never its
@@ -518,18 +515,6 @@ function Report({ health }: { health: Health }) {
         <p className="text-sm text-muted">
           {t('status.version')} {health.version}
         </p>
-        {health.problems.length > 0 && (
-          <Section heading={t('health.problems')}>
-            <Rows
-              rows={health.problems.map(({ key, since }) => [
-                problemText(key, t),
-                <span className="text-danger">
-                  {t('health.problems.since')} {formatDate(since)}
-                </span>,
-              ])}
-            />
-          </Section>
-        )}
         <Section heading={t('health.services')}>
           <Rows
             rows={SERVICES.filter((service) => service in health.services).map((service) => [
@@ -580,8 +565,6 @@ function Report({ health }: { health: Health }) {
             )
           )}
         </Section>
-        <TelegramSection />
-        <MonitorSection />
         <OffsiteSection offsite={health.offsite} />
         {health.standby && <StandbySection standby={health.standby} />}
         <Section heading={t('health.storage')}>

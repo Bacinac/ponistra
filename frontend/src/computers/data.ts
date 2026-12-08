@@ -76,8 +76,6 @@ export interface Listed {
   orphaned: Computer[];
   codes: Code[];
   can_add: boolean;
-  /** Whether the administrator has Docker hosts, which Računala shows too. */
-  docker: boolean;
   taskbar: App[];
 }
 
@@ -211,7 +209,7 @@ export function useComputer(id: string) {
 /** Whether Računala has something to show the person. */
 export function useHasComputers(enabled = true): boolean {
   const listed = useComputers(enabled).data;
-  return Boolean(listed && (listed.computers.length || listed.docker));
+  return Boolean(listed && (listed.computers.length || listed.can_add));
 }
 
 /** The agent's samples change by the minute and announce nothing, so the page asks each minute. */

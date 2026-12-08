@@ -10,7 +10,7 @@
     "health.disk.freeOf"
   ],
   "describes": {
-    "frontend/src/health.tsx#Report": "1bd697a58ca7",
+    "frontend/src/health.tsx#Report": "7c4204be61eb",
     "frontend/src/health.tsx#HealthPage": "408808f1e03d",
     "frontend/src/health.tsx#diskLabel": "181e5161a019",
     "backend/apps/health/views.py#services": "cfad7c608957",
@@ -24,11 +24,6 @@
     "backend/apps/backups/backups.py#chosen": "3c78bfeed6cf",
     "backend/apps/blobs/store.py#collect": "f6ab0b636572",
     "frontend/src/problems.ts#problemText": "de2beb91a6a0",
-    "frontend/src/alarms.tsx#TelegramSection": "f0ac899c8e59",
-    "frontend/src/alarms.tsx#MonitorSection": "c621e7a17e91",
-    "backend/apps/health/faults.py#settle": "6fa307d4c69f",
-    "backend/apps/health/beacon.py#step": "740e0520ddb7",
-    "backend/apps/push/telegram.py#tell": "36ee113248eb",
-    "backend/apps/health/watch.py#GRAVE": "09c61860315e"
+    "backend/apps/health/faults.py#settle": "6fa307d4c69f"
   }
 }

@@ -16,12 +16,10 @@ from django.utils import timezone
 
 from apps.blobs import store
 from apps.blobs.models import Upload
-from apps.containers.models import Host
 from apps.core.api import Refused, api, body, optional_id
 from apps.core.asyncdb import database
 from apps.core.sealed import opened
 from apps.locations.guests import named
-from apps.locations.reach import roles
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
@@ -155,7 +153,6 @@ def _listed(user) -> dict:
         "codes": [_code(each) for each in codes],
         "can_add": user.is_staff,
         # Računala holds the Docker hosts too, so an administrator with those alone sees it.
-        "docker": user.is_staff and Host.objects.filter(location__in=roles(user)).exists(),
         "taskbar": seat.office(),
     }
 

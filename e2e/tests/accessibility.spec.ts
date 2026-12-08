@@ -61,6 +61,7 @@ const ADMINISTRATORS = [
   '/retention',
   '/journal',
   '/health',
+  '/computers/alarms',
 ];
 
 for (const address of PAGES) {

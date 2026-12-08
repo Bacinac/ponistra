@@ -12,7 +12,6 @@ import {
   useRoutes,
   useSearchParams,
 } from 'react-router';
-import { useSession } from '../auth';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ContainersView } from '../containers/all';
 import { ContainerView } from '../containers/container';
@@ -25,26 +24,18 @@ import { Frame, PrimaryAction } from '../frame';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import {
-  MachineAccount,
-  MachineContext,
-  newMachineQueryClient,
-  unsupported,
-  useMachine,
-} from '../machines/api';
+import { unsupported, useMachine } from '../machines/api';
 import { titled as capitalised } from '../machines/names';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { MachineSlots, type Slots } from '../machines/slots';
 import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
-import { WatchList, WatchView } from '../watches/page';
+import { WatchView } from '../watches/page';
 import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
-import { ServerAlarms } from './alarms';
+import { AlarmsView } from './alarms';
 import { Cards, Congestion, described, raised, replacedBy } from './cards';
 import {
-  AppClientProvider,
-  computerApi,
   refusalText,
   useCloud,
   useCodeDeleted,
@@ -73,6 +64,7 @@ import {
   type Sent,
 } from './data';
 import { RemoteHelp } from './RemoteHelp';
+import { MachineScope } from './scope';
 import { SiteList, SiteView } from './sites';
 import { TaskbarApps, workstation } from './taskbar';
 
@@ -124,10 +116,7 @@ export function ComputersPage() {
             path="sites/:site"
             element={data.can_add ? <SiteView /> : <Navigate to="/computers" replace />}
           />
-          <Route
-            path="watches"
-            element={data.can_add ? <WatchList /> : <Navigate to="/computers" replace />}
-          />
+          <Route path="alarms" element={<AlarmsView listed={data} />} />
           <Route
             path="watches/:id"
             element={data.can_add ? <WatchView /> : <Navigate to="/computers" replace />}
@@ -251,11 +240,11 @@ function Side({ listed }: { listed: Listed }) {
         <NavLink to="/computers/containers" className={sideRow}>
           {t('docker.kind.containers')}
         </NavLink>
+        <NavLink to="/computers/alarms" className={sideRow}>
+          {t('computers.alarms')}
+        </NavLink>
         {listed.can_add && (
           <>
-            <NavLink to="/computers/watches" className={sideRow}>
-              {t('watches.title')}
-            </NavLink>
             <NavLink to="/computers/taskbar" className={sideRow}>
               {t('computers.taskbar.office')}
             </NavLink>
@@ -364,10 +353,7 @@ function Opened({ listed }: { listed: Listed }) {
 function ComputerView({ id, listed }: { id: string; listed: Listed }) {
   const { t } = useI18n();
   const app = useQueryClient();
-  const [client] = useState(newMachineQueryClient);
-  const api = useMemo(() => computerApi(id, t), [id, t]);
   const detail = useComputer(id);
-  const account = useSession().data?.user?.email.toLowerCase() ?? '';
   if (detail.error) {
     return (
       <p role="alert" className="text-sm text-danger">
@@ -377,15 +363,9 @@ function ComputerView({ id, listed }: { id: string; listed: Listed }) {
   }
   if (!detail.data) return <p className="text-sm text-muted">{t('computers.loading')}</p>;
   return (
-    <QueryClientProvider client={client}>
-      <AppClientProvider value={app}>
-        <MachineContext value={api}>
-          <MachineAccount value={account}>
-            <Pages app={app} detail={detail.data} listed={listed} />
-          </MachineAccount>
-        </MachineContext>
-      </AppClientProvider>
-    </QueryClientProvider>
+    <MachineScope id={id}>
+      <Pages app={app} detail={detail.data} listed={listed} />
+    </MachineScope>
   );
 }
 
@@ -479,7 +459,6 @@ function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
       {workstation(detail) && <RemoteHelp detail={detail} />}
       <PeopleList detail={detail} people="managers" />
       {workstation(detail) && <Workstation detail={detail} listed={listed} />}
-      {!workstation(detail) && <ServerAlarms detail={detail} />}
       <Secrets detail={detail} />
       <Removal detail={detail} />
     </div>

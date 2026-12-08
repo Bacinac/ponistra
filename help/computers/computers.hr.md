@@ -37,13 +37,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihovo stanje
 5. {t:computers.app.up} i {t:computers.app.down} mijenjaju redoslijed, {t:computers.app.remove} uklanja aplikaciju. Svaka promjena sprema se odmah.
 6. Administrator popis ureda slaže u lijevom stupcu pod {t:computers.taskbar.office}, na isti način.
 
-Administrator u lijevom stupcu ima i {t:watches.title} i {t:sites.title}.
-
-### Alarmi poslužitelja
-
-1. Otvorite poslužitelj i pritisnite {t:machine.page.system}.
-2. Pod {t:computers.alarms} isključite {t:computers.alarms.server} ili {t:computers.alarms.guest} uz naziv gosta za ono o čemu ne želite obavijest. Vrijedi za sve upravitelje i sprema se odmah.
-3. Administrator pod {t:computers.watch} označi Ponistru i druge poslužitelje koje ovaj nadzire. Uz označeni poslužitelj je {t:computers.watch.address}, koju Ponistra predloži kad su oba u istoj mreži. Pritisnite {t:alarms.save} i potvrdite da ste to vi.
+{t:computers.alarms} u lijevom stupcu otvara sve [alarme](help:computers/alarms). Administrator ondje ima i {t:sites.title}.
 
 ### Kodovi i računala bez upravitelja
 
@@ -63,8 +57,6 @@ Upozorenje koje nastane, promijeni razinu ili prođe javlja se svim aktivnim upr
 Upravitelji dobivaju obavijest i kad poslužitelj 2 minute nije povezan. Nakon ponovnog pokretanja iz Ponistre, ili kad je iz nje u zadnja 24 sata pripremljena nova inačica, alarm čeka 15 minuta. Ponistrino vlastito ponovno pokretanje ne javlja se kao kvar poslužitelja. Ugašena radna stanica nije kvar.
 
 Gost je u kvaru kad je radio, a 2 minute ne radi i nitko ga nije zaustavio na stranici poslužitelja. Gost koji ima vlasnika i ne pokreće se s poslužiteljem ne javlja se. Kontejner je u kvaru kad ga Docker označi neispravnim, kad se stalno ponovno pokreće ili kad se ne može pokrenuti, a trebao bi raditi; zaustavljen rukom nije kvar. Docker koji ne odgovara javlja se nakon 10 minuta. O kontejnerima gosta koji ima vlasnika obavijest dobiva samo vlasnik, ako je i upravitelj. Dok poslužitelj nije povezan, njegovi gosti i kontejneri ne javljaju se zasebno.
-
-Poslužitelj koji nadzire provjerava svoje ciljeve svake minute i kvar javlja sam, ravno na Telegram, nakon 5 minuta bez odgovora, i kad Ponistra ne radi. Ponistra mu šalje ciljeve i Telegram pri spajanju i nakon svake promjene. Uz svaki cilj piše {t:health.answers}, {t:computers.watch.down} s vremenom ili {t:computers.watch.unchecked}.
 
 Ključ za oporavak i lozinku sigurnosnih kopija računalo predaje samo, a Ponistra ih čuva šifrirane. Svako otvaranje traži [potvrdu da ste to vi](help:account/confirm) i bilježi se uz računalo s osobom, vremenom i adresom; popis pokazuje zadnjih 100. Obrisana osoba stoji kao {t:computers.someone}. Otvorena tajna ostaje na zaslonu dok ne napustite stranicu.
 

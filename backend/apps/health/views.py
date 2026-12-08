@@ -28,6 +28,7 @@ from apps.jobs.models import Job
 from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.network import address
+from apps.push import notices
 from apps.search import extraction, ocr
 from apps.search.models import BlobText
 from apps.users.accounts import administrator
@@ -162,12 +163,29 @@ def health(request):
             "disks": disks(),
             "stored": stored(),
             "queues": queues(),
+        }
+    )
+
+
+@api("GET")
+def problems(request):
+    """All that is wrong now and the user is told of, whichever module found it, the critical
+    first."""
+    language = request.GET.get("language", "hr")
+    raised = Problem.objects.filter(users__contains=[request.user.pk]).exclude(raised_at=None)
+    return JsonResponse(
+        {
             "problems": [
-                {"key": problem.key, "since": problem.since, "detail": problem.detail}
-                for problem in Problem.objects.filter(source="health")
-                .exclude(raised_at=None)
-                .order_by("since")
-            ],
+                {
+                    "id": each.pk,
+                    "name": each.name or "Ponistra",
+                    "text": notices.wrong(each.source, each.kind, each.detail, language),
+                    "critical": each.severity == Problem.Severity.CRITICAL,
+                    "url": each.url,
+                    "since": each.since,
+                }
+                for each in raised.order_by("severity", "since", "pk")
+            ]
         }
     )
 

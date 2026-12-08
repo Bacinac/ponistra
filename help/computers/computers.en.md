@@ -37,13 +37,7 @@ The Ponistra OS computers you manage are run from Ponistra: their state on one s
 5. {t:computers.app.up} and {t:computers.app.down} change the order, {t:computers.app.remove} removes an app. Every change is saved at once.
 6. An administrator makes the office's list in the left column under {t:computers.taskbar.office}, the same way.
 
-An administrator also has {t:watches.title} and {t:sites.title} in the left column.
-
-### A server's alarms
-
-1. Open the server and press {t:machine.page.system}.
-2. Under {t:computers.alarms}, turn off {t:computers.alarms.server}, or {t:computers.alarms.guest} with the guest's name, for what you want no notification of. It holds for every manager and is saved at once.
-3. Under {t:computers.watch}, an administrator marks Ponistra and the other servers this one watches. Beside a marked server stands {t:computers.watch.address} that server, which Ponistra suggests when both are in one network. Press {t:alarms.save} and confirm it is you.
+{t:computers.alarms} in the left column opens every [alarm](help:computers/alarms). An administrator also has {t:sites.title} there.
 
 ### Codes and computers without a manager
 
@@ -56,15 +50,13 @@ A computer stays connected to Ponistra over a link it opens itself, so it needs 
 
 While a computer is not connected, its name shows {t:computers.offline} and when it was last connected, and its pages show an error rather than old data.
 
-Only a manager sees a computer. An administrator who has Docker hosts sees {t:rail.computers} even without a computer. The first manager is the administrator who made the code the computer enrolled with; any manager adds other users of the installation. A computer always keeps at least one manager, so the last cannot be removed. When no manager is active any more, for example because their account was deleted, the computer appears to administrators under {t:computers.orphaned}. A person who is not a manager but owns a guest on the computer opens only that guest's console and snapshot files; the computer checks the ownership.
+Only a manager sees a computer. An administrator sees {t:rail.computers} even without a computer. The first manager is the administrator who made the code the computer enrolled with; any manager adds other users of the installation. A computer always keeps at least one manager, so the last cannot be removed. When no manager is active any more, for example because their account was deleted, the computer appears to administrators under {t:computers.orphaned}. A person who is not a manager but owns a guest on the computer opens only that guest's console and snapshot files; the computer checks the ownership.
 
 An alert that arises, changes its level or clears is sent to every active manager as a [notification](help:account/notifications) that opens the computer. An alert of level {t:computers.severity.critical} is sent with the highest urgency. While it lasts, the notification comes again every 12 hours. Alerts are not sent by email.
 
 The managers are also notified when a server has been off its link for 2 minutes. After a restart from Ponistra, or when a new version was staged from it within the last 24 hours, the alarm waits 15 minutes. Ponistra's own restart is not told as a server's fault. A workstation that is off is no fault.
 
 A guest is faulty when it ran, has not for 2 minutes and nobody stopped it on the server's page. A guest that has an owner and does not start with the server is not told of. A container is faulty when Docker marks it unhealthy, when it restarts over and over, or when it should run and cannot start; one stopped by hand is no fault. A Docker that does not answer is told of after 10 minutes. Of the containers of a guest with an owner only the owner is notified, if a manager too. While a server is off its link, its guests and containers are not told of separately.
-
-A server that watches checks its targets every minute and tells of a fault itself, straight to Telegram, after 5 minutes without an answer, also while Ponistra is down. Ponistra sends it the targets and the Telegram setting when it connects and after every change. Each target says {t:health.answers}, {t:computers.watch.down} with the time, or {t:computers.watch.unchecked}.
 
 The computer hands over its recovery key and backup password by itself, and Ponistra keeps them encrypted. Every opening asks you to [confirm it is you](help:account/confirm) and is recorded on the computer with the person, time and address; the list shows the latest 100. A deleted person stands as {t:computers.someone}. An opened secret stays on the screen until you leave the page.
 

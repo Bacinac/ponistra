@@ -4,8 +4,8 @@ Ponistra regularly checks that web addresses and network services answer and tha
 
 ## How to use it
 
-1. Open [Computers](/computers) and press {t:watches.title} in the left column.
-2. Press {t:watches.new} and under {t:watches.kind} choose {t:watches.kind.address} or {t:watches.kind.job}.
+1. Open [Computers](/computers) and press {t:computers.alarms} in the left column.
+2. Under {t:watches.title}, press {t:watches.new} and under {t:watches.kind} choose {t:watches.kind.address} or {t:watches.kind.job}.
 3. Enter {t:tree.name}, fill in the other fields and confirm.
 
 ### An address
@@ -54,5 +54,6 @@ Whoever knows the address to report to can report the state of that job and noth
 
 ## Related
 
+- [Alarms](help:computers/alarms)
 - [Servers without Ponistra OS](help:computers/servers)
 - [Computers](help:computers/computers)

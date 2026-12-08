@@ -160,6 +160,7 @@ def _fault(key: str, detail: dict, told: list[int]) -> Fault:
         users=told,
         severity=CRITICAL if part in GRAVE else WARNING,
         detail={"name": name, **detail} if part == "source" else detail,
+        url="/computers/alarms" if part == "telegram" else "/health",
         grace=grace(key),
     )
 

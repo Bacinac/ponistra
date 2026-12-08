@@ -67,6 +67,7 @@ urlpatterns = [
     path("api/crossed", views.crossed),
     path("api/health", health.health),
     path("api/health/monitor", health.monitor),
+    path("api/health/problems", health.problems),
     path("api/network", network.network),
     path("api/network/tunnels", network.tunnel_list),
     path("api/network/tunnels/<int:pk>", network.tunnel),

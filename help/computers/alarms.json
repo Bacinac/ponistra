@@ -1,0 +1,22 @@
+{
+  "order": 45,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [
+    "health.problems.none",
+    "health.problems.since"
+  ],
+  "describes": {
+    "frontend/src/alarms.tsx#TelegramSection": "f0ac899c8e59",
+    "frontend/src/alarms.tsx#MonitorSection": "c621e7a17e91",
+    "backend/apps/health/beacon.py#step": "740e0520ddb7",
+    "backend/apps/push/telegram.py#tell": "36ee113248eb",
+    "backend/apps/health/watch.py#GRAVE": "09c61860315e",
+    "backend/apps/computers/watching.py#wanted": "3dbe07cefc5b",
+    "frontend/src/computers/alarms.tsx#AlarmsView": "9d46059ce76d",
+    "frontend/src/computers/alarms.tsx#Problems": "4d5fa7177ab4",
+    "frontend/src/computers/alarms.tsx#Watched": "05db1b493ea9",
+    "frontend/src/computers/alarms.tsx#Chosen": "f3713a18ac93",
+    "backend/apps/health/views.py#problems": "e6f5ffe0d955"
+  }
+}

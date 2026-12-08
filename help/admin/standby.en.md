@@ -48,7 +48,7 @@ When the primary does not hold the pair's address, the reason stands there as we
 - {t:health.standby.problem.address_elsewhere} The hardware address of the device follows.
 - {t:health.standby.problem.address_free}
 
-If it lasts 2 minutes, the problem {t:health.problem.address} stands under {t:health.problems} too, and reaches the administrators the same way. If the standby's problem lasts 10 minutes, the problem {t:health.problem.standby} stands under {t:health.problems} on the [System health](help:admin/health) page, is written to the journal and reaches the administrators as a notification. For an old primary that waits, the problem is {t:health.problem.replaced}.
+If it lasts 2 minutes, the problem {t:health.problem.address} stands among the [alarms](help:computers/alarms) too, and reaches the administrators the same way. If the standby's problem lasts 10 minutes, the problem {t:health.problem.standby} stands among the alarms, is written to the journal and reaches the administrators as a notification. For an old primary that waits, the problem is {t:health.problem.replaced}.
 
 The pair's address is held by the primary only: it adds the address to its network interface and announces it to the local network, so the router and the other devices send to it at once. The standby and an old primary that was replaced let it go. A primary that does not hold the address takes it when the standby confirms it is the primary, or when no other device in the network answers for it, so an old primary that comes back while it cannot reach the new one leaves the address to it.
 

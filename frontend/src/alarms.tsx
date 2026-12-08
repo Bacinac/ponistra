@@ -121,6 +121,8 @@ function TelegramForm({ setting, onClose }: { setting: Telegram; onClose: () => 
       }),
     onSuccess: (changed) => {
       client.setQueryData(TELEGRAM, changed);
+      // What each server may watch follows it.
+      void client.invalidateQueries({ queryKey: ['computers'] });
       onClose();
     },
   });

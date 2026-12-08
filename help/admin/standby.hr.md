@@ -48,7 +48,7 @@ Kad glavna ne drži adresu para, ondje piše i zašto:
 - {t:health.standby.problem.address_elsewhere} Iza toga stoji hardverska adresa uređaja.
 - {t:health.standby.problem.address_free}
 
-Potraje li problem adrese 2 minute, problem {t:health.problem.address} stoji pod {t:health.problems} i stiže administratorima na isti način. Potraje li problem pričuve 10 minuta, problem {t:health.problem.standby} stoji pod {t:health.problems} na stranici [Stanje sustava](help:admin/health), upisuje se u dnevnik i stiže kao obavijest administratorima. Za staru glavnu koja čeka problem je {t:health.problem.replaced}.
+Potraje li problem adrese 2 minute, problem {t:health.problem.address} stoji među [alarmima](help:computers/alarms) i stiže administratorima na isti način. Potraje li problem pričuve 10 minuta, problem {t:health.problem.standby} stoji među alarmima, upisuje se u dnevnik i stiže kao obavijest administratorima. Za staru glavnu koja čeka problem je {t:health.problem.replaced}.
 
 Adresu para drži samo glavna: dodaje je svom mrežnom sučelju i najavljuje lokalnoj mreži, pa usmjerivač i ostali uređaji odmah šalju njoj. Pričuva i stara glavna koja je zamijenjena otpuštaju je. Glavna koja adresu ne drži uzima je kad pričuva potvrdi da je ona glavna ili kad se za adresu ne javlja nijedan drugi uređaj u mreži, pa stara glavna koja se vrati dok ne može doći do nove ostavlja adresu novoj.
 

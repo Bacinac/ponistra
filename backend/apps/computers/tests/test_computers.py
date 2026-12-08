@@ -12,11 +12,9 @@ from django.utils import timezone
 from apps.access.tests.test_access import JSON, person
 from apps.computers import faults, link, seat, streams
 from apps.computers.models import Code, Computer, Opening, Taskbar
-from apps.containers.models import Host
 from apps.health.faults import settle
 from apps.identity import tokens
 from apps.identity.models import Application
-from apps.locations.models import Location
 from apps.push.models import Notice, Subscription
 from apps.users.models import User
 from apps.users.sessions import CONFIRMED
@@ -759,17 +757,3 @@ async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_n
             "copies": None,
         }
         agent.close()
-
-
-@pytest.mark.django_db
-def test_the_list_tells_an_administrator_of_their_docker_hosts():
-    staff = administrator()
-    assert staff.get("/api/computers").json()["docker"] is False
-    location = Location.objects.create(
-        owner=staff.user, name="nas", kind="sftp", host="nas", port=22
-    )
-    Host.objects.create(location=location, secret=b"", public_key="")
-    assert staff.get("/api/computers").json()["docker"] is True
-    plain = person("ana@example.com")
-    Location.objects.filter(pk=location.pk).update(owner=plain.user)
-    assert plain.get("/api/computers").json()["docker"] is False
