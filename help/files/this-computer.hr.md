@@ -16,7 +16,7 @@ Otvaranje, uređivanje, nove mape, učitavanje, preuzimanje, preimenovanje, prem
 
 Ponistra ne otvara vezu prema računalu nego traži od njega da je otvori: računalo je stalno povezano s Ponistrom i kroz tu vezu šalje svoje datoteke. Zato računalo ne treba ni SSH ni javnu adresu i može biti iza NAT-a.
 
-Datoteke vidi samo osoba prijavljena na zaslonu računala, jedna od osoba koje upravitelj računala navede pod {t:computers.persons} u Računalima. Računalo ih otvara samo tom računu i samo dok je na samom računalu uključeno {t:seat.files.allow}. Upravitelj računala ih ne vidi. Dopuštenje je svačije vlastito: sljedeća osoba koja se prijavi na zaslonu počinje bez njega.
+Datoteke vidi samo osoba prijavljena na zaslonu računala, jedna od osoba koje upravitelj računala navede pod {t:computers.persons} u Infrastrukturi. Računalo ih otvara samo tom računu i samo dok je na samom računalu uključeno {t:seat.files.allow}. Upravitelj računala ih ne vidi. Dopuštenje je svačije vlastito: sljedeća osoba koja se prijavi na zaslonu počinje bez njega.
 
 Datoteke se otvaraju pod korisnikom zaslona računala i s njegovim pravima. Vide se samo kućna mapa i spojeni USB diskovi; ostatak sustava računalo ne otvara.
 

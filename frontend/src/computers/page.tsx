@@ -1,11 +1,12 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Circle, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Navigate,
   NavLink,
   Route,
   Routes,
+  useLocation,
   useMatch,
   useNavigate,
   useParams,
@@ -15,8 +16,8 @@ import {
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ContainersView } from '../containers/all';
 import { ContainerView } from '../containers/container';
-import { FailedContainers, GuestContainers, GuestCount } from '../containers/guest';
-import { useEverywhere } from '../containers/data';
+import { failing, FailedContainers, GuestContainers, GuestCount } from '../containers/guest';
+import { hostHref, useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
@@ -25,13 +26,17 @@ import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { unsupported, useMachine } from '../machines/api';
+import { StateDot } from '../machines/Line';
 import { titled as capitalised } from '../machines/names';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { MachineSlots, type Slots } from '../machines/slots';
 import { usePeople } from '../people';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
+import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
+import { RenameDialog } from '../watches/form';
 import { WatchView } from '../watches/page';
+import { RemoveWatches } from '../watches/parts';
 import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
 import { AlarmsView } from './alarms';
 import { Cards, Congestion, described, raised, replacedBy } from './cards';
@@ -43,6 +48,7 @@ import {
   useComputers,
   useInstall,
   useOfficeTaskbar,
+  useOrdered,
   usePersonAdded,
   usePersonRemoved,
   useRemoved,
@@ -63,6 +69,7 @@ import {
   type Secret,
   type Sent,
 } from './data';
+import { hostsOf, machinesOf, type Machine } from './order';
 import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
 import { SiteList, SiteView } from './sites';
@@ -71,7 +78,7 @@ import { TaskbarApps, workstation } from './taskbar';
 const tab =
   'rounded px-3 py-1.5 text-sm hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent';
 
-/** Računala (C4): the computers the person manages, each with its machine's own pages run
+/** Infrastructure (C4): the computers the person manages, each with its machine's own pages run
  * through Ponistra and what Ponistra keeps of it. */
 export function ComputersPage() {
   const { t } = useI18n();
@@ -133,44 +140,95 @@ export function ComputersPage() {
   );
 }
 
+function SideHeading({ children }: { children: ReactNode }) {
+  return <h2 className="px-2 text-xs font-semibold text-muted uppercase">{children}</h2>;
+}
+
 function Side({ listed }: { listed: Listed }) {
   const { t, formatDate, formatNumber } = useI18n();
   const deleted = useCodeDeleted();
   const taken = useTakenOver();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const linked = listed.computers.some((computer) => computer.connected);
   const summaries = useSummary(linked);
   const servers = useServers();
-  const choice = useChoice(listed.computers.map((computer) => computer.id));
+  const machines = machinesOf(listed, servers.data);
+  const hosts = hostsOf(listed, useEverywhere().data?.hosts);
+  const choice = useChoice(machines.map((each) => each.id));
   const [removing, setRemoving] = useState<Computer[] | null>(null);
-  const [renaming, setRenaming] = useState<Computer | null>(null);
+  const [renaming, setRenaming] = useState<Machine | null>(null);
+  const [unwatching, setUnwatching] = useState<Server[] | null>(null);
   const removed = useRemoved();
+  const unwatched = useWatchesRemoved();
+  const ordered = useOrdered();
+  const groupName = (group: string) =>
+    t(group === 'servers' ? 'computers.servers' : 'computers.workstations');
   // A recovery key is shown before its computer goes, its only copy, one computer at a time.
   const removable = (on: Computer[]) =>
     on.length === 1 || on.every((computer) => !computer.recovery_key_at);
-  const actionsOf = (on: Computer[]): RowAction[] => [
-    {
-      icon: Pencil,
-      label: t('computers.rename'),
-      disabled: on.length !== 1 || !on[0].connected,
-      onSelect: () => setRenaming(on[0]),
-    },
-    {
-      icon: Settings,
-      label: t('machine.page.system'),
-      disabled: on.length !== 1,
-      onSelect: () => void navigate(`/computers/${on[0].id}/system`),
-    },
-    {
-      icon: Trash2,
-      label: t('computers.remove.button'),
-      disabled: removed.isPending || !removable(on),
-      onSelect: () => setRemoving(on),
-    },
-  ];
+  const remove = (on: Machine[]): (() => void) | null => {
+    const computers = on.flatMap((each) => each.computer ?? []);
+    const watched = on.flatMap((each) => each.server ?? []);
+    if (computers.length > 0 && watched.length > 0) return null;
+    if (watched.length > 0) return unwatched.isPending ? null : () => setUnwatching(watched);
+    return removed.isPending || !removable(computers) ? null : () => setRemoving(computers);
+  };
+  const actionsOf = (on: Machine[]): RowAction[] => {
+    const one = on.length === 1 ? on[0] : null;
+    const removal = remove(on);
+    return [
+      {
+        icon: Pencil,
+        label: t('computers.rename'),
+        disabled: !one || one.computer?.connected === false,
+        onSelect: () => setRenaming(one),
+      },
+      ...(on.some((each) => each.server)
+        ? []
+        : [
+            {
+              icon: Settings,
+              label: t('machine.page.system'),
+              disabled: !one,
+              onSelect: () => void navigate(`/computers/${one!.id}/system`),
+            },
+          ]),
+      {
+        icon: Trash2,
+        label: t('computers.remove.button'),
+        disabled: !removal,
+        onSelect: () => removal?.(),
+      },
+    ];
+  };
+  const failure = removed.error ?? ordered.error;
   return (
     <nav aria-label={t('computers.title')} className="flex flex-col gap-4">
-      {renaming && <TitleDialog computer={renaming} onClose={() => setRenaming(null)} />}
+      {renaming?.computer && (
+        <TitleDialog computer={renaming.computer} onClose={() => setRenaming(null)} />
+      )}
+      {renaming?.server && (
+        <RenameDialog watch={renaming.server} onClose={() => setRenaming(null)} />
+      )}
+      {unwatching && (
+        <RemoveWatches
+          watches={unwatching}
+          onClose={() => setUnwatching(null)}
+          onConfirm={() =>
+            unwatched.mutate(
+              unwatching.map((each) => each.id),
+              {
+                onSuccess: () => {
+                  choice.choose([]);
+                  if (unwatching.some((each) => pathname === `/computers/servers/${each.id}`))
+                    void navigate('/computers', { replace: true });
+                },
+              },
+            )
+          }
+        />
+      )}
       {removing?.length === 1 && (
         <RemoveDialog
           computer={removing[0]}
@@ -192,73 +250,105 @@ function Side({ listed }: { listed: Listed }) {
           {`${t('explorer.selected')}: ${formatNumber(removing.length)}. ${t('computers.remove.many')}`}
         </ConfirmDialog>
       )}
-      {removed.error && (
+      {failure && (
         <p role="alert" className="px-2 text-sm text-danger">
-          {refusalText(removed.error, t)}
+          {refusalText(failure, t)}
+        </p>
+      )}
+      {unwatched.error && (
+        <p role="alert" className="px-2 text-sm text-danger">
+          {watchError(unwatched.error, t)}
         </p>
       )}
       <section className="flex flex-col gap-0.5">
-        <ChoiceList
-          items={listed.computers}
-          idOf={(computer) => computer.id}
-          choice={choice}
-          label={t('computers.title')}
-          className="gap-0.5"
-          rowClass="rounded"
-          actions={actionsOf}
-          onRemove={(chosen) => {
-            if (removable(chosen)) setRemoving(chosen);
-          }}
-        >
-          {(computer, { opener }) => (
-            <NavLink {...opener} to={`/computers/${computer.id}`} className={`${sideRow} flex-1`}>
-              <Circle
-                size={8}
-                aria-label={t(computer.connected ? 'computers.connected' : 'computers.offline')}
-                className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
-              />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-2">
-                  <span className="flex-1 truncate">{computer.title}</span>
-                  {computer.connected && (
-                    <Congestion causes={summaries.data?.[computer.id]?.causes} />
-                  )}
-                  {raised(computer).length > 0 && (
-                    <span className="text-xs text-danger">{raised(computer).length}</span>
-                  )}
-                </span>
-                <span className="truncate text-xs font-normal text-muted">
-                  {described(computer, t)}
-                </span>
-              </span>
-            </NavLink>
-          )}
-        </ChoiceList>
-        {servers.data?.map((server) => (
-          <ServerSide key={server.id} server={server} />
-        ))}
-        <NavLink to="/computers/containers" className={sideRow}>
-          {t('docker.kind.containers')}
-        </NavLink>
         <NavLink to="/computers/alarms" className={sideRow}>
           {t('computers.alarms')}
         </NavLink>
         {listed.can_add && (
-          <>
-            <NavLink to="/computers/taskbar" className={sideRow}>
-              {t('computers.taskbar.office')}
-            </NavLink>
-            <NavLink to="/computers/sites" className={sideRow}>
-              {t('sites.title')}
-            </NavLink>
-          </>
+          <NavLink to="/computers/sites" className={sideRow}>
+            {t('sites.title')}
+          </NavLink>
+        )}
+      </section>
+      {machines.length > 0 && (
+        <ChoiceList
+          items={machines}
+          idOf={(machine) => machine.id}
+          choice={choice}
+          label={t('computers.title')}
+          groupOf={(machine) => machine.group}
+          groupLabel={groupName}
+          heading={(group) => (
+            <>
+              <SideHeading>{groupName(group)}</SideHeading>
+              {group === 'workstations' && listed.can_add && (
+                <NavLink to="/computers/taskbar" className={sideRow}>
+                  {t('computers.taskbar.office')}
+                </NavLink>
+              )}
+            </>
+          )}
+          className="gap-0.5"
+          rowClass="rounded"
+          actions={actionsOf}
+          onRemove={(chosen) => remove(chosen)?.()}
+          onOrder={(ids) => ordered.mutate(ids)}
+        >
+          {({ computer, server }, { opener }) =>
+            server ? (
+              <ServerSide server={server} opener={opener} />
+            ) : (
+              <NavLink {...opener} to={`/computers/${computer.id}`} className={`${sideRow} flex-1`}>
+                <Circle
+                  size={8}
+                  aria-label={t(computer.connected ? 'computers.connected' : 'computers.offline')}
+                  className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-2">
+                    <span className="flex-1 truncate">{computer.title}</span>
+                    {computer.connected && (
+                      <Congestion causes={summaries.data?.[computer.id]?.causes} />
+                    )}
+                    {raised(computer).length > 0 && (
+                      <span className="text-xs text-danger">{raised(computer).length}</span>
+                    )}
+                  </span>
+                  <span className="truncate text-xs font-normal text-muted">
+                    {described(computer, t)}
+                  </span>
+                </span>
+              </NavLink>
+            )
+          }
+        </ChoiceList>
+      )}
+      <section aria-label={t('docker.kind.containers')} className="flex flex-col gap-1">
+        <SideHeading>{t('docker.kind.containers')}</SideHeading>
+        <NavLink end to="/computers/containers" className={sideRow}>
+          {t('docker.all')}
+        </NavLink>
+        {hosts.length > 0 && (
+          <ChoiceList
+            items={hosts}
+            idOf={(host) => host.host}
+            label={t('docker.kind.containers')}
+            className="gap-0.5"
+            rowClass="rounded"
+            onOrder={(ids) => ordered.mutate(ids)}
+          >
+            {(host, { opener }) => (
+              <NavLink {...opener} to={hostHref(host.host)} className={`${sideRow} flex-1`}>
+                <StateDot state={failing(host) ? 'bad' : 'on'} />
+                <span className="truncate">{host.name}</span>
+              </NavLink>
+            )}
+          </ChoiceList>
         )}
       </section>
       {listed.codes.length > 0 && (
         <section aria-label={t('computers.codes')} className="flex flex-col gap-0.5">
-          <h2 className="px-2 text-xs font-semibold text-muted uppercase">
-            {t('computers.codes')}
-          </h2>
+          <SideHeading>{t('computers.codes')}</SideHeading>
           {listed.codes.map((code) => (
             <div key={code.id} className="flex items-center gap-2 px-2 py-1 text-sm">
               <span className="flex-1 truncate font-mono">…{code.hint}</span>
@@ -278,9 +368,7 @@ function Side({ listed }: { listed: Listed }) {
       )}
       {listed.orphaned.length > 0 && (
         <section aria-label={t('computers.orphaned')} className="flex flex-col gap-0.5">
-          <h2 className="px-2 text-xs font-semibold text-muted uppercase">
-            {t('computers.orphaned')}
-          </h2>
+          <SideHeading>{t('computers.orphaned')}</SideHeading>
           {listed.orphaned.map((computer) => (
             <div key={computer.id} className="flex items-center gap-2 px-2 py-1 text-sm">
               <span className="flex-1 truncate">{computer.title}</span>

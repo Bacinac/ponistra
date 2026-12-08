@@ -21,8 +21,8 @@ import {
   type Listed,
   type ServerWatch,
 } from './data';
+import { machinesOf } from './order';
 import { MachineScope } from './scope';
-import { workstation } from './taskbar';
 
 interface Problem {
   id: number;
@@ -49,7 +49,9 @@ function Refusal({ error }: { error: Error | null }) {
 /** Every alarm in one place (AL8): what is wrong now, what is watched and by whom, and where it is
  * told. A manager has what their servers tell of, the rest is an administrator's. */
 export function AlarmsView({ listed }: { listed: Listed }) {
-  const servers = listed.computers.filter((each) => !workstation(each) && !each.replaced_by);
+  const servers = machinesOf(listed).flatMap(({ computer, group }) =>
+    computer && group === 'servers' && !computer.replaced_by ? [computer] : [],
+  );
   return (
     <div className="flex max-w-4xl flex-col gap-8">
       <Problems />

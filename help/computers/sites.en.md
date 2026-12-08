@@ -4,7 +4,7 @@ A site network is one document in Ponistra from which the Ponistra OS computers 
 
 ## How to use it
 
-1. Open [Computers](/computers) and press {t:sites.title} in the left column.
+1. Open [Infrastructure](/computers) and press {t:sites.title} in the left column.
 2. Press {t:sites.add}, or a site on the list. Fill in {t:sites.name}, {t:sites.domain} and, if you publish anything, {t:sites.zone} and the {t:sites.email}. Turn {t:sites.ipv6} on only if the site uses it.
 3. Under {t:sites.machines} press {t:sites.machine.add}, choose the {t:sites.machine} and its {t:sites.priority}; the higher priority takes over first.
 4. Under {t:sites.ports} press {t:sites.port.add} and choose the computer, the {t:sites.mac} (while the computer is connected the field offers its ports) and the {t:sites.role}: {t:sites.role.trunk}, {t:sites.role.wan}, {t:sites.role.access}, {t:sites.role.direct} or {t:sites.role.guest}. {t:sites.role.access} takes a {t:sites.vlan}. {t:sites.role.wan} takes a {t:sites.mode}: {t:sites.mode.dhcp} or {t:sites.mode.static}, with {t:sites.addressPrefix}, {t:sites.gateway} and {t:sites.dns}.
@@ -95,4 +95,4 @@ Only an administrator edits site networks, with a [confirmation that it is you](
 
 ## Related
 
-- [Computers](help:computers/computers)
+- [Infrastructure](help:computers/computers)

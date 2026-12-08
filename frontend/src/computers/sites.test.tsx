@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { open, serve } from '../testing';
 
 const PRD = '7d4b0f9e-58a3-4d7b-9a8e-3b1f0c2d9e10';
-const LIST = { computers: [], orphaned: [], codes: [], can_add: true, taskbar: [] };
+const LIST = { computers: [], orphaned: [], codes: [], can_add: true, order: [], taskbar: [] };
 
 const site = {
   id: 3,
@@ -61,6 +61,7 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
     'PUT /api/network/sites/3': async (request) => {
       const doc = await request.json();
@@ -103,6 +104,7 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/network/sites': () => ({
       sites: [{ ...site, tunnel: { ...tunnel, secret: true } }],
       computers: [{ id: PRD, name: 'prd' }],
@@ -134,6 +136,7 @@ test('a new site is built up and what the server refuses is said where it is', a
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/network/sites': () => ({ sites: [], computers: [{ id: PRD, name: 'prd' }] }),
     'POST /api/network/sites': async (request) => {
       sent.push(await request.json());

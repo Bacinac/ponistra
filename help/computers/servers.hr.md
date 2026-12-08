@@ -4,7 +4,7 @@ Linux server bez Ponistra OS-a svake minute sam javlja svoje stanje Ponistri i s
 
 ## Kako se koristi
 
-1. Otvorite [Računala](/computers) i pritisnite {t:computers.add}.
+1. Otvorite [Infrastrukturu](/computers) i pritisnite {t:computers.add}.
 2. Pod {t:watches.machine} odaberite {t:watches.machine.other} umjesto {t:watches.machine.os}, upišite {t:tree.name} i potvrdite.
 3. Na stranici servera kopirajte {t:watches.install} i pokrenite je na serveru.
 4. Server se odmah javi, a zatim svake minute.
@@ -36,4 +36,4 @@ Servere dodaje i vidi samo administrator. Serveru trebaju systemd, curl i root z
 ## Povezano
 
 - [Nadzor adresa i poslova](help:computers/watches)
-- [Računala](help:computers/computers)
+- [Infrastruktura](help:computers/computers)

@@ -1,9 +1,18 @@
-import { CheckCheck, ChevronDown, FlipVertical2, X, type LucideIcon } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCheck,
+  ChevronDown,
+  FlipVertical2,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   Fragment,
   useLayoutEffect,
   useRef,
   useState,
+  type DragEvent,
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent,
@@ -309,6 +318,89 @@ export interface ChoiceRow {
 
 type Shape = 'rows' | 'tiles' | 'table';
 
+const ORDER = 'application/x-ponistra-order';
+
+/** The rows a list's user puts in their own order, each within its group: dragged with a mouse,
+    the rows chosen together, or moved by a step from the bar and the row's menu. */
+function useOrder<Id extends string | number>(
+  groups: readonly (readonly Id[])[],
+  onOrder: ((ids: Id[]) => void) | undefined,
+) {
+  const { t } = useI18n();
+  const held = useRef<Id[]>([]);
+  const [landing, setLanding] = useState<{ id: Id; after: boolean } | null>(null);
+  const groupOf = (id: Id) => groups.find((group) => group.includes(id))!;
+  const place = (ids: Id[], at: number) => {
+    const group = groupOf(ids[0]);
+    const rest = group.filter((id) => !ids.includes(id));
+    const next = [...rest.slice(0, at), ...ids, ...rest.slice(at)];
+    if (next.some((id, index) => id !== group[index]))
+      onOrder!(groups.flatMap((each) => (each === group ? next : each)));
+  };
+  const end = () => {
+    held.current = [];
+    setLanding(null);
+  };
+  const step = (ids: Id[], by: -1 | 1): (() => void) | null => {
+    const group = groupOf(ids[0]);
+    if (!ids.every((id) => group.includes(id))) return null;
+    const edge = group.indexOf(by < 0 ? ids[0] : ids.at(-1)!);
+    const at = group.slice(0, edge).filter((id) => !ids.includes(id)).length + by;
+    return at < 0 || at > group.length - ids.length ? null : () => place(ids, at);
+  };
+  return {
+    landing,
+    actions: (ids: Id[]): RowAction[] => {
+      if (!onOrder || ids.length === 0) return [];
+      const [up, down] = [step(ids, -1), step(ids, 1)];
+      return [
+        { icon: ArrowUp, label: t('tab.up'), disabled: !up, onSelect: () => up?.() },
+        { icon: ArrowDown, label: t('tab.down'), disabled: !down, onSelect: () => down?.() },
+      ];
+    },
+    row: (id: Id, chosen: Id[]) =>
+      onOrder && {
+        draggable: matchMedia('(pointer: fine)').matches,
+        onDragStart: (event: DragEvent) => {
+          const group = groupOf(id);
+          held.current = chosen.includes(id) ? chosen.filter((each) => group.includes(each)) : [id];
+          event.dataTransfer.clearData();
+          event.dataTransfer.setData(ORDER, String(id));
+          event.dataTransfer.effectAllowed = 'move';
+        },
+        onDragEnd: end,
+        onDragOver: (event: DragEvent) => {
+          if (held.current.length === 0) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          const after = event.clientY > box.top + box.height / 2;
+          const lands = groupOf(id).includes(held.current[0]) && !held.current.includes(id);
+          setLanding((now) =>
+            !lands ? null : now?.id === id && now.after === after ? now : { id, after },
+          );
+        },
+      },
+    // The list takes the drop, so one between two rows lands where its line shows.
+    list: onOrder && {
+      onDragOver: (event: DragEvent) => {
+        if (held.current.length === 0 || !landing) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+      },
+      onDragLeave: (event: DragEvent) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setLanding(null);
+      },
+      onDrop: (event: DragEvent) => {
+        const ids = held.current;
+        end();
+        if (ids.length === 0 || !landing) return;
+        event.preventDefault();
+        const rest = groupOf(landing.id).filter((id) => !ids.includes(id));
+        place(ids, rest.indexOf(landing.id) + Number(landing.after));
+      },
+    },
+  };
+}
+
 const STILL: ChoiceRow['opener'] = {
   draggable: false,
   onClick: () => {},
@@ -353,6 +445,7 @@ export function ChoiceList<T, Id extends string | number>({
   above,
   more,
   onRemove,
+  onOrder,
   onMenuOpen,
   whole = false,
   children,
@@ -390,6 +483,9 @@ export function ChoiceList<T, Id extends string | number>({
   above?: ReactNode;
   more?: ReactNode;
   onRemove?: (chosen: T[]) => void;
+  /** Given, the user puts the rows of a list of rows in their own order, each within its group;
+      it takes every row's id in the new order. */
+  onOrder?: (ids: Id[]) => void;
   onMenuOpen?: (item: T, event: MouseEvent) => void;
   /** Whether the whole row is what opens it, where it holds no link or button of its own. */
   whole?: boolean;
@@ -398,7 +494,20 @@ export function ChoiceList<T, Id extends string | number>({
   const own = useChoice(items.filter((item) => choosable?.(item) ?? true).map(idOf));
   const choice = given ?? own;
   const chosen = items.filter((item) => (choosable?.(item) ?? true) && choice.has(idOf(item)));
+  const chosenIds = chosen.map(idOf);
   const choosing = choice.many > 0;
+  const segments: { group: string | null; items: T[] }[] = [];
+  for (const item of items) {
+    const group = groupOf?.(item) ?? null;
+    const last = segments.at(-1);
+    if (last && last.group === group) last.items.push(item);
+    else segments.push({ group, items: [item] });
+  }
+  const order = useOrder(
+    segments.map((segment) => segment.items.map(idOf)),
+    onOrder,
+  );
+  const actionsOf = (on: T[]) => [...order.actions(on.map(idOf)), ...(actions?.(on) ?? [])];
   const look = SHAPES[shape];
   const Row = shape === 'table' ? 'tr' : 'li';
   const rowOf = (item: T) => {
@@ -419,7 +528,7 @@ export function ChoiceList<T, Id extends string | number>({
     const entries = (
       <>
         {menu?.(on, item)}
-        {actions && <ActionItems actions={actions(on)} />}
+        <ActionItems actions={actionsOf(on)} />
       </>
     );
     const box = choosing && (
@@ -438,22 +547,22 @@ export function ChoiceList<T, Id extends string | number>({
       >
         <Row
           {...(whole ? { ...opener, tabIndex: 0 } : {})}
+          {...order.row(id, chosenIds)}
           data-chosen={picked || undefined}
-          className={`${look.row} select-none [-webkit-touch-callout:none] ${typeof rowClass === 'function' ? '' : picked ? 'bg-selected' : 'hover:bg-hover'} ${style}`}
+          className={`${look.row} ${onOrder ? 'relative' : ''} select-none [-webkit-touch-callout:none] ${typeof rowClass === 'function' ? '' : picked ? 'bg-selected' : 'hover:bg-hover'} ${style}`}
         >
           {shape === 'table' ? box && <td className="w-8 pl-2">{box}</td> : box}
           {children(item, { picked, choosing, opener })}
+          {order.landing?.id === id && (
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute inset-x-0 h-0.5 rounded bg-focus ${order.landing.after ? '-bottom-px' : '-top-px'}`}
+            />
+          )}
         </Row>
       </ContextMenuArea>
     );
   };
-  const segments: { group: string | null; items: T[] }[] = [];
-  for (const item of items) {
-    const group = groupOf?.(item) ?? null;
-    const last = segments.at(-1);
-    if (last && last.group === group) last.items.push(item);
-    else segments.push({ group, items: [item] });
-  }
   const listOf = (rows: readonly T[], name: string, first: boolean) =>
     shape === 'table' ? (
       <table aria-label={name} className={`${look.list} ${className}`}>
@@ -479,6 +588,7 @@ export function ChoiceList<T, Id extends string | number>({
   return (
     <div
       className="flex min-h-0 min-w-0 flex-col"
+      {...order.list}
       onKeyDown={(event) =>
         choice.onKeyDown(event, onRemove && chosen.length > 0 ? () => onRemove(chosen) : undefined)
       }
@@ -486,7 +596,7 @@ export function ChoiceList<T, Id extends string | number>({
       {choosing && (
         <ChoiceBar all={choice.all} above={above} more={more}>
           {bar?.(chosen)}
-          {actions && <ActionButtons actions={actions(chosen)} />}
+          <ActionButtons actions={actionsOf(chosen)} />
         </ChoiceBar>
       )}
       {groupOf && shape === 'table' ? (

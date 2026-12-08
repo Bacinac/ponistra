@@ -4,7 +4,7 @@ One page holds every fault that lasts, what Ponistra watches and where it tells 
 
 ## How to use it
 
-1. Open [Computers](/computers) and press {t:computers.alarms} in the left column.
+1. Open [Infrastructure](/computers) and press {t:computers.alarms} in the left column.
 2. Under {t:health.problems}, read what is not working and since when. A press on a fault opens the place it arose in.
 3. Under {t:computers.alarms.told}, turn off {t:computers.alarms.server} beside a server, or {t:computers.alarms.guest} with the guest's name, for what you want no notification of. It holds for every manager and is saved at once.
 
@@ -47,5 +47,5 @@ Ponistra calls the outside monitor's address every minute only while it really c
 
 ## Related
 
-- [Computers](help:computers/computers)
+- [Infrastructure](help:computers/computers)
 - [Notifications](help:account/notifications)

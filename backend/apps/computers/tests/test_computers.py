@@ -380,6 +380,21 @@ def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices():
     assert staff.get("/api/computers").json()["taskbar"] == [MAIL]
 
 
+@pytest.mark.django_db
+def test_each_person_keeps_an_order_of_their_own():
+    staff = administrator()
+    ana = person("ana@example.com")
+
+    def put(*ids):
+        return staff.put("/api/computers/order", {"ids": ids}, content_type=JSON).status_code
+
+    assert put("a", "b", "c") == 204
+    assert put("c", "b") == 204
+    assert staff.get("/api/computers").json()["order"] == ["c", "b", "a"]
+    assert ana.get("/api/computers").json()["order"] == []
+    assert put(1) == 400
+
+
 class Agent:
     """The machine's end of a link or of a stream."""
 

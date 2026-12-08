@@ -115,6 +115,7 @@ PARTS: dict[tuple[str, str], tuple[str, ...]] = {
     ("journal.Entry", "subject"): (),
     ("computers.Manager", "user"): (),
     ("computers.Person", "user"): (),
+    ("computers.Order", "user"): (),
     ("computers.Computer", "enrolled_by"): ("token",),
     ("computers.Code", "made_by"): ("digest",),
     ("computers.Opening", "by"): (),

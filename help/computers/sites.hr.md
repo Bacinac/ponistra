@@ -4,7 +4,7 @@ Mreža lokacije jedan je dokument u Ponistri iz kojeg računala s Ponistra OS-om
 
 ## Kako se koristi
 
-1. Otvorite [Računala](/computers) i u lijevom stupcu pritisnite {t:sites.title}.
+1. Otvorite [Infrastrukturu](/computers) i u lijevom stupcu pritisnite {t:sites.title}.
 2. Pritisnite {t:sites.add}, ili postojeću lokaciju na popisu. Upišite {t:sites.name}, {t:sites.domain} i, ako nešto objavljujete, {t:sites.zone} te {t:sites.email}. {t:sites.ipv6} uključite samo ako ga lokacija koristi.
 3. Pod {t:sites.machines} pritisnite {t:sites.machine.add}, odaberite {t:sites.machine} i {t:sites.priority}; veća prednost preuzima prva.
 4. Pod {t:sites.ports} pritisnite {t:sites.port.add} i odaberite računalo, {t:sites.mac} (dok je računalo povezano, polje nudi njegove priključke) i {t:sites.role}: {t:sites.role.trunk}, {t:sites.role.wan}, {t:sites.role.access}, {t:sites.role.direct} ili {t:sites.role.guest}. Uz {t:sites.role.access} upisuje se {t:sites.vlan}. Uz {t:sites.role.wan} bira se {t:sites.mode}: {t:sites.mode.dhcp} ili {t:sites.mode.static}, s poljima {t:sites.addressPrefix}, {t:sites.gateway} i {t:sites.dns}.
@@ -95,4 +95,4 @@ Mreže lokacija uređuje samo administrator, uz [potvrdu da ste to vi](help:acco
 
 ## Povezano
 
-- [Računala](help:computers/computers)
+- [Infrastruktura](help:computers/computers)

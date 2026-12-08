@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { downloads, open, serve } from '../testing';
 
@@ -75,6 +75,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/:id': () => ({
@@ -96,7 +97,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
   });
   const { user } = open(`/computers/${ID}/system`);
 
-  const side = await screen.findByRole('navigation', { name: 'Računala' });
+  const side = await screen.findByRole('navigation', { name: 'Infrastruktura' });
   expect(within(side).getByRole('link', { name: /Recepcija/ })).toBeTruthy();
   expect(await screen.findByText(/Nije povezano · zadnji put/)).toBeTruthy();
   // The secrets are needed most while the machine does not answer.
@@ -118,7 +119,13 @@ test('an administrator makes a stick: the answers, then the code and install.con
   const sent: unknown[] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
-    'GET /api/computers': () => ({ computers: [], orphaned: [], codes: [], can_add: true }),
+    'GET /api/computers': () => ({
+      computers: [],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      order: [],
+    }),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'POST /api/computers/install': async (request) => {
       sent.push(await request.json());
@@ -182,6 +189,7 @@ test("a machine's tabs lead to its pages from any of them", async () => {
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], persons: [], openings: [] }),
@@ -206,6 +214,7 @@ test('the list says what each computer is and what slows it; removing it offers 
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({
@@ -223,8 +232,8 @@ test('the list says what each computer is and what slows it; removing it offers 
   });
   const { user } = open(`/computers/${ID}/system`);
 
-  const side = await screen.findByRole('navigation', { name: 'Računala' });
-  expect(await within(side).findByText('Radna stanica · 0.3.4 · stabilni')).toBeTruthy();
+  const side = await screen.findByRole('navigation', { name: 'Infrastruktura' });
+  expect(await within(side).findByText('Ponistra OS 0.3.4 · stabilni')).toBeTruthy();
   expect(await within(side).findByText('Zagušeno')).toBeTruthy();
 
   await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
@@ -245,6 +254,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
       orphaned: [],
       codes: [],
       can_add: true,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({}),
@@ -311,6 +321,7 @@ test('a computer installed anew shows its old record replaced', async () => {
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({}),
@@ -322,7 +333,7 @@ test('a computer installed anew shows its old record replaced', async () => {
   });
   open(`/computers/${OLD}/system`);
 
-  const side = await screen.findByRole('navigation', { name: 'Računala' });
+  const side = await screen.findByRole('navigation', { name: 'Infrastruktura' });
   expect(await within(side).findByText('Zamijenjeno računalom Recepcija')).toBeTruthy();
   expect(await screen.findByRole('heading', { name: 'Stari stol' })).toBeTruthy();
   expect(screen.getAllByText('Zamijenjeno računalom Recepcija')).toHaveLength(2);
@@ -339,6 +350,7 @@ test('removing the last computer from its page leaves an empty list, not a refus
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/:id': () =>
@@ -367,6 +379,72 @@ const base = {
 };
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
+test('the left column is grouped and each group is put in an order of its own', async () => {
+  const named = (from: object, id: string) => ({ ...from, id, name: id, title: id });
+  let order = ['vrt', 'a/dok'];
+  const sent: string[][] = [];
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers/summary': () => ({}),
+    'GET /api/computers': () => ({
+      computers: [named(base, 'arhiva'), named(desk, 'blagajna'), named(base, 'vrt')],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      order,
+      taskbar: office,
+    }),
+    'GET /api/containers/all': () => ({
+      hosts: [
+        { host: 'nas', name: 'nas', failed: [], counts: { total: 4, running: 4, failed: 0 } },
+      ],
+    }),
+    'PUT /api/computers/order': async (request) => {
+      const { ids } = (await request.json()) as { ids: string[] };
+      sent.push(ids);
+      order = [...ids, 'a/dok'];
+    },
+  });
+  const { user } = open('/computers', { is_admin: true });
+
+  const side = within(await screen.findByRole('navigation', { name: 'Infrastruktura' }));
+  const rows = (group: string) =>
+    within(side.getByRole('region', { name: group }))
+      .getAllByRole('listitem')
+      .map((row) => within(row).getByRole('link').getAttribute('href'));
+  await side.findByRole('link', { name: /nas/ });
+  expect(rows('Poslužitelji')).toEqual(['/computers/vrt', '/computers/arhiva']);
+  expect(rows('Radne stanice')).toEqual(['/computers/blagajna']);
+
+  const menuOf = (name: RegExp) =>
+    user.pointer({ keys: '[MouseRight]', target: side.getByRole('link', { name }) });
+  await menuOf(/vrt/);
+  expect(
+    (await screen.findByRole('menuitem', { name: 'Premjesti gore' })).getAttribute('aria-disabled'),
+  ).toBe('true');
+  await user.click(screen.getByRole('menuitem', { name: 'Premjesti dolje' }));
+  await waitFor(() => expect(sent).toEqual([['arhiva', 'vrt', 'blagajna']]));
+  expect(rows('Poslužitelji')).toEqual(['/computers/arhiva', '/computers/vrt']);
+
+  const row = (name: RegExp) => side.getByRole('link', { name }).closest('li')!;
+  const dataTransfer = {
+    types: [],
+    clearData() {},
+    setData() {},
+    effectAllowed: '',
+    dropEffect: '',
+  };
+  const drop = (from: RegExp, onto: RegExp) => {
+    fireEvent.dragStart(row(from), { dataTransfer });
+    fireEvent.dragOver(row(onto), { dataTransfer });
+    fireEvent.drop(row(onto), { dataTransfer });
+  };
+  drop(/vrt/, /blagajna/);
+  drop(/vrt/, /arhiva/);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toEqual(['vrt', 'arhiva', 'blagajna']);
+});
+
 test('the first page shows what cannot wait, then a line for every computer and Docker host', async () => {
   const named = (id: string, name: string, more: object) => ({
     ...base,
@@ -387,6 +465,7 @@ test('the first page shows what cannot wait, then a line for every computer and 
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({
@@ -465,6 +544,7 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({ [ID]: quiet }),
@@ -511,6 +591,7 @@ test("a drive signed in to comes back to the rule's form and is set with the rul
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({ [ID]: quiet }),
@@ -582,6 +663,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
       orphaned: [],
       codes: [],
       can_add: true,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/:id': (_, { id }) => ({
@@ -654,6 +736,7 @@ test('a computer is renamed beside its name, and an older image says it cannot',
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: office,
     }),
     'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], persons: [], openings: [] }),
@@ -692,6 +775,7 @@ test('an administrator sends critical faults to Telegram, hears why a test fails
       orphaned: [],
       codes: [],
       can_add: true,
+      order: [],
       taskbar: office,
     }),
     'GET /api/push/telegram': () => telegram,

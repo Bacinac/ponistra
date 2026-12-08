@@ -1040,7 +1040,7 @@ function upOf(pathname: string): Module | null {
 }
 
 const railItem =
-  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] tracking-tight text-muted md:w-[76px] md:flex-none md:px-0.5 md:text-xs md:tracking-normal';
+  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] tracking-tight text-muted md:w-[92px] md:flex-none md:px-0.5 md:text-xs md:tracking-normal';
 
 function RailItem({
   to,
@@ -1123,7 +1123,7 @@ function Rail({ className }: { className: string }) {
   return (
     <nav
       aria-label={t('rail.label')}
-      className={`shrink-0 justify-around border-t border-line p-1 md:w-[84px] md:gap-1 md:flex-col md:items-center md:justify-start md:border-t-0 md:px-0 md:pt-0 md:pb-3 ${className}`}
+      className={`shrink-0 justify-around border-t border-line p-1 md:w-[96px] md:gap-1 md:flex-col md:items-center md:justify-start md:border-t-0 md:px-0 md:pt-0 md:pb-3 ${className}`}
     >
       <NavLink
         to="/"

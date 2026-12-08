@@ -95,4 +95,4 @@ Another account's guest stays on the list, but only its owner opens its console 
 
 ## Related
 
-- [Computers](help:computers/computers)
+- [Infrastructure](help:computers/computers)

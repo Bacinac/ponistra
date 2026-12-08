@@ -327,6 +327,7 @@ urlpatterns = [
     path("api/computers/codes/<int:pk>", computers.code),
     path("api/computers/install", computer_install.install),
     path("api/computers/sticks", computer_install.sticks),
+    path("api/computers/order", computers.order),
     path("api/computers/taskbar", computers.taskbar),
     path("api/computers/summary", computer_summary.summary),
     path("api/computers/enroll", computer_machine.enroll),

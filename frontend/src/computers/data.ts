@@ -77,6 +77,8 @@ export interface Listed {
   codes: Code[];
   can_add: boolean;
   taskbar: App[];
+  /** The servers, workstations and Docker hosts the person put in their own order, by id. */
+  order: string[];
 }
 
 export interface Cause {
@@ -206,7 +208,7 @@ export function useComputer(id: string) {
   );
 }
 
-/** Whether Računala has something to show the person. */
+/** Whether Infrastructure has something to show the person. */
 export function useHasComputers(enabled = true): boolean {
   const listed = useComputers(enabled).data;
   return Boolean(listed && (listed.computers.length || listed.can_add));
@@ -296,6 +298,29 @@ export const usePersonRemoved = (id: string, people: People) =>
 
 export const useOfficeTaskbar = () =>
   useChanged((apps: App[]) => putJson<Sent>('/api/computers/taskbar', { apps }));
+
+/** Puts rows of the left column in a new order, shown at once. */
+export function useOrdered() {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (ids: string[]) => putJson<void>('/api/computers/order', { ids }),
+      onMutate: async (ids) => {
+        await client.cancelQueries({ queryKey: LIST, exact: true });
+        client.setQueryData<Listed>(
+          LIST,
+          (listed) =>
+            listed && {
+              ...listed,
+              order: [...ids, ...listed.order.filter((id) => !ids.includes(id))],
+            },
+        );
+      },
+      onSettled: () => client.invalidateQueries({ queryKey: LIST, exact: true }),
+    },
+    client,
+  );
+}
 
 export const useWorkstation = (id: string) =>
   useChanged((change: { taskbar: App[] | null }) =>

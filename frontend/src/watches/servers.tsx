@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
+import type { ChoiceRow } from '../choice';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
@@ -47,9 +48,9 @@ export function useServerUrgent() {
 }
 
 /** A server without Ponistra OS in the left list of computers. */
-export function ServerSide({ server }: { server: Server }) {
+export function ServerSide({ server, opener }: { server: Server; opener: ChoiceRow['opener'] }) {
   return (
-    <NavLink to={hrefOf(server)} className={sideRow}>
+    <NavLink {...opener} to={hrefOf(server)} className={`${sideRow} flex-1`}>
       <StateDot state={serverDot(server)} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{server.name}</span>

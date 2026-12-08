@@ -156,6 +156,19 @@ class Taskbar(models.Model):
         return f"{len(self.apps)} apps"
 
 
+class Order(models.Model):
+    """The servers, workstations and Docker hosts of Infrastructure in the order the person put
+    them, by the ids the page gives them; those not here follow by name."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    ids = models.JSONField(default=list)
+
+    def __str__(self) -> str:
+        return f"{self.user_id}: {len(self.ids)}"
+
+
 class Code(models.Model):
     """A one-time code a machine enrolls with, kept as its sha256: shown once to whoever made it."""
 

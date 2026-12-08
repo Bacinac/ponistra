@@ -4,7 +4,7 @@ A Linux server without Ponistra OS reports its own state to Ponistra every minut
 
 ## How to use it
 
-1. Open [Computers](/computers) and press {t:computers.add}.
+1. Open [Infrastructure](/computers) and press {t:computers.add}.
 2. Under {t:watches.machine} choose {t:watches.machine.other} instead of {t:watches.machine.os}, enter {t:tree.name} and confirm.
 3. On the server's page copy {t:watches.install} and run it on the server.
 4. The server reports at once, and then every minute.
@@ -36,4 +36,4 @@ Only an administrator adds and sees servers. The server needs systemd, curl and 
 ## Related
 
 - [Watching addresses and jobs](help:computers/watches)
-- [Computers](help:computers/computers)
+- [Infrastructure](help:computers/computers)

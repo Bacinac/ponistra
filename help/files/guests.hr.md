@@ -27,7 +27,7 @@ Svaka izmjena može tražiti potvrdu da ste to vi, a računalo je bilježi u svo
 
 Ponistra ne otvara vezu prema gostu nego traži od računala da je otvori: računalo je stalno povezano s Ponistrom i kroz tu vezu šalje datoteke gosta. Zato gost ne treba ni SSH ni javnu adresu, a računalo može biti iza NAT-a.
 
-Gost se otvara kao njegov administrator (root), pa se vidi i mijenja sve što je u njemu. Zato ga Ponistra nudi samo onima koji upravljaju računalom u Računalima. Gost koji ima vlasnika, kao radni prostor jedne osobe, otvara se samo tom vlasniku; ni upravitelju računala ga računalo ne otvara.
+Gost se otvara kao njegov administrator (root), pa se vidi i mijenja sve što je u njemu. Zato ga Ponistra nudi samo onima koji upravljaju računalom u Infrastrukturi. Gost koji ima vlasnika, kao radni prostor jedne osobe, otvara se samo tom vlasniku; ni upravitelju računala ga računalo ne otvara.
 
 Kontejner se otvara i kad ne radi. Virtualni stroj otvara se samo dok radi, kroz Incus agenta u njemu.
 
@@ -42,13 +42,13 @@ Brisanje u gostu je trajno: Ponistrino smeće ga ne čuva. Prva promjena može t
 - {t:files.computers} vidi samo onaj tko upravlja barem jednim računalom.
 - Windows virtualni stroj nema Incus agenta, pa mu se datoteke ne otvaraju.
 - {t:error.guest_offline} Računalo je ugašeno ili nema mrežu; pokušajte kad se ponovno poveže.
-- {t:error.guest_not_running} Pokrenite ga u Računalima ili pričekajte da mu se agent podigne.
+- {t:error.guest_not_running} Pokrenite ga u Infrastrukturi ili pričekajte da mu se agent podigne.
 - {t:error.guest_owned} Otvara ih samo vlasnik gosta.
 - {t:error.guest_missing} Gost je u međuvremenu obrisan ili preimenovan; osvježite popis.
-- {t:error.guest_unavailable} Na računalu ne radi Incus; stanje računala vidi se u Računalima.
+- {t:error.guest_unavailable} Na računalu ne radi Incus; stanje računala vidi se u Infrastrukturi.
 - {t:error.guest_refused} Računalo je odbilo iz drugog razloga, koji bilježi u zadacima.
 - {t:error.docker_missing} U gostu nema Dockera.
-- {t:error.docker_guest_not_running} Pokrenite gosta u Računalima.
+- {t:error.docker_guest_not_running} Pokrenite gosta u Infrastrukturi.
 - {t:error.docker_guest_owned} Docker gosta s vlasnikom otvara samo vlasnik.
 - {t:error.location_unreachable} i {t:error.location_closed} znače da je veza s računalom prekinuta; pokušajte ponovno.
 

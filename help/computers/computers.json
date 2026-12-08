@@ -15,7 +15,7 @@
   ],
   "describes": {
     "frontend/src/computers/page.tsx#ComputersPage": "ec8596316d73",
-    "frontend/src/computers/page.tsx#Side": "34bc93b95af0",
+    "frontend/src/computers/page.tsx#Side": "316320efe552",
     "frontend/src/computers/page.tsx#Pages": "a682c69e2654",
     "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",
@@ -43,7 +43,7 @@
     "backend/apps/computers/views.py#person": "afa0224ff8e3",
     "backend/apps/computers/persons.py#verify": "e22ee7b5a85d",
     "backend/apps/computers/persons.py#session": "6161e974937d",
-    "frontend/src/computers/cards.tsx#Cards": "46089bf89811",
+    "frontend/src/computers/cards.tsx#Cards": "7779ffb09845",
     "frontend/src/computers/cards.tsx#Measured": "ffde61fb70c2",
     "backend/apps/computers/summary.py#summary": "d8a19a113d9a",
     "frontend/src/computers/cards.tsx#urgent": "85f71518397f",

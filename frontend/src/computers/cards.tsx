@@ -16,13 +16,9 @@ import {
   type Listed,
   type Summary,
 } from './data';
+import { hostsOf, machinesOf } from './order';
 import { workstation } from './taskbar';
 
-const ROLES: Record<string, MessageKey> = {
-  server: 'computers.install.role.server',
-  workstation: 'computers.install.role.workstation',
-};
-const VARIANT_ROLES: Record<string, string> = { base: 'server', desktop: 'workstation' };
 const CHANNELS: Record<string, MessageKey> = {
   stable: 'computers.channel.stable',
   test: 'computers.channel.test',
@@ -40,16 +36,14 @@ export function replacedBy(name: string, t: (key: MessageKey) => string) {
   return t('computers.replacedBy').replace('{name}', name);
 }
 
-/** What sets one computer apart in the list: its role, the version it runs and the channel it
- * follows, or the record that replaced it. */
+/** The system a computer runs, as a server with another Linux names its own: the version and the
+ * channel it follows, or the record that replaced it. */
 export function described(computer: Computer, t: (key: MessageKey) => string) {
   if (computer.replaced_by) return replacedBy(computer.replaced_by, t);
   const image = computer.facts.image;
-  const role = image?.role || VARIANT_ROLES[computer.facts.machine?.os?.variant ?? ''];
   const channel = image?.channel;
   return [
-    role && ROLES[role] ? t(ROLES[role]) : role,
-    image?.booted?.version,
+    ['Ponistra OS', image?.booted?.version].filter(Boolean).join(' '),
     channel && CHANNELS[channel] ? t(CHANNELS[channel]) : channel,
   ]
     .filter(Boolean)
@@ -145,7 +139,7 @@ function Urgent({ found }: { found: Urgency[] }) {
 }
 
 /** Every computer the person manages and every Docker host and server without Ponistra OS, a line
- * each, below what cannot wait; those off and at rest last. */
+ * each in the left column's order, below what cannot wait. */
 export function Cards({ listed }: { listed: Listed }) {
   const { t } = useI18n();
   const summaries = useSummary(listed.computers.some((computer) => computer.connected));
@@ -165,15 +159,14 @@ export function Cards({ listed }: { listed: Listed }) {
     })),
     ...(servers.data ?? []).flatMap(serverUrgent),
   ];
-  const computers = [...listed.computers].sort(
-    (a, b) => Number(!a.connected && resting(a)) - Number(!b.connected && resting(b)),
-  );
-  const awake = computers.filter((computer) => computer.connected || !resting(computer));
+  const machines = machinesOf(listed, servers.data);
   const lines = [
-    ...awake.map((computer) => ({ computer })),
-    ...hosts.filter((host) => !host.computer).map((host) => ({ host })),
-    ...(servers.data ?? []).map((server) => ({ server })),
-    ...computers.slice(awake.length).map((computer) => ({ computer })),
+    ...machines.filter((each) => each.group === 'servers'),
+    ...hostsOf(
+      listed,
+      hosts.filter((host) => !host.computer),
+    ).map((host) => ({ host })),
+    ...machines.filter((each) => each.group === 'workstations'),
   ];
   return (
     <div className="flex flex-col gap-3">
@@ -198,7 +191,7 @@ export function Cards({ listed }: { listed: Listed }) {
               <li key={line.host.host}>
                 <DockerLine host={line.host} />
               </li>
-            ) : 'server' in line ? (
+            ) : line.server ? (
               <li key={line.server.id}>
                 <ServerLine server={line.server} />
               </li>

@@ -49,6 +49,7 @@ function served(handlers: Parameters<typeof serve>[0]) {
       orphaned: [],
       codes: [],
       can_add: false,
+      order: [],
       taskbar: [],
     }),
     'GET /api/computers/summary': () => ({}),

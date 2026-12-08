@@ -1,5 +1,6 @@
-"""Računala (C4.2, C4.8): the computers a person manages, the codes new ones enroll with, their
-managers and sealed secrets, and the machine's own API reached through its link, as the person.
+"""Infrastructure (C4.2, C4.8): the computers a person manages, the codes new ones enroll with,
+their managers and sealed secrets, and the machine's own API reached through its link, as the
+person.
 
 A manager reaches the whole of a machine's API; anyone else only the console and the snapshot
 files of a guest the machine names them the owner of (decision z7), which the agent checks too."""
@@ -24,13 +25,15 @@ from apps.users.models import User
 from apps.users.sessions import client_ip
 
 from . import faults, link, machine, seat, streams
-from .models import Code, Computer, Manager, Opening, Person, Taskbar, by_title
+from .models import Code, Computer, Manager, Opening, Order, Person, Taskbar, by_title
 
 CHANGES = ("POST", "DELETE")
 LIFETIME = timedelta(days=7)
 # Without look-alikes (0/O, 1/I/L), in groups of four: read off a screen and typed on a machine.
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 GROUPS = 4
+# The most rows one person's order keeps, those long gone falling off its end.
+ORDERED = 1000
 SECRETS = {
     "recovery-key": (Opening.Secret.RECOVERY_KEY, machine.RECOVERY_KEY),
     "backup-password": (Opening.Secret.BACKUP_PASSWORD, machine.BACKUP_PASSWORD),
@@ -142,6 +145,10 @@ def _code(found: Code) -> dict:
     }
 
 
+def _order(user) -> list[str]:
+    return Order.objects.filter(user=user).values_list("ids", flat=True).first() or []
+
+
 def _listed(user) -> dict:
     managed = by_title(Computer.objects.managed(user))
     orphaned = by_title(_orphaned()) if user.is_staff else []
@@ -152,8 +159,8 @@ def _listed(user) -> dict:
         "orphaned": [_described(each, replaced) for each in orphaned],
         "codes": [_code(each) for each in codes],
         "can_add": user.is_staff,
-        # Računala holds the Docker hosts too, so an administrator with those alone sees it.
         "taskbar": seat.office(),
+        "order": _order(user),
     }
 
 
@@ -310,6 +317,22 @@ async def taskbar(request):
     apps = await _office(request.user, body(request).get("apps"))
     unsent = await seat.spread(apps, link.account(request.user))
     return JsonResponse({"unsent": unsent})
+
+
+@api("PUT")
+def order(request):
+    """Puts the rows given in this order, before those the person placed earlier."""
+    ids = body(request).get("ids")
+    if not isinstance(ids, list) or not all(
+        isinstance(each, str) and len(each) <= 200 for each in ids
+    ):
+        raise Refused(400, "invalid_order")
+    with transaction.atomic():
+        Order.objects.get_or_create(user=request.user)
+        kept = Order.objects.select_for_update().get(user=request.user)
+        kept.ids = list(dict.fromkeys(ids + kept.ids))[:ORDERED]
+        kept.save(update_fields=["ids"])
+    return HttpResponse(status=204)
 
 
 @api("POST", confirmed=("POST",))

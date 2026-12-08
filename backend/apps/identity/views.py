@@ -295,7 +295,7 @@ def _made(application: Application) -> JsonResponse:
 
 
 def _registered(pk) -> Application:
-    """An application the administrator may change: a computer's belongs to Računala."""
+    """An application the administrator may change: a computer's belongs to Infrastructure."""
     found = Application.objects.filter(pk=pk).first()
     if found is None:
         raise Refused(404, "not_found")

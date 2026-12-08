@@ -27,7 +27,7 @@ Any change may ask you to confirm it is you, and the computer records it among i
 
 Ponistra does not open a connection to the guest but asks the computer to open it: the computer is always connected to Ponistra and sends the guest's files over that link. So the guest needs neither SSH nor a public address, and the computer may be behind NAT.
 
-The guest opens as its administrator (root), so everything in it can be seen and changed. That is why Ponistra offers it only to those who manage the computer in Computers. A guest with an owner, such as one person's workspace, opens for that owner alone; the computer does not open it even for its manager.
+The guest opens as its administrator (root), so everything in it can be seen and changed. That is why Ponistra offers it only to those who manage the computer in Infrastructure. A guest with an owner, such as one person's workspace, opens for that owner alone; the computer does not open it even for its manager.
 
 A container opens even when it is not running. A virtual machine opens only while it runs, through the Incus agent inside it.
 
@@ -42,13 +42,13 @@ Deleting in a guest is permanent: Ponistra's trash does not keep it. The first c
 - Only someone who manages at least one computer sees {t:files.computers}.
 - A Windows virtual machine has no Incus agent, so its files do not open.
 - {t:error.guest_offline} The computer is off or has no network; try again once it is connected.
-- {t:error.guest_not_running} Start it in Computers or wait until its agent is up.
+- {t:error.guest_not_running} Start it in Infrastructure or wait until its agent is up.
 - {t:error.guest_owned} Only the guest's owner opens them.
 - {t:error.guest_missing} The guest was deleted or renamed meanwhile; refresh the list.
-- {t:error.guest_unavailable} Incus is not running on the computer; its state shows in Computers.
+- {t:error.guest_unavailable} Incus is not running on the computer; its state shows in Infrastructure.
 - {t:error.guest_refused} The computer refused for another reason, which it records in its tasks.
 - {t:error.docker_missing} The guest has no Docker.
-- {t:error.docker_guest_not_running} Start the guest in Computers.
+- {t:error.docker_guest_not_running} Start the guest in Infrastructure.
 - {t:error.docker_guest_owned} Only its owner opens the Docker of a guest with an owner.
 - {t:error.location_unreachable} and {t:error.location_closed} mean the link to the computer broke; try again.
 

@@ -2834,7 +2834,7 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     notice encrypted to the device: what leaves the installation besides the
     AI and the Telegram messages below, and the administrator's switch stops it.
   - *Exception: critical faults to Telegram* (AL1, 2026-12-07). Off until an
-    administrator names a bot and a chat under *Computers*, *Alarms*, Ponistra sends
+    administrator names a bot and a chat under *Infrastructure*, *Alarms*, Ponistra sends
     Telegram, unencrypted to it, the start, reminder and end of critical
     faults: what is faulty and how, never what a user wrote. A Ponistra OS
     server chosen to watch others gets the same bot and chat over its link

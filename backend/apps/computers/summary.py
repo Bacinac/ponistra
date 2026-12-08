@@ -1,6 +1,6 @@
-"""What the first page of Računala shows of each linked computer (RC42): asked of every machine
-at once, with the shares, sums and counts made here, so the page only reads them. What a machine
-did not say is null, never a zero."""
+"""What the first page of Infrastructure shows of each linked computer (RC42): asked of every
+machine at once, with the shares, sums and counts made here, so the page only reads them. What a
+machine did not say is null, never a zero."""
 
 import asyncio
 import json

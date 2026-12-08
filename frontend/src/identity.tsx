@@ -20,7 +20,7 @@ interface Application {
   client_id: string;
   redirect_uris: string[];
   everyone: boolean;
-  /** A computer's, for its page's sign-in: Računala keeps it, not this list. */
+  /** A computer's, for its page's sign-in: Infrastructure keeps it, not this list. */
   computer: boolean;
   created_at: string;
   used_at: string | null;
