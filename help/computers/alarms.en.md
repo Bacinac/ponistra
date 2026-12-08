@@ -12,7 +12,7 @@ Only an administrator sees and sets the rest of the page.
 
 ### Servers that watch
 
-In the table {t:computers.watch} each server has its row, and the columns are Ponistra and the servers it can watch. Mark what it watches. Beside a marked server is the field {t:computers.watch.address} that server, which Ponistra fills in when both are in one network. Press {t:alarms.save} and confirm it is you. Telegram has to be turned on first.
+In the table {t:computers.watch} each server has its row, and the columns are Ponistra and the servers it can watch. Mark what it watches and confirm it is you; a mark is saved at once. Ponistra finds the other server's address itself when both are in one network, and asks for it otherwise in the window {t:computers.watch.address}. A press on the address beside a mark opens the same window. Telegram has to be turned on first.
 
 ### Addresses and jobs
 

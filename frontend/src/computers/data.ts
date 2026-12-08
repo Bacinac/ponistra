@@ -152,6 +152,12 @@ export interface ServerWatch {
   error: string;
 }
 
+/** What a server is to watch, each other server by its id with its address. */
+export interface Watches {
+  ponistra: boolean;
+  computers: Record<string, string>;
+}
+
 export interface Answers {
   language: 'hr' | 'en';
   keyboard: '' | 'us' | 'hr';
@@ -332,20 +338,32 @@ export const useQuiet = (id: string) =>
     patchJson<void>(`/api/computers/${id}`, change),
   );
 
+/** How the targets answer changes by the minute and announces nothing, so the page asks. */
 export function useServerWatch(id: string) {
   return useQuery(
     {
       queryKey: [...LIST, id, 'watch'],
       queryFn: () => getFreshJson<ServerWatch>(`/api/computers/${id}/watch`),
+      refetchInterval: 60_000,
     },
     useClient(),
   );
 }
 
-export const useServerWatchSaved = (id: string) =>
-  useChanged((given: { ponistra: boolean; computers: Record<string, string> }) =>
-    putJson<ServerWatch>(`/api/computers/${id}/watch`, given),
+export function useServerWatchSaved(id: string) {
+  const client = useClient();
+  const queryKey = [...LIST, id, 'watch'];
+  return useMutation(
+    {
+      mutationFn: (given: Watches) => putJson<ServerWatch>(`/api/computers/${id}/watch`, given),
+      onSuccess: async (watch) => {
+        await client.cancelQueries({ queryKey });
+        client.setQueryData(queryKey, watch);
+      },
+    },
+    client,
   );
+}
 
 export const useSecretOpened = (id: string) =>
   useChanged((secret: Secret) =>

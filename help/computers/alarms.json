@@ -15,7 +15,8 @@
     "backend/apps/computers/watching.py#wanted": "3dbe07cefc5b",
     "frontend/src/computers/alarms.tsx#AlarmsView": "c617f6a6f850",
     "frontend/src/computers/alarms.tsx#Problems": "4d5fa7177ab4",
-    "frontend/src/computers/alarms.tsx#Watched": "05db1b493ea9",
+    "frontend/src/computers/alarms.tsx#Watching": "7151a5d0dda1",
+    "frontend/src/computers/alarms.tsx#Watcher": "0a71fc72d2dd",
     "frontend/src/computers/alarms.tsx#Chosen": "f3713a18ac93",
     "backend/apps/health/views.py#problems": "e6f5ffe0d955"
   }

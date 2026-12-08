@@ -3548,7 +3548,6 @@ export const hr = {
   'docker.state.removing': 'uklanja se',
   'docker.state.unhealthy': 'nezdrav',
   'docker.state.dead': 'neispravan',
-  'docker.all': 'Svi kontejneri',
   'docker.kind.containers': 'Kontejneri',
   'docker.kind.images': 'Slike',
   'docker.kind.volumes': 'Volumeni',

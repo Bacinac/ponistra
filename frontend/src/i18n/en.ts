@@ -3561,7 +3561,6 @@ export const en: Record<MessageKey, string> = {
   'docker.state.removing': 'being removed',
   'docker.state.unhealthy': 'unhealthy',
   'docker.state.dead': 'dead',
-  'docker.all': 'All containers',
   'docker.kind.containers': 'Containers',
   'docker.kind.images': 'Images',
   'docker.kind.volumes': 'Volumes',

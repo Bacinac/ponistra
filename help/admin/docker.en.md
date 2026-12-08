@@ -24,7 +24,7 @@ The message {t:docker.noCandidates} means you own no SFTP location that is not a
 
 ### All hosts
 
-{t:docker.all} in the left column of [Infrastructure](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the host's page. Hosts with a failure come first, and one that does not answer says why.
+{t:docker.kind.containers} in the left column of [Infrastructure](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the host's page. Hosts with a failure come first, and one that does not answer says why.
 
 Failed are the containers that keep restarting, are dead or {t:docker.state.unhealthy}, or ended with an error. One that did its work and ended, or that somebody stopped, is not a failure.
 

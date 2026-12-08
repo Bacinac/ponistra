@@ -412,7 +412,10 @@ test('the left column is grouped and each group is put in an order of its own', 
     within(side.getByRole('region', { name: group }))
       .getAllByRole('listitem')
       .map((row) => within(row).getByRole('link').getAttribute('href'));
-  await side.findByRole('link', { name: /nas/ });
+  await side.findByRole('link', { name: /vrt/ });
+  expect(side.queryByRole('link', { name: /nas/ })).toBeNull();
+  await user.click(side.getByRole('link', { name: 'Kontejneri' }));
+  expect(await side.findByRole('link', { name: /nas/ })).toBeTruthy();
   expect(rows('Poslužitelji')).toEqual(['/computers/vrt', '/computers/arhiva']);
   expect(rows('Radne stanice')).toEqual(['/computers/blagajna']);
 
@@ -715,16 +718,21 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
 
   const watches = screen.getByRole('region', { name: 'Poslužitelji nadziru' });
   await user.click(await within(watches).findByLabelText('Recepcija: drugi'));
-  expect(within(watches).getByLabelText('Recepcija: Adresa poslužitelja drugi')).toHaveProperty(
-    'value',
-    '192.168.1.20',
-  );
-  await user.click(within(watches).getByRole('button', { name: 'Spremi' }));
   await within(watches).findAllByText('Inačica Ponistra OS-a na poslužitelju ne može nadzirati.');
   expect(sent[1]).toEqual({ ponistra: false, computers: { [OLD]: '192.168.1.20' } });
+
+  await user.click(
+    within(watches).getByRole('button', { name: 'Recepcija: Adresa poslužitelja drugi' }),
+  );
+  const address = await screen.findByRole('textbox', { name: 'Adresa poslužitelja drugi' });
+  await user.clear(address);
+  await user.type(address, '10.0.0.2');
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent[2]).toEqual({ ponistra: false, computers: { [OLD]: '10.0.0.2' } });
 });
 
-test('a computer is renamed beside its name, and an older image says it cannot', async () => {
+test('a computer is renamed from a press on its name, and an older image says it cannot', async () => {
   const sent: unknown[] = [];
   let old = true;
   serve({
@@ -751,7 +759,11 @@ test('a computer is renamed beside its name, and an older image says it cannot',
     },
   });
   const { user } = open(`/computers/${ID}`);
-  await user.click(await screen.findByRole('button', { name: 'Preimenuj' }));
+  await user.pointer({
+    keys: '[MouseRight]',
+    target: await screen.findByRole('heading', { level: 1, name: desk.title }),
+  });
+  await user.click(await screen.findByRole('menuitem', { name: 'Preimenuj' }));
   const dialog = within(await screen.findByRole('dialog'));
   await user.type(dialog.getByLabelText('Naziv'), ' Prijam ');
   await user.click(dialog.getByRole('button', { name: 'Preimenuj' }));

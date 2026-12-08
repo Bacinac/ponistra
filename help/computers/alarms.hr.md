@@ -12,7 +12,7 @@ Ostalo na stranici vidi i postavlja samo administrator.
 
 ### Poslužitelji koji nadziru
 
-U tablici {t:computers.watch} svaki poslužitelj ima svoj redak, a stupci su Ponistra i poslužitelji koje može nadzirati. Označite koga nadzire. Uz označeni poslužitelj je polje {t:computers.watch.address}, koje Ponistra popuni kad su oba u istoj mreži. Pritisnite {t:alarms.save} i potvrdite da ste to vi. Prije toga treba uključiti Telegram.
+U tablici {t:computers.watch} svaki poslužitelj ima svoj redak, a stupci su Ponistra i poslužitelji koje može nadzirati. Označite koga nadzire i potvrdite da ste to vi; oznaka se sprema odmah. Adresu drugog poslužitelja Ponistra nađe sama kad su oba u istoj mreži, a inače je pita u prozoru {t:computers.watch.address}. Isti prozor otvara pritisak na adresu uz oznaku. Prije toga treba uključiti Telegram.
 
 ### Adrese i poslovi
 

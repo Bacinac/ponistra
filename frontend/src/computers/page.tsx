@@ -30,7 +30,9 @@ import { StateDot } from '../machines/Line';
 import { titled as capitalised } from '../machines/names';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { MachineSlots, type Slots } from '../machines/slots';
+import { ContextMenuArea, MenuItem } from '../menu';
 import { usePeople } from '../people';
+import { useMenuPress } from '../press';
 import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
 import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
@@ -140,8 +142,26 @@ export function ComputersPage() {
   );
 }
 
+const heading = 'px-2 text-xs font-semibold uppercase';
+
 function SideHeading({ children }: { children: ReactNode }) {
-  return <h2 className="px-2 text-xs font-semibold text-muted uppercase">{children}</h2>;
+  return <h2 className={`${heading} text-muted`}>{children}</h2>;
+}
+
+/** A heading that opens a page of its own. */
+function SideLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <h2 className="flex">
+      <NavLink
+        to={to}
+        className={({ isActive }) =>
+          `${heading} -my-1 flex flex-1 items-center gap-2 rounded py-1 hover:bg-hover ${isActive ? 'text-accent' : 'text-muted'}`
+        }
+      >
+        {children}
+      </NavLink>
+    </h2>
+  );
 }
 
 function Side({ listed }: { listed: Listed }) {
@@ -260,16 +280,6 @@ function Side({ listed }: { listed: Listed }) {
           {watchError(unwatched.error, t)}
         </p>
       )}
-      <section className="flex flex-col gap-0.5">
-        <NavLink to="/computers/alarms" className={sideRow}>
-          {t('computers.alarms')}
-        </NavLink>
-        {listed.can_add && (
-          <NavLink to="/computers/sites" className={sideRow}>
-            {t('sites.title')}
-          </NavLink>
-        )}
-      </section>
       {machines.length > 0 && (
         <ChoiceList
           items={machines}
@@ -324,11 +334,11 @@ function Side({ listed }: { listed: Listed }) {
         </ChoiceList>
       )}
       <section aria-label={t('docker.kind.containers')} className="flex flex-col gap-1">
-        <SideHeading>{t('docker.kind.containers')}</SideHeading>
-        <NavLink end to="/computers/containers" className={sideRow}>
-          {t('docker.all')}
-        </NavLink>
-        {hosts.length > 0 && (
+        <SideLink to="/computers/containers">
+          {t('docker.kind.containers')}
+          {hosts.some(failing) && <StateDot state="bad" />}
+        </SideLink>
+        {hosts.length > 0 && pathname.startsWith('/computers/containers') && (
           <ChoiceList
             items={hosts}
             idOf={(host) => host.host}
@@ -346,6 +356,8 @@ function Side({ listed }: { listed: Listed }) {
           </ChoiceList>
         )}
       </section>
+      <SideLink to="/computers/alarms">{t('computers.alarms')}</SideLink>
+      {listed.can_add && <SideLink to="/computers/sites">{t('sites.title')}</SideLink>}
       {listed.codes.length > 0 && (
         <section aria-label={t('computers.codes')} className="flex flex-col gap-0.5">
           <SideHeading>{t('computers.codes')}</SideHeading>
@@ -462,6 +474,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes(MACHINE_ROUTES);
   const [renaming, setRenaming] = useState(false);
+  const press = useMenuPress();
   const docker = useEverywhere(detail.id, app).data?.hosts;
   const [search] = useSearchParams();
   const backups = useMatch('/computers/:id/backups') !== null;
@@ -495,19 +508,20 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <div className="flex items-center gap-1">
-          <h1 className="text-lg font-semibold">{detail.title}</h1>
-          <button
-            type="button"
-            className={iconButton}
-            aria-label={t('computers.rename')}
-            title={t('computers.rename')}
-            disabled={!detail.connected}
-            onClick={() => setRenaming(true)}
-          >
-            <Pencil size={14} aria-hidden />
-          </button>
-        </div>
+        <ContextMenuArea
+          items={
+            <MenuItem
+              icon={Pencil}
+              label={t('computers.rename')}
+              disabled={!detail.connected}
+              onSelect={() => setRenaming(true)}
+            />
+          }
+        >
+          <h1 {...press} className="text-lg font-semibold select-none [-webkit-touch-callout:none]">
+            {detail.title}
+          </h1>
+        </ContextMenuArea>
         {renaming && <TitleDialog computer={detail} onClose={() => setRenaming(false)} />}
         <span className={`text-sm ${detail.connected ? 'text-accent' : 'text-muted'}`}>
           {detail.connected

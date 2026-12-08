@@ -24,7 +24,7 @@ Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a 
 
 ### Svi domaćini
 
-{t:docker.all} u lijevom stupcu [Infrastrukture](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na njegovu stranicu. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog.
+{t:docker.kind.containers} u lijevom stupcu [Infrastrukture](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na njegovu stranicu. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog.
 
 U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u stanju {t:docker.state.unhealthy} i oni koji su završili s greškom. Kontejner koji je odradio svoje i završio, ili ga je netko zaustavio, nije kvar.
 
