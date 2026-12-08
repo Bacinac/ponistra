@@ -60,9 +60,23 @@ report() {
 		part restart sh -c 'needs-restarting -r >/dev/null; case $? in 0) echo no ;; 1) echo yes ;; *) exit 2 ;; esac'
 	fi
 	if has docker; then
-		part containers sh -c 'ids=$(docker ps -aq --no-trunc) || exit 1
-[ -z "$ids" ] || docker inspect --type container --format "{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}" $ids ||
-	[ "$ids" != "$(docker ps -aq --no-trunc)" ]'
+		part containers sh -c '
+told() {
+	ids=$(docker ps -aq --no-trunc) || return 1
+	[ -z "$ids" ] || docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}" $ids ||
+		[ "$ids" != "$(docker ps -aq --no-trunc)" ]
+}
+code=0 rootless=
+for socket in /run/user/*/docker.sock; do
+	[ -S "$socket" ] || continue
+	rootless=yes
+	(export DOCKER_HOST="unix://$socket" && told "$(stat -c %U "$socket")") || code=1
+done
+# Where users run Docker of their own, the one of root may be off on purpose.
+if [ -z "$rootless" ] || systemctl -q is-enabled docker.service docker.socket || systemctl -q is-active docker.service; then
+	told "" || code=1
+fi
+exit $code'
 	fi
 }
 

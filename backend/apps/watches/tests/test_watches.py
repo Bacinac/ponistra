@@ -219,7 +219,8 @@ def told(**changed) -> str:
         "      976630464 blocks super 1.2 [2/2] [UU]\n\nunused devices: <none>",
         "units": "",
         "restart": "no",
-        "containers": "/web|running|0|false|healthy\n/done|exited|0|false|\n"
+        "containers": "ts/web|running|0|false|healthy\n"
+        "/web|running|0|false|healthy\n/done|exited|0|false|\n"
         "/stopped|exited|137|false|",
         **changed,
     }
@@ -251,7 +252,8 @@ def test_a_server_posts_its_state_and_the_next_report_measures_it(client, admin)
     assert (read["system"], read["cores"], read["restart"]) == ("Ubuntu 22.04.5 LTS", 2, False)
     assert (read["cpu"], read["memory"], read["network"]) == (30.0, 40.0, 100.0)
     assert read["disk"] == {"name": "/", "share": 50.0, "full": False}
-    assert read["counts"] == {"total": 3, "running": 1, "failed": 0}
+    assert read["counts"] == {"total": 4, "running": 2, "failed": 0}
+    assert [each["name"] for each in read["containers"]] == ["done", "stopped", "ts/web", "web"]
     assert read["history"]["cpu"] == [30.0]
     assert "counters" not in read
 

@@ -15,7 +15,7 @@ The menu on the server's page offers {t:watches.edit} for the name, {t:docker.pa
 
 The command sets up the script `/usr/local/sbin/ponistra-server`, its secret address in `/etc/ponistra-server.conf` and a systemd timer. The script sends the state to Ponistra over HTTPS, so it works behind a firewall too. Ponistra does not sign in to the server, has no rights there and does not change the script by itself; the same command sets up a new version.
 
-The page shows the processor, memory, disks and network, the system, {t:watches.uptime}, the load, {t:watches.cores}, {t:watches.restart}, {t:watches.units}, {t:watches.arrays} (mdraid and ZFS) and Docker containers. Processor and network are the average between two reports, so after the first there are none yet. What the server does not have or cannot read says {t:computers.unsaid}. Memory that ZFS uses as its cache counts as free.
+The page shows the processor, memory, disks and network, the system, {t:watches.uptime}, the load, {t:watches.cores}, {t:watches.restart}, {t:watches.units}, {t:watches.arrays} (mdraid and ZFS) and Docker containers, also those of users who run Docker of their own (rootless), with the user before the name. Processor and network are the average between two reports, so after the first there are none yet. What the server does not have or cannot read says {t:computers.unsaid}. Memory that ZFS uses as its cache counts as free.
 
 The administrators are told of:
 
