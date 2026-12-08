@@ -11,6 +11,7 @@ import { newQueryClient } from '../root';
 import { serve } from '../testing';
 import { ContainersView } from './all';
 import { FailedContainers, GuestCount } from './guest';
+import { DockerLine } from './line';
 import { Stacks } from './stacks';
 
 const NAS = '5d2f0c4e-1a7b-4c3d-9e8f-0a1b2c3d4e5f';
@@ -169,4 +170,28 @@ test("A machine's pages count a guest's containers and name those that failed, a
   expect(screen.getByTestId('dok').textContent).toContain('2 / 3');
   expect(screen.getByTestId('plain').childElementCount).toBe(0);
   expect(asked).toEqual([URED]);
+});
+
+test('A Docker host someone stopped says so and counts as no failure', async () => {
+  const STOPPED = {
+    host: `${URED}/dok`,
+    name: 'ured / dok',
+    computer: URED,
+    guest: 'dok',
+    stopped: true,
+  };
+  serve({
+    'GET /api/containers/all': () => ({
+      hosts: [STOPPED],
+    }),
+  });
+  show(
+    <>
+      <DockerLine host={STOPPED} />
+      <FailedContainers computer={URED} />
+    </>,
+  );
+  const host = await screen.findByRole('article', { name: 'ured / dok' });
+  expect(within(host).getByText('Ugašen')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Kontejneri koji ne rade' })).toBeNull();
 });

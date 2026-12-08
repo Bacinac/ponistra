@@ -23,6 +23,8 @@
   --focus: light-dark(var(--petrol), #93c7b1);
   --danger: light-dark(#a62f32, #ffa99f);
   --on-danger: light-dark(#ffffff, #391a18);
+  /* What someone stopped on purpose: it does not run, and nothing is wrong with it. */
+  --stopped: light-dark(#9a6c00, #fcc419);
   /* What the model does for the user (the microphone, a sentence AI read), set apart from the
      brand's petrol and sage. */
   --ai: light-dark(#6a3fb5, #cdb9f6);
@@ -111,6 +113,7 @@
   --color-focus: var(--focus);
   --color-danger: var(--danger);
   --color-on-danger: var(--on-danger);
+  --color-stopped: var(--stopped);
   --color-ai: var(--ai);
   --color-ai-soft: var(--ai-soft);
   --color-mark: var(--mark);

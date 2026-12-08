@@ -279,7 +279,7 @@ test("what Ponistra adds stands in a guest's row, on its page, on Overview and a
     guestContainers: ({ name }: { name: string }) =>
       name === 'web' ? <button type="button">containers of {name}</button> : null,
     failedContainers: <p>failed containers</p>,
-    system: <p>management</p>,
+    access: <p>management</p>,
   };
   const router = open('/', slots);
   expect(await screen.findByText('failed containers')).toBeTruthy();
@@ -1242,7 +1242,7 @@ test('a disk whose SMART cannot be read shows a dash, and temperatures are whole
     ...signedIn('desktop'),
     'GET /api/v1/hardware': {
       body: {
-        temperatures: [{ name: 'Composite', celsius: 32.85, critical: 84.85 }],
+        temperatures: [{ sensor: 'coretemp', label: 'Core 0', celsius: 32.85, critical: 84.85 }],
         disks: [
           {
             name: 'sda',
@@ -1263,7 +1263,7 @@ test('a disk whose SMART cannot be read shows a dash, and temperatures are whole
   expect(screen.queryByText(unread)).toBeNull();
   cleanup();
   open('/system');
-  expect(await screen.findByText('33 °C')).toBeTruthy();
+  expect(await screen.findAllByText('33 °C')).toHaveLength(2);
   expect(screen.getByText('85 °C')).toBeTruthy();
 });
 
@@ -1584,4 +1584,54 @@ test('an alert of a guest without its own updates turns them on; an older image 
   await user.click(await screen.findByRole('button', { name: 'Turn on' }));
   expect(await screen.findByText('no package archive answers')).toBeTruthy();
   expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
+});
+
+test('temperatures stand by device, the processor first, with their course once the machine keeps one', async () => {
+  const disk = (name: string, model: string, temperature: number) => ({
+    name,
+    model,
+    size: 1e12,
+    transport: 'nvme',
+    rotational: false,
+    smart: { passed: true, temperature },
+  });
+  const body = {
+    temperatures: [
+      { sensor: 'acpitz', label: 'temp1', celsius: 28, device: 'acpitz' },
+      { sensor: 'coretemp', label: 'Core 0', celsius: 58, critical: 100, device: 'coretemp' },
+      { sensor: 'coretemp', label: 'Core 1', celsius: 61, critical: 100, device: 'coretemp' },
+      { sensor: 'nvme', label: 'Composite', celsius: 81, critical: 85, device: 'nvme0' },
+    ],
+    disks: [disk('nvme0n1', 'Hot', 81), disk('nvme1n1', 'Cool', 45)],
+    batteries: [],
+    errors: [],
+  };
+  const heat = { acpitz: 28, coretemp: 60, nvme0: 80, nvme1: 45 };
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/hardware': { body },
+    'GET /api/v1/pressure/history': {
+      body: {
+        step: 60,
+        points: [
+          sample('2026-11-25T08:59:00Z'),
+          { ...sample('2026-11-25T09:00:00Z'), heat },
+          { ...sample('2026-11-25T09:01:00Z'), heat },
+        ],
+      },
+    },
+  });
+  open('/system');
+  const part = within(await screen.findByRole('region', { name: 'Temperatures' }));
+  const meters = part.getAllByRole('meter');
+  expect(meters.map((each) => [each.ariaLabel, each.ariaValueNow])).toEqual([
+    ['Processor', '61'],
+    ['Hot', '81'],
+    ['Cool', '45'],
+  ]);
+  expect(meters.map((each) => each.firstElementChild!.classList.contains('bg-danger'))).toEqual([
+    false,
+    true,
+    false,
+  ]);
 });

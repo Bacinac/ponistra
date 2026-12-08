@@ -75,8 +75,10 @@ def test_a_daemon_reached_as_a_location_and_as_a_guest_is_one_host(courses):
     guest = {"host": "machine/web", "guest": "web", "daemon": ("one", "one")} | counted
     other = {"host": "other", "daemon": ("two", "two")} | counted
 
+    known = {"location": ("one", "one"), "machine/web": ("one", "one")}
+
     def hosts(*found: dict) -> list[str]:
-        return [each["host"] for each in views._once([{**each} for each in found])]
+        return [each["host"] for each in views._once([{**each} for each in found], [], known)]
 
     down = {"host": "location", "error": "docker_down"}
     assert hosts(down, guest, other) == ["machine/web", "other"]

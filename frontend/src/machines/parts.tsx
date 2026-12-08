@@ -83,11 +83,12 @@ export function Loaded<T>({
   return <p className="text-sm text-muted">{t('machine.loading')}</p>;
 }
 
-export type Tone = 'ok' | 'bad' | 'quiet';
+export type Tone = 'ok' | 'bad' | 'stopped' | 'quiet';
 
 const TONES: Record<Tone, string> = {
   ok: 'border-accent text-accent',
   bad: 'border-danger text-danger',
+  stopped: 'border-stopped text-stopped',
   quiet: 'border-line text-muted',
 };
 
@@ -143,10 +144,15 @@ export function Meter({
   share,
   label,
   kind = 'use',
+  alarmed = ALARMED[kind](share),
+  said,
 }: {
   share: number;
   label: string;
   kind?: 'use' | 'charge' | 'progress';
+  alarmed?: boolean;
+  /** What stands for the share in its own unit. */
+  said?: string;
 }) {
   const { percent } = useFormats();
   const clamped = Math.max(0, Math.min(100, share));
@@ -161,12 +167,12 @@ export function Meter({
         className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-panel"
       >
         <div
-          className={`h-full rounded-full ${ALARMED[kind](clamped) ? 'bg-danger' : 'bg-accent'}`}
+          className={`h-full rounded-full ${alarmed ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${clamped}%` }}
         />
       </div>
       <span className="w-14 shrink-0 text-right text-xs text-muted tabular-nums">
-        {percent(clamped)}
+        {said ?? percent(clamped)}
       </span>
     </div>
   );

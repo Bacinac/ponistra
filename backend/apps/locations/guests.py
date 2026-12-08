@@ -64,7 +64,8 @@ def _offered(guest: dict, account: str) -> bool:
 
 async def listed(user, computer: object = None) -> list[dict]:
     """Every machine the user manages, or the one named, with the guests it offers them, as each
-    machine answers now; one off its link says so and the rest are listed all the same."""
+    machine answers now; one off its link says so and the rest are listed all the same. A guest
+    `aside` is one a restore replaced or another machine's copy."""
     account = link.account(user)
     if computer is None:
         computers = await database(lambda: by_title(_managed(user)))()
@@ -86,6 +87,7 @@ async def listed(user, computer: object = None) -> list[dict]:
                     "status": guest["status"],
                     "recipe": guest.get("recipe", ""),
                     "started": guest.get("last_used_at", ""),
+                    "aside": bool(guest.get("replaced_at") or guest.get("standby_copy")),
                 }
                 for guest in sorted(json.loads(body), key=lambda guest: guest["name"])
                 if _offered(guest, account)

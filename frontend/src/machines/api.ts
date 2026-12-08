@@ -341,11 +341,19 @@ export type Span = (typeof SPANS)[number];
 export interface History {
   guest?: string;
   step: number;
-  points: { at: string; values: Values }[];
+  /** `heat` is the machine's temperature by device; an older agent kept none. */
+  points: { at: string; values: Values; heat?: Record<string, number> }[];
 }
 
 export interface HardwareState {
-  temperatures: { sensor: string; label: string; celsius: number; critical?: number }[];
+  temperatures: {
+    sensor: string;
+    label: string;
+    celsius: number;
+    critical?: number;
+    /** The disk the sensor measures (`nvme0`, `sda`), else the driver; an older agent does not say. */
+    device?: string;
+  }[];
   disks: {
     name: string;
     model: string;

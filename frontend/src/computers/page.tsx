@@ -16,7 +16,13 @@ import {
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ContainersView } from '../containers/all';
 import { ContainerView } from '../containers/container';
-import { failing, FailedContainers, GuestContainers, GuestCount } from '../containers/guest';
+import {
+  failing,
+  FailedContainers,
+  GuestContainers,
+  GuestCount,
+  hostDot,
+} from '../containers/guest';
 import { hostHref, useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
@@ -27,6 +33,7 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { unsupported, useMachine } from '../machines/api';
 import { StateDot } from '../machines/Line';
+import { card } from '../machines/parts';
 import { titled as capitalised } from '../machines/names';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { MachineSlots, type Slots } from '../machines/slots';
@@ -349,7 +356,7 @@ function Side({ listed }: { listed: Listed }) {
           >
             {(host, { opener }) => (
               <NavLink {...opener} to={hostHref(host.host)} className={`${sideRow} flex-1`}>
-                <StateDot state={failing(host) ? 'bad' : 'on'} />
+                <StateDot state={hostDot(host)} />
                 <span className="truncate">{host.name}</span>
               </NavLink>
             )}
@@ -502,7 +509,12 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
         </QueryClientProvider>
       ),
       restart: <Alone id={detail.id} />,
-      system: <Manage detail={detail} listed={listed} />,
+      access: <Access detail={detail} listed={listed} />,
+      removal: (
+        <div className={card}>
+          <Removal detail={detail} />
+        </div>
+      ),
     }),
     [app, detail, listed, docker],
   );
@@ -568,15 +580,27 @@ function Alone({ id }: { id: string }) {
   );
 }
 
-function Manage({ detail, listed }: { detail: Detail; listed: Listed }) {
+/** Who manages the machine, what a workstation is set to, and the keys Ponistra keeps. */
+function Access({ detail, listed }: { detail: Detail; listed: Listed }) {
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      {workstation(detail) && <RemoteHelp detail={detail} />}
-      <PeopleList detail={detail} people="managers" />
-      {workstation(detail) && <Workstation detail={detail} listed={listed} />}
-      <Secrets detail={detail} />
-      <Removal detail={detail} />
-    </div>
+    <>
+      {workstation(detail) && (
+        <div className={card}>
+          <RemoteHelp detail={detail} />
+        </div>
+      )}
+      <div className={card}>
+        <PeopleList detail={detail} people="managers" />
+      </div>
+      {workstation(detail) && (
+        <div className={card}>
+          <Workstation detail={detail} listed={listed} />
+        </div>
+      )}
+      <div className={card}>
+        <Secrets detail={detail} />
+      </div>
+    </>
   );
 }
 

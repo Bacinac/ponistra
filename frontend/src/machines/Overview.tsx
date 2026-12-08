@@ -119,7 +119,7 @@ function DownGuests() {
               >
                 {guest.name}
               </Link>
-              <Pill tone={statusTone(guest.status)}>{guest.status}</Pill>
+              <Pill tone={statusTone(guest)}>{guest.status}</Pill>
               {held && <Held reason={held} />}
               {guest.error && <span className="text-danger">{guest.error}</span>}
             </li>

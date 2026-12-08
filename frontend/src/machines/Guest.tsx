@@ -149,7 +149,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
             {guest.name}
-            <Pill tone={statusTone(guest.status)}>{guest.status}</Pill>
+            <Pill tone={statusTone(guest)}>{guest.status}</Pill>
           </h2>
           <div className="flex flex-wrap gap-2">
             {running &&

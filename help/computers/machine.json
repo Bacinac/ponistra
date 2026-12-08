@@ -24,7 +24,7 @@
   "describes": {
     "frontend/src/machines/Overview.tsx#Overview": "c19e0a0c1064",
     "frontend/src/machines/Overview.tsx#down": "0cb968c6670c",
-    "frontend/src/machines/System.tsx#System": "ec829209c661",
+    "frontend/src/machines/System.tsx#System": "b218f89c3af3",
     "frontend/src/machines/Guests.tsx#GuestGroups": "59ace316cfa3",
     "frontend/src/machines/Backups.tsx#BackupParts": "183c0fa3d29f",
     "frontend/src/machines/Backups.tsx#GuestBackup": "6384adca5605",
@@ -35,12 +35,12 @@
     "frontend/src/machines/Covered.tsx#CoveredList": "f4ca4e2085f8",
     "frontend/src/machines/Disks.tsx#Pools": "55619f60b517",
     "frontend/src/machines/Ponistra.tsx#PonistraHere": "5d2e1bbe2d92",
-    "frontend/src/machines/MachinePage.tsx#SignIn": "e45c02f21e40",
+    "frontend/src/machines/MachinePage.tsx#SignIn": "c84571afd956",
     "frontend/src/machines/MachinePage.tsx#Session": "d0470048466f",
     "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "279123ad52af",
     "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de",
     "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
     "backend/apps/computers/cloud.py#returned": "35094ceea539",
-    "frontend/src/machines/System.tsx#MachinePart": "449d71dfbb00"
+    "frontend/src/machines/System.tsx#MachinePart": "87eb7b9eb89b"
   }
 }

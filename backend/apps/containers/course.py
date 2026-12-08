@@ -13,9 +13,11 @@ from datetime import UTC, datetime
 from itertools import batched
 from typing import NamedTuple
 
+from apps.core.asyncdb import database
 from apps.locations.remote import Failed
 
 from .engine import STOPPED, Engine, part, passing, path_of
+from .models import Daemon
 
 log = logging.getLogger(__name__)
 
@@ -132,10 +134,14 @@ def daemon_of(info: dict) -> tuple[str, str]:
     return info.get("ID", ""), info.get("Name", "")
 
 
-def daemon(host: str) -> tuple[str, str] | None:
-    """The daemon the host last was, which tells one reached by two ways when one way fails."""
-    found = _courses.get(host)
-    return found and found.daemon
+def daemons() -> dict[str, tuple[str, str]]:
+    """The daemon each host last was, which tells one reached by two ways when one way fails."""
+    return {each.host: (each.key, each.name) for each in Daemon.objects.all()}
+
+
+def _remembered(host: str, daemon: tuple[str, str]) -> None:
+    key, name = daemon
+    Daemon.objects.update_or_create(host=host, defaults={"key": key, "name": name})
 
 
 def twinned(host: str) -> bool:
@@ -287,6 +293,7 @@ def _old(found: Course) -> bool:
 async def _sampled(host: str, read, disk: Disk | None) -> None:
     [info] = await read([path_of("/info")])
     found = _kept(host, info)
+    await database(_remembered)(host, found.daemon)
     before: dict[str, tuple[str, Counted]] | None = None
     since, rounds = 0.0, 0
     while True:

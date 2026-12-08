@@ -4,11 +4,12 @@ import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import { Sparkline } from './Chart';
 
-export type Dot = 'on' | 'off' | 'bad';
+export type Dot = 'on' | 'off' | 'stopped' | 'bad';
 
 const DOTS: Record<Dot, string> = {
   on: 'fill-accent text-accent',
   off: 'text-muted',
+  stopped: 'fill-stopped text-stopped',
   bad: 'fill-danger text-danger',
 };
 

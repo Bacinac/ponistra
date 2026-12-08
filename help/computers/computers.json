@@ -15,8 +15,8 @@
   ],
   "describes": {
     "frontend/src/computers/page.tsx#ComputersPage": "ec8596316d73",
-    "frontend/src/computers/page.tsx#Side": "c192ce98c325",
-    "frontend/src/computers/page.tsx#Pages": "dca30b9b7a31",
+    "frontend/src/computers/page.tsx#Side": "c523a8a7f99b",
+    "frontend/src/computers/page.tsx#Pages": "faa4305287ad",
     "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",
     "frontend/src/computers/page.tsx#Removal": "ed8462636c2a",
@@ -48,7 +48,7 @@
     "backend/apps/computers/summary.py#summary": "75dc1ccc5544",
     "frontend/src/computers/cards.tsx#urgent": "c24797f8b2f9",
     "frontend/src/computers/cards.tsx#ComputerLine": "7179ac6f3f52",
-    "frontend/src/containers/line.tsx#DockerLine": "5bb82e93f744",
+    "frontend/src/containers/line.tsx#DockerLine": "e5681167e1c5",
     "backend/apps/computers/faults.py#grace": "ad24b8f53bc8",
     "backend/apps/containers/course.py#ailment": "24ef20fab64c"
   }

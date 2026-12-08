@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import { Line, Lines, Measure, Tile } from '../machines/Line';
 import { useFormats } from '../machines/parts';
 import { hostError, hostHref, type HostLine } from './data';
+import { hostDot } from './guest';
 
 /** The containers of the hosts together; a host that gave none leaves the sum unknown. */
 export function ContainersTile({ to, hosts }: { to: string; hosts: HostLine[] }) {
@@ -60,7 +61,7 @@ export function DockerLine({ host }: { host: HostLine }) {
     <div className="rounded-lg border border-line bg-raised">
       <Line
         label={host.name}
-        state={!host.counts || host.counts.failed ? 'bad' : 'on'}
+        state={hostDot(host)}
         title={
           <h2 className="truncate font-semibold">
             <Link to={href} className="hover:underline">
@@ -70,7 +71,9 @@ export function DockerLine({ host }: { host: HostLine }) {
         }
         detail="Docker"
       >
-        {host.counts ? (
+        {host.stopped ? (
+          <p className="col-span-full text-sm text-stopped">{t('docker.hostStopped')}</p>
+        ) : host.counts ? (
           <>
             <Measure
               to={href}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
+import type { Dot } from '../machines/Line';
 import {
   containerHref,
   dockerError,
@@ -22,7 +23,7 @@ function useGuestHost(computer: string, guest: string) {
 export function GuestCount({ computer, guest }: { computer: string; guest: string }) {
   const { t, formatNumber } = useI18n();
   const found = useGuestHost(computer, guest);
-  if (!found) return null;
+  if (!found || found.stopped) return null;
   if (!found.counts) return <span className={failure}>{hostError(found, t)}</span>;
   const { running, total, failed } = found.counts;
   return (
@@ -40,6 +41,7 @@ export function GuestCount({ computer, guest }: { computer: string; guest: strin
 /** A guest's containers by stack on its page. */
 export function GuestContainers({ host }: { host: HostLine }) {
   const { t } = useI18n();
+  if (host.stopped) return null;
   if (!host.counts) return <p className={failure}>{hostError(host, t)}</p>;
   return <Stacks host={host.host} />;
 }
@@ -68,7 +70,11 @@ export function Failing({ host }: { host: HostLine }) {
   );
 }
 
-export const failing = (host: HostLine) => !host.counts || host.counts.failed > 0;
+export const failing = (host: HostLine) =>
+  !host.stopped && (!host.counts || host.counts.failed > 0);
+
+export const hostDot = (host: HostLine): Dot =>
+  host.stopped ? 'stopped' : failing(host) ? 'bad' : 'on';
 
 /** What of Docker in the machine's guests does not work; nothing while all of it works. */
 export function FailedContainers({ computer }: { computer: string }) {

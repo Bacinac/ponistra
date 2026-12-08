@@ -184,6 +184,8 @@ export interface HostLine {
   name: string;
   computer?: string;
   guest?: string;
+  /** Someone stopped the guest, which is no failure. */
+  stopped?: boolean;
   counts?: Counts;
   failed?: Container[];
   cpu?: number | null;

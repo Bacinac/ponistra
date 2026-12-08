@@ -25,8 +25,10 @@ export interface Slots {
   failedContainers?: ReactNode;
   /** In the question before the server restarts. */
   restart?: ReactNode;
+  /** On System: who manages the machine and the keys Ponistra keeps. */
+  access?: ReactNode;
   /** At the end of System. */
-  system?: ReactNode;
+  removal?: ReactNode;
   cloud?: CloudDrives;
 }
 

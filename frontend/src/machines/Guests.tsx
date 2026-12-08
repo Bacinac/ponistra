@@ -33,10 +33,11 @@ import { useSlots } from './slots';
 import { Held, StandbyCopies } from './Standby';
 import { Transfer } from './Transfer';
 
-export function statusTone(status: string): Tone {
+/** A guest put aside by a restore or standing by as another machine's copy rests as it should. */
+export function statusTone({ status, replaced_at, standby_copy }: Guest): Tone {
   if (status === 'Running') return 'ok';
   if (status === 'Error') return 'bad';
-  if (status === 'Stopped') return 'quiet';
+  if (status === 'Stopped' && !replaced_at && !standby_copy) return 'stopped';
   return 'quiet';
 }
 
@@ -251,7 +252,7 @@ function GuestRow({
         {addresses.length === 0 && '—'}
       </td>
       <td>
-        <Pill tone={statusTone(guest.status)}>{guest.status}</Pill>
+        <Pill tone={statusTone(guest)}>{guest.status}</Pill>
         {held && <Held reason={held} />}
         {guest.error && <span className="block text-xs text-danger">{guest.error}</span>}
         {guest.replaced_at && (

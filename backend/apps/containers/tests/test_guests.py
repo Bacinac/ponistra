@@ -18,6 +18,8 @@ from apps.computers import streams
 from apps.computers.models import Computer, Manager
 from apps.containers import course, live, reach, shell, views
 from apps.containers.engine import DIAL, Process, failed
+from apps.containers.models import Host
+from apps.health.models import Problem
 from apps.locations import guests, sftp
 from apps.locations.models import Location
 from apps.locations.remote import Failed
@@ -339,8 +341,8 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
                         "status": "Running",
                         "recipe": "",
                         "started": "",
+                        "aside": False,
                     },
-                    {"name": "off", "kind": "lxc", "status": "Stopped", "recipe": "docker"},
                 ],
             }
         ]
@@ -390,6 +392,53 @@ def _listing(monkeypatch, guests_of_machine: list[dict]) -> None:
         return 200, "application/json", json.dumps(guests_of_machine).encode()
 
     monkeypatch.setattr(guests.link, "requested", requested)
+
+
+def test_a_docker_host_someone_stopped_is_no_failure_and_its_location_is_known_for_it(
+    api, monkeypatch
+):
+    machine = _machine(api.user)
+    api.user.is_staff = True
+    api.user.save()
+    places = {}
+    for name in ("web", "gone", "nas"):
+        place = Location.objects.create(
+            owner=api.user, name=name, kind="sftp", host="dockerhost.invalid", port=22,
+            username="dock", auth="password", secret=b"",
+        )  # fmt: skip
+        Host.objects.create(location=place, secret=b"", public_key="")
+        places[name] = str(place.pk)
+        course._remembered(places[name], (name, name))
+    for name in ("web", "gone", "copy", "fell"):
+        course._remembered(f"{machine.pk}/{name}", (name, name))
+    Problem.objects.create(
+        source="computers", key=f"{machine.pk}/guest/fell/", kind="guest", users=[],
+        since=timezone.now(),
+    )  # fmt: skip
+    stopped = {"kind": "lxc", "status": "Stopped"}
+    _listing(
+        monkeypatch,
+        [
+            {"name": "web"} | stopped,
+            {"name": "fell"} | stopped,
+            {"name": "plain"} | stopped,
+            {"name": "copy", "standby_copy": {"of": "other"}} | stopped,
+        ],
+    )
+
+    async def unreachable(user, where):
+        await asyncio.sleep(0)
+        raise OSError
+
+    monkeypatch.setattr(reach, "reached", unreachable)
+    found = api.get("/api/containers/all").json()["hosts"]
+    assert {each["host"]: each.get("stopped") or each["error"] for each in found} == {
+        places["nas"]: "location_unreachable",
+        f"{machine.pk}/fell": "docker_guest_not_running",
+        places["gone"]: True,
+        f"{machine.pk}/web": True,
+    }
+    assert ["stopped" in each for each in found] == [False, False, True, True]
 
 
 def test_a_guest_is_a_docker_host_by_its_docker_not_its_recipe(api, monkeypatch):

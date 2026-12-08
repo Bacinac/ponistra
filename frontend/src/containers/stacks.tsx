@@ -20,7 +20,7 @@ import {
   type Usage,
 } from './data';
 
-export const dotOf = (container: Pick<Container, 'state' | 'failed'>): Dot =>
+export const dotOf = (container: Pick<Container, 'state' | 'failed'>): Exclude<Dot, 'stopped'> =>
   container.failed ? 'bad' : container.state === 'running' ? 'on' : 'off';
 
 function Action({

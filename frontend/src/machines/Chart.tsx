@@ -14,7 +14,7 @@ export function Swatch({ index }: { index: number }) {
   return (
     <span
       aria-hidden
-      className="inline-block h-0.5 w-3 rounded-full"
+      className="inline-block h-0.5 w-3 shrink-0 rounded-full"
       style={{ background: onScreen(CHART_COLORS[index]) }}
     />
   );

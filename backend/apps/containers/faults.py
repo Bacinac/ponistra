@@ -71,6 +71,17 @@ def _locations(hosts: list[str]) -> dict[str, tuple[str, list[int]]]:
     return found
 
 
+def _of_guests() -> set[str]:
+    """The locations whose daemon is a guest's: one that does not answer is told of as the guest,
+    its Docker or its server, and not at all where someone stopped or removed the guest."""
+    enrolled = {
+        str(pk) for pk in Computer.objects.filter(left_at=None).values_list("pk", flat=True)
+    }
+    known = course.daemons()
+    theirs = {daemon for host, daemon in known.items() if host.partition("/")[0] in enrolled}
+    return {host for host, daemon in known.items() if "/" not in host and daemon in theirs}
+
+
 def _read() -> list[Fault | Held]:
     now = timezone.now()
     if now - _started < SETTLING:
@@ -78,11 +89,15 @@ def _read() -> list[Fault | Held]:
     hosts = list(live.watched)
     named = _guest_hosts([each for each in hosts if "/" in each])
     named |= _locations([each for each in hosts if "/" not in each])
+    of_guests = _of_guests()
     found: list[Fault | Held] = []
     for host, (name, users) in named.items():
         if course.twinned(host):
             continue
         held = course.course(host)
+        stale = held is None or now.timestamp() - held.read_at > course.STALE
+        if host in of_guests and (stale or host in live.silent):
+            continue
         url = f"/computers/containers/{host}"
         if host in live.silent:
             found.append(
@@ -97,7 +112,7 @@ def _read() -> list[Fault | Held]:
                     grace=SILENT,
                 )
             )
-        if held is None or now.timestamp() - held.read_at > course.STALE:
+        if stale:
             found.append(Held(f"{host}/"))
             continue
         found += [

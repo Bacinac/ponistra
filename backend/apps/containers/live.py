@@ -26,7 +26,7 @@ from apps.locations.remote import Failed
 
 from . import course, reach
 from .engine import Engine, path_of
-from .models import Host
+from .models import Daemon, Host
 
 log = logging.getLogger(__name__)
 
@@ -197,6 +197,9 @@ async def _kept(name: Hashable, watch: Watch) -> None:
         except (Failed, OSError, asyncio.IncompleteReadError, RuntimeError) as error:
             log.info("docker events of %s: %s", name, error)
             if isinstance(error, Failed) and watch.over(error.error):
+                # A guest being stopped refuses as well, and is a Docker host all the same.
+                if error.error == "docker_missing":
+                    await database(Daemon.objects.filter(host=watch.host).delete)()
                 silent.pop(watch.host, None)
                 return
             silent.setdefault(watch.host, timezone.now())

@@ -23,3 +23,16 @@ class Host(models.Model):
 
     def __str__(self) -> str:
         return f"docker on {self.location_id}"
+
+
+class Daemon(models.Model):
+    """Which daemon a host last was (`course.daemon_of`), a location by its id, a guest as its
+    machine's id and its name. It outlives the host's silence, so a location is known for a guest
+    that was stopped or removed since."""
+
+    host = models.TextField(primary_key=True)
+    key = models.TextField()
+    name = models.TextField()
+
+    def __str__(self) -> str:
+        return f"{self.name} at {self.host}"

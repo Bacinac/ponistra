@@ -4,7 +4,7 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "backend/apps/locations/guests.py#listed": "924c44046367",
+    "backend/apps/locations/guests.py#listed": "2ebd61c804ad",
     "backend/apps/locations/guests.py#reached": "35f96aeb76ab",
     "backend/apps/locations/guests.py#refused": "c41c3d5913eb",
     "backend/apps/locations/views.py#_remote": "555ee3c8fd52",

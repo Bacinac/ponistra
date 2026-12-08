@@ -9,8 +9,11 @@ from apps.access.tests.test_access import person
 from apps.computers.models import Computer, Manager
 from apps.containers import course, faults, live
 from apps.containers.course import Ailing, Course, ailment
+from apps.containers.models import Host
 from apps.health.faults import Fault, Held
 from apps.health.models import Problem
+from apps.locations.models import Location
+from apps.users.models import User
 
 NOW = datetime.now(UTC)
 
@@ -131,3 +134,21 @@ def test_containers_are_not_told_of_while_their_server_or_guest_is_down(host, mo
     Problem.objects.all().delete()
     monkeypatch.setattr(faults.link, "connected", lambda computer: False)
     assert faults._read() == [Held(f"{machine}/")]
+
+
+@pytest.mark.django_db
+def test_a_silent_location_that_is_a_guests_docker_is_not_told_of_as_its_own(host):
+    live.watched.clear()
+    place = Location.objects.create(
+        owner=User.objects.first(), name="web", kind="sftp", host="web.invalid", port=22,
+        username="dock", auth="password", secret=b"",
+    )  # fmt: skip
+    Host.objects.create(location=place, secret=b"", public_key="")
+    key = str(place.pk)
+    live.watched[key] = live.Watch(key, None)
+    live.silent[key] = timezone.now()
+    course._remembered(key, ("id", "web"))
+    silent, _ = faults._read()
+    assert silent.kind == "silent"
+    course._remembered(host, ("id", "web"))
+    assert faults._read() == []

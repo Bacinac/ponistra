@@ -17,6 +17,7 @@ from apps.access.models import Role
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database
 from apps.core.sealed import seal
+from apps.health.models import Problem
 from apps.locations import guests, sftp
 from apps.locations import reach as locations
 from apps.locations.models import Location
@@ -232,27 +233,51 @@ def _reachable(user) -> list[tuple[dict, dict]]:
     ]
 
 
-async def _guests(user, computer: str | None) -> list[tuple[dict, dict, Hostless]]:
-    """The running guests of the machines the user manages, or of one of them, as `_reachable`
-    gives locations, each with what tells by its error that it is no Docker host; one that told
-    so since it started is left out."""
+def _guest(machine: dict, guest: dict) -> dict:
+    return {
+        "host": f"{machine['id']}/{guest['name']}",
+        "name": f"{machine['name']} / {guest['name']}",
+        "computer": machine["id"],
+        "guest": guest["name"],
+    }
+
+
+def _running(machines: list[dict]) -> list[tuple[dict, dict, Hostless]]:
+    """The running guests of the machines, as `_reachable` gives locations, each with what tells
+    by its error that it is no Docker host; one that told so since it started is left out."""
     return [
         (
-            {
-                "host": f"{machine['id']}/{guest['name']}",
-                "name": f"{machine['name']} / {guest['name']}",
-                "computer": machine["id"],
-                "guest": guest["name"],
-            },
+            _guest(machine, guest),
             {"computer": machine["id"], "guest": guest["name"]},
             partial(
                 reach.hostless, machine["id"], guest["name"], guest["recipe"], guest["started"]
             ),
         )
-        for machine in await guests.listed(user, computer)
+        for machine in machines
         for guest in machine["guests"]
         if guest["status"] == guests.RUNNING
         and not reach.without(machine["id"], guest["name"], guest["started"])
+    ]
+
+
+def _stopped(machines: list[dict], known: dict[str, tuple[str, str]]) -> list[dict]:
+    """The machines' Docker hosts that do not run: `stopped`, or with an error where the guest
+    went down by itself, which is a fault of its machine."""
+    down = set(
+        Problem.objects.filter(source="computers", kind="guest").values_list("key", flat=True)
+    )
+    return [
+        shown
+        | (
+            {"error": "docker_guest_not_running"}
+            if f"{machine['id']}/guest/{guest['name']}/" in down
+            else {"stopped": True}
+        )
+        for machine in machines
+        for guest in machine["guests"]
+        if guest["status"] != guests.RUNNING and not guest["aside"]
+        for shown in [_guest(machine, guest)]
+        if guest["recipe"] == "docker" or shown["host"] in known
     ]
 
 
@@ -282,20 +307,31 @@ async def _held(
     }
 
 
-def _once(found: list[dict]) -> list[dict]:
-    """The hosts, a daemon reached both as a location and as a machine's guest once, as the
-    guest; a location that does not answer now is known by the daemon it last was."""
-    daemons = [each.pop("daemon", None) or course.daemon(each["host"]) for each in found]
-    held = {
-        daemon
-        for each, daemon in zip(found, daemons, strict=True)
-        if "guest" in each and "counts" in each
-    }
-    return [
-        each
-        for each, daemon in zip(found, daemons, strict=True)
-        if "guest" in each or daemon is None or daemon not in held
-    ]
+def _once(found: list[dict], machines: list[dict], known: dict[str, tuple[str, str]]) -> list[dict]:
+    """The hosts, a daemon reached both as a location and as a machine's guest once, as the guest,
+    unless only the location answers. A location that does not answer is known by the daemon it
+    last was, and is `stopped` where that was a guest its machine no longer has."""
+    daemons = [each.pop("daemon", None) or known.get(each["host"]) for each in found]
+    as_guest: dict = {}
+    for each, daemon in zip(found, daemons, strict=True):
+        if "guest" in each and "counts" not in as_guest.get(daemon, {}):
+            as_guest[daemon] = each
+    listing = tuple(f"{each['id']}/" for each in machines if "error" not in each)
+    gone = {daemon for host, daemon in known.items() if host.startswith(listing)}
+    kept = []
+    for each, daemon in zip(found, daemons, strict=True):
+        if "guest" not in each and daemon is not None:
+            twin = as_guest.get(daemon)
+            if twin and ("counts" in twin or "counts" not in each):
+                continue
+            if "counts" not in each and daemon in gone:
+                each = {"host": each["host"], "name": each["name"], "stopped": True}
+        kept.append(each)
+    return kept
+
+
+def _works(host: dict) -> bool:
+    return "stopped" in host or ("counts" in host and not host["counts"]["failed"])
 
 
 @api("GET")
@@ -303,19 +339,16 @@ async def everywhere(request):
     """Every Docker host the user reaches, the locations an administrator made one and the guests
     with Docker of the machines they manage, or only `computer`'s guests, each a line of what its
     containers take, all asked at once, those with a failure first. A host that cannot be reached
-    is one entry with its error."""
+    is one entry with its error, a guest someone stopped one that says so."""
     user = request.user
     computer = request.GET.get("computer")
     asked = [] if computer else await database(_reachable)(user)
-    asked += await _guests(user, computer)
+    machines = await guests.listed(user, computer)
+    asked += _running(machines)
     found = [each for each in await asyncio.gather(*(_held(user, *each) for each in asked)) if each]
-    return JsonResponse(
-        {
-            "hosts": sorted(
-                _once(found), key=lambda each: "counts" in each and not each["counts"]["failed"]
-            )
-        }
-    )
+    known = await database(course.daemons)()
+    found += await database(_stopped)(machines, known)
+    return JsonResponse({"hosts": sorted(_once(found, machines, known), key=_works)})
 
 
 @api("GET")

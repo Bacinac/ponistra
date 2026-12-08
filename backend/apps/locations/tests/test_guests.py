@@ -78,14 +78,29 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
             "id": str(machine.pk),
             "name": "Ured",
             "guests": [
-                {"name": "baza", "kind": "vm", "status": "Stopped", "recipe": "", "started": ""},
-                {"name": "ivin", "kind": "lxc", "status": "Running", "recipe": "", "started": ""},
+                {
+                    "name": "baza",
+                    "kind": "vm",
+                    "status": "Stopped",
+                    "recipe": "",
+                    "started": "",
+                    "aside": False,
+                },
+                {
+                    "name": "ivin",
+                    "kind": "lxc",
+                    "status": "Running",
+                    "recipe": "",
+                    "started": "",
+                    "aside": False,
+                },
                 {
                     "name": "web",
                     "kind": "lxc",
                     "status": "Running",
                     "recipe": "docker",
                     "started": "",
+                    "aside": False,
                 },
             ],
         }

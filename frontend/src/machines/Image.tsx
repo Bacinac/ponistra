@@ -1,23 +1,42 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal } from '../dialogs';
-import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { button, field, primaryButton } from '../styles';
 import {
+  useAgent,
   useImage,
   useMachineWrite,
   type Channel,
   type Deployment,
   type ImageAction,
   type ImageStatus,
+  type Machine,
   type Role,
 } from './api';
-import { card, Failure, Loaded, Pill, useFormats } from './parts';
+import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 
-export function Image() {
+/** What the machine runs: its versions, where the next comes from and the role it has. */
+export function Image({ os }: { os: Machine['os'] }) {
+  const { t } = useI18n();
   const image = useImage();
-  return <Loaded query={image}>{(data) => <ImageParts image={data} />}</Loaded>;
+  const agent = useAgent();
+  return (
+    <section className={card} aria-label={t('machine.image')}>
+      <h2 className="text-base font-semibold">{t('machine.image')}</h2>
+      <Loaded query={image}>{(data) => <ImageParts image={data} />}</Loaded>
+      <Facts>
+        <Fact label="machine.os">
+          {os.name} {os.version} · {t(`machine.variant.${os.variant}`)}
+        </Fact>
+        <Fact label="machine.kernel">{os.kernel}</Fact>
+        <Fact label="machine.agent">{agent.data?.version ?? <Failure error={agent.error} />}</Fact>
+        <Fact label="machine.image.follows">
+          <span className="font-mono text-xs break-all">{image.data?.follows ?? os.image}</span>
+        </Fact>
+      </Facts>
+    </section>
+  );
 }
 
 const ACTIONS: { action: Exclude<ImageAction, 'role' | 'channel'>; label: MessageKey }[] = [
@@ -40,77 +59,71 @@ function ImageParts({ image }: { image: ImageStatus }) {
   const running = !!job && !job.finished_at;
   const newer =
     !!image.available && image.available.digest !== (image.staged ?? image.booted)?.digest;
+  const versions: [MessageKey, Deployment | null][] = [
+    ['machine.image.booted', image.booted],
+    ['machine.image.staged', image.staged],
+    ['machine.image.available', newer ? image.available : null],
+    ['machine.image.previous', image.rollback],
+  ];
   return (
-    <div className="flex flex-col gap-6">
-      <section className={card} aria-label={t('machine.image')}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{t('machine.image')}</h2>
-          <div className="flex flex-wrap gap-2">
-            {ACTIONS.map(({ action, label }) => (
-              <button
-                key={action}
-                type="button"
-                className={action === 'update' && newer ? primaryButton : button}
-                disabled={running || start.isPending || (action === 'rollback' && !image.rollback)}
-                onClick={() => start.mutate(action)}
-              >
-                {t(label)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Failure error={start.error} />
-        {job && (
-          <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
-            <Pill tone={job.error ? 'bad' : running ? 'quiet' : 'ok'}>
-              {t(
-                running
-                  ? 'machine.job.running'
-                  : job.error
-                    ? 'machine.job.error'
-                    : 'machine.job.ok',
-              )}
-            </Pill>
-            <span>
-              {t(`machine.image.job.${job.action}`)}
-              {job.target && <span className="font-mono text-xs"> {job.target}</span>}
-            </span>
-            <span className="text-muted">
-              {format.date(job.started_at)}
-              {job.finished_at && ` – ${format.date(job.finished_at)}`}
-            </span>
-            {job.error && <span className="text-danger">{job.error}</span>}
-          </p>
-        )}
-        {image.rollback_queued && (
-          <p className="text-sm font-medium">{t('machine.image.rollbackQueued')}</p>
-        )}
-      </section>
-      <Headed
-        heading={t('machine.role')}
-        action={
+    <>
+      <div className="flex flex-wrap gap-2">
+        {ACTIONS.map(({ action, label }) => (
           <button
+            key={action}
             type="button"
-            className={button}
-            disabled={running || start.isPending}
-            onClick={() => setSwitching(true)}
+            className={action === 'update' && newer ? primaryButton : button}
+            disabled={running || start.isPending || (action === 'rollback' && !image.rollback)}
+            onClick={() => start.mutate(action)}
           >
-            {t(image.role === 'server' ? 'machine.role.toWorkstation' : 'machine.role.toServer')}
+            {t(label)}
           </button>
-        }
-      >
-        <p className="text-sm">
-          {t(`machine.role.name.${image.role}`)}
-          {image.staged_role && image.staged_role !== image.role && (
-            <span>
-              {' '}
-              · <span className="text-muted">{t('machine.image.staged')}</span>{' '}
-              <span className="font-medium">{t(`machine.role.name.${image.staged_role}`)}</span>
-            </span>
-          )}
+        ))}
+      </div>
+      <Failure error={start.error} />
+      {job && (
+        <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
+          <Pill tone={job.error ? 'bad' : running ? 'quiet' : 'ok'}>
+            {t(
+              running ? 'machine.job.running' : job.error ? 'machine.job.error' : 'machine.job.ok',
+            )}
+          </Pill>
+          <span>
+            {t(`machine.image.job.${job.action}`)}
+            {job.target && <span className="font-mono text-xs"> {job.target}</span>}
+          </span>
+          <span className="text-muted">
+            {format.date(job.started_at)}
+            {job.finished_at && ` – ${format.date(job.finished_at)}`}
+          </span>
+          {job.error && <span className="text-danger">{job.error}</span>}
         </p>
-      </Headed>
-      <Headed
+      )}
+      {image.rollback_queued && (
+        <p className="text-sm font-medium">{t('machine.image.rollbackQueued')}</p>
+      )}
+      <table className={table} aria-label={t('machine.image.deployments')}>
+        <tbody>
+          {versions.map(
+            ([label, deployment]) =>
+              deployment && (
+                <tr key={label}>
+                  <th scope="row" className="pt-1.5">
+                    {t(label)}
+                  </th>
+                  <td className="font-medium" title={deployment.digest}>
+                    {deployment.version || '—'}
+                  </td>
+                  <td className="text-muted">{format.date(deployment.timestamp || null)}</td>
+                  <td>
+                    {deployment.pinned && <Pill tone="quiet">{t('machine.image.pinned')}</Pill>}
+                  </td>
+                </tr>
+              ),
+          )}
+        </tbody>
+      </table>
+      <Choice
         heading={t('machine.channel')}
         action={
           image.channel && (
@@ -125,62 +138,61 @@ function ImageParts({ image }: { image: ImageStatus }) {
           )
         }
       >
-        <p className="text-sm">
-          {image.channel ? t(`machine.channel.${image.channel}`) : t('machine.channel.pinned')}
-        </p>
-        <Failure error={switchChannel.error} />
-      </Headed>
+        {image.channel ? t(`machine.channel.${image.channel}`) : t('machine.channel.pinned')}
+      </Choice>
+      <Failure error={switchChannel.error} />
+      <Choice
+        heading={t('machine.role')}
+        action={
+          <button
+            type="button"
+            className={button}
+            disabled={running || start.isPending}
+            onClick={() => setSwitching(true)}
+          >
+            {t(image.role === 'server' ? 'machine.role.toWorkstation' : 'machine.role.toServer')}
+          </button>
+        }
+      >
+        {t(`machine.role.name.${image.role}`)}
+        {image.staged_role && image.staged_role !== image.role && (
+          <span>
+            {' '}
+            · <span className="text-muted">{t('machine.image.staged')}</span>{' '}
+            <span className="font-medium">{t(`machine.role.name.${image.staged_role}`)}</span>
+          </span>
+        )}
+      </Choice>
       {switching && (
         <RoleSwitch
           role={image.role === 'server' ? 'workstation' : 'server'}
           onClose={() => setSwitching(false)}
         />
       )}
-      <Headed heading={t('machine.image.deployments')}>
-        <p className="text-sm">
-          <span className="text-muted">{t('machine.image.follows')} </span>
-          <span className="font-mono text-xs break-all">{image.follows}</span>
-        </p>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <DeploymentCard label="machine.image.booted" deployment={image.booted} />
-          <DeploymentCard label="machine.image.staged" deployment={image.staged} />
-          <DeploymentCard label="machine.image.available" deployment={image.available} />
-          <DeploymentCard label="machine.image.previous" deployment={image.rollback} />
-        </div>
-      </Headed>
-    </div>
+    </>
   );
 }
 
-function DeploymentCard({
-  label,
-  deployment,
+/** What is chosen now and the way to the other, in one line. */
+function Choice({
+  heading,
+  action,
+  children,
 }: {
-  label: MessageKey;
-  deployment: Deployment | null;
+  heading: string;
+  action: ReactNode;
+  children: ReactNode;
 }) {
-  const { t } = useI18n();
-  const format = useFormats();
   return (
     <section
-      aria-label={t(label)}
-      className="flex flex-col gap-1 rounded border border-line p-3 text-sm"
+      aria-label={heading}
+      className="flex min-h-9 flex-wrap items-center justify-between gap-2 text-sm"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium">{t(label)}</h3>
-        {deployment?.pinned && <Pill tone="quiet">{t('machine.image.pinned')}</Pill>}
-      </div>
-      {deployment ? (
-        <>
-          <span className="text-base font-medium">{deployment.version || '—'}</span>
-          <span className="text-xs text-muted">{format.date(deployment.timestamp || null)}</span>
-          <span className="font-mono text-xs break-all text-muted" title={deployment.digest}>
-            {deployment.digest.replace(/^sha256:/, '').slice(0, 12)}
-          </span>
-        </>
-      ) : (
-        <span className="text-muted">—</span>
-      )}
+      <p>
+        <span className="mr-6 inline-block min-w-32 text-muted">{heading}</span>
+        {children}
+      </p>
+      {action}
     </section>
   );
 }

@@ -1,4 +1,3 @@
-import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useAlerts, type Alert } from './api';
 import { UpdatesOn } from './GuestSettings';
@@ -38,9 +37,10 @@ export function ClearedAlerts() {
     .sort((a, b) => b.cleared_at!.localeCompare(a.cleared_at!));
   if (cleared.length === 0) return null;
   return (
-    <Headed heading={t('machine.alerts')}>
+    <section aria-label={t('machine.alerts')} className={card}>
       <details className="text-sm">
         <summary className="text-muted">
+          <span className="text-base font-semibold text-ink">{t('machine.alerts')}</span> ·{' '}
           {t('machine.alerts.cleared')} ({cleared.length})
         </summary>
         <ul className="mt-2 flex flex-col gap-2">
@@ -49,7 +49,7 @@ export function ClearedAlerts() {
           ))}
         </ul>
       </details>
-    </Headed>
+    </section>
   );
 }
 
