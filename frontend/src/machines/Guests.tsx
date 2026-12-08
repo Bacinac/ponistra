@@ -40,6 +40,20 @@ export function statusTone(status: string): Tone {
   return 'quiet';
 }
 
+const DOCKERS = /^(docker|veth|br-[0-9a-f]{12}$)/;
+
+/** The addresses a guest is reached at, in order: those of Docker's own networks are left out, and
+ * IPv6 where it has IPv4. */
+function reachedAt(guest: Guest): string[] {
+  const own = (guest.addresses ?? [])
+    .filter((each) => !DOCKERS.test(each.interface))
+    .map((each) => each.address.split('/')[0]);
+  const four = own.filter((address) => !address.includes(':'));
+  return (four.length ? four : own).sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  );
+}
+
 export function Guests() {
   const { t } = useI18n();
   const guests = useGuests();
@@ -155,6 +169,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
           head={
             <>
               <th>{t('machine.guest')}</th>
+              <th>{t('machine.addresses')}</th>
               <th>{t('machine.state')}</th>
               <th>{t('machine.resource.cpu')}</th>
               <th>{t('machine.resource.memory')}</th>
@@ -211,6 +226,7 @@ function GuestRow({
 }) {
   const { t } = useI18n();
   const format = useFormats();
+  const addresses = reachedAt(guest);
   return (
     <>
       <td>
@@ -224,6 +240,15 @@ function GuestRow({
         <span className="block text-xs text-muted">
           {[guest.kind, recipe?.title || guest.recipe, guest.owner].filter(Boolean).join(' · ')}
         </span>
+      </td>
+      <td className="font-mono text-xs whitespace-nowrap" title={addresses.join('\n')}>
+        {addresses.slice(0, 2).map((address) => (
+          <span key={address} className="block">
+            {address}
+          </span>
+        ))}
+        {addresses.length > 2 && <span className="block text-muted">+{addresses.length - 2}</span>}
+        {addresses.length === 0 && '—'}
       </td>
       <td>
         <Pill tone={statusTone(guest.status)}>{guest.status}</Pill>

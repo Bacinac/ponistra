@@ -830,6 +830,47 @@ test('guests stand by kind with what they run, their owner and their last copy',
   expect((await group('Build')).getByRole('link', { name: 'imported' })).toBeTruthy();
 });
 
+test('a guest shows the addresses it is reached at, not those of its Docker networks', async () => {
+  const at = (found: string, address: string) => ({ interface: found, address });
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': {
+      body: [
+        guest('web', {
+          addresses: [
+            at('docker0', '172.17.0.1/16'),
+            at('br-f5f4c3879229', '172.25.0.1/16'),
+            at('eth0', '192.168.1.104/24'),
+            at('eth0', 'fd00::104/64'),
+          ],
+        }),
+        guest('router', {
+          addresses: [
+            at('vrrp.52', '192.168.10.1/24'),
+            at('eth1', '192.168.1.252/24'),
+            at('br-lan', '192.168.1.1/24'),
+          ],
+        }),
+        guest('off', { status: 'Stopped' }),
+      ],
+    },
+    'GET /api/v1/recipes': { body: [] },
+    'GET /api/v1/image': { body: image() },
+    'GET /api/v1/backup': { body: backup },
+  });
+  open('/guests');
+  const shown = async (name: string) =>
+    [...(await screen.findByRole('link', { name })).closest('tr')!.querySelectorAll('td.font-mono')]
+      .map((cell) => [cell.textContent, cell.getAttribute('title')])
+      .flat();
+  expect(await shown('web')).toEqual(['192.168.1.104', '192.168.1.104']);
+  expect(await shown('router')).toEqual([
+    '192.168.1.1192.168.1.252+1',
+    '192.168.1.1\n192.168.1.252\n192.168.10.1',
+  ]);
+  expect((await shown('off'))[0]).toBe('—');
+});
+
 test("another account's guest offers no console, and its exception and copies are the guest's", async () => {
   const user = userEvent.setup();
   stub({
