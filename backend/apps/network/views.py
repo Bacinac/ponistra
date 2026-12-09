@@ -273,39 +273,6 @@ def _sites(user) -> dict:
 
 
 @database
-def _site_saved(user, pk: int | None, given) -> tuple[Site, list[str]]:
-    if not user.is_staff:
-        raise Refused(403, "forbidden")
-    with transaction.atomic():
-        found = None
-        if pk is not None:
-            found = Site.objects.select_for_update().filter(pk=pk).first()
-            if found is None:
-                raise Refused(404, "not_found")
-        name, model = sites.checked(given, sites.candidates(), found)
-        before = [each["computer"] for each in found.model.get("machines", [])] if found else []
-        given_secret = sites.secret(given)
-        keyed = found.tunnel if found else b""
-        if model["tunnel"] is None:
-            keyed = b""
-        elif given_secret and given_secret != sites.unsealed(found):
-            keyed = sealed.seal(sites.SEALED, given_secret)
-        if found is None:
-            found = Site(name=name, model=model, tunnel=keyed, changed_by=user)
-        else:
-            if model == found.model and name == found.name and bytes(keyed) == bytes(found.tunnel):
-                return found, before
-            found.name, found.model, found.tunnel, found.changed_by = name, model, keyed, user
-            found.revision += 1
-        try:
-            with transaction.atomic():
-                found.save()
-        except IntegrityError:
-            raise Refused(409, "site_name_taken") from None
-    return found, before
-
-
-@database
 def _site_removed(user, pk: int) -> Site:
     if not user.is_staff:
         raise Refused(403, "forbidden")
@@ -322,20 +289,11 @@ async def site_list(request):
     if request.method == "GET":
         return JsonResponse(await _sites(request.user))
     try:
-        given = body(request)
-        await sites.schemed(given, link.account(request.user))
-        found, _ = await _site_saved(request.user, None, given)
+        found = await sites.kept(
+            request.user, None, body(request), link.account(request.user), request
+        )
     except sites.Invalid as error:
         return _invalid(error)
-    await database(entries.wrote)(
-        Kind.SETTING_CHANGED,
-        request=request,
-        setting="network_site",
-        name=found.name,
-        change="added",
-    )
-    await sites.spread(found, [], link.account(request.user))
-    sites.soon(sites.point(found))
     held = await database(lambda: list(Delivery.objects.filter(site=found)))()
     return JsonResponse({"site": _site(found, [], held)}, status=201)
 
@@ -359,20 +317,11 @@ async def site(request, pk: int):
         await sites.spread(removed, machines, link.account(request.user))
         return HttpResponse(status=204)
     try:
-        given = body(request)
-        await sites.schemed(given, link.account(request.user))
-        found, before = await _site_saved(request.user, pk, given)
+        found = await sites.kept(
+            request.user, pk, body(request), link.account(request.user), request
+        )
     except sites.Invalid as error:
         return _invalid(error)
-    await database(entries.wrote)(
-        Kind.SETTING_CHANGED,
-        request=request,
-        setting="network_site",
-        name=found.name,
-        change="changed",
-    )
-    await sites.spread(found, before, link.account(request.user))
-    sites.soon(sites.point(found))
     connectors = await database(lambda: list(Connector.objects.filter(site=found)))()
     held = await database(lambda: list(Delivery.objects.filter(site=found)))()
     return JsonResponse({"site": _site(found, connectors, held)})

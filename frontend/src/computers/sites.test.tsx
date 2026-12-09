@@ -763,3 +763,27 @@ test('a publication is found by search and deleted from its own row', async () =
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ services: [{ name: 'nvr.example.org' }] });
 });
+
+test('a target shows its address with the guest named there, whose device is not renamed by hand', async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
+    ...kept(
+      {
+        ...site,
+        devices: [{ ...site.devices[0], name: 'baba', title: 'BABA', guest: true }],
+        services: [{ ...site.services[0], target: 'baba' }],
+      },
+      [],
+    ),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Objava/ }));
+  const row = within(screen.getByRole('table', { name: 'Objave' })).getAllByRole('row')[1];
+  expect(within(row).getByText('192.168.1.20')).toBeTruthy();
+  expect(within(row).getByText('baba')).toBeTruthy();
+  await user.click(screen.getByRole('tab', { name: /^Uređaji/ }));
+  expect((screen.getByLabelText('Naziv: baba') as HTMLInputElement).disabled).toBe(true);
+});

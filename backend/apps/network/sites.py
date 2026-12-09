@@ -8,6 +8,7 @@ site again at every link, so one that was away catches up. A machine taken out o
 none, is told to forget it, and its network stays as it was."""
 
 import asyncio
+import copy
 import ipaddress
 import json
 import logging
@@ -15,11 +16,15 @@ import re
 import uuid
 
 from anyio import to_thread
+from django.db import IntegrityError, transaction
 
 from apps.computers import link, seat
 from apps.computers.models import Computer, Manager
 from apps.core import sealed
+from apps.core.api import Refused
 from apps.core.asyncdb import database
+from apps.journal import entries
+from apps.journal.entries import Kind
 
 from . import address as dns
 from .models import Delivery, Site
@@ -28,6 +33,9 @@ log = logging.getLogger(__name__)
 
 PATH = "/v1/site"
 PROBE = "/v1/ingress/probe"
+GUESTS = "/v1/guests"
+# A guest's interfaces of its own bridges and containers, whose addresses are not on the site.
+INNER = ("docker", "br-", "veth", "lo", "incusbr", "virbr")
 SEALED = "network site tunnel"
 # The first agent that knows `routed_elsewhere`: an older one ignores it and takes the site's whole
 # network over.
@@ -409,6 +417,7 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
             "segment": segment["name"],
             "address": address,
             "everywhere": each.get("everywhere") is True,
+            "guest": each.get("guest") is True,
         }
     # One address, one holder: a device's fixed address is neither a gateway, a computer's own
     # address, another device's nor a floating one (a witness may well be a device).
@@ -568,7 +577,11 @@ def machine_model(
         "ports": [port(each) for each in doc["ports"]],
         "segments": doc["segments"],
         "devices": [
-            {key: value for key, value in each.items() if value != "" and key != "title"}
+            {
+                key: value
+                for key, value in each.items()
+                if value != "" and key not in ("title", "guest")
+            }
             for each in doc["devices"]
         ],
         "names": [{**each, "address": address(each["address"])} for each in doc["names"]],
@@ -679,7 +692,7 @@ def _later(pk) -> None:
 async def _after_proof(pk) -> None:
     for _ in range(TRIES):
         await asyncio.sleep(AGAIN)
-        if await caught_up(pk, again=False) != PROVING:
+        if await _sent(pk, again=False) != PROVING:
             return
     state = await _state(pk)
     if state is not None and state[1] is not None:
@@ -715,9 +728,21 @@ def _names(site: Site | None) -> dict[str, str]:
     }
 
 
-async def caught_up(pk, again: bool = True) -> str:
-    """On every link: the machine gets its site, or forgets one it no longer belongs to; what
-    came of it."""
+async def caught_up(pk) -> None:
+    """On every link: the machine gets its site, or forgets one it no longer belongs to; a site
+    whose devices the guests of its machines name anew is saved and sent to every machine."""
+    state = await _state(pk)
+    if state is not None and state[1] is not None and state[3]:
+        try:
+            if await kept(None, state[1].pk, None, state[3]) is not None:
+                return
+        except Invalid, Refused:
+            log.exception("site %s: its devices could not be named after its guests", state[1].pk)
+    await _sent(pk)
+
+
+async def _sent(pk, again: bool = True) -> str:
+    """The machine sent its site, or told to forget one: what came of it."""
     state = await _state(pk)
     if state is None:
         return TOOK
@@ -858,3 +883,171 @@ async def schemed(given, account: str) -> None:
         if not found.get("answers") or found.get("scheme") not in ("http", "https"):
             raise Invalid("service_unreached", str(each.get("name", "")))
         each["scheme"] = found["scheme"]
+
+
+def addresses_of(guest: dict) -> list[str]:
+    """A guest's IPv4 addresses on the site's network, as its machine lists them, those of its
+    own bridges and containers left out."""
+    return [
+        each["address"].split("/")[0]
+        for each in guest.get("addresses") or []
+        if not str(each.get("interface", "")).startswith(INNER) and ":" not in each["address"]
+    ]
+
+
+async def guests_of(machines: list[Computer], account: str) -> tuple[dict[str, dict], bool]:
+    """Each address of a guest of the machines, with the guest's name and title and whether it
+    is the guest's first; and whether every machine answered. A replaced guest and a standby
+    copy are left out."""
+    found: dict[str, dict] = {}
+    whole = True
+    for computer in machines:
+        if not link.connected(computer) or seat.workstation(computer):
+            whole = False
+            continue
+        status, _, answer = await link.requested(computer, "GET", GUESTS, account)
+        try:
+            listed = json.loads(answer) if status == 200 else None
+        except ValueError:
+            listed = None
+        if not isinstance(listed, list):
+            whole = False
+            continue
+        for guest in listed:
+            if not isinstance(guest, dict) or guest.get("replaced_at") or guest.get("standby_copy"):
+                continue
+            name = str(guest.get("name", "")).lower()
+            if not HOST.fullmatch(name):
+                continue
+            title = str(guest.get("title") or name)
+            for at, held in enumerate(addresses_of(guest)):
+                found.setdefault(held, {"name": name, "title": title, "first": at == 0})
+    return found, whole
+
+
+def named(given: dict, guests: dict[str, dict], whole: bool) -> list[str]:
+    """Names each device at a guest's address after the guest, read from its machine and never
+    typed: the guest's own name for the device already so named or at its first address, the
+    guest's name and segment for its other legs. What pointed at a device by its name follows
+    it. A device no guest holds is no guest's once every machine has answered. What changed,
+    as `was → now`."""
+    devices = [each for each in given.get("devices") or [] if isinstance(each, dict)]
+    taken = {str(each.get("name", "")).lower() for each in devices}
+    held = [
+        (each, guests[each.get("address")]) for each in devices if each.get("address") in guests
+    ]
+    if whole:
+        for each in devices:
+            if each.get("address") not in guests:
+                each["guest"] = False
+    held.sort(
+        key=lambda pair: (
+            str(pair[0].get("name", "")).lower() != pair[1]["name"],
+            not pair[1]["first"],
+        )
+    )
+    owned: set[str] = set()
+    changed = []
+    for device, guest in held:
+        name, title = guest["name"], guest["title"]
+        if name in owned:
+            segment = str(device.get("segment", ""))
+            name, title = f"{name}-{segment}"[:63], f"{title} ({segment})"
+        owned.add(guest["name"])
+        device["guest"], device["title"] = True, title[:100]
+        was = str(device.get("name", "")).lower()
+        if was == name:
+            continue
+        if name in taken or not HOST.fullmatch(name):
+            log.error(
+                "device %s stands at guest %s, whose name %s is taken", was, guest["name"], name
+            )
+            continue
+        taken.discard(was)
+        taken.add(name)
+        device["name"] = name
+        for kind, key in (("services", "target"), ("forwards", "target"), ("names", "address")):
+            for each in given.get(kind) or []:
+                if isinstance(each, dict) and str(each.get(key, "")).lower() == was:
+                    each[key] = name
+        changed.append(f"{was} → {name}")
+    return changed
+
+
+@database
+def _site_of(pk: int) -> Site:
+    found = Site.objects.filter(pk=pk).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    return found
+
+
+@database
+def _saved(
+    user, pk: int | None, given: dict | None, guests: dict[str, dict], whole: bool
+) -> tuple[Site, list[str], bool]:
+    """The site saved as given, or as it stands with its devices named after the guests: the
+    site, the machines it held before and whether it changed. The site is read under its lock,
+    so a change of the guests' names never undoes another's save."""
+    with transaction.atomic():
+        found = None
+        if pk is not None:
+            found = Site.objects.select_for_update().filter(pk=pk).first()
+            if found is None:
+                raise Refused(404, "not_found")
+        before = [each["computer"] for each in found.model.get("machines", [])] if found else []
+        if given is None:
+            given = copy.deepcopy({"name": found.name, **found.model})
+        renamed = named(given, guests, whole) if isinstance(given, dict) else []
+        name, model = checked(given, candidates(), found)
+        given_secret = secret(given)
+        keyed = found.tunnel if found else b""
+        if model["tunnel"] is None:
+            keyed = b""
+        elif given_secret and given_secret != unsealed(found):
+            keyed = sealed.seal(SEALED, given_secret)
+        if found is None:
+            found = Site(name=name, model=model, tunnel=keyed, changed_by=user)
+        else:
+            if model == found.model and name == found.name and bytes(keyed) == bytes(found.tunnel):
+                return found, before, False
+            found.name, found.model, found.tunnel = name, model, keyed
+            found.changed_by = user if user is not None else found.changed_by
+            found.revision += 1
+        try:
+            with transaction.atomic():
+                found.save()
+        except IntegrityError:
+            raise Refused(409, "site_name_taken") from None
+        if renamed:
+            log.info(
+                "site %s: devices named after their guests: %s", found.name, ", ".join(renamed)
+            )
+    return found, before, True
+
+
+async def kept(user, pk: int | None, given: dict | None, account: str, request=None) -> Site | None:
+    """Saves a site, the one way every change takes, the page's, an agent's and the guests'
+    names': checked, its devices named after the guests of its machines, written in the
+    journal, sent to its machines and its names pointed at its tunnel. Without `given`, only
+    the guests' names, the site saved and sent only if they changed it: then None if not."""
+    if user is not None and not user.is_staff:
+        raise Refused(403, "forbidden")
+    if given is not None:
+        await schemed(given, account)
+    machines = await _linked(given if given is not None else (await _site_of(pk)).model)
+    guests, whole = await guests_of(machines, account)
+    found, before, changed = await _saved(user, pk, given, guests, whole)
+    if given is None and not changed:
+        return None
+    await database(entries.wrote)(
+        Kind.SETTING_CHANGED,
+        request=request,
+        actor=user,
+        setting="network_site",
+        name=found.name,
+        change="added" if pk is None else "changed",
+    )
+    await spread(found, before, account)
+    soon(point(found))
+    return found

@@ -25,17 +25,20 @@ TUNNEL = {
 @pytest.fixture
 def agents(monkeypatch):
     """Every machine linked; what each was asked, and the answer each gives by its id, or by its
-    id and the method, the zone's token kept and its names pointed at the tunnel at once; a
-    machine to be sent its site again once it has proved the model before is only noted, and
-    what runs after the answer waits for `settled`."""
+    id and the method or the path, the zone's token kept and its names pointed at the tunnel at
+    once; a machine's guests are read unasked, one to be sent its site again once it has proved
+    the model before is only noted, and what runs after the answer waits for `settled`."""
     asked: list[tuple[str, str, dict | None]] = []
     answers: dict = {}
 
     async def requested(computer, method, path, account, body=None):
-        asked.append((str(computer.pk), method, body))
+        if path != sites.GUESTS:
+            asked.append((str(computer.pk), method, body))
         pk = str(computer.pk)
         default = (202 if method == "PUT" else 200, b"{}")
-        status, answer = answers.get((pk, method), answers.get(pk, default))
+        status, answer = answers.get(
+            (pk, path), answers.get((pk, method), answers.get(pk, default))
+        )
         if path == sites.PROBE:
             status, answer = answers.get(
                 str(computer.pk), (200, b'{"answers": true, "scheme": "https"}')
@@ -183,6 +186,7 @@ def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
         "segment": "lan",
         "address": "192.168.1.106",
         "everywhere": False,
+        "guest": False,
     }
     assert {each[0] for each in asked} == {prd, dev}
     sent = next(body for pk, method, body in asked if pk == prd)
@@ -542,3 +546,75 @@ async def test_changes_made_while_a_machine_proves_the_one_before_reach_it_after
     assert [(pk, method, body["revision"]) for pk, method, body in asked] == [(dev, "PUT", 3)]
     held = await Delivery.objects.aget(computer_id=dev)
     assert (held.revision, held.error) == (3, "")
+
+
+def guests(*listed: dict) -> tuple[int, bytes]:
+    return 200, json.dumps(list(listed)).encode()
+
+
+def test_a_device_at_a_guest_s_address_takes_the_guest_s_name_and_what_points_at_it_follows(
+    agents,
+):
+    asked, answers = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    given = house(prd, dev)
+    given["devices"][0]["name"] = "lxc-main"
+    given["devices"].append(
+        {
+            "name": "lxc-base-iot",
+            "mac": "cc:00:00:00:00:03",
+            "segment": "cameras",
+            "address": "192.168.10.11",
+        }
+    )
+    given["services"][0]["target"] = "lxc-main"
+    given["names"].append({"name": "ponistra.home.arpa", "address": "lxc-main"})
+    answers[(prd, sites.GUESTS)] = guests(
+        {
+            "name": "ponistra",
+            "title": "Ponistra",
+            "addresses": [
+                {"interface": "eth0", "address": "192.168.1.106/24"},
+                {"interface": "eth1", "address": "192.168.10.11/24"},
+                {"interface": "docker0", "address": "172.17.0.1/16"},
+            ],
+        },
+        {
+            "name": "old",
+            "replaced_at": "2026-12-01",
+            "addresses": [{"interface": "eth0", "address": "192.168.1.30/24"}],
+        },
+    )
+    answers[(dev, sites.GUESTS)] = guests()
+    made = staff.post(SITES, given, content_type=JSON).json()["site"]
+    assert [(each["name"], each["title"], each["guest"]) for each in made["devices"]] == [
+        ("ponistra", "Ponistra", True),
+        ("nvr", "", False),
+        ("ponistra-cameras", "Ponistra (cameras)", True),
+    ]
+    assert made["services"][0]["target"] == "ponistra"
+    assert made["names"][-1] == {"name": "ponistra.home.arpa", "address": "ponistra"}
+
+    answers[(prd, sites.GUESTS)] = guests(
+        {
+            "name": "baba",
+            "title": "BABA",
+            "addresses": [{"interface": "eth0", "address": "192.168.1.106/24"}],
+        }
+    )
+    asked.clear()
+    async_to_sync(sites.caught_up)(prd)
+    site = Site.objects.get()
+    assert site.revision == 2
+    assert [each["name"] for each in site.model["devices"]][0] == "baba"
+    assert site.model["services"][0]["target"] == "baba"
+    assert {(pk, method) for pk, method, _ in asked if method == "PUT"} == {
+        (prd, "PUT"),
+        (dev, "PUT"),
+    }
+
+    asked.clear()
+    async_to_sync(sites.caught_up)(dev)
+    assert Site.objects.get().revision == 2
+    assert [(pk, method) for pk, method, _ in asked if method == "PUT"] == [(dev, "PUT")]

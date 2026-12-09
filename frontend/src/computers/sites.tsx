@@ -663,9 +663,11 @@ function Text({
   options,
   secret,
   invalid,
+  disabled,
 }: {
   label: string;
   value: string;
+  disabled?: boolean;
   onChange: (value: string) => void;
   /** Called as the field is left or Enter is pressed in it. */
   onCommit?: () => void;
@@ -693,6 +695,7 @@ function Text({
         }
         onFocus={secret ? (event) => event.target.select() : undefined}
         type={secret ? 'password' : undefined}
+        disabled={disabled}
         list={options ? list : undefined}
         autoComplete="off"
         spellCheck={false}
@@ -792,7 +795,7 @@ function Check({
 /** What an item's dialog holds while edited: every value as typed. */
 type Values = Record<string, string | boolean>;
 
-type Input = { key: string; label: string; invalid?: boolean } & (
+type Input = { key: string; label: string; invalid?: boolean; disabled?: boolean } & (
   | { kind: 'text'; options?: readonly (readonly [string, string])[]; secret?: boolean }
   | { kind: 'check' }
   | { kind: 'choice'; options: readonly (readonly [string, string])[] }
@@ -1166,6 +1169,7 @@ function ItemDialog<T>({
             options={input.options}
             secret={input.secret}
             invalid={input.invalid}
+            disabled={input.disabled}
             onChange={change}
           />
         );
@@ -1712,8 +1716,13 @@ function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string, own = ''): K
     title: 'sites.devices',
     add: 'sites.device.add',
     inputs: (values) => [
-      { key: 'title', label: t('sites.displayName'), kind: 'text' },
-      { key: 'name', label: t('sites.name'), kind: 'text' },
+      {
+        key: 'title',
+        label: t('sites.displayName'),
+        kind: 'text',
+        disabled: values.guest === true,
+      },
+      { key: 'name', label: t('sites.name'), kind: 'text', disabled: values.guest === true },
       { key: 'mac', label: t('sites.mac'), kind: 'text' },
       [
         {
@@ -1742,7 +1751,7 @@ function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string, own = ''): K
       address: '',
       everywhere: false,
     }),
-    open: (item) => ({ ...item, title: item.title ?? '' }),
+    open: (item) => ({ ...item, title: item.title ?? '', guest: item.guest === true }),
     close: (values) => ({
       title: text(values, 'title'),
       name: text(values, 'name').toLowerCase(),
@@ -1750,6 +1759,7 @@ function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string, own = ''): K
       segment: text(values, 'segment'),
       address: text(values, 'address'),
       everywhere: values.everywhere === true,
+      guest: values.guest === true,
     }),
     columns: ['sites.name', 'sites.segment', 'sites.fixedAddress', 'sites.mac'],
     row: (item) => [item.name, item.segment, item.address, item.mac],
@@ -1962,6 +1972,7 @@ function Devices({ draft, set }: Part) {
                     <CellText
                       label={`${t('sites.displayName')}: ${device.name}`}
                       value={device.title ?? ''}
+                      disabled={device.guest}
                       onCommit={(title) => edit(device, { title })}
                     />
                   </td>
@@ -1969,6 +1980,7 @@ function Devices({ draft, set }: Part) {
                     <CellText
                       label={`${t('sites.name')}: ${device.name}`}
                       value={device.name}
+                      disabled={device.guest}
                       onCommit={(name) => edit(device, { name: name.toLowerCase() })}
                     />
                   </td>
@@ -2087,11 +2099,13 @@ function CellText({
   label,
   value,
   invalid,
+  disabled,
   onCommit,
 }: {
   label: string;
   value: string;
   invalid?: boolean;
+  disabled?: boolean;
   onCommit: (value: string) => void;
 }) {
   const [typed, setTyped] = useState(value);
@@ -2118,6 +2132,7 @@ function CellText({
         if (event.key === 'Escape') setTyped(value);
       }}
       aria-invalid={invalid || undefined}
+      disabled={disabled}
       className={`${cellField} aria-invalid:border-danger aria-invalid:text-danger`}
     />
   );
@@ -2257,13 +2272,13 @@ function Services({ draft, set }: Part) {
     columns: ['sites.publicName', 'sites.target', 'sites.port', 'sites.reach'],
     row: (item) => [
       item.name,
-      <span className="font-mono text-xs">{item.target}</span>,
+      <Target draft={draft} target={item.target} />,
       <span className="tabular-nums">{item.port}</span>,
       <Pill tone={item.reach === 'home' ? 'quiet' : 'ok'}>{t(`sites.reach.${item.reach}`)}</Pill>,
     ],
     search: {
       label: 'sites.search.services',
-      of: (item) => [item.name, item.target, String(item.port)],
+      of: (item) => [item.name, ...aimed(draft, item.target), String(item.port)],
     },
   };
   return <Items kind={kind} items={draft.services} change={(services) => set({ services })} />;
@@ -2304,12 +2319,12 @@ function Forwards({ draft, set }: Part) {
     row: (item) => [
       item.protocol.toUpperCase(),
       <span className="tabular-nums">{item.port}</span>,
-      <span className="font-mono text-xs">{item.target}</span>,
+      <Target draft={draft} target={item.target} />,
       <span className="tabular-nums">{item.target_port ?? ''}</span>,
     ],
     search: {
       label: 'sites.search.forwards',
-      of: (item) => [item.port, item.target, String(item.target_port ?? '')],
+      of: (item) => [item.port, ...aimed(draft, item.target), String(item.target_port ?? '')],
     },
   };
   return <Items kind={kind} items={draft.forwards} change={(forwards) => set({ forwards })} />;
@@ -2331,10 +2346,31 @@ function Records({ draft, set }: Part) {
       address: text(values, 'address'),
     }),
     columns: ['sites.name', 'sites.address'],
-    row: (item) => [item.name, <span className="font-mono text-xs">{item.address}</span>],
-    search: { label: 'sites.search.names', of: (item) => [item.name, item.address] },
+    row: (item) => [item.name, <Target draft={draft} target={item.address} />],
+    search: {
+      label: 'sites.search.names',
+      of: (item) => [item.name, ...aimed(draft, item.address)],
+    },
   };
   return <Items kind={kind} items={draft.names} change={(names) => set({ names })} />;
+}
+
+/** A target as its address and, where a device holds it, the device's name. */
+function aimed(draft: SiteDoc, target: string): string[] {
+  const device = draft.devices.find(
+    (each) => each.name === target.toLowerCase() || (each.address && each.address === target),
+  );
+  return device ? [device.address || target, device.name] : [target];
+}
+
+function Target({ draft, target }: { draft: SiteDoc; target: string }) {
+  const [address, name] = aimed(draft, target);
+  return (
+    <>
+      <span className="font-mono text-xs">{address}</span>
+      {name && <span className="ml-2 text-muted">{name}</span>}
+    </>
+  );
 }
 
 const FLOATS = ['ingress', 'app', 'token'] as const;

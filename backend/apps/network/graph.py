@@ -18,12 +18,11 @@ from apps.computers.models import Computer
 from apps.containers import course
 from apps.core.asyncdb import database
 
-from . import equipment
+from . import equipment, sites
 from .models import Connector, Site
 
-ASKED = ("/v1/netexec", "/v1/pair", "/v1/guests")
+ASKED = ("/v1/netexec", "/v1/pair", sites.GUESTS)
 # A guest's own interfaces that are no address on the site: Docker's and Incus's bridges inside it.
-INNER = ("docker", "br-", "veth", "lo", "incusbr", "virbr")
 
 
 def _said(answer: tuple[int, str, bytes]):
@@ -308,12 +307,7 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             if guest.get("replaced_at") or guest.get("standby_copy"):
                 continue
             name = guest["name"]
-            addresses = [
-                each["address"].split("/")[0]
-                for each in guest.get("addresses") or []
-                if not str(each.get("interface", "")).startswith(INNER)
-                and ":" not in each["address"]
-            ]
+            addresses = sites.addresses_of(guest)
             running = course.course(f"{pk}/{name}")
             sample = running.now() if running else None
             state = "ok" if guest.get("status") == "Running" else "off"

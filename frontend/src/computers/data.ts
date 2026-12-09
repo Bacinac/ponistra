@@ -409,6 +409,8 @@ export interface SiteDevice {
   segment: string;
   address: string;
   everywhere: boolean;
+  /** Named after the guest at its address, read from the machines. */
+  guest?: boolean;
 }
 
 export interface SiteRecord {
