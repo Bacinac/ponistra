@@ -1,11 +1,9 @@
-import { FitAddon } from '@xterm/addon-fit';
-import { Terminal as Xterm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n';
 import { button, primaryButton } from '../styles';
-import { look } from '../terminalLook';
+import { look, terminalIn } from '../terminalLook';
 import { onScheme } from '../theme';
 import {
   guestPath,
@@ -121,16 +119,7 @@ function Text({
 
   useEffect(() => {
     const element = host.current!;
-    const terminal = new Xterm({
-      cursorBlink: true,
-      fontFamily: getComputedStyle(element).fontFamily,
-      fontSize: 13,
-      scrollback: 5000,
-      theme: look(element),
-    });
-    const fit = new FitAddon();
-    terminal.loadAddon(fit);
-    terminal.open(element);
+    const { terminal, fit } = terminalIn(element);
     const fitted = () => {
       if (element.clientWidth && element.clientHeight) fit.fit();
     };
