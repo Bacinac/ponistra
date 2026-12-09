@@ -1,4 +1,3 @@
-import dagre from '@dagrejs/dagre';
 import {
   Controls,
   getViewportForBounds,
@@ -141,6 +140,101 @@ function chosen(map: SiteMap, segment: string): SiteMap {
   };
 }
 
+// Between the columns of the picture, and between neighbours in one.
+const RANKS = 48;
+const NEIGHBOURS = 24;
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A tree laid out left to right by hand, so its main line stays straight: each node's child with
+    the deepest subtree stands level with it, the others in turn above and below, on the side that
+    is shorter yet. Columns are as wide as their widest node; a node reached twice stays where it was
+    reached first, and what nothing leads to stands below as a tree of its own. Boxes by centre. */
+export function tree(
+  given: { id: string; width: number; height: number }[],
+  links: [string, string][],
+): Map<string, Box> {
+  const sized = new Map(given.map((each) => [each.id, each]));
+  const led = new Set(links.map(([, target]) => target));
+  // Breadth first, so each node stands in the column nearest the root; a ring nothing leads into
+  // starts where it is first met.
+  const children = new Map<string, string[]>(given.map((each) => [each.id, []]));
+  const depth = new Map<string, number>();
+  const roots: string[] = [];
+  for (const root of [
+    ...given.filter((each) => !led.has(each.id)).map((each) => each.id),
+    ...given.map((each) => each.id),
+  ]) {
+    if (depth.has(root)) continue;
+    roots.push(root);
+    depth.set(root, 0);
+    const queue = [root];
+    while (queue.length) {
+      const id = queue.shift()!;
+      for (const [source, target] of links)
+        if (source === id && sized.has(target) && !depth.has(target)) {
+          depth.set(target, depth.get(id)! + 1);
+          children.get(id)!.push(target);
+          queue.push(target);
+        }
+    }
+  }
+  const deep = new Map<string, number>();
+  const deepest = (id: string): number => {
+    if (!deep.has(id)) deep.set(id, 1 + Math.max(0, ...children.get(id)!.map(deepest)));
+    return deep.get(id)!;
+  };
+  const offset = new Map<string, number>();
+  const reach = new Map<string, { up: number; down: number }>();
+  const place = (id: string): { up: number; down: number } => {
+    const half = sized.get(id)!.height / 2;
+    const kids = children.get(id)!;
+    if (!kids.length) {
+      reach.set(id, { up: half, down: half });
+      return reach.get(id)!;
+    }
+    const middle = kids.reduce((best, each) => (deepest(each) > deepest(best) ? each : best));
+    let { up, down } = place(middle);
+    offset.set(middle, 0);
+    for (const kid of kids) {
+      if (kid === middle) continue;
+      const own = place(kid);
+      if (up <= down) {
+        offset.set(kid, -(up + NEIGHBOURS + own.down));
+        up += NEIGHBOURS + own.down + own.up;
+      } else {
+        offset.set(kid, down + NEIGHBOURS + own.up);
+        down += NEIGHBOURS + own.up + own.down;
+      }
+    }
+    reach.set(id, { up: Math.max(half, up), down: Math.max(half, down) });
+    return reach.get(id)!;
+  };
+  const columns: number[] = [];
+  for (const [id, at] of depth) columns[at] = Math.max(columns[at] ?? 0, sized.get(id)!.width);
+  const lefts = columns.map((_, at) =>
+    columns.slice(0, at).reduce((sum, each) => sum + each + RANKS, 0),
+  );
+  const boxes = new Map<string, Box>();
+  const set = (id: string, y: number) => {
+    const { width, height } = sized.get(id)!;
+    boxes.set(id, { x: lefts[depth.get(id)!] + width / 2, y, width, height });
+    for (const kid of children.get(id)!) set(kid, y + offset.get(kid)!);
+  };
+  let bottom = 0;
+  for (const root of roots) {
+    const { up, down } = place(root);
+    set(root, bottom + up);
+    bottom += up + down + NEIGHBOURS;
+  }
+  return boxes;
+}
+
 /** The map laid out left to right, from the internet to the segments or the switches, each a frame
     holding what stands or hangs on it in rows, so that many devices grow down and not into one
     column. */
@@ -207,9 +301,6 @@ export function laidOut(
         ];
       }),
   );
-  const graph = new dagre.graphlib.Graph();
-  graph.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 48 });
-  graph.setDefaultEdgeLabel(() => ({}));
   // The active router stands on the line from the internet to the switch; the others are laid out
   // apart and drawn above it, their lines a bypass around it.
   const active = map.nodes.find((node) => node.router && node.role === 'active');
@@ -224,38 +315,44 @@ export function laidOut(
         ? { width: frame.width, height: frame.height }
         : { width: WIDTH, height: height(node, open.has(node.id)) };
   };
-  for (const node of map.nodes)
-    if (!on.has(node.id) && !aside.has(node.id)) graph.setNode(node.id, size(node));
+  const laid = map.nodes.filter((node) => !on.has(node.id) && !aside.has(node.id));
   const fed = new Set(
     map.edges.filter((edge) => !aside.has(edge.source)).map((edge) => edge.target),
   );
+  const links: [string, string][] = [];
   for (const edge of map.edges) {
     if (on.has(edge.target) || aside.has(edge.target)) continue;
-    if (!aside.has(edge.source)) graph.setEdge(edge.source, edge.target);
+    if (!aside.has(edge.source)) links.push([edge.source, edge.target]);
     // What only a router aside leads to is laid out behind the active one.
-    else if (!fed.has(edge.target)) graph.setEdge(active!.id, edge.target);
+    else if (!fed.has(edge.target)) links.push([active!.id, edge.target]);
   }
-  dagre.layout(graph);
+  const box = tree(
+    laid.map((node) => ({ id: node.id, ...size(node) })),
+    links,
+  );
   if (active) {
-    const { x, y } = graph.node(active.id);
+    const { x, y, width } = box.get(active.id)!;
     let top = Math.min(
-      ...graph
-        .nodes()
-        .map((id) => graph.node(id))
-        .filter((each) => Math.abs(each.x - x) < 1)
+      ...[...box.values()]
+        .filter((each) => each.x - each.width / 2 === x - width / 2)
         .map((each) => each.y - each.height / 2),
       y,
     );
     for (const node of map.nodes.filter((each) => aside.has(each.id))) {
-      const { width, height: high } = size(node);
+      const { width: wide, height: high } = size(node);
       top -= 2 * GAP + high;
-      graph.setNode(node.id, { width, height: high, x, y: top + high / 2 });
+      box.set(node.id, {
+        width: wide,
+        height: high,
+        x: x - width / 2 + wide / 2,
+        y: top + high / 2,
+      });
     }
   }
   const nodes: Drawn[] = [];
   for (const node of map.nodes) {
     if (on.has(node.id)) continue;
-    const { x, y, width, height: high } = graph.node(node.id);
+    const { x, y, width, height: high } = box.get(node.id)!;
     const frame = frames.get(node.id);
     const wide = frame && !frame.shut;
     nodes.push({
@@ -285,8 +382,8 @@ export function laidOut(
   if (!placed.length) return { nodes, edges: [], width: WIDTH, height: WIDTH };
   const left = Math.min(...placed.map((each) => each.position.x));
   const upper = Math.min(...placed.map((each) => each.position.y));
-  const right = Math.max(...placed.map((each) => each.position.x + graph.node(each.id).width));
-  const bottom = Math.max(...placed.map((each) => each.position.y + graph.node(each.id).height));
+  const right = Math.max(...placed.map((each) => each.position.x + box.get(each.id)!.width));
+  const bottom = Math.max(...placed.map((each) => each.position.y + box.get(each.id)!.height));
   for (const each of placed)
     each.position = { x: each.position.x - left, y: each.position.y - upper };
   return {

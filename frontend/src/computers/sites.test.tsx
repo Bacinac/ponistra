@@ -541,10 +541,12 @@ test('a UniFi controller is added to the site with its key, and a refusal says w
   });
 });
 
-test('the active router stands on the line to the switch and the standby above it', async () => {
+test('the main line runs straight from the gateway through the active router along the switches', async () => {
   const { laidOut } = await import('./siteMap');
   const router = (id: string, role: string) =>
     ({ id, kind: 'machine', name: id, state: 'ok', router: true, role }) as const;
+  const gear = (id: string, kind: 'switch' | 'ap') =>
+    ({ id, kind, name: id, state: 'ok' }) as const;
   const laid = laidOut({
     view: 'physical',
     nodes: [
@@ -552,24 +554,73 @@ test('the active router stands on the line to the switch and the standby above i
       { id: 'upstream', kind: 'upstream', name: '', state: 'ok' },
       router('dev', 'standby'),
       router('prd', 'active'),
-      { id: 'switch', kind: 'switch', name: 'Switch 1', state: 'ok' },
-      { id: 'ap', kind: 'ap', name: 'AP', state: 'ok' },
+      gear('switch1', 'switch'),
+      gear('up', 'ap'),
+      gear('switch2', 'switch'),
+      gear('down', 'ap'),
+      gear('switch3', 'switch'),
+      gear('north', 'ap'),
     ],
     edges: [
       { id: 'a', source: 'internet', target: 'upstream' },
       { id: 'b', source: 'upstream', target: 'dev' },
       { id: 'c', source: 'upstream', target: 'prd' },
-      { id: 'd', source: 'dev', target: 'switch' },
-      { id: 'e', source: 'prd', target: 'switch' },
-      { id: 'f', source: 'switch', target: 'ap' },
+      { id: 'd', source: 'dev', target: 'switch1' },
+      { id: 'e', source: 'prd', target: 'switch1' },
+      { id: 'f', source: 'switch1', target: 'up' },
+      { id: 'g', source: 'switch1', target: 'switch2' },
+      { id: 'h', source: 'switch1', target: 'down' },
+      { id: 'i', source: 'switch2', target: 'switch3' },
+      { id: 'j', source: 'switch3', target: 'north' },
     ],
     connectors: [],
   });
   const at = Object.fromEntries(laid.nodes.map((each) => [each.id, each.position]));
-  // One line from the internet through the active router to the switch.
-  expect(new Set(['internet', 'upstream', 'prd'].map((id) => at[id].y)).size).toBe(1);
+  // The standby above the active one in its column, its lines kept; leaf access points held.
   expect(at.dev.x).toBe(at.prd.x);
   expect(at.dev.y).toBeLessThan(at.prd.y);
+  expect(at.switch1.x).toBeLessThan(at.switch2.x);
+  expect(at.up).toBeUndefined();
   expect(Math.min(...laid.nodes.map((each) => each.position.y))).toBe(0);
   expect(laid.edges.map((each) => each.id)).toContain('d');
+});
+
+test('a tree is laid out with its deepest line level and the other children around it', async () => {
+  const { tree } = await import('./siteMap');
+  const card = (id: string, height = 40) => ({ id, width: 200, height });
+  const boxes = tree(
+    [
+      card('upstream'),
+      card('prd', 56),
+      card('switch1', 56),
+      card('up', 80),
+      card('switch2'),
+      card('down', 80),
+      card('switch3'),
+      card('north'),
+      card('offline', 56),
+    ],
+    [
+      ['upstream', 'prd'],
+      ['prd', 'switch1'],
+      ['switch1', 'up'],
+      ['switch1', 'switch2'],
+      ['switch1', 'down'],
+      ['switch2', 'switch3'],
+      ['switch3', 'north'],
+    ],
+  );
+  const at = (id: string) => boxes.get(id)!;
+  // One level line through the centres, a column further at each step.
+  const line = ['upstream', 'prd', 'switch1', 'switch2', 'switch3', 'north'];
+  expect(new Set(line.map((id) => at(id).y)).size).toBe(1);
+  line.slice(1).forEach((id, step) => expect(at(id).x).toBeGreaterThan(at(line[step]).x));
+  // A switch's other children one above the line and one below, as far from it.
+  expect(at('up').x).toBe(at('switch2').x);
+  expect(at('switch2').y - at('up').y).toBe(at('down').y - at('switch2').y);
+  expect(at('up').y + at('up').height / 2).toBeLessThan(at('switch2').y - at('switch2').height / 2);
+  // What nothing leads to stands below as a tree of its own.
+  expect(at('offline').y - at('offline').height / 2).toBeGreaterThan(
+    at('down').y + at('down').height / 2,
+  );
 });
