@@ -1011,6 +1011,7 @@ export const en: Record<MessageKey, string> = {
   'sites.map.switch': 'Switch',
   'sites.map.ap': 'Access point',
   'sites.map.port': 'port',
+  'sites.map.open': 'Open',
   'sites.search': 'Search devices',
   'sites.allSegments': 'All segments',
   'sites.online': 'On the network',

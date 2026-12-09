@@ -1006,6 +1006,7 @@ export const hr = {
   'sites.map.switch': 'Switch',
   'sites.map.ap': 'Pristupna točka',
   'sites.map.port': 'port',
+  'sites.map.open': 'Otvori',
   'sites.search': 'Pretraži uređaje',
   'sites.allSegments': 'Svi segmenti',
   'sites.online': 'Na mreži',

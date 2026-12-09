@@ -9,7 +9,8 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { useMemo } from 'react';
+import { ArrowUpRight, Pencil, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -49,22 +50,28 @@ const ROLES: Record<string, MessageKey> = {
   fenced: 'sites.map.role.fenced',
 };
 
-type Drawn = Node<{ node: SiteMapNode }, 'site' | 'frame'>;
+type Drawn = Node<{ node: SiteMapNode; open: boolean; act?: () => void }, 'site' | 'frame'>;
 
-const height = (node: SiteMapNode) =>
+// Closed, a card tells its name and kind; open, its addresses, MAC and what it hangs on too.
+const height = (node: SiteMapNode, open: boolean) =>
   8 +
   LINE *
     (2 +
-      (node.wan ? 1 : 0) +
-      (node.addresses?.length ?? 0) +
-      (node.floating?.length ?? 0) +
-      (node.mac ? 1 : 0) +
-      (node.via ? 1 : 0));
+      (open
+        ? (node.wan ? 1 : 0) +
+          (node.addresses?.length ?? 0) +
+          (node.floating?.length ?? 0) +
+          (node.mac ? 1 : 0) +
+          (node.via ? 1 : 0)
+        : 0));
 
 /** The map laid out left to right, from the internet to the segments or the switches, each a frame
     holding what stands or hangs on it in rows, so that many devices grow down and not into one
     column. */
-export function laidOut(map: SiteMap): {
+export function laidOut(
+  map: SiteMap,
+  open: ReadonlySet<string> = new Set(),
+): {
   nodes: Drawn[];
   edges: Edge[];
   width: number;
@@ -83,17 +90,26 @@ export function laidOut(map: SiteMap): {
       .map((holder) => {
         const members = held(holder.id);
         const columns = Math.min(COLUMNS, Math.max(members.length, 1));
-        const cell = Math.max(0, ...members.map(height));
-        const rows = Math.ceil(members.length / columns);
+        // Each row as high as its highest card, so one card opened moves only what is below it.
+        const rows: number[] = [];
+        members.forEach((member, at) => {
+          const row = Math.floor(at / columns);
+          rows[row] = Math.max(rows[row] ?? 0, height(member, open.has(member.id)));
+        });
+        const tops = rows.map((_, row) =>
+          rows.slice(0, row).reduce((sum, each) => sum + each + GAP, 0),
+        );
+        const top = height(holder, open.has(holder.id)) + PAD;
         return [
           holder.id,
           {
             members,
             columns,
-            cell,
-            top: height(holder) + PAD,
+            tops,
+            top,
             width: 2 * PAD + columns * WIDTH + (columns - 1) * GAP,
-            height: height(holder) + PAD + rows * (cell + GAP) + (rows ? PAD : 0),
+            height:
+              top + rows.reduce((sum, each) => sum + each + GAP, 0) + (rows.length ? PAD - GAP : 0),
           },
         ];
       }),
@@ -104,7 +120,7 @@ export function laidOut(map: SiteMap): {
   for (const node of map.nodes) {
     if (on.has(node.id)) continue;
     const frame = frames.get(node.id);
-    graph.setNode(node.id, frame ?? { width: WIDTH, height: height(node) });
+    graph.setNode(node.id, frame ?? { width: WIDTH, height: height(node, open.has(node.id)) });
   }
   for (const edge of map.edges) if (!on.has(edge.target)) graph.setEdge(edge.source, edge.target);
   dagre.layout(graph);
@@ -117,7 +133,7 @@ export function laidOut(map: SiteMap): {
       id: node.id,
       type: frame ? 'frame' : 'site',
       position: { x: x - width / 2, y: y - high / 2 },
-      data: { node },
+      data: { node, open: open.has(node.id) },
       ...(frame && { style: { width, height: high } }),
     });
     // React Flow needs a parent before its children.
@@ -129,9 +145,9 @@ export function laidOut(map: SiteMap): {
         extent: 'parent',
         position: {
           x: PAD + (at % frame.columns) * (WIDTH + GAP),
-          y: frame.top + Math.floor(at / frame.columns) * (frame.cell + GAP),
+          y: frame.top + frame.tops[Math.floor(at / frame.columns)],
         },
-        data: { node: member },
+        data: { node: member, open: open.has(member.id) },
       }),
     );
   }
@@ -146,10 +162,7 @@ export function laidOut(map: SiteMap): {
   };
 }
 
-const opens = (node: SiteMapNode) =>
-  !!node.url || node.kind === 'device' || !!node.known || node.kind === 'stranger';
-
-function Lines({ node }: { node: SiteMapNode }) {
+function Lines({ node, open, act }: Drawn['data']) {
   const { t, formatNumber } = useI18n();
   const dot = DOTS[node.state];
   const title = node.name || t(KINDS[node.kind]);
@@ -166,9 +179,43 @@ function Lines({ node }: { node: SiteMapNode }) {
     <>
       <span className="flex items-center gap-1.5 text-sm font-semibold">
         {dot && <StateDot state={dot} />}
-        <span className="truncate">{title}</span>
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {act && <Act node={node} act={act} />}
       </span>
       {kind.length > 0 && <span className="truncate text-muted">{kind.join(' · ')}</span>}
+      {open && <Details node={node} />}
+    </>
+  );
+}
+
+/** Where a card leads: a machine's or guest's page, a device's dialog, a stranger made a device. */
+function Act({ node, act }: { node: SiteMapNode; act: () => void }) {
+  const { t } = useI18n();
+  const [Icon, label]: [typeof Plus, MessageKey] = node.url
+    ? [ArrowUpRight, 'sites.map.open']
+    : node.kind === 'stranger'
+      ? [Plus, 'sites.device.add']
+      : [Pencil, 'sites.edit'];
+  return (
+    <button
+      type="button"
+      className="-my-0.5 rounded p-0.5 text-muted hover:bg-hover hover:text-ink"
+      aria-label={t(label)}
+      title={t(label)}
+      onClick={(event) => {
+        event.stopPropagation();
+        act();
+      }}
+    >
+      <Icon size={14} aria-hidden />
+    </button>
+  );
+}
+
+function Details({ node }: { node: SiteMapNode }) {
+  const { t, formatNumber } = useI18n();
+  return (
+    <>
       {node.wan && (
         <span className="truncate font-mono">
           {node.wan} <span className="font-sans text-muted">{t('sites.role.wan')}</span>
@@ -201,27 +248,29 @@ function Lines({ node }: { node: SiteMapNode }) {
   );
 }
 
-function Box({ data: { node } }: NodeProps<Drawn>) {
+function Box({ data }: NodeProps<Drawn>) {
   return (
     <div
-      className={`flex flex-col rounded-lg border border-line bg-raised px-2 py-1 text-xs text-ink ${opens(node) ? 'cursor-pointer hover:bg-hover' : ''}`}
+      className="flex cursor-pointer flex-col rounded-lg border border-line bg-raised px-2 py-1 text-xs text-ink hover:bg-hover"
       style={{ width: WIDTH }}
+      aria-expanded={data.open}
     >
       <Handle type="target" position={Position.Left} className="invisible" />
-      <Lines node={node} />
+      <Lines {...data} />
       <Handle type="source" position={Position.Right} className="invisible" />
     </div>
   );
 }
 
-function Frame({ data: { node } }: NodeProps<Drawn>) {
+function Frame({ data }: NodeProps<Drawn>) {
   return (
     <div
-      className={`flex size-full flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink ${opens(node) ? 'cursor-pointer' : ''}`}
+      className="flex size-full cursor-pointer flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink"
+      aria-expanded={data.open}
       style={{ paddingInline: PAD }}
     >
       <Handle type="target" position={Position.Left} className="invisible" />
-      <Lines node={node} />
+      <Lines {...data} />
       <Handle type="source" position={Position.Right} className="invisible" />
     </div>
   );
@@ -231,8 +280,9 @@ const TYPES = { site: Box, frame: Frame };
 // The frame around the picture, beside React Flow's own padding of the fitted view.
 const FRAME = 48;
 
-/** The site's network as a picture: a machine or guest opens where it is managed, a device of the
-    site opens as on Devices, a stranger becomes a device. */
+/** The site's network as a picture of closed cards, a press opening one's details; its icon opens a
+    machine or guest where it is managed, a device of the site as on Devices, and makes a stranger a
+    device. */
 export function SiteMapView({
   site,
   onDevice,
@@ -245,7 +295,14 @@ export function SiteMapView({
   const { t } = useI18n();
   const navigate = useNavigate();
   const map = useSiteMap(site);
-  const drawn = useMemo(() => (map.data ? laidOut(map.data) : null), [map.data]);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const drawn = useMemo(() => (map.data ? laidOut(map.data, open) : null), [map.data, open]);
+  const acted = (node: SiteMapNode) => {
+    if (node.url) return () => void navigate(node.url!);
+    if ((node.kind === 'device' || node.known) && node.mac) return () => onDevice(node.mac!);
+    if (node.kind === 'stranger') return () => onStranger(node);
+    return undefined;
+  };
   if (map.error)
     return (
       <p role="alert" className="text-sm text-danger">
@@ -263,7 +320,10 @@ export function SiteMapView({
       aria-label={t('sites.tab.map')}
     >
       <ReactFlow
-        nodes={drawn.nodes}
+        nodes={drawn.nodes.map((each) => ({
+          ...each,
+          data: { ...each.data, act: acted(each.data.node) },
+        }))}
         edges={drawn.edges}
         nodeTypes={TYPES}
         defaultEdgeOptions={{ type: 'smoothstep' }}
@@ -275,11 +335,13 @@ export function SiteMapView({
         elementsSelectable={false}
         zoomOnScroll={false}
         preventScrolling={false}
-        onNodeClick={(_, { data: { node } }) => {
-          if (node.url) void navigate(node.url);
-          else if ((node.kind === 'device' || node.known) && node.mac) onDevice(node.mac);
-          else if (node.kind === 'stranger') onStranger(node);
-        }}
+        onNodeClick={(_, { id }) =>
+          setOpen((was) => {
+            const now = new Set(was);
+            if (!now.delete(id)) now.add(id);
+            return now;
+          })
+        }
       >
         <Controls showInteractive={false} />
       </ReactFlow>

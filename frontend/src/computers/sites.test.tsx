@@ -432,18 +432,27 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(await screen.findByText('Izlaz operatera')).toBeTruthy();
   expect(screen.getByText('Usmjernik · Aktivan')).toBeTruthy();
   expect(screen.getByText('Switch · USW Lite 8 PoE')).toBeTruthy();
-  expect(screen.getByText('USW Flex 2.5G 8 PoE · port 5')).toBeTruthy();
-  expect(screen.getByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
   expect(screen.getByText('Uređaj · lan')).toBeTruthy();
+  // Cards are closed: a press opens one's details, and its icon leads on.
+  expect(screen.queryByText('USW Flex 2.5G 8 PoE · port 5')).toBeNull();
   // A press would start d3's pan, which needs the event's window that jsdom leaves out.
+  fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
+  expect(await screen.findByText('USW Flex 2.5G 8 PoE · port 5')).toBeTruthy();
+  expect(screen.getByText('192.168.1.3')).toBeTruthy();
   fireEvent.click(screen.getByText('tv-living'));
+  expect(await screen.findByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
+  fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
+  await waitFor(() => expect(screen.queryByText('USW Flex 2.5G 8 PoE · port 5')).toBeNull());
+  // React Flow keeps its nodes hidden until it has measured them, which jsdom never does.
+  fireEvent.click(screen.getByLabelText('Dodaj uređaj'));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByLabelText('MAC adresa')).toHaveProperty('value', 'dd:00:00:00:00:01');
   await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
   // A switch that is also one of the site's devices opens as that device.
-  fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
+  const card = screen.getByText('USW Lite 8 PoE Down').closest('.react-flow__node') as HTMLElement;
+  fireEvent.click(within(card).getByLabelText('Uredi'));
   const held = await screen.findByRole('dialog');
   expect(within(held).getByLabelText('Naziv')).toHaveProperty('value', 'nvr');
 });
