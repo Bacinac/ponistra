@@ -70,12 +70,14 @@ class Site(models.Model):
     whole of it at every change and every link (`sites.sent`) and runs on the last one while
     Ponistra is away. `revision` grows with every change; the public zone's token is `Dns`'s,
     and `tunnel` is the secret of the site's Cloudflare tunnel, sealed (its account and id stand
-    in `model`)."""
+    in `model`); `unpointed` the names Cloudflare's DNS did not point at it after the last
+    change, as `sites.pointed` gives them."""
 
     name = models.CharField(max_length=150, unique=True)
     model = models.JSONField(default=dict)
     revision = models.PositiveIntegerField(default=1)
     tunnel = models.BinaryField(default=bytes)
+    unpointed = models.JSONField(default=list)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
@@ -86,6 +88,27 @@ class Site(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Delivery(models.Model):
+    """What a machine of a site holds of it: the revision it last took and what it refused the
+    newest with. A machine behind its site without a refusal is yet to take it: it is away, or
+    proves the model before, and `sites.spread` sends it again once that is proved."""
+
+    site = models.ForeignKey(Site, on_delete=models.DB_CASCADE, related_name="deliveries")
+    computer = models.ForeignKey(
+        "computers.Computer", on_delete=models.DB_CASCADE, related_name="+"
+    )
+    revision = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("site", "computer"), name="one_delivery_per_machine")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.site_id}/{self.computer_id}@{self.revision}"
 
 
 class Connector(models.Model):

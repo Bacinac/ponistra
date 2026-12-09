@@ -12,6 +12,8 @@ const site = {
   revision: 2,
   changed_at: '2026-12-05T10:00:00Z',
   connectors: [],
+  unpointed: [],
+  delivered: [{ computer: PRD, revision: 2, error: '' }],
   domain: 'home.arpa',
   zone: 'example.org',
   email: '',
@@ -58,16 +60,16 @@ const site = {
   witnesses: [],
 };
 
-/** The server's side of the site: each PUT is kept and what is listed after it. */
-function kept(given: object, sent: Record<string, unknown>[], answer = {}) {
+/** The server's side of the site: each PUT is kept, with what the server adds after it. */
+function kept(given: object, sent: Record<string, unknown>[], after = {}) {
   let now = given as Record<string, unknown>;
   return {
     'GET /api/network/sites': () => ({ sites: [now], computers: [{ id: PRD, name: 'prd' }] }),
     'PUT /api/network/sites/3': async (request: Request) => {
       const doc = (await request.json()) as Record<string, unknown>;
       sent.push(doc);
-      now = { ...now, ...doc, revision: (now.revision as number) + 1 };
-      return { site: now, refused: [], unpointed: [], ...answer };
+      now = { ...now, ...doc, revision: (now.revision as number) + 1, ...after };
+      return { site: now };
     },
   };
 }
@@ -87,7 +89,7 @@ test('a device changed in its row is saved at once, what points at it following'
       },
       sent,
       {
-        refused: [{ computer: PRD, name: 'prd', error: 'no trunk' }],
+        delivered: [{ computer: PRD, revision: 2, error: 'no trunk' }],
         unpointed: [{ name: 'nvr.example.org', error: 'elsewhere' }],
       },
     ),
@@ -123,6 +125,18 @@ test('a device changed in its row is saved at once, what points at it following'
     await screen.findByText('DNS imena · kamera.home.arpa: 192.168.1.20 → snimac'),
   ).toBeTruthy();
   expect(screen.getByText('Svjedoci: 192.168.1.20 → 192.168.1.21')).toBeTruthy();
+});
+
+test('a computer behind its site is shown waiting until it holds the newest', async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept({ ...site, delivered: [{ computer: PRD, revision: 1, error: '' }] }, []),
+  });
+  open('/computers/sites/3', { is_admin: true });
+  expect(await screen.findByText('Čeka računala: prd')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('the tunnel is sent with its secret once and then only kept', async () => {
@@ -167,7 +181,7 @@ test('a new site is made by its name and opens with everything else', async () =
       sent.push(doc);
       const made = { ...site, ...doc, id: 3, revision: 1 };
       sites = [made];
-      return Response.json({ site: made, refused: [], unpointed: [] }, { status: 201 });
+      return Response.json({ site: made }, { status: 201 });
     },
   });
   const { user } = open('/computers/sites/new', { is_admin: true });

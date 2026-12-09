@@ -22,7 +22,7 @@ from apps.core import sealed
 from apps.core.asyncdb import database
 
 from . import address as dns
-from .models import Site
+from .models import Delivery, Site
 
 log = logging.getLogger(__name__)
 
@@ -605,32 +605,85 @@ def _refused(status: int, answer: bytes) -> str:
         return str(status)
 
 
+TOOK, AWAY, PROVING, REFUSED = "took", "away", "proving", "refused"
+# How often, and how many times, a machine still proving the model before is asked again: its
+# proof lasts 90 s.
+AGAIN = 10
+TRIES = 30
+_again: dict[int, asyncio.Task] = {}
+
+
 async def told(
     computer: Computer,
     site: Site | None,
     names: dict[str, str],
     account: str,
     published: dict | None = None,
-) -> str:
-    """Sends the machine its site, or tells it to forget one: empty when it took it or is not
-    linked (it gets it when it links), else what it refused with."""
+) -> tuple[str, str]:
+    """Sends the machine its site, or tells it to forget one: what came of it and what it was
+    refused with. `away` while it is not linked, as it gets its site when it links; `proving`
+    while it holds the model before on trial, refusing any other until that is proved."""
     if not link.connected(computer) or seat.workstation(computer):
-        return ""
+        return AWAY, ""
     if site is None:
         status, _, answer = await link.requested(computer, "DELETE", PATH, account)
-        ok = status in (200, 404, 503)
+        ok = status in (200, 404)
     elif site.model.get("routed_elsewhere") and not _knows_elsewhere(computer):
         log.error("computer %s runs agent %s, too old for its site", computer.pk, computer.agent)
-        return f"agent {computer.agent}"
+        return REFUSED, f"agent {computer.agent}"
     else:
         model = machine_model(site, computer, names, published)
         status, _, answer = await link.requested(computer, "PUT", PATH, account, model)
-        ok = status in (202, 503)
+        ok = status == 202
     if ok:
-        return ""
+        return TOOK, ""
+    if status == 503:
+        return AWAY, ""
+    if status == 409 and await _proving(computer, account):
+        return PROVING, ""
     error = _refused(status, answer)
     log.error("computer %s refused its site: %s", computer.pk, error)
-    return error
+    return REFUSED, error
+
+
+async def _proving(computer: Computer, account: str) -> bool:
+    status, _, answer = await link.requested(computer, "GET", PATH, account)
+    try:
+        return status == 200 and bool(json.loads(answer).get("proving"))
+    except ValueError, AttributeError:
+        return False
+
+
+@database
+def _noted(computer: Computer, site: Site | None, came: str, error: str) -> None:
+    """Keeps what the machine holds of its site, or forgets its sites once it let go of them."""
+    if site is None:
+        if came == TOOK:
+            member = Site.objects.filter(model__machines__contains=[{"computer": str(computer.pk)}])
+            Delivery.objects.filter(computer=computer).exclude(site__in=member).delete()
+        return
+    held, _ = Delivery.objects.get_or_create(site=site, computer=computer)
+    if came == TOOK:
+        held.revision = max(held.revision, site.revision)
+    held.error = error[:500] if came == REFUSED else ""
+    held.save()
+
+
+def _later(pk) -> None:
+    """Sends the machine its site again, as it is then, once it has proved the model before."""
+    running = _again.get(pk)
+    if running is None or running.done():
+        _again[pk] = asyncio.get_running_loop().create_task(_after_proof(pk))
+
+
+async def _after_proof(pk) -> None:
+    for _ in range(TRIES):
+        await asyncio.sleep(AGAIN)
+        if await caught_up(pk, again=False) != PROVING:
+            return
+    state = await _state(pk)
+    if state is not None and state[1] is not None:
+        await _noted(state[0], state[1], REFUSED, "the model before is still on trial")
 
 
 def _account(computer: Computer) -> str:
@@ -662,16 +715,22 @@ def _names(site: Site | None) -> dict[str, str]:
     }
 
 
-async def caught_up(pk) -> None:
-    """On every link: the machine gets its site, or forgets one it no longer belongs to."""
+async def caught_up(pk, again: bool = True) -> str:
+    """On every link: the machine gets its site, or forgets one it no longer belongs to; what
+    came of it."""
     state = await _state(pk)
     if state is None:
-        return
+        return TOOK
     found, site, names, account, published = state
     if not account:
         log.error("computer %s has no manager to send its site as", pk)
-        return
-    await told(found, site, names, account, published)
+        await _noted(found, site, REFUSED, "no manager to send the site as")
+        return REFUSED
+    came, error = await told(found, site, names, account, published)
+    await _noted(found, site, came, error)
+    if came == PROVING and again:
+        _later(found.pk)
+    return came
 
 
 @database
@@ -688,20 +747,19 @@ def _members(
     return staying, gone, _names(site), ingress(site)
 
 
-async def spread(site: Site, before: list[str], account: str) -> list[dict]:
-    """The site sent to each of its linked machines, and forgotten by those taken out of it:
-    those that refused, with what they said."""
+async def spread(site: Site, before: list[str], account: str) -> None:
+    """The site sent to each of its linked machines, and forgotten by those taken out of it,
+    what each holds kept in its `Delivery`; one still proving the model before is sent the
+    site again once that is proved."""
     staying, gone, names, published = await _members(site, before)
     sent = await asyncio.gather(
         *(told(each, site, names, account, published) for each in staying),
         *(told(each, None, {}, account) for each in gone),
     )
-    every = [*staying, *gone]
-    return [
-        {"computer": str(each.pk), "name": each.title, "error": error}
-        for each, error in zip(every, sent, strict=True)
-        if error
-    ]
+    for each, (came, error) in zip([*staying, *gone], sent, strict=True):
+        await _noted(each, site if each in staying else None, came, error)
+        if came == PROVING:
+            _later(each.pk)
 
 
 @database
@@ -711,6 +769,23 @@ def _outside(site: Site) -> tuple[str, str, list[str]]:
     names = [each["name"] for each in doc.get("services", []) if each["reach"] != "home"]
     token = dns.opened(dns.setting()) or ""
     return token, (doc.get("tunnel") or {}).get("tunnel_id", ""), names
+
+
+_running: set[asyncio.Task] = set()
+
+
+def soon(work) -> None:
+    """Runs the work after the answer, held until it ends."""
+    task = asyncio.get_running_loop().create_task(work)
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+
+
+async def point(site: Site) -> None:
+    """Points the site's names at its tunnel, kept in `unpointed` for the page, which hears of it
+    as a change: Cloudflare may take half a minute for them, too long for a save to wait."""
+    left = await pointed(site)
+    await database(lambda: Site.objects.filter(pk=site.pk).update(unpointed=left))()
 
 
 async def pointed(site: Site) -> list[dict]:

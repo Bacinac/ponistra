@@ -7,6 +7,8 @@ const SITE = {
   id: 3,
   name: 'Kuća',
   revision: 2,
+  unpointed: [],
+  delivered: [],
   changed_at: '2026-12-05T10:00:00Z',
   domain: 'home.arpa',
   zone: '',
@@ -124,7 +126,7 @@ test('the site map draws the network left to right and a stranger becomes a devi
   await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: MAP }));
   await page.route('**/api/network/sites/3', (route) =>
     route.fulfill({
-      json: { site: { ...SITE, ...route.request().postDataJSON() }, refused: [], unpointed: [] },
+      json: { site: { ...SITE, ...route.request().postDataJSON() } },
     }),
   );
   await page.goto('/computers/sites/3');

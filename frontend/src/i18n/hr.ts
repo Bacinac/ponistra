@@ -896,6 +896,7 @@ export const hr = {
   'sites.tunnel.account': 'Oznaka računa',
   'sites.tunnel.id': 'Oznaka tunela',
   'sites.tunnel.secret': 'Tajna tunela',
+  'sites.waiting': 'Čeka računala',
   'sites.unpointed': 'Imena koja Cloudflare ne vodi na tunel:',
   'sites.unpointed.elsewhere': 'vodi na drugu adresu',
   'sites.error.site_service_zone': 'Javno ime mora biti u javnoj zoni lokacije.',

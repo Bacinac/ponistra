@@ -14,7 +14,7 @@ from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
 from . import address, equipment, graph, sites, tunnels, wireguard
-from .models import Connector, Dns, Site, Tunnel
+from .models import Connector, Delivery, Dns, Site, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
 
@@ -211,8 +211,9 @@ def _connector(found: Connector) -> dict:
     }
 
 
-def _site(found: Site, connectors: list[Connector] = ()) -> dict:
+def _site(found: Site, connectors: list[Connector] = (), held: list[Delivery] = ()) -> dict:
     tunnel = found.model.get("tunnel")
+    revisions = {str(each.computer_id): each for each in held}
     return {
         "id": found.pk,
         "name": found.name,
@@ -221,6 +222,21 @@ def _site(found: Site, connectors: list[Connector] = ()) -> dict:
         **found.model,
         "tunnel": {**tunnel, "secret": bool(found.tunnel)} if tunnel else None,
         "connectors": [_connector(each) for each in connectors],
+        "unpointed": found.unpointed,
+        "delivered": [
+            _delivered(each["computer"], revisions.get(each["computer"]))
+            for each in found.model.get("machines", [])
+        ],
+    }
+
+
+def _delivered(computer: str, found: Delivery | None) -> dict:
+    """The revision of its site the machine holds, none yet as 0, and what it refused the newest
+    with."""
+    return {
+        "computer": computer,
+        "revision": found.revision if found else 0,
+        "error": found.error if found else "",
     }
 
 
@@ -244,8 +260,14 @@ def _sites(user) -> dict:
     connectors: dict[int, list[Connector]] = {}
     for each in Connector.objects.all():
         connectors.setdefault(each.site_id, []).append(each)
+    held: dict[int, list[Delivery]] = {}
+    for each in Delivery.objects.all():
+        held.setdefault(each.site_id, []).append(each)
     return {
-        "sites": [_site(each, connectors.get(each.pk, [])) for each in Site.objects.all()],
+        "sites": [
+            _site(each, connectors.get(each.pk, []), held.get(each.pk, []))
+            for each in Site.objects.all()
+        ],
         "computers": _site_candidates(),
     }
 
@@ -312,11 +334,10 @@ async def site_list(request):
         name=found.name,
         change="added",
     )
-    refused = await sites.spread(found, [], link.account(request.user))
-    unpointed = await sites.pointed(found)
-    return JsonResponse(
-        {"site": _site(found), "refused": refused, "unpointed": unpointed}, status=201
-    )
+    await sites.spread(found, [], link.account(request.user))
+    sites.soon(sites.point(found))
+    held = await database(lambda: list(Delivery.objects.filter(site=found)))()
+    return JsonResponse({"site": _site(found, [], held)}, status=201)
 
 
 @api("PUT", "DELETE", confirmed=("PUT", "DELETE"))
@@ -350,12 +371,11 @@ async def site(request, pk: int):
         name=found.name,
         change="changed",
     )
-    refused = await sites.spread(found, before, link.account(request.user))
-    unpointed = await sites.pointed(found)
+    await sites.spread(found, before, link.account(request.user))
+    sites.soon(sites.point(found))
     connectors = await database(lambda: list(Connector.objects.filter(site=found)))()
-    return JsonResponse(
-        {"site": _site(found, connectors), "refused": refused, "unpointed": unpointed}
-    )
+    held = await database(lambda: list(Delivery.objects.filter(site=found)))()
+    return JsonResponse({"site": _site(found, connectors, held)})
 
 
 def _held(user, pk: int) -> Site:

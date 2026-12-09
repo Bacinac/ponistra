@@ -495,6 +495,10 @@ export interface Site extends SiteDoc {
   revision: number;
   changed_at: string;
   connectors: SiteConnector[];
+  /** Names reached from outside that Cloudflare did not point at the tunnel after the last change: `elsewhere` where they point somewhere else. */
+  unpointed: { name: string; error: string }[];
+  /** The revision each of its machines holds, 0 before any, and what it refused the newest with. */
+  delivered: { computer: string; revision: number; error: string }[];
 }
 
 export interface Sites {
@@ -502,12 +506,8 @@ export interface Sites {
   computers: { id: string; name: string }[];
 }
 
-/** A saved site and the linked machines that refused it, with what they said. */
 export interface SiteSent {
   site: Site;
-  refused: { computer: string; name: string; error: string }[];
-  /** Names reached from outside that Cloudflare does not point at the tunnel yet: `elsewhere` where they point somewhere else. */
-  unpointed: { name: string; error: string }[];
 }
 
 /** A node of a site's map: what it is, its addresses, and how it fares by its faults. */

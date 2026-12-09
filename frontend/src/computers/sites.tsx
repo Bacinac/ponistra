@@ -152,6 +152,8 @@ function documentOf(site: Site | undefined): SiteDoc {
     revision: _revision,
     changed_at: _changed,
     connectors: _connectors,
+    unpointed: _unpointed,
+    delivered: _delivered,
     ...doc
   } = site;
   return doc;
@@ -211,6 +213,9 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   /** A change made on the page itself, its refusal said at the top. */
   const put = (change: Partial<SiteDoc>) => void set(change).catch(setFailed);
   const nameOf = (id: string) => computers.find((each) => each.id === id)?.name ?? id;
+  const behind = site ? site.delivered.filter((each) => each.revision < site.revision) : [];
+  const waiting = behind.filter((each) => !each.error);
+  const refused = behind.filter((each) => each.error);
   return (
     <div className="flex flex-col gap-8">
       <section aria-label={t('sites.one')} className="max-w-3xl">
@@ -241,11 +246,11 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               </ul>
             </div>
           )}
-          {saved.data && saved.data.unpointed.length > 0 && (
+          {site && site.unpointed.length > 0 && (
             <div role="alert" className="text-sm text-danger">
               <p>{t('sites.unpointed')}</p>
               <ul>
-                {saved.data.unpointed.map((each) => (
+                {site.unpointed.map((each) => (
                   <li key={each.name}>
                     {each.name}:{' '}
                     {each.error === 'elsewhere' ? t('sites.unpointed.elsewhere') : each.error}
@@ -254,13 +259,18 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               </ul>
             </div>
           )}
-          {saved.data && saved.data.refused.length > 0 && (
+          {waiting.length > 0 && (
+            <p role="status" className="text-sm text-muted">
+              {t('sites.waiting')}: {waiting.map((each) => nameOf(each.computer)).join(', ')}
+            </p>
+          )}
+          {refused.length > 0 && (
             <div role="alert" className="text-sm text-danger">
               <p>{t('sites.refused')}</p>
               <ul>
-                {saved.data.refused.map((each) => (
+                {refused.map((each) => (
                   <li key={each.computer}>
-                    {each.name}: {each.error}
+                    {nameOf(each.computer)}: {each.error}
                   </li>
                 ))}
               </ul>

@@ -10,7 +10,7 @@ from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import administrator, enrolled
 from apps.core import sealed
 from apps.network import address, sites
-from apps.network.models import Dns, Site
+from apps.network.models import Delivery, Dns, Site
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -24,14 +24,18 @@ TUNNEL = {
 
 @pytest.fixture
 def agents(monkeypatch):
-    """Every machine linked; what each was asked, and the answer each gives by its id, the zone's
-    token kept and its names pointed at the tunnel at once."""
+    """Every machine linked; what each was asked, and the answer each gives by its id, or by its
+    id and the method, the zone's token kept and its names pointed at the tunnel at once; a
+    machine to be sent its site again once it has proved the model before is only noted, and
+    what runs after the answer waits for `settled`."""
     asked: list[tuple[str, str, dict | None]] = []
-    answers: dict[str, tuple[int, bytes]] = {}
+    answers: dict = {}
 
     async def requested(computer, method, path, account, body=None):
         asked.append((str(computer.pk), method, body))
-        status, answer = answers.get(str(computer.pk), (202 if method == "PUT" else 200, b"{}"))
+        pk = str(computer.pk)
+        default = (202 if method == "PUT" else 200, b"{}")
+        status, answer = answers.get((pk, method), answers.get(pk, default))
         if path == sites.PROBE:
             status, answer = answers.get(
                 str(computer.pk), (200, b'{"answers": true, "scheme": "https"}')
@@ -40,6 +44,8 @@ def agents(monkeypatch):
 
     monkeypatch.setattr(link, "connected", lambda computer: True)
     monkeypatch.setattr(link, "requested", requested)
+    monkeypatch.setattr(sites, "_later", lambda pk: answers.setdefault("later", []).append(pk))
+    monkeypatch.setattr(sites, "soon", lambda work: answers.setdefault("soon", []).append(work))
     Dns.objects.update_or_create(
         pk=1, defaults={"token": sealed.seal(address.SEALED, "zone-token")}
     )
@@ -50,7 +56,19 @@ def agents(monkeypatch):
         return pointed.setdefault(name, "changed")
 
     monkeypatch.setattr(address, "tunnelled", tunnelled)
-    return asked, answers
+    yield asked, answers
+    for work in answers.get("soon", []):
+        work.close()
+
+
+def settled(answers: dict) -> None:
+    """Runs what the views left to run after their answers."""
+
+    async def run(work):
+        await work
+
+    while answers.get("soon"):
+        async_to_sync(run)(answers["soon"].pop(0))
 
 
 def house(prd: str, dev: str) -> dict:
@@ -151,8 +169,11 @@ def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
     answer = staff.post(SITES, house(prd, dev), content_type=JSON)
     assert answer.status_code == 201, answer.json()
     made = answer.json()
-    assert made["refused"] == []
     site = made["site"]
+    assert site["delivered"] == [
+        {"computer": prd, "revision": 1, "error": ""},
+        {"computer": dev, "revision": 1, "error": ""},
+    ]
     assert site["domain"] == "home.arpa" and site["revision"] == 1
     assert site["ports"][0]["mac"] == "aa:00:00:00:00:01"
     assert site["devices"][0] == {
@@ -284,7 +305,8 @@ def test_a_site_routed_elsewhere_has_two_machines_that_only_publish(agents):
     assert refused(lambda g: g["floating"].append(token)) == "site_elsewhere_token"
     assert refused(lambda g: g["ports"].pop()) == "site_machine_trunk"
     answer = staff.post(SITES, elsewhere(prd, dev), content_type=JSON)
-    assert answer.status_code == 201 and answer.json()["refused"] == []
+    assert answer.status_code == 201
+    assert all(each["revision"] == 1 for each in answer.json()["site"]["delivered"])
     assert len(asked) == 2 and all(body["site"]["routed_elsewhere"] for _, _, body in asked)
 
 
@@ -330,22 +352,21 @@ def test_a_machine_that_refuses_is_named_and_one_taken_out_forgets(agents):
         b'{"error": "invalid site model: this machine has no trunk port in the site"}',
     )
     made = staff.post(SITES, house(prd, dev), content_type=JSON).json()
-    assert made["refused"] == [
-        {
-            "computer": dev,
-            "name": "Dev",
-            "error": "invalid site model: this machine has no trunk port in the site",
-        }
-    ]
+    assert made["site"]["delivered"][1] == {
+        "computer": dev,
+        "revision": 0,
+        "error": "invalid site model: this machine has no trunk port in the site",
+    }
+    assert Delivery.objects.get(computer_id=dev).error
     asked.clear()
     alone = house(prd, dev)
     alone["machines"].pop(1)
     alone["ports"].pop(2)
     alone["segments"][0]["addresses"].pop(dev)
     answers.pop(dev)
-    assert (
-        staff.put(f"{SITES}/{made['site']['id']}", alone, content_type=JSON).json()["refused"] == []
-    )
+    changed = staff.put(f"{SITES}/{made['site']['id']}", alone, content_type=JSON).json()
+    assert changed["site"]["delivered"] == [{"computer": prd, "revision": 2, "error": ""}]
+    assert not Delivery.objects.filter(computer_id=dev).exists()
     assert (dev, "DELETE", None) in asked and any(
         pk == prd and method == "PUT" for pk, method, _ in asked
     )
@@ -380,7 +401,8 @@ def test_the_machines_are_sent_what_publishing_needs_and_it_is_never_shown_again
         "email": "admin@example.org",
         "tunnel": TUNNEL,
     }
-    assert made["unpointed"] == []
+    settled(agents[1])
+    assert staff.get(SITES).json()["sites"][0]["unpointed"] == []
     assert made["site"]["tunnel"] == {
         "account_tag": TUNNEL["account_tag"],
         "tunnel_id": TUNNEL["tunnel_id"],
@@ -408,12 +430,16 @@ def test_the_machines_are_sent_what_publishing_needs_and_it_is_never_shown_again
 
 
 def test_a_name_that_points_elsewhere_is_reported_not_taken(agents, monkeypatch):
+    _, answers = agents
     staff = administrator()
     prd, dev = machines(staff)
     pointed = {"ponistra.example.org": "elsewhere"}
     monkeypatch.setattr(address, "tunnelled", lambda token, name, tunnel_id: pointed[name])
     made = staff.post(SITES, house(prd, dev), content_type=JSON).json()
-    assert made["unpointed"] == [{"name": "ponistra.example.org", "error": "elsewhere"}]
+    assert made["site"]["unpointed"] == []
+    settled(answers)
+    unpointed = [{"name": "ponistra.example.org", "error": "elsewhere"}]
+    assert staff.get(SITES).json()["sites"][0]["unpointed"] == unpointed
 
     def broken(token, name, tunnel_id):
         raise OSError("Cloudflare 403")
@@ -421,8 +447,10 @@ def test_a_name_that_points_elsewhere_is_reported_not_taken(agents, monkeypatch)
     monkeypatch.setattr(address, "tunnelled", broken)
     again = house(prd, dev)
     again["blocked"].append("example.org")
-    changed = staff.put(f"{SITES}/{made['site']['id']}", again, content_type=JSON).json()
-    assert changed["unpointed"] == [{"name": "ponistra.example.org", "error": "Cloudflare 403"}]
+    staff.put(f"{SITES}/{made['site']['id']}", again, content_type=JSON)
+    settled(answers)
+    unpointed = [{"name": "ponistra.example.org", "error": "Cloudflare 403"}]
+    assert staff.get(SITES).json()["sites"][0]["unpointed"] == unpointed
 
 
 def test_a_service_needs_its_zone_its_token_and_its_tunnel(agents):
@@ -472,3 +500,45 @@ def test_a_web_service_without_a_scheme_gets_the_one_its_target_answers_with(age
     Site.objects.all().delete()
     refused = staff.post(SITES, given, content_type=JSON).json()
     assert refused["error"] == "site_service_unreached"
+
+
+@pytest.mark.anyio
+async def test_changes_made_while_a_machine_proves_the_one_before_reach_it_after(
+    agents, monkeypatch
+):
+    asked, answers = agents
+    staff = await sync_to_async(administrator)()
+    prd, dev = await sync_to_async(machines)(staff)
+    given = house(prd, dev)
+    made = await sync_to_async(lambda: staff.post(SITES, given, content_type=JSON).json())()
+    at = f"{SITES}/{made['site']['id']}"
+    answers[(dev, "PUT")] = (
+        409,
+        b'{"error": "conflict: the previous model waits for its proof until 18:43:43"}',
+    )
+    answers[(dev, "GET")] = (200, b'{"proving": "2026-12-09T17:42:13Z"}')
+
+    def changed(email: str) -> dict:
+        given["email"] = email
+        return staff.put(at, given, content_type=JSON).json()["site"]
+
+    await sync_to_async(changed)("noc@example.org")
+    site = await sync_to_async(changed)("ops@example.org")
+    assert site["delivered"] == [
+        {"computer": prd, "revision": 3, "error": ""},
+        {"computer": dev, "revision": 1, "error": ""},
+    ]
+    assert [str(each) for each in answers["later"]] == [dev, dev]
+
+    monkeypatch.setattr(sites, "AGAIN", 0)
+    monkeypatch.setattr(sites, "TRIES", 1)
+    await sites._after_proof(dev)
+    held = await Delivery.objects.aget(computer_id=dev)
+    assert (held.revision, held.error) == (1, "the model before is still on trial")
+
+    answers.pop((dev, "PUT"))
+    asked.clear()
+    await sites._after_proof(dev)
+    assert [(pk, method, body["revision"]) for pk, method, body in asked] == [(dev, "PUT", 3)]
+    held = await Delivery.objects.aget(computer_id=dev)
+    assert (held.revision, held.error) == (3, "")

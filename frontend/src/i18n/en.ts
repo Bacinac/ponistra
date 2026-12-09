@@ -899,6 +899,7 @@ export const en: Record<MessageKey, string> = {
   'sites.tunnel.account': 'Account tag',
   'sites.tunnel.id': 'Tunnel ID',
   'sites.tunnel.secret': 'Tunnel secret',
+  'sites.waiting': 'Waiting for the computers',
   'sites.unpointed': 'Names that Cloudflare does not point at the tunnel:',
   'sites.unpointed.elsewhere': 'points at another address',
   'sites.error.site_service_zone': "A public name must lie in the site's public zone.",
