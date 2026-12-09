@@ -123,9 +123,10 @@ const windowOf = (bucket) => {
   if (!kind) throw new Unread(`window ${bucket?.window}`);
   const left = bucket.remaining_fraction;
   if (typeof left !== 'number' || !Number.isFinite(left)) throw new Unread('remaining_fraction');
+  if (bucket.reset_time === undefined) return { kind, used: false };
   const resets = Date.parse(bucket.reset_time);
   if (!Number.isFinite(resets)) throw new Unread('reset_time');
-  return { kind, percent: (1 - left) * 100, resets, used: resets > 0 };
+  return { kind, percent: (1 - left) * 100, resets, used: true };
 };
 
 /** The plan's windows as `agy usage` reads them, strictly: a shape not known is said aloud. The first
@@ -140,7 +141,7 @@ const limits = async () => {
     if (!Array.isArray(groups)) throw new Unread('groups');
     const windows = groups.flatMap((group, index) => {
       if (typeof group?.name !== 'string' || !Array.isArray(group.buckets)) throw new Unread('group');
-      // A group no model of it has used yet resets at the epoch: nothing to show until it is used.
+      // A window no model of its group has used yet has no reset_time: nothing to show until it is used.
       const read = group.buckets.map(windowOf).filter((window) => window.used);
       const at = (window) => ({ percent: window.percent, resets: new Date(window.resets).toISOString() });
       if (index === 0) return read.map((window) => ({ kind: window.kind, name: null, ...at(window) }));
