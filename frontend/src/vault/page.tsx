@@ -67,6 +67,7 @@ import {
 } from './state';
 import { exported, imported, Unreadable, type Filed, type Imported } from './transfer';
 import { useAi } from '../editor/runs';
+import { SearchField } from '../searchField';
 
 const BATCH = 1000;
 const ITEMS: Column = { name: 'items', initial: 448, min: 288, max: 768 };
@@ -920,14 +921,7 @@ function Items({
       <div
         className={`flex min-w-0 flex-1 flex-col gap-2 lg:w-(--items) lg:max-w-[calc(100%-20rem)] lg:flex-none ${item ? 'hidden lg:flex' : ''}`}
       >
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('vault.search')}
-          aria-label={t('vault.search')}
-          className={field}
-        />
+        <SearchField label={t('vault.search')} value={query} onChange={setQuery} />
         {toTrash.isError && <p className="text-sm text-danger">{errorMessage(toTrash.error, t)}</p>}
         {opened.data.length === 0 && folders.length === 0 ? (
           <p className="text-sm text-muted">{t('vault.empty')}</p>

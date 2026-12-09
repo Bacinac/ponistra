@@ -7,7 +7,7 @@
     "contacts.directoryNote"
   ],
   "describes": {
-    "frontend/src/contacts.tsx#ColleaguesDialog": "383bf9f148e0",
+    "frontend/src/contacts.tsx#ColleaguesDialog": "2e142ba3081a",
     "backend/apps/contacts/views.py#colleagues": "d5a4688851cf",
     "backend/apps/contacts/views.py#_directories": "3ecf9194e50b",
     "backend/apps/contacts/directory.py#met": "46e0d1dfd379",

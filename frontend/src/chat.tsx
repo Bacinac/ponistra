@@ -54,6 +54,7 @@ import { Recipients } from './recipients';
 import { button, field, iconButton, primaryButton, sideRow } from './styles';
 import { errorMessage, type ListedNode } from './tree';
 import type { Person } from './mailData';
+import { SearchField } from './searchField';
 
 interface Message {
   id: number;
@@ -1151,15 +1152,7 @@ function ChannelList({ onNew, onClose }: { onNew: () => void; onClose: () => voi
     <Modal heading={t('channel.channels')} onClose={onClose}>
       <div className="flex flex-col gap-3">
         <div className="flex gap-2">
-          <input
-            type="search"
-            autoFocus
-            value={typed}
-            aria-label={t('channel.filter')}
-            placeholder={t('channel.filter')}
-            onChange={(event) => setTyped(event.target.value)}
-            className={`${field} min-w-0 flex-1`}
-          />
+          <SearchField autoFocus label={t('channel.filter')} value={typed} onChange={setTyped} />
           <button type="button" onClick={onNew} className={primaryButton}>
             {t('channel.new')}
           </button>

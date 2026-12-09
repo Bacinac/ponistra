@@ -18,7 +18,7 @@
   "describes": {
     "frontend/src/chat.tsx#Channels": "145f3499a947",
     "frontend/src/chat.tsx#ChannelDialog": "2c601071c54c",
-    "frontend/src/chat.tsx#ChannelList": "c0664d401f3b",
+    "frontend/src/chat.tsx#ChannelList": "7d7aee024901",
     "frontend/src/chat.tsx#Thread": "fae5fd8325e5",
     "frontend/src/chat.tsx#Said": "a17ba5d92369",
     "frontend/src/chat.tsx#typedMention": "39a360ba739e",

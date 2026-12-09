@@ -723,3 +723,29 @@ test('a tree is laid out with its deepest line level and the other children arou
     at('down').y + at('down').height / 2,
   );
 });
+
+test('a publication is found by search and deleted from its own row', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const more = { ...site.services[0], name: 'files.example.org', reach: 'both' };
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept({ ...site, services: [...site.services, more] }, sent),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Objava/ }));
+  const list = screen.getByRole('table', { name: 'Objave' });
+  const names = () =>
+    within(list)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.querySelector('td')?.textContent);
+  expect(names()).toEqual(['nvr.example.org', 'files.example.org']);
+  expect(within(list).getByText('U kući i izvana')).toBeTruthy();
+  await user.type(screen.getByLabelText('Pretraži objave'), 'files');
+  expect(names()).toEqual(['files.example.org']);
+  await user.click(within(list).getByRole('button', { name: 'Ukloni' }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ services: [{ name: 'nvr.example.org' }] });
+});

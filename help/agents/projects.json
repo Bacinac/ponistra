@@ -92,7 +92,7 @@
     "backend/apps/workspace/views.py#files": "d97ef11cba65",
     "backend/apps/workspace/views.py#file_raw": "b58ee54dddaa",
     "workspace/files.mjs": "ef8783dacd55",
-    "frontend/src/files.tsx#FileBrowser": "db4c4f6a2847",
+    "frontend/src/files.tsx#FileBrowser": "4bd715d03b43",
     "frontend/src/files.tsx#FileView": "728fc8dd1072",
     "backend/apps/workspace/views.py#file_picture": "b07aa91bd080",
     "backend/apps/workspace/views.py#files_folder": "c6efc1be52e3",

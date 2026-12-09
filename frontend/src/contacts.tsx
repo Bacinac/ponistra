@@ -35,6 +35,7 @@ import { useSettled } from './settled';
 import { button, field, iconButton, primaryButton } from './styles';
 import { errorMessage, codeText } from './tree';
 import { useFilePicker } from './upload';
+import { SearchField } from './searchField';
 
 type Kind = 'email' | 'phone' | 'address' | 'url';
 
@@ -297,14 +298,7 @@ function ContactsShown() {
   const wide = useWide();
   const list = (
     <div className="flex flex-col gap-2">
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={t('contacts.search')}
-        aria-label={t('contacts.search')}
-        className={field}
-      />
+      <SearchField label={t('contacts.search')} value={query} onChange={setQuery} />
       {book.data?.failed.map((each) => (
         <p key={each.account} className="text-sm text-danger">
           {each.account}: {codeText(each.error, t)}
@@ -1042,14 +1036,7 @@ function ColleaguesDialog({ initial, onClose }: { initial: string; onClose: () =
   return (
     <Modal heading={t('contacts.colleague')} wide onClose={onClose}>
       <p className="text-sm text-muted">{t('contacts.colleagueNote')}</p>
-      <input
-        type="search"
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        placeholder={t('contacts.colleagueSearch')}
-        aria-label={t('contacts.colleagueSearch')}
-        className={field}
-      />
+      <SearchField label={t('contacts.colleagueSearch')} value={typed} onChange={setTyped} />
       {settled.length < 2 ? (
         <p className="text-sm text-muted">{t('contacts.colleagueShort')}</p>
       ) : found.isPending ? (

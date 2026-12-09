@@ -3,14 +3,14 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
 import { Headed, inline, inlineField } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
+import { Pill, table } from '../machines/parts';
 import { Tabs, type Tab } from '../machines/Tabs';
-import { ActionsMenu, MenuItem } from '../menu';
 import { button, field, primaryButton, sideRow } from '../styles';
 import {
   computerApi,
@@ -632,6 +632,7 @@ function Tunnel({ draft, set }: Part) {
       if (secret && secret !== KEPT) tunnel.tunnel_secret = secret;
       return tunnel;
     },
+    columns: ['sites.tunnel.id', 'sites.tunnel.account'],
     row: (item) => [item.tunnel_id, item.account_tag],
   };
   return (
@@ -807,8 +808,12 @@ interface Kind<T> {
   blank: () => Values;
   open: (item: T) => Values;
   close: (values: Values) => T;
-  /** What the row shows: what the item is, and what it holds. */
-  row: (item: T) => [string, string];
+  /** The table's columns, each named. */
+  columns: MessageKey[];
+  /** What the row shows in each column, the first being what opens the item. */
+  row: (item: T) => ReactNode[];
+  /** The list's search: its label, and what an item is found by. */
+  search?: { label: MessageKey; of: (item: T) => string[] };
 }
 
 const keys = new WeakMap<object, number>();
@@ -927,20 +932,16 @@ function Host({
   );
 }
 
-/** A list of the site: its items, each added and edited in a dialog that saves the site. */
+/** A list of the site: its items in a table, each added and edited in a dialog that saves the
+ * site, and removed from its row, its menu or the rows chosen. */
 function Items<T extends object>({
   kind,
   items,
   change,
   disabled,
-  shown,
-  filters,
 }: {
   kind: Kind<T>;
   items: T[];
-  /** Which items the list shows; removing and editing still work on all of them. */
-  shown?: (item: T) => boolean;
-  filters?: ReactNode;
   /** The list as it now stands, saved; `was` and `now` where one item was edited. */
   change: (items: T[], was?: T, now?: T) => Promise<unknown>;
   disabled?: boolean;
@@ -948,8 +949,7 @@ function Items<T extends object>({
   const { t } = useI18n();
   const [edited, setEdited] = useState<{ item?: T } | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
-  const listed = shown ? items.filter(shown) : items;
-  const choice = useChoice(listed.map(keyOf));
+  const choice = useChoice(items.map(keyOf));
   const remove = (on: T[]) => {
     choice.choose([]);
     setFailed(null);
@@ -974,35 +974,55 @@ function Items<T extends object>({
         </button>
       }
     >
-      {filters}
-      {listed.length > 0 && (
-        <ChoiceList
-          items={listed}
-          idOf={keyOf}
-          choice={choice}
-          label={t(kind.title)}
-          rowClass="rounded"
-          actions={actions}
-          onRemove={remove}
-        >
-          {(item, { opener }) => {
-            const [what, holds] = kind.row(item);
-            return (
-              <button
-                type="button"
-                {...opener}
-                onClick={(event) => {
-                  opener.onClick(event);
-                  if (!event.defaultPrevented) setEdited({ item });
-                }}
-                className={`${sideRow} flex-1 text-left`}
-              >
-                <span className="truncate">{what}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{holds}</span>
-              </button>
-            );
-          }}
-        </ChoiceList>
+      {items.length > 0 && (
+        <div className="overflow-x-auto">
+          <ChoiceList
+            items={items}
+            idOf={keyOf}
+            choice={choice}
+            label={t(kind.title)}
+            shape="table"
+            className={table}
+            head={
+              <>
+                {kind.columns.map((column) => (
+                  <th key={column}>{t(column)}</th>
+                ))}
+                <th />
+              </>
+            }
+            actions={actions}
+            onRemove={remove}
+            search={kind.search && { label: t(kind.search.label), of: kind.search.of }}
+          >
+            {(item, { opener, choosing }) => {
+              const [what, ...rest] = kind.row(item);
+              return (
+                <>
+                  <td>
+                    <button
+                      type="button"
+                      {...opener}
+                      onClick={(event) => {
+                        opener.onClick(event);
+                        if (!event.defaultPrevented) setEdited({ item });
+                      }}
+                      className="text-left font-medium text-link hover:underline"
+                    >
+                      {what}
+                    </button>
+                  </td>
+                  {rest.map((cell, at) => (
+                    <td key={at}>{cell}</td>
+                  ))}
+                  <td className="pr-0! text-right whitespace-nowrap">
+                    <ActionButtons actions={choosing ? [] : actions([item])} />
+                  </td>
+                </>
+              );
+            }}
+          </ChoiceList>
+        </div>
       )}
       {failed instanceof Error && <Refusal error={failed} />}
       {edited && (
@@ -1246,9 +1266,10 @@ function Machines({
       computer: text(values, 'computer'),
       priority: number(text(values, 'priority')) as number,
     }),
+    columns: ['sites.machine', 'sites.priority'],
     row: (item) => [
       nameOf(item.computer),
-      `${t('sites.priority')} ${formatNumber(Number(item.priority))}`,
+      <span className="tabular-nums">{formatNumber(Number(item.priority))}</span>,
     ],
   };
   return (
@@ -1366,9 +1387,12 @@ function Ports({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }
       }
       return port;
     },
+    columns: ['sites.machine', 'sites.role', 'sites.mac', 'sites.addressPrefix'],
     row: (item) => [
-      `${nameOf(item.computer)} · ${t(`sites.role.${item.role}`)}`,
-      joined(item.mac, item.address),
+      nameOf(item.computer),
+      t(`sites.role.${item.role}`),
+      <span className="font-mono text-xs">{item.mac}</span>,
+      <span className="font-mono text-xs">{item.address ?? ''}</span>,
     ],
   };
   return (
@@ -1550,13 +1574,18 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
           }
         : null,
     }),
+    columns: ['sites.name', 'sites.vlan', 'sites.subnet', 'sites.trust', 'sites.dhcp'],
     row: (item) => [
       item.name,
-      joined(
-        item.subnet,
-        item.vlan ? `VLAN ${formatNumber(Number(item.vlan))}` : '',
-        t(`sites.trust.${item.trust}`),
-        item.dhcp !== null && 'DHCP',
+      <span className="tabular-nums">{formatNumber(Number(item.vlan))}</span>,
+      <span className="font-mono text-xs">{item.subnet}</span>,
+      <Pill tone="quiet">{t(`sites.trust.${item.trust}`)}</Pill>,
+      item.dhcp ? (
+        <span className="font-mono text-xs">
+          {item.dhcp.from} – {item.dhcp.to}
+        </span>
+      ) : (
+        ''
       ),
     ],
   };
@@ -1712,7 +1741,8 @@ function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string, own = ''): K
       address: text(values, 'address'),
       everywhere: values.everywhere === true,
     }),
-    row: (item) => [item.name, joined(item.segment, item.address, item.mac)],
+    columns: ['sites.name', 'sites.segment', 'sites.fixedAddress', 'sites.mac'],
+    row: (item) => [item.name, item.segment, item.address, item.mac],
   };
 }
 
@@ -1822,12 +1852,12 @@ function DeviceDialog({
 
 function Devices({ draft, set }: Part) {
   const { t } = useI18n();
-  const [query, setQuery] = useState('');
   const [segment, setSegment] = useState('');
   const [sort, setSort] = useState<DeviceColumn>('address');
   const [adding, setAdding] = useState<{ seed?: SiteDevice } | null>(null);
-  const sought = query.trim().toLowerCase();
   const [failed, setFailed] = useState<unknown>(null);
+  // By its MAC, which the site holds once, a row stays itself across a save.
+  const choice = useChoice(draft.devices.map((each) => each.mac));
   const change = (devices: SiteDevice[], was?: SiteDevice, now?: SiteDevice) => {
     setFailed(null);
     set(...devicesChanged(draft, devices, t, was, now)).catch(setFailed);
@@ -1840,15 +1870,15 @@ function Devices({ draft, set }: Part) {
       now,
     );
   };
+  const remove = (on: SiteDevice[]) => {
+    choice.choose([]);
+    change(draft.devices.filter((each) => !on.includes(each)));
+  };
+  const actions = (on: SiteDevice[]): RowAction[] => [
+    { icon: Trash2, label: t('sites.delete'), onSelect: () => remove(on) },
+  ];
   const shown = draft.devices
-    .filter(
-      (device) =>
-        (!segment || device.segment === segment) &&
-        (!sought ||
-          [device.title ?? '', device.name, device.address, device.mac].some((each) =>
-            each.toLowerCase().includes(sought),
-          )),
-    )
+    .filter((device) => !segment || device.segment === segment)
     .sort((a, b) =>
       sort === 'address'
         ? byAddress(a.address, b.address)
@@ -1861,7 +1891,6 @@ function Devices({ draft, set }: Part) {
     ['mac', 'sites.mac'],
     ['segment', 'sites.segment'],
   ];
-  const cell = 'px-1 py-1';
   const taken = clashes(draft);
   return (
     <>
@@ -1880,119 +1909,112 @@ function Devices({ draft, set }: Part) {
           </button>
         }
       >
-        <div className={inline}>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('sites.search')}
-            aria-label={t('sites.search')}
-            className={field}
-          />
-          <Picker
-            label={t('sites.segment')}
-            value={segment}
-            options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
-            onChange={setSegment}
-          />
-        </div>
-        {shown.length > 0 && (
+        {draft.devices.length > 0 && (
           <div className="overflow-x-auto">
-            <table aria-label={t('sites.devices')} className="w-full border-collapse text-sm">
-              <thead className="text-left text-muted">
-                <tr className="border-b border-line">
+            <ChoiceList
+              items={shown}
+              idOf={(device) => device.mac}
+              choice={choice}
+              label={t('sites.devices')}
+              shape="table"
+              className={table}
+              head={
+                <>
                   {columns.map(([column, label]) => (
-                    <th
-                      key={column}
-                      className="px-1 py-2 font-normal"
-                      aria-sort={sort === column ? 'ascending' : undefined}
-                    >
+                    <th key={column} aria-sort={sort === column ? 'ascending' : undefined}>
                       <button type="button" onClick={() => setSort(column)}>
                         {t(label)}
                       </button>
                     </th>
                   ))}
-                  <th className="px-1 py-2 font-normal">{t('sites.everywhere')}</th>
-                  <th className="w-10" />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((device) => (
-                  <tr key={draft.devices.indexOf(device)} className="border-b border-line">
-                    <td className={cell}>
-                      <CellText
-                        label={`${t('sites.displayName')}: ${device.name}`}
-                        value={device.title ?? ''}
-                        onCommit={(title) => edit(device, { title })}
-                      />
-                    </td>
-                    <td className={cell}>
-                      <CellText
-                        label={`${t('sites.name')}: ${device.name}`}
-                        value={device.name}
-                        onCommit={(name) => edit(device, { name: name.toLowerCase() })}
-                      />
-                    </td>
-                    <td className={cell}>
-                      <FixedCell
-                        draft={draft}
-                        device={device}
-                        invalid={taken.has(device.address)}
-                        onCommit={(address) => edit(device, { address })}
-                      />
-                    </td>
-                    <td className={cell}>
-                      <CellText
-                        label={`${t('sites.mac')}: ${device.name}`}
-                        value={device.mac}
-                        onCommit={(mac) => edit(device, { mac: mac.toLowerCase() })}
-                      />
-                    </td>
-                    <td className={cell}>
-                      <select
-                        aria-label={`${t('sites.segment')}: ${device.name}`}
-                        value={device.segment}
-                        onChange={(event) => {
-                          const segment = event.target.value;
-                          const free = freeOn(draft, segment);
-                          const subnet =
-                            draft.segments.find((each) => each.name === segment)?.subnet ?? '';
-                          const kept =
-                            free === null
-                              ? within(device.address, subnet)
-                              : free.includes(device.address);
-                          edit(device, { segment, address: kept ? device.address : '' });
-                        }}
-                        className={cellField}
-                      >
-                        {segmentChoices(draft).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className={`${cell} text-center`}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${t('sites.everywhere')}: ${device.name}`}
-                        checked={device.everywhere}
-                        onChange={(event) => edit(device, { everywhere: event.target.checked })}
-                      />
-                    </td>
-                    <td className="pr-1">
-                      <ActionsMenu>
-                        <MenuItem
-                          icon={Trash2}
-                          label={t('sites.delete')}
-                          onSelect={() => change(draft.devices.filter((each) => each !== device))}
-                        />
-                      </ActionsMenu>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                  <th>{t('sites.everywhere')}</th>
+                  <th />
+                </>
+              }
+              actions={actions}
+              onRemove={remove}
+              search={{
+                label: t('sites.search'),
+                of: (device) => [device.title ?? '', device.name, device.address, device.mac],
+                filters: (
+                  <Picker
+                    label={t('sites.segment')}
+                    value={segment}
+                    options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
+                    onChange={setSegment}
+                  />
+                ),
+              }}
+            >
+              {(device, { choosing }) => (
+                <>
+                  <td>
+                    <CellText
+                      label={`${t('sites.displayName')}: ${device.name}`}
+                      value={device.title ?? ''}
+                      onCommit={(title) => edit(device, { title })}
+                    />
+                  </td>
+                  <td>
+                    <CellText
+                      label={`${t('sites.name')}: ${device.name}`}
+                      value={device.name}
+                      onCommit={(name) => edit(device, { name: name.toLowerCase() })}
+                    />
+                  </td>
+                  <td>
+                    <FixedCell
+                      draft={draft}
+                      device={device}
+                      invalid={taken.has(device.address)}
+                      onCommit={(address) => edit(device, { address })}
+                    />
+                  </td>
+                  <td>
+                    <CellText
+                      label={`${t('sites.mac')}: ${device.name}`}
+                      value={device.mac}
+                      onCommit={(mac) => edit(device, { mac: mac.toLowerCase() })}
+                    />
+                  </td>
+                  <td>
+                    <select
+                      aria-label={`${t('sites.segment')}: ${device.name}`}
+                      value={device.segment}
+                      onChange={(event) => {
+                        const segment = event.target.value;
+                        const free = freeOn(draft, segment);
+                        const subnet =
+                          draft.segments.find((each) => each.name === segment)?.subnet ?? '';
+                        const kept =
+                          free === null
+                            ? within(device.address, subnet)
+                            : free.includes(device.address);
+                        edit(device, { segment, address: kept ? device.address : '' });
+                      }}
+                      className={cellField}
+                    >
+                      {segmentChoices(draft).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`${t('sites.everywhere')}: ${device.name}`}
+                      checked={device.everywhere}
+                      onChange={(event) => edit(device, { everywhere: event.target.checked })}
+                    />
+                  </td>
+                  <td className="pr-0! text-right whitespace-nowrap">
+                    <ActionButtons actions={choosing ? [] : actions([device])} />
+                  </td>
+                </>
+              )}
+            </ChoiceList>
           </div>
         )}
         {failed instanceof Error && <Refusal error={failed} />}
@@ -2222,10 +2244,17 @@ function Services({ draft, set }: Part) {
         no_chunk: web && values.no_chunk === true,
       };
     },
+    columns: ['sites.publicName', 'sites.target', 'sites.port', 'sites.reach'],
     row: (item) => [
       item.name,
-      joined(`${item.target}:${item.port}`, t(`sites.reach.${item.reach}`)),
+      <span className="font-mono text-xs">{item.target}</span>,
+      <span className="tabular-nums">{item.port}</span>,
+      <Pill tone={item.reach === 'home' ? 'quiet' : 'ok'}>{t(`sites.reach.${item.reach}`)}</Pill>,
     ],
+    search: {
+      label: 'sites.search.services',
+      of: (item) => [item.name, item.target, String(item.port)],
+    },
   };
   return <Items kind={kind} items={draft.services} change={(services) => set({ services })} />;
 }
@@ -2261,10 +2290,17 @@ function Forwards({ draft, set }: Part) {
         forward.target_port = number(text(values, 'target_port')) as number;
       return forward;
     },
+    columns: ['sites.protocol', 'sites.publicPort', 'sites.target', 'sites.targetPort'],
     row: (item) => [
-      `${item.protocol.toUpperCase()} ${item.port}`,
-      item.target_port ? `${item.target}:${item.target_port}` : item.target,
+      item.protocol.toUpperCase(),
+      <span className="tabular-nums">{item.port}</span>,
+      <span className="font-mono text-xs">{item.target}</span>,
+      <span className="tabular-nums">{item.target_port ?? ''}</span>,
     ],
+    search: {
+      label: 'sites.search.forwards',
+      of: (item) => [item.port, item.target, String(item.target_port ?? '')],
+    },
   };
   return <Items kind={kind} items={draft.forwards} change={(forwards) => set({ forwards })} />;
 }
@@ -2284,7 +2320,9 @@ function Records({ draft, set }: Part) {
       name: text(values, 'name').toLowerCase(),
       address: text(values, 'address'),
     }),
-    row: (item) => [item.name, item.address],
+    columns: ['sites.name', 'sites.address'],
+    row: (item) => [item.name, <span className="font-mono text-xs">{item.address}</span>],
+    search: { label: 'sites.search.names', of: (item) => [item.name, item.address] },
   };
   return <Items kind={kind} items={draft.names} change={(names) => set({ names })} />;
 }
@@ -2316,7 +2354,8 @@ function Floating({ draft, set }: Part) {
       segment: text(values, 'segment'),
       role: text(values, 'role') as SiteFloating['role'],
     }),
-    row: (item) => [item.address, joined(item.segment || 'WAN', t(`sites.float.${item.role}`))],
+    columns: ['sites.address', 'sites.segment', 'sites.role'],
+    row: (item) => [item.address, item.segment || 'WAN', t(`sites.float.${item.role}`)],
   };
   return <Items kind={kind} items={draft.floating} change={(floating) => set({ floating })} />;
 }
@@ -2334,6 +2373,7 @@ function Witnesses({ draft, set }: Part) {
     blank: () => ({ address: '', segment: draft.segments[0]?.name ?? '' }),
     open: (item) => ({ ...item }),
     close: (values) => ({ address: text(values, 'address'), segment: text(values, 'segment') }),
+    columns: ['sites.address', 'sites.segment'],
     row: (item) => [item.address, item.segment || 'WAN'],
   };
   return <Items kind={kind} items={draft.witnesses} change={(witnesses) => set({ witnesses })} />;

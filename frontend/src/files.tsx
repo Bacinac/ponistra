@@ -21,7 +21,6 @@ import {
   Plus,
   RefreshCw,
   Scissors,
-  Search,
   Trash2,
 } from 'lucide-react';
 import {
@@ -58,9 +57,10 @@ import { useReachable } from './live';
 import { filesHref } from './locationsData';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, iconButton, primaryButton } from './styles';
 import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
+import { SearchField } from './searchField';
 
 export interface FileEntry {
   name: string;
@@ -1463,21 +1463,13 @@ export function FileBrowser({
             >
               <AddressBar source={source} path={path} onGo={(to) => onGo(to)} />
               {source.search && (
-                <label className="relative shrink-0">
-                  <Search
-                    size={14}
-                    aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
-                  />
-                  <input
-                    type="search"
-                    value={typed}
-                    onChange={(event) => setTyped(event.target.value)}
-                    placeholder={t('files.search')}
-                    aria-label={t('files.search')}
-                    className={`${field} w-36 pl-7 text-sm sm:w-48`}
-                  />
-                </label>
+                <SearchField
+                  label={t('files.search')}
+                  value={typed}
+                  onChange={setTyped}
+                  className="w-36 shrink-0 sm:w-48"
+                  inputClass="text-sm"
+                />
               )}
             </div>
             {source.aside?.(path, listed.dataUpdatedAt)}

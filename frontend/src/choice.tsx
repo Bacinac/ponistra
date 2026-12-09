@@ -22,6 +22,7 @@ import { between } from './explorer';
 import { useI18n } from './i18n';
 import { ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
 import { scrollerOf, steady, useLongPress } from './press';
+import { SearchField } from './searchField';
 import { iconButton } from './styles';
 
 /** What the element that opens a row takes: a long press or a Ctrl-click starts the choice, a click
@@ -424,7 +425,7 @@ const SHAPES: Record<Shape, { list: string; row: string; box: string }> = {
     can be done stands atop it, and a right click or long press opens a row's menu, acting on the
     rows chosen where the row is one of them. A row gives only what it shows and what it does. */
 export function ChoiceList<T, Id extends string | number>({
-  items,
+  items: every,
   idOf,
   choice: given,
   label,
@@ -448,6 +449,7 @@ export function ChoiceList<T, Id extends string | number>({
   onOrder,
   onMenuOpen,
   whole = false,
+  search,
   children,
 }: {
   items: readonly T[];
@@ -489,8 +491,17 @@ export function ChoiceList<T, Id extends string | number>({
   onMenuOpen?: (item: T, event: MouseEvent) => void;
   /** Whether the whole row is what opens it, where it holds no link or button of its own. */
   whole?: boolean;
+  /** A search field over the list: what each row is found by, a part of any of it matching, and
+      the list's own filters beside the field. */
+  search?: { label: string; of: (item: T) => string[]; filters?: ReactNode };
   children: (item: T, row: ChoiceRow) => ReactNode;
 }) {
+  const [query, setQuery] = useState('');
+  const sought = query.trim().toLowerCase();
+  const items =
+    search && sought
+      ? every.filter((item) => search.of(item).some((each) => each.toLowerCase().includes(sought)))
+      : every;
   const own = useChoice(items.filter((item) => choosable?.(item) ?? true).map(idOf));
   const choice = given ?? own;
   const chosen = items.filter((item) => (choosable?.(item) ?? true) && choice.has(idOf(item)));
@@ -585,6 +596,12 @@ export function ChoiceList<T, Id extends string | number>({
         {rows.map(rowOf)}
       </ul>
     );
+  const searched = search && (
+    <div className="flex flex-wrap items-end gap-2 pb-2">
+      <SearchField label={search.label} value={query} onChange={setQuery} />
+      {search.filters}
+    </div>
+  );
   return (
     <div
       className="flex min-h-0 min-w-0 flex-col"
@@ -593,6 +610,7 @@ export function ChoiceList<T, Id extends string | number>({
         choice.onKeyDown(event, onRemove && chosen.length > 0 ? () => onRemove(chosen) : undefined)
       }
     >
+      {searched}
       {choosing && (
         <ChoiceBar all={choice.all} above={above} more={more}>
           {bar?.(chosen)}

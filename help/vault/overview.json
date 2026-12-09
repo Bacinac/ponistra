@@ -15,7 +15,7 @@
     "frontend/src/vault/page.tsx#Locked": "07d4a1f17330",
     "frontend/src/vault/unlock.tsx#UnlockForm": "310343f26d1d",
     "frontend/src/vault/page.tsx#Side": "268719256969",
-    "frontend/src/vault/page.tsx#Items": "912c42230a81",
+    "frontend/src/vault/page.tsx#Items": "0ed1eb05a2ed",
     "frontend/src/vault/parts.tsx#NewPassword": "2194e1adca57",
     "frontend/src/vault/parts.tsx#CodeShown": "43b436f4eaef",
     "frontend/src/vault/state.tsx#VaultProvider": "01eedc7cba98",

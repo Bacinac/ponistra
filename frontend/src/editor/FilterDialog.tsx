@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Cancel, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton, smallField } from '../styles';
+import { button, field, primaryButton } from '../styles';
 import { columnName } from './formulas';
 import { CONDITION_LABELS } from './conditions';
 import type { Condition, ConditionOp, GridSource, Offered } from './grids';
+import { SearchField } from '../searchField';
 
 type Way = 'values' | 'condition';
 
@@ -128,15 +129,13 @@ export function FilterDialog({
         </div>
         {way === 'values' ? (
           <div className="flex flex-col gap-2 text-sm">
-            <input
-              type="search"
+            <SearchField
               autoFocus
-              autoComplete="off"
-              aria-label={t('filter.search')}
-              placeholder={t('filter.search')}
+              label={t('filter.search')}
               value={sought}
-              onChange={(event) => setSought(event.target.value)}
-              className={smallField}
+              onChange={setSought}
+              className=""
+              inputClass="text-sm"
             />
             <label className="flex items-center gap-2">
               <input
