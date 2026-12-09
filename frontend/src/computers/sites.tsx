@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
-import { ConfirmDialog, Modal, Picker } from '../dialogs';
+import { ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
 import { Headed, inline, inlineField } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -622,10 +622,13 @@ function Text({
   onChange,
   options,
   secret,
+  invalid,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Marked as not taken as it stands. */
+  invalid?: boolean;
   /** What the field offers while typed into, each a value and what it is. */
   options?: readonly (readonly [string, string])[];
   /** A value never shown again: a kept one stands as a word, and typing replaces it. */
@@ -643,7 +646,8 @@ function Text({
         list={options ? list : undefined}
         autoComplete="off"
         spellCheck={false}
-        className={field}
+        aria-invalid={invalid || undefined}
+        className={`${field} aria-invalid:border-danger aria-invalid:text-danger`}
       />
       {options && (
         <datalist id={list}>
@@ -682,18 +686,29 @@ function Check({
 /** What an item's dialog holds while edited: every value as typed. */
 type Values = Record<string, string | boolean>;
 
-type Input = { key: string; label: string } & (
+type Input = { key: string; label: string; invalid?: boolean } & (
   | { kind: 'text'; options?: readonly (readonly [string, string])[] }
   | { kind: 'check' }
   | { kind: 'choice'; options: readonly (readonly [string, string])[] }
   | { kind: 'mac'; computer: string }
+  | { kind: 'number'; min: number; max: number }
+  /** An address inside `subnet`: its network part fixed, the host part written or offered. */
+  | { kind: 'host'; subnet: string; offered: string[] }
+  /** Several values as chips, comma separated in the values. */
+  | {
+      kind: 'chips';
+      options: readonly (readonly [string, string])[];
+      valid: (value: string) => boolean;
+    }
 );
 
 interface Kind<T> {
   title: MessageKey;
   add: MessageKey;
-  /** The fields shown for the values as they stand. */
-  inputs: (values: Values) => Input[];
+  /** The fields shown for the values as they stand, a group of them sharing one row. */
+  inputs: (values: Values) => (Input | Input[])[];
+  /** The values once `key` changed, defaults filled in where a field is still empty. */
+  filled?: (values: Values, key: string) => Values;
   blank: () => Values;
   open: (item: T) => Values;
   close: (values: Values) => T;
@@ -713,6 +728,109 @@ const words = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 const number = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : text.trim());
 const text = (values: Values, key: string) => String(values[key] ?? '').trim();
 const joined = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const ipv4 = (text: string) => IPV4.test(text);
+const ipv6 = (text: string) => /^[0-9a-f:.]+$/i.test(text) && text.includes(':');
+const hostname = (text: string) =>
+  /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(text);
+const toNumber = (address: string) =>
+  address.split('.').reduce((sum, octet) => sum * 256 + Number(octet), 0);
+const toAddress = (number: number) =>
+  [24, 16, 8, 0].map((shift) => Math.floor(number / 2 ** shift) % 256).join('.');
+
+/** An IPv4 subnet written as `address/prefix`: its first address and its size. */
+function network(subnet: string): { first: number; size: number; bits: number } | null {
+  const [address, prefix] = subnet.split('/');
+  const bits = Number(prefix);
+  if (!ipv4(address ?? '') || !/^\d+$/.test(prefix ?? '') || bits < 8 || bits > 30) return null;
+  const size = 2 ** (32 - bits);
+  return { first: Math.floor(toNumber(address) / size) * size, size, bits };
+}
+
+/** The subnet's host at `offset` from its first address, while it holds one. */
+const hostAt = (subnet: string, offset: number) => {
+  const found = network(subnet);
+  return found && offset > 0 && offset < found.size - 1 ? toAddress(found.first + offset) : '';
+};
+
+const within = (address: string, subnet: string) => {
+  const found = network(subnet);
+  if (!found || !ipv4(address)) return false;
+  const at = toNumber(address) - found.first;
+  return at > 0 && at < found.size - 1;
+};
+
+const DNS: readonly (readonly [string, string])[] = [
+  ['1.1.1.1', 'Cloudflare'],
+  ['1.0.0.1', 'Cloudflare'],
+  ['8.8.8.8', 'Google'],
+  ['8.8.4.4', 'Google'],
+  ['9.9.9.9', 'Quad9'],
+];
+const NTP: readonly (readonly [string, string])[] = [
+  ['161.53.78.71', ''],
+  ['161.53.78.72', ''],
+  ['pool.ntp.org', ''],
+];
+const anAddress = (value: string) => ipv4(value) || ipv6(value);
+const aServer = (value: string) => anAddress(value) || hostname(value);
+const LEASES = [3600, 14400, 43200, 86400, 604800];
+
+/** An address in a subnet: the network's part shown fixed, the host's written or offered. */
+function Host({
+  label,
+  subnet,
+  value,
+  offered,
+  invalid,
+  onChange,
+}: {
+  label: string;
+  subnet: string;
+  value: string;
+  offered: string[];
+  invalid?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const list = useId();
+  const found = network(subnet);
+  const fixed = found
+    ? toAddress(found.first)
+        .split('.')
+        .slice(0, Math.floor(found.bits / 8))
+    : [];
+  const prefix = fixed.length ? `${fixed.join('.')}.` : '';
+  const own = prefix && value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  return (
+    <Labelled label={label}>
+      {(id) => (
+        <div
+          className={`flex items-center rounded border bg-surface pl-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus ${invalid ? 'border-danger' : 'border-control'} ${found ? '' : 'opacity-60'}`}
+        >
+          <span className="font-mono text-muted">{prefix}</span>
+          <input
+            id={id}
+            value={own}
+            disabled={!found}
+            list={list}
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={invalid || undefined}
+            onChange={(event) => onChange(event.target.value ? prefix + event.target.value : '')}
+            className={`min-w-0 flex-1 bg-transparent py-1.5 pr-2 font-mono outline-none ${invalid ? 'text-danger' : 'text-ink'}`}
+          />
+          <datalist id={list}>
+            {offered.map((each) => (
+              <option key={each} value={each.slice(prefix.length)} />
+            ))}
+          </datalist>
+        </div>
+      )}
+    </Labelled>
+  );
+}
 
 /** A list of the document: its items, each added and edited in a dialog, into the draft alone. */
 function Items<T extends object>({
@@ -832,7 +950,96 @@ function ItemDialog<T>({
     return from ? kind.open(from) : kind.blank();
   });
   const set = (key: string, value: string | boolean) =>
-    setValues((given) => ({ ...given, [key]: value }));
+    setValues((given) => {
+      const now = { ...given, [key]: value };
+      return kind.filled ? kind.filled(now, key) : now;
+    });
+  const invalid = kind
+    .inputs(values)
+    .flat()
+    .some((input) => input.invalid);
+  const fieldOf = (input: Input) => {
+    const value = String(values[input.key] ?? '');
+    const change = (given: string) => set(input.key, given);
+    switch (input.kind) {
+      case 'check':
+        return (
+          <div key={input.key} className="py-1.5">
+            <Check
+              label={input.label}
+              checked={values[input.key] === true}
+              onChange={(checked) => set(input.key, checked)}
+            />
+          </div>
+        );
+      case 'choice':
+        return (
+          <Picker
+            key={input.key}
+            label={input.label}
+            value={value}
+            options={input.options}
+            onChange={change}
+          />
+        );
+      case 'mac':
+        return (
+          <Mac
+            key={input.key}
+            label={input.label}
+            computer={input.computer}
+            value={value}
+            onChange={change}
+          />
+        );
+      case 'number':
+        return (
+          <NumberField
+            key={input.key}
+            label={input.label}
+            value={Number(value) || 0}
+            min={input.min}
+            max={input.max}
+            step={1}
+            onChange={(number) => change(String(number))}
+          />
+        );
+      case 'host':
+        return (
+          <Host
+            key={input.key}
+            label={input.label}
+            subnet={input.subnet}
+            value={value}
+            offered={input.offered}
+            invalid={input.invalid}
+            onChange={change}
+          />
+        );
+      case 'chips':
+        return (
+          <ChipsField
+            key={input.key}
+            label={input.label}
+            values={words(value)}
+            options={input.options}
+            valid={input.valid}
+            onChange={(chosen) => change(chosen.join(', '))}
+          />
+        );
+      default:
+        return (
+          <Text
+            key={input.key}
+            label={input.label}
+            value={value}
+            options={input.options}
+            invalid={input.invalid}
+            onChange={change}
+          />
+        );
+    }
+  };
   return (
     <Modal heading={heading} onClose={onClose}>
       <form
@@ -843,56 +1050,26 @@ function ItemDialog<T>({
           onDone(kind.close(values));
         }}
       >
-        {kind.inputs(values).map((input) => {
-          const value = String(values[input.key] ?? '');
-          const change = (given: string) => set(input.key, given);
-          switch (input.kind) {
-            case 'check':
-              return (
-                <Check
-                  key={input.key}
-                  label={input.label}
-                  checked={values[input.key] === true}
-                  onChange={(checked) => set(input.key, checked)}
-                />
-              );
-            case 'choice':
-              return (
-                <Picker
-                  key={input.key}
-                  label={input.label}
-                  value={value}
-                  options={input.options}
-                  onChange={change}
-                />
-              );
-            case 'mac':
-              return (
-                <Mac
-                  key={input.key}
-                  label={input.label}
-                  computer={input.computer}
-                  value={value}
-                  onChange={change}
-                />
-              );
-            default:
-              return (
-                <Text
-                  key={input.key}
-                  label={input.label}
-                  value={value}
-                  options={input.options}
-                  onChange={change}
-                />
-              );
-          }
+        {kind.inputs(values).map((given) => {
+          const row = Array.isArray(given) ? given : [given];
+          if (!row.length) return null;
+          return row.length === 1 ? (
+            fieldOf(row[0])
+          ) : (
+            <div
+              key={row[0].key}
+              className="grid items-end gap-3"
+              style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}
+            >
+              {row.map(fieldOf)}
+            </div>
+          );
         })}
         <div className="flex justify-end gap-2">
           <button type="button" className={button} onClick={onClose}>
             {t('tree.cancel')}
           </button>
-          <button type="submit" className={primaryButton}>
+          <button type="submit" className={primaryButton} disabled={invalid}>
             {t(item ? 'sites.done' : 'sites.addItem')}
           </button>
         </div>
@@ -1012,7 +1189,7 @@ function Ports({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }
         ),
       },
       ...(values.role === 'access'
-        ? [{ key: 'vlan', label: t('sites.vlan'), kind: 'text' } as const]
+        ? [{ key: 'vlan', label: t('sites.vlan'), kind: 'number', min: 1, max: 4094 } as const]
         : []),
       ...(values.role === 'wan'
         ? [
@@ -1033,7 +1210,13 @@ function Ports({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }
       ...(values.role === 'wan' && values.mode === 'static'
         ? [
             { key: 'gateway', label: t('sites.gateway'), kind: 'text' } as const,
-            { key: 'dns', label: t('sites.dns'), kind: 'text' } as const,
+            {
+              key: 'dns',
+              label: t('sites.dns'),
+              kind: 'chips',
+              options: DNS,
+              valid: anAddress,
+            } as const,
           ]
         : []),
     ],
@@ -1096,51 +1279,128 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
   const kind: Kind<SiteSegment> = {
     title: 'sites.segments',
     add: 'sites.segment.add',
-    inputs: (values) => [
-      { key: 'name', label: t('sites.name'), kind: 'text' },
-      { key: 'vlan', label: t('sites.vlan'), kind: 'text' },
-      { key: 'subnet', label: t('sites.subnet'), kind: 'text' },
-      { key: 'gateway', label: t('sites.gateway'), kind: 'text' },
-      ...machines.map(
-        (computer) =>
-          ({
-            key: `own:${computer}`,
-            label: `${t('sites.ownAddress')}: ${nameOf(computer)}`,
-            kind: 'text',
-          }) as const,
-      ),
-      {
-        key: 'trust',
-        label: t('sites.trust'),
-        kind: 'choice',
-        options: [
-          ['all', t('sites.trust.all')],
-          ['internet', t('sites.trust.internet')],
+    inputs: (values) => {
+      const subnet = text(values, 'subnet');
+      const host = (key: string, label: string, offsets: number[]): Input => {
+        const value = text(values, key);
+        return {
+          key,
+          label,
+          kind: 'host',
+          subnet,
+          offered: offsets.map((each) => hostAt(subnet, each)).filter(Boolean),
+          invalid: value !== '' && !within(value, subnet),
+        };
+      };
+      const vlan = Number(text(values, 'vlan')) || 0;
+      const lease = Number(text(values, 'lease'));
+      return [
+        [
+          { key: 'name', label: t('sites.name'), kind: 'text' },
+          { key: 'vlan', label: t('sites.vlan'), kind: 'number', min: 0, max: 4094 },
         ],
-      },
-      { key: 'dhcp', label: t('sites.dhcp'), kind: 'check' },
-      ...(values.dhcp
-        ? [
-            { key: 'from', label: t('sites.dhcp.from'), kind: 'text' } as const,
-            { key: 'to', label: t('sites.dhcp.to'), kind: 'text' } as const,
-            { key: 'lease', label: t('sites.dhcp.lease'), kind: 'text' } as const,
-            { key: 'dns', label: t('sites.dns'), kind: 'text' } as const,
-            { key: 'ntp', label: t('sites.ntp'), kind: 'text' } as const,
-          ]
-        : []),
-    ],
+        [
+          {
+            key: 'subnet',
+            label: t('sites.subnet'),
+            kind: 'text',
+            options: [[`192.168.${vlan || 1}.0/24`, '']],
+            invalid: subnet !== '' && !network(subnet),
+          },
+          host('gateway', t('sites.gateway'), [1]),
+        ],
+        machines.map((computer) =>
+          host(`own:${computer}`, `${t('sites.ownAddress')}: ${nameOf(computer)}`, [252, 253]),
+        ),
+        [
+          {
+            key: 'trust',
+            label: t('sites.trust'),
+            kind: 'choice',
+            options: [
+              ['all', t('sites.trust.all')],
+              ['internet', t('sites.trust.internet')],
+            ],
+          },
+          { key: 'dhcp', label: t('sites.dhcp'), kind: 'check' },
+        ],
+        ...(values.dhcp
+          ? [
+              [
+                host('from', t('sites.dhcp.from'), [100]),
+                host('to', t('sites.dhcp.to'), [200]),
+                {
+                  key: 'lease',
+                  label: t('sites.dhcp.lease'),
+                  kind: 'choice',
+                  options: [...new Set([...LEASES, lease].filter(Boolean))]
+                    .sort((one, other) => one - other)
+                    .map(
+                      (seconds) =>
+                        [
+                          String(seconds),
+                          seconds % 86400 === 0 && seconds > 86400
+                            ? t('sites.dhcp.days').replace('{count}', formatNumber(seconds / 86400))
+                            : t('sites.dhcp.hours').replace(
+                                '{count}',
+                                formatNumber(seconds / 3600),
+                              ),
+                        ] as const,
+                    ),
+                } as const,
+              ],
+              {
+                key: 'dns',
+                label: t('sites.dns'),
+                kind: 'chips',
+                options: [
+                  ...(text(values, 'gateway')
+                    ? [[text(values, 'gateway'), t('sites.gateway')] as const]
+                    : []),
+                  ...DNS,
+                ],
+                valid: anAddress,
+              } as const,
+              {
+                key: 'ntp',
+                label: t('sites.ntp'),
+                kind: 'chips',
+                options: NTP,
+                valid: aServer,
+              } as const,
+            ]
+          : []),
+      ];
+    },
+    filled: (values, key) => {
+      const subnet = text(values, 'subnet');
+      if (!network(subnet) || (key !== 'subnet' && key !== 'dhcp')) return values;
+      const empty = (field: string, offset: number) =>
+        text(values, field) && within(text(values, field), subnet)
+          ? {}
+          : { [field]: hostAt(subnet, offset) };
+      return {
+        ...values,
+        ...empty('gateway', 1),
+        ...Object.assign(
+          {},
+          ...machines.slice(0, 2).map((computer, at) => empty(`own:${computer}`, 252 + at)),
+        ),
+        ...(values.dhcp ? { ...empty('from', 100), ...empty('to', 200) } : {}),
+      };
+    },
     blank: () => {
       const lan = draft.segments.length === 0;
       return {
         name: lan ? 'lan' : '',
-        vlan: lan ? '0' : '',
+        vlan: '0',
         subnet: '',
         gateway: '',
         trust: lan ? 'all' : 'internet',
         dhcp: false,
         from: '',
         to: '',
-        lease: '12',
+        lease: '43200',
         dns: '',
         ntp: '',
       };
@@ -1157,13 +1417,13 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
       dhcp: item.dhcp !== null,
       from: item.dhcp?.from ?? '',
       to: item.dhcp?.to ?? '',
-      lease: String((item.dhcp?.lease_time ?? 43200) / 3600),
+      lease: String(item.dhcp?.lease_time ?? 43200),
       dns: item.dhcp?.dns.join(', ') ?? '',
       ntp: item.dhcp?.ntp.join(', ') ?? '',
     }),
     close: (values) => ({
       name: text(values, 'name'),
-      vlan: number(text(values, 'vlan')) as number,
+      vlan: Number(text(values, 'vlan')) || 0,
       subnet: text(values, 'subnet'),
       gateway: text(values, 'gateway'),
       addresses: Object.fromEntries(
@@ -1176,7 +1436,7 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
         ? {
             from: text(values, 'from'),
             to: text(values, 'to'),
-            lease_time: Math.round(Number(text(values, 'lease').replace(',', '.')) * 3600),
+            lease_time: Number(text(values, 'lease')) || 43200,
             dns: words(text(values, 'dns')),
             ntp: words(text(values, 'ntp')),
           }

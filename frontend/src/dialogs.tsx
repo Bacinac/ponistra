@@ -1,5 +1,6 @@
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import * as Dialog from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { upload } from './api';
 import { IMPORTED } from './importable';
@@ -129,6 +130,98 @@ export function Picker<T extends string>({
             </option>
           ))}
         </select>
+      )}
+    </Labelled>
+  );
+}
+
+/** Values chosen as chips: offered from `options` as the field is typed into, or written out whole
+    and taken when `valid` holds; one is taken on Enter, on choosing an offer or on leaving. */
+export function ChipsField({
+  label,
+  values,
+  options,
+  valid,
+  onChange,
+}: {
+  label: string;
+  values: string[];
+  options: readonly (readonly [string, string])[];
+  valid: (value: string) => boolean;
+  onChange: (values: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const list = useId();
+  const [typed, setTyped] = useState('');
+  const named = new Map(options);
+  const offered = options.filter(([value]) => !values.includes(value));
+  const wrong = typed.trim() !== '' && !valid(typed.trim());
+  const take = (given: string) => {
+    const value = given.trim();
+    if (!value || !valid(value)) return false;
+    if (!values.includes(value)) onChange([...values, value]);
+    setTyped('');
+    return true;
+  };
+  return (
+    <Labelled label={label}>
+      {(id) => (
+        <div
+          className={`flex flex-wrap items-center gap-1 rounded border bg-surface px-2 py-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus ${wrong ? 'border-danger' : 'border-control'}`}
+        >
+          {values.map((value) => (
+            <span
+              key={value}
+              className="inline-flex min-w-0 items-center gap-1 rounded border border-line py-0.5 pr-0.5 pl-2"
+            >
+              <span className="truncate">{value}</span>
+              {named.get(value) && named.get(value) !== value && (
+                <span className="truncate text-muted">{named.get(value)}</span>
+              )}
+              <button
+                type="button"
+                aria-label={`${t('chips.remove')} ${value}`}
+                onClick={() => onChange(values.filter((each) => each !== value))}
+                className="rounded p-0.5 text-muted hover:bg-hover hover:text-ink"
+              >
+                <X size={12} aria-hidden />
+              </button>
+            </span>
+          ))}
+          <input
+            id={id}
+            type="text"
+            list={list}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={wrong || undefined}
+            value={typed}
+            onChange={(event) => {
+              const value = event.target.value;
+              // A pick from the offers is a replacement; a typed prefix of a longer address must not be taken.
+              const { inputType } = event.nativeEvent as InputEvent;
+              const picked = inputType === undefined || inputType === 'insertReplacementText';
+              if (!(picked && named.has(value) && take(value))) setTyped(value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && typed.trim()) {
+                event.preventDefault();
+                take(typed);
+              } else if (event.key === 'Backspace' && !typed && values.length > 0) {
+                onChange(values.slice(0, -1));
+              }
+            }}
+            onBlur={() => take(typed)}
+            className={`min-w-32 flex-1 bg-transparent py-1 outline-none ${wrong ? 'text-danger' : 'text-ink'}`}
+          />
+          <datalist id={list}>
+            {offered.map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </datalist>
+        </div>
       )}
     </Labelled>
   );

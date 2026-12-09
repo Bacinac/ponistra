@@ -154,13 +154,42 @@ test('a new site is built up and what the server refuses is said where it is', a
   await user.click(screen.getByRole('tab', { name: 'Mreža' }));
   await user.click(screen.getByRole('button', { name: 'Dodaj segment' }));
   const dialog = await screen.findByRole('dialog');
-  await user.type(within(dialog).getByLabelText('Podmreža'), '10.0.0.0/24');
-  await user.type(within(dialog).getByLabelText('Pristupnik'), '10.0.0.1');
-  await user.type(within(dialog).getByLabelText('Vlastita adresa: prd'), '10.0.0.2');
+  const add = within(dialog).getByRole('button', { name: 'Dodaj' });
+  // An address is the subnet's: until there is one, only its host part could be written.
+  expect(within(dialog).getByLabelText('Pristupnik')).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('Podmreža'), '10.0.0.0/2');
+  expect(add).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('Podmreža'), '4');
+  // A subnet given, the usual addresses are filled in and only the host part is written.
+  expect(within(dialog).getByLabelText('Pristupnik')).toHaveProperty('value', '1');
+  const own = within(dialog).getByLabelText('Vlastita adresa: prd');
+  expect(own).toHaveProperty('value', '252');
+  await user.clear(own);
+  await user.type(own, '256');
+  expect(add).toHaveProperty('disabled', true);
+  await user.clear(own);
+  await user.type(own, '2');
   await user.click(within(dialog).getByLabelText('DHCP'));
-  await user.type(within(dialog).getByLabelText('Raspon od'), '10.0.0.10');
-  await user.type(within(dialog).getByLabelText('Raspon do'), '10.0.0.20');
-  await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
+  const from = within(dialog).getByLabelText('Raspon od');
+  expect(from).toHaveProperty('value', '100');
+  await user.clear(from);
+  await user.type(from, '10');
+  const to = within(dialog).getByLabelText('Raspon do');
+  await user.clear(to);
+  await user.type(to, '20');
+  expect(within(dialog).getByLabelText('Trajanje zakupa')).toHaveProperty('value', '43200');
+  // Servers are chosen as chips, from those offered or written out whole when they are one.
+  const dns = within(dialog).getByLabelText('DNS poslužitelji');
+  fireEvent.change(dns, { target: { value: '1.1.1.1' } });
+  await user.type(dns, '9.9.9.9');
+  expect(within(dialog).queryByRole('button', { name: 'Ukloni 9.9.9.9' })).toBeNull();
+  await user.type(dns, 'x{Enter}');
+  expect(dns.getAttribute('aria-invalid')).toBe('true');
+  await user.clear(dns);
+  await user.type(dns, '9.9.9.9{Enter}');
+  await user.click(within(dialog).getByRole('button', { name: 'Ukloni 9.9.9.9' }));
+  await user.type(within(dialog).getByLabelText('NTP poslužitelji'), 'pool.ntp.org{Enter}');
+  await user.click(add);
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
   expect(await screen.findByText('Računalu treba trunk priključak. (prd)')).toBeTruthy();
   expect(sent[0]).toMatchObject({
@@ -172,7 +201,14 @@ test('a new site is built up and what the server refuses is said where it is', a
         vlan: 0,
         addresses: { [PRD]: '10.0.0.2' },
         trust: 'all',
-        dhcp: { from: '10.0.0.10', to: '10.0.0.20', lease_time: 43200, dns: [], ntp: [] },
+        gateway: '10.0.0.1',
+        dhcp: {
+          from: '10.0.0.10',
+          to: '10.0.0.20',
+          lease_time: 43200,
+          dns: ['1.1.1.1'],
+          ntp: ['pool.ntp.org'],
+        },
       },
     ],
   });
