@@ -9,7 +9,7 @@
   ],
   "describes": {
     "frontend/src/computers/sites.tsx#SiteList": "341a766d29bf",
-    "frontend/src/computers/sites.tsx#Editor": "7420b3706452",
+    "frontend/src/computers/sites.tsx#Editor": "a5505576970a",
     "frontend/src/computers/sites.tsx#Items": "df09a175dc41",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "b4397c5254f8",
@@ -21,8 +21,8 @@
     "backend/apps/network/sites.py#caught_up": "48ea35a9ae1c",
     "backend/apps/network/views.py#site_list": "d548e46ac6bb",
     "backend/apps/network/views.py#site": "85664067750e",
-    "frontend/src/computers/siteMap.tsx#SiteMapView": "40e72ac7e740",
-    "backend/apps/network/graph.py#drawn": "433791fa6866",
+    "frontend/src/computers/siteMap.tsx#SiteMapView": "e05207cedde5",
+    "backend/apps/network/graph.py#drawn": "f73c54e01a12",
     "backend/apps/network/views.py#site_map": "6cc9cd0d6020"
   }
 }

@@ -59,7 +59,14 @@ interface Counted {
 }
 
 type Drawn = Node<
-  { node: SiteMapNode; open: boolean; act?: () => void; held?: Counted },
+  {
+    node: SiteMapNode;
+    open: boolean;
+    act?: () => void;
+    held?: Counted;
+    /** In its segment's frame, where its segment goes without saying. */
+    inSegment?: boolean;
+  },
   'site' | 'frame'
 >;
 
@@ -79,18 +86,48 @@ const height = (node: SiteMapNode, open: boolean) =>
           (node.via ? 1 : 0)
         : 0));
 
+const SEGMENTED = new Set<SiteMapNode['kind']>(['device', 'stranger', 'guest']);
+
+/** Only the chosen segment and what stands in it, the switches, access points and machines staying;
+    what a holder holds ordered by segment. */
+function chosen(map: SiteMap, segment: string): SiteMap {
+  const order = new Map(
+    map.nodes.filter((node) => node.kind === 'segment').map((node, at) => [node.name, at]),
+  );
+  const kept = map.nodes.filter((node) =>
+    !segment
+      ? true
+      : node.kind === 'segment'
+        ? node.name === segment
+        : !SEGMENTED.has(node.kind) || node.network === segment,
+  );
+  const ids = new Set(kept.map((node) => node.id));
+  const rank = (node: SiteMapNode) =>
+    SEGMENTED.has(node.kind) ? (order.get(node.network ?? '') ?? order.size) : -1;
+  return {
+    ...map,
+    nodes: kept
+      .map((node, at) => ({ node, at }))
+      .sort((one, other) => rank(one.node) - rank(other.node) || one.at - other.at)
+      .map(({ node }) => node),
+    edges: map.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+  };
+}
+
 /** The map laid out left to right, from the internet to the segments or the switches, each a frame
     holding what stands or hangs on it in rows, so that many devices grow down and not into one
     column. */
 export function laidOut(
-  map: SiteMap,
+  given: SiteMap,
   open: ReadonlySet<string> = new Set(),
+  segment = '',
 ): {
   nodes: Drawn[];
   edges: Edge[];
   width: number;
   height: number;
 } {
+  const map = chosen(given, segment);
   const kinds = new Map(map.nodes.map((node) => [node.id, node.kind]));
   const sources = new Set(map.edges.map((edge) => edge.source));
   const on = new Map<string, string>();
@@ -182,7 +219,7 @@ export function laidOut(
           x: PAD + (at % frame.columns) * (WIDTH + GAP),
           y: frame.top + frame.tops[Math.floor(at / frame.columns)],
         },
-        data: { node: member, open: true },
+        data: { node: member, open: true, inSegment: node.kind === 'segment' },
       }),
     );
   }
@@ -202,7 +239,7 @@ export function laidOut(
   };
 }
 
-function Lines({ node, open, held }: Drawn['data']) {
+function Lines({ node, open, held, inSegment }: Drawn['data']) {
   const { t, formatNumber } = useI18n();
   const dot = DOTS[node.state];
   const title = node.name || t(KINDS[node.kind]);
@@ -212,7 +249,7 @@ function Lines({ node, open, held }: Drawn['data']) {
     node.kind === 'segment' ? `${t('sites.vlan')} ${formatNumber(node.vlan ?? 0)}` : '',
     node.subnet ?? '',
     node.model ?? '',
-    node.network ?? '',
+    inSegment ? '' : (node.network ?? ''),
     node.containers ? `${t('sites.map.containers')} ${formatNumber(node.containers)}` : '',
   ].filter((each) => each && each !== title);
   return (
@@ -372,16 +409,22 @@ export function SiteMapView({
   site,
   onDevice,
   onStranger,
+  segment = '',
 }: {
   site: number;
   onDevice: (mac: string) => void;
   onStranger: (node: SiteMapNode) => void;
+  /** The one segment shown, all of them when empty. */
+  segment?: string;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const map = useSiteMap(site);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const drawn = useMemo(() => (map.data ? laidOut(map.data, open) : null), [map.data, open]);
+  const drawn = useMemo(
+    () => (map.data ? laidOut(map.data, open, segment) : null),
+    [map.data, open, segment],
+  );
   const acted = (node: SiteMapNode) => {
     if (node.url) return () => void navigate(node.url!);
     if ((node.kind === 'device' || node.known) && node.mac) return () => onDevice(node.mac!);

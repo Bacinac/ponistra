@@ -130,9 +130,10 @@ def _expired(lease: dict, now: datetime) -> bool:
 
 
 def _placed(graph: Graph, key: str, above: str | None, segment: str) -> None:
-    """A device on the switch or access point it hangs on, telling its segment, or else in it."""
+    """A device on the switch or access point it hangs on, or else in its segment; it tells the
+    segment either way, which the page chooses by."""
+    graph.nodes[key]["network"] = segment
     if above:
-        graph.nodes[key]["network"] = segment
         graph.edge(above, key)
     else:
         graph.edge(f"segment:{segment}", key)
@@ -325,9 +326,9 @@ async def drawn(site: Site, user) -> dict:
             )
             taken.update(addresses)
             on = next(filter(None, (_within(each, segments) for each in addresses)), None)
+            graph.nodes[key]["network"] = on["name"] if on else ""
             if gear:
-                # Wired, a guest stands on its machine and tells its segment itself.
-                graph.nodes[key]["network"] = on["name"] if on else ""
+                # Wired, a guest stands on its machine.
                 graph.edge(f"machine:{pk}", key)
             else:
                 graph.edge(f"segment:{on['name']}" if on else f"machine:{pk}", key)

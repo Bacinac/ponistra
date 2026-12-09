@@ -362,6 +362,7 @@ const MAP = {
       state: 'ok',
       mac: 'dd:00:00:00:00:01',
       segment: 'lan',
+      network: 'lan',
       addresses: ['192.168.1.150'],
       via: { name: 'U6 LR North', ssid: 'Mlaka', signal: -51 },
     },
@@ -429,6 +430,11 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(laid.find((each) => each.id === 'stranger:dd:00:00:00:00:01')?.parentId).toBe(
     'segment:lan',
   );
+  // One segment chosen leaves out the others and what stands in them, the switches staying.
+  const only = laidOut(MAP as never, new Set(), 'cameras').nodes.map((each) => each.id);
+  expect(only).toContain('unifi:cc:00:00:00:00:01');
+  expect(only).not.toContain('segment:lan');
+  expect(only).not.toContain('stranger:dd:00:00:00:00:01');
   // What hangs on a switch is placed inside the switch's frame and tells its segment.
   expect(laid.find((each) => each.id === 'device:cc:00:00:00:00:05')?.parentId).toBe(
     'unifi:cc:00:00:00:00:01',
@@ -453,7 +459,7 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(await screen.findByText('USW Flex 2.5G 8 PoE · port 5')).toBeTruthy();
   expect(screen.getByText('Uređaj · lan')).toBeTruthy();
   expect(screen.getByText('USW Lite 8 PoE Down · port 2')).toBeTruthy();
-  fireEvent.click(screen.getByText('lan'));
+  fireEvent.click(screen.getAllByText('lan').find((each) => each.closest('.react-flow__node'))!);
   expect(await screen.findByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
   fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
   await waitFor(() => expect(screen.queryByText('Uređaj · lan')).toBeNull());

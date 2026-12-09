@@ -159,6 +159,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   const [base, setBase] = useState(site?.revision);
   // A change saved elsewhere replaces a draft nobody has touched.
   const [seen, setSeen] = useState(stored);
+  const [mapSegment, setMapSegment] = useState('');
   const [opened, setOpened] = useState<{ device?: SiteDevice; seed?: SiteDevice } | null>(null);
   if (site?.revision !== base) {
     setBase(site?.revision);
@@ -337,23 +338,34 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                   id: 'map',
                   label: t('sites.tab.map'),
                   content: () => (
-                    <SiteMapView
-                      site={site.id}
-                      onDevice={(mac) =>
-                        setOpened({ device: draft.devices.find((each) => each.mac === mac) })
-                      }
-                      onStranger={(node) =>
-                        setOpened({
-                          seed: {
-                            name: node.name,
-                            mac: node.mac ?? '',
-                            segment: node.segment ?? '',
-                            address: '',
-                            everywhere: false,
-                          },
-                        })
-                      }
-                    />
+                    <div className="flex flex-col gap-3">
+                      <div className={inline}>
+                        <Picker
+                          label={t('sites.segment')}
+                          value={mapSegment}
+                          options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
+                          onChange={setMapSegment}
+                        />
+                      </div>
+                      <SiteMapView
+                        site={site.id}
+                        segment={mapSegment}
+                        onDevice={(mac) =>
+                          setOpened({ device: draft.devices.find((each) => each.mac === mac) })
+                        }
+                        onStranger={(node) =>
+                          setOpened({
+                            seed: {
+                              name: node.name,
+                              mac: node.mac ?? '',
+                              segment: node.segment ?? '',
+                              address: '',
+                              everywhere: false,
+                            },
+                          })
+                        }
+                      />
+                    </div>
                   ),
                 },
               ]

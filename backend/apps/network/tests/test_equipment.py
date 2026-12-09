@@ -243,6 +243,7 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
     assert (f"unifi:{AP}", "stranger:dd:00:00:00:00:01") in edges
     assert (f"unifi:{SWITCH}", "stranger:dd:00:00:00:00:09") in edges
     assert ("segment:lan", "device:ee:00:00:00:00:01") in edges
+    assert nodes["device:ee:00:00:00:00:01"]["network"] == "lan"
     # The router the controller does not see hangs on the top switch through its port upward,
     # and a machine it sees hangs on its port.
     assert nodes[f"machine:{prd}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 9}
