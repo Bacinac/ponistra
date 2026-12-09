@@ -787,3 +787,21 @@ test('a target shows its address with the guest named there, whose device is not
   await user.click(screen.getByRole('tab', { name: /^Uređaji/ }));
   expect((screen.getByLabelText('Naziv: baba') as HTMLInputElement).disabled).toBe(true);
 });
+
+test("Infra's left column lists the sites and its heading opens the first", async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept(site, []),
+  });
+  const { user } = open('/computers', { is_admin: true });
+  const side = await screen.findByRole('region', { name: 'Mreže lokacija' });
+  const row = await within(side).findByRole('link', { name: /Kuća/ });
+  expect(row.textContent).toBe('Kućahome.arpa');
+  await user.click(within(side).getByRole('link', { name: 'Mreže lokacija' }));
+  expect(await screen.findByRole('heading', { name: 'Kuća' })).toBeTruthy();
+  expect(row.getAttribute('aria-current')).toBe('page');
+  await user.click(within(side).getByRole('link', { name: 'Nova lokacija' }));
+  expect(await screen.findByRole('heading', { name: 'Nova lokacija' })).toBeTruthy();
+});

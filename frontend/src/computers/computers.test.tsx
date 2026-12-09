@@ -120,6 +120,7 @@ test('an administrator makes a stick: the answers, then the code and install.con
   const sent: unknown[] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/computers': () => ({
       computers: [],
       orphaned: [],
@@ -250,6 +251,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
   const seated: unknown[] = [];
   serve({
     'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/computers': () => ({
       computers: [desk],
       orphaned: [],
@@ -386,6 +388,7 @@ test('the left column is grouped and each group is put in an order of its own', 
   const sent: string[][] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/computers/summary': () => ({}),
     'GET /api/computers': () => ({
       computers: [named(base, 'arhiva'), named(desk, 'blagajna'), named(base, 'vrt')],
@@ -459,6 +462,7 @@ test('the first page shows what cannot wait, then a line for every computer and 
   });
   serve({
     'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/computers': () => ({
       computers: [
         named('a', 'arhiva', {}),
@@ -663,6 +667,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
   serve({
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/computers/summary': () => ({}),
     'GET /api/computers': () => ({
       computers: [server, { ...server, id: OLD, name: 'drugi', title: 'drugi' }],
@@ -741,6 +746,7 @@ test('a computer is renamed from a press on its name, and an older image says it
   let old = true;
   serve({
     'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers/summary': () => ({}),
     'GET /api/computers': () => ({
@@ -784,6 +790,7 @@ test('an administrator sends critical faults to Telegram, hears why a test fails
   let monitor = { url: '', called_at: null, error: '' };
   serve({
     'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/health/problems': () => ({ problems: [] }),
     'GET /api/computers': () => ({

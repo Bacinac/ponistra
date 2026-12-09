@@ -81,7 +81,7 @@ import {
 import { hostsOf, machinesOf, type Machine } from './order';
 import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
-import { SiteList, SiteView } from './sites';
+import { SiteFirst, SiteSide, SiteView } from './sites';
 import { TaskbarApps, workstation } from './taskbar';
 
 const tab =
@@ -126,7 +126,7 @@ export function ComputersPage() {
           />
           <Route
             path="sites"
-            element={data.can_add ? <SiteList /> : <Navigate to="/computers" replace />}
+            element={data.can_add ? <SiteFirst /> : <Navigate to="/computers" replace />}
           />
           <Route
             path="sites/:site"
@@ -364,7 +364,9 @@ function Side({ listed }: { listed: Listed }) {
         )}
       </section>
       <SideLink to="/computers/alarms">{t('computers.alarms')}</SideLink>
-      {listed.can_add && <SideLink to="/computers/sites">{t('sites.title')}</SideLink>}
+      {listed.can_add && (
+        <SiteSide heading={<SideLink to="/computers/sites">{t('sites.title')}</SideLink>} />
+      )}
       {listed.codes.length > 0 && (
         <section aria-label={t('computers.codes')} className="flex flex-col gap-0.5">
           <SideHeading>{t('computers.codes')}</SideHeading>

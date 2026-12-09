@@ -14,8 +14,8 @@
     "computers.replacedBy"
   ],
   "describes": {
-    "frontend/src/computers/page.tsx#ComputersPage": "ec8596316d73",
-    "frontend/src/computers/page.tsx#Side": "c523a8a7f99b",
+    "frontend/src/computers/page.tsx#ComputersPage": "c04c6d45bbd7",
+    "frontend/src/computers/page.tsx#Side": "8d1a39275dee",
     "frontend/src/computers/page.tsx#Pages": "faa4305287ad",
     "frontend/src/computers/page.tsx#PeopleList": "5095bae589db",
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",

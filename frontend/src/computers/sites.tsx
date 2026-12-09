@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useNavigate, useParams } from 'react-router';
+import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
@@ -58,15 +58,16 @@ const NEW: SiteDoc = {
   witnesses: [],
 };
 
-/** The sites' networks (N2), each one document every machine of the site makes its network of. */
-export function SiteList() {
+/** The sites' networks (N2) in Infra's left column, each one document every machine of the site
+ * makes its network of. */
+export function SiteSide({ heading }: { heading: ReactNode }) {
   const { t } = useI18n();
   const listed = useSites();
   const removed = useSiteRemoved();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const choice = useChoice(listed.data?.sites.map((site) => site.id) ?? []);
   const [removing, setRemoving] = useState<Site[] | null>(null);
-  if (listed.error) return <Refusal error={listed.error} />;
-  if (!listed.data) return <p className="text-sm text-muted">{t('computers.loading')}</p>;
   const actions = (on: Site[]): RowAction[] => [
     {
       icon: Trash2,
@@ -76,50 +77,62 @@ export function SiteList() {
     },
   ];
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      <Headed
-        heading={t('sites.title')}
-        action={
-          <NavLink to="/computers/sites/new" className={button}>
-            <Plus size={16} aria-hidden />
-            {t('sites.add')}
-          </NavLink>
-        }
-      >
+    <section aria-label={t('sites.title')} className="flex flex-col gap-0.5">
+      {heading}
+      {listed.error && <Refusal error={listed.error} />}
+      {listed.data && (
         <ChoiceList
           items={listed.data.sites}
           idOf={(site) => site.id}
           choice={choice}
           label={t('sites.title')}
+          className="gap-0.5"
           rowClass="rounded"
           actions={actions}
           onRemove={setRemoving}
         >
           {(site, { opener }) => (
             <NavLink {...opener} to={`/computers/sites/${site.id}`} className={`${sideRow} flex-1`}>
-              <span className="flex-1 truncate">{site.name}</span>
-              <span className="truncate text-xs text-muted">{site.domain}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate">{site.name}</span>
+                <span className="truncate text-xs font-normal text-muted">{site.domain}</span>
+              </span>
             </NavLink>
           )}
         </ChoiceList>
-        {removed.error && <Refusal error={removed.error} />}
-      </Headed>
+      )}
+      <NavLink to="/computers/sites/new" className={sideRow}>
+        <Plus size={14} aria-hidden />
+        {t('sites.add')}
+      </NavLink>
+      {removed.error && <Refusal error={removed.error} />}
       {removing && (
         <ConfirmDialog
           heading={t('sites.remove')}
           confirmLabel={t('sites.remove')}
           onClose={() => setRemoving(null)}
           onConfirm={() =>
-            void Promise.all(removing.map((site) => removed.mutateAsync(site.id))).then(() =>
-              choice.choose([]),
-            )
+            void Promise.all(removing.map((site) => removed.mutateAsync(site.id))).then(() => {
+              choice.choose([]);
+              if (removing.some((site) => pathname === `/computers/sites/${site.id}`))
+                void navigate('/computers/sites', { replace: true });
+            })
           }
         >
           {removing.map((site) => site.name).join(', ')}
         </ConfirmDialog>
       )}
-    </div>
+    </section>
   );
+}
+
+/** The section opens a site: the first, or a new one while there is none. */
+export function SiteFirst() {
+  const listed = useSites();
+  if (listed.error) return <Refusal error={listed.error} />;
+  if (!listed.data) return null;
+  const first = listed.data.sites[0];
+  return <Navigate to={`/computers/sites/${first ? first.id : 'new'}`} replace />;
 }
 
 export function SiteView() {

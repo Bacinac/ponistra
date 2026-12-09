@@ -16,7 +16,6 @@
     "sites.map.held"
   ],
   "describes": {
-    "frontend/src/computers/sites.tsx#SiteList": "341a766d29bf",
     "frontend/src/computers/sites.tsx#Editor": "cfee8affa272",
     "frontend/src/computers/sites.tsx#Items": "7951dc56a6a6",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
@@ -33,6 +32,8 @@
     "backend/apps/network/graph.py#drawn": "6cce3da1833a",
     "backend/apps/network/views.py#site_map": "81d0b97903ef",
     "backend/apps/agents/tools.py#_site_acted": "7fd8d809a09e",
-    "backend/apps/network/acting.py": "7ec4f1caae0a"
+    "backend/apps/network/acting.py": "7ec4f1caae0a",
+    "frontend/src/computers/sites.tsx#SiteSide": "46ecb4af75b7",
+    "frontend/src/computers/sites.tsx#SiteFirst": "0ed55633aef8"
   }
 }

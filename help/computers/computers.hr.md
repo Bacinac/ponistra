@@ -37,7 +37,7 @@ Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihovo stanje
 5. {t:computers.app.up} i {t:computers.app.down} mijenjaju redoslijed, {t:computers.app.remove} uklanja aplikaciju. Svaka promjena sprema se odmah.
 6. Administrator popis ureda slaže u lijevom stupcu pod {t:computers.taskbar.office}, na isti način.
 
-{t:computers.alarms} ispod njih u lijevom stupcu otvara sve [alarme](help:computers/alarms). Administrator ondje ima i {t:sites.title}.
+{t:computers.alarms} ispod njih u lijevom stupcu otvara sve [alarme](help:computers/alarms). Administrator ondje ima i lokacije, pod {t:sites.title}.
 
 ### Kodovi i računala bez upravitelja
 
