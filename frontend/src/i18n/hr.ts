@@ -973,6 +973,7 @@ export const hr = {
   'sites.tab.failover': 'Pričuva',
   'sites.search': 'Pretraži uređaje',
   'sites.allSegments': 'Svi segmenti',
+  'sites.online': 'Na mreži',
   'computers.error.not_kept': 'Računalo ga još nije predalo.',
   'computers.error.secret_unreadable': 'Pohranjena tajna ne može se otvoriti.',
   'computers.error.invalid_network': 'Adresa mreže nije valjana.',

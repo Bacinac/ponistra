@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
@@ -462,12 +462,17 @@ function Items<T extends object>({
   disabled,
   shown,
   filters,
+  seed,
+  onSeedClosed,
 }: {
   kind: Kind<T>;
   items: T[];
   /** Which items the list shows; removing and editing still work on all of them. */
   shown?: (item: T) => boolean;
   filters?: ReactNode;
+  /** A new item to open the dialog with, until `onSeedClosed`. */
+  seed?: T | null;
+  onSeedClosed?: () => void;
   /** The list as it now stands; `was` and `now` where one item was edited. */
   change: (items: T[], was?: T, now?: T) => void;
   disabled?: boolean;
@@ -529,6 +534,19 @@ function Items<T extends object>({
           }}
         </ChoiceList>
       )}
+      {!edited && seed && (
+        <ItemDialog
+          heading={t(kind.add)}
+          kind={kind}
+          item={undefined}
+          seed={seed}
+          onClose={() => onSeedClosed?.()}
+          onDone={(now) => {
+            change([...items, now], undefined, now);
+            onSeedClosed?.();
+          }}
+        />
+      )}
       {edited && (
         <ItemDialog
           heading={t(edited.item ? kind.title : kind.add)}
@@ -554,17 +572,23 @@ function ItemDialog<T>({
   heading,
   kind,
   item,
+  seed,
   onClose,
   onDone,
 }: {
   heading: string;
   kind: Kind<T>;
   item: T | undefined;
+  /** What a new item starts from instead of the blank one. */
+  seed?: T;
   onClose: () => void;
   onDone: (item: T) => void;
 }) {
   const { t } = useI18n();
-  const [values, setValues] = useState<Values>(() => (item ? kind.open(item) : kind.blank()));
+  const [values, setValues] = useState<Values>(() => {
+    const from = item ?? seed;
+    return from ? kind.open(from) : kind.blank();
+  });
   const set = (key: string, value: string | boolean) =>
     setValues((given) => ({ ...given, [key]: value }));
   return (
@@ -955,6 +979,7 @@ function Devices({ draft, set }: Part) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [segment, setSegment] = useState('');
+  const [seed, setSeed] = useState<SiteDevice | null>(null);
   const sought = query.trim().toLowerCase();
   const kind: Kind<SiteDevice> = {
     title: 'sites.devices',
@@ -987,40 +1012,111 @@ function Devices({ draft, set }: Part) {
     ],
   };
   return (
-    <Items
-      kind={kind}
-      items={draft.devices}
-      disabled={draft.segments.length === 0}
-      shown={(device) =>
-        (!segment || device.segment === segment) &&
-        (!sought || [device.name, device.address, device.mac].some((each) => each.includes(sought)))
-      }
-      filters={
-        <div className={inline}>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('sites.search')}
-            aria-label={t('sites.search')}
-            className={field}
-          />
-          <Picker
-            label={t('sites.segment')}
-            value={segment}
-            options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
-            onChange={setSegment}
-          />
-        </div>
-      }
-      change={(devices, was, now) => {
-        const renamed = <T extends { target: string }>(items: T[]) =>
-          was && now
-            ? items.map((each) => (each.target === was.name ? { ...each, target: now.name } : each))
-            : items;
-        set({ devices, services: renamed(draft.services), forwards: renamed(draft.forwards) });
-      }}
-    />
+    <>
+      <OnNetwork draft={draft} onAdd={setSeed} />
+      <Items
+        kind={kind}
+        items={draft.devices}
+        disabled={draft.segments.length === 0}
+        seed={seed}
+        onSeedClosed={() => setSeed(null)}
+        shown={(device) =>
+          (!segment || device.segment === segment) &&
+          (!sought ||
+            [device.name, device.address, device.mac].some((each) => each.includes(sought)))
+        }
+        filters={
+          <div className={inline}>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('sites.search')}
+              aria-label={t('sites.search')}
+              className={field}
+            />
+            <Picker
+              label={t('sites.segment')}
+              value={segment}
+              options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
+              onChange={setSegment}
+            />
+          </div>
+        }
+        change={(devices, was, now) => {
+          const renamed = <T extends { target: string }>(items: T[]) =>
+            was && now
+              ? items.map((each) =>
+                  each.target === was.name ? { ...each, target: now.name } : each,
+                )
+              : items;
+          set({ devices, services: renamed(draft.services), forwards: renamed(draft.forwards) });
+        }}
+      />
+    </>
+  );
+}
+
+interface Given {
+  network: string;
+  mac: string;
+  address: string;
+  name?: string;
+  expires: string;
+  fixed?: boolean;
+}
+
+/** The devices the site's computers have handed an address to and the site does not know yet. */
+function OnNetwork({ draft, onAdd }: { draft: SiteDoc; onAdd: (device: SiteDevice) => void }) {
+  const { t, formatDate } = useI18n();
+  const asked = useQueries({
+    queries: draft.machines.map((machine) => ({
+      queryKey: ['computers', machine.computer, 'netexec'],
+      queryFn: () =>
+        computerApi(machine.computer, t).get<{ leases: Given[] | null }>('/v1/netexec'),
+      refetchInterval: 30_000,
+      retry: false,
+    })),
+  });
+  const known = new Set(draft.devices.map((each) => each.mac));
+  const now = Date.now();
+  const found = new Map<string, Given>();
+  for (const each of asked.flatMap((answer) => answer.data?.leases ?? [])) {
+    if (each.fixed || known.has(each.mac) || Date.parse(each.expires) <= now) continue;
+    const held = found.get(each.mac);
+    if (!held || Date.parse(held.expires) < Date.parse(each.expires)) found.set(each.mac, each);
+  }
+  const seen = [...found.values()].sort((a, b) =>
+    a.address.localeCompare(b.address, undefined, { numeric: true }),
+  );
+  if (seen.length === 0) return null;
+  return (
+    <Headed heading={t('sites.online')}>
+      <ul aria-label={t('sites.online')} className="flex flex-col">
+        {seen.map((each) => (
+          <li key={each.mac}>
+            <button
+              type="button"
+              className={`${sideRow} w-full text-left`}
+              onClick={() =>
+                onAdd({
+                  name: each.name ?? '',
+                  mac: each.mac,
+                  segment: each.network,
+                  address: '',
+                  everywhere: false,
+                })
+              }
+            >
+              <span className="truncate">{each.name || each.mac}</span>
+              <span className="min-w-0 flex-1 truncate text-muted">
+                {joined(each.network, each.address, each.mac, formatDate(each.expires))}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Headed>
   );
 }
 

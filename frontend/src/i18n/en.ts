@@ -978,6 +978,7 @@ export const en: Record<MessageKey, string> = {
   'sites.tab.failover': 'Failover',
   'sites.search': 'Search devices',
   'sites.allSegments': 'All segments',
+  'sites.online': 'On the network',
   'computers.error.not_kept': 'The computer has not handed it over yet.',
   'computers.error.secret_unreadable': 'The stored secret cannot be opened.',
   'computers.error.invalid_network': 'The network address is not valid.',

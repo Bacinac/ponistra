@@ -64,6 +64,7 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
     'PUT /api/network/sites/3': async (request) => {
       const doc = await request.json();
       sent.push(doc);
@@ -235,6 +236,7 @@ test('devices are found by a part of their name, address or MAC and by segment',
       ],
       computers: [{ id: PRD, name: 'prd' }],
     }),
+    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: null }),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
   await user.click(await screen.findByRole('tab', { name: 'Uređaji 2' }));
@@ -249,4 +251,56 @@ test('devices are found by a part of their name, address or MAC and by segment',
   await user.clear(within(devices).getByLabelText('Pretraži uređaje'));
   await user.selectOptions(within(devices).getByLabelText('Segment'), 'lan');
   expect(shown()).toEqual(['nvr']);
+});
+
+test('a device on the network the site does not know becomes one of its devices', async () => {
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({
+      leases: [
+        {
+          network: 'lan',
+          mac: 'cc:00:00:00:00:01',
+          address: '192.168.1.20',
+          name: 'nvr',
+          expires: '0001-01-01T00:00:00Z',
+          fixed: true,
+        },
+        {
+          network: 'lan',
+          mac: 'dd:00:00:00:00:01',
+          address: '192.168.1.150',
+          name: 'tv-living',
+          expires: later,
+        },
+        {
+          network: 'lan',
+          mac: 'dd:00:00:00:00:02',
+          address: '192.168.1.151',
+          name: 'old',
+          expires: '2020-01-01T00:00:00Z',
+        },
+      ],
+    }),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Uređaji/ }));
+  const online = await screen.findByRole('list', { name: 'Na mreži' });
+  expect(
+    within(online)
+      .getAllByRole('button')
+      .map((each) => each.firstElementChild?.textContent),
+  ).toEqual(['tv-living']);
+  await user.click(within(online).getByRole('button', { name: /tv-living/ }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByLabelText('Naziv')).toHaveProperty('value', 'tv-living');
+  await user.type(within(dialog).getByLabelText('Stalna adresa'), '192.168.1.30');
+  await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
+  await waitFor(() => expect(screen.queryByRole('list', { name: 'Na mreži' })).toBeNull());
+  expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
 });
