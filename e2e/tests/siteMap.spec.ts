@@ -36,6 +36,7 @@ const SITE = {
   forwards: [],
   floating: [],
   witnesses: [],
+  connectors: [],
 };
 const MAP = {
   nodes: [
@@ -97,6 +98,7 @@ const MAP = {
     { id: 'e', source: 'lan', target: 'nvr' },
     { id: 'f', source: 'lan', target: 'tv' },
   ],
+  connectors: [],
 };
 
 test('the site map draws the network left to right and a stranger becomes a device', async ({
@@ -111,6 +113,8 @@ test('the site map draws the network left to right and a stranger becomes a devi
   const map = page.getByLabel('Karta', { exact: true }).locator('.react-flow');
   const box = (name: string) =>
     map.locator('.react-flow__node').filter({ hasText: name }).first().boundingBox();
+  await map.locator('.react-flow__node').filter({ hasText: 'Prd' }).first().click();
+  await map.locator('.react-flow__node').filter({ hasText: 'lan' }).first().click();
   await expect(map.getByText('Konoba')).toBeVisible();
   await expect(map.getByText('192.168.100.5/24')).toBeVisible();
   const [internet, router, segment, guest] = await Promise.all(
@@ -122,9 +126,35 @@ test('the site map draws the network left to right and a stranger becomes a devi
   expect(guest!.x).toBeGreaterThan(segment!.x);
   expect(guest!.x + guest!.width).toBeLessThan(segment!.x + segment!.width);
   expect(guest!.y + guest!.height).toBeLessThan(segment!.y + segment!.height);
-  await map.getByText('tv-living').click();
+  await map.getByText('tv-living').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Dodaj uređaj' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('MAC adresa')).toHaveValue('dd:00:00:00:00:01');
   await dialog.getByRole('button', { name: 'Dodaj' }).click();
   await expect(page.getByRole('tab', { name: 'Uređaji 2' })).toBeVisible();
+});
+
+test('the site map fits whole into its view as a frame opens', async ({ page }) => {
+  await page.route('**/api/network/sites', (route) =>
+    route.fulfill({ json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] } }),
+  );
+  await page.route('**/api/network/sites/3/map', (route) => route.fulfill({ json: MAP }));
+  await page.goto('/computers/sites/3');
+  await page.getByRole('tab', { name: 'Karta' }).click();
+  const map = page.getByLabel('Karta', { exact: true }).locator('.react-flow');
+  const inside = async () => {
+    const view = (await map.boundingBox())!;
+    for (const node of await map.locator('.react-flow__node').all()) {
+      const box = (await node.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(view.x);
+      expect(box.y).toBeGreaterThanOrEqual(view.y);
+      expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(view.y + view.height);
+    }
+  };
+  await expect(map.locator('.react-flow__node').filter({ hasText: 'lan' }).first()).toBeVisible();
+  await inside();
+  await map.locator('.react-flow__node').filter({ hasText: 'lan' }).first().click();
+  await expect(map.getByText('Konoba')).toBeVisible();
+  await expect(inside).toPass();
 });

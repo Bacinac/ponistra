@@ -1,11 +1,13 @@
 import dagre from '@dagrejs/dagre';
 import {
   Controls,
+  getViewportForBounds,
   Handle,
   Position,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useViewportStore,
   type Edge,
   type Node,
   type NodeProps,
@@ -411,13 +413,26 @@ function Frame({ data }: NodeProps<Drawn>) {
 const TYPES = { site: Box, frame: Frame };
 const FIT = { padding: 0.04, maxZoom: 1 };
 
-/** Fits the picture into the view again whenever its cards open or close, the segment changes, the
-    data does or the view's height. */
-function Refit({ drawn, high }: { drawn: unknown; high: number }) {
-  const { fitView } = useReactFlow();
+/** Fits the picture into the view again whenever its cards open or close, the segment or the data
+    changes, or the view's size does. By the layout's own bounds: React Flow's fitView fits the nodes
+    as last measured, which left a frame that had just opened cut off. */
+function Refit({ width, height }: { width: number; height: number }) {
+  const { setViewport } = useReactFlow();
+  const wide = useViewportStore((state) => state.width);
+  const high = useViewportStore((state) => state.height);
   useEffect(() => {
-    void fitView(FIT);
-  }, [drawn, high, fitView]);
+    if (wide && high)
+      void setViewport(
+        getViewportForBounds(
+          { x: 0, y: 0, width, height },
+          wide,
+          high,
+          0.1,
+          FIT.maxZoom,
+          FIT.padding,
+        ),
+      );
+  }, [wide, high, width, height, setViewport]);
   return null;
 }
 
@@ -509,7 +524,7 @@ export function SiteMapView({
           }
         >
           <Controls showInteractive={false} />
-          <Refit drawn={drawn} high={high} />
+          <Refit width={drawn.width} height={drawn.height} />
         </ReactFlow>
       </ReactFlowProvider>
     </div>
