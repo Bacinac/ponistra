@@ -682,8 +682,9 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_timeout' }, { status: 504 }),
     'GET /api/computers/:id/agent/v1/guests': () => [
-      { name: 'web', status: 'Running' },
-      { name: 'kopija', status: 'Stopped', standby_copy: {} },
+      { name: 'web', status: 'Running', autostart: true },
+      { name: 'kopija', status: 'Stopped', autostart: true, standby_copy: {} },
+      { name: 'lab', status: 'Stopped', autostart: false },
     ],
     'GET /api/health/problems': () => ({
       problems: [
@@ -716,7 +717,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
   const told = screen.getByRole('region', { name: 'Javljaj kvarove' });
   const alarms = within(told).getByRole('region', { name: 'Recepcija' });
   await user.click(await within(alarms).findByLabelText('Ne radi gost web'));
-  expect(within(alarms).queryByLabelText(/kopija/)).toBeNull();
+  expect(within(alarms).queryByLabelText(/kopija|lab/)).toBeNull();
   await waitFor(() => expect(sent).toEqual([{ quiet_guests: ['web'] }]));
 
   const watches = screen.getByRole('region', { name: 'Poslužitelji nadziru' });

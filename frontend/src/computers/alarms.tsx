@@ -377,7 +377,7 @@ function Chosen({ detail }: { detail: Detail }) {
   const change = useQuiet(detail.id);
   const { quiet, quiet_guests: silent } = detail;
   const own = (guests.data ?? []).filter(
-    (guest) => !guest.replaced_at && !guest.standby_copy && (!guest.owner || guest.autostart),
+    (guest) => guest.autostart && !guest.replaced_at && !guest.standby_copy,
   );
   const names = [...new Set([...own.map((guest) => guest.name), ...silent])].sort();
   return (

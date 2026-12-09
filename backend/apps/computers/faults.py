@@ -133,10 +133,11 @@ def _ran(guest: dict) -> bool:
 
 
 def _meant(guest: dict) -> bool:
-    """Whether the guest is the machine's to run: not one a restore put aside, nor another
-    machine's copy, nor somebody's own, which they shut down from inside."""
-    own = guest.get("owner") and not guest.get("autostart")
-    return not (guest.get("replaced_at") or guest.get("standby_copy") or own)
+    """Whether the guest is the machine's to run: one that starts with it, and neither one a
+    restore put aside nor another machine's copy."""
+    return bool(guest.get("autostart")) and not (
+        guest.get("replaced_at") or guest.get("standby_copy")
+    )
 
 
 async def _led_elsewhere(computer: Computer, account: str) -> set[str] | None:

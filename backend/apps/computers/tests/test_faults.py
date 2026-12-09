@@ -82,7 +82,13 @@ def ago(**given) -> str:
 
 
 def guest(name: str, status: str = "Running", **given) -> dict:
-    return {"name": name, "status": status, "last_used_at": ago(hours=1), **given}
+    return {
+        "name": name,
+        "status": status,
+        "last_used_at": ago(hours=1),
+        "autostart": True,
+        **given,
+    }
 
 
 def linked(machines, computer: Computer) -> None:
@@ -134,7 +140,8 @@ def test_a_guest_that_went_down_by_itself_is_a_fault_until_it_runs_or_is_stopped
         "/v1/guests": [
             guest("web"),
             guest("old", "Stopped"),
-            guest("anin", owner="ana@example.com"),
+            guest("anin", owner="ana@example.com", autostart=False),
+            guest("lab", autostart=False),
         ],
         "/v1/transfer/standby": [],
         "/v1/tasks": [],
@@ -142,7 +149,11 @@ def test_a_guest_that_went_down_by_itself_is_a_fault_until_it_runs_or_is_stopped
     assert told() == []
     found.refresh_from_db()
     assert found.running == ["web"]
-    machines.answers["/v1/guests"] = [guest("web", "Stopped"), guest("old", "Stopped")]
+    machines.answers["/v1/guests"] = [
+        guest("web", "Stopped"),
+        guest("old", "Stopped"),
+        guest("lab", "Stopped", autostart=False),
+    ]
     assert told() == []
     down_for(3)
     assert told() == ["guest/web/"]

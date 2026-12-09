@@ -6,7 +6,7 @@ Na jednoj su stranici svi kvarovi koji traju, ono što Ponistra nadzire i mjesta
 
 1. Otvorite [Infru](/computers) i u lijevom stupcu pritisnite {t:computers.alarms}.
 2. Pod {t:health.problems} pročitajte što ne radi i od kada. Pritisak na kvar otvara mjesto na kojem je nastao.
-3. Pod {t:computers.alarms.told} uz poslužitelj isključite {t:computers.alarms.server} ili {t:computers.alarms.guest} uz naziv gosta za ono o čemu ne želite obavijest. Vrijedi za sve upravitelje i sprema se odmah.
+3. Pod {t:computers.alarms.told} uz poslužitelj isključite {t:computers.alarms.server} ili {t:computers.alarms.guest} uz naziv gosta za ono o čemu ne želite obavijest. Gost kojemu je isključeno {t:machine.guest.autostart} ugašen je namjerno: nije kvar i nije na popisu. Vrijedi za sve upravitelje i sprema se odmah.
 
 Ostalo na stranici vidi i postavlja samo administrator.
 
