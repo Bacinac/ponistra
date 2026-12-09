@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
@@ -9,6 +9,7 @@ import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
+import { Tabs } from '../machines/Tabs';
 import { button, field, primaryButton, sideRow } from '../styles';
 import {
   computerApi,
@@ -186,22 +187,6 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               {t('sites.revision')} {formatNumber(site.revision)} · {formatDate(site.changed_at)}
             </p>
           )}
-          <div className={inline}>
-            <Text label={t('sites.name')} value={draft.name} onChange={(name) => set({ name })} />
-            <Text
-              label={t('sites.domain')}
-              value={draft.domain}
-              onChange={(domain) => set({ domain })}
-            />
-            <Text label={t('sites.zone')} value={draft.zone} onChange={(zone) => set({ zone })} />
-          </div>
-          <Text label={t('sites.email')} value={draft.email} onChange={(email) => set({ email })} />
-          <Check label={t('sites.ipv6')} checked={draft.ipv6} onChange={(ipv6) => set({ ipv6 })} />
-          <Check
-            label={t('sites.routedElsewhere')}
-            checked={draft.routed_elsewhere}
-            onChange={(routed_elsewhere) => set({ routed_elsewhere })}
-          />
           {saved.error && <Refusal error={saved.error} />}
           {saved.data && saved.data.unpointed.length > 0 && (
             <div role="alert" className="text-sm text-danger">
@@ -230,28 +215,107 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
           )}
         </Headed>
       </form>
-      <Machines draft={draft} set={set} computers={computers} nameOf={nameOf} />
-      <Ports draft={draft} set={set} nameOf={nameOf} />
-      <Segments draft={draft} set={set} nameOf={nameOf} />
-      <Devices draft={draft} set={set} />
-      <Tunnel draft={draft} set={set} />
-      <Services draft={draft} set={set} />
-      <Forwards draft={draft} set={set} />
-      <Records draft={draft} set={set} />
-      <Headed heading={t('sites.blocked')}>
-        <textarea
-          aria-label={t('sites.blocked')}
-          value={draft.blocked.join('\n')}
-          onChange={(event) =>
-            set({ blocked: event.target.value ? event.target.value.split('\n') : [] })
-          }
-          onBlur={() => set({ blocked: draft.blocked.map((each) => each.trim()).filter(Boolean) })}
-          rows={Math.min(Math.max(draft.blocked.length + 1, 2), 12)}
-          className={`${field} font-mono text-sm`}
-        />
-      </Headed>
-      <Floating draft={draft} set={set} />
-      <Witnesses draft={draft} set={set} />
+      <Tabs
+        label={t('sites.one')}
+        tabs={[
+          {
+            id: 'network',
+            label: t('sites.tab.network'),
+            content: () => (
+              <>
+                <div className={inline}>
+                  <Text
+                    label={t('sites.name')}
+                    value={draft.name}
+                    onChange={(name) => set({ name })}
+                  />
+                </div>
+                <Check
+                  label={t('sites.ipv6')}
+                  checked={draft.ipv6}
+                  onChange={(ipv6) => set({ ipv6 })}
+                />
+                <Segments draft={draft} set={set} nameOf={nameOf} />
+              </>
+            ),
+          },
+          {
+            id: 'devices',
+            label: `${t('sites.tab.devices')} ${formatNumber(draft.devices.length)}`,
+            content: () => <Devices draft={draft} set={set} />,
+          },
+          {
+            id: 'publishing',
+            label: `${t('sites.tab.publishing')} ${formatNumber(draft.services.length + draft.forwards.length)}`,
+            content: () => (
+              <>
+                <div className={inline}>
+                  <Text
+                    label={t('sites.zone')}
+                    value={draft.zone}
+                    onChange={(zone) => set({ zone })}
+                  />
+                  <Text
+                    label={t('sites.email')}
+                    value={draft.email}
+                    onChange={(email) => set({ email })}
+                  />
+                </div>
+                <Tunnel draft={draft} set={set} />
+                <Services draft={draft} set={set} />
+                <Forwards draft={draft} set={set} />
+              </>
+            ),
+          },
+          {
+            id: 'dns',
+            label: t('sites.tab.dns'),
+            content: () => (
+              <>
+                <div className={inline}>
+                  <Text
+                    label={t('sites.domain')}
+                    value={draft.domain}
+                    onChange={(domain) => set({ domain })}
+                  />
+                </div>
+                <Records draft={draft} set={set} />
+                <Headed heading={t('sites.blocked')}>
+                  <textarea
+                    aria-label={t('sites.blocked')}
+                    value={draft.blocked.join('\n')}
+                    onChange={(event) =>
+                      set({ blocked: event.target.value ? event.target.value.split('\n') : [] })
+                    }
+                    onBlur={() =>
+                      set({ blocked: draft.blocked.map((each) => each.trim()).filter(Boolean) })
+                    }
+                    rows={Math.min(Math.max(draft.blocked.length + 1, 2), 12)}
+                    className={`${field} font-mono text-sm`}
+                  />
+                </Headed>
+              </>
+            ),
+          },
+          {
+            id: 'failover',
+            label: t('sites.tab.failover'),
+            content: () => (
+              <>
+                <Check
+                  label={t('sites.routedElsewhere')}
+                  checked={draft.routed_elsewhere}
+                  onChange={(routed_elsewhere) => set({ routed_elsewhere })}
+                />
+                <Machines draft={draft} set={set} computers={computers} nameOf={nameOf} />
+                <Ports draft={draft} set={set} nameOf={nameOf} />
+                <Floating draft={draft} set={set} />
+                <Witnesses draft={draft} set={set} />
+              </>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -396,16 +460,22 @@ function Items<T extends object>({
   items,
   change,
   disabled,
+  shown,
+  filters,
 }: {
   kind: Kind<T>;
   items: T[];
+  /** Which items the list shows; removing and editing still work on all of them. */
+  shown?: (item: T) => boolean;
+  filters?: ReactNode;
   /** The list as it now stands; `was` and `now` where one item was edited. */
   change: (items: T[], was?: T, now?: T) => void;
   disabled?: boolean;
 }) {
   const { t } = useI18n();
   const [edited, setEdited] = useState<{ item?: T } | null>(null);
-  const choice = useChoice(items.map(keyOf));
+  const listed = shown ? items.filter(shown) : items;
+  const choice = useChoice(listed.map(keyOf));
   const remove = (on: T[]) => {
     choice.choose([]);
     change(items.filter((each) => !on.includes(each)));
@@ -429,13 +499,13 @@ function Items<T extends object>({
         </button>
       }
     >
-      {items.length > 0 && (
+      {filters}
+      {listed.length > 0 && (
         <ChoiceList
-          items={items}
+          items={listed}
           idOf={keyOf}
           choice={choice}
           label={t(kind.title)}
-          className="max-h-96 overflow-y-auto"
           rowClass="rounded"
           actions={actions}
           onRemove={remove}
@@ -883,6 +953,9 @@ const segmentChoices = (draft: SiteDoc) =>
 
 function Devices({ draft, set }: Part) {
   const { t } = useI18n();
+  const [query, setQuery] = useState('');
+  const [segment, setSegment] = useState('');
+  const sought = query.trim().toLowerCase();
   const kind: Kind<SiteDevice> = {
     title: 'sites.devices',
     add: 'sites.device.add',
@@ -918,6 +991,28 @@ function Devices({ draft, set }: Part) {
       kind={kind}
       items={draft.devices}
       disabled={draft.segments.length === 0}
+      shown={(device) =>
+        (!segment || device.segment === segment) &&
+        (!sought || [device.name, device.address, device.mac].some((each) => each.includes(sought)))
+      }
+      filters={
+        <div className={inline}>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('sites.search')}
+            aria-label={t('sites.search')}
+            className={field}
+          />
+          <Picker
+            label={t('sites.segment')}
+            value={segment}
+            options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
+            onChange={setSegment}
+          />
+        </div>
+      }
       change={(devices, was, now) => {
         const renamed = <T extends { target: string }>(items: T[]) =>
           was && now

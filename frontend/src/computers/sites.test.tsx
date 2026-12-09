@@ -78,6 +78,7 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
   const save = await screen.findByRole('button', { name: 'Spremi' });
   expect(save).toHaveProperty('disabled', true);
 
+  await user.click(screen.getByRole('tab', { name: /^Uređaji/ }));
   const devices = screen.getByRole('region', { name: 'Uređaji' });
   await user.click(within(devices).getByRole('button', { name: /nvr/ }));
   const dialog = await screen.findByRole('dialog');
@@ -117,6 +118,7 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
     },
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Objava/ }));
   const secret = await screen.findByLabelText('Tajna tunela');
   expect(secret).toHaveProperty('value', '••••••••');
   const email = screen.getByLabelText('E-adresa za certifikate');
@@ -146,10 +148,12 @@ test('a new site is built up and what the server refuses is said where it is', a
   });
   const { user } = open('/computers/sites/new', { is_admin: true });
   await user.type(await screen.findByLabelText('Naziv'), 'Ured');
+  await user.click(screen.getByRole('tab', { name: 'Pričuva' }));
   await user.click(screen.getByRole('button', { name: 'Pridruži računalo' }));
   await user.click(
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Dodaj' }),
   );
+  await user.click(screen.getByRole('tab', { name: 'Mreža' }));
   await user.click(screen.getByRole('button', { name: 'Dodaj segment' }));
   const dialog = await screen.findByRole('dialog');
   await user.type(within(dialog).getByLabelText('Podmreža'), '10.0.0.0/24');
@@ -200,7 +204,8 @@ test('a site another router runs offers no WAN port and no token address', async
     await user.keyboard('{Escape}');
     return offered;
   };
-  const elsewhere = await screen.findByLabelText('Mrežu vodi drugi usmjernik');
+  await user.click(await screen.findByRole('tab', { name: 'Pričuva' }));
+  const elsewhere = screen.getByLabelText('Mrežu vodi drugi usmjernik');
   expect(await uses('Dodaj priključak')).toContain('WAN');
   expect(await uses('Dodaj plutajuću adresu')).toContain('Žeton');
   await user.click(elsewhere);
@@ -209,4 +214,39 @@ test('a site another router runs offers no WAN port and no token address', async
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ routed_elsewhere: true });
+});
+
+test('devices are found by a part of their name, address or MAC and by segment', async () => {
+  const camera = {
+    name: 'kamera',
+    mac: 'cc:00:00:00:00:02',
+    segment: 'cameras',
+    address: '192.168.20.5',
+    everywhere: false,
+  };
+  const cameras = { ...site.segments[0], name: 'cameras', vlan: 20, subnet: '192.168.20.0/24' };
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({
+      sites: [
+        { ...site, segments: [...site.segments, cameras], devices: [...site.devices, camera] },
+      ],
+      computers: [{ id: PRD, name: 'prd' }],
+    }),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: 'Uređaji 2' }));
+  const devices = screen.getByRole('region', { name: 'Uređaji' });
+  const shown = () =>
+    within(devices)
+      .queryAllByRole('button', { name: /^(nvr|kamera)/ })
+      .map((each) => each.firstElementChild?.textContent);
+  expect(shown()).toEqual(['nvr', 'kamera']);
+  await user.type(within(devices).getByLabelText('Pretraži uređaje'), '20.5');
+  expect(shown()).toEqual(['kamera']);
+  await user.clear(within(devices).getByLabelText('Pretraži uređaje'));
+  await user.selectOptions(within(devices).getByLabelText('Segment'), 'lan');
+  expect(shown()).toEqual(['nvr']);
 });
