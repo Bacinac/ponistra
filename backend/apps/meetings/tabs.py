@@ -10,8 +10,8 @@ from django.db.models.expressions import RawSQL
 
 from apps.access import rights
 from apps.documents import boards
+from apps.documents.address import expanded
 from apps.documents.models import Node
-from apps.documents.printing import DIGITS
 
 PLACE = re.compile(r"/[dfp]/(?:[a-z0-9-]*-)?([0-9A-Za-z]{22})/?")
 
@@ -20,10 +20,7 @@ def _placed(address: str) -> uuid.UUID | None:
     found = PLACE.fullmatch(urlsplit(address).path)
     if found is None:
         return None
-    value = 0
-    for digit in found[1]:
-        value = value * 62 + DIGITS.index(digit)
-    return uuid.UUID(int=value) if value >> 128 == 0 else None
+    return expanded(found[1])
 
 
 def named(user, addresses: list[str]) -> list[dict]:

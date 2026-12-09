@@ -145,16 +145,12 @@ def test_only_what_the_user_owns_goes_in_and_nothing_of_a_kept_folder(owner, ana
 
 
 def test_a_link_to_an_item_is_shown_only_to_those_who_may_read_it(owner, ana):
-    from apps.chat.attaching import DIGITS
+    from apps.documents.address import compact
 
     mine, hers = signed(owner), signed(ana)
     at = direct(mine, ana)
     node = file_of(owner)
-    value, digits = node.pk.int, ""
-    for _ in range(22):
-        digits = DIGITS[value % 62] + digits
-        value //= 62
-    sent(mine, at, body=f"Vidi http://testserver/p/ponuda-{digits} i to je sve")
+    sent(mine, at, body=f"Vidi http://testserver/p/ponuda-{compact(node.pk)} i to je sve")
 
     assert [each["id"] for each in listed(mine, at)[0]["items"]] == [str(node.pk)]
     assert listed(hers, at)[0]["items"] == []

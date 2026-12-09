@@ -24,6 +24,8 @@ Agent može čitati:
 - članke ove pomoći, na vašem jeziku;
 - kako je prošla radnja koju je pokrenuo.
 
+Uz svaki dokument, datoteku i mapu agent dobiva i adresu na kojoj ih otvarate, pa vam ih može dati kao poveznicu.
+
 Agent može upisivati:
 
 - novi prazan dokument, u odabranu mapu ili na vrh vaših dokumenata;

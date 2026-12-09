@@ -12,13 +12,12 @@ from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from asgiref.sync import async_to_sync
-from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.access.models import Role
 from apps.core.api import Refused
-from apps.documents.printing import compact
+from apps.documents.address import url_of
 from apps.documents.views import live
 from apps.workspace.remote import FILES_PASSED, asked, put
 
@@ -221,7 +220,7 @@ def plan(owner, scope: Scope, most: int) -> str:
         node, _ = live(owner, scope.plan_id, Role.READ)
     except Refused:
         return f"## Plan\n\nThe plan of `{scope.key}` cannot be read.\n"
-    url = f"{settings.PUBLIC_URL}/p/{compact(node.pk)}"
+    address = url_of(node.kind, node.pk)
     status = next(
         (entry.data for entry in node.board_entries.filter(collection="meta", key="status")), {}
     )
@@ -236,7 +235,7 @@ def plan(owner, scope: Scope, most: int) -> str:
     steps = sorted(
         (entry.data for entry in node.board_entries.filter(collection="steps")), key=placed
     )
-    lines = [f"## Plan\n\n{node.title}: {url}\n"]
+    lines = [f"## Plan\n\n{node.title}: {address}\n"]
     if status.get("summary"):
         lines.append(f"\n{status['summary']}\n")
     working = [step for step in steps if step.get("stage") in WORKING]

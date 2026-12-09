@@ -4,8 +4,8 @@ import pytest
 
 from apps.blobs.tests.test_blobs import content
 from apps.documents import boards
+from apps.documents.address import compact
 from apps.documents.models import BoardEntry, Node
-from apps.documents.printing import compact
 from apps.documents.tests.test_boards import PAGE
 from apps.documents.tests.test_views import create, to_trash
 from apps.meetings import livekit

@@ -42,8 +42,8 @@ from apps.content.operations import Refused as OperationRefused
 from apps.core.api import Refused, optional_id
 from apps.core.asyncdb import database
 from apps.documents import board_data, boards, boards_place, launcher, links
+from apps.documents.address import url_of
 from apps.documents.models import Node
-from apps.documents.printing import compact
 from apps.documents.views import (
     created,
     describe,
@@ -177,7 +177,13 @@ def _id(given: str):
 
 def _listed(chains: list[list[Node]]) -> list[dict]:
     return [
-        {"id": str(node.pk), "kind": node.kind, "title": node.title, "updated_at": node.updated_at}
+        {
+            "id": str(node.pk),
+            "kind": node.kind,
+            "title": node.title,
+            "url": url_of(node.kind, node.pk, node.href),
+            "updated_at": node.updated_at,
+        }
         for node in (chain[-1] for chain in chains)
     ]
 
@@ -195,7 +201,7 @@ def _folder(user, given: str | None, root: str) -> dict[str, Any]:
     parent, reach = folder(user, _id(given))
     children = Node.objects.filter(parent=parent, trashed_at=None).order_by("kind", "title")
     return {
-        "folder": describe(parent),
+        "folder": describe(parent) | {"url": url_of(parent.kind, parent.pk)},
         "children": _listed([[*reach.ancestry, c] for c in children]),
     }
 
@@ -205,6 +211,7 @@ def _hit(each: dict) -> dict[str, Any]:
         "id": str(each["id"]),
         "kind": each["kind"],
         "title": each["title"],
+        "url": url_of(each["kind"], each["id"], each["href"]),
         "source": each["source"],
         "tab": each["tab"],
         "page": each["page"],
@@ -324,7 +331,13 @@ def _file_text(blob) -> dict[str, Any]:
 
 def _document(user, given: str) -> dict[str, Any]:
     node, _ = live(user, _id(given))
-    shown = {"id": str(node.pk), "kind": node.kind, "title": node.title, "locale": node.locale}
+    shown = {
+        "id": str(node.pk),
+        "kind": node.kind,
+        "title": node.title,
+        "url": url_of(node.kind, node.pk, node.href),
+        "locale": node.locale,
+    }
     if node.kind == Node.Kind.FOLDER:
         return shown | _folder(user, given, "mine")
     if node.kind == Node.Kind.LINK:
@@ -360,7 +373,12 @@ def _tab(user, given: str) -> dict[str, Any]:
 def _created_document(user, title: str, within: str | None) -> dict[str, Any]:
     parent, _ = folder(user, _id(within) if within else None, Role.EDIT)
     node = created(parent, Node.Kind.DOCUMENT, title_of({"title": title}), None, user)
-    return {"id": str(node.pk), "title": node.title, "tab": str(node.tabs.get().pk)}
+    return {
+        "id": str(node.pk),
+        "title": node.title,
+        "url": url_of(node.kind, node.pk),
+        "tab": str(node.tabs.get().pk),
+    }
 
 
 def _board_said(node: Node) -> dict[str, Any]:
@@ -369,7 +387,7 @@ def _board_said(node: Node) -> dict[str, Any]:
         "title": node.title,
         "group": node.parent.title if node.parent else None,
         "version": node.file_versions.aggregate(last=Max("number"))["last"],
-        "url": f"{settings.PUBLIC_URL}/p/{compact(node.pk)}",
+        "url": url_of(node.kind, node.pk),
     }
 
 
@@ -712,7 +730,8 @@ async def search(query: str, folder: str | None = None, limit: int = 8) -> dict[
     """Documents, files, mail, calendar events, tasks and people matching the words, as the
     search box finds them, with the filters it takes typed among the words: "kind:event",
     "from:ana", "date:2025", "has:attachment". A folder id narrows it to that folder's
-    documents; the rest is searched only without one."""
+    documents; the rest is searched only without one. Each document's `url` is the address
+    to give the user for it."""
     grant = await _signed()
     return await call(_search, grant.user, query, folder, max(1, min(limit, MOST)))
 
@@ -720,7 +739,8 @@ async def search(query: str, folder: str | None = None, limit: int = 8) -> dict[
 @server.tool()
 async def list_folder(folder: str | None = None, root: str = "mine") -> dict[str, Any]:
     """What a folder holds, by its id; without one, the top of the user's own documents
-    ("mine"), what is shared with them ("shared") or the company's folders ("company")."""
+    ("mine"), what is shared with them ("shared") or the company's folders ("company"). Each
+    item's `url` is the address to give the user for it."""
     grant = await _signed()
     return await call(_folder, grant.user, folder, root)
 
@@ -728,7 +748,7 @@ async def list_folder(folder: str | None = None, root: str = "mine") -> dict[str
 @server.tool()
 async def read_document(document: str) -> dict[str, Any]:
     """A document's tabs, a file's text page by page, a board's page, or a folder's content,
-    by id."""
+    by id, with the `url` to give the user for it."""
     grant = await _signed()
     return await call(_document, grant.user, document)
 
@@ -744,7 +764,8 @@ async def read_tab(tab: str) -> dict[str, Any]:
 @server.tool()
 async def create_document(title: str, folder: str | None = None) -> dict[str, Any]:
     """A new, empty document, in the folder given or at the top of the user's own documents;
-    returns its id and the id of its one tab, to write into with edit_tab."""
+    returns its id, the `url` to give the user for it and the id of its one tab, to write into
+    with edit_tab."""
     grant = await _signed()
     return await call(_created_document, grant.user, title, folder)
 

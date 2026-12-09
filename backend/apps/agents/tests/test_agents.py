@@ -24,6 +24,7 @@ from apps.collecting.models import Collection, Item
 from apps.content.blocks import Block, Run
 from apps.content.tests.helpers import Room, fill
 from apps.core.api import Refused
+from apps.documents.address import compact
 from apps.documents.models import Tab
 from apps.help.tests.test_help import shelf  # noqa: F401
 from apps.mail import sharing
@@ -307,6 +308,11 @@ async def test_an_agent_registers_the_user_lets_it_in_and_it_acts_as_them(doors,
     made = await doors.call("create_document", title="Ponuda")
     tab = await Tab.objects.select_related("document").aget(pk=made["tab"])
     assert tab.document.title == "Ponuda"
+    opened = f"{settings.PUBLIC_URL}/d/{compact(tab.document_id)}"
+    assert made["url"] == opened
+    assert (await doors.call("read_document", document=made["id"]))["url"] == opened
+    listed = (await doors.call("list_folder"))["children"]
+    assert [each["url"] for each in listed if each["id"] == made["id"]] == [opened]
     await sync_to_async(fill)(tab, [Block("paragraph", "a", runs=[Run("Najam stana")])])
     read = await doors.call("read_tab", tab=made["tab"])
     assert "Najam stana" in read["text"]

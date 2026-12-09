@@ -9,8 +9,8 @@ from apps.ai.reading import text_of
 from apps.collab import server
 from apps.content import blocks
 from apps.content.operations import Refused
+from apps.documents.address import path
 from apps.documents.models import Node
-from apps.documents.printing import compact
 from apps.search.models import BlobText
 
 LONGEST = 400_000
@@ -23,7 +23,6 @@ SOURCE = {
     "it": "Documento",
     "es": "Documento",
 }
-ROUTES = {Node.Kind.DOCUMENT: "d", Node.Kind.FILE: "p"}
 GATHER = """You pull data out of one document in PONISTRA, an office suite, into a row of a \
 table that gathers the same data from several documents, a row for each. The user's message \
 is the document: each block on a line of its own after its id in brackets and its kind, a \
@@ -134,7 +133,7 @@ def table(rows: list[tuple[Node | None, str, list[str]]], columns: list[str], lo
     def source(node: Node | None, title: str) -> dict:
         text = {"type": "text", "text": title}
         if node is not None:
-            href = f"/{ROUTES[node.kind]}/{compact(node.pk)}"
+            href = path(node.kind, node.pk)
             text["marks"] = [{"type": "link", "attrs": {"href": href}}]
         return {"blocks": [{"type": "paragraph", "content": [text]}]}
 

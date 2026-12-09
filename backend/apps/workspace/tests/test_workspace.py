@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.blobs.tests.uploads import uploaded
 from apps.collab import live
 from apps.core.asyncdb import database
-from apps.documents.printing import compact
+from apps.documents.address import compact
 from apps.documents.tests.test_views import create
 from apps.meetings.tests.test_rings import Tab, colleague_cookie
 from apps.users import sessions

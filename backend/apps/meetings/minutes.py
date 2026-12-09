@@ -19,6 +19,7 @@ from apps.ai.model import Choice, Prompt
 from apps.collab.models import Update
 from apps.content import operations
 from apps.content.sheets import Sheets
+from apps.documents.address import path
 from apps.documents.models import Node
 from apps.documents.views import created
 from apps.help import library
@@ -217,7 +218,7 @@ def _tasks(decided: dict, document: Node, user, members: dict[str, object]) -> N
             due=_due(task.get("due")),
             source_kind=Task.Source.DOCUMENT,
             source_label=document.title[:300],
-            source_link=f"/d/{document.pk}",
+            source_link=path(document.kind, document.pk),
         )
 
 

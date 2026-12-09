@@ -15,8 +15,8 @@ from apps.content.blocks import Block, Run
 from apps.content.operations import Refused
 from apps.content.tests.helpers import Room, fill
 from apps.core.asyncdb import database
+from apps.documents.address import compact
 from apps.documents.models import Node, Tab
-from apps.documents.printing import compact
 from apps.search.tests.test_search import extract_all, pdf_bytes, upload_file
 from apps.users.models import User
 

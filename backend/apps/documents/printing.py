@@ -16,25 +16,16 @@ import pikepdf
 from django.conf import settings
 
 from apps.core.asyncdb import released
+from apps.documents.address import compact
 
 TIMEOUT = 180
 # A picture's longest side, in pixels before the printer doubles them.
 DRAWN = 1024
-DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 RUNS = re.compile(r"[1-9][0-9]*( [1-9][0-9]*)*")
 
 
 class Unavailable(Exception):
     """The printer did not answer with the pages."""
-
-
-def compact(id: uuid.UUID) -> str:
-    """The id as an address writes it: 22 base62 digits."""
-    value, digits = id.int, ""
-    for _ in range(22):
-        value, digit = divmod(value, 62)
-        digits = DIGITS[digit] + digits
-    return digits
 
 
 def _answered(request: urllib.request.Request) -> tuple[bytes, Message]:

@@ -12,6 +12,7 @@ from apps.ai import installation, model, speech
 from apps.ai.models import SpeechConsent
 from apps.chat.models import Conversation
 from apps.content.blocks import body_of
+from apps.documents.address import compact
 from apps.documents.models import Node
 from apps.jobs.models import Job
 from apps.meetings import livekit, recorder, recordings
@@ -296,8 +297,8 @@ def test_the_saved_recording_is_a_folder_its_people_read_with_minutes_and_tasks(
     assert "Ana šalje ponudu do petka." in written and "Horvat:" not in written
     tasks = Task.objects.order_by("text")
     assert [(t.text, t.owner, t.due, t.source_link) for t in tasks] == [
-        ("Javiti se dobavljaču", owner, None, f"/d/{found.minutes.pk}"),
-        ("Poslati ponudu", ana, date(2026, 11, 13), f"/d/{found.minutes.pk}"),
+        ("Javiti se dobavljaču", owner, None, f"/d/{compact(found.minutes.pk)}"),
+        ("Poslati ponudu", ana, date(2026, 11, 13), f"/d/{compact(found.minutes.pk)}"),
     ]
     assert faked.forgotten == [str(found.pk)]
     recordings.saved(owner, {"recording": str(found.pk)})

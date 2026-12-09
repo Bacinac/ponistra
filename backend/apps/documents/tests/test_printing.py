@@ -6,7 +6,7 @@ import pytest
 from django.test import Client
 
 from apps.blobs.tests.test_blobs import content
-from apps.documents.printing import compact
+from apps.documents.address import compact
 from apps.jobs.tests.handed import refused, saved
 from apps.users import sessions
 from apps.users.models import User

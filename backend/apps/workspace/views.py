@@ -34,6 +34,7 @@ from apps.blobs.previews import DRAWN
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database
 from apps.core.sealed import seal
+from apps.documents import address
 from apps.exports import zipped
 from apps.files import walk
 from apps.imports.reading import TooLarge, Unreadable
@@ -140,10 +141,8 @@ def terminal(request):
 
 def _plans(user, names: list[str]) -> dict[str, dict]:
     """The board of each project's plan the owner can read."""
-    from apps.documents.printing import compact
-
     return {
-        name: {"title": node.title, "path": f"/p/{compact(node.pk)}"}
+        name: {"title": node.title, "path": address.path(node.kind, node.pk)}
         for name, node in plans.boards(user, names).items()
     }
 

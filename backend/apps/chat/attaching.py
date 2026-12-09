@@ -13,6 +13,7 @@ from apps.blobs import previews, store
 from apps.blobs.models import Blob
 from apps.core.api import Refused
 from apps.documents import views as documents
+from apps.documents.address import expanded
 from apps.documents.models import Node
 
 from .models import Attachment, Message
@@ -21,7 +22,6 @@ from .models import Attachment, Message
 MOST = 20
 MOST_ITEMS = 5
 NAME = 255
-DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 ITEM = re.compile(r"https?://([^/\s]+)/(?:d|p|f)/(?:[a-z0-9-]*-)?([0-9A-Za-z]{22})(?![0-9A-Za-z])")
 # Bytes a browser may show as they are: anything else, HTML above all, is saved instead.
 SHOWN_MEDIA = ("video/", "audio/")
@@ -62,13 +62,6 @@ def given(user, data: dict) -> list[Attachment]:
     return [_node_of(user, each["node"]) if each.get("node") else _blob_of(each) for each in listed]
 
 
-def number_of(digits: str) -> uuid.UUID | None:
-    value = 0
-    for digit in digits:
-        value = value * 62 + DIGITS.index(digit)
-    return uuid.UUID(int=value) if value >> 128 == 0 else None
-
-
 def hosts_of(request) -> set[str]:
     """The names this installation is reached by, whose links are its own items."""
     return {urlsplit(settings.PUBLIC_URL).netloc, request.get_host()}
@@ -77,7 +70,7 @@ def hosts_of(request) -> set[str]:
 def _linked(text: str, hosts: set[str]) -> list[uuid.UUID]:
     found = []
     for host, digits in ITEM.findall(text):
-        pk = number_of(digits) if host in hosts else None
+        pk = expanded(digits) if host in hosts else None
         if pk is not None and pk not in found:
             found.append(pk)
     return found[:MOST_ITEMS]

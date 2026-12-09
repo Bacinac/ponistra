@@ -12,7 +12,7 @@
     "frontend/src/chatFiles.tsx#Card": "9036d1daed30",
     "frontend/src/chatFiles.tsx#FileView": "ef49e4ebbc99",
     "frontend/src/dialogs.tsx#FilePickDialog": "4afa432d5aac",
-    "backend/apps/chat/attaching.py": "f2885d088a52",
+    "backend/apps/chat/attaching.py": "70d292881d43",
     "backend/apps/chat/files.py": "c88e4a42f9b0",
     "backend/apps/chat/views.py#attachment": "5f005c895c6f"
   }

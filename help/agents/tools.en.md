@@ -24,6 +24,8 @@ An agent can read:
 - the articles of this help, in your language;
 - how an action it started went.
 
+With every document, file and folder the agent also gets the address you open it at, so it can give it to you as a link.
+
 An agent can write:
 
 - a new empty document, into a chosen folder or at the top of your documents;
