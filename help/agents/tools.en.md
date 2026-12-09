@@ -22,7 +22,8 @@ An agent can read:
 - your calendars, events, tasks and contacts;
 - your mail [collections](help:mail/collections);
 - the articles of this help, in your language;
-- how an action it started went.
+- how an action it started went;
+- for an administrator, the sites' networks as their page shows them, with the revision each computer holds.
 
 With every document, file and folder the agent also gets the address you open it at, so it can give it to you as a link.
 
@@ -35,7 +36,8 @@ An agent can write:
 - actions on messages, at once and in Ponistra only: read and unread, the flag, moving to a folder, snoozing, waiting for an answer, blocking senders and a rule for where their mail goes, adding to your collection from your own mailbox only, in a shared mailbox only where you may change it;
 - an event in a calendar, without attendees, and a task;
 - a link on your page of links, in the group it names;
-- a board, a page of HTML you open in Ponistra, with the data the board keeps.
+- a board, a page of HTML you open in Ponistra, with the data the board keeps;
+- for an administrator, a site's publications, DNS names and devices, added, changed or removed and saved as when you save its page, sent to its computers at once.
 
 A chat that [Projects](help:agents/projects) runs in your code workspace can also, whichever agent runs it:
 
@@ -46,7 +48,8 @@ A chat that [Projects](help:agents/projects) runs in your code workspace can als
 
 ## Limits
 
-- An agent deletes nothing, except data a board keeps.
+- An agent deletes nothing, except data a board keeps and a site's publications, DNS names and devices.
+- An agent changes a site without asking you to confirm again: the consent that let it in was confirmed, and its every change is in the journal.
 - An agent does not send mail and does not add attendees to an event.
 - An agent does not delete messages for good and does not sort them with the installation's model; it can move them to {t:mail.role.trash}.
 - When an agent rewrites a board, its previous page stays as a version.

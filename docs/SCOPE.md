@@ -4364,6 +4364,14 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     recovery through the company and a user's recovery, the off-site copy and
     its emergency kit; the vault's new password or recovery code, its passkey
     unlocks, its export and giving it up.
+  - *An outside agent's token counts as confirmed* (MR7, 2026-12-09). A site's network
+    changes on its page only under a fresh confirmation, and an agent the user let in changes
+    its publications, DNS names and devices with no browser to confirm at: the consent that
+    gave the token was itself confirmed, the user revokes it on the account, each change is
+    written in the journal and kept as a run of the action under that grant, the tools reach
+    only an administrator's sites and only those three kinds of item, and every change takes
+    the page's one path (`sites.kept`), checked as the page's is. A token does not stand in
+    for a confirmation anywhere else: a new tool over something confirmed decides it anew.
   - *Passkeys as the second factor.* A passkey is two factors already (the
     device and its PIN or biometrics) and a fake page cannot take it, which a
     one-time code from an app can be, so there is no TOTP. A new installation's

@@ -30,6 +30,8 @@ With {t:sites.routedElsewhere} the computers leave the network, DHCP and DNS alo
 
 After saving, without holding the save up, Ponistra points the names of publications reached {t:sites.reach.both} or {t:sites.reach.outside} at the site's tunnel in the zone's DNS (a CNAME); a name that already points elsewhere is left alone and listed in the message {t:sites.unpointed} ({t:sites.unpointed.elsewhere}) or with another reason, as soon as Cloudflare answers. To take it over, remove that record at Cloudflare and save again. Records of names you no longer publish stay.
 
+A [connected agent](help:agents/tools) of an administrator reads the sites with `read_sites` and changes a site's publications, DNS names and devices with {t:action.sitePublication}, {t:action.sitePublicationRemove}, {t:action.siteName}, {t:action.siteNameRemove}, {t:action.siteDevice} and {t:action.siteDeviceRemove}. Each is saved as a change on this page is, checked the same way and sent to the computers at once, over the site as it stands: a change saved meanwhile is read again first. It asks no confirmation, as the consent that let the agent in was confirmed, and stays in the journal and among the agent's actions.
+
 Adding, changing and deleting a site are written to the [journal](help:admin/journal) as {t:journal.setting.network_site} with the site's name.
 
 ## Limits

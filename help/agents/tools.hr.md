@@ -22,7 +22,8 @@ Agent može čitati:
 - vaše kalendare, događaje, zadatke i kontakte;
 - vaše [zbirke](help:mail/collections) pošte;
 - članke ove pomoći, na vašem jeziku;
-- kako je prošla radnja koju je pokrenuo.
+- kako je prošla radnja koju je pokrenuo;
+- za administratora, mreže lokacija kako ih pokazuje njihova stranica, s revizijom koju drži svako računalo.
 
 Uz svaki dokument, datoteku i mapu agent dobiva i adresu na kojoj ih otvarate, pa vam ih može dati kao poveznicu.
 
@@ -35,7 +36,8 @@ Agent može upisivati:
 - radnje nad porukama, odmah i samo u Ponistri: pročitano i nepročitano, zastavicu, premještanje u mapu, odgodu, čekanje odgovora, blokiranje pošiljatelja i pravilo kamo ide njihova pošta, dodavanje u vašu zbirku samo iz vašeg sandučića, u zajedničkom sandučiću samo ako u njemu smijete mijenjati;
 - događaj u kalendaru, bez pozvanih osoba, i zadatak;
 - poveznicu na vašu stranicu poveznica, u grupu koju imenuje;
-- ploču, stranicu HTML-a koju otvarate u Ponistri, s podacima koje ploča čuva.
+- ploču, stranicu HTML-a koju otvarate u Ponistri, s podacima koje ploča čuva;
+- za administratora, objave, DNS imena i uređaje lokacije, dodane, promijenjene ili uklonjene i spremljene kao kad spremite njezinu stranicu, odmah poslane njezinim računalima.
 
 Chat koji [Projekti](help:agents/projects) vode u vašem radnom prostoru za kod može još, koji god ga agent vodio:
 
@@ -46,7 +48,8 @@ Chat koji [Projekti](help:agents/projects) vode u vašem radnom prostoru za kod 
 
 ## Ograničenja
 
-- Agent ništa ne briše, osim podataka koje čuva ploča.
+- Agent ništa ne briše, osim podataka koje čuva ploča te objava, DNS imena i uređaja lokacije.
+- Agent mijenja lokaciju a da vas ne traži ponovnu potvrdu: privola kojom ste ga pustili bila je potvrđena, a svaka njegova promjena je u dnevniku.
 - Agent ne šalje poštu i ne dodaje pozvane osobe na događaj.
 - Agent ne briše poruke trajno i ne razvrstava ih modelom instalacije; može ih premjestiti u {t:mail.role.trash}.
 - Kad agent prepiše ploču, njezina prijašnja stranica ostaje kao verzija.

@@ -4,6 +4,7 @@ registry's actions as runs of their own, drafting and sorting mail, theirs and t
 shared mailboxes they reach, and keeping their calendar, tasks and contacts. Nothing here
 deletes."""
 
+import copy
 import json
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -34,6 +35,7 @@ from apps.calendar.models import Calendar
 from apps.calendar.views import LONGEST, created_event, describe_calendar, occurrences_of, zone_of
 from apps.collab import server as rooms
 from apps.collecting.models import Collection
+from apps.computers import link
 from apps.contacts import search as contacts
 from apps.contacts.views import summary
 from apps.content import blocks, schema
@@ -72,6 +74,8 @@ from apps.mail.views import (
 )
 from apps.memory import ledger as memory
 from apps.memory import recall
+from apps.network import sites
+from apps.network.views import every_site
 from apps.search import extraction
 from apps.search.agenda import found_events, found_tasks
 from apps.search.models import PdfOcr
@@ -642,6 +646,64 @@ def _acted(grant: Grant, action, messages: list[int], parameters: dict) -> dict[
             grant=grant,
         )
     return {"changed": changed}
+
+
+# What an agent does to a site's network, in the words its tools tell it.
+SITE_DOES = {
+    "site.publication": (
+        "Adds a publication to the site, or changes the one of its name or, given `was`, the one"
+        " named so: `name` the public name in the site's zone, `target` a device's name or an"
+        " address, `port` the target's port, `kind` web (the default), ssh or tcp, `reach` home,"
+        " outside or both (the default), `scheme` of a web one found by asking the target when"
+        " left out, and `no_chunk`."
+    ),
+    "site.publication.remove": "Takes the publication of that `name` off the site.",
+    "site.name": (
+        "Adds a DNS name the site's machines answer at home, or changes the one of its name or,"
+        " given `was`, the one named so: `name` and `address`, a device's name or an address."
+    ),
+    "site.name.remove": "Takes the DNS name of that `name` off the site.",
+    "site.device": (
+        "Adds a device to the site, or changes the one of its MAC or, given `was`, of that MAC:"
+        " `name`, `title`, `mac`, `segment`, its fixed `address` (empty: from DHCP) and"
+        " `everywhere` (it reaches every segment). What pointed at it by its old name follows a"
+        " new one; a device at a guest's address keeps the guest's name and title."
+    ),
+    "site.device.remove": "Takes the device of that `mac` off the site.",
+}
+# How often a change is tried again over a site another change saved meanwhile.
+SITE_TRIES = 3
+
+
+async def _site_acted(grant: Grant, action: Action, site: int, parameters: dict) -> dict:
+    """Does the action to the site as its page saves a change, over the site as it stands, kept
+    as a run of the agent's: sent to the site's machines, its names pointed after the answer."""
+    if why := invalid(action, {"site": site}, parameters):
+        raise ToolError(why)
+    user = grant.user
+    for _ in range(SITE_TRIES):
+        try:
+            found = await sites.site_of(user, site)
+            given = copy.deepcopy({"name": found.name, **found.model})
+            action.plan(given, parameters)
+            saved = await sites.kept(user, site, given, link.account(user), revision=found.revision)
+        except sites.Invalid as error:
+            raise ToolError(f"site_{error.problem}: {error.at}") from None
+        except Refused as refused:
+            if refused.error == "site_changed":
+                continue
+            raise ToolError(refused.error) from None
+        await database(ActionRun.objects.create)(
+            user=user,
+            action=action.id,
+            target={"site": site},
+            parameters=parameters,
+            state=ActionRun.State.DONE,
+            finished_at=timezone.now(),
+            grant=grant,
+        )
+        return {"site": site, "revision": saved.revision}
+    raise ToolError("site_changed: the site kept changing meanwhile; read it and try again")
 
 
 def _calendars(user) -> dict[str, Any]:
@@ -1325,3 +1387,37 @@ def _mail_tool(action: Action) -> Callable:
 
 for each in MAIL_DOES:
     server.add_tool(_mail_tool(ACTIONS[each]))
+
+
+@server.tool()
+async def read_sites() -> dict[str, Any]:
+    """The sites' networks as their page shows them, for an administrator: each site's id,
+    name, revision, machines, segments, devices, DNS names, publications and forwards; the
+    revision each machine holds and what it refused (`delivered`), and the names Cloudflare
+    does not point at the site's tunnel (`unpointed`); and the servers a site may hold."""
+    grant = await _signed()
+    try:
+        return await every_site(grant.user)
+    except Refused as refused:
+        raise ToolError(refused.error) from None
+
+
+def _site_tool(action: Action) -> Callable:
+    parameters = json.dumps(action.parameters)
+
+    async def tool(site: int, parameters: dict[str, Any]) -> dict[str, Any]:
+        grant = await _signed()
+        return await _site_acted(grant, action, site, parameters)
+
+    tool.__name__ = action.id.replace(".", "_")
+    tool.__doc__ = (
+        f"{SITE_DOES[action.id]} `site` is an id as read_sites gives it. parameters:"
+        f" {parameters}. It is saved at once, as the site's page saves a change, for an"
+        " administrator: sent to the site's machines and `revision` the site's new one; read_sites"
+        " tells whether each machine holds it."
+    )
+    return tool
+
+
+for each in SITE_DOES:
+    server.add_tool(_site_tool(ACTIONS[each]))

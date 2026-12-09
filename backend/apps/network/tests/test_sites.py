@@ -3,14 +3,20 @@ import json
 
 import pytest
 from asgiref.sync import async_to_sync, sync_to_async
+from mcp.server.mcpserver.exceptions import ToolError
 
 from apps.access.tests.test_access import JSON, person
+from apps.actions.models import ActionRun
+from apps.actions.registry import ACTIONS
+from apps.agents import tools
+from apps.agents.models import Client, Grant
 from apps.computers import link
 from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import administrator, enrolled
 from apps.core import sealed
 from apps.network import address, sites
 from apps.network.models import Delivery, Dns, Site
+from apps.users.models import User
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -618,3 +624,101 @@ def test_a_device_at_a_guest_s_address_takes_the_guest_s_name_and_what_points_at
     async_to_sync(sites.caught_up)(dev)
     assert Site.objects.get().revision == 2
     assert [(pk, method) for pk, method, _ in asked if method == "PUT"] == [(dev, "PUT")]
+
+
+def test_an_agent_changes_a_site_as_its_page_does_with_the_user_s_rights(agents, monkeypatch):
+    asked, answers = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    pk = staff.post(SITES, house(prd, dev), content_type=JSON).json()["site"]["id"]
+    client = Client.objects.create(client_id="agent", registered={})
+    grant = Grant.objects.create(client=client, user=staff.user)
+
+    def acted(action: str, **parameters) -> dict:
+        return async_to_sync(tools._site_acted)(grant, ACTIONS[action], pk, parameters)
+
+    def refused(action: str, **parameters) -> str:
+        with pytest.raises(ToolError) as error:
+            acted(action, **parameters)
+        return str(error.value)
+
+    on_site = {each.id for each in ACTIONS.values() if each.target == "site"}
+    assert set(tools.SITE_DOES) == on_site
+    asked.clear()
+    publication = {
+        "name": "nvr.example.org",
+        "target": "192.168.10.20",
+        "port": 80,
+        "scheme": "http",
+    }
+    assert acted("site.publication", publication=publication) == {"site": pk, "revision": 2}
+    assert {(each[0], each[1]) for each in asked if each[1] == "PUT"} == {
+        (prd, "PUT"),
+        (dev, "PUT"),
+    }
+    publication["port"] = 8080
+    acted("site.publication", publication=publication)
+    services = Site.objects.get().model["services"]
+    assert [(each["name"], each["port"], each["reach"]) for each in services] == [
+        ("ponistra.example.org", 443, "both"),
+        ("nvr.example.org", 8080, "both"),
+    ]
+    acted("site.publication.remove", name="NVR.example.org")
+    assert len(Site.objects.get().model["services"]) == 1
+    assert "site_service_missing" in refused("site.publication.remove", name="nvr.example.org")
+
+    acted("site.name", record={"name": "nas.home.arpa", "address": "192.168.1.40"})
+    acted(
+        "site.name",
+        record={"name": "storage.home.arpa", "address": "192.168.1.40"},
+        was="nas.home.arpa",
+    )
+    names = Site.objects.get().model["names"]
+    assert [each["name"] for each in names] == ["printer.home.arpa", "storage.home.arpa"]
+    acted("site.name.remove", name="storage.home.arpa")
+
+    acted(
+        "site.device",
+        device={
+            "name": "core",
+            "mac": "CC-00-00-00-00-01",
+            "segment": "lan",
+            "address": "192.168.1.106",
+        },
+    )
+    model = Site.objects.get().model
+    assert model["devices"][0]["name"] == "core"
+    assert model["services"][0]["target"] == "core"
+    assert model["forwards"][0]["target"] == "core"
+    acted("site.device.remove", mac="cc:00:00:00:00:02")
+    assert [each["mac"] for each in Site.objects.get().model["devices"]] == ["cc:00:00:00:00:01"]
+
+    assert "invalid_parameters" in refused("site.publication", publication={"name": "x"})
+    revision = Site.objects.get().revision
+    assert refused("site.device", device={"name": "x", "mac": "zz", "segment": "lan"}).startswith(
+        "site_"
+    )
+    assert Site.objects.get().revision == revision
+
+    real = sites.site_of
+    calls: list[int] = []
+
+    async def changed_meanwhile(user, at):
+        found = await real(user, at)
+        calls.append(found.revision)
+        if len(calls) == 1:
+            found.revision -= 1
+        return found
+
+    monkeypatch.setattr(sites, "site_of", changed_meanwhile)
+    acted("site.name", record={"name": "late.home.arpa", "address": "192.168.1.41"})
+    assert len(calls) == 2 and Site.objects.get().revision == revision + 1
+    monkeypatch.setattr(sites, "site_of", real)
+
+    runs = ActionRun.objects.filter(grant=grant)
+    assert runs.count() == 9 and {run.state for run in runs} == {"done"}
+    assert runs.filter(action="site.device").get().target == {"site": pk}
+
+    User.objects.filter(email="admin@example.com").update(is_staff=False)
+    grant.user.refresh_from_db()
+    assert refused("site.name.remove", name="late.home.arpa") == "forbidden"

@@ -30,6 +30,8 @@ Uz {t:sites.routedElsewhere} računala ne diraju mrežu, DHCP ni DNS: poslužuju
 
 Nakon spremanja Ponistra, ne zadržavajući spremanje, imena objava s dosegom {t:sites.reach.both} i {t:sites.reach.outside} u DNS-u zone usmjerava na tunel lokacije (CNAME); ime koje već vodi drugamo ne dira, nego ga navodi uz poruku {t:sites.unpointed} ({t:sites.unpointed.elsewhere}) ili drugim razlogom, čim Cloudflare odgovori. Ako ga želite preuzeti, uklonite taj zapis u Cloudflareu i spremite ponovo. Zapisi imena koje više ne objavljujete ostaju.
 
+[Povezani agent](help:agents/tools) administratora čita lokacije alatom `read_sites` i mijenja objave, DNS imena i uređaje lokacije radnjama {t:action.sitePublication}, {t:action.sitePublicationRemove}, {t:action.siteName}, {t:action.siteNameRemove}, {t:action.siteDevice} i {t:action.siteDeviceRemove}. Svaka se sprema kao izmjena na ovoj stranici, jednako provjerena i odmah poslana računalima, nad lokacijom kakva jest: izmjena spremljena u međuvremenu najprije se ponovno pročita. Ne traži potvrdu, jer je privola kojom je agent pušten bila potvrđena, i ostaje u dnevniku i među radnjama agenta.
+
 Dodavanje, promjena i brisanje lokacije bilježe se u [dnevnik](help:admin/journal) kao {t:journal.setting.network_site} s nazivom lokacije.
 
 ## Ograničenja

@@ -254,7 +254,8 @@ def _site_candidates() -> list[dict]:
 
 
 @database
-def _sites(user) -> dict:
+def every_site(user) -> dict:
+    """The sites as their page reads them, with the servers they may hold: for an administrator."""
     if not user.is_staff:
         raise Refused(403, "forbidden")
     connectors: dict[int, list[Connector]] = {}
@@ -287,7 +288,7 @@ def _site_removed(user, pk: int) -> Site:
 async def site_list(request):
     """The sites' networks and the servers they may hold; POST a new site, sent to its machines."""
     if request.method == "GET":
-        return JsonResponse(await _sites(request.user))
+        return JsonResponse(await every_site(request.user))
     try:
         found = await sites.kept(
             request.user, None, body(request), link.account(request.user), request

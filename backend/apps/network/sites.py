@@ -925,6 +925,15 @@ async def guests_of(machines: list[Computer], account: str) -> tuple[dict[str, d
     return found, whole
 
 
+def followed(given: dict, was: str, name: str) -> None:
+    """Publications, forwards and DNS names that pointed at a device by its name `was` point at
+    it by its new one."""
+    for kind, key in (("services", "target"), ("forwards", "target"), ("names", "address")):
+        for each in given.get(kind) or []:
+            if isinstance(each, dict) and str(each.get(key, "")).lower() == was:
+                each[key] = name
+
+
 def named(given: dict, guests: dict[str, dict], whole: bool) -> list[str]:
     """Names each device at a guest's address after the guest, read from its machine and never
     typed: the guest's own name for the device already so named or at its first address, the
@@ -966,16 +975,16 @@ def named(given: dict, guests: dict[str, dict], whole: bool) -> list[str]:
         taken.discard(was)
         taken.add(name)
         device["name"] = name
-        for kind, key in (("services", "target"), ("forwards", "target"), ("names", "address")):
-            for each in given.get(kind) or []:
-                if isinstance(each, dict) and str(each.get(key, "")).lower() == was:
-                    each[key] = name
+        followed(given, was, name)
         changed.append(f"{was} → {name}")
     return changed
 
 
 @database
-def _site_of(pk: int) -> Site:
+def site_of(user, pk: int) -> Site:
+    """The site, for an administrator, or nobody acting."""
+    if user is not None and not user.is_staff:
+        raise Refused(403, "forbidden")
     found = Site.objects.filter(pk=pk).first()
     if found is None:
         raise Refused(404, "not_found")
@@ -984,7 +993,12 @@ def _site_of(pk: int) -> Site:
 
 @database
 def _saved(
-    user, pk: int | None, given: dict | None, guests: dict[str, dict], whole: bool
+    user,
+    pk: int | None,
+    given: dict | None,
+    guests: dict[str, dict],
+    whole: bool,
+    revision: int | None = None,
 ) -> tuple[Site, list[str], bool]:
     """The site saved as given, or as it stands with its devices named after the guests: the
     site, the machines it held before and whether it changed. The site is read under its lock,
@@ -995,6 +1009,8 @@ def _saved(
             found = Site.objects.select_for_update().filter(pk=pk).first()
             if found is None:
                 raise Refused(404, "not_found")
+            if revision is not None and found.revision != revision:
+                raise Refused(409, "site_changed")
         before = [each["computer"] for each in found.model.get("machines", [])] if found else []
         if given is None:
             given = copy.deepcopy({"name": found.name, **found.model})
@@ -1026,18 +1042,26 @@ def _saved(
     return found, before, True
 
 
-async def kept(user, pk: int | None, given: dict | None, account: str, request=None) -> Site | None:
+async def kept(
+    user,
+    pk: int | None,
+    given: dict | None,
+    account: str,
+    request=None,
+    revision: int | None = None,
+) -> Site | None:
     """Saves a site, the one way every change takes, the page's, an agent's and the guests'
     names': checked, its devices named after the guests of its machines, written in the
     journal, sent to its machines and its names pointed at its tunnel. Without `given`, only
-    the guests' names, the site saved and sent only if they changed it: then None if not."""
+    the guests' names, the site saved and sent only if they changed it: then None if not. With
+    `revision`, only over that revision, else refused as `site_changed`."""
     if user is not None and not user.is_staff:
         raise Refused(403, "forbidden")
     if given is not None:
         await schemed(given, account)
-    machines = await _linked(given if given is not None else (await _site_of(pk)).model)
+    machines = await _linked(given if given is not None else (await site_of(None, pk)).model)
     guests, whole = await guests_of(machines, account)
-    found, before, changed = await _saved(user, pk, given, guests, whole)
+    found, before, changed = await _saved(user, pk, given, guests, whole, revision)
     if given is None and not changed:
         return None
     await database(entries.wrote)(

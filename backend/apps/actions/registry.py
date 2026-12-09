@@ -19,6 +19,7 @@ from apps.content.sheets import Sheets
 from apps.documents.models import Node, Tab
 from apps.mail import acting
 from apps.mail.models import Role as MailRole
+from apps.network import acting as network
 from apps.versions import compared
 
 from . import agent, gathering, language, review, tables, translation
@@ -75,6 +76,12 @@ TARGETS = {
         "required": ["nodes"],
         "additionalProperties": False,
     },
+    "site": {
+        "type": "object",
+        "properties": {"site": {"type": "integer"}},
+        "required": ["site"],
+        "additionalProperties": False,
+    },
     "messages": {
         "type": "object",
         "properties": {
@@ -107,6 +114,7 @@ Plan = (
     | Callable[[str, str, str], Prompt]
     | Callable[[Tab, dict, dict, object], list | Prompt]
     | Callable[[acting.Acting, object, dict], int | Prompt]
+    | Callable[[dict, dict], None]
 )
 
 
@@ -121,6 +129,63 @@ def _given(**properties) -> dict:
         "required": list(properties),
         "additionalProperties": False,
     }
+
+
+TEXT = {"type": "string", "minLength": 1, "maxLength": 253}
+# A site's item as its page writes it; `was` names the one it replaces, its name (a device's,
+# its MAC) changed.
+PUBLICATION = {
+    "type": "object",
+    "properties": {
+        "publication": {
+            "type": "object",
+            "properties": {
+                "name": TEXT,
+                "kind": {"enum": ["web", "ssh", "tcp"]},
+                "target": TEXT,
+                "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+                "scheme": {"enum": ["", "http", "https"]},
+                "reach": {"enum": ["home", "outside", "both"]},
+                "no_chunk": {"type": "boolean"},
+            },
+            "required": ["name", "target", "port"],
+            "additionalProperties": False,
+        },
+        "was": TEXT,
+    },
+    "required": ["publication"],
+    "additionalProperties": False,
+}
+RECORD = {
+    "type": "object",
+    "properties": {
+        "record": _given(name=TEXT, address=TEXT),
+        "was": TEXT,
+    },
+    "required": ["record"],
+    "additionalProperties": False,
+}
+DEVICE = {
+    "type": "object",
+    "properties": {
+        "device": {
+            "type": "object",
+            "properties": {
+                "name": TEXT,
+                "title": {"type": "string", "maxLength": 100},
+                "mac": TEXT,
+                "segment": TEXT,
+                "address": {"type": "string", "maxLength": 45},
+                "everywhere": {"type": "boolean"},
+            },
+            "required": ["name", "mac", "segment"],
+            "additionalProperties": False,
+        },
+        "was": TEXT,
+    },
+    "required": ["device"],
+    "additionalProperties": False,
+}
 
 
 @dataclass(frozen=True)
@@ -340,6 +405,12 @@ ACTIONS = {
         Action(
             acting.TRIAGE, "messages", acting.triage, review="propose", model=acting.TRIAGE_MODEL
         ),
+        Action("site.publication", "site", network.publication, PUBLICATION),
+        Action("site.publication.remove", "site", network.publication_removed, _given(name=TEXT)),
+        Action("site.name", "site", network.name, RECORD),
+        Action("site.name.remove", "site", network.name_removed, _given(name=TEXT)),
+        Action("site.device", "site", network.device, DEVICE),
+        Action("site.device.remove", "site", network.device_removed, _given(mac=TEXT)),
         Action("proposal.accept", "proposals", review.accept),
         Action("proposal.reject", "proposals", review.reject),
         Action("document.accept", "document", review.accept),

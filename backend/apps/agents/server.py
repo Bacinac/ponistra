@@ -38,7 +38,8 @@ done at once. Mail is the user's own and that of the shared mailboxes they reach
 Projects runs in the owner's code workspace also reaches the other chats there and their rounds. \
 The user's skills, each a way of doing one kind of task, are listed by list_skills; when a task \
 is one's topic, read it with memory_read and follow it. \
-Nothing here deletes, but for what a board keeps."""
+Nothing here deletes, but for what a board keeps and a site's publications, DNS names \
+and devices."""
 
 provider = oauth.Provider()
 registration = ClientRegistrationOptions(enabled=True)

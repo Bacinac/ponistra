@@ -1,7 +1,15 @@
 {
   "order": 30,
   "audience": "admin",
-  "covers": [],
+  "covers": [
+    "tool:read_sites",
+    "action:site.publication",
+    "action:site.publication.remove",
+    "action:site.name",
+    "action:site.name.remove",
+    "action:site.device",
+    "action:site.device.remove"
+  ],
   "quiet": [
     "sites.one",
     "sites.kind.web",
@@ -19,10 +27,12 @@
     "backend/apps/network/sites.py#checked": "c5e452500a0a",
     "backend/apps/network/sites.py#spread": "0a4174d30ac4",
     "backend/apps/network/sites.py#caught_up": "906f5925de1d",
-    "backend/apps/network/views.py#site_list": "720d88f6437b",
+    "backend/apps/network/views.py#site_list": "d4a851f614da",
     "backend/apps/network/views.py#site": "ec34bca64135",
     "frontend/src/computers/siteMap.tsx#SiteMapView": "280509dc8b2c",
     "backend/apps/network/graph.py#drawn": "6cce3da1833a",
-    "backend/apps/network/views.py#site_map": "81d0b97903ef"
+    "backend/apps/network/views.py#site_map": "81d0b97903ef",
+    "backend/apps/agents/tools.py#_site_acted": "7fd8d809a09e",
+    "backend/apps/network/acting.py": "7ec4f1caae0a"
   }
 }
