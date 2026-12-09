@@ -123,7 +123,7 @@ const windowOf = (bucket) => {
   if (!kind) throw new Unread(`window ${bucket?.window}`);
   const left = bucket.remaining_fraction;
   if (typeof left !== 'number' || !Number.isFinite(left)) throw new Unread('remaining_fraction');
-  if (bucket.reset_time === undefined) return { kind, used: false };
+  if (bucket.reset_time == null) return { kind, used: false };
   const resets = Date.parse(bucket.reset_time);
   if (!Number.isFinite(resets)) throw new Unread('reset_time');
   return { kind, percent: (1 - left) * 100, resets, used: true };

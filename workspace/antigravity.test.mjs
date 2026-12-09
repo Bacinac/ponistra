@@ -65,7 +65,7 @@ test('a group no model of it has used yet gives no row', async () => {
       name: 'Claude and GPT models',
       buckets: [
         { id: '3p-weekly', window: 'weekly', remaining_fraction: 1 },
-        { id: '3p-5h', window: '5h', remaining_fraction: 1 },
+        { id: '3p-5h', window: '5h', remaining_fraction: 1, reset_time: null },
       ],
     },
   ]);
