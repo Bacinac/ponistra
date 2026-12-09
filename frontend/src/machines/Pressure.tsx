@@ -18,6 +18,7 @@ import {
   type Values,
 } from './api';
 import { Chart } from './Chart';
+import { Outdated } from './Resources';
 import { card, Fact, Facts, Loaded, Meter, Pill, table, useFormats, LEAST } from './parts';
 
 /** The machine's load in full, opened from the charts of Overview. */
@@ -106,6 +107,7 @@ function Now({ now }: { now: PressureNow }) {
       </Headed>
       {now.guests.length > 0 && (
         <Headed heading={t('machine.pressure.guests')}>
+          {now.guests.some((guest) => guest.cores === undefined) && <Outdated />}
           <div className="overflow-x-auto">
             <table className={table}>
               <thead>
@@ -140,9 +142,9 @@ function Now({ now }: { now: PressureNow }) {
                     <td className="tabular-nums">{format.percent(guest.share.disk)}</td>
                     <td className="tabular-nums">{format.percent(guest.share.network)}</td>
                     <td className="text-xs text-muted">
-                      {[guest.cpu_limit, guest.memory_limit && format.size(guest.memory_limit)]
-                        .filter(Boolean)
-                        .join(' · ') || '—'}
+                      {guest.cores !== undefined && typeof guest.memory_limit === 'number'
+                        ? `${format.number(guest.cores)} ${t('machine.cores')} · ${format.space(guest.memory_limit)}`
+                        : '—'}
                     </td>
                   </tr>
                 ))}

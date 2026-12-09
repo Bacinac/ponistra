@@ -13,7 +13,6 @@ import {
   useBackup,
   useGuests,
   useImage,
-  useMachine,
   useMachineWrite,
   usePressure,
   useRecipes,
@@ -29,6 +28,7 @@ import { Isos } from './Isos';
 import { NewGuest } from './NewGuest';
 import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
+import { Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Held, StandbyCopies } from './Standby';
 import { Transfer } from './Transfer';
@@ -114,7 +114,6 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const standbys = useStandbys();
   const { guestCount } = useSlots();
   const pressure = usePressure();
-  const cpus = useMachine().data?.hardware.cpus;
   const loads = pressure.data?.guests;
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
@@ -151,6 +150,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   ];
   return (
     <div className="flex flex-col gap-2">
+      {guests.some((guest) => !guest.resources) && <Outdated />}
       <Failure error={act.error} />
       <div className="overflow-x-auto">
         <ChoiceList
@@ -188,7 +188,6 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               opener={opener}
               recipe={list.find((each) => each.id === guest.recipe)}
               load={loads?.find((each) => each.name === guest.name)}
-              cpus={cpus}
               containers={guestCount && <td>{guestCount(guest)}</td>}
               coverage={coverage(guest.name)}
               ruled={ruled}
@@ -207,7 +206,6 @@ function GuestRow({
   opener,
   recipe,
   load,
-  cpus,
   containers,
   coverage,
   ruled,
@@ -218,7 +216,6 @@ function GuestRow({
   opener: ChoiceRow['opener'];
   recipe: Recipe | undefined;
   load: PressureNow['guests'][number] | undefined;
-  cpus: number | undefined;
   containers: ReactNode;
   coverage: Coverage | undefined;
   ruled: boolean;
@@ -227,6 +224,7 @@ function GuestRow({
 }) {
   const { t } = useI18n();
   const format = useFormats();
+  const processors = useProcessors();
   const addresses = reachedAt(guest);
   return (
     <>
@@ -262,12 +260,20 @@ function GuestRow({
         )}
       </td>
       <td className="tabular-nums">
-        {load && cpus ? format.percent((load.values.cpu / cpus) * 100) : '—'}
+        {load && guest.resources
+          ? format.percent((load.values.cpu / guest.resources.cpu.cores) * 100)
+          : '—'}
+        {guest.resources && (
+          <span className="text-xs text-muted"> / {processors(guest.resources.cpu)}</span>
+        )}
       </td>
       <td className="tabular-nums">
         {guest.memory ? format.space(guest.memory) : '—'}
-        {guest.memory_limit && (
-          <span className="text-xs text-muted"> / {format.size(guest.memory_limit)}</span>
+        {guest.resources && (
+          <span className="text-xs text-muted">
+            {' '}
+            / {format.space(guest.resources.memory.limit)}
+          </span>
         )}
       </td>
       <td className="tabular-nums">

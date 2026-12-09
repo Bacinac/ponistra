@@ -16,12 +16,14 @@ import {
   type Recipe,
   type RecipeInput,
 } from './api';
-import { Failure, Loaded } from './parts';
+import { Failure, Loaded, useFormats } from './parts';
+import { changeOf, draftOf, ResourceFields } from './Resources';
 
 /** A guest from a recipe: the catalogue by group first, then the chosen recipe's form; with
  * `preset`, that recipe's form at once. */
 export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: string }) {
   const { t } = useI18n();
+  const format = useFormats();
   const recipes = useRecipes();
   const [chosen, setRecipe] = useState<Recipe | null>(null);
   const recipe = chosen ?? recipes.data?.find((each) => each.id === preset) ?? null;
@@ -62,8 +64,15 @@ export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: st
                             <span className="text-xs text-muted">{each.description}</span>
                           )}
                           <span className="text-xs text-muted">
-                            {each.kind} · {each.memory} · {each.cpus} {t('machine.cpus')} ·{' '}
-                            {each.disk}
+                            {[
+                              each.kind,
+                              each.resources && format.space(each.resources.memory.limit),
+                              each.resources &&
+                                `${format.number(each.resources.cpu.cores)} ${t('machine.cores')}`,
+                              each.disk,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                           <Opens recipe={each} />
                         </button>
@@ -133,8 +142,8 @@ function RecipeForm({
   const [owner, setOwner] = useState('');
   const [name, setName] = useState('');
   const [kind, setKind] = useState<GuestClass>(recipe.class);
-  const [memory, setMemory] = useState('');
-  const [cpus, setCpus] = useState('');
+  const held = draftOf(recipe.resources);
+  const [draft, setDraft] = useState(held);
   const [disk, setDisk] = useState('');
   const [picked, setNetwork] = useState(RECIPE_NETWORK);
   // A recipe on the LAN goes, on a machine with no br0, to the first network the machine has.
@@ -155,11 +164,11 @@ function RecipeForm({
   );
   const valid =
     GUEST_NAME.test(name) &&
-    (cpus === '' || /^[1-9]\d*$/.test(cpus)) &&
     (vlan === '' || (/^\d+$/.test(vlan) && Number(vlan) >= 1 && Number(vlan) <= 4094)) &&
     !(unbridged && network === RECIPE_NETWORK) &&
     inputs.every((input) => fits(input, given[input.name]));
 
+  const resources = changeOf(held, draft);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
@@ -167,8 +176,7 @@ function RecipeForm({
       name,
       recipe: recipe.id,
       ...(kind !== recipe.class && { class: kind }),
-      ...(memory.trim() && { memory: memory.trim() }),
-      ...(cpus && { cpus: Number(cpus) }),
+      ...(resources && { resources }),
       ...(disk.trim() && { disk: disk.trim() }),
       ...(inputs.length > 0 && {
         inputs: Object.fromEntries(
@@ -230,11 +238,8 @@ function RecipeForm({
         options={CLASSES.map((each) => [each, t(`machine.class.${each}`)] as const)}
         onChange={setKind}
       />
-      <div className="grid grid-cols-3 gap-2">
-        {text(t('machine.memory'), memory, setMemory, recipe.memory)}
-        {text(t('machine.cpus'), cpus, setCpus, String(recipe.cpus))}
-        {text(t('machine.disk'), disk, setDisk, recipe.disk)}
-      </div>
+      <ResourceFields kind={recipe.kind} held={held} draft={draft} set={setDraft} />
+      {text(t('machine.disk'), disk, setDisk, recipe.disk)}
       {inputs.map((input) => (
         <InputField
           key={input.name}

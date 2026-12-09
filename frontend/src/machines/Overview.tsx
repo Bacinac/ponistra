@@ -3,22 +3,25 @@ import { useI18n } from '../i18n';
 import { Alerts } from './Alerts';
 import {
   underway,
+  unsupported,
   useGuests,
   useHealth,
   useHistory,
   useMachine,
+  useGuestUsage,
   useStandbys,
   type Guest,
 } from './api';
 import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
-import { card, Failure, HealthPill, Loaded, Pill } from './parts';
+import { card, Fact, Facts, Failure, HealthPill, Loaded, Pill, useFormats } from './parts';
 import { Sampled } from './Pressure';
+import { Outdated } from './Resources';
 import { useSlots } from './slots';
 import { Held } from './Standby';
 
-/** The machine at a glance: what is wrong, only where something is, its load, and what should run
- * and does not. */
+/** The machine at a glance: what is wrong, only where something is, its load, what its guests are
+ * given beside what it has, and what should run and does not. */
 export function Overview() {
   const { t } = useI18n();
   const machine = useMachine();
@@ -44,12 +47,60 @@ export function Overview() {
                 )}
               </Sampled>
             </section>
-            {os.variant === 'base' && <DownGuests />}
+            {os.variant === 'base' && (
+              <>
+                <Allotted />
+                <DownGuests />
+              </>
+            )}
           </>
         )}
       </Loaded>
       {failedContainers}
     </div>
+  );
+}
+
+/** What the guests that run or start with the machine are given beside what it has. */
+function Allotted() {
+  const { t } = useI18n();
+  const format = useFormats();
+  const usage = useGuestUsage();
+  if (unsupported(usage.error))
+    return (
+      <section className={card} aria-label={t('machine.allotted')}>
+        <h2 className="text-base font-semibold">{t('machine.allotted')}</h2>
+        <Outdated />
+      </section>
+    );
+  if (!usage.data) return <Failure error={usage.error} />;
+  const { cpu, memory } = usage.data;
+  const over = <Pill tone="bad">{t('machine.allotted.over')}</Pill>;
+  return (
+    <section className={card} aria-label={t('machine.allotted')}>
+      <h2 className="text-base font-semibold">{t('machine.allotted')}</h2>
+      <Facts>
+        <Fact label="machine.resource.cpu">
+          <span className="flex flex-wrap items-center gap-2 tabular-nums">
+            {format.number(cpu.assigned)} / {format.number(cpu.machine)} {t('machine.cores')}
+            <span className="text-xs text-muted">
+              {t('machine.guest.guarantee')} {format.number(cpu.guaranteed)}
+            </span>
+            {cpu.overcommitted && over}
+          </span>
+        </Fact>
+        <Fact label="machine.resource.memory">
+          <span className="flex flex-wrap items-center gap-2 tabular-nums">
+            {format.space(memory.assigned)} / {format.space(memory.guests)}
+            <span className="text-xs text-muted">
+              {t('machine.guest.guarantee')} {format.space(memory.guaranteed)} ·{' '}
+              {t('machine.allotted.machine')} {format.space(memory.machine)}
+            </span>
+            {memory.overcommitted && over}
+          </span>
+        </Fact>
+      </Facts>
+    </section>
   );
 }
 

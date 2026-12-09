@@ -247,8 +247,25 @@ test('a healthy server shows its load, which opens in full, and only the guests 
         guest('broken', { status: 'Error', autostart: false, error: 'no space left' }),
       ],
     },
+    'GET /api/v1/guest-resources': {
+      body: {
+        cpu: { machine: 12, assigned: 14, guaranteed: 5.5, overcommitted: true },
+        memory: {
+          machine: 67e9,
+          guests: 60e9,
+          assigned: 52e9,
+          guaranteed: 30e9,
+          overcommitted: false,
+        },
+      },
+    },
   });
   const router = open('/');
+  const given = within(await screen.findByRole('region', { name: 'Given to guests' }));
+  expect(given.getByText('14 / 12 cores')).toBeTruthy();
+  expect(given.getByText('guarantee 5.5')).toBeTruthy();
+  expect(given.getByText('52.00 GB / 60.00 GB')).toBeTruthy();
+  expect(given.getAllByText('Overcommitted')).toHaveLength(1);
   const guests = within(await screen.findByRole('region', { name: 'Guests not running' }));
   expect(guests.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/guests/db',
@@ -409,8 +426,7 @@ test('a guest from a recipe sends only what differs from the recipe', async () =
           group: 'workspaces',
           kind: 'vm',
           class: 'work',
-          memory: '8GiB',
-          cpus: 4,
+          resources: { cpu: { cores: 4 }, memory: { limit: 8e9 } },
           disk: '80GiB',
           inputs: [{ name: 'install', title: 'Windows ISO', type: 'iso' }],
         },
@@ -479,8 +495,7 @@ test('a workspace takes an owner and names what its firewall opens; a staged wor
           group: 'workspaces',
           kind: 'lxc',
           class: 'work',
-          memory: '4GiB',
-          cpus: 2,
+          resources: { cpu: { cores: 2 }, memory: { limit: 4e9 } },
           disk: '20GiB',
           open: 'tcp/443 udp/51820',
           inputs: [
@@ -630,8 +645,7 @@ test("a guest's firewall shows its rules and replaces them", async () => {
         autostart: false,
         created_at: '2026-11-25T08:00:00Z',
         last_used_at: '2026-11-25T08:00:00Z',
-        memory_limit: '',
-        cpu_limit: '',
+        resources: { cpu: { cores: 2, guarantee: 1 }, memory: { guarantee: 0, limit: 2e9 } },
         memory: 0,
         memory_peak: 0,
         cpu_time: 0,
@@ -735,8 +749,7 @@ const guest = (name: string, extra: object = {}) => ({
   autostart: true,
   created_at: '2026-11-20T09:00:00Z',
   last_used_at: '2026-11-25T09:00:00Z',
-  memory_limit: '',
-  cpu_limit: '',
+  resources: { cpu: { cores: 2, guarantee: 1 }, memory: { guarantee: 0, limit: 2e9 } },
   memory: 0,
   memory_peak: 0,
   cpu_time: 0,
@@ -755,8 +768,7 @@ const recipe = (id: string, group: string, title: string) => ({
   group,
   kind: 'lxc',
   class: 'production',
-  memory: '1GiB',
-  cpus: 1,
+  resources: { cpu: { cores: 1 }, memory: { limit: 1e9 } },
   disk: '8GiB',
   inputs: null,
 });
@@ -1300,8 +1312,7 @@ test('a recipe on the LAN goes to the first network of a machine with no br0', a
           group: 'services',
           kind: 'lxc',
           class: 'production',
-          memory: '4GiB',
-          cpus: 2,
+          resources: { cpu: { cores: 2 }, memory: { limit: 4e9 } },
           disk: '40GiB',
           inputs: null,
           network: 'lan',
@@ -1319,11 +1330,23 @@ test('a recipe on the LAN goes to the first network of a machine with no br0', a
   expect(within(network).queryByRole('option', { name: /br0\)$/ })).toBeNull();
   expect(within(dialog).queryByText(/whole organisation/)).toBeNull();
   await user.type(within(dialog).getByLabelText('Name'), 'ponistra');
+  const cpu = within(within(dialog).getByRole('group', { name: 'Processor' }));
+  expect(cpu.getByLabelText<HTMLInputElement>('Cores').value).toBe('2');
+  await user.clear(cpu.getByLabelText('Cores'));
+  await user.type(cpu.getByLabelText('Cores'), '3');
+  const memory = within(within(dialog).getByRole('group', { name: 'Memory (GB)' }));
+  expect(memory.getByLabelText<HTMLInputElement>('Cap').value).toBe('4');
+  await user.type(memory.getByLabelText('Guarantee'), '1');
   await user.click(within(dialog).getByRole('button', { name: 'Create' }));
   await waitFor(() =>
     expect(
       calls.find((call) => call.method === 'POST' && call.path === '/api/v1/guests')?.body,
-    ).toEqual({ name: 'ponistra', recipe: 'ponistra', network: 'incusbr0' }),
+    ).toEqual({
+      name: 'ponistra',
+      recipe: 'ponistra',
+      resources: { cpu: { cores: 3 }, memory: { guarantee: 1e9 } },
+      network: 'incusbr0',
+    }),
   );
 });
 
@@ -1501,20 +1524,31 @@ test('a server restarts once asked, by name; a refusal or an older image is no r
   expect(screen.queryByRole('button', { name: 'Restart server' })).toBeNull();
 });
 
-test("a guest's settings send only what changed, and a running VM's say that it restarts", async () => {
+test("a guest's settings send only what changed, and a running VM's restart where the agent says it must", async () => {
   const vm = guest('mail', {
     kind: 'vm',
     recipe: 'debian',
-    memory_limit: '4GiB',
-    cpu_limit: '2',
+    resources: {
+      cpu: { cores: 2, guarantee: 2 },
+      memory: { guarantee: 4 * 2 ** 30, limit: 4 * 2 ** 30, hotplug: 0 },
+    },
     description: 'Imported notes',
     group: 'apps',
   });
+  const db = guest('db', {
+    status: 'Stopped',
+    resources: {
+      cpu: { cores: 4, set: '0-3', guarantee: 1, cap: 2 },
+      memory: { guarantee: 2e9, limit: 8e9 },
+    },
+  });
   let unattended = false;
+  let tries = 0;
   stub({
     ...signedIn('base'),
-    'GET /api/v1/guests': { body: [vm, guest('db', { status: 'Stopped' })] },
+    'GET /api/v1/guests': { body: [vm, db] },
     'GET /api/v1/guests/mail': { body: vm },
+    'GET /api/v1/guests/db': { body: db },
     'GET /api/v1/recipes': { body: [recipe('debian', 'services', 'Debian')] },
     'GET /api/v1/tasks': { body: [] },
     'GET /api/v1/guests/mail/updates': () => ({ body: { unattended } }),
@@ -1522,41 +1556,115 @@ test("a guest's settings send only what changed, and a running VM's say that it 
       unattended = true;
       return { body: { unattended } };
     },
-    'PUT /api/v1/guests/mail': { body: vm },
+    'GET /api/v1/guests/db/updates': { body: { unattended: true } },
+    'PUT /api/v1/guests/mail': () =>
+      ++tries === 1
+        ? { status: 409, body: { error: 'mail must restart to grow beyond its hotplug' } }
+        : { body: vm },
+    'PUT /api/v1/guests/db': { body: db },
     'POST /api/v1/guests/db/start': { body: {} },
   });
   const router = open('/guests');
   const user = userEvent.setup();
   const apps = within(await screen.findByRole('rowgroup', { name: 'Apps' }));
   expect(apps.getByText('vm · Debian')).toBeTruthy();
+  expect(apps.getByText('/ 2 cores')).toBeTruthy();
   expect(screen.queryByText(/Imported notes/)).toBeNull();
   expect(apps.queryByRole('button', { name: 'Start' })).toBeNull();
   expect(apps.getByRole('button', { name: 'Stop' })).toBeTruthy();
   const services = within(screen.getByRole('rowgroup', { name: 'Services' }));
+  expect(services.getByText('/ 4 cores (0-3)')).toBeTruthy();
   expect(services.queryByRole('button', { name: 'Stop' })).toBeNull();
   await user.click(services.getByRole('button', { name: 'Start' }));
   expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/guests/db/start', body: {} });
 
   await router.navigate('/guests/mail');
   expect(await screen.findByText('Imported notes')).toBeTruthy();
+  expect(screen.getByText('2 cores · guarantee 2')).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Turn on' }));
   expect(await screen.findByRole('button', { name: 'Turn off' })).toBeTruthy();
 
   await user.click(screen.getByRole('button', { name: 'Settings' }));
-  const dialog = within(await screen.findByRole('dialog'));
+  let dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
   await user.selectOptions(dialog.getByLabelText('Group'), '');
-  expect(dialog.getByRole('button', { name: 'Save' })).toBeTruthy();
-  const memory = dialog.getByLabelText<HTMLInputElement>('Memory (GB)');
-  expect(memory.value).toBe('4.29');
-  await user.clear(memory);
-  await user.type(memory, '8');
+  const memory = within(dialog.getByRole('group', { name: 'Memory (GB)' }));
+  const limit = memory.getByLabelText<HTMLInputElement>('Cap');
+  expect(limit.value).toBe('4.29');
+  expect(memory.queryByLabelText('Guarantee')).toBeNull();
+  await user.clear(limit);
+  await user.type(limit, '8');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  expect(await dialog.findByText('mail must restart to grow beyond its hotplug')).toBeTruthy();
+  expect(calls).toContainEqual({
+    method: 'PUT',
+    path: '/api/v1/guests/mail',
+    body: { resources: { memory: { limit: 8e9 } }, group: '' },
+  });
   await user.click(dialog.getByRole('button', { name: 'Save and restart' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(calls).toContainEqual({
     method: 'PUT',
     path: '/api/v1/guests/mail',
-    body: { memory: '7629MiB', group: '', restart: true },
+    body: { resources: { memory: { limit: 8e9 } }, group: '', restart: true },
+  });
+
+  await router.navigate('/guests/db');
+  expect(await screen.findByText('4 cores (0-3) · guarantee 1 · cap 2')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  dialog = within(await screen.findByRole('dialog'));
+  const cpu = within(dialog.getByRole('group', { name: 'Processor' }));
+  const pinned = cpu.getByLabelText<HTMLInputElement>('Pinned cores');
+  expect(pinned.value).toBe('0-3');
+  expect(cpu.getByLabelText<HTMLInputElement>('Cores').disabled).toBe(true);
+  expect(cpu.getByLabelText<HTMLInputElement>('Cap').value).toBe('2');
+  expect(
+    within(dialog.getByRole('group', { name: 'Memory (GB)' })).getByLabelText<HTMLInputElement>(
+      'Guarantee',
+    ).value,
+  ).toBe('2');
+  await user.clear(pinned);
+  await user.clear(cpu.getByLabelText('Cap'));
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(calls).toContainEqual({
+    method: 'PUT',
+    path: '/api/v1/guests/db',
+    body: { resources: { cpu: { cores: 4, cap: 0 } } },
+  });
+});
+
+test("an older agent's guests stay listed, and where their resources would be it says to update", async () => {
+  const old = guest('web', { resources: undefined, memory: 2e9 });
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [old] },
+    'GET /api/v1/guests/web': { body: old },
+    'GET /api/v1/recipes': { body: [] },
+    'GET /api/v1/tasks': { body: [] },
+    'GET /api/v1/guests/web/updates': { body: { unattended: true } },
+    'PUT /api/v1/guests/web': { body: old },
+  });
+  const router = open('/guests');
+  const user = userEvent.setup();
+  const outdated =
+    'Update Ponistra OS on this computer to see and set the processors and memory of its guests.';
+  expect(await screen.findByRole('link', { name: 'web' })).toBeTruthy();
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(outdated);
+  expect(screen.getByText('2.00 GB')).toBeTruthy();
+
+  await router.navigate('/guests/web');
+  await user.click(await screen.findByRole('button', { name: 'Settings' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('alert').textContent).toBe(outdated);
+  expect(dialog.queryByLabelText('Cores')).toBeNull();
+  await user.click(dialog.getByLabelText('Starts with the machine'));
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(calls).toContainEqual({
+    method: 'PUT',
+    path: '/api/v1/guests/web',
+    body: { autostart: false },
   });
 });
 

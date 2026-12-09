@@ -11,43 +11,37 @@ import {
   useMachineWrite,
   useTasks,
   type Guest,
+  type GuestSettingsChange,
   type GuestUpdates,
   type RecipeGroup,
 } from './api';
-import { bytesOf, Failure } from './parts';
+import { Failure } from './parts';
+import { changeOf, draftOf, ResourceFields } from './Resources';
 
 const LONGEST = 2000;
-const gigabytes = (limit: string) => {
-  const bytes = bytesOf(limit);
-  return bytes ? String(Math.round(bytes / 1e7) / 100) : '';
-};
 
-/** What a guest may take and where it stands. A running virtual machine gets other memory or
- * processors only over a restart, which its button then says. */
+/** What a guest may take and where it stands. What a running virtual machine cannot take while it
+ * runs the agent refuses with its reason, and the button then saves over a restart. */
 export function GuestSettings({ guest, onClose }: { guest: Guest; onClose: () => void }) {
   const { t } = useI18n();
-  const held = {
-    memory: gigabytes(guest.memory_limit),
-    cpus: /^\d+$/.test(guest.cpu_limit) ? guest.cpu_limit : '',
-  };
-  const [memory, setMemory] = useState(held.memory);
-  const [cpus, setCpus] = useState(held.cpus);
+  const held = draftOf(guest.resources);
+  const [draft, setDraft] = useState(held);
   const [autostart, setAutostart] = useState(guest.autostart);
   const [group, setGroup] = useState<RecipeGroup | ''>(guest.group ?? '');
   const [description, setDescription] = useState(guest.description);
   const save = useMachineWrite(
-    (api, body: object) => api.send('PUT', guestPath(guest.name), body),
+    (api, body: GuestSettingsChange) => api.send('PUT', guestPath(guest.name), body),
     onClose,
   );
-  const hardware = {
-    // The agent takes whole binary units alone.
-    ...(memory !== held.memory && { memory: `${Math.round((Number(memory) * 1e9) / 2 ** 20)}MiB` }),
-    ...(cpus !== held.cpus && { cpus: Number(cpus) }),
-  };
-  const restart =
-    guest.kind === 'vm' && guest.status !== 'Stopped' && Object.keys(hardware).length > 0;
-  const body = {
-    ...hardware,
+  const resources = changeOf(held, draft);
+  const refused =
+    guest.kind === 'vm' &&
+    guest.status !== 'Stopped' &&
+    save.error instanceof MachineError &&
+    save.error.status === 409;
+  const restart = refused && resources !== null;
+  const body: GuestSettingsChange = {
+    ...(resources && { resources }),
     ...(autostart !== guest.autostart && { autostart }),
     ...(group !== (guest.group ?? '') && { group }),
     ...(description !== guest.description && { description }),
@@ -57,42 +51,10 @@ export function GuestSettings({ guest, onClose }: { guest: Guest; onClose: () =>
     event.preventDefault();
     save.mutate(body);
   };
-  const number = (
-    label: string,
-    value: string,
-    set: (value: string) => void,
-    limits: { min: number; max: number; step: number | 'any'; required: boolean },
-  ) => (
-    <Labelled label={label}>
-      {(id) => (
-        <input
-          id={id}
-          type="number"
-          value={value}
-          onChange={(event) => set(event.target.value)}
-          className={field}
-          {...limits}
-        />
-      )}
-    </Labelled>
-  );
   return (
     <Modal heading={`${t('machine.guest.settings')}: ${guest.name}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-2">
-          {number(`${t('machine.memory')} (GB)`, memory, setMemory, {
-            min: 0.1,
-            max: 1000,
-            step: 'any',
-            required: held.memory !== '',
-          })}
-          {number(t('machine.cpus'), cpus, setCpus, {
-            min: 1,
-            max: 512,
-            step: 1,
-            required: held.cpus !== '',
-          })}
-        </div>
+        <ResourceFields kind={guest.kind} held={held} draft={draft} set={setDraft} />
         <Picker
           label={t('machine.guest.group')}
           value={group}

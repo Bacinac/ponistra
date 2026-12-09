@@ -207,8 +207,8 @@ export interface Recipe {
   group: RecipeGroup;
   kind: 'lxc' | 'vm';
   class: GuestClass;
-  memory: string;
-  cpus: number;
+  /** What a guest made from it gets unless New guest says otherwise; absent from an older agent. */
+  resources?: { cpu: { cores: number }; memory: { limit: number } };
   disk: string;
   inputs: RecipeInput[] | null;
   /** What the guest's firewall lets in from its first start: `tcp/443 udp/51820`, or `any`. */
@@ -249,6 +249,48 @@ export const ISO_NAME = /^[A-Za-z0-9._-]{1,63}$/;
 export const CLASSES = ['production', 'work', 'build'] as const;
 export type GuestClass = (typeof CLASSES)[number];
 
+/** A guest's processors in cores and memory in bytes, the same for a container and a VM; written
+ * in steps of 0.5 GB (a multiple of 500 000 000, at least that). `cpu.set` pins it to those processors of the machine (`0-3`), `cores` being its
+ * size; without one of its own `cpu.guarantee` is a container's class's and a VM's 1; `cpu.cap`
+ * is absent for none.
+ * A VM's `memory.guarantee` is its `limit`, and only a VM has `memory.hotplug`, how far its
+ * memory grows while it runs (`0` for not at all). */
+export interface GuestResources {
+  cpu: { cores: number; set?: string; guarantee: number; cap?: number };
+  memory: { guarantee: number; limit: number; hotplug?: number };
+}
+
+/** What `PUT /v1/guests/{name}` and `POST /v1/guests` take of the resources: a field left out
+ * stays; `cpu.cap: 0` removes the cap. */
+export interface GuestResourcesChange {
+  cpu?: Partial<GuestResources['cpu']>;
+  memory?: Partial<GuestResources['memory']>;
+}
+
+/** `PUT /v1/guests/{name}`; `restart` lets a running VM shut down and start again for what
+ * Incus cannot change while it runs. */
+export interface GuestSettingsChange {
+  resources?: GuestResourcesChange;
+  autostart?: boolean;
+  title?: string;
+  group?: RecipeGroup | '';
+  description?: string;
+  restart?: boolean;
+}
+
+/** `GET /v1/guest-resources`: what the guests that run or start with the machine are given
+ * beside what it has; `memory.guests` is what its guests may use together. */
+export interface GuestUsage {
+  cpu: { machine: number; assigned: number; guaranteed: number; overcommitted: boolean };
+  memory: {
+    machine: number;
+    guests: number;
+    assigned: number;
+    guaranteed: number;
+    overcommitted: boolean;
+  };
+}
+
 export interface Guest {
   name: string;
   kind: 'lxc' | 'vm';
@@ -259,8 +301,8 @@ export interface Guest {
   autostart: boolean;
   created_at: string;
   last_used_at: string;
-  memory_limit: string;
-  cpu_limit: string;
+  /** Absent from an agent older than the model: Ponistra OS needs an update. */
+  resources?: GuestResources;
   memory: number;
   memory_peak: number;
   cpu_time: number;
@@ -321,8 +363,9 @@ export interface PressureNow {
   guests: {
     name: string;
     kind: string;
-    memory_limit: string;
-    cpu_limit: string;
+    /** Absent from an older agent, whose `memory_limit` is a string such as `4GiB`. */
+    cores?: number;
+    memory_limit: number | string;
     values: Values;
     share: { cpu: number; memory: number; disk: number; network: number };
   }[];
@@ -752,6 +795,8 @@ export const usePonistra = () =>
   });
 
 export const useRecipes = () => useMachineQuery<Recipe[]>('/v1/recipes');
+
+export const useGuestUsage = () => useMachineQuery<GuestUsage>('/v1/guest-resources');
 
 export const useNetworks = () => useMachineQuery<Network[]>('/v1/guest-networks');
 

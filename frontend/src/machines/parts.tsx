@@ -5,27 +5,6 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { HealthState } from './api';
 
-const SIZE_UNITS: Record<string, number> = {
-  '': 1,
-  B: 1,
-  kB: 1e3,
-  KB: 1e3,
-  MB: 1e6,
-  GB: 1e9,
-  TB: 1e12,
-  KiB: 2 ** 10,
-  MiB: 2 ** 20,
-  GiB: 2 ** 30,
-  TiB: 2 ** 40,
-};
-
-/** The bytes of a size as Incus keeps a limit, `512MiB` or `2GB`; none for one in no known form. */
-export function bytesOf(value: string): number | undefined {
-  const [, amount, unit] = /^(\d+(?:\.\d+)?)\s*([kKMGT]i?B|B)?$/.exec(value.trim()) ?? [];
-  const factor = amount && SIZE_UNITS[unit ?? ''];
-  return factor ? Number(amount) * factor : undefined;
-}
-
 /** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
 export const LEAST = { space: 1e8, rate: 1e5 };
 
@@ -35,11 +14,6 @@ export function useFormats() {
   return {
     space,
     file: (value: number) => formatSize(value, formatAmount),
-    /** A limit of Incus' in the page's own units. */
-    size: (value: string) => {
-      const bytes = bytesOf(value);
-      return bytes === undefined ? value : space(bytes);
-    },
     /** A size in whole gigabytes, so that sizes in a column compare by their digits alone. */
     gigabytes: (value: number) =>
       value > 0 && value < 1e9 ? '< 1 GB' : `${formatNumber(Math.round(value / 1e9))} GB`,

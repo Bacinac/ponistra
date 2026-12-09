@@ -22,10 +22,10 @@
     "meeting.help.sharing"
   ],
   "describes": {
-    "frontend/src/machines/Overview.tsx#Overview": "c19e0a0c1064",
+    "frontend/src/machines/Overview.tsx#Overview": "3b1c6455032d",
     "frontend/src/machines/Overview.tsx#down": "0cb968c6670c",
     "frontend/src/machines/System.tsx#System": "b218f89c3af3",
-    "frontend/src/machines/Guests.tsx#GuestGroups": "59ace316cfa3",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "1367221a970e",
     "frontend/src/machines/Backups.tsx#BackupParts": "183c0fa3d29f",
     "frontend/src/machines/Backups.tsx#GuestBackup": "6384adca5605",
     "frontend/src/machines/BackupRule.tsx#RuleForm": "ba9d9fcbc5c2",
@@ -41,6 +41,9 @@
     "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de",
     "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
     "backend/apps/computers/cloud.py#returned": "35094ceea539",
-    "frontend/src/machines/System.tsx#MachinePart": "87eb7b9eb89b"
+    "frontend/src/machines/System.tsx#MachinePart": "87eb7b9eb89b",
+    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "08f9ce4de05b",
+    "frontend/src/machines/Resources.tsx#ResourceFields": "38918198c970",
+    "frontend/src/machines/Overview.tsx#Allotted": "e8d09f171dcd"
   }
 }

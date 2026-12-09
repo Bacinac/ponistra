@@ -16,7 +16,6 @@ import {
   useGuest,
   useGuestUpdates,
   useHistory,
-  useMachine,
   useMachineWrite,
   useRecipes,
   type Guest as GuestData,
@@ -28,6 +27,7 @@ import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
+import { Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';
@@ -53,17 +53,24 @@ export function Guest() {
   );
 }
 
-function GuestLoad({ guest }: { guest: string }) {
+function GuestLoad({ guest }: { guest: GuestData }) {
   const { t } = useI18n();
-  const history = useHistory('90m', guest);
-  const machine = useMachine();
+  const history = useHistory('90m', guest.name);
+  const { resources } = guest;
   return (
     <section aria-label={t('machine.page.pressure')}>
-      <Sampled query={history}>
-        {(points) =>
-          machine.data && <Load points={machinePoints(points, machine.data.hardware.cpus)} />
-        }
-      </Sampled>
+      {resources ? (
+        <Sampled query={history}>
+          {(points) => (
+            <Load
+              points={machinePoints(points, resources.cpu.cores)}
+              memory={resources.memory.limit}
+            />
+          )}
+        </Sampled>
+      ) : (
+        <Outdated />
+      )}
     </section>
   );
 }
@@ -71,6 +78,9 @@ function GuestLoad({ guest }: { guest: string }) {
 function GuestParts({ guest }: { guest: GuestData }) {
   const { t } = useI18n();
   const format = useFormats();
+  const processors = useProcessors();
+  const { resources } = guest;
+  const memory = resources?.memory;
   const keeps = useKeeps();
   const containers = useSlots().guestContainers?.(guest);
   const navigate = useNavigate();
@@ -106,22 +116,20 @@ function GuestParts({ guest }: { guest: GuestData }) {
       <Fact label="machine.guest.autostart">
         {t(guest.autostart ? 'machine.yes' : 'machine.no')}
       </Fact>
+      <Fact label="machine.resource.cpu">
+        {resources ? processors(resources.cpu, true) : <Outdated />}
+      </Fact>
       <Fact label="machine.memory">
         {guest.memory ? format.space(guest.memory) : '—'}
-        {guest.memory_peak > 0 && (
-          <span className="text-xs text-muted">
-            {' '}
-            · {t('machine.guest.peak')} {format.space(guest.memory_peak)}
-          </span>
-        )}
-      </Fact>
-      <Fact label="machine.limits">
-        {[
-          guest.cpu_limit && `${guest.cpu_limit} ${t('machine.cpus')}`,
-          guest.memory_limit && format.size(guest.memory_limit),
-        ]
-          .filter(Boolean)
-          .join(' · ') || '—'}
+        {memory && ` / ${format.space(memory.limit)}`}
+        <span className="text-xs text-muted">
+          {memory &&
+            guest.kind === 'lxc' &&
+            ` · ${t('machine.guest.guarantee')} ${format.space(memory.guarantee)}`}
+          {!!memory?.hotplug && ` · ${t('machine.guest.hotplug')} ${format.space(memory.hotplug)}`}
+          {guest.memory_peak > 0 &&
+            ` · ${t('machine.guest.peak')} ${format.space(guest.memory_peak)}`}
+        </span>
       </Fact>
       {disks.length > 0 && (
         <Fact label="machine.disk">
@@ -266,7 +274,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
           </p>
         )}
       </section>
-      {running && <GuestLoad guest={guest.name} />}
+      {running && <GuestLoad guest={guest} />}
       <Tabs
         label={guest.name}
         tabs={[
