@@ -144,7 +144,7 @@ export function laidOut(map: SiteMap): {
 }
 
 const opens = (node: SiteMapNode) =>
-  !!node.url || node.kind === 'device' || node.kind === 'stranger';
+  !!node.url || node.kind === 'device' || !!node.known || node.kind === 'stranger';
 
 function Lines({ node }: { node: SiteMapNode }) {
   const { t, formatNumber } = useI18n();
@@ -273,7 +273,7 @@ export function SiteMapView({
         preventScrolling={false}
         onNodeClick={(_, { data: { node } }) => {
           if (node.url) void navigate(node.url);
-          else if (node.kind === 'device' && node.mac) onDevice(node.mac);
+          else if ((node.kind === 'device' || node.known) && node.mac) onDevice(node.mac);
           else if (node.kind === 'stranger') onStranger(node);
         }}
       >

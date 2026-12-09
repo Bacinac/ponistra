@@ -543,6 +543,8 @@ export interface SiteMapNode {
   seen?: string;
   /** A switch's or access point's model. */
   model?: string;
+  /** A switch or access point that is also one of the site's devices. */
+  known?: boolean;
   /** The switch or access point it hangs on: its port, or the Wi-Fi and the signal in dBm. */
   via?: { name: string; port?: number | null; ssid?: string; signal?: number | null } | null;
 }

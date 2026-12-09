@@ -356,14 +356,6 @@ const MAP = {
       addresses: ['192.168.1.1'],
     },
     {
-      id: 'device:cc:00:00:00:00:01',
-      kind: 'device',
-      name: 'nvr',
-      state: 'unseen',
-      mac: 'cc:00:00:00:00:01',
-      addresses: ['192.168.1.20'],
-    },
-    {
       id: 'stranger:dd:00:00:00:00:01',
       kind: 'stranger',
       name: 'tv-living',
@@ -374,12 +366,13 @@ const MAP = {
       via: { name: 'U6 LR North', ssid: 'Mlaka', signal: -51 },
     },
     {
-      id: 'unifi:02:00:00:00:10:02',
+      id: 'unifi:cc:00:00:00:00:01',
       kind: 'switch',
       name: 'USW Lite 8 PoE Down',
       model: 'USW Lite 8 PoE',
       state: 'ok',
-      mac: '02:00:00:00:10:02',
+      mac: 'cc:00:00:00:00:01',
+      known: true,
       addresses: ['192.168.1.3'],
       via: { name: 'USW Flex 2.5G 8 PoE', port: 5 },
     },
@@ -388,9 +381,8 @@ const MAP = {
     { id: 'a', source: 'internet', target: 'upstream:192.168.100.1' },
     { id: 'b', source: 'upstream:192.168.100.1', target: `machine:${PRD}` },
     { id: 'c', source: `machine:${PRD}`, target: 'segment:lan' },
-    { id: 'd', source: 'segment:lan', target: 'device:cc:00:00:00:00:01' },
     { id: 'e', source: 'segment:lan', target: 'stranger:dd:00:00:00:00:01' },
-    { id: 'f', source: 'segment:lan', target: 'unifi:02:00:00:00:10:02' },
+    { id: 'f', source: 'segment:lan', target: 'unifi:cc:00:00:00:00:01' },
   ],
   connectors: [],
 };
@@ -435,6 +427,10 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
+  // A switch that is also one of the site's devices opens as that device.
+  fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
+  const held = await screen.findByRole('dialog');
+  expect(within(held).getByLabelText('Naziv')).toHaveProperty('value', 'nvr');
 });
 
 test('a UniFi controller is added to the site with its key, and a refusal says why', async () => {

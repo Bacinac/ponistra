@@ -8,6 +8,7 @@ import asyncio
 import ipaddress
 import json
 import re
+from dataclasses import replace
 from datetime import datetime
 
 from django.utils import timezone
@@ -69,6 +70,10 @@ def _known(site: Site, user) -> tuple[dict[str, Computer], list[tuple[str, str]]
 @database
 def _connectors(site: Site) -> list[Connector]:
     return list(Connector.objects.filter(site=site))
+
+
+def _titled(device: dict) -> str:
+    return device.get("title") or device["name"]
 
 
 def _via(
@@ -151,7 +156,11 @@ async def drawn(site: Site, user) -> dict:
         *(_asked(computers[pk], account) for pk in linked),
     )
     said = dict(zip(linked, answers, strict=True))
-    gear = {each.mac: each for each in reading.devices} if reading else {}
+    known = {device["mac"]: device for device in doc.get("devices", [])}
+    gear = {
+        each.mac: replace(each, name=_titled(known[each.mac])) if each.mac in known else each
+        for each in (reading.devices if reading else [])
+    }
     clients = {each.mac: each for each in reading.clients} if reading else {}
     segments = doc.get("segments", [])
     graph = Graph()
@@ -239,6 +248,7 @@ async def drawn(site: Site, user) -> dict:
             addresses=[each.address] if each.address else [],
             state="ok" if each.online else "off",
             via=_via(gear, *each.uplink) if each.uplink else None,
+            known=each.mac in known,
         )
         if on := _within(each.address, segments) if each.address else None:
             graph.edge(f"segment:{on['name']}", key)
@@ -286,6 +296,9 @@ async def drawn(site: Site, user) -> dict:
             if held is None or held["expires"] < lease["expires"]:
                 leases[lease["mac"]] = lease
     for device in doc.get("devices", []):
+        if device["mac"] in gear:
+            leases.pop(device["mac"], None)
+            continue
         lease = leases.pop(device["mac"], None)
         client = clients.pop(device["mac"], None)
         address = (
@@ -301,7 +314,7 @@ async def drawn(site: Site, user) -> dict:
         key = graph.node(
             f"device:{device['mac']}",
             "device",
-            device.get("title") or device["name"],
+            _titled(device),
             mac=device["mac"],
             addresses=[address] if address else [],
             state=state,
