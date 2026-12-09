@@ -185,6 +185,35 @@ def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
     assert all(body["revision"] == 2 for _, _, body in asked)
 
 
+def test_what_points_at_a_device_s_address_holds_the_device_by_its_name(agents):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    given = house(prd, dev)
+    given["names"].append({"name": "files.home.arpa", "address": "192.168.1.106"})
+    given["services"][0]["target"] = "192.168.1.106"
+    given["forwards"].append({"protocol": "tcp", "port": "22", "target": "192.168.1.30"})
+    site = staff.post(SITES, given, content_type=JSON).json()["site"]
+    assert site["names"][1]["address"] == "ponistra"
+    assert site["services"][0]["target"] == "ponistra"
+    assert site["forwards"][1]["target"] == "192.168.1.30"
+    sent = next(body for pk, method, body in asked if pk == prd)
+    assert sent["names"] == [
+        {"name": "printer.home.arpa", "address": "192.168.1.30"},
+        {"name": "files.home.arpa", "address": "192.168.1.106"},
+    ]
+    # the device moved, what holds it by name follows without being touched
+    given = {
+        **site,
+        "devices": [dict(site["devices"][0], address="192.168.1.107"), site["devices"][1]],
+    }
+    asked.clear()
+    staff.put(f"{SITES}/{site['id']}", given, content_type=JSON)
+    sent = next(body for pk, method, body in asked if pk == prd)
+    assert sent["names"][1]["address"] == "192.168.1.107"
+    assert sent["services"][0]["target"] == "192.168.1.107:443"
+
+
 def test_what_does_not_hold_is_refused_by_name(agents):
     staff = administrator()
     prd, dev = machines(staff)

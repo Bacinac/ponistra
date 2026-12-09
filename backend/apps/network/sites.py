@@ -256,13 +256,15 @@ def _segment(each: dict, machines: set[str]) -> dict:
 
 
 def _target(given, devices: dict[str, dict], problem: str, at: str) -> str:
-    """An address, or the name of a device with a fixed address."""
+    """The name of a device with a fixed address, given as either, so that it follows the
+    device's address; or an address no device holds."""
     name = _text(given, problem, at, 63).lower()
     if name in devices:
         if not devices[name].get("address"):
             raise Invalid(problem, at)
         return name
-    return _address(name, problem, at)
+    address = _address(name, problem, at)
+    return next((key for key, each in devices.items() if each["address"] == address), address)
 
 
 def _on_segment(each: dict, segments: dict[str, dict], problem: str) -> dict:
@@ -422,7 +424,9 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     records = [
         {
             "name": _domain(each.get("name"), "record_name"),
-            "address": _address(each.get("address"), "record_address", str(each.get("name"))),
+            "address": _target(
+                each.get("address"), devices, "record_address", str(each.get("name"))
+            ),
         }
         for each in _items(given.get("names"), "record_name")
     ]
@@ -567,7 +571,7 @@ def machine_model(
             {key: value for key, value in each.items() if value != "" and key != "title"}
             for each in doc["devices"]
         ],
-        "names": doc["names"],
+        "names": [{**each, "address": address(each["address"])} for each in doc["names"]],
         "blocked": doc["blocked"],
         "services": [
             {

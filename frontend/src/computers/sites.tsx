@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../api';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
@@ -147,7 +147,13 @@ function Refusal({ error }: { error: Error }) {
 
 function documentOf(site: Site | undefined): SiteDoc {
   if (!site) return NEW;
-  const { id: _id, revision: _revision, changed_at: _changed, ...doc } = site;
+  const {
+    id: _id,
+    revision: _revision,
+    changed_at: _changed,
+    connectors: _connectors,
+    ...doc
+  } = site;
   return doc;
 }
 
@@ -156,57 +162,85 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   const navigate = useNavigate();
   const saved = useSiteSaved(site?.id);
   const stored = documentOf(site);
+  // What the page shows: the stored site with the changes still on their way to it.
   const [draft, setDraft] = useState(stored);
   const [base, setBase] = useState(site?.revision);
-  // A change saved elsewhere replaces a draft nobody has touched.
-  const [seen, setSeen] = useState(stored);
+  const [follows, setFollows] = useState<string[]>([]);
+  const [failed, setFailed] = useState<unknown>(null);
+  const pending = useRef(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const confirmed = useRef(stored);
   const [mapSegment, setMapSegment] = useState('');
   const [mapView, setMapView] = useState<MapView>('physical');
   const [opened, setOpened] = useState<{ device?: SiteDevice; seed?: SiteDevice } | null>(null);
   if (site?.revision !== base) {
     setBase(site?.revision);
-    if (JSON.stringify(draft) === JSON.stringify(seen)) setDraft(stored);
-    setSeen(stored);
+    if (pending.current === 0) setDraft(stored);
   }
-  const changed = !site || JSON.stringify(draft) !== JSON.stringify(stored);
+  useEffect(() => {
+    if (pending.current === 0) confirmed.current = stored;
+  });
   const taken = [...clashes(draft)];
-  const set = (change: Partial<SiteDoc>) => setDraft((given) => ({ ...given, ...change }));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    saved.mutate(draft, {
-      onSuccess: (answer) => {
-        setDraft(documentOf(answer.site));
-        if (!site) void navigate(`/computers/sites/${answer.site.id}`, { replace: true });
-      },
-    });
+  // Each change is saved as it is made, one after another, onto what the server last took, so
+  // that one refused does not ride along with the next.
+  const set = (change: Partial<SiteDoc>, followed: string[] = []) => {
+    pending.current += 1;
+    setDraft((given) => ({ ...given, ...change }));
+    const run = queue.current
+      .then(() => saved.mutateAsync({ ...confirmed.current, ...change }))
+      .then(
+        (answer) => {
+          confirmed.current = documentOf(answer.site);
+          // The last change in, the page shows the site as the server keeps it.
+          if (pending.current === 1) setDraft(confirmed.current);
+          setFollows(followed);
+          setFailed(null);
+          if (!site) void navigate(`/computers/sites/${answer.site.id}`, { replace: true });
+        },
+        (error: unknown) => {
+          setDraft(confirmed.current);
+          throw error;
+        },
+      )
+      .finally(() => {
+        pending.current -= 1;
+      });
+    queue.current = run.catch(() => undefined);
+    return run;
   };
+  /** A change made on the page itself, its refusal said at the top. */
+  const put = (change: Partial<SiteDoc>) => void set(change).catch(setFailed);
   const nameOf = (id: string) => computers.find((each) => each.id === id)?.name ?? id;
   return (
     <div className="flex flex-col gap-8">
-      <form onSubmit={submit} aria-label={t('sites.one')} className="max-w-3xl">
-        <Headed
-          heading={site ? site.name : t('sites.add')}
-          action={
-            <button
-              type="submit"
-              className={primaryButton}
-              disabled={!changed || saved.isPending || taken.length > 0}
-            >
-              {t('sites.save')}
-            </button>
-          }
-        >
+      <section aria-label={t('sites.one')} className="max-w-3xl">
+        <Headed heading={site ? site.name : t('sites.add')}>
           {site && (
             <p className="text-xs text-muted">
               {t('sites.revision')} {formatNumber(site.revision)} · {formatDate(site.changed_at)}
             </p>
+          )}
+          {!site && (
+            <div className={inline}>
+              <Kept label={t('sites.name')} value={draft.name} onCommit={(name) => put({ name })} />
+            </div>
           )}
           {taken.length > 0 && (
             <p role="alert" className="text-sm text-danger">
               {t('sites.addressTaken')}: {taken.join(', ')}
             </p>
           )}
-          {saved.error && <Refusal error={saved.error} />}
+          {failed instanceof Error && <Refusal error={failed} />}
+          {follows.length > 0 && (
+            <div role="status" className="text-sm">
+              <p className="text-muted">{t('sites.followed')}</p>
+              <ul>
+                {follows.map((each) => (
+                  <li key={each}>{each}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {saved.data && saved.data.unpointed.length > 0 && (
             <div role="alert" className="text-sm text-danger">
               <p>{t('sites.unpointed')}</p>
@@ -233,159 +267,146 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
             </div>
           )}
         </Headed>
-      </form>
-      <Tabs
-        label={t('sites.one')}
-        tabs={narrow([
-          {
-            id: 'network',
-            label: t('sites.tab.network'),
-            content: () => (
-              <>
-                <div className={inline}>
-                  <Text
-                    label={t('sites.name')}
-                    value={draft.name}
-                    onChange={(name) => set({ name })}
+      </section>
+      {site && (
+        <Tabs
+          label={t('sites.one')}
+          tabs={narrow([
+            {
+              id: 'network',
+              label: t('sites.tab.network'),
+              content: () => (
+                <>
+                  <div className={inline}>
+                    <Kept
+                      label={t('sites.name')}
+                      value={draft.name}
+                      onCommit={(name) => put({ name })}
+                    />
+                  </div>
+                  <Check
+                    label={t('sites.ipv6')}
+                    checked={draft.ipv6}
+                    onChange={(ipv6) => put({ ipv6 })}
                   />
-                </div>
-                <Check
-                  label={t('sites.ipv6')}
-                  checked={draft.ipv6}
-                  onChange={(ipv6) => set({ ipv6 })}
-                />
-                <Segments draft={draft} set={set} nameOf={nameOf} />
-                {site && <Connectors site={site} />}
-              </>
-            ),
-          },
-          {
-            id: 'devices',
-            label: `${t('sites.tab.devices')} ${formatNumber(draft.devices.length)}`,
-            content: () => <Devices draft={draft} set={set} />,
-          },
-          {
-            id: 'publishing',
-            label: `${t('sites.tab.publishing')} ${formatNumber(draft.services.length + draft.forwards.length)}`,
-            content: () => (
-              <>
-                <div className={inline}>
-                  <Text
-                    label={t('sites.zone')}
-                    value={draft.zone}
-                    onChange={(zone) => set({ zone })}
+                  <Segments draft={draft} set={set} nameOf={nameOf} />
+                  {site && <Connectors site={site} />}
+                </>
+              ),
+            },
+            {
+              id: 'devices',
+              label: `${t('sites.tab.devices')} ${formatNumber(draft.devices.length)}`,
+              content: () => <Devices draft={draft} set={set} />,
+            },
+            {
+              id: 'publishing',
+              label: `${t('sites.tab.publishing')} ${formatNumber(draft.services.length + draft.forwards.length)}`,
+              content: () => (
+                <>
+                  <div className={inline}>
+                    <Kept
+                      label={t('sites.zone')}
+                      value={draft.zone}
+                      onCommit={(zone) => put({ zone })}
+                    />
+                    <Kept
+                      label={t('sites.email')}
+                      value={draft.email}
+                      onCommit={(email) => put({ email })}
+                    />
+                  </div>
+                  <Tunnel draft={draft} set={set} />
+                  <Services draft={draft} set={set} />
+                  <Forwards draft={draft} set={set} />
+                </>
+              ),
+            },
+            {
+              id: 'dns',
+              label: t('sites.tab.dns'),
+              content: () => (
+                <>
+                  <div className={inline}>
+                    <Kept
+                      label={t('sites.domain')}
+                      value={draft.domain}
+                      onCommit={(domain) => put({ domain })}
+                    />
+                  </div>
+                  <Records draft={draft} set={set} />
+                  <Headed heading={t('sites.blocked')}>
+                    <Blocked value={draft.blocked} onCommit={(blocked) => put({ blocked })} />
+                  </Headed>
+                </>
+              ),
+            },
+            {
+              id: 'failover',
+              label: t('sites.tab.failover'),
+              content: () => (
+                <>
+                  <Check
+                    label={t('sites.routedElsewhere')}
+                    checked={draft.routed_elsewhere}
+                    onChange={(routed_elsewhere) => put({ routed_elsewhere })}
                   />
-                  <Text
-                    label={t('sites.email')}
-                    value={draft.email}
-                    onChange={(email) => set({ email })}
-                  />
-                </div>
-                <Tunnel draft={draft} set={set} />
-                <Services draft={draft} set={set} />
-                <Forwards draft={draft} set={set} />
-              </>
-            ),
-          },
-          {
-            id: 'dns',
-            label: t('sites.tab.dns'),
-            content: () => (
-              <>
-                <div className={inline}>
-                  <Text
-                    label={t('sites.domain')}
-                    value={draft.domain}
-                    onChange={(domain) => set({ domain })}
-                  />
-                </div>
-                <Records draft={draft} set={set} />
-                <Headed heading={t('sites.blocked')}>
-                  <textarea
-                    aria-label={t('sites.blocked')}
-                    value={draft.blocked.join('\n')}
-                    onChange={(event) =>
-                      set({ blocked: event.target.value ? event.target.value.split('\n') : [] })
-                    }
-                    onBlur={() =>
-                      set({ blocked: draft.blocked.map((each) => each.trim()).filter(Boolean) })
-                    }
-                    rows={Math.min(Math.max(draft.blocked.length + 1, 2), 12)}
-                    className={`${field} font-mono text-sm`}
-                  />
-                </Headed>
-              </>
-            ),
-          },
-          {
-            id: 'failover',
-            label: t('sites.tab.failover'),
-            content: () => (
-              <>
-                <Check
-                  label={t('sites.routedElsewhere')}
-                  checked={draft.routed_elsewhere}
-                  onChange={(routed_elsewhere) => set({ routed_elsewhere })}
-                />
-                <Machines draft={draft} set={set} computers={computers} nameOf={nameOf} />
-                <Ports draft={draft} set={set} nameOf={nameOf} />
-                <Floating draft={draft} set={set} />
-                <Witnesses draft={draft} set={set} />
-              </>
-            ),
-          },
-          ...(site
-            ? [
-                {
-                  id: 'map',
-                  label: t('sites.tab.map'),
-                  content: () => (
-                    <div className="flex flex-col gap-3">
-                      <div className={inline}>
-                        {site.connectors.length > 0 && (
-                          <Picker
-                            label={t('sites.map.view')}
-                            value={mapView}
-                            options={[
-                              ['physical', t('sites.map.physical')],
-                              ['logical', t('sites.map.logical')],
-                            ]}
-                            onChange={(value) => setMapView(value as MapView)}
-                          />
-                        )}
-                        <Picker
-                          label={t('sites.segment')}
-                          value={mapSegment}
-                          options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
-                          onChange={setMapSegment}
-                        />
-                      </div>
-                      <SiteMapView
-                        site={site.id}
-                        segment={mapSegment}
-                        view={site.connectors.length > 0 ? mapView : 'logical'}
-                        onDevice={(mac) =>
-                          setOpened({ device: draft.devices.find((each) => each.mac === mac) })
-                        }
-                        onStranger={(node) =>
-                          setOpened({
-                            seed: {
-                              name: node.name,
-                              mac: node.mac ?? '',
-                              segment: node.segment ?? '',
-                              address: '',
-                              everywhere: false,
-                            },
-                          })
-                        }
+                  <Machines draft={draft} set={set} computers={computers} nameOf={nameOf} />
+                  <Ports draft={draft} set={set} nameOf={nameOf} />
+                  <Floating draft={draft} set={set} />
+                  <Witnesses draft={draft} set={set} />
+                </>
+              ),
+            },
+            {
+              id: 'map',
+              label: t('sites.tab.map'),
+              content: () => (
+                <div className="flex flex-col gap-3">
+                  <div className={inline}>
+                    {site.connectors.length > 0 && (
+                      <Picker
+                        label={t('sites.map.view')}
+                        value={mapView}
+                        options={[
+                          ['physical', t('sites.map.physical')],
+                          ['logical', t('sites.map.logical')],
+                        ]}
+                        onChange={(value) => setMapView(value as MapView)}
                       />
-                    </div>
-                  ),
-                },
-              ]
-            : []),
-        ])}
-      />
+                    )}
+                    <Picker
+                      label={t('sites.segment')}
+                      value={mapSegment}
+                      options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
+                      onChange={setMapSegment}
+                    />
+                  </div>
+                  <SiteMapView
+                    site={site.id}
+                    segment={mapSegment}
+                    view={site.connectors.length > 0 ? mapView : 'logical'}
+                    onDevice={(mac) =>
+                      setOpened({ device: draft.devices.find((each) => each.mac === mac) })
+                    }
+                    onStranger={(node) =>
+                      setOpened({
+                        seed: {
+                          name: node.name,
+                          mac: node.mac ?? '',
+                          segment: node.segment ?? '',
+                          address: '',
+                          everywhere: false,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              ),
+            },
+          ])}
+        />
+      )}
       {opened && (
         <DeviceDialog
           draft={draft}
@@ -580,39 +601,46 @@ function ConnectorDialog({
   );
 }
 
+/** The secret kept by the site, standing in its field until another is typed over it. */
+const KEPT = '••••••••';
+
+/** The site's Cloudflare tunnel, its three values saved together. */
 function Tunnel({ draft, set }: Part) {
   const { t } = useI18n();
-  const tunnel = draft.tunnel ?? { account_tag: '', tunnel_id: '' };
-  const change = (part: Partial<SiteTunnel>) => {
-    const next = { ...tunnel, ...part };
-    set({
-      tunnel:
-        next.account_tag || next.tunnel_id || next.tunnel_secret
-          ? { ...next, secret: part.tunnel_secret ? undefined : next.secret }
-          : null,
-    });
+  const kind: Kind<SiteTunnel> = {
+    title: 'sites.tunnel',
+    add: 'sites.tunnel.add',
+    inputs: () => [
+      [
+        { key: 'account_tag', label: t('sites.tunnel.account'), kind: 'text' },
+        { key: 'tunnel_id', label: t('sites.tunnel.id'), kind: 'text' },
+      ],
+      { key: 'tunnel_secret', label: t('sites.tunnel.secret'), kind: 'text', secret: true },
+    ],
+    blank: () => ({ account_tag: '', tunnel_id: '', tunnel_secret: '' }),
+    open: (item) => ({
+      account_tag: item.account_tag,
+      tunnel_id: item.tunnel_id,
+      tunnel_secret: item.secret ? KEPT : '',
+    }),
+    close: (values) => {
+      const tunnel: SiteTunnel = {
+        account_tag: text(values, 'account_tag'),
+        tunnel_id: text(values, 'tunnel_id'),
+      };
+      const secret = text(values, 'tunnel_secret');
+      if (secret && secret !== KEPT) tunnel.tunnel_secret = secret;
+      return tunnel;
+    },
+    row: (item) => [item.tunnel_id, item.account_tag],
   };
   return (
-    <Headed heading={t('sites.tunnel')}>
-      <div className={inline}>
-        <Text
-          label={t('sites.tunnel.account')}
-          value={tunnel.account_tag}
-          onChange={(account_tag) => change({ account_tag })}
-        />
-        <Text
-          label={t('sites.tunnel.id')}
-          value={tunnel.tunnel_id}
-          onChange={(tunnel_id) => change({ tunnel_id })}
-        />
-        <Text
-          label={t('sites.tunnel.secret')}
-          value={tunnel.tunnel_secret ?? (tunnel.secret ? '••••••••' : '')}
-          secret
-          onChange={(tunnel_secret) => change({ tunnel_secret })}
-        />
-      </div>
-    </Headed>
+    <Items
+      kind={kind}
+      items={draft.tunnel ? [draft.tunnel] : []}
+      disabled={draft.tunnel !== null}
+      change={(tunnels) => set({ tunnel: tunnels[0] ?? null })}
+    />
   );
 }
 
@@ -620,6 +648,7 @@ function Text({
   label,
   value,
   onChange,
+  onCommit,
   options,
   secret,
   invalid,
@@ -627,6 +656,8 @@ function Text({
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Called as the field is left or Enter is pressed in it. */
+  onCommit?: () => void;
   /** Marked as not taken as it stands. */
   invalid?: boolean;
   /** What the field offers while typed into, each a value and what it is. */
@@ -641,6 +672,14 @@ function Text({
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
+        onKeyDown={
+          onCommit
+            ? (event) => {
+                if (event.key === 'Enter') onCommit();
+              }
+            : undefined
+        }
         onFocus={secret ? (event) => event.target.select() : undefined}
         type={secret ? 'password' : undefined}
         list={options ? list : undefined}
@@ -659,6 +698,62 @@ function Text({
         </datalist>
       )}
     </label>
+  );
+}
+
+/** A field of the site saved as it is left or Enter is pressed, never on the way. */
+function Kept({
+  label,
+  value,
+  onCommit,
+}: {
+  label: string;
+  value: string;
+  onCommit: (value: string) => void;
+}) {
+  const [typed, setTyped] = useState(value);
+  const [was, setWas] = useState(value);
+  if (value !== was) {
+    setWas(value);
+    setTyped(value);
+  }
+  return (
+    <Text
+      label={label}
+      value={typed}
+      onChange={setTyped}
+      onCommit={() => {
+        if (typed.trim() !== value) onCommit(typed.trim());
+      }}
+    />
+  );
+}
+
+function Blocked({ value, onCommit }: { value: string[]; onCommit: (value: string[]) => void }) {
+  const { t } = useI18n();
+  const joined = value.join('\n');
+  const [typed, setTyped] = useState(joined);
+  const [was, setWas] = useState(joined);
+  if (joined !== was) {
+    setWas(joined);
+    setTyped(joined);
+  }
+  return (
+    <textarea
+      aria-label={t('sites.blocked')}
+      value={typed}
+      onChange={(event) => setTyped(event.target.value)}
+      onBlur={() => {
+        const now = typed
+          .split('\n')
+          .map((each) => each.trim())
+          .filter(Boolean);
+        if (now.join('\n') !== joined) onCommit(now);
+        else setTyped(joined);
+      }}
+      rows={Math.min(Math.max(typed.split('\n').length + 1, 2), 12)}
+      className={`${field} font-mono text-sm`}
+    />
   );
 }
 
@@ -687,7 +782,7 @@ function Check({
 type Values = Record<string, string | boolean>;
 
 type Input = { key: string; label: string; invalid?: boolean } & (
-  | { kind: 'text'; options?: readonly (readonly [string, string])[] }
+  | { kind: 'text'; options?: readonly (readonly [string, string])[]; secret?: boolean }
   | { kind: 'check' }
   | { kind: 'choice'; options: readonly (readonly [string, string])[] }
   | { kind: 'mac'; computer: string }
@@ -832,7 +927,7 @@ function Host({
   );
 }
 
-/** A list of the document: its items, each added and edited in a dialog, into the draft alone. */
+/** A list of the site: its items, each added and edited in a dialog that saves the site. */
 function Items<T extends object>({
   kind,
   items,
@@ -846,17 +941,19 @@ function Items<T extends object>({
   /** Which items the list shows; removing and editing still work on all of them. */
   shown?: (item: T) => boolean;
   filters?: ReactNode;
-  /** The list as it now stands; `was` and `now` where one item was edited. */
-  change: (items: T[], was?: T, now?: T) => void;
+  /** The list as it now stands, saved; `was` and `now` where one item was edited. */
+  change: (items: T[], was?: T, now?: T) => Promise<unknown>;
   disabled?: boolean;
 }) {
   const { t } = useI18n();
   const [edited, setEdited] = useState<{ item?: T } | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const listed = shown ? items.filter(shown) : items;
   const choice = useChoice(listed.map(keyOf));
   const remove = (on: T[]) => {
     choice.choose([]);
-    change(items.filter((each) => !on.includes(each)));
+    setFailed(null);
+    change(items.filter((each) => !on.includes(each))).catch(setFailed);
   };
   const actions = (on: T[]): RowAction[] => [
     {
@@ -907,6 +1004,7 @@ function Items<T extends object>({
           }}
         </ChoiceList>
       )}
+      {failed instanceof Error && <Refusal error={failed} />}
       {edited && (
         <ItemDialog
           heading={t(edited.item ? kind.title : kind.add)}
@@ -915,12 +1013,11 @@ function Items<T extends object>({
           onClose={() => setEdited(null)}
           onDone={(now) => {
             const was = edited.item;
-            change(
+            return change(
               was ? items.map((each) => (each === was ? now : each)) : [...items, now],
               was,
               now,
-            );
-            setEdited(null);
+            ).then(() => setEdited(null));
           }}
         />
       )}
@@ -942,9 +1039,12 @@ function ItemDialog<T>({
   /** What a new item starts from instead of the blank one. */
   seed?: T;
   onClose: () => void;
-  onDone: (item: T) => void;
+  /** Saves the item into the site, the dialog staying open with the reason if refused. */
+  onDone: (item: T) => Promise<unknown>;
 }) {
   const { t } = useI18n();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [values, setValues] = useState<Values>(() => {
     const from = item ?? seed;
     return from ? kind.open(from) : kind.blank();
@@ -1034,6 +1134,7 @@ function ItemDialog<T>({
             label={input.label}
             value={value}
             options={input.options}
+            secret={input.secret}
             invalid={input.invalid}
             onChange={change}
           />
@@ -1047,7 +1148,12 @@ function ItemDialog<T>({
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          onDone(kind.close(values));
+          setSaving(true);
+          setFailed(null);
+          onDone(kind.close(values)).catch((error: unknown) => {
+            setSaving(false);
+            setFailed(error);
+          });
         }}
       >
         {kind.inputs(values).map((given) => {
@@ -1065,12 +1171,13 @@ function ItemDialog<T>({
             </div>
           );
         })}
+        {failed instanceof Error && <Refusal error={failed} />}
         <div className="flex justify-end gap-2">
           <button type="button" className={button} onClick={onClose}>
             {t('tree.cancel')}
           </button>
-          <button type="submit" className={primaryButton} disabled={invalid}>
-            {t(item ? 'sites.done' : 'sites.addItem')}
+          <button type="submit" className={primaryButton} disabled={invalid || saving}>
+            {t(item ? 'sites.save' : 'sites.addItem')}
           </button>
         </div>
       </form>
@@ -1105,7 +1212,8 @@ function Mac({
 
 interface Part {
   draft: SiteDoc;
-  set: (change: Partial<SiteDoc>) => void;
+  /** Saves the change into the site, with what followed it elsewhere in the site. */
+  set: (change: Partial<SiteDoc>, followed?: string[]) => Promise<unknown>;
 }
 
 function Machines({
@@ -1150,7 +1258,7 @@ function Machines({
       disabled={free.length === 0}
       change={(machines) => {
         const held = new Set(machines.map((each) => each.computer));
-        set({
+        return set({
           machines,
           ports: draft.ports.filter((port) => held.has(port.computer)),
           segments: draft.segments.map((segment) => ({
@@ -1463,12 +1571,34 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
                 each.segment === was.name ? { ...each, segment: now.name } : each,
               )
             : items;
-        set({
-          segments,
-          devices: renamed(draft.devices),
-          floating: renamed(draft.floating),
-          witnesses: renamed(draft.witnesses),
-        });
+        // A segment given another subnet takes what it holds along, each at the same host.
+        const before = was && network(was.subnet);
+        const moves = new Map<string, Move>();
+        const shifted = (address: string, name?: string) => {
+          if (!before || !now || was.subnet === now.subnet || !within(address, was.subnet))
+            return address;
+          const to = hostAt(now.subnet, toNumber(address) - before.first);
+          if (to) moves.set(address, { address: to, name });
+          return to || address;
+        };
+        const devices = renamed(draft.devices).map((each) =>
+          was && each.segment === (now ?? was).name && each.address
+            ? { ...each, address: shifted(each.address, each.name) }
+            : each,
+        );
+        for (const each of [...draft.floating, ...draft.witnesses])
+          if (was && each.segment === was.name) shifted(each.address);
+        const [follow, lines] = followed(
+          { ...draft, floating: renamed(draft.floating), witnesses: renamed(draft.witnesses) },
+          moves,
+          t,
+        );
+        const devicesMoved = draft.devices.flatMap((each, at) =>
+          devices[at].address !== each.address
+            ? [`${t('sites.devices')} · ${each.name}: ${each.address} → ${devices[at].address}`]
+            : [],
+        );
+        return set({ ...follow, segments, devices }, [...devicesMoved, ...lines]);
       }}
     />
   );
@@ -1493,18 +1623,78 @@ type DeviceColumn = 'title' | 'name' | 'address' | 'mac' | 'segment';
 const byAddress = (a: string, b: string) =>
   (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, undefined, { numeric: true });
 
-function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string): Kind<SiteDevice> {
+/** The addresses of a segment a device may take as its fixed one: the subnet's hosts but the
+ * gateway's, the machines' own, the floating ones and the other devices', `own` among them; null
+ * for a subnet too large to list (beyond /22), whose host part is written instead. An address in
+ * the DHCP range is free as well: the machines never hand a device's fixed address to another,
+ * and one holding it moves at its next renewal. */
+function freeOn(draft: SiteDoc, name: string, own = ''): string[] | null {
+  const segment = draft.segments.find((each) => each.name === name);
+  const found = segment && network(segment.subnet);
+  if (!segment || !found) return [];
+  if (found.size > 1024) return null;
+  const held = new Set([
+    segment.gateway,
+    ...Object.values(segment.addresses),
+    ...draft.floating.map((each) => each.address),
+    ...draft.devices.map((each) => each.address),
+  ]);
+  held.delete(own);
+  const free: string[] = [];
+  for (let at = 1; at < found.size - 1; at += 1) {
+    const address = toAddress(found.first + at);
+    if (!held.has(address)) free.push(address);
+  }
+  return free;
+}
+
+/** How a device's fixed address is chosen on `segment`: from its free addresses, or by the host
+ * part where the subnet is too large to list them. */
+function fixedInput(
+  draft: SiteDoc,
+  segment: string,
+  own: string,
+  label: string,
+  t: (key: MessageKey) => string,
+): Input {
+  const free = freeOn(draft, segment, own);
+  if (free === null) {
+    const subnet = draft.segments.find((each) => each.name === segment)?.subnet ?? '';
+    const taken = own !== '' && clashes(draft).has(own);
+    return { key: 'address', label, kind: 'host', subnet, offered: [], invalid: taken };
+  }
+  const options = [['', t('sites.dynamic')] as const, ...free.map((each) => [each, each] as const)];
+  if (own && !free.includes(own)) options.push([own, own]);
+  return { key: 'address', label, kind: 'choice', options };
+}
+
+function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string, own = ''): Kind<SiteDevice> {
   return {
     title: 'sites.devices',
     add: 'sites.device.add',
-    inputs: () => [
+    inputs: (values) => [
       { key: 'title', label: t('sites.displayName'), kind: 'text' },
       { key: 'name', label: t('sites.name'), kind: 'text' },
       { key: 'mac', label: t('sites.mac'), kind: 'text' },
-      { key: 'segment', label: t('sites.segment'), kind: 'choice', options: segmentChoices(draft) },
-      { key: 'address', label: t('sites.fixedAddress'), kind: 'text' },
+      [
+        {
+          key: 'segment',
+          label: t('sites.segment'),
+          kind: 'choice',
+          options: segmentChoices(draft),
+        },
+        fixedInput(draft, text(values, 'segment'), own, t('sites.fixedAddress'), t),
+      ],
       { key: 'everywhere', label: t('sites.everywhere'), kind: 'check' },
     ],
+    filled: (values, key) => {
+      if (key !== 'segment') return values;
+      const free = freeOn(draft, text(values, 'segment'), own);
+      const address = text(values, 'address');
+      const kept =
+        free === null ? within(address, segmentOf(draft, values)) : free.includes(address);
+      return kept ? values : { ...values, address: '' };
+    },
     blank: () => ({
       title: '',
       name: '',
@@ -1526,18 +1716,75 @@ function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string): Kind<SiteDe
   };
 }
 
-/** The devices changed, a publication or forward that named a renamed device following it. */
+const segmentOf = (draft: SiteDoc, values: Values) =>
+  draft.segments.find((each) => each.name === text(values, 'segment'))?.subnet ?? '';
+
+/** Where an address or a device's name moved: its new address, and the device holding it. */
+type Move = { address: string; name?: string };
+
+/** What of the site follows the moves: a publication, forward or DNS record that pointed at an
+ * old address or name points at the device by its name, so that it follows it from then on; a
+ * witness or floating address takes the new address. Each that followed is told as a line. */
+function followed(
+  draft: SiteDoc,
+  moves: Map<string, Move>,
+  t: (key: MessageKey) => string,
+): [Partial<SiteDoc>, string[]] {
+  const lines: string[] = [];
+  const moved = (what: string, was: string, now: string | undefined) => {
+    if (!now || now === was) return was;
+    lines.push(`${what}: ${was} → ${now}`);
+    return now;
+  };
+  const target = (what: string, was: string) => {
+    const move = moves.get(was);
+    return moved(what, was, move && (move.name || move.address));
+  };
+  const address = (what: string, was: string) => moved(what, was, moves.get(was)?.address);
+  const change: Partial<SiteDoc> = {
+    services: draft.services.map((each) => ({
+      ...each,
+      target: target(`${t('sites.services')} · ${each.name}`, each.target),
+    })),
+    forwards: draft.forwards.map((each) => ({
+      ...each,
+      target: target(
+        `${t('sites.forwards')} · ${each.protocol.toUpperCase()} ${each.port}`,
+        each.target,
+      ),
+    })),
+    names: draft.names.map((each) => ({
+      ...each,
+      address: target(`${t('sites.names')} · ${each.name}`, each.address),
+    })),
+    witnesses: draft.witnesses.map((each) => ({
+      ...each,
+      address: address(t('sites.witnesses'), each.address),
+    })),
+    floating: draft.floating.map((each) => ({
+      ...each,
+      address: address(t('sites.floating'), each.address),
+    })),
+  };
+  return [change, lines];
+}
+
+/** The devices changed, what pointed at an edited device's old name or address following it. */
 function devicesChanged(
   draft: SiteDoc,
   devices: SiteDevice[],
+  t: (key: MessageKey) => string,
   was?: SiteDevice,
   now?: SiteDevice,
-): Partial<SiteDoc> {
-  const renamed = <T extends { target: string }>(items: T[]) =>
-    was && now && was.name !== now.name
-      ? items.map((each) => (each.target === was.name ? { ...each, target: now.name } : each))
-      : items;
-  return { devices, services: renamed(draft.services), forwards: renamed(draft.forwards) };
+): [Partial<SiteDoc>, string[]] {
+  const moves = new Map<string, Move>();
+  if (was && now && now.address) {
+    if (was.name !== now.name) moves.set(was.name, { address: now.address, name: now.name });
+    if (was.address && was.address !== now.address)
+      moves.set(was.address, { address: now.address, name: now.name });
+  }
+  const [change, lines] = followed(draft, moves, t);
+  return [{ ...change, devices }, lines];
 }
 
 /** A device of the site opened, or a new one from `seed`. */
@@ -1552,23 +1799,23 @@ function DeviceDialog({
   return (
     <ItemDialog
       heading={device ? (device.title ?? '') || device.name : t('sites.device.add')}
-      kind={deviceKind(draft, t)}
+      kind={deviceKind(draft, t, device?.address)}
       item={device}
       seed={seed}
       onClose={onClose}
-      onDone={(now) => {
+      onDone={(now) =>
         set(
-          devicesChanged(
+          ...devicesChanged(
             draft,
             device
               ? draft.devices.map((each) => (each === device ? now : each))
               : [...draft.devices, now],
+            t,
             device,
             now,
           ),
-        );
-        onClose();
-      }}
+        ).then(onClose)
+      }
     />
   );
 }
@@ -1580,8 +1827,11 @@ function Devices({ draft, set }: Part) {
   const [sort, setSort] = useState<DeviceColumn>('address');
   const [adding, setAdding] = useState<{ seed?: SiteDevice } | null>(null);
   const sought = query.trim().toLowerCase();
-  const change = (devices: SiteDevice[], was?: SiteDevice, now?: SiteDevice) =>
-    set(devicesChanged(draft, devices, was, now));
+  const [failed, setFailed] = useState<unknown>(null);
+  const change = (devices: SiteDevice[], was?: SiteDevice, now?: SiteDevice) => {
+    setFailed(null);
+    set(...devicesChanged(draft, devices, t, was, now)).catch(setFailed);
+  };
   const edit = (was: SiteDevice, patch: Partial<SiteDevice>) => {
     const now = { ...was, ...patch };
     change(
@@ -1684,10 +1934,10 @@ function Devices({ draft, set }: Part) {
                       />
                     </td>
                     <td className={cell}>
-                      <CellText
-                        label={`${t('sites.fixedAddress')}: ${device.name}`}
+                      <FixedCell
+                        draft={draft}
+                        device={device}
                         invalid={taken.has(device.address)}
-                        value={device.address}
                         onCommit={(address) => edit(device, { address })}
                       />
                     </td>
@@ -1702,7 +1952,17 @@ function Devices({ draft, set }: Part) {
                       <select
                         aria-label={`${t('sites.segment')}: ${device.name}`}
                         value={device.segment}
-                        onChange={(event) => edit(device, { segment: event.target.value })}
+                        onChange={(event) => {
+                          const segment = event.target.value;
+                          const free = freeOn(draft, segment);
+                          const subnet =
+                            draft.segments.find((each) => each.name === segment)?.subnet ?? '';
+                          const kept =
+                            free === null
+                              ? within(device.address, subnet)
+                              : free.includes(device.address);
+                          edit(device, { segment, address: kept ? device.address : '' });
+                        }}
                         className={cellField}
                       >
                         {segmentChoices(draft).map(([value, label]) => (
@@ -1735,11 +1995,54 @@ function Devices({ draft, set }: Part) {
             </table>
           </div>
         )}
+        {failed instanceof Error && <Refusal error={failed} />}
       </Headed>
       {adding && (
         <DeviceDialog draft={draft} set={set} seed={adding.seed} onClose={() => setAdding(null)} />
       )}
     </>
+  );
+}
+
+/** A device's fixed address in its row, chosen among its segment's free ones. */
+function FixedCell({
+  draft,
+  device,
+  invalid,
+  onCommit,
+}: {
+  draft: SiteDoc;
+  device: SiteDevice;
+  invalid: boolean;
+  onCommit: (address: string) => void;
+}) {
+  const { t } = useI18n();
+  const label = `${t('sites.fixedAddress')}: ${device.name}`;
+  const input = fixedInput(draft, device.segment, device.address, label, t);
+  if (input.kind === 'host')
+    return (
+      <CellText
+        label={label}
+        invalid={invalid}
+        value={device.address}
+        onCommit={(address) => onCommit(address)}
+      />
+    );
+  if (input.kind !== 'choice') return null;
+  return (
+    <select
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      value={device.address}
+      onChange={(event) => onCommit(event.target.value)}
+      className={`${cellField} aria-invalid:text-danger`}
+    >
+      {input.options.map(([value, text]) => (
+        <option key={value} value={value}>
+          {text}
+        </option>
+      ))}
+    </select>
   );
 }
 

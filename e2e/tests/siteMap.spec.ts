@@ -122,6 +122,11 @@ test('the site map draws the network left to right and a stranger becomes a devi
     }),
   );
   await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: MAP }));
+  await page.route('**/api/network/sites/3', (route) =>
+    route.fulfill({
+      json: { site: { ...SITE, ...route.request().postDataJSON() }, refused: [], unpointed: [] },
+    }),
+  );
   await page.goto('/computers/sites/3');
   await page.getByRole('tab', { name: 'Karta' }).click();
   const map = page.getByLabel('Karta', { exact: true }).locator('.react-flow');
@@ -144,8 +149,14 @@ test('the site map draws the network left to right and a stranger becomes a devi
   await page.getByRole('menuitem', { name: 'Dodaj uređaj' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('MAC adresa')).toHaveValue('dd:00:00:00:00:01');
+  const saved = page.waitForRequest(
+    (request) => request.method() === 'PUT' && request.url().endsWith('/api/network/sites/3'),
+  );
   await dialog.getByRole('button', { name: 'Dodaj' }).click();
-  await expect(page.getByRole('tab', { name: 'Uređaji 2' })).toBeVisible();
+  expect((await saved).postDataJSON().devices).toContainEqual(
+    expect.objectContaining({ mac: 'dd:00:00:00:00:01' }),
+  );
+  await expect(dialog).toBeHidden();
 });
 
 test('the site map fits whole into its view as a frame opens', async ({ page }) => {

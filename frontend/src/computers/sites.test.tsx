@@ -58,35 +58,48 @@ const site = {
   witnesses: [],
 };
 
-test('a renamed device keeps its publication, and the site is saved whole', async () => {
-  const sent: Record<string, never>[] = [];
+/** The server's side of the site: each PUT is kept and what is listed after it. */
+function kept(given: object, sent: Record<string, unknown>[], answer = {}) {
+  let now = given as Record<string, unknown>;
+  return {
+    'GET /api/network/sites': () => ({ sites: [now], computers: [{ id: PRD, name: 'prd' }] }),
+    'PUT /api/network/sites/3': async (request: Request) => {
+      const doc = (await request.json()) as Record<string, unknown>;
+      sent.push(doc);
+      now = { ...now, ...doc, revision: (now.revision as number) + 1 };
+      return { site: now, refused: [], unpointed: [], ...answer };
+    },
+  };
+}
+
+test('a device changed in its row is saved at once, what points at it following', async () => {
+  const sent: Record<string, unknown>[] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
     [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
-    'PUT /api/network/sites/3': async (request) => {
-      const doc = await request.json();
-      sent.push(doc);
-      return {
-        site: { ...site, ...doc, revision: 3 },
+    ...kept(
+      {
+        ...site,
+        names: [{ name: 'kamera.home.arpa', address: '192.168.1.20' }] as never,
+        witnesses: [{ address: '192.168.1.20', segment: 'lan' }] as never,
+      },
+      sent,
+      {
         refused: [{ computer: PRD, name: 'prd', error: 'no trunk' }],
         unpointed: [{ name: 'nvr.example.org', error: 'elsewhere' }],
-      };
-    },
+      },
+    ),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
-  const save = await screen.findByRole('button', { name: 'Spremi' });
-  expect(save).toHaveProperty('disabled', true);
-
-  await user.click(screen.getByRole('tab', { name: /^Uređaji/ }));
+  await user.click(await screen.findByRole('tab', { name: /^Uređaji/ }));
+  expect(screen.queryByRole('button', { name: 'Spremi' })).toBeNull();
   const name = screen.getByLabelText('Naziv: nvr');
   await user.clear(name);
-  await user.type(name, 'snimac{Enter}');
+  await user.type(name, 'snimac');
   expect(sent).toEqual([]);
-
-  await user.click(save);
+  await user.keyboard('{Enter}');
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({
     name: 'Kuća',
@@ -95,7 +108,21 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
   });
   expect(sent[0]).not.toHaveProperty('revision');
   expect(await screen.findByText('prd: no trunk')).toBeTruthy();
-  expect(await screen.findByText(/nvr.example.org: vodi na drugu adresu/)).toBeTruthy();
+  expect(screen.getByText(/nvr.example.org: vodi na drugu adresu/)).toBeTruthy();
+  expect(screen.getByText('Objave · nvr.example.org: nvr → snimac')).toBeTruthy();
+
+  await user.selectOptions(screen.getByLabelText('Stalna adresa: snimac'), '192.168.1.21');
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({
+    devices: [{ name: 'snimac', address: '192.168.1.21' }],
+    services: [{ target: 'snimac' }],
+    names: [{ name: 'kamera.home.arpa', address: 'snimac' }],
+    witnesses: [{ address: '192.168.1.21' }],
+  });
+  expect(
+    await screen.findByText('DNS imena · kamera.home.arpa: 192.168.1.20 → snimac'),
+  ).toBeTruthy();
+  expect(screen.getByText('Svjedoci: 192.168.1.20 → 192.168.1.21')).toBeTruthy();
 });
 
 test('the tunnel is sent with its secret once and then only kept', async () => {
@@ -105,56 +132,70 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({
-      sites: [{ ...site, tunnel: { ...tunnel, secret: true } }],
-      computers: [{ id: PRD, name: 'prd' }],
-    }),
-    'PUT /api/network/sites/3': async (request) => {
-      const doc = await request.json();
-      sent.push(doc);
-      return { site: { ...site, ...doc, revision: 3 }, refused: [], unpointed: [] };
-    },
+    ...kept({ ...site, tunnel: { ...tunnel, secret: true } as never }, sent),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
   await user.click(await screen.findByRole('tab', { name: /^Objava/ }));
-  const secret = await screen.findByLabelText('Tajna tunela');
-  expect(secret).toHaveProperty('value', '••••••••');
-  const email = screen.getByLabelText('E-adresa za certifikate');
-  await user.type(email, 'a@example.org');
-  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await user.type(screen.getByLabelText('E-adresa za certifikate'), 'a@example.org');
+  await user.tab();
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ email: 'a@example.org', tunnel: { ...tunnel, secret: true } });
   expect(sent[0].tunnel).not.toHaveProperty('tunnel_secret');
 
-  await user.type(await screen.findByLabelText('Tajna tunela'), 'bmV3c2VjcmV0bmV3c2VjcmV0');
-  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await user.click(screen.getByRole('button', { name: new RegExp(tunnel.tunnel_id) }));
+  const dialog = await screen.findByRole('dialog');
+  const secret = within(dialog).getByLabelText('Tajna tunela');
+  expect(secret).toHaveProperty('value', '••••••••');
+  await user.clear(secret);
+  await user.type(secret, 'bmV3c2VjcmV0bmV3c2VjcmV0');
+  await user.click(within(dialog).getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1].tunnel).toMatchObject({ tunnel_secret: 'bmV3c2VjcmV0bmV3c2VjcmV0' });
+  expect(sent[1].tunnel).toMatchObject({ ...tunnel, tunnel_secret: 'bmV3c2VjcmV0bmV3c2VjcmV0' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
-test('a new site is built up and what the server refuses is said where it is', async () => {
+test('a new site is made by its name and opens with everything else', async () => {
+  const sent: unknown[] = [];
+  let sites: unknown[] = [];
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites, computers: [{ id: PRD, name: 'prd' }] }),
+    'POST /api/network/sites': async (request) => {
+      const doc = (await request.json()) as Record<string, unknown>;
+      sent.push(doc);
+      const made = { ...site, ...doc, id: 3, revision: 1 };
+      sites = [made];
+      return Response.json({ site: made, refused: [], unpointed: [] }, { status: 201 });
+    },
+  });
+  const { user } = open('/computers/sites/new', { is_admin: true });
+  const name = await screen.findByLabelText('Naziv');
+  expect(screen.queryByRole('tab')).toBeNull();
+  await user.type(name, 'Ured{Enter}');
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({ name: 'Ured', machines: [], segments: [] });
+  expect(await screen.findByRole('tab', { name: 'Mreža' })).toBeTruthy();
+});
+
+test('a segment is picked, not typed, and what the server refuses is said in its dialog', async () => {
   const sent: unknown[] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({ sites: [], computers: [{ id: PRD, name: 'prd' }] }),
-    'POST /api/network/sites': async (request) => {
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    'PUT /api/network/sites/3': async (request) => {
       sent.push(await request.json());
       return Response.json({ error: 'site_machine_trunk', detail: 'prd' }, { status: 400 });
     },
   });
-  const { user } = open('/computers/sites/new', { is_admin: true });
-  await user.type(await screen.findByLabelText('Naziv'), 'Ured');
-  await user.click(screen.getByRole('tab', { name: 'Pričuva' }));
-  await user.click(screen.getByRole('button', { name: 'Pridruži računalo' }));
-  await user.click(
-    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Dodaj' }),
-  );
-  await user.click(screen.getByRole('tab', { name: 'Mreža' }));
-  await user.click(screen.getByRole('button', { name: 'Dodaj segment' }));
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('button', { name: 'Dodaj segment' }));
   const dialog = await screen.findByRole('dialog');
   const add = within(dialog).getByRole('button', { name: 'Dodaj' });
+  await user.type(within(dialog).getByLabelText('Naziv'), 'iot');
   // An address is the subnet's: until there is one, only its host part could be written.
   expect(within(dialog).getByLabelText('Pristupnik')).toHaveProperty('disabled', true);
   await user.type(within(dialog).getByLabelText('Podmreža'), '10.0.0.0/2');
@@ -190,17 +231,16 @@ test('a new site is built up and what the server refuses is said where it is', a
   await user.click(within(dialog).getByRole('button', { name: 'Ukloni 9.9.9.9' }));
   await user.type(within(dialog).getByLabelText('NTP poslužitelji'), 'pool.ntp.org{Enter}');
   await user.click(add);
-  await user.click(screen.getByRole('button', { name: 'Spremi' }));
-  expect(await screen.findByText('Računalu treba trunk priključak. (prd)')).toBeTruthy();
+  expect(await within(dialog).findByText('Računalu treba trunk priključak. (prd)')).toBeTruthy();
+  expect(screen.getByRole('dialog')).toBe(dialog);
   expect(sent[0]).toMatchObject({
-    name: 'Ured',
-    machines: [{ computer: PRD, priority: 100 }],
+    name: 'Kuća',
     segments: [
+      { name: 'lan' },
       {
-        name: 'lan',
-        vlan: 0,
+        name: 'iot',
         addresses: { [PRD]: '10.0.0.2' },
-        trust: 'all',
+        trust: 'internet',
         gateway: '10.0.0.1',
         dhcp: {
           from: '10.0.0.10',
@@ -215,18 +255,13 @@ test('a new site is built up and what the server refuses is said where it is', a
 });
 
 test('a site another router runs offers no WAN port and no token address', async () => {
-  const sent: unknown[] = [];
+  const sent: Record<string, unknown>[] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
     [`GET /api/computers/${PRD}/agent/v1/network`]: () => ({ ports: [] }),
-    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
-    'PUT /api/network/sites/3': async (request) => {
-      const doc = await request.json();
-      sent.push(doc);
-      return { site: { ...site, ...doc, revision: 3 }, refused: [], unpointed: [] };
-    },
+    ...kept(site, sent),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
   const uses = async (add: string) => {
@@ -243,11 +278,10 @@ test('a site another router runs offers no WAN port and no token address', async
   expect(await uses('Dodaj priključak')).toContain('WAN');
   expect(await uses('Dodaj plutajuću adresu')).toContain('Žeton');
   await user.click(elsewhere);
-  expect(await uses('Dodaj priključak')).not.toContain('WAN');
-  expect(await uses('Dodaj plutajuću adresu')).toEqual(['Ulaz', 'Aplikacija']);
-  await user.click(screen.getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ routed_elsewhere: true });
+  expect(await uses('Dodaj priključak')).not.toContain('WAN');
+  expect(await uses('Dodaj plutajuću adresu')).toEqual(['Ulaz', 'Aplikacija']);
 });
 
 test('devices are found by a part of their name, address or MAC and by segment', async () => {
@@ -287,12 +321,13 @@ test('devices are found by a part of their name, address or MAC and by segment',
 });
 
 test('a device on the network the site does not know becomes one of its devices', async () => {
+  const sent: Record<string, unknown>[] = [];
   const later = new Date(Date.now() + 3_600_000).toISOString();
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    ...kept(site, sent),
     [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({
       leases: [
         {
@@ -331,33 +366,61 @@ test('a device on the network the site does not know becomes one of its devices'
   await user.click(within(online).getByRole('button', { name: /tv-living/ }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByLabelText('Naziv')).toHaveProperty('value', 'tv-living');
-  await user.type(within(dialog).getByLabelText('Stalna adresa'), '192.168.1.30');
+  // A fixed address is one of the segment's free ones: not its gateway's, a machine's or a device's.
+  const fixed = within(dialog).getByLabelText('Stalna adresa');
+  const offered = within(fixed)
+    .getAllByRole('option')
+    .map((each) => (each as HTMLOptionElement).value);
+  expect(offered[0]).toBe('');
+  expect(offered).toContain('192.168.1.150');
+  expect(offered).not.toContain('192.168.1.1');
+  expect(offered).not.toContain('192.168.1.20');
+  expect(offered).not.toContain('192.168.1.252');
+  expect(offered).toHaveLength(254 - 3 + 1);
+  await user.selectOptions(fixed, '192.168.1.30');
   await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(screen.queryByRole('list', { name: 'Na mreži' })).toBeNull());
+  expect(sent[0]).toMatchObject({
+    devices: [{ name: 'nvr' }, { name: 'tv-living', address: '192.168.1.30' }],
+  });
   expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('an address held twice is marked where it is and the site cannot be saved', async () => {
+test('a fixed address held twice is marked, and another segment offers its own free ones', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const cameras = { ...site.segments[0], name: 'cameras', vlan: 20, subnet: '192.168.20.0/24' };
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
     [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
+    ...kept(
+      {
+        ...site,
+        segments: [site.segments[0], { ...cameras, gateway: '192.168.20.1', addresses: {} }],
+        devices: [{ ...site.devices[0], address: '192.168.1.252' }],
+      },
+      sent,
+    ),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
   await user.click(await screen.findByRole('tab', { name: /^Uređaji/ }));
   const address = screen.getByLabelText('Stalna adresa: nvr');
-  await user.clear(address);
-  await user.type(address, '192.168.1.252{Enter}');
   expect(address.getAttribute('aria-invalid')).toBe('true');
   expect(screen.getByRole('alert').textContent).toContain('192.168.1.252');
-  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
-  await user.clear(address);
-  await user.type(address, '192.168.1.21{Enter}');
-  expect(address.getAttribute('aria-invalid')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
+  await user.selectOptions(address, '192.168.1.21');
+  await waitFor(() => expect(sent).toHaveLength(1));
+  await waitFor(() => expect(address.getAttribute('aria-invalid')).toBeNull());
+  // Moved to a segment whose subnet does not hold it, the device leaves its address behind.
+  await user.selectOptions(screen.getByLabelText('Segment: nvr'), 'cameras');
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({ devices: [{ segment: 'cameras', address: '' }] });
+  const offered = within(screen.getByLabelText('Stalna adresa: nvr'))
+    .getAllByRole('option')
+    .map((each) => (each as HTMLOptionElement).value);
+  expect(offered).toContain('192.168.20.2');
+  expect(offered).not.toContain('192.168.20.1');
 });
 
 const MAP = {
@@ -455,7 +518,7 @@ test('the map lays the site out from the internet to its devices, a stranger bec
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({ sites: [joined], computers: [{ id: PRD, name: 'prd' }] }),
+    ...kept(joined, []),
     'GET /api/network/sites/3/map': (request) => {
       views.push(new URL(request.url).searchParams.get('view'));
       return MAP;
