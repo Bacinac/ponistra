@@ -1,4 +1,4 @@
-# Infrastruktura
+# Infra
 
 Računala s Ponistra OS-om kojima upravljate vode se iz Ponistre: njihovo stanje na jednom zaslonu, stranice, upozorenja, upravitelji, ključ za oporavak diska i lozinka sigurnosnih kopija. Uz njih stoje i Docker domaćini.
 

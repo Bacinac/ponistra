@@ -95,4 +95,4 @@ Gost tuđeg računa ostaje na popisu, ali njegovu konzolu i datoteke snimki i ko
 
 ## Povezano
 
-- [Infrastruktura](help:computers/computers)
+- [Infra](help:computers/computers)

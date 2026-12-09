@@ -1,4 +1,4 @@
-# Infrastructure
+# Infra
 
 The Ponistra OS computers you manage are run from Ponistra: their state on one screen, their pages, alerts, managers, disk recovery key and backup password. Docker hosts stand beside them.
 

@@ -98,7 +98,7 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
   });
   const { user } = open(`/computers/${ID}/system`);
 
-  const side = await screen.findByRole('navigation', { name: 'Infrastruktura' });
+  const side = await screen.findByRole('navigation', { name: 'Infra' });
   expect(within(side).getByRole('link', { name: /Recepcija/ })).toBeTruthy();
   expect(await screen.findByText(/Nije povezano · zadnji put/)).toBeTruthy();
   // The secrets are needed most while the machine does not answer.
@@ -233,7 +233,7 @@ test('the list says what each computer is and what slows it; removing it offers 
   });
   const { user } = open(`/computers/${ID}/system`);
 
-  const side = await screen.findByRole('navigation', { name: 'Infrastruktura' });
+  const side = await screen.findByRole('navigation', { name: 'Infra' });
   expect(await within(side).findByText('Ponistra OS 0.3.4 · stabilni')).toBeTruthy();
   expect(await within(side).findByText('Zagušeno')).toBeTruthy();
 
@@ -334,7 +334,7 @@ test('a computer installed anew shows its old record replaced', async () => {
   });
   open(`/computers/${OLD}/system`);
 
-  const side = await screen.findByRole('navigation', { name: 'Infrastruktura' });
+  const side = await screen.findByRole('navigation', { name: 'Infra' });
   expect(await within(side).findByText('Zamijenjeno računalom Recepcija')).toBeTruthy();
   expect(await screen.findByRole('heading', { name: 'Stari stol' })).toBeTruthy();
   expect(screen.getAllByText('Zamijenjeno računalom Recepcija')).toHaveLength(2);
@@ -408,7 +408,7 @@ test('the left column is grouped and each group is put in an order of its own', 
   });
   const { user } = open('/computers', { is_admin: true });
 
-  const side = within(await screen.findByRole('navigation', { name: 'Infrastruktura' }));
+  const side = within(await screen.findByRole('navigation', { name: 'Infra' }));
   const rows = (group: string) =>
     within(side.getByRole('region', { name: group }))
       .getAllByRole('listitem')

@@ -1,6 +1,6 @@
 # Docker domaćini
 
-Docker na poslužitelju do kojega instalacija dolazi SSH-om: stogovi iz mapa s compose datotekom upravljaju se u Datotekama, a kontejneri, slike, volumeni i mreže domaćina u Infrastrukturi.
+Docker na poslužitelju do kojega instalacija dolazi SSH-om: stogovi iz mapa s compose datotekom upravljaju se u Datotekama, a kontejneri, slike, volumeni i mreže domaćina u Infri.
 
 ## Kako se koristi
 
@@ -24,7 +24,7 @@ Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a 
 
 ### Svi domaćini
 
-{t:docker.kind.containers} u lijevom stupcu [Infrastrukture](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na njegovu stranicu. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog. Gost kojega je netko ugasio ima žutu oznaku i {t:docker.hostStopped}; to nije kvar i ne diže alarm. Gost koji se srušio sam jest kvar.
+{t:docker.kind.containers} u lijevom stupcu [Infre](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na njegovu stranicu. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog. Gost kojega je netko ugasio ima žutu oznaku i {t:docker.hostStopped}; to nije kvar i ne diže alarm. Gost koji se srušio sam jest kvar.
 
 U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u stanju {t:docker.state.unhealthy} i oni koji su završili s greškom. Kontejner koji je odradio svoje i završio, ili ga je netko zaustavio, nije kvar.
 
@@ -85,7 +85,7 @@ Uklanjanje domaćina briše samo njegov ključ u instalaciji; lokacija, njezine 
 - {t:error.docker_down} znači da Dockerov servis na poslužitelju ne radi; ispod svake poruke stoji što je Docker sam rekao.
 - {t:error.docker_stack_missing} znači da je mapa u međuvremenu uklonjena ili preimenovana.
 - {t:error.docker_conflict} znači da stavku još koristi kontejner; najprije ga zaustavite ili uklonite.
-- {t:error.docker_guest_not_running} znači da gost ne radi ili njegov agent ne odgovara; pokrenite ga u Infrastrukturi.
+- {t:error.docker_guest_not_running} znači da gost ne radi ili njegov agent ne odgovara; pokrenite ga u Infri.
 - {t:error.docker_guest_owned} znači da gost ima vlasnika, kojemu jedinom računalo otvara njegov Docker.
 - {t:error.docker_secret_lost} znači da je tajni ključ instalacije promijenjen; uklonite domaćina, dodajte ga ponovno i zamijenite redak u `authorized_keys`.
 

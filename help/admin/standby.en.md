@@ -16,7 +16,7 @@ A second installation on another server continuously follows the primary's datab
 ### Restarting a server
 
 1. Restart or shut down the primary's server as usual. Ponistra first passes to the other server and is away for about ten seconds.
-2. Restart the other server only once the first one follows again. Until it does, the first page of [Infrastructure](help:computers/computers) says why, and the question before a restart says {t:computers.restart.alone}
+2. Restart the other server only once the first one follows again. Until it does, the first page of [Infra](help:computers/computers) says why, and the question before a restart says {t:computers.restart.alone}
 3. To pass to the other server without a shutdown, run `./ponistra handover` on the primary.
 
 ### Taking over after a failure

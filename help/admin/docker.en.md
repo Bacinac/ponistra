@@ -1,6 +1,6 @@
 # Docker hosts
 
-Docker on a server the installation reaches over SSH: stacks from folders with a compose file are run in Files, and the host's containers, images, volumes and networks in Infrastructure.
+Docker on a server the installation reaches over SSH: stacks from folders with a compose file are run in Files, and the host's containers, images, volumes and networks in Infra.
 
 ## How to use it
 
@@ -24,7 +24,7 @@ The message {t:docker.noCandidates} means you own no SFTP location that is not a
 
 ### All hosts
 
-{t:docker.kind.containers} in the left column of [Infrastructure](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the host's page. Hosts with a failure come first, and one that does not answer says why. A guest someone stopped has a yellow mark and {t:docker.hostStopped}; it is not a failure and raises no alarm. One that went down by itself is.
+{t:docker.kind.containers} in the left column of [Infra](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the host's page. Hosts with a failure come first, and one that does not answer says why. A guest someone stopped has a yellow mark and {t:docker.hostStopped}; it is not a failure and raises no alarm. One that went down by itself is.
 
 Failed are the containers that keep restarting, are dead or {t:docker.state.unhealthy}, or ended with an error. One that did its work and ended, or that somebody stopped, is not a failure.
 
@@ -85,7 +85,7 @@ Removing a host deletes only its key in the installation; the location, its file
 - {t:error.docker_down} means Docker's service is not running on the server; below every message stands what Docker itself said.
 - {t:error.docker_stack_missing} means the folder was removed or renamed meanwhile.
 - {t:error.docker_conflict} means a container still uses the item; stop or remove it first.
-- {t:error.docker_guest_not_running} means the guest is not running or its agent does not answer; start it in Infrastructure.
+- {t:error.docker_guest_not_running} means the guest is not running or its agent does not answer; start it in Infra.
 - {t:error.docker_guest_owned} means the guest has an owner, the only one the computer opens its Docker to.
 - {t:error.docker_secret_lost} means the installation's secret key was changed; remove the host, add it again and replace the line in `authorized_keys`.
 

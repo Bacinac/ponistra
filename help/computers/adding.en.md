@@ -44,5 +44,5 @@ The {t:computers.stick.network} is smaller and downloads the system during the i
 
 ## Related
 
-- [Infrastructure](help:computers/computers)
+- [Infra](help:computers/computers)
 - [Confirming it is you](help:account/confirm)

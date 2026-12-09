@@ -16,7 +16,7 @@ Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavn
 ### Ponovno pokretanje poslužitelja
 
 1. Ponovno pokrenite ili ugasite poslužitelj glavne kao i inače. Ponistra prije toga prelazi na drugi poslužitelj i nema je desetak sekundi.
-2. Drugi poslužitelj ponovno pokrenite tek kad prvi opet prati. Dok ne prati, na prvoj stranici [Infrastrukture](help:computers/computers) piše zašto, a na pitanje prije ponovnog pokretanja stoji {t:computers.restart.alone}
+2. Drugi poslužitelj ponovno pokrenite tek kad prvi opet prati. Dok ne prati, na prvoj stranici [Infre](help:computers/computers) piše zašto, a na pitanje prije ponovnog pokretanja stoji {t:computers.restart.alone}
 3. Želite li prijeći na drugi poslužitelj bez gašenja, na glavnom pokrenite `./ponistra handover`.
 
 ### Preuzimanje nakon kvara

@@ -44,5 +44,5 @@ Odgovori se provjeravaju kao što ih provjerava instalacija, pa stick ne staje z
 
 ## Povezano
 
-- [Infrastruktura](help:computers/computers)
+- [Infra](help:computers/computers)
 - [Potvrda da ste to vi](help:account/confirm)

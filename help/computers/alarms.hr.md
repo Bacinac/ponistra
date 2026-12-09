@@ -4,7 +4,7 @@ Na jednoj su stranici svi kvarovi koji traju, ono što Ponistra nadzire i mjesta
 
 ## Kako se koristi
 
-1. Otvorite [Infrastrukturu](/computers) i u lijevom stupcu pritisnite {t:computers.alarms}.
+1. Otvorite [Infru](/computers) i u lijevom stupcu pritisnite {t:computers.alarms}.
 2. Pod {t:health.problems} pročitajte što ne radi i od kada. Pritisak na kvar otvara mjesto na kojem je nastao.
 3. Pod {t:computers.alarms.told} uz poslužitelj isključite {t:computers.alarms.server} ili {t:computers.alarms.guest} uz naziv gosta za ono o čemu ne želite obavijest. Vrijedi za sve upravitelje i sprema se odmah.
 
@@ -47,5 +47,5 @@ Adresu vanjskog nadzora Ponistra poziva svake minute samo dok stvarno provjerava
 
 ## Povezano
 
-- [Infrastruktura](help:computers/computers)
+- [Infra](help:computers/computers)
 - [Obavijesti](help:account/notifications)

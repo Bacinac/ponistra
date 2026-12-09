@@ -9,12 +9,14 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { ArrowUpRight, Pencil, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowUpRight, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { StateDot, type Dot } from '../machines/Line';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
 import { refusalText, useSiteMap, type SiteMap, type SiteMapNode } from './data';
 
 const WIDTH = 200;
@@ -95,6 +97,7 @@ export function laidOut(
   for (const edge of map.edges)
     if (FRAMES.has(kinds.get(edge.source)!) && !sources.has(edge.target))
       on.set(edge.target, edge.source);
+  const wireless = new Set(map.nodes.filter((node) => node.via?.ssid).map((node) => node.id));
   const held = (holder: string) => map.nodes.filter((node) => on.get(node.id) === holder);
   // A holder is closed until pressed, telling only how many stand on it and how many are on.
   const frames = new Map(
@@ -188,13 +191,18 @@ export function laidOut(
     nodes,
     edges: map.edges
       .filter((edge) => !on.has(edge.target))
-      .map((edge) => ({ id: edge.id, source: edge.source, target: edge.target })),
+      .map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        ...(wireless.has(edge.target) && { style: { strokeDasharray: '4 4' } }),
+      })),
     width: whole.width ?? WIDTH,
     height: whole.height ?? WIDTH,
   };
 }
 
-function Lines({ node, open, act, held }: Drawn['data']) {
+function Lines({ node, open, held }: Drawn['data']) {
   const { t, formatNumber } = useI18n();
   const dot = DOTS[node.state];
   const title = node.name || t(KINDS[node.kind]);
@@ -212,7 +220,6 @@ function Lines({ node, open, act, held }: Drawn['data']) {
       <span className="flex items-center gap-1.5 text-sm font-semibold">
         {dot && <StateDot state={dot} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {act && <Act node={node} act={act} />}
       </span>
       {kind.length > 0 && <span className="truncate text-muted">{kind.join(' · ')}</span>}
       {held && <Held held={held} />}
@@ -240,27 +247,61 @@ function Held({ held }: { held: Counted }) {
   );
 }
 
-/** Where a card leads: a machine's or guest's page, a device's dialog, a stranger made a device. */
-function Act({ node, act }: { node: SiteMapNode; act: () => void }) {
+/** Where a card leads, in its menu on a long press: a machine's or guest's page, a device's
+    dialog, a stranger made a device. */
+function Leads({ node, act }: { node: SiteMapNode; act: () => void }) {
   const { t } = useI18n();
-  const [Icon, label]: [typeof Plus, MessageKey] = node.url
+  const [icon, label]: [LucideIcon, MessageKey] = node.url
     ? [ArrowUpRight, 'sites.map.open']
     : node.kind === 'stranger'
       ? [Plus, 'sites.device.add']
       : [Pencil, 'sites.edit'];
+  return <MenuItem icon={icon} label={t(label)} onSelect={act} />;
+}
+
+/** A card or frame: a press opens or closes it, a long press or right click opens its menu. */
+function Card({
+  data,
+  className,
+  style,
+}: {
+  data: Drawn['data'];
+  className: string;
+  style: CSSProperties;
+}) {
+  const press = useMenuPress();
+  // A long press ends in a click, which must not open or close the card as well.
+  const menued = useRef(false);
+  const card = (
+    <div
+      {...press}
+      onPointerDown={(event) => {
+        menued.current = false;
+        press.onPointerDown(event);
+      }}
+      onClickCapture={(event) => {
+        if (menued.current) event.stopPropagation();
+        menued.current = false;
+      }}
+      className={`${className} cursor-pointer select-none [-webkit-touch-callout:none] ${data.node.via?.ssid ? 'border-dashed' : ''}`}
+      style={style}
+      aria-expanded={data.open}
+    >
+      <Handle type="target" position={Position.Left} className="invisible" />
+      <Lines {...data} />
+      <Handle type="source" position={Position.Right} className="invisible" />
+    </div>
+  );
+  if (!data.act) return card;
   return (
-    <button
-      type="button"
-      className="-my-0.5 rounded p-0.5 text-muted hover:bg-hover hover:text-ink"
-      aria-label={t(label)}
-      title={t(label)}
-      onClick={(event) => {
-        event.stopPropagation();
-        act();
+    <ContextMenuArea
+      items={<Leads node={data.node} act={data.act} />}
+      onOpen={() => {
+        menued.current = true;
       }}
     >
-      <Icon size={14} aria-hidden />
-    </button>
+      {card}
+    </ContextMenuArea>
   );
 }
 
@@ -302,29 +343,21 @@ function Details({ node }: { node: SiteMapNode }) {
 
 function Box({ data }: NodeProps<Drawn>) {
   return (
-    <div
-      className="flex cursor-pointer flex-col rounded-lg border border-line bg-raised px-2 py-1 text-xs text-ink hover:bg-hover"
+    <Card
+      data={data}
+      className="flex flex-col rounded-lg border border-line bg-raised px-2 py-1 text-xs text-ink hover:bg-hover"
       style={{ width: WIDTH }}
-      aria-expanded={data.open}
-    >
-      <Handle type="target" position={Position.Left} className="invisible" />
-      <Lines {...data} />
-      <Handle type="source" position={Position.Right} className="invisible" />
-    </div>
+    />
   );
 }
 
 function Frame({ data }: NodeProps<Drawn>) {
   return (
-    <div
-      className="flex size-full cursor-pointer flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink"
-      aria-expanded={data.open}
+    <Card
+      data={data}
+      className="flex size-full flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink"
       style={{ paddingInline: PAD }}
-    >
-      <Handle type="target" position={Position.Left} className="invisible" />
-      <Lines {...data} />
-      <Handle type="source" position={Position.Right} className="invisible" />
-    </div>
+    />
   );
 }
 

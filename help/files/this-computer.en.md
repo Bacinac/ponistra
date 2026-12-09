@@ -16,7 +16,7 @@ Opening, editing, new folders, uploading, downloading, renaming, moving, deletin
 
 Ponistra does not open a connection to the computer but asks it to open one: the computer is always connected to Ponistra and sends its files over that link. So the computer needs neither SSH nor a public address, and it may be behind NAT.
 
-Only the person signed in on the computer's screen sees the files, one of the people the computer's manager lists under {t:computers.persons} in Infrastructure. The computer opens them for that account alone, and only while {t:seat.files.allow} is turned on at the computer itself. The computer's manager does not see them. The permission is each person's own: the next person who signs in on the screen starts without it.
+Only the person signed in on the computer's screen sees the files, one of the people the computer's manager lists under {t:computers.persons} in Infra. The computer opens them for that account alone, and only while {t:seat.files.allow} is turned on at the computer itself. The computer's manager does not see them. The permission is each person's own: the next person who signs in on the screen starts without it.
 
 The files open as the computer's screen user, with its permissions. Only the home folder and the mounted USB drives are seen; the computer opens nothing else of its system.
 

@@ -457,16 +457,18 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(await screen.findByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
   fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
   await waitFor(() => expect(screen.queryByText('Uređaj · lan')).toBeNull());
+  // A long press or right click opens a card's menu.
+  fireEvent.contextMenu(screen.getByText('tv-living'));
   // React Flow keeps its nodes hidden until it has measured them, which jsdom never does.
-  fireEvent.click(screen.getByLabelText('Dodaj uređaj'));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Dodaj uređaj', hidden: true }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByLabelText('MAC adresa')).toHaveProperty('value', 'dd:00:00:00:00:01');
   await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
   // A switch that is also one of the site's devices opens as that device.
-  const card = screen.getByText('USW Lite 8 PoE Down').closest('.react-flow__node') as HTMLElement;
-  fireEvent.click(within(card).getByLabelText('Uredi'));
+  fireEvent.contextMenu(screen.getByText('USW Lite 8 PoE Down'));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Uredi', hidden: true }));
   const held = await screen.findByRole('dialog');
   expect(within(held).getByLabelText('Naziv')).toHaveProperty('value', 'nvr');
 });
