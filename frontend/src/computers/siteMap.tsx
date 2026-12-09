@@ -50,7 +50,19 @@ const ROLES: Record<string, MessageKey> = {
   fenced: 'sites.map.role.fenced',
 };
 
-type Drawn = Node<{ node: SiteMapNode; open: boolean; act?: () => void }, 'site' | 'frame'>;
+interface Counted {
+  all: number;
+  on: number;
+  off: number;
+}
+
+type Drawn = Node<
+  { node: SiteMapNode; open: boolean; act?: () => void; held?: Counted },
+  'site' | 'frame'
+>;
+
+const ON = new Set<SiteMapNode['state']>(['ok', 'warning', 'critical']);
+const OFF = new Set<SiteMapNode['state']>(['off', 'unseen']);
 
 // Closed, a card tells its name and kind; open, its addresses, MAC and what it hangs on too.
 const height = (node: SiteMapNode, open: boolean) =>
@@ -84,29 +96,43 @@ export function laidOut(
     if (FRAMES.has(kinds.get(edge.source)!) && !sources.has(edge.target))
       on.set(edge.target, edge.source);
   const held = (holder: string) => map.nodes.filter((node) => on.get(node.id) === holder);
+  // A holder is closed until pressed, telling only how many stand on it and how many are on.
   const frames = new Map(
     map.nodes
       .filter((node) => node.kind === 'segment' || held(node.id).length > 0)
       .map((holder) => {
         const members = held(holder.id);
+        const counted = {
+          all: members.length,
+          on: members.filter((each) => ON.has(each.state)).length,
+          off: members.filter((each) => OFF.has(each.state)).length,
+        };
+        const shut = height(holder, false) + LINE;
+        if (!open.has(holder.id))
+          return [
+            holder.id,
+            { members: [], counted, columns: 1, tops: [], top: 0, shut, width: 0, height: 0 },
+          ];
         const columns = Math.min(COLUMNS, Math.max(members.length, 1));
-        // Each row as high as its highest card, so one card opened moves only what is below it.
+        // Each row as high as its highest card.
         const rows: number[] = [];
         members.forEach((member, at) => {
           const row = Math.floor(at / columns);
-          rows[row] = Math.max(rows[row] ?? 0, height(member, open.has(member.id)));
+          rows[row] = Math.max(rows[row] ?? 0, height(member, true));
         });
         const tops = rows.map((_, row) =>
           rows.slice(0, row).reduce((sum, each) => sum + each + GAP, 0),
         );
-        const top = height(holder, open.has(holder.id)) + PAD;
+        const top = height(holder, true) + LINE + PAD;
         return [
           holder.id,
           {
             members,
+            counted,
             columns,
             tops,
             top,
+            shut: 0,
             width: 2 * PAD + columns * WIDTH + (columns - 1) * GAP,
             height:
               top + rows.reduce((sum, each) => sum + each + GAP, 0) + (rows.length ? PAD - GAP : 0),
@@ -120,7 +146,12 @@ export function laidOut(
   for (const node of map.nodes) {
     if (on.has(node.id)) continue;
     const frame = frames.get(node.id);
-    graph.setNode(node.id, frame ?? { width: WIDTH, height: height(node, open.has(node.id)) });
+    graph.setNode(
+      node.id,
+      frame?.shut
+        ? { width: WIDTH, height: frame.shut }
+        : (frame ?? { width: WIDTH, height: height(node, open.has(node.id)) }),
+    );
   }
   for (const edge of map.edges) if (!on.has(edge.target)) graph.setEdge(edge.source, edge.target);
   dagre.layout(graph);
@@ -129,12 +160,13 @@ export function laidOut(
     if (on.has(node.id)) continue;
     const { x, y, width, height: high } = graph.node(node.id);
     const frame = frames.get(node.id);
+    const wide = frame && !frame.shut;
     nodes.push({
       id: node.id,
-      type: frame ? 'frame' : 'site',
+      type: wide ? 'frame' : 'site',
       position: { x: x - width / 2, y: y - high / 2 },
-      data: { node, open: open.has(node.id) },
-      ...(frame && { style: { width, height: high } }),
+      data: { node, open: open.has(node.id), held: frame?.counted },
+      ...(wide && { style: { width, height: high } }),
     });
     // React Flow needs a parent before its children.
     frame?.members.forEach((member, at) =>
@@ -147,7 +179,7 @@ export function laidOut(
           x: PAD + (at % frame.columns) * (WIDTH + GAP),
           y: frame.top + frame.tops[Math.floor(at / frame.columns)],
         },
-        data: { node: member, open: open.has(member.id) },
+        data: { node: member, open: true },
       }),
     );
   }
@@ -162,7 +194,7 @@ export function laidOut(
   };
 }
 
-function Lines({ node, open, act }: Drawn['data']) {
+function Lines({ node, open, act, held }: Drawn['data']) {
   const { t, formatNumber } = useI18n();
   const dot = DOTS[node.state];
   const title = node.name || t(KINDS[node.kind]);
@@ -183,8 +215,28 @@ function Lines({ node, open, act }: Drawn['data']) {
         {act && <Act node={node} act={act} />}
       </span>
       {kind.length > 0 && <span className="truncate text-muted">{kind.join(' · ')}</span>}
+      {held && <Held held={held} />}
       {open && <Details node={node} />}
     </>
+  );
+}
+
+function Held({ held }: { held: Counted }) {
+  const { t, formatNumber } = useI18n();
+  return (
+    <span className="flex items-center gap-1.5 text-muted">
+      {t('sites.map.held').replace('{count}', formatNumber(held.all))}
+      <span className="flex items-center gap-1" title={t('sites.map.on')}>
+        <StateDot state="on" />
+        <span className="sr-only">{t('sites.map.on')}</span>
+        {formatNumber(held.on)}
+      </span>
+      <span className="flex items-center gap-1" title={t('sites.map.off')}>
+        <StateDot state="off" />
+        <span className="sr-only">{t('sites.map.off')}</span>
+        {formatNumber(held.off)}
+      </span>
+    </span>
   );
 }
 
@@ -335,7 +387,8 @@ export function SiteMapView({
         elementsSelectable={false}
         zoomOnScroll={false}
         preventScrolling={false}
-        onNodeClick={(_, { id }) =>
+        onNodeClick={(_, { id, parentId }) =>
+          !parentId &&
           setOpen((was) => {
             const now = new Set(was);
             if (!now.delete(id)) now.add(id);

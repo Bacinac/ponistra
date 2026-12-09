@@ -411,8 +411,17 @@ test('the map lays the site out from the internet to its devices, a stranger bec
     if (!/^\[React Flow\]: (The parent container|It seems that you haven't)/.test(String(args[0])))
       told?.(...args);
   });
+  // React Flow measures a node that appears or changes size through it, which jsdom leaves out.
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      m22 = 1;
+    },
+  );
   const { laidOut } = await import('./siteMap');
-  const laid = laidOut(MAP as never).nodes;
+  // Holders are closed until opened, which places what stands on them inside their frames.
+  expect(laidOut(MAP as never).nodes.some((each) => each.parentId)).toBe(false);
+  const laid = laidOut(MAP as never, new Set(['segment:lan', 'unifi:cc:00:00:00:00:01'])).nodes;
   const placed = Object.fromEntries(laid.map((each) => [each.id, each.position.x]));
   expect(placed.internet).toBeLessThan(placed[`machine:${PRD}`]);
   expect(placed[`machine:${PRD}`]).toBeLessThan(placed['segment:lan']);
@@ -432,17 +441,22 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(await screen.findByText('Izlaz operatera')).toBeTruthy();
   expect(screen.getByText('Usmjernik · Aktivan')).toBeTruthy();
   expect(screen.getByText('Switch · USW Lite 8 PoE')).toBeTruthy();
-  expect(screen.getByText('Uređaj · lan')).toBeTruthy();
-  // Cards are closed: a press opens one's details, and its icon leads on.
+  // A switch is closed, telling how many hang on it; a press opens it with all their details.
+  expect(screen.queryByText('Uređaj · lan')).toBeNull();
   expect(screen.queryByText('USW Flex 2.5G 8 PoE · port 5')).toBeNull();
+  const switched = screen
+    .getByText('USW Lite 8 PoE Down')
+    .closest('.react-flow__node') as HTMLElement;
+  expect(within(switched).getByText('Uređaji: 1')).toBeTruthy();
   // A press would start d3's pan, which needs the event's window that jsdom leaves out.
   fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
   expect(await screen.findByText('USW Flex 2.5G 8 PoE · port 5')).toBeTruthy();
-  expect(screen.getByText('192.168.1.3')).toBeTruthy();
-  fireEvent.click(screen.getByText('tv-living'));
+  expect(screen.getByText('Uređaj · lan')).toBeTruthy();
+  expect(screen.getByText('USW Lite 8 PoE Down · port 2')).toBeTruthy();
+  fireEvent.click(screen.getByText('lan'));
   expect(await screen.findByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
   fireEvent.click(screen.getByText('USW Lite 8 PoE Down'));
-  await waitFor(() => expect(screen.queryByText('USW Flex 2.5G 8 PoE · port 5')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('Uređaj · lan')).toBeNull());
   // React Flow keeps its nodes hidden until it has measured them, which jsdom never does.
   fireEvent.click(screen.getByLabelText('Dodaj uređaj'));
   const dialog = await screen.findByRole('dialog');
