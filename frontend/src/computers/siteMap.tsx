@@ -18,7 +18,7 @@ import { refusalText, useSiteMap, type SiteMap, type SiteMapNode } from './data'
 
 const WIDTH = 200;
 const LINE = 16;
-// Inside a segment's frame: its padding, the gap between what stands on it, and how many abreast.
+// Inside a frame: its padding, the gap between what stands on it, and how many abreast.
 const PAD = 12;
 const GAP = 12;
 const COLUMNS = 3;
@@ -41,13 +41,15 @@ const KINDS: Record<SiteMapNode['kind'], MessageKey> = {
   switch: 'sites.map.switch',
   ap: 'sites.map.ap',
 };
+// What holds what stands or hangs on it and on nothing else in a frame; a segment is one even empty.
+const FRAMES = new Set<SiteMapNode['kind']>(['segment', 'switch', 'ap', 'machine']);
 const ROLES: Record<string, MessageKey> = {
   active: 'sites.map.role.active',
   standby: 'sites.map.role.standby',
   fenced: 'sites.map.role.fenced',
 };
 
-type Drawn = Node<{ node: SiteMapNode }, 'site' | 'segment'>;
+type Drawn = Node<{ node: SiteMapNode }, 'site' | 'frame'>;
 
 const height = (node: SiteMapNode) =>
   8 +
@@ -59,8 +61,9 @@ const height = (node: SiteMapNode) =>
       (node.mac ? 1 : 0) +
       (node.via ? 1 : 0));
 
-/** The map laid out left to right, from the internet to the segments, each a frame holding what
-    stands on it in rows, so that a segment of many devices grows down and not into one column. */
+/** The map laid out left to right, from the internet to the segments or the switches, each a frame
+    holding what stands or hangs on it in rows, so that many devices grow down and not into one
+    column. */
 export function laidOut(map: SiteMap): {
   nodes: Drawn[];
   edges: Edge[];
@@ -71,26 +74,26 @@ export function laidOut(map: SiteMap): {
   const sources = new Set(map.edges.map((edge) => edge.source));
   const on = new Map<string, string>();
   for (const edge of map.edges)
-    if (kinds.get(edge.source) === 'segment' && !sources.has(edge.target))
+    if (FRAMES.has(kinds.get(edge.source)!) && !sources.has(edge.target))
       on.set(edge.target, edge.source);
-  const held = (segment: string) => map.nodes.filter((node) => on.get(node.id) === segment);
+  const held = (holder: string) => map.nodes.filter((node) => on.get(node.id) === holder);
   const frames = new Map(
     map.nodes
-      .filter((node) => node.kind === 'segment')
-      .map((segment) => {
-        const members = held(segment.id);
+      .filter((node) => node.kind === 'segment' || held(node.id).length > 0)
+      .map((holder) => {
+        const members = held(holder.id);
         const columns = Math.min(COLUMNS, Math.max(members.length, 1));
         const cell = Math.max(0, ...members.map(height));
         const rows = Math.ceil(members.length / columns);
         return [
-          segment.id,
+          holder.id,
           {
             members,
             columns,
             cell,
-            top: height(segment) + PAD,
+            top: height(holder) + PAD,
             width: 2 * PAD + columns * WIDTH + (columns - 1) * GAP,
-            height: height(segment) + PAD + rows * (cell + GAP) + (rows ? PAD : 0),
+            height: height(holder) + PAD + rows * (cell + GAP) + (rows ? PAD : 0),
           },
         ];
       }),
@@ -112,7 +115,7 @@ export function laidOut(map: SiteMap): {
     const frame = frames.get(node.id);
     nodes.push({
       id: node.id,
-      type: frame ? 'segment' : 'site',
+      type: frame ? 'frame' : 'site',
       position: { x: x - width / 2, y: y - high / 2 },
       data: { node },
       ...(frame && { style: { width, height: high } }),
@@ -156,6 +159,7 @@ function Lines({ node }: { node: SiteMapNode }) {
     node.kind === 'segment' ? `${t('sites.vlan')} ${formatNumber(node.vlan ?? 0)}` : '',
     node.subnet ?? '',
     node.model ?? '',
+    node.network ?? '',
     node.containers ? `${t('sites.map.containers')} ${formatNumber(node.containers)}` : '',
   ].filter((each) => each && each !== title);
   return (
@@ -210,10 +214,10 @@ function Box({ data: { node } }: NodeProps<Drawn>) {
   );
 }
 
-function Segment({ data: { node } }: NodeProps<Drawn>) {
+function Frame({ data: { node } }: NodeProps<Drawn>) {
   return (
     <div
-      className="flex size-full flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink"
+      className={`flex size-full flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink ${opens(node) ? 'cursor-pointer' : ''}`}
       style={{ paddingInline: PAD }}
     >
       <Handle type="target" position={Position.Left} className="invisible" />
@@ -223,7 +227,7 @@ function Segment({ data: { node } }: NodeProps<Drawn>) {
   );
 }
 
-const TYPES = { site: Box, segment: Segment };
+const TYPES = { site: Box, frame: Frame };
 // The frame around the picture, beside React Flow's own padding of the fitted view.
 const FRAME = 48;
 

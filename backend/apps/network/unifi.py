@@ -69,6 +69,7 @@ def _device(each: dict, models: dict[str, str]) -> Device | None:
     uplink = each.get("uplink") or {}
     above = str(uplink.get("uplink_mac") or "").lower()
     port = uplink.get("uplink_remote_port")
+    upward = uplink.get("port_idx")
     return Device(
         mac=mac,
         kind=kind,
@@ -78,6 +79,7 @@ def _device(each: dict, models: dict[str, str]) -> Device | None:
         online=each.get("state") == 1,
         uplink=(above, port if isinstance(port, int) else None) if above else None,
         ports=[_port(port) for port in each.get("port_table") or [] if isinstance(port, dict)],
+        upward=upward if isinstance(upward, int) else None,
     )
 
 

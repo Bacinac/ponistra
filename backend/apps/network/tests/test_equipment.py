@@ -50,7 +50,7 @@ DEVICES = [
         "model": "USL8LP",
         "ip": "192.168.1.3",
         "state": 1,
-        "uplink": {"uplink_mac": "02:00:00:00:10:03", "uplink_remote_port": 5},
+        "uplink": {"uplink_mac": "02:00:00:00:10:03", "uplink_remote_port": 5, "port_idx": 9},
         "port_table": [
             {"port_idx": 1, "name": "Port 1", "up": True, "speed": 1000, "rx_errors": 2},
             {
@@ -69,6 +69,7 @@ DEVICES = [
 ]
 CLIENTS = [
     {"mac": "cc:00:00:00:00:03", "is_wired": True, "sw_mac": SWITCH, "sw_port": 2},
+    {"mac": "bb:00:00:00:00:01", "is_wired": True, "sw_mac": SWITCH, "sw_port": 8},
     {
         "mac": "dd:00:00:00:00:01",
         "is_wired": False,
@@ -205,6 +206,7 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
     model = house(prd, dev)
     model["devices"].append({"name": "tv", "mac": "cc:00:00:00:00:03", "segment": "lan"})
     model["devices"].append({"name": "ap-north", "title": "AP North", "mac": AP, "segment": "lan"})
+    model["devices"].append({"name": "nas", "mac": "ee:00:00:00:00:01", "segment": "lan"})
     site = staff.post(SITES, model, content_type=JSON).json()["site"]
     staff.post(
         f"{SITES}/{site['id']}/connectors",
@@ -233,9 +235,21 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
     assert f"device:{AP}" not in nodes
     assert not switch["known"]
     assert "unifi:aa:aa:aa:aa:aa:aa" not in nodes
-    assert {"source": "segment:lan", "target": f"unifi:{SWITCH}"}.items() <= next(
-        each for each in drawn["edges"] if each["target"] == f"unifi:{SWITCH}"
-    ).items()
+    edges = {(each["source"], each["target"]) for each in drawn["edges"]}
+    # Wired: the switch hangs on the routers, what the controller sees hangs on its switch or
+    # access point and tells its segment, and what it does not see stays in its segment.
+    assert (f"machine:{prd}", f"unifi:{SWITCH}") in edges
+    assert (f"unifi:{SWITCH}", "device:cc:00:00:00:00:03") in edges
+    assert (f"unifi:{AP}", "stranger:dd:00:00:00:00:01") in edges
+    assert (f"unifi:{SWITCH}", "stranger:dd:00:00:00:00:09") in edges
+    assert ("segment:lan", "device:ee:00:00:00:00:01") in edges
+    # The router the controller does not see hangs on the top switch through its port upward,
+    # and a machine it sees hangs on its port.
+    assert nodes[f"machine:{prd}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 9}
+    assert (f"unifi:{SWITCH}", f"machine:{dev}") in edges
+    assert ("segment:lan", f"machine:{dev}") not in edges
+    assert nodes[f"machine:{dev}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 8}
+    assert nodes["device:cc:00:00:00:00:03"]["network"] == "lan"
     tv = nodes["device:cc:00:00:00:00:03"]
     assert (tv["state"], tv["via"]) == ("ok", {"name": "USW Lite 8 PoE Down", "port": 2})
     phone = nodes["stranger:dd:00:00:00:00:01"]

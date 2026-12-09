@@ -376,6 +376,15 @@ const MAP = {
       addresses: ['192.168.1.3'],
       via: { name: 'USW Flex 2.5G 8 PoE', port: 5 },
     },
+    {
+      id: 'device:cc:00:00:00:00:05',
+      kind: 'device',
+      name: 'tv',
+      state: 'ok',
+      mac: 'cc:00:00:00:00:05',
+      network: 'lan',
+      via: { name: 'USW Lite 8 PoE Down', port: 2 },
+    },
   ],
   edges: [
     { id: 'a', source: 'internet', target: 'upstream:192.168.100.1' },
@@ -383,6 +392,7 @@ const MAP = {
     { id: 'c', source: `machine:${PRD}`, target: 'segment:lan' },
     { id: 'e', source: 'segment:lan', target: 'stranger:dd:00:00:00:00:01' },
     { id: 'f', source: 'segment:lan', target: 'unifi:cc:00:00:00:00:01' },
+    { id: 'g', source: 'unifi:cc:00:00:00:00:01', target: 'device:cc:00:00:00:00:05' },
   ],
   connectors: [],
 };
@@ -410,6 +420,10 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(laid.find((each) => each.id === 'stranger:dd:00:00:00:00:01')?.parentId).toBe(
     'segment:lan',
   );
+  // What hangs on a switch is placed inside the switch's frame and tells its segment.
+  expect(laid.find((each) => each.id === 'device:cc:00:00:00:00:05')?.parentId).toBe(
+    'unifi:cc:00:00:00:00:01',
+  );
 
   const { user } = open('/computers/sites/3', { is_admin: true });
   const tabs = await screen.findAllByRole('tab');
@@ -420,6 +434,7 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   expect(screen.getByText('Switch · USW Lite 8 PoE')).toBeTruthy();
   expect(screen.getByText('USW Flex 2.5G 8 PoE · port 5')).toBeTruthy();
   expect(screen.getByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
+  expect(screen.getByText('Uređaj · lan')).toBeTruthy();
   // A press would start d3's pan, which needs the event's window that jsdom leaves out.
   fireEvent.click(screen.getByText('tv-living'));
   const dialog = await screen.findByRole('dialog');

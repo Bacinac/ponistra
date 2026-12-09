@@ -64,6 +64,8 @@ class Device:
     # The device it hangs on and that device's port, where the system knows.
     uplink: tuple[str, int | None] | None
     ports: list[Port] = field(default_factory=list)
+    # Its own port toward the uplink, the way to the router where nothing above is known.
+    upward: int | None = None
 
 
 @dataclass
