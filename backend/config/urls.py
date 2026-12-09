@@ -73,6 +73,7 @@ urlpatterns = [
     path("api/network/tunnels/<int:pk>", network.tunnel),
     path("api/network/sites", network.site_list),
     path("api/network/sites/<int:pk>", network.site),
+    path("api/network/sites/<int:pk>/map", network.site_map),
     path("api/watches", watches.watches),
     path("api/watches/<int:pk>", watches.watch),
     path("api/heard/<str:secret>", watches_heard.heard),

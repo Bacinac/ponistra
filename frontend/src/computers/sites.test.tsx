@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
 import { open, serve } from '../testing';
 
 const PRD = '7d4b0f9e-58a3-4d7b-9a8e-3b1f0c2d9e10';
@@ -321,4 +321,101 @@ test('an address held twice is marked where it is and the site cannot be saved',
   await user.type(address, '192.168.1.21{Enter}');
   expect(address.getAttribute('aria-invalid')).toBeNull();
   expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
+});
+
+const MAP = {
+  nodes: [
+    { id: 'internet', kind: 'internet', name: '', state: 'ok' },
+    {
+      id: 'upstream:192.168.100.1',
+      kind: 'upstream',
+      name: '',
+      state: 'ok',
+      addresses: ['192.168.100.1'],
+    },
+    {
+      id: `machine:${PRD}`,
+      kind: 'machine',
+      name: 'Prd',
+      state: 'ok',
+      url: `/computers/${PRD}`,
+      router: true,
+      role: 'active',
+      wan: '192.168.100.5/24',
+      addresses: ['192.168.1.252'],
+      floating: ['192.168.1.1'],
+    },
+    {
+      id: 'segment:lan',
+      kind: 'segment',
+      name: 'lan',
+      state: 'ok',
+      vlan: 0,
+      subnet: '192.168.1.0/24',
+      addresses: ['192.168.1.1'],
+    },
+    {
+      id: 'device:cc:00:00:00:00:01',
+      kind: 'device',
+      name: 'nvr',
+      state: 'unseen',
+      mac: 'cc:00:00:00:00:01',
+      addresses: ['192.168.1.20'],
+    },
+    {
+      id: 'stranger:dd:00:00:00:00:01',
+      kind: 'stranger',
+      name: 'tv-living',
+      state: 'ok',
+      mac: 'dd:00:00:00:00:01',
+      segment: 'lan',
+      addresses: ['192.168.1.150'],
+    },
+  ],
+  edges: [
+    { id: 'a', source: 'internet', target: 'upstream:192.168.100.1' },
+    { id: 'b', source: 'upstream:192.168.100.1', target: `machine:${PRD}` },
+    { id: 'c', source: `machine:${PRD}`, target: 'segment:lan' },
+    { id: 'd', source: 'segment:lan', target: 'device:cc:00:00:00:00:01' },
+    { id: 'e', source: 'segment:lan', target: 'stranger:dd:00:00:00:00:01' },
+  ],
+};
+
+test('the map lays the site out from the internet to its devices, a stranger becoming a device', async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    'GET /api/network/sites/3/map': () => MAP,
+  });
+  // jsdom lays nothing out and applies no style sheet, which React Flow says of its pane.
+  const told = vi.mocked(console.warn).getMockImplementation();
+  vi.mocked(console.warn).mockImplementation((...args: unknown[]) => {
+    if (!/^\[React Flow\]: (The parent container|It seems that you haven't)/.test(String(args[0])))
+      told?.(...args);
+  });
+  const { laidOut } = await import('./siteMap');
+  const laid = laidOut(MAP as never).nodes;
+  const placed = Object.fromEntries(laid.map((each) => [each.id, each.position.x]));
+  expect(placed.internet).toBeLessThan(placed[`machine:${PRD}`]);
+  expect(placed[`machine:${PRD}`]).toBeLessThan(placed['segment:lan']);
+  // What stands on a segment is placed inside its frame.
+  expect(laid.find((each) => each.id === 'stranger:dd:00:00:00:00:01')?.parentId).toBe(
+    'segment:lan',
+  );
+
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs.at(-1)?.textContent).toBe('Karta');
+  await user.click(screen.getByRole('tab', { name: 'Karta' }));
+  expect(await screen.findByText('Izlaz operatera')).toBeTruthy();
+  expect(screen.getByText('Usmjernik · Aktivan')).toBeTruthy();
+  // A press would start d3's pan, which needs the event's window that jsdom leaves out.
+  fireEvent.click(screen.getByText('tv-living'));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByLabelText('MAC adresa')).toHaveProperty('value', 'dd:00:00:00:00:01');
+  await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
 });

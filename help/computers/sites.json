@@ -8,17 +8,20 @@
   ],
   "describes": {
     "frontend/src/computers/sites.tsx#SiteList": "341a766d29bf",
-    "frontend/src/computers/sites.tsx#Editor": "01515bdf6510",
+    "frontend/src/computers/sites.tsx#Editor": "d32a42e7916b",
     "frontend/src/computers/sites.tsx#Items": "df09a175dc41",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "b4397c5254f8",
     "frontend/src/computers/sites.tsx#Segments": "1df0b8218063",
-    "frontend/src/computers/sites.tsx#Devices": "b81c973d94c8",
+    "frontend/src/computers/sites.tsx#Devices": "f9942540467c",
     "frontend/src/computers/sites.tsx#Services": "917f3d4858e5",
     "backend/apps/network/sites.py#checked": "c9ee5bfba6a4",
     "backend/apps/network/sites.py#spread": "48561d7740fb",
     "backend/apps/network/sites.py#caught_up": "48ea35a9ae1c",
     "backend/apps/network/views.py#site_list": "d548e46ac6bb",
-    "backend/apps/network/views.py#site": "3a97d414135a"
+    "backend/apps/network/views.py#site": "3a97d414135a",
+    "frontend/src/computers/siteMap.tsx#SiteMapView": "2229b411a2eb",
+    "backend/apps/network/graph.py#drawn": "fe46e454f51e",
+    "backend/apps/network/views.py#site_map": "6cc9cd0d6020"
   }
 }

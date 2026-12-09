@@ -1,0 +1,283 @@
+"""A site's network as a graph (MR1): the internet, the operator's gateway, the site's machines with
+the floating addresses each holds, its segments, and what stands on each, the machines' guests,
+the site's devices and the strangers its DHCP gave an address to. Drawn from the site's model and
+what its machines answer now (ponistra-os `agent/API.md`: Network executor, Pair, guests), each
+node with the worst fault its user is told of; the page only lays it out."""
+
+import asyncio
+import ipaddress
+import json
+import re
+from datetime import datetime
+
+from django.utils import timezone
+
+from apps.computers import link
+from apps.computers.models import Computer
+from apps.containers import course
+from apps.core.asyncdb import database
+from apps.health.models import Problem
+
+from .models import Site
+
+ASKED = ("/v1/netexec", "/v1/pair", "/v1/guests")
+RANK = {"ok": 0, "warning": 1, "critical": 2}
+# Where a fault of a machine or of a guest points (`computers.faults`, `containers.faults`).
+MACHINE = re.compile(r"/computers/([0-9a-f-]{36})(?:/system)?")
+GUEST = re.compile(
+    r"/computers/(?:containers/)?([0-9a-f-]{36})/(?:guests/)?([A-Za-z0-9-]+)(?:/.*)?"
+)
+# A guest's own interfaces that are no address on the site: Docker's and Incus's bridges inside it.
+INNER = ("docker", "br-", "veth", "lo", "incusbr", "virbr")
+
+
+def _said(answer: tuple[int, str, bytes]):
+    status, _, body = answer
+    if status != 200:
+        return None
+    try:
+        return json.loads(body)
+    except ValueError:
+        return None
+
+
+async def _asked(computer: Computer, account: str) -> dict:
+    answers = await asyncio.gather(
+        *(link.requested(computer, "GET", path, account) for path in ASKED)
+    )
+    netexec, pair, guests = (_said(each) for each in answers)
+    return {
+        "netexec": netexec if isinstance(netexec, dict) else None,
+        "pair": pair if isinstance(pair, dict) else None,
+        "guests": guests if isinstance(guests, list) else None,
+    }
+
+
+@database
+def _known(site: Site, user) -> tuple[dict[str, Computer], list[tuple[str, str]]]:
+    ids = [each["computer"] for each in site.model.get("machines", [])]
+    computers = {str(each.pk): each for each in Computer.objects.filter(pk__in=ids)}
+    faults = list(
+        Problem.objects.filter(users__contains=[user.pk], raised_at__isnull=False).values_list(
+            "url", "severity"
+        )
+    )
+    return computers, faults
+
+
+def _worse(held: str, other: str) -> str:
+    return other if RANK.get(other, 0) > RANK.get(held, 0) else held
+
+
+def _faulted(faults: list[tuple[str, str]]) -> dict[str, str]:
+    """The worst severity told of each machine (by its id) and guest (`<id>/<name>`)."""
+    found: dict[str, str] = {}
+    for url, severity in faults:
+        if matched := MACHINE.fullmatch(url):
+            key = matched[1]
+        elif matched := GUEST.fullmatch(url):
+            key = f"{matched[1]}/{matched[2]}"
+        else:
+            continue
+        found[key] = _worse(found.get(key, "ok"), severity)
+    return found
+
+
+def _within(address: str, segments: list[dict]) -> dict | None:
+    try:
+        found = ipaddress.ip_address(address.split("/")[0])
+    except ValueError:
+        return None
+    for segment in segments:
+        if found in ipaddress.ip_network(segment["subnet"], strict=False):
+            return segment
+    return None
+
+
+def _expired(lease: dict, now: datetime) -> bool:
+    try:
+        return datetime.fromisoformat(lease["expires"]) <= now
+    except KeyError, TypeError, ValueError:
+        return True
+
+
+class Graph:
+    def __init__(self) -> None:
+        self.nodes: dict[str, dict] = {}
+        self.edges: list[dict] = []
+
+    def node(self, key: str, kind: str, name: str, **given) -> str:
+        self.nodes.setdefault(key, {"id": key, "kind": kind, "name": name, "state": "ok"}).update(
+            given
+        )
+        return key
+
+    def reached(self, target: str) -> bool:
+        return any(each["target"] == target for each in self.edges)
+
+    def edge(self, source: str, target: str) -> None:
+        self.edges.append({"id": f"{source}>{target}", "source": source, "target": target})
+
+
+async def drawn(site: Site, user) -> dict:
+    """The site's graph as its machines tell it now; a machine off its link is drawn from the
+    model alone, its guests and leases left out."""
+    doc = site.model
+    account = link.account(user)
+    computers, faults = await _known(site, user)
+    faulted = _faulted(faults)
+    linked = [pk for pk in computers if link.connected(computers[pk])]
+    said = dict(
+        zip(
+            linked,
+            await asyncio.gather(*(_asked(computers[pk], account) for pk in linked)),
+            strict=True,
+        )
+    )
+    segments = doc.get("segments", [])
+    graph = Graph()
+    internet = graph.node("internet", "internet", "")
+    for segment in segments:
+        graph.node(
+            f"segment:{segment['name']}",
+            "segment",
+            segment["name"],
+            vlan=segment["vlan"],
+            subnet=segment["subnet"],
+            addresses=[segment["gateway"]],
+        )
+    floating = doc.get("floating", [])
+    routers = []
+    for machine in doc.get("machines", []):
+        pk = machine["computer"]
+        computer = computers.get(pk)
+        answers = said.get(pk, {})
+        wan = next(
+            (
+                each
+                for each in doc.get("ports", [])
+                if each["computer"] == pk and each["role"] == "wan"
+            ),
+            None,
+        )
+        pair = answers.get("pair") or {}
+        held = [each["address"] for each in pair.get("addresses") or [] if each.get("held")]
+        key = graph.node(
+            f"machine:{pk}",
+            "machine",
+            computer.title if computer else pk,
+            url=f"/computers/{pk}",
+            router=wan is not None,
+            role=pair.get("role") or "",
+            addresses=[each["addresses"][pk] for each in segments if each["addresses"].get(pk)],
+            floating=held,
+            state=(
+                faulted.get(pk, "ok")
+                if computer and pk in said
+                else _worse("off", faulted.get(pk, "ok"))
+            ),
+        )
+        if wan is not None:
+            routers.append(pk)
+            state = (answers.get("netexec") or {}).get("wan") or {}
+            gateway = state.get("gateway") or wan.get("gateway") or ""
+            upstream = graph.node(
+                f"upstream:{gateway}", "upstream", "", addresses=[gateway] if gateway else []
+            )
+            if not graph.reached(upstream):
+                graph.edge(internet, upstream)
+            graph.nodes[key]["wan"] = state.get("address") or wan.get("address") or ""
+            graph.edge(upstream, key)
+        for segment in segments:
+            if segment["addresses"].get(pk):
+                at = f"segment:{segment['name']}"
+                if wan is not None:
+                    graph.edge(key, at)
+                else:
+                    graph.edge(at, key)
+    if not routers:
+        # Another router runs the site: what it is called is not known, only its address.
+        lan = next((each for each in segments if each["vlan"] == 0), None)
+        if lan is not None:
+            upstream = graph.node(
+                f"upstream:{lan['gateway']}", "upstream", "", addresses=[lan["gateway"]]
+            )
+            graph.edge(internet, upstream)
+            graph.edge(upstream, f"segment:{lan['name']}")
+    for each in floating:
+        if not any(each["address"] in node.get("floating", []) for node in graph.nodes.values()):
+            target = f"segment:{each['segment']}" if each.get("segment") else None
+            if target in graph.nodes:
+                graph.nodes[target]["addresses"].append(each["address"])
+
+    taken = {
+        address.split("/")[0]
+        for node in graph.nodes.values()
+        for address in node.get("addresses", []) + node.get("floating", [])
+    }
+    for pk, answers in said.items():
+        for guest in answers["guests"] or []:
+            if guest.get("replaced_at") or guest.get("standby_copy"):
+                continue
+            name = guest["name"]
+            addresses = [
+                each["address"].split("/")[0]
+                for each in guest.get("addresses") or []
+                if not str(each.get("interface", "")).startswith(INNER)
+                and ":" not in each["address"]
+            ]
+            running = course.course(f"{pk}/{name}")
+            sample = running.now() if running else None
+            state = "ok" if guest.get("status") == "Running" else "off"
+            key = graph.node(
+                f"guest:{pk}/{name}",
+                "guest",
+                guest.get("title") or name,
+                url=f"/computers/{pk}/guests/{name}",
+                addresses=addresses,
+                containers=len(sample.places) if sample else None,
+                state=_worse(state, faulted.get(f"{pk}/{name}", "ok")),
+            )
+            taken.update(addresses)
+            on = next(filter(None, (_within(each, segments) for each in addresses)), None)
+            graph.edge(f"segment:{on['name']}" if on else f"machine:{pk}", key)
+
+    now = timezone.now()
+    leases: dict[str, dict] = {}
+    for answers in said.values():
+        for lease in (answers["netexec"] or {}).get("leases") or []:
+            # A fixed one is the configuration's, never a sign the device is there.
+            if lease.get("fixed") or _expired(lease, now):
+                continue
+            held = leases.get(lease["mac"])
+            if held is None or held["expires"] < lease["expires"]:
+                leases[lease["mac"]] = lease
+    for device in doc.get("devices", []):
+        lease = leases.pop(device["mac"], None)
+        address = device.get("address") or (lease or {}).get("address", "")
+        key = graph.node(
+            f"device:{device['mac']}",
+            "device",
+            device.get("title") or device["name"],
+            mac=device["mac"],
+            addresses=[address] if address else [],
+            state="ok" if lease else "unknown" if device.get("address") else "unseen",
+        )
+        graph.edge(f"segment:{device['segment']}", key)
+    for mac, lease in sorted(leases.items(), key=lambda item: item[1]["address"]):
+        if lease["address"] in taken:
+            continue
+        segment = f"segment:{lease['network']}"
+        if segment not in graph.nodes:
+            continue
+        key = graph.node(
+            f"stranger:{mac}",
+            "stranger",
+            lease.get("name") or "",
+            mac=mac,
+            segment=lease["network"],
+            addresses=[lease["address"]],
+            seen=lease["expires"],
+        )
+        graph.edge(segment, key)
+    return {"nodes": list(graph.nodes.values()), "edges": graph.edges}

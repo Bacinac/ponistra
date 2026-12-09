@@ -13,7 +13,7 @@ from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import address, sites, tunnels, wireguard
+from . import address, graph, sites, tunnels, wireguard
 from .models import Dns, Site, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
@@ -333,3 +333,20 @@ async def site(request, pk: int):
     refused = await sites.spread(found, before, link.account(request.user))
     unpointed = await sites.pointed(found)
     return JsonResponse({"site": _site(found), "refused": refused, "unpointed": unpointed})
+
+
+@database
+def _site_of(user, pk: int) -> Site:
+    if not user.is_staff:
+        raise Refused(403, "forbidden")
+    found = Site.objects.filter(pk=pk).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    return found
+
+
+@api("GET")
+async def site_map(request, pk: int):
+    """The site's network as a graph of what it holds and how, as its machines tell it now."""
+    found = await _site_of(request.user, pk)
+    return JsonResponse(await graph.drawn(found, request.user))

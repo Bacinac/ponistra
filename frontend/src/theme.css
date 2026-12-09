@@ -176,3 +176,34 @@
     outline-offset: 2px;
   }
 }
+
+/* React Flow's base.css (the site's map) leaves its colours to these. */
+.react-flow {
+  color-scheme: inherit;
+  --xy-edge-stroke: var(--muted);
+  --xy-background-color: transparent;
+  --xy-attribution-background-color: transparent;
+}
+
+.react-flow__edge-textbg {
+  fill: var(--surface);
+}
+
+.react-flow__edge-text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.react-flow__controls-button {
+  background: var(--raised);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+
+.react-flow__controls-button:hover {
+  background: var(--hover);
+}
+
+.react-flow__attribution a {
+  color: var(--muted);
+}

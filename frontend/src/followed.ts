@@ -15,8 +15,8 @@ const AREAS: Record<string, (key: QueryKey) => boolean> = {
     root === 'company' ||
     (root === 'files' && typeof part === 'string' && part.startsWith('ponistra:')),
   bookmarks: ([root]) => root === 'bookmarks',
-  containers: ([root]) => root === 'containers',
-  computers: ([root]) => root === 'computers',
+  containers: ([root, part]) => root === 'containers' || (root === 'network' && part === 'map'),
+  computers: ([root, part]) => root === 'computers' || (root === 'network' && part === 'map'),
   watches: ([root]) => root === 'watches',
   vault: ([root]) => root === 'vault',
   // A message and a draft are read once and kept: their lists say what changed of them.
@@ -40,7 +40,7 @@ const AREAS: Record<string, (key: QueryKey) => boolean> = {
     (root === 'tree' && part === 'trash') ||
     root === 'conversations' ||
     (root === 'mail' && part !== 'message' && part !== 'draft'),
-  health: ([root]) => root === 'health',
+  health: ([root, part]) => root === 'health' || (root === 'network' && part === 'map'),
   workspace: ([root]) => root === 'workspace',
   worked: ([root]) => root === 'worked',
   memory: ([root]) => root === 'memory',

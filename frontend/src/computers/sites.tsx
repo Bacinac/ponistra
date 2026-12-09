@@ -9,7 +9,7 @@ import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
-import { Tabs } from '../machines/Tabs';
+import { Tabs, type Tab } from '../machines/Tabs';
 import { ActionsMenu, MenuItem } from '../menu';
 import { button, field, primaryButton, sideRow } from '../styles';
 import {
@@ -32,6 +32,7 @@ import {
   type SiteWitness,
   type Sites,
 } from './data';
+import { SiteMapView } from './siteMap';
 
 const NEW: SiteDoc = {
   name: '',
@@ -155,6 +156,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   const [base, setBase] = useState(site?.revision);
   // A change saved elsewhere replaces a draft nobody has touched.
   const [seen, setSeen] = useState(stored);
+  const [opened, setOpened] = useState<{ device?: SiteDevice; seed?: SiteDevice } | null>(null);
   if (site?.revision !== base) {
     setBase(site?.revision);
     if (JSON.stringify(draft) === JSON.stringify(seen)) setDraft(stored);
@@ -174,8 +176,8 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   };
   const nameOf = (id: string) => computers.find((each) => each.id === id)?.name ?? id;
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      <form onSubmit={submit} aria-label={t('sites.one')}>
+    <div className="flex flex-col gap-8">
+      <form onSubmit={submit} aria-label={t('sites.one')} className="max-w-3xl">
         <Headed
           heading={site ? site.name : t('sites.add')}
           action={
@@ -228,7 +230,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
       </form>
       <Tabs
         label={t('sites.one')}
-        tabs={[
+        tabs={narrow([
           {
             id: 'network',
             label: t('sites.tab.network'),
@@ -325,11 +327,58 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               </>
             ),
           },
-        ]}
+          ...(site
+            ? [
+                {
+                  id: 'map',
+                  label: t('sites.tab.map'),
+                  content: () => (
+                    <SiteMapView
+                      site={site.id}
+                      onDevice={(mac) =>
+                        setOpened({ device: draft.devices.find((each) => each.mac === mac) })
+                      }
+                      onStranger={(node) =>
+                        setOpened({
+                          seed: {
+                            name: node.name,
+                            mac: node.mac ?? '',
+                            segment: node.segment ?? '',
+                            address: '',
+                            everywhere: false,
+                          },
+                        })
+                      }
+                    />
+                  ),
+                },
+              ]
+            : []),
+        ])}
       />
+      {opened && (
+        <DeviceDialog
+          draft={draft}
+          set={set}
+          device={opened.device}
+          seed={opened.seed}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </div>
   );
 }
+
+/** Every tab as narrow as a form but the map, which takes the page's width. */
+const narrow = (tabs: Tab[]): Tab[] =>
+  tabs.map((tab) =>
+    tab.id === 'map'
+      ? tab
+      : {
+          ...tab,
+          content: () => <div className="flex max-w-3xl flex-col gap-4">{tab.content()}</div>,
+        },
+  );
 
 function Tunnel({ draft, set }: Part) {
   const { t } = useI18n();
@@ -984,14 +1033,8 @@ type DeviceColumn = 'title' | 'name' | 'address' | 'mac' | 'segment';
 const byAddress = (a: string, b: string) =>
   (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, undefined, { numeric: true });
 
-function Devices({ draft, set }: Part) {
-  const { t } = useI18n();
-  const [query, setQuery] = useState('');
-  const [segment, setSegment] = useState('');
-  const [sort, setSort] = useState<DeviceColumn>('address');
-  const [adding, setAdding] = useState<{ seed?: SiteDevice } | null>(null);
-  const sought = query.trim().toLowerCase();
-  const kind: Kind<SiteDevice> = {
+function deviceKind(draft: SiteDoc, t: (key: MessageKey) => string): Kind<SiteDevice> {
+  return {
     title: 'sites.devices',
     add: 'sites.device.add',
     inputs: () => [
@@ -1021,13 +1064,64 @@ function Devices({ draft, set }: Part) {
     }),
     row: (item) => [item.name, joined(item.segment, item.address, item.mac)],
   };
-  const change = (devices: SiteDevice[], was?: SiteDevice, now?: SiteDevice) => {
-    const renamed = <T extends { target: string }>(items: T[]) =>
-      was && now && was.name !== now.name
-        ? items.map((each) => (each.target === was.name ? { ...each, target: now.name } : each))
-        : items;
-    set({ devices, services: renamed(draft.services), forwards: renamed(draft.forwards) });
-  };
+}
+
+/** The devices changed, a publication or forward that named a renamed device following it. */
+function devicesChanged(
+  draft: SiteDoc,
+  devices: SiteDevice[],
+  was?: SiteDevice,
+  now?: SiteDevice,
+): Partial<SiteDoc> {
+  const renamed = <T extends { target: string }>(items: T[]) =>
+    was && now && was.name !== now.name
+      ? items.map((each) => (each.target === was.name ? { ...each, target: now.name } : each))
+      : items;
+  return { devices, services: renamed(draft.services), forwards: renamed(draft.forwards) };
+}
+
+/** A device of the site opened, or a new one from `seed`. */
+function DeviceDialog({
+  draft,
+  set,
+  device,
+  seed,
+  onClose,
+}: Part & { device?: SiteDevice; seed?: SiteDevice; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <ItemDialog
+      heading={device ? (device.title ?? '') || device.name : t('sites.device.add')}
+      kind={deviceKind(draft, t)}
+      item={device}
+      seed={seed}
+      onClose={onClose}
+      onDone={(now) => {
+        set(
+          devicesChanged(
+            draft,
+            device
+              ? draft.devices.map((each) => (each === device ? now : each))
+              : [...draft.devices, now],
+            device,
+            now,
+          ),
+        );
+        onClose();
+      }}
+    />
+  );
+}
+
+function Devices({ draft, set }: Part) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState('');
+  const [segment, setSegment] = useState('');
+  const [sort, setSort] = useState<DeviceColumn>('address');
+  const [adding, setAdding] = useState<{ seed?: SiteDevice } | null>(null);
+  const sought = query.trim().toLowerCase();
+  const change = (devices: SiteDevice[], was?: SiteDevice, now?: SiteDevice) =>
+    set(devicesChanged(draft, devices, was, now));
   const edit = (was: SiteDevice, patch: Partial<SiteDevice>) => {
     const now = { ...was, ...patch };
     change(
@@ -1183,17 +1277,7 @@ function Devices({ draft, set }: Part) {
         )}
       </Headed>
       {adding && (
-        <ItemDialog
-          heading={t('sites.device.add')}
-          kind={kind}
-          item={undefined}
-          seed={adding.seed}
-          onClose={() => setAdding(null)}
-          onDone={(now) => {
-            change([...draft.devices, now], undefined, now);
-            setAdding(null);
-          }}
-        />
+        <DeviceDialog draft={draft} set={set} seed={adding.seed} onClose={() => setAdding(null)} />
       )}
     </>
   );

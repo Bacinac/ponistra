@@ -495,6 +495,53 @@ export interface SiteSent {
   unpointed: { name: string; error: string }[];
 }
 
+/** A node of a site's map: what it is, its addresses, and how it fares by its faults. */
+export interface SiteMapNode {
+  id: string;
+  kind: 'internet' | 'upstream' | 'machine' | 'segment' | 'guest' | 'device' | 'stranger';
+  name: string;
+  /** `unknown`: a device with a fixed address, which no lease tells of. */
+  state: 'ok' | 'warning' | 'critical' | 'off' | 'unseen' | 'unknown';
+  addresses?: string[];
+  url?: string;
+  /** A machine: whether it routes, its side of the pair and the floating addresses it holds. */
+  router?: boolean;
+  role?: string;
+  /** A router's address on the WAN. */
+  wan?: string;
+  floating?: string[];
+  vlan?: number;
+  subnet?: string;
+  /** A guest's containers running now, null while Docker in it is not watched. */
+  containers?: number | null;
+  mac?: string;
+  segment?: string;
+  seen?: string;
+}
+
+export interface SiteMapEdge {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface SiteMap {
+  nodes: SiteMapNode[];
+  edges: SiteMapEdge[];
+}
+
+/** The site's network as the backend draws it; leases change unannounced, so it is read again. */
+export function useSiteMap(id: number) {
+  return useQuery(
+    {
+      queryKey: ['network', 'map', id],
+      queryFn: () => getFreshJson<SiteMap>(`/api/network/sites/${id}/map`),
+      refetchInterval: 30_000,
+    },
+    useClient(),
+  );
+}
+
 const SITES = ['network', 'sites'];
 
 export function useSites() {
