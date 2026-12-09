@@ -21,7 +21,7 @@
     "backend/apps/network/sites.py#caught_up": "48ea35a9ae1c",
     "backend/apps/network/views.py#site_list": "d548e46ac6bb",
     "backend/apps/network/views.py#site": "85664067750e",
-    "frontend/src/computers/siteMap.tsx#SiteMapView": "e05207cedde5",
+    "frontend/src/computers/siteMap.tsx#SiteMapView": "42ce2e781a7c",
     "backend/apps/network/graph.py#drawn": "f73c54e01a12",
     "backend/apps/network/views.py#site_map": "6cc9cd0d6020"
   }

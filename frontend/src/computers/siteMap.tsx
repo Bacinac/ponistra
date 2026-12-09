@@ -4,13 +4,23 @@ import {
   Handle,
   Position,
   ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import { ArrowUpRight, Pencil, Plus, type LucideIcon } from 'lucide-react';
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -399,8 +409,32 @@ function Frame({ data }: NodeProps<Drawn>) {
 }
 
 const TYPES = { site: Box, frame: Frame };
-// The frame around the picture, beside React Flow's own padding of the fitted view.
-const FRAME = 48;
+const FIT = { padding: 0.04, maxZoom: 1 };
+
+/** Fits the picture into the view again whenever its cards open or close, the segment changes, the
+    data does or the view's height. */
+function Refit({ drawn, high }: { drawn: unknown; high: number }) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    void fitView(FIT);
+  }, [drawn, high, fitView]);
+  return null;
+}
+
+/** The height from the element's top to the window's bottom, kept as the window resizes. */
+function useRest(ref: RefObject<HTMLDivElement | null>, shown: boolean) {
+  const [high, setHigh] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const top = (ref.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+      setHigh(Math.max(256, window.innerHeight - top - 16));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [ref, shown]);
+  return high;
+}
 
 /** The site's network as a picture of closed cards, a press opening one's details; its icon opens a
     machine or guest where it is managed, a device of the site as on Devices, and makes a stranger a
@@ -420,11 +454,13 @@ export function SiteMapView({
   const { t } = useI18n();
   const navigate = useNavigate();
   const map = useSiteMap(site);
+  const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const drawn = useMemo(
     () => (map.data ? laidOut(map.data, open, segment) : null),
     [map.data, open, segment],
   );
+  const high = useRest(box, !!drawn);
   const acted = (node: SiteMapNode) => {
     if (node.url) return () => void navigate(node.url!);
     if ((node.kind === 'device' || node.known) && node.mac) return () => onDevice(node.mac!);
@@ -438,42 +474,44 @@ export function SiteMapView({
       </p>
     );
   if (!drawn) return <p className="text-sm text-muted">{t('computers.loading')}</p>;
-  const width = drawn.width + FRAME;
-  const high = drawn.height + FRAME;
   return (
-    // As wide as the page allows and as high as the picture then is, so the page scrolls it.
     <div
-      className="min-h-64 rounded-lg border border-line"
-      style={{ width: `min(100%, ${width}px)`, aspectRatio: `${width} / ${high}` }}
+      ref={box}
+      className="w-full rounded-lg border border-line"
+      style={{ height: high }}
       aria-label={t('sites.tab.map')}
     >
-      <ReactFlow
-        nodes={drawn.nodes.map((each) => ({
-          ...each,
-          data: { ...each.data, act: acted(each.data.node) },
-        }))}
-        edges={drawn.edges}
-        nodeTypes={TYPES}
-        defaultEdgeOptions={{ type: 'smoothstep' }}
-        fitView
-        fitViewOptions={{ padding: 0.02, maxZoom: 1 }}
-        minZoom={0.1}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        elementsSelectable={false}
-        zoomOnScroll={false}
-        preventScrolling={false}
-        onNodeClick={(_, { id, parentId }) =>
-          !parentId &&
-          setOpen((was) => {
-            const now = new Set(was);
-            if (!now.delete(id)) now.add(id);
-            return now;
-          })
-        }
-      >
-        <Controls showInteractive={false} />
-      </ReactFlow>
+      <ReactFlowProvider>
+        <ReactFlow
+          nodes={drawn.nodes.map((each) => ({
+            ...each,
+            data: { ...each.data, act: acted(each.data.node) },
+          }))}
+          edges={drawn.edges}
+          nodeTypes={TYPES}
+          defaultEdgeOptions={{ type: 'smoothstep' }}
+          fitView
+          fitViewOptions={FIT}
+          minZoom={0.1}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          zoomOnScroll={false}
+          preventScrolling={false}
+          proOptions={{ hideAttribution: true }}
+          onNodeClick={(_, { id, parentId }) =>
+            !parentId &&
+            setOpen((was) => {
+              const now = new Set(was);
+              if (!now.delete(id)) now.add(id);
+              return now;
+            })
+          }
+        >
+          <Controls showInteractive={false} />
+          <Refit drawn={drawn} high={high} />
+        </ReactFlow>
+      </ReactFlowProvider>
     </div>
   );
 }
