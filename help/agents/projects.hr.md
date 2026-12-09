@@ -116,7 +116,7 @@ Ponovni odlazak na {t:rail.projects} dovodi taj isti prozor u prvi plan, umjesto
 
 1. Na stranici {t:rail.projects} pritisnite ikonu {t:workspace.terminal.open} desno od imena projekta.
 2. Ako u zadnjih 8 sati niste potvrdili tko ste, potvrdite to.
-3. Terminal se otvara na mjestu razgovora, u mapi projekta. Tipkajte naredbe kao u svakom terminalu; Ctrl+C prekida naredbu. Desni klik lijepi tekst iz međuspremnika, a kad je u terminalu nešto označeno, kopira označeno.
+3. Terminal se otvara na mjestu razgovora, u mapi projekta. Tipkajte naredbe kao u svakom terminalu; Ctrl+C prekida naredbu, a Ctrl+V lijepi. I desni klik lijepi tekst iz međuspremnika, a kad je u terminalu nešto označeno, kopira označeno.
 4. Gumb {t:workspace.view.terminal} na vrhu (na telefonu u izborniku {t:workspace.view.more}) vraća terminal dok gledate razgovor ili memoriju; naredba u njemu za to vrijeme radi dalje.
 5. {t:workspace.terminal.close} desno iznad terminala zatvara ga i završava ljusku sa svime što je u njoj pokrenuto.
 

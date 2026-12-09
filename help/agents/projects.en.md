@@ -116,7 +116,7 @@ Going to {t:rail.projects} again brings that same window forward rather than ope
 
 1. On the {t:rail.projects} page press the {t:workspace.terminal.open} icon to the right of the project's name.
 2. If you have not confirmed who you are in the last 8 hours, confirm it.
-3. The terminal opens in the chat's place, in the project's folder. Type commands as in any terminal; Ctrl+C stops a command. A right click pastes the clipboard's text, and when something in the terminal is selected, copies the selection.
+3. The terminal opens in the chat's place, in the project's folder. Type commands as in any terminal; Ctrl+C stops a command and Ctrl+V pastes. A right click also pastes the clipboard's text, and when something in the terminal is selected, copies the selection.
 4. The {t:workspace.view.terminal} button at the top (on a phone in the {t:workspace.view.more} menu) brings the terminal back while you look at a chat or the memory; a command in it keeps running meanwhile.
 5. {t:workspace.terminal.close} at the right above the terminal closes it and ends the shell with everything started in it.
 

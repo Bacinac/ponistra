@@ -70,7 +70,7 @@
     "backend/apps/workspace/views.py#_pictures": "fcf96c92311e",
     "frontend/src/workspaceLimits.tsx#Limits": "31a95065ead3",
     "backend/apps/workspace/notices.py#limited": "829a5935d580",
-    "frontend/src/Terminal.tsx#TerminalPanel": "9b52a34c9983",
+    "frontend/src/Terminal.tsx#TerminalPanel": "baaaf4eb8a8d",
     "backend/apps/workspace/terminal.py": "593d43e36f3c",
     "backend/apps/workspace/views.py#terminal": "4d63434c87e9",
     "workspace/terminal.mjs": "471431623248",
