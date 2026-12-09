@@ -476,10 +476,25 @@ export interface SiteDoc {
   witnesses: SiteWitness[];
 }
 
+/** A site's link to the system its maker manages switches and access points with. */
+export interface SiteConnector {
+  id: number;
+  vendor: 'unifi';
+  address: string;
+  /** The secret's last four characters. */
+  hint: string;
+  version: string;
+  error: string;
+  /** The secret kept cannot be opened any more and must be given again. */
+  lost: boolean;
+  can: string[];
+}
+
 export interface Site extends SiteDoc {
   id: number;
   revision: number;
   changed_at: string;
+  connectors: SiteConnector[];
 }
 
 export interface Sites {
@@ -498,7 +513,16 @@ export interface SiteSent {
 /** A node of a site's map: what it is, its addresses, and how it fares by its faults. */
 export interface SiteMapNode {
   id: string;
-  kind: 'internet' | 'upstream' | 'machine' | 'segment' | 'guest' | 'device' | 'stranger';
+  kind:
+    | 'internet'
+    | 'upstream'
+    | 'machine'
+    | 'segment'
+    | 'guest'
+    | 'device'
+    | 'stranger'
+    | 'switch'
+    | 'ap';
   name: string;
   /** `unknown`: a device with a fixed address, which no lease tells of. */
   state: 'ok' | 'warning' | 'critical' | 'off' | 'unseen' | 'unknown';
@@ -517,6 +541,10 @@ export interface SiteMapNode {
   mac?: string;
   segment?: string;
   seen?: string;
+  /** A switch's or access point's model. */
+  model?: string;
+  /** The switch or access point it hangs on: its port, or the Wi-Fi and the signal in dBm. */
+  via?: { name: string; port?: number | null; ssid?: string; signal?: number | null } | null;
 }
 
 export interface SiteMapEdge {
@@ -528,6 +556,7 @@ export interface SiteMapEdge {
 export interface SiteMap {
   nodes: SiteMapNode[];
   edges: SiteMapEdge[];
+  connectors: { id: number; address: string; error: string }[];
 }
 
 /** The site's network as the backend draws it; leases change unannounced, so it is read again. */
@@ -560,6 +589,38 @@ export function useSiteSaved(id: number | undefined) {
           ? postJson<SiteSent>('/api/network/sites', doc)
           : putJson<SiteSent>(`/api/network/sites/${id}`, doc),
       onSuccess: () => client.invalidateQueries({ queryKey: SITES }),
+    },
+    client,
+  );
+}
+
+export interface ConnectorGiven {
+  vendor: SiteConnector['vendor'];
+  address: string;
+  secret: string;
+  site: string;
+}
+
+export function useConnectorSaved(site: number, id: number | undefined) {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (given: ConnectorGiven) =>
+        id === undefined
+          ? postJson(`/api/network/sites/${site}/connectors`, given)
+          : putJson(`/api/network/sites/${site}/connectors/${id}`, given),
+      onSuccess: () => client.invalidateQueries({ queryKey: ['network'] }),
+    },
+    client,
+  );
+}
+
+export function useConnectorRemoved(site: number) {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (id: number) => deleteJson(`/api/network/sites/${site}/connectors/${id}`),
+      onSuccess: () => client.invalidateQueries({ queryKey: ['network'] }),
     },
     client,
   );

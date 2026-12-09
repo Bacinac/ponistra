@@ -11,6 +11,7 @@ const site = {
   name: 'Kuća',
   revision: 2,
   changed_at: '2026-12-05T10:00:00Z',
+  connectors: [],
   domain: 'home.arpa',
   zone: 'example.org',
   email: '',
@@ -370,6 +371,17 @@ const MAP = {
       mac: 'dd:00:00:00:00:01',
       segment: 'lan',
       addresses: ['192.168.1.150'],
+      via: { name: 'U6 LR North', ssid: 'Mlaka', signal: -51 },
+    },
+    {
+      id: 'unifi:02:00:00:00:10:02',
+      kind: 'switch',
+      name: 'USW Lite 8 PoE Down',
+      model: 'USW Lite 8 PoE',
+      state: 'ok',
+      mac: '02:00:00:00:10:02',
+      addresses: ['192.168.1.3'],
+      via: { name: 'USW Flex 2.5G 8 PoE', port: 5 },
     },
   ],
   edges: [
@@ -378,7 +390,9 @@ const MAP = {
     { id: 'c', source: `machine:${PRD}`, target: 'segment:lan' },
     { id: 'd', source: 'segment:lan', target: 'device:cc:00:00:00:00:01' },
     { id: 'e', source: 'segment:lan', target: 'stranger:dd:00:00:00:00:01' },
+    { id: 'f', source: 'segment:lan', target: 'unifi:02:00:00:00:10:02' },
   ],
+  connectors: [],
 };
 
 test('the map lays the site out from the internet to its devices, a stranger becoming a device', async () => {
@@ -411,6 +425,9 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   await user.click(screen.getByRole('tab', { name: 'Karta' }));
   expect(await screen.findByText('Izlaz operatera')).toBeTruthy();
   expect(screen.getByText('Usmjernik · Aktivan')).toBeTruthy();
+  expect(screen.getByText('Switch · USW Lite 8 PoE')).toBeTruthy();
+  expect(screen.getByText('USW Flex 2.5G 8 PoE · port 5')).toBeTruthy();
+  expect(screen.getByText('U6 LR North · Mlaka · −51 dBm')).toBeTruthy();
   // A press would start d3's pan, which needs the event's window that jsdom leaves out.
   fireEvent.click(screen.getByText('tv-living'));
   const dialog = await screen.findByRole('dialog');
@@ -418,4 +435,42 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
+});
+
+test('a UniFi controller is added to the site with its key, and a refusal says why', async () => {
+  const sent: unknown[] = [];
+  let refusing = true;
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    'POST /api/network/sites/3/connectors': async (request) => {
+      sent.push(await request.json());
+      if (refusing)
+        return new Response(JSON.stringify({ error: 'connector_secret' }), { status: 422 });
+      return { connector: { id: 1 } };
+    },
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('button', { name: 'Dodaj sustav' }));
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('Adresa'), '192.168.1.110:11443');
+  await user.type(within(dialog).getByLabelText('API ključ'), 'key');
+  await user.click(save);
+  expect(await within(dialog).findByRole('alert')).toHaveProperty(
+    'textContent',
+    'Sustav odbija ključ.',
+  );
+  refusing = false;
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent.at(-1)).toEqual({
+    vendor: 'unifi',
+    address: '192.168.1.110:11443',
+    secret: 'key',
+    site: '',
+  });
 });

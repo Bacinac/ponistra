@@ -74,6 +74,8 @@ urlpatterns = [
     path("api/network/sites", network.site_list),
     path("api/network/sites/<int:pk>", network.site),
     path("api/network/sites/<int:pk>/map", network.site_map),
+    path("api/network/sites/<int:pk>/connectors", network.site_connectors),
+    path("api/network/sites/<int:pk>/connectors/<int:connector>", network.site_connector),
     path("api/watches", watches.watches),
     path("api/watches/<int:pk>", watches.watch),
     path("api/heard/<str:secret>", watches_heard.heard),

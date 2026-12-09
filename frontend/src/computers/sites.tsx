@@ -6,7 +6,7 @@ import { ApiError } from '../api';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { ConfirmDialog, Modal, Picker } from '../dialogs';
 import { Headed, inline, inlineField } from '../headed';
-import { useI18n } from '../i18n';
+import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
 import { Tabs, type Tab } from '../machines/Tabs';
@@ -15,10 +15,13 @@ import { button, field, primaryButton, sideRow } from '../styles';
 import {
   computerApi,
   refusalText,
+  useConnectorRemoved,
+  useConnectorSaved,
   useSiteRemoved,
   useSiteSaved,
   useSites,
   type Site,
+  type SiteConnector,
   type SiteDevice,
   type SiteDoc,
   type SiteFloating,
@@ -249,6 +252,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                   onChange={(ipv6) => set({ ipv6 })}
                 />
                 <Segments draft={draft} set={set} nameOf={nameOf} />
+                {site && <Connectors site={site} />}
               </>
             ),
           },
@@ -379,6 +383,176 @@ const narrow = (tabs: Tab[]): Tab[] =>
           content: () => <div className="flex max-w-3xl flex-col gap-4">{tab.content()}</div>,
         },
   );
+
+const VENDORS = [['unifi', 'UniFi']] as const;
+
+function problemText(code: string, t: (key: MessageKey) => string) {
+  const key = `sites.error.${code}`;
+  return isMessageKey(key) ? t(key) : code;
+}
+
+/** The systems the site's switches and access points are managed with, each saved at once. */
+function Connectors({ site }: { site: Site }) {
+  const { t } = useI18n();
+  const [edited, setEdited] = useState<{ connector?: SiteConnector } | null>(null);
+  const [removing, setRemoving] = useState<SiteConnector | null>(null);
+  const removed = useConnectorRemoved(site.id);
+  const choice = useChoice(site.connectors.map((each) => String(each.id)));
+  const actions = (on: SiteConnector[]): RowAction[] => [
+    {
+      icon: Pencil,
+      label: t('sites.edit'),
+      disabled: on.length !== 1,
+      onSelect: () => setEdited({ connector: on[0] }),
+    },
+    {
+      icon: Trash2,
+      label: t('sites.delete'),
+      disabled: on.length !== 1,
+      onSelect: () => setRemoving(on[0]),
+    },
+  ];
+  return (
+    <Headed
+      heading={t('sites.connectors')}
+      action={
+        <button type="button" className={button} onClick={() => setEdited({})}>
+          <Plus size={16} aria-hidden />
+          {t('sites.connector.add')}
+        </button>
+      }
+    >
+      {site.connectors.length > 0 && (
+        <ChoiceList
+          items={site.connectors}
+          idOf={(each) => String(each.id)}
+          choice={choice}
+          label={t('sites.connectors')}
+          rowClass="rounded"
+          actions={actions}
+        >
+          {(connector, { opener }) => (
+            <button
+              type="button"
+              {...opener}
+              onClick={(event) => {
+                opener.onClick(event);
+                if (!event.defaultPrevented) setEdited({ connector });
+              }}
+              className={`${sideRow} flex-1 text-left`}
+            >
+              <span className="truncate">
+                {VENDORS.find(([vendor]) => vendor === connector.vendor)?.[1]}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-muted">
+                {[connector.address, connector.version].filter(Boolean).join(' · ')}
+              </span>
+              {(connector.error || connector.lost) && (
+                <span className="truncate text-danger">
+                  {problemText(connector.lost ? 'connector_secret_lost' : connector.error, t)}
+                </span>
+              )}
+            </button>
+          )}
+        </ChoiceList>
+      )}
+      {edited && (
+        <ConnectorDialog
+          site={site.id}
+          connector={edited.connector}
+          onClose={() => setEdited(null)}
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          heading={t('sites.connector.remove')}
+          confirmLabel={t('sites.delete')}
+          onConfirm={() => removed.mutate(removing.id, { onSuccess: () => setRemoving(null) })}
+          onClose={() => setRemoving(null)}
+        >
+          {removing.address}
+        </ConfirmDialog>
+      )}
+    </Headed>
+  );
+}
+
+function ConnectorDialog({
+  site,
+  connector,
+  onClose,
+}: {
+  site: number;
+  connector: SiteConnector | undefined;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const saved = useConnectorSaved(site, connector?.id);
+  const [vendor, setVendor] = useState<SiteConnector['vendor']>(connector?.vendor ?? 'unifi');
+  const [address, setAddress] = useState(connector?.address ?? '');
+  const [secret, setSecret] = useState<string | null>(null);
+  const [chosen, setChosen] = useState('');
+  const refusal = saved.error instanceof ApiError ? saved.error : null;
+  const offered: { id: string; name: string }[] =
+    refusal?.code === 'connector_sites' && refusal.detail ? JSON.parse(refusal.detail) : [];
+  const kept = connector && !connector.lost && address === connector.address;
+  return (
+    <Modal heading={t(connector ? 'sites.connector' : 'sites.connector.add')} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          saved.mutate(
+            { vendor, address, secret: secret ?? '', site: chosen },
+            { onSuccess: onClose },
+          );
+        }}
+      >
+        {!connector && (
+          <Picker
+            label={t('sites.connector.vendor')}
+            value={vendor}
+            options={VENDORS}
+            onChange={setVendor}
+          />
+        )}
+        <Text label={t('sites.connector.address')} value={address} onChange={setAddress} />
+        <Text
+          label={t('sites.connector.secret')}
+          value={secret ?? (kept ? '••••••••' : '')}
+          secret
+          onChange={setSecret}
+        />
+        {offered.length > 0 && (
+          <Picker
+            label={t('sites.connector.site')}
+            value={chosen}
+            options={[['', ''], ...offered.map((each) => [each.id, each.name] as const)]}
+            onChange={setChosen}
+          />
+        )}
+        {saved.error && !(offered.length > 0 && !chosen) && (
+          <p role="alert" className="text-sm text-danger">
+            {refusalText(saved.error, t)}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={button} onClick={onClose}>
+            {t('tree.cancel')}
+          </button>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={saved.isPending || !address || !(secret || kept)}
+          >
+            {t('sites.save')}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function Tunnel({ draft, set }: Part) {
   const { t } = useI18n();

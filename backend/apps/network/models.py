@@ -86,3 +86,39 @@ class Site(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Connector(models.Model):
+    """A site's link to the system its maker manages switches and access points with (MR4), one
+    per controller, read and driven through its API with a secret sealed with the installation's
+    secret, of which the last four characters are shown again. `certificate` is the system's
+    own, taken when it is joined and the only one trusted after, as such a system stands on the
+    site's LAN without a name a public authority would sign. `kept` is what the vendor's
+    connector keeps of it (such as which of the controller's sites this is); `error` is what went
+    wrong at the last look."""
+
+    class Vendor(models.TextChoices):
+        UNIFI = "unifi"
+
+    site = models.ForeignKey(Site, on_delete=models.DB_CASCADE, related_name="connectors")
+    vendor = models.CharField(max_length=16, choices=Vendor.choices)
+    address = models.CharField(max_length=300)
+    secret = models.BinaryField(default=bytes)
+    hint = models.CharField(max_length=4, blank=True)
+    certificate = models.TextField(blank=True)
+    kept = models.JSONField(default=dict)
+    version = models.CharField(max_length=32, blank=True)
+    error = models.CharField(max_length=32, blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["site", "address"], name="one_connector_per_address")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.vendor} {self.address}"

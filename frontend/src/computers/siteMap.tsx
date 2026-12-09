@@ -38,6 +38,8 @@ const KINDS: Record<SiteMapNode['kind'], MessageKey> = {
   guest: 'sites.map.guest',
   device: 'sites.map.device',
   stranger: 'sites.map.stranger',
+  switch: 'sites.map.switch',
+  ap: 'sites.map.ap',
 };
 const ROLES: Record<string, MessageKey> = {
   active: 'sites.map.role.active',
@@ -54,7 +56,8 @@ const height = (node: SiteMapNode) =>
       (node.wan ? 1 : 0) +
       (node.addresses?.length ?? 0) +
       (node.floating?.length ?? 0) +
-      (node.mac ? 1 : 0));
+      (node.mac ? 1 : 0) +
+      (node.via ? 1 : 0));
 
 /** The map laid out left to right, from the internet to the segments, each a frame holding what
     stands on it in rows, so that a segment of many devices grows down and not into one column. */
@@ -152,6 +155,7 @@ function Lines({ node }: { node: SiteMapNode }) {
     node.role && ROLES[node.role] ? t(ROLES[node.role]) : '',
     node.kind === 'segment' ? `${t('sites.vlan')} ${formatNumber(node.vlan ?? 0)}` : '',
     node.subnet ?? '',
+    node.model ?? '',
     node.containers ? `${t('sites.map.containers')} ${formatNumber(node.containers)}` : '',
   ].filter((each) => each && each !== title);
   return (
@@ -177,6 +181,18 @@ function Lines({ node }: { node: SiteMapNode }) {
         </span>
       ))}
       {node.mac && <span className="truncate font-mono text-muted">{node.mac}</span>}
+      {node.via && (
+        <span className="truncate text-muted">
+          {[
+            node.via.name,
+            node.via.port != null ? `${t('sites.map.port')} ${formatNumber(node.via.port)}` : '',
+            node.via.ssid ?? '',
+            node.via.signal != null ? `${formatNumber(node.via.signal)} dBm` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      )}
     </>
   );
 }

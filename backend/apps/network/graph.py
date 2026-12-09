@@ -18,7 +18,8 @@ from apps.containers import course
 from apps.core.asyncdb import database
 from apps.health.models import Problem
 
-from .models import Site
+from . import equipment
+from .models import Connector, Site
 
 ASKED = ("/v1/netexec", "/v1/pair", "/v1/guests")
 RANK = {"ok": 0, "warning": 1, "critical": 2}
@@ -63,6 +64,23 @@ def _known(site: Site, user) -> tuple[dict[str, Computer], list[tuple[str, str]]
         )
     )
     return computers, faults
+
+
+@database
+def _connectors(site: Site) -> list[Connector]:
+    return list(Connector.objects.filter(site=site))
+
+
+def _via(
+    gear: dict[str, equipment.Device], mac: str, port: int | None = None, client=None
+) -> dict | None:
+    """The switch or access point something hangs on, and its port or Wi-Fi and signal."""
+    above = gear.get(mac)
+    if above is None:
+        return None
+    if client is not None and client.ssid:
+        return {"name": above.name, "ssid": client.ssid, "signal": client.signal}
+    return {"name": above.name, "port": port}
 
 
 def _worse(held: str, other: str) -> str:
@@ -127,13 +145,14 @@ async def drawn(site: Site, user) -> dict:
     computers, faults = await _known(site, user)
     faulted = _faulted(faults)
     linked = [pk for pk in computers if link.connected(computers[pk])]
-    said = dict(
-        zip(
-            linked,
-            await asyncio.gather(*(_asked(computers[pk], account) for pk in linked)),
-            strict=True,
-        )
+    connectors = await _connectors(site)
+    reading, *answers = await asyncio.gather(
+        equipment.site_read(connectors),
+        *(_asked(computers[pk], account) for pk in linked),
     )
+    said = dict(zip(linked, answers, strict=True))
+    gear = {each.mac: each for each in reading.devices} if reading else {}
+    clients = {each.mac: each for each in reading.clients} if reading else {}
     segments = doc.get("segments", [])
     graph = Graph()
     internet = graph.node("internet", "internet", "")
@@ -210,6 +229,20 @@ async def drawn(site: Site, user) -> dict:
             if target in graph.nodes:
                 graph.nodes[target]["addresses"].append(each["address"])
 
+    for each in gear.values():
+        key = graph.node(
+            f"unifi:{each.mac}",
+            each.kind,
+            each.name,
+            model=each.model,
+            mac=each.mac,
+            addresses=[each.address] if each.address else [],
+            state="ok" if each.online else "off",
+            via=_via(gear, *each.uplink) if each.uplink else None,
+        )
+        if on := _within(each.address, segments) if each.address else None:
+            graph.edge(f"segment:{on['name']}", key)
+
     taken = {
         address.split("/")[0]
         for node in graph.nodes.values()
@@ -254,14 +287,25 @@ async def drawn(site: Site, user) -> dict:
                 leases[lease["mac"]] = lease
     for device in doc.get("devices", []):
         lease = leases.pop(device["mac"], None)
-        address = device.get("address") or (lease or {}).get("address", "")
+        client = clients.pop(device["mac"], None)
+        address = (
+            device.get("address")
+            or (lease or {}).get("address", "")
+            or getattr(client, "address", "")
+        )
+        if lease or client:
+            state = "ok"
+        else:
+            # Where the site's switches and access points are read, one they do not see is away.
+            state = "unknown" if device.get("address") and reading is None else "unseen"
         key = graph.node(
             f"device:{device['mac']}",
             "device",
             device.get("title") or device["name"],
             mac=device["mac"],
             addresses=[address] if address else [],
-            state="ok" if lease else "unknown" if device.get("address") else "unseen",
+            state=state,
+            via=_via(gear, client.via, client.port, client) if client else None,
         )
         graph.edge(f"segment:{device['segment']}", key)
     for mac, lease in sorted(leases.items(), key=lambda item: item[1]["address"]):
@@ -279,5 +323,27 @@ async def drawn(site: Site, user) -> dict:
             addresses=[lease["address"]],
             seen=lease["expires"],
         )
+        if client := clients.pop(mac, None):
+            graph.nodes[key]["via"] = _via(gear, client.via, client.port, client)
         graph.edge(segment, key)
-    return {"nodes": list(graph.nodes.values()), "edges": graph.edges}
+    for mac, client in sorted(clients.items(), key=lambda item: item[1].address):
+        on = _within(client.address, segments) if client.address else None
+        if on is None or client.address in taken or mac in gear:
+            continue
+        key = graph.node(
+            f"stranger:{mac}",
+            "stranger",
+            client.name,
+            mac=mac,
+            segment=on["name"],
+            addresses=[client.address],
+            via=_via(gear, client.via, client.port, client),
+        )
+        graph.edge(f"segment:{on['name']}", key)
+    return {
+        "nodes": list(graph.nodes.values()),
+        "edges": graph.edges,
+        "connectors": [
+            {"id": each.pk, "address": each.address, "error": each.error} for each in connectors
+        ],
+    }

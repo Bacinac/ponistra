@@ -171,6 +171,7 @@ LEFT: dict[tuple[str, str], str] = {
     ("backups.Offsite", "changed_by"): "a setting of the installation",
     ("network.Dns", "changed_by"): "a setting of the installation",
     ("network.Site", "changed_by"): "a setting of the installation",
+    ("network.Connector", "changed_by"): "a setting of the installation",
     ("network.Tunnel", "created_by"): "a setting of the installation",
     ("containers.Host", "created_by"): "a setting of the installation",
     ("mail.Client", "changed_by"): "a setting of the installation",

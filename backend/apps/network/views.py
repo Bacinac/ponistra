@@ -13,8 +13,8 @@ from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import address, graph, sites, tunnels, wireguard
-from .models import Dns, Site, Tunnel
+from . import address, equipment, graph, sites, tunnels, wireguard
+from .models import Connector, Dns, Site, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
 
@@ -198,7 +198,20 @@ def tunnel(request, pk: int):
     return _saved(found, request, "changed")
 
 
-def _site(found: Site) -> dict:
+def _connector(found: Connector) -> dict:
+    return {
+        "id": found.pk,
+        "vendor": found.vendor,
+        "address": found.address,
+        "hint": found.hint,
+        "version": found.version,
+        "error": found.error,
+        "lost": sealed.opened(equipment.SEALED, found.secret) is None,
+        "can": equipment.can(found.vendor),
+    }
+
+
+def _site(found: Site, connectors: list[Connector] = ()) -> dict:
     tunnel = found.model.get("tunnel")
     return {
         "id": found.pk,
@@ -207,6 +220,7 @@ def _site(found: Site) -> dict:
         "changed_at": found.changed_at,
         **found.model,
         "tunnel": {**tunnel, "secret": bool(found.tunnel)} if tunnel else None,
+        "connectors": [_connector(each) for each in connectors],
     }
 
 
@@ -227,7 +241,13 @@ def _site_candidates() -> list[dict]:
 def _sites(user) -> dict:
     if not user.is_staff:
         raise Refused(403, "forbidden")
-    return {"sites": [_site(each) for each in Site.objects.all()], "computers": _site_candidates()}
+    connectors: dict[int, list[Connector]] = {}
+    for each in Connector.objects.all():
+        connectors.setdefault(each.site_id, []).append(each)
+    return {
+        "sites": [_site(each, connectors.get(each.pk, [])) for each in Site.objects.all()],
+        "computers": _site_candidates(),
+    }
 
 
 @database
@@ -332,11 +352,13 @@ async def site(request, pk: int):
     )
     refused = await sites.spread(found, before, link.account(request.user))
     unpointed = await sites.pointed(found)
-    return JsonResponse({"site": _site(found), "refused": refused, "unpointed": unpointed})
+    connectors = await database(lambda: list(Connector.objects.filter(site=found)))()
+    return JsonResponse(
+        {"site": _site(found, connectors), "refused": refused, "unpointed": unpointed}
+    )
 
 
-@database
-def _site_of(user, pk: int) -> Site:
+def _held(user, pk: int) -> Site:
     if not user.is_staff:
         raise Refused(403, "forbidden")
     found = Site.objects.filter(pk=pk).first()
@@ -345,8 +367,95 @@ def _site_of(user, pk: int) -> Site:
     return found
 
 
+_site_of = database(_held)
+
+
 @api("GET")
 async def site_map(request, pk: int):
     """The site's network as a graph of what it holds and how, as its machines tell it now."""
     found = await _site_of(request.user, pk)
     return JsonResponse(await graph.drawn(found, request.user))
+
+
+@database
+def _connector_of(user, pk: int, connector: int | None) -> tuple[Site, Connector | None]:
+    site = _held(user, pk)
+    if connector is None:
+        return site, None
+    found = Connector.objects.filter(site=site, pk=connector).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    return site, found
+
+
+@database
+def _connector_saved(
+    user, site: Site, found: Connector | None, vendor: str, base: str, secret: str, joined
+) -> Connector:
+    pem, what = joined
+    found = found or Connector(site=site, vendor=vendor)
+    found.address, found.certificate = base, pem
+    found.secret, found.hint = sealed.seal(equipment.SEALED, secret), secret[-4:]
+    found.kept, found.version, found.error, found.changed_by = what.kept, what.version, "", user
+    try:
+        with transaction.atomic():
+            found.save()
+    except IntegrityError:
+        raise Refused(409, "connector_taken") from None
+    return found
+
+
+async def _connector_written(request, site: Site, found: Connector | None):
+    given = body(request)
+    vendor = found.vendor if found else given.get("vendor")
+    if vendor not in Connector.Vendor.values:
+        raise Refused(400, "connector_vendor")
+    secret, wanted = given.get("secret") or "", given.get("site") or ""
+    if not isinstance(secret, str) or not isinstance(wanted, str):
+        raise Refused(400, "connector_secret")
+    try:
+        base = equipment.address(given.get("address"))
+        secret = secret.strip()
+        if not secret and found is not None and found.address == base:
+            secret = sealed.opened(equipment.SEALED, found.secret) or ""
+        if not secret:
+            raise equipment.Refused("connector_secret")
+        joined = await equipment.joined(vendor, base, secret, wanted)
+    except equipment.Refused as refused:
+        return JsonResponse({"error": refused.problem, "detail": refused.detail}, status=422)
+    saved = await _connector_saved(request.user, site, found, vendor, base, secret, joined)
+    await database(entries.wrote)(
+        Kind.SETTING_CHANGED,
+        request=request,
+        setting="network_connector",
+        name=f"{site.name}: {saved.address}",
+        change="changed" if found else "added",
+        secret=True,
+    )
+    return JsonResponse({"connector": _connector(saved)}, status=200 if found else 201)
+
+
+@api("POST", confirmed=("POST",))
+async def site_connectors(request, pk: int):
+    """A connector to the system the site's switches and access points are managed with, joined
+    with the secret given and its certificate taken."""
+    site, _ = await _connector_of(request.user, pk, None)
+    return await _connector_written(request, site, None)
+
+
+@api("PUT", "DELETE", confirmed=("PUT", "DELETE"))
+async def site_connector(request, pk: int, connector: int):
+    """The connector joined again, with the secret kept where none is given for the same
+    address and its certificate taken anew; DELETE forgets it."""
+    site, found = await _connector_of(request.user, pk, connector)
+    if request.method == "PUT":
+        return await _connector_written(request, site, found)
+    await database(found.delete)()
+    await database(entries.wrote)(
+        Kind.SETTING_CHANGED,
+        request=request,
+        setting="network_connector",
+        name=f"{site.name}: {found.address}",
+        change="removed",
+    )
+    return HttpResponse(status=204)
