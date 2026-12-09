@@ -1011,6 +1011,7 @@ export const hr = {
   'sites.map.physical': 'Fizički',
   'sites.map.logical': 'Logički',
   'sites.map.unplaced': 'Mjesto nepoznato',
+  'sites.map.offline': 'Isključeni uređaji',
   'sites.map.held': 'Uređaji: {count}',
   'sites.map.on': 'Na mreži',
   'sites.map.off': 'Isključeni',

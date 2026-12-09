@@ -1016,6 +1016,7 @@ export const en: Record<MessageKey, string> = {
   'sites.map.physical': 'Physical',
   'sites.map.logical': 'Logical',
   'sites.map.unplaced': 'Place unknown',
+  'sites.map.offline': 'Offline devices',
   'sites.map.held': 'Devices: {count}',
   'sites.map.on': 'On the network',
   'sites.map.off': 'Off',

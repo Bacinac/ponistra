@@ -2,12 +2,12 @@
 the floating addresses each holds, its segments, and what stands on each, the machines' guests,
 the site's devices and the strangers its DHCP gave an address to. Drawn from the site's model and
 what its machines answer now (ponistra-os `agent/API.md`: Network executor, Pair, guests), each
-node with the worst fault its user is told of; the page only lays it out."""
+node with its state on the network, a machine's other faults left to its own page; the page only
+lays it out."""
 
 import asyncio
 import ipaddress
 import json
-import re
 from dataclasses import replace
 from datetime import datetime
 
@@ -17,18 +17,11 @@ from apps.computers import link
 from apps.computers.models import Computer
 from apps.containers import course
 from apps.core.asyncdb import database
-from apps.health.models import Problem
 
 from . import equipment
 from .models import Connector, Site
 
 ASKED = ("/v1/netexec", "/v1/pair", "/v1/guests")
-RANK = {"ok": 0, "warning": 1, "critical": 2}
-# Where a fault of a machine or of a guest points (`computers.faults`, `containers.faults`).
-MACHINE = re.compile(r"/computers/([0-9a-f-]{36})(?:/system)?")
-GUEST = re.compile(
-    r"/computers/(?:containers/)?([0-9a-f-]{36})/(?:guests/)?([A-Za-z0-9-]+)(?:/.*)?"
-)
 # A guest's own interfaces that are no address on the site: Docker's and Incus's bridges inside it.
 INNER = ("docker", "br-", "veth", "lo", "incusbr", "virbr")
 
@@ -56,15 +49,9 @@ async def _asked(computer: Computer, account: str) -> dict:
 
 
 @database
-def _known(site: Site, user) -> tuple[dict[str, Computer], list[tuple[str, str]]]:
+def _known(site: Site) -> dict[str, Computer]:
     ids = [each["computer"] for each in site.model.get("machines", [])]
-    computers = {str(each.pk): each for each in Computer.objects.filter(pk__in=ids)}
-    faults = list(
-        Problem.objects.filter(users__contains=[user.pk], raised_at__isnull=False).values_list(
-            "url", "severity"
-        )
-    )
-    return computers, faults
+    return {str(each.pk): each for each in Computer.objects.filter(pk__in=ids)}
 
 
 @database
@@ -91,24 +78,6 @@ def _via(
 def _hung(gear: dict[str, equipment.Device], client) -> str | None:
     """The switch's or access point's node a client hangs on, where the site reads it."""
     return f"unifi:{client.via}" if client is not None and client.via in gear else None
-
-
-def _worse(held: str, other: str) -> str:
-    return other if RANK.get(other, 0) > RANK.get(held, 0) else held
-
-
-def _faulted(faults: list[tuple[str, str]]) -> dict[str, str]:
-    """The worst severity told of each machine (by its id) and guest (`<id>/<name>`)."""
-    found: dict[str, str] = {}
-    for url, severity in faults:
-        if matched := MACHINE.fullmatch(url):
-            key = matched[1]
-        elif matched := GUEST.fullmatch(url):
-            key = f"{matched[1]}/{matched[2]}"
-        else:
-            continue
-        found[key] = _worse(found.get(key, "ok"), severity)
-    return found
 
 
 def _within(address: str, segments: list[dict]) -> dict | None:
@@ -159,7 +128,8 @@ class Graph:
 
 def _unsegmented(graph: Graph) -> None:
     """The wiring alone: segments leave the picture, and what stood in one only for want of a
-    port or access point stands in one holder whose place is not known."""
+    port or access point stands among the devices offline, or, on the network, where its place is
+    not known (behind a switch no system reads)."""
     kept, moved = [], set()
     for each in graph.edges:
         source, target = each["source"], each["target"]
@@ -172,10 +142,10 @@ def _unsegmented(graph: Graph) -> None:
     graph.edges = kept
     for key in [each for each in graph.nodes if each.startswith("segment:")]:
         del graph.nodes[key]
-    if moved:
-        graph.node("unplaced", "unplaced", "")
-        for key in sorted(moved, key=list(graph.nodes).index):
-            graph.edge("unplaced", key)
+    for key in sorted(moved, key=list(graph.nodes).index):
+        holder = "offline" if graph.nodes[key]["state"] in ("off", "unseen") else "unplaced"
+        graph.node(holder, holder, "")
+        graph.edge(holder, key)
 
 
 async def drawn(site: Site, user, view: str = "physical") -> dict:
@@ -184,8 +154,7 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
     reads it, logical the segments and what stands in each; without equipment read, logical."""
     doc = site.model
     account = link.account(user)
-    computers, faults = await _known(site, user)
-    faulted = _faulted(faults)
+    computers = await _known(site)
     linked = [pk for pk in computers if link.connected(computers[pk])]
     connectors = await _connectors(site)
     reading, *answers = await asyncio.gather(
@@ -245,10 +214,13 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             role=pair.get("role") or "",
             addresses=[each["addresses"][pk] for each in segments if each["addresses"].get(pk)],
             floating=held,
+            # The network's state alone: off its link, or fenced out of the pair.
             state=(
-                faulted.get(pk, "ok")
-                if computer and pk in said
-                else _worse("off", faulted.get(pk, "ok"))
+                "off"
+                if not (computer and pk in said)
+                else "warning"
+                if pair.get("role") == "fenced"
+                else "ok"
             ),
         )
         if seen:
@@ -352,7 +324,7 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
                 url=f"/computers/{pk}/guests/{name}",
                 addresses=addresses,
                 containers=len(sample.places) if sample else None,
-                state=_worse(state, faulted.get(f"{pk}/{name}", "ok")),
+                state=state,
             )
             taken.update(addresses)
             on = next(filter(None, (_within(each, segments) for each in addresses)), None)

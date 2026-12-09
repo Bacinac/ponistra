@@ -21,8 +21,8 @@
     "backend/apps/network/sites.py#caught_up": "48ea35a9ae1c",
     "backend/apps/network/views.py#site_list": "d548e46ac6bb",
     "backend/apps/network/views.py#site": "85664067750e",
-    "frontend/src/computers/siteMap.tsx#SiteMapView": "b6b4fa674db4",
-    "backend/apps/network/graph.py#drawn": "b4cfee5070c1",
+    "frontend/src/computers/siteMap.tsx#SiteMapView": "280509dc8b2c",
+    "backend/apps/network/graph.py#drawn": "cd18eaebceb0",
     "backend/apps/network/views.py#site_map": "81d0b97903ef"
   }
 }

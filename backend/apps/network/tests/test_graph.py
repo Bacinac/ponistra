@@ -8,8 +8,6 @@ from apps.access.tests.test_access import JSON, person
 from apps.computers import link
 from apps.computers.models import Computer
 from apps.computers.tests.test_computers import administrator
-from apps.health.models import Problem
-from apps.users.models import User
 
 from .test_sites import SITES, agents, elsewhere, house, machines  # noqa: F401
 
@@ -103,16 +101,6 @@ def test_the_map_draws_the_site_from_its_model_and_what_its_machines_tell(told):
             {"name": "copy", "status": "Stopped", "standby_copy": True, "addresses": []},
         ],
     }
-    Problem.objects.create(
-        source="computers",
-        key=f"{prd}/guest/old/",
-        kind="guest",
-        severity="critical",
-        url=f"/computers/{prd}/guests/old",
-        users=[User.objects.get(email="admin@example.com").pk],
-        since=timezone.now(),
-        raised_at=timezone.now(),
-    )
     drawn = staff.get(f"{SITES}/{created['id']}/map").json()
     nodes = {each["id"]: each for each in drawn["nodes"]}
     edges = {(each["source"], each["target"]) for each in drawn["edges"]}
@@ -141,7 +129,8 @@ def test_the_map_draws_the_site_from_its_model_and_what_its_machines_tell(told):
     konoba = nodes[f"guest:{prd}/konoba"]
     assert konoba["name"] == "Konoba" and konoba["addresses"] == ["192.168.1.105"]
     assert ("segment:lan", f"guest:{prd}/konoba") in edges
-    assert nodes[f"guest:{prd}/old"]["state"] == "critical"
+    # The map tells the network's state, a stopped guest as off, whatever else is wrong with it.
+    assert nodes[f"guest:{prd}/old"]["state"] == "off"
     assert (f"machine:{prd}", f"guest:{prd}/old") in edges
     assert f"guest:{prd}/copy" not in nodes
     # A device seen by its lease, one with a fixed address that no lease tells of, one not seen;

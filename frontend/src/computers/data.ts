@@ -519,6 +519,7 @@ export interface SiteMapNode {
     | 'machine'
     | 'segment'
     | 'unplaced'
+    | 'offline'
     | 'guest'
     | 'device'
     | 'stranger'

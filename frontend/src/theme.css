@@ -182,6 +182,7 @@
   color-scheme: inherit;
   --xy-edge-stroke: var(--muted);
   --xy-background-color: transparent;
+  --xy-attribution-background-color: transparent;
 }
 
 .react-flow__edge-textbg {
@@ -201,4 +202,8 @@
 
 .react-flow__controls-button:hover {
   background: var(--hover);
+}
+
+.react-flow__attribution a {
+  color: var(--muted);
 }

@@ -28,7 +28,13 @@ const SITE = {
     },
   ],
   devices: [
-    { name: 'nvr', mac: 'cc:00:00:00:00:01', segment: 'lan', address: '', everywhere: false },
+    {
+      name: 'nvr',
+      mac: 'cc:00:00:00:00:01',
+      segment: 'lan',
+      address: '',
+      everywhere: false,
+    },
   ],
   names: [],
   blocked: [],
@@ -41,7 +47,13 @@ const SITE = {
 const MAP = {
   nodes: [
     { id: 'internet', kind: 'internet', name: '', state: 'ok' },
-    { id: 'upstream', kind: 'upstream', name: '', state: 'ok', addresses: ['192.168.100.1'] },
+    {
+      id: 'upstream',
+      kind: 'upstream',
+      name: '',
+      state: 'ok',
+      addresses: ['192.168.100.1'],
+    },
     {
       id: 'prd',
       kind: 'machine',
@@ -105,7 +117,9 @@ test('the site map draws the network left to right and a stranger becomes a devi
   page,
 }) => {
   await page.route('**/api/network/sites', (route) =>
-    route.fulfill({ json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] } }),
+    route.fulfill({
+      json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] },
+    }),
   );
   await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: MAP }));
   await page.goto('/computers/sites/3');
@@ -136,7 +150,9 @@ test('the site map draws the network left to right and a stranger becomes a devi
 
 test('the site map fits whole into its view as a frame opens', async ({ page }) => {
   await page.route('**/api/network/sites', (route) =>
-    route.fulfill({ json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] } }),
+    route.fulfill({
+      json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] },
+    }),
   );
   await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: MAP }));
   await page.goto('/computers/sites/3');
@@ -157,4 +173,42 @@ test('the site map fits whole into its view as a frame opens', async ({ page }) 
   await map.locator('.react-flow__node').filter({ hasText: 'lan' }).first().click();
   await expect(map.getByText('Konoba')).toBeVisible();
   await expect(inside).toPass();
+});
+
+test('a site map wider than its view is fitted whole', async ({ page }) => {
+  const chain = Array.from({ length: 8 }, (_, at) => ({
+    id: `s${at}`,
+    kind: 'switch',
+    name: `Switch ${at}`,
+    state: 'ok',
+  }));
+  const wide = {
+    ...MAP,
+    nodes: [...MAP.nodes, ...chain],
+    edges: [
+      ...MAP.edges,
+      { id: 'w', source: 'prd', target: 's0' },
+      ...chain.slice(1).map((each, at) => ({
+        id: `w${at}`,
+        source: `s${at}`,
+        target: each.id,
+      })),
+    ],
+  };
+  await page.route('**/api/network/sites', (route) =>
+    route.fulfill({
+      json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] },
+    }),
+  );
+  await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: wide }));
+  await page.goto('/computers/sites/3');
+  await page.getByRole('tab', { name: 'Karta' }).click();
+  const map = page.getByLabel('Karta', { exact: true }).locator('.react-flow');
+  await expect(map.getByText('Switch 6')).toBeVisible();
+  const view = (await map.boundingBox())!;
+  for (const name of ['Internet', 'Switch 6']) {
+    const box = (await map.locator('.react-flow__node').filter({ hasText: name }).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(view.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width);
+  }
 });

@@ -62,9 +62,17 @@ const KINDS: Record<SiteMapNode['kind'], MessageKey> = {
   switch: 'sites.map.switch',
   ap: 'sites.map.ap',
   unplaced: 'sites.map.unplaced',
+  offline: 'sites.map.offline',
 };
 // What holds what stands or hangs on it and on nothing else in a frame; a segment is one even empty.
-const FRAMES = new Set<SiteMapNode['kind']>(['segment', 'switch', 'ap', 'machine', 'unplaced']);
+const FRAMES = new Set<SiteMapNode['kind']>([
+  'segment',
+  'switch',
+  'ap',
+  'machine',
+  'unplaced',
+  'offline',
+]);
 const ROLES: Record<string, MessageKey> = {
   active: 'sites.map.role.active',
   standby: 'sites.map.role.standby',
@@ -202,18 +210,48 @@ export function laidOut(
   const graph = new dagre.graphlib.Graph();
   graph.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 48 });
   graph.setDefaultEdgeLabel(() => ({}));
-  for (const node of map.nodes) {
-    if (on.has(node.id)) continue;
+  // The active router stands on the line from the internet to the switch; the others are laid out
+  // apart and drawn above it, their lines a bypass around it.
+  const active = map.nodes.find((node) => node.router && node.role === 'active');
+  const aside = new Set(
+    active ? map.nodes.filter((node) => node.router && node !== active).map((node) => node.id) : [],
+  );
+  const size = (node: SiteMapNode) => {
     const frame = frames.get(node.id);
-    graph.setNode(
-      node.id,
-      frame?.shut
-        ? { width: WIDTH, height: frame.shut }
-        : (frame ?? { width: WIDTH, height: height(node, open.has(node.id)) }),
-    );
+    return frame?.shut
+      ? { width: WIDTH, height: frame.shut }
+      : frame
+        ? { width: frame.width, height: frame.height }
+        : { width: WIDTH, height: height(node, open.has(node.id)) };
+  };
+  for (const node of map.nodes)
+    if (!on.has(node.id) && !aside.has(node.id)) graph.setNode(node.id, size(node));
+  const fed = new Set(
+    map.edges.filter((edge) => !aside.has(edge.source)).map((edge) => edge.target),
+  );
+  for (const edge of map.edges) {
+    if (on.has(edge.target) || aside.has(edge.target)) continue;
+    if (!aside.has(edge.source)) graph.setEdge(edge.source, edge.target);
+    // What only a router aside leads to is laid out behind the active one.
+    else if (!fed.has(edge.target)) graph.setEdge(active!.id, edge.target);
   }
-  for (const edge of map.edges) if (!on.has(edge.target)) graph.setEdge(edge.source, edge.target);
   dagre.layout(graph);
+  if (active) {
+    const { x, y } = graph.node(active.id);
+    let top = Math.min(
+      ...graph
+        .nodes()
+        .map((id) => graph.node(id))
+        .filter((each) => Math.abs(each.x - x) < 1)
+        .map((each) => each.y - each.height / 2),
+      y,
+    );
+    for (const node of map.nodes.filter((each) => aside.has(each.id))) {
+      const { width, height: high } = size(node);
+      top -= 2 * GAP + high;
+      graph.setNode(node.id, { width, height: high, x, y: top + high / 2 });
+    }
+  }
   const nodes: Drawn[] = [];
   for (const node of map.nodes) {
     if (on.has(node.id)) continue;
@@ -242,7 +280,15 @@ export function laidOut(
       }),
     );
   }
-  const whole = graph.graph();
+  // The picture's bounds, a router drawn above the rest taken in, moved to start at the origin.
+  const placed = nodes.filter((each) => !each.parentId);
+  if (!placed.length) return { nodes, edges: [], width: WIDTH, height: WIDTH };
+  const left = Math.min(...placed.map((each) => each.position.x));
+  const upper = Math.min(...placed.map((each) => each.position.y));
+  const right = Math.max(...placed.map((each) => each.position.x + graph.node(each.id).width));
+  const bottom = Math.max(...placed.map((each) => each.position.y + graph.node(each.id).height));
+  for (const each of placed)
+    each.position = { x: each.position.x - left, y: each.position.y - upper };
   return {
     nodes,
     edges: map.edges
@@ -253,8 +299,8 @@ export function laidOut(
         target: edge.target,
         ...(wireless.has(edge.target) && { style: { strokeDasharray: '4 4' } }),
       })),
-    width: whole.width ?? WIDTH,
-    height: whole.height ?? WIDTH,
+    width: right - left,
+    height: bottom - upper,
   };
 }
 
@@ -523,7 +569,6 @@ export function SiteMapView({
           elementsSelectable={false}
           zoomOnScroll={false}
           preventScrolling={false}
-          proOptions={{ hideAttribution: true }}
           onNodeClick={(_, { id, parentId }) =>
             !parentId &&
             setOpen((was) => {

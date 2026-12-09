@@ -221,7 +221,13 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
                     "mac": "dd:00:00:00:00:01",
                     "address": "192.168.1.40",
                     "expires": "2999-01-01T00:00:00+00:00",
-                }
+                },
+                {
+                    "network": "lan",
+                    "mac": "dd:00:00:00:00:02",
+                    "address": "192.168.1.41",
+                    "expires": "2999-01-01T00:00:00+00:00",
+                },
             ]
         }
     }
@@ -237,21 +243,23 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
     assert "unifi:aa:aa:aa:aa:aa:aa" not in nodes
     edges = {(each["source"], each["target"]) for each in drawn["edges"]}
     # Wired: the switch hangs on the routers, what the controller sees hangs on its switch or
-    # access point and tells its segment, and what it does not see stands where its place is not
-    # known; segments are no part of the wiring.
+    # access point and tells its segment, and what it does not see stands among the devices
+    # offline; segments are no part of the wiring.
     assert (f"machine:{prd}", f"unifi:{SWITCH}") in edges
     assert (f"unifi:{SWITCH}", "device:cc:00:00:00:00:03") in edges
     assert (f"unifi:{AP}", "stranger:dd:00:00:00:00:01") in edges
     assert (f"unifi:{SWITCH}", "stranger:dd:00:00:00:00:09") in edges
     assert drawn["view"] == "physical"
     assert not any(each["kind"] == "segment" for each in drawn["nodes"])
-    assert ("unplaced", "device:ee:00:00:00:00:01") in edges
+    assert ("offline", "device:ee:00:00:00:00:01") in edges
+    # On the network by its lease but on no port the system reads: its place is not known.
+    assert ("unplaced", "stranger:dd:00:00:00:00:02") in edges
     assert nodes["device:ee:00:00:00:00:01"]["network"] == "lan"
     # The router the controller does not see hangs on the top switch through its port upward,
     # and a machine it sees hangs on its port.
     assert nodes[f"machine:{prd}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 9}
     assert (f"unifi:{SWITCH}", f"machine:{dev}") in edges
-    assert ("unplaced", f"machine:{dev}") not in edges
+    assert ("offline", f"machine:{dev}") not in edges
     assert nodes[f"machine:{dev}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 8}
     assert nodes["device:cc:00:00:00:00:03"]["network"] == "lan"
     tv = nodes["device:cc:00:00:00:00:03"]
