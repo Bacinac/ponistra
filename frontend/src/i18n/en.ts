@@ -842,7 +842,9 @@ export const en: Record<MessageKey, string> = {
   'computers.error.site_device_name': "The device's name is not valid or repeats.",
   'computers.error.site_device_mac': "The device's MAC address is not valid or repeats.",
   'computers.error.site_device_segment': 'The device has no segment.',
-  'computers.error.site_device_address': "The device's address is outside its segment or repeats.",
+  'computers.error.site_device_address':
+    "The device's address is outside its segment or is already a gateway's, a computer's or another device's.",
+  'computers.error.site_device_title': "The device's display name is longer than 100 characters.",
   'computers.error.site_record_name': 'The DNS name is not valid.',
   'computers.error.site_record_address': "The DNS name's address is not valid.",
   'computers.error.site_blocked': 'A blocked name is not valid.',
@@ -857,7 +859,8 @@ export const en: Record<MessageKey, string> = {
   'computers.error.site_forward_protocol': 'The forwarding protocol is not valid.',
   'computers.error.site_forward_target':
     'The target must be an IP address or a device with a fixed address.',
-  'computers.error.site_floating_address': 'The floating address is not valid.',
+  'computers.error.site_floating_address':
+    "The floating address is not valid or is already a gateway's, a computer's or a device's.",
   'computers.error.site_floating_role': "The floating address's use is not valid.",
   'computers.error.site_witness_address': "The witness's address is not valid.",
   'computers.error.site_elsewhere_machines':
@@ -979,6 +982,8 @@ export const en: Record<MessageKey, string> = {
   'sites.search': 'Search devices',
   'sites.allSegments': 'All segments',
   'sites.online': 'On the network',
+  'sites.displayName': 'Display name',
+  'sites.addressTaken': 'Address already taken',
   'computers.error.not_kept': 'The computer has not handed it over yet.',
   'computers.error.secret_unreadable': 'The stored secret cannot be opened.',
   'computers.error.invalid_network': 'The network address is not valid.',

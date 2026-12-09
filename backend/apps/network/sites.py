@@ -402,12 +402,18 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
         device_macs.add(mac)
         devices[device_name] = {
             "name": device_name,
+            "title": _text(each.get("title") or "", "device_title", device_name, 100),
             "mac": mac,
             "segment": segment["name"],
             "address": address,
             "everywhere": each.get("everywhere") is True,
         }
+    # One address, one holder: a device's fixed address is neither a gateway, a computer's own
+    # address, another device's nor a floating one (a witness may well be a device).
     taken: dict[str, str] = {}
+    for segment in segments.values():
+        for held in (segment["gateway"], *segment["addresses"].values()):
+            taken[held] = segment["name"]
     for device in devices.values():
         if device["address"]:
             if device["address"] in taken:
@@ -475,6 +481,9 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     for each in _items(given.get("floating"), "floating_address", 64):
         found = _on_segment(each, segments, "floating_address")
         found["role"] = _choice(each.get("role"), FLOATS, "floating_role", found["address"])
+        if found["address"] in taken:
+            raise Invalid("floating_address", found["address"])
+        taken[found["address"]] = found["address"]
         if elsewhere and found["role"] == "token":
             raise Invalid("elsewhere_token", found["address"])
         floating.append(found)
@@ -555,7 +564,8 @@ def machine_model(
         "ports": [port(each) for each in doc["ports"]],
         "segments": doc["segments"],
         "devices": [
-            {key: value for key, value in each.items() if value != ""} for each in doc["devices"]
+            {key: value for key, value in each.items() if value != "" and key != "title"}
+            for each in doc["devices"]
         ],
         "names": doc["names"],
         "blocked": doc["blocked"],

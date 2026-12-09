@@ -403,6 +403,7 @@ export interface SiteSegment {
 }
 
 export interface SiteDevice {
+  title?: string;
   name: string;
   mac: string;
   segment: string;

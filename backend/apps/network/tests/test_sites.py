@@ -157,6 +157,7 @@ def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
     assert site["ports"][0]["mac"] == "aa:00:00:00:00:01"
     assert site["devices"][0] == {
         "name": "ponistra",
+        "title": "",
         "mac": "cc:00:00:00:00:01",
         "segment": "lan",
         "address": "192.168.1.106",
@@ -171,6 +172,7 @@ def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
     assert sent["services"][0]["target"] == "192.168.1.106:443"
     assert sent["forwards"][0]["target"] == "192.168.1.106"
     assert "address" not in sent["devices"][1]
+    assert all("title" not in each for each in sent["devices"])
 
     asked.clear()
     address = f"{SITES}/{site['id']}"
@@ -209,6 +211,9 @@ def test_what_does_not_hold_is_refused_by_name(agents):
         "port_mac": lambda g: g["ports"][1].update(mac=g["ports"][0]["mac"]),
         "wan_dns": lambda g: g["ports"][1].update(dns=[]),
         "device_segment": lambda g: g["devices"][0].update(segment="dmz"),
+        "device_title": lambda g: g["devices"][0].update(title="x" * 101),
+        "device_address": lambda g: g["devices"][0].update(address=g["segments"][0]["gateway"]),
+        "floating_address": lambda g: g["floating"][0].update(address=g["devices"][0]["address"]),
         "service_target": lambda g: g["services"][0].update(target="nvr"),
         "service_reach": lambda g: g["services"][0].update(reach="inside"),
         "forward_port": lambda g: g["forwards"][0].update(port="7000-7100", target_port=7000),

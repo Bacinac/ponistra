@@ -839,7 +839,9 @@ export const hr = {
   'computers.error.site_device_name': 'Naziv uređaja nije valjan ili se ponavlja.',
   'computers.error.site_device_mac': 'MAC adresa uređaja nije valjana ili se ponavlja.',
   'computers.error.site_device_segment': 'Uređaj nema segment.',
-  'computers.error.site_device_address': 'Adresa uređaja nije u segmentu ili se ponavlja.',
+  'computers.error.site_device_address':
+    'Adresa uređaja nije u segmentu ili je već adresa pristupnika, računala ili drugog uređaja.',
+  'computers.error.site_device_title': 'Naziv za prikaz uređaja dulji je od 100 znakova.',
   'computers.error.site_record_name': 'DNS ime nije valjano.',
   'computers.error.site_record_address': 'Adresa DNS imena nije valjana.',
   'computers.error.site_blocked': 'Blokirano ime nije valjano.',
@@ -854,7 +856,8 @@ export const hr = {
   'computers.error.site_forward_protocol': 'Protokol prosljeđivanja nije valjan.',
   'computers.error.site_forward_target':
     'Cilj prosljeđivanja mora biti IP adresa ili uređaj sa stalnom adresom.',
-  'computers.error.site_floating_address': 'Plutajuća adresa nije valjana.',
+  'computers.error.site_floating_address':
+    'Plutajuća adresa nije valjana ili je već adresa pristupnika, računala ili uređaja.',
   'computers.error.site_floating_role': 'Namjena plutajuće adrese nije valjana.',
   'computers.error.site_witness_address': 'Adresa svjedoka nije valjana.',
   'computers.error.site_elsewhere_machines':
@@ -974,6 +977,8 @@ export const hr = {
   'sites.search': 'Pretraži uređaje',
   'sites.allSegments': 'Svi segmenti',
   'sites.online': 'Na mreži',
+  'sites.displayName': 'Naziv za prikaz',
+  'sites.addressTaken': 'Adresa je već zauzeta',
   'computers.error.not_kept': 'Računalo ga još nije predalo.',
   'computers.error.secret_unreadable': 'Pohranjena tajna ne može se otvoriti.',
   'computers.error.invalid_network': 'Adresa mreže nije valjana.',

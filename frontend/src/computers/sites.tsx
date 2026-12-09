@@ -10,6 +10,7 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
 import { Tabs } from '../machines/Tabs';
+import { ActionsMenu, MenuItem } from '../menu';
 import { button, field, primaryButton, sideRow } from '../styles';
 import {
   computerApi,
@@ -160,6 +161,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
     setSeen(stored);
   }
   const changed = !site || JSON.stringify(draft) !== JSON.stringify(stored);
+  const taken = [...clashes(draft)];
   const set = (change: Partial<SiteDoc>) => setDraft((given) => ({ ...given, ...change }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -177,7 +179,11 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
         <Headed
           heading={site ? site.name : t('sites.add')}
           action={
-            <button type="submit" className={primaryButton} disabled={!changed || saved.isPending}>
+            <button
+              type="submit"
+              className={primaryButton}
+              disabled={!changed || saved.isPending || taken.length > 0}
+            >
               {t('sites.save')}
             </button>
           }
@@ -185,6 +191,11 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
           {site && (
             <p className="text-xs text-muted">
               {t('sites.revision')} {formatNumber(site.revision)} · {formatDate(site.changed_at)}
+            </p>
+          )}
+          {taken.length > 0 && (
+            <p role="alert" className="text-sm text-danger">
+              {t('sites.addressTaken')}: {taken.join(', ')}
             </p>
           )}
           {saved.error && <Refusal error={saved.error} />}
@@ -462,17 +473,12 @@ function Items<T extends object>({
   disabled,
   shown,
   filters,
-  seed,
-  onSeedClosed,
 }: {
   kind: Kind<T>;
   items: T[];
   /** Which items the list shows; removing and editing still work on all of them. */
   shown?: (item: T) => boolean;
   filters?: ReactNode;
-  /** A new item to open the dialog with, until `onSeedClosed`. */
-  seed?: T | null;
-  onSeedClosed?: () => void;
   /** The list as it now stands; `was` and `now` where one item was edited. */
   change: (items: T[], was?: T, now?: T) => void;
   disabled?: boolean;
@@ -533,19 +539,6 @@ function Items<T extends object>({
             );
           }}
         </ChoiceList>
-      )}
-      {!edited && seed && (
-        <ItemDialog
-          heading={t(kind.add)}
-          kind={kind}
-          item={undefined}
-          seed={seed}
-          onClose={() => onSeedClosed?.()}
-          onDone={(now) => {
-            change([...items, now], undefined, now);
-            onSeedClosed?.();
-          }}
-        />
       )}
       {edited && (
         <ItemDialog
@@ -975,16 +968,34 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
 const segmentChoices = (draft: SiteDoc) =>
   draft.segments.map((each) => [each.name, each.name] as const);
 
+/** The addresses held more than once among the gateways, the computers' own addresses, the
+ * devices' fixed ones and the floating ones; the server refuses such a site. */
+function clashes(draft: SiteDoc): Set<string> {
+  const held = [
+    ...draft.segments.flatMap((each) => [each.gateway, ...Object.values(each.addresses)]),
+    ...draft.devices.map((each) => each.address),
+    ...draft.floating.map((each) => each.address),
+  ].filter(Boolean);
+  return new Set(held.filter((each, at) => held.indexOf(each) !== at));
+}
+
+type DeviceColumn = 'title' | 'name' | 'address' | 'mac' | 'segment';
+
+const byAddress = (a: string, b: string) =>
+  (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, undefined, { numeric: true });
+
 function Devices({ draft, set }: Part) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [segment, setSegment] = useState('');
-  const [seed, setSeed] = useState<SiteDevice | null>(null);
+  const [sort, setSort] = useState<DeviceColumn>('address');
+  const [adding, setAdding] = useState<{ seed?: SiteDevice } | null>(null);
   const sought = query.trim().toLowerCase();
   const kind: Kind<SiteDevice> = {
     title: 'sites.devices',
     add: 'sites.device.add',
     inputs: () => [
+      { key: 'title', label: t('sites.displayName'), kind: 'text' },
       { key: 'name', label: t('sites.name'), kind: 'text' },
       { key: 'mac', label: t('sites.mac'), kind: 'text' },
       { key: 'segment', label: t('sites.segment'), kind: 'choice', options: segmentChoices(draft) },
@@ -992,68 +1003,244 @@ function Devices({ draft, set }: Part) {
       { key: 'everywhere', label: t('sites.everywhere'), kind: 'check' },
     ],
     blank: () => ({
+      title: '',
       name: '',
       mac: '',
       segment: draft.segments[0]?.name ?? '',
       address: '',
       everywhere: false,
     }),
-    open: (item) => ({ ...item }),
+    open: (item) => ({ ...item, title: item.title ?? '' }),
     close: (values) => ({
+      title: text(values, 'title'),
       name: text(values, 'name').toLowerCase(),
       mac: text(values, 'mac').toLowerCase(),
       segment: text(values, 'segment'),
       address: text(values, 'address'),
       everywhere: values.everywhere === true,
     }),
-    row: (item) => [
-      item.name,
-      joined(item.segment, item.address, item.mac, item.everywhere && t('sites.everywhere')),
-    ],
+    row: (item) => [item.name, joined(item.segment, item.address, item.mac)],
   };
+  const change = (devices: SiteDevice[], was?: SiteDevice, now?: SiteDevice) => {
+    const renamed = <T extends { target: string }>(items: T[]) =>
+      was && now && was.name !== now.name
+        ? items.map((each) => (each.target === was.name ? { ...each, target: now.name } : each))
+        : items;
+    set({ devices, services: renamed(draft.services), forwards: renamed(draft.forwards) });
+  };
+  const edit = (was: SiteDevice, patch: Partial<SiteDevice>) => {
+    const now = { ...was, ...patch };
+    change(
+      draft.devices.map((each) => (each === was ? now : each)),
+      was,
+      now,
+    );
+  };
+  const shown = draft.devices
+    .filter(
+      (device) =>
+        (!segment || device.segment === segment) &&
+        (!sought ||
+          [device.title ?? '', device.name, device.address, device.mac].some((each) =>
+            each.toLowerCase().includes(sought),
+          )),
+    )
+    .sort((a, b) =>
+      sort === 'address'
+        ? byAddress(a.address, b.address)
+        : (a[sort] ?? '').localeCompare(b[sort] ?? '') || byAddress(a.address, b.address),
+    );
+  const columns: [DeviceColumn, MessageKey][] = [
+    ['title', 'sites.displayName'],
+    ['name', 'sites.name'],
+    ['address', 'sites.fixedAddress'],
+    ['mac', 'sites.mac'],
+    ['segment', 'sites.segment'],
+  ];
+  const cell = 'px-1 py-1';
+  const taken = clashes(draft);
   return (
     <>
-      <OnNetwork draft={draft} onAdd={setSeed} />
-      <Items
-        kind={kind}
-        items={draft.devices}
-        disabled={draft.segments.length === 0}
-        seed={seed}
-        onSeedClosed={() => setSeed(null)}
-        shown={(device) =>
-          (!segment || device.segment === segment) &&
-          (!sought ||
-            [device.name, device.address, device.mac].some((each) => each.includes(sought)))
+      <OnNetwork draft={draft} onAdd={(seed) => setAdding({ seed })} />
+      <Headed
+        heading={t('sites.devices')}
+        action={
+          <button
+            type="button"
+            className={button}
+            disabled={draft.segments.length === 0}
+            onClick={() => setAdding({})}
+          >
+            <Plus size={16} aria-hidden />
+            {t('sites.device.add')}
+          </button>
         }
-        filters={
-          <div className={inline}>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('sites.search')}
-              aria-label={t('sites.search')}
-              className={field}
-            />
-            <Picker
-              label={t('sites.segment')}
-              value={segment}
-              options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
-              onChange={setSegment}
-            />
+      >
+        <div className={inline}>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('sites.search')}
+            aria-label={t('sites.search')}
+            className={field}
+          />
+          <Picker
+            label={t('sites.segment')}
+            value={segment}
+            options={[['', t('sites.allSegments')], ...segmentChoices(draft)]}
+            onChange={setSegment}
+          />
+        </div>
+        {shown.length > 0 && (
+          <div className="overflow-x-auto">
+            <table aria-label={t('sites.devices')} className="w-full border-collapse text-sm">
+              <thead className="text-left text-muted">
+                <tr className="border-b border-line">
+                  {columns.map(([column, label]) => (
+                    <th
+                      key={column}
+                      className="px-1 py-2 font-normal"
+                      aria-sort={sort === column ? 'ascending' : undefined}
+                    >
+                      <button type="button" onClick={() => setSort(column)}>
+                        {t(label)}
+                      </button>
+                    </th>
+                  ))}
+                  <th className="px-1 py-2 font-normal">{t('sites.everywhere')}</th>
+                  <th className="w-10" />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((device) => (
+                  <tr key={draft.devices.indexOf(device)} className="border-b border-line">
+                    <td className={cell}>
+                      <CellText
+                        label={`${t('sites.displayName')}: ${device.name}`}
+                        value={device.title ?? ''}
+                        onCommit={(title) => edit(device, { title })}
+                      />
+                    </td>
+                    <td className={cell}>
+                      <CellText
+                        label={`${t('sites.name')}: ${device.name}`}
+                        value={device.name}
+                        onCommit={(name) => edit(device, { name: name.toLowerCase() })}
+                      />
+                    </td>
+                    <td className={cell}>
+                      <CellText
+                        label={`${t('sites.fixedAddress')}: ${device.name}`}
+                        invalid={taken.has(device.address)}
+                        value={device.address}
+                        onCommit={(address) => edit(device, { address })}
+                      />
+                    </td>
+                    <td className={cell}>
+                      <CellText
+                        label={`${t('sites.mac')}: ${device.name}`}
+                        value={device.mac}
+                        onCommit={(mac) => edit(device, { mac: mac.toLowerCase() })}
+                      />
+                    </td>
+                    <td className={cell}>
+                      <select
+                        aria-label={`${t('sites.segment')}: ${device.name}`}
+                        value={device.segment}
+                        onChange={(event) => edit(device, { segment: event.target.value })}
+                        className={cellField}
+                      >
+                        {segmentChoices(draft).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className={`${cell} text-center`}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${t('sites.everywhere')}: ${device.name}`}
+                        checked={device.everywhere}
+                        onChange={(event) => edit(device, { everywhere: event.target.checked })}
+                      />
+                    </td>
+                    <td className="pr-1">
+                      <ActionsMenu>
+                        <MenuItem
+                          icon={Trash2}
+                          label={t('sites.delete')}
+                          onSelect={() => change(draft.devices.filter((each) => each !== device))}
+                        />
+                      </ActionsMenu>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        }
-        change={(devices, was, now) => {
-          const renamed = <T extends { target: string }>(items: T[]) =>
-            was && now
-              ? items.map((each) =>
-                  each.target === was.name ? { ...each, target: now.name } : each,
-                )
-              : items;
-          set({ devices, services: renamed(draft.services), forwards: renamed(draft.forwards) });
-        }}
-      />
+        )}
+      </Headed>
+      {adding && (
+        <ItemDialog
+          heading={t('sites.device.add')}
+          kind={kind}
+          item={undefined}
+          seed={adding.seed}
+          onClose={() => setAdding(null)}
+          onDone={(now) => {
+            change([...draft.devices, now], undefined, now);
+            setAdding(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+const cellField =
+  'w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-1 text-ink hover:border-line focus:border-control focus:bg-surface';
+
+/** A cell's text, taken when it is left or Enter is pressed, so a half typed address or name
+ * renames nothing on the way. */
+function CellText({
+  label,
+  value,
+  invalid,
+  onCommit,
+}: {
+  label: string;
+  value: string;
+  invalid?: boolean;
+  onCommit: (value: string) => void;
+}) {
+  const [typed, setTyped] = useState(value);
+  const [was, setWas] = useState(value);
+  if (value !== was) {
+    setWas(value);
+    setTyped(value);
+  }
+  const commit = () => {
+    const now = typed.trim();
+    if (now !== value) onCommit(now);
+  };
+  return (
+    <input
+      aria-label={label}
+      value={typed}
+      onChange={(event) => setTyped(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commit();
+        }
+        if (event.key === 'Escape') setTyped(value);
+      }}
+      aria-invalid={invalid || undefined}
+      className={`${cellField} aria-invalid:border-danger aria-invalid:text-danger`}
+    />
   );
 }
 

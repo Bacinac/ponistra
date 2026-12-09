@@ -80,13 +80,9 @@ test('a renamed device keeps its publication, and the site is saved whole', asyn
   expect(save).toHaveProperty('disabled', true);
 
   await user.click(screen.getByRole('tab', { name: /^Uređaji/ }));
-  const devices = screen.getByRole('region', { name: 'Uređaji' });
-  await user.click(within(devices).getByRole('button', { name: /nvr/ }));
-  const dialog = await screen.findByRole('dialog');
-  const name = within(dialog).getByLabelText('Naziv');
+  const name = screen.getByLabelText('Naziv: nvr');
   await user.clear(name);
-  await user.type(name, 'snimac');
-  await user.click(within(dialog).getByRole('button', { name: 'Gotovo' }));
+  await user.type(name, 'snimac{Enter}');
   expect(sent).toEqual([]);
 
   await user.click(save);
@@ -243,8 +239,8 @@ test('devices are found by a part of their name, address or MAC and by segment',
   const devices = screen.getByRole('region', { name: 'Uređaji' });
   const shown = () =>
     within(devices)
-      .queryAllByRole('button', { name: /^(nvr|kamera)/ })
-      .map((each) => each.firstElementChild?.textContent);
+      .queryAllByLabelText(/^Naziv: /)
+      .map((each) => (each as HTMLInputElement).value);
   expect(shown()).toEqual(['nvr', 'kamera']);
   await user.type(within(devices).getByLabelText('Pretraži uređaje'), '20.5');
   expect(shown()).toEqual(['kamera']);
@@ -302,5 +298,27 @@ test('a device on the network the site does not know becomes one of its devices'
   await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(screen.queryByRole('list', { name: 'Na mreži' })).toBeNull());
   expect(screen.getByRole('tab', { name: 'Uređaji 2' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
+});
+
+test('an address held twice is marked where it is and the site cannot be saved', async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
+    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Uređaji/ }));
+  const address = screen.getByLabelText('Stalna adresa: nvr');
+  await user.clear(address);
+  await user.type(address, '192.168.1.252{Enter}');
+  expect(address.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByRole('alert').textContent).toContain('192.168.1.252');
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
+  await user.clear(address);
+  await user.type(address, '192.168.1.21{Enter}');
+  expect(address.getAttribute('aria-invalid')).toBeNull();
   expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
 });
