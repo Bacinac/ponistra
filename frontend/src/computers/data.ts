@@ -518,6 +518,7 @@ export interface SiteMapNode {
     | 'upstream'
     | 'machine'
     | 'segment'
+    | 'unplaced'
     | 'guest'
     | 'device'
     | 'stranger'
@@ -557,18 +558,22 @@ export interface SiteMapEdge {
   target: string;
 }
 
+export type SiteMapView = 'physical' | 'logical';
+
 export interface SiteMap {
+  /** Logical where the site's equipment is not read, whichever was asked. */
+  view: SiteMapView;
   nodes: SiteMapNode[];
   edges: SiteMapEdge[];
   connectors: { id: number; address: string; error: string }[];
 }
 
 /** The site's network as the backend draws it; leases change unannounced, so it is read again. */
-export function useSiteMap(id: number) {
+export function useSiteMap(id: number, view: SiteMapView) {
   return useQuery(
     {
-      queryKey: ['network', 'map', id],
-      queryFn: () => getFreshJson<SiteMap>(`/api/network/sites/${id}/map`),
+      queryKey: ['network', 'map', id, view],
+      queryFn: () => getFreshJson<SiteMap>(`/api/network/sites/${id}/map?view=${view}`),
       refetchInterval: 30_000,
     },
     useClient(),

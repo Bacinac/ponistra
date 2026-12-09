@@ -237,18 +237,21 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
     assert "unifi:aa:aa:aa:aa:aa:aa" not in nodes
     edges = {(each["source"], each["target"]) for each in drawn["edges"]}
     # Wired: the switch hangs on the routers, what the controller sees hangs on its switch or
-    # access point and tells its segment, and what it does not see stays in its segment.
+    # access point and tells its segment, and what it does not see stands where its place is not
+    # known; segments are no part of the wiring.
     assert (f"machine:{prd}", f"unifi:{SWITCH}") in edges
     assert (f"unifi:{SWITCH}", "device:cc:00:00:00:00:03") in edges
     assert (f"unifi:{AP}", "stranger:dd:00:00:00:00:01") in edges
     assert (f"unifi:{SWITCH}", "stranger:dd:00:00:00:00:09") in edges
-    assert ("segment:lan", "device:ee:00:00:00:00:01") in edges
+    assert drawn["view"] == "physical"
+    assert not any(each["kind"] == "segment" for each in drawn["nodes"])
+    assert ("unplaced", "device:ee:00:00:00:00:01") in edges
     assert nodes["device:ee:00:00:00:00:01"]["network"] == "lan"
     # The router the controller does not see hangs on the top switch through its port upward,
     # and a machine it sees hangs on its port.
     assert nodes[f"machine:{prd}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 9}
     assert (f"unifi:{SWITCH}", f"machine:{dev}") in edges
-    assert ("segment:lan", f"machine:{dev}") not in edges
+    assert ("unplaced", f"machine:{dev}") not in edges
     assert nodes[f"machine:{dev}"]["via"] == {"name": "USW Lite 8 PoE Down", "port": 8}
     assert nodes["device:cc:00:00:00:00:03"]["network"] == "lan"
     tv = nodes["device:cc:00:00:00:00:03"]
@@ -262,6 +265,21 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
         ["192.168.1.60"],
     )
     assert drawn["connectors"][0]["error"] == ""
+
+    # Logical: the routers lead to the segments, and everything stands in its own, the switches
+    # and access points by their address, still telling what they hang on.
+    logical = staff.get(f"{SITES}/{site['id']}/map?view=logical").json()
+    assert logical["view"] == "logical"
+    edges = {(each["source"], each["target"]) for each in logical["edges"]}
+    assert (f"machine:{prd}", "segment:lan") in edges
+    assert ("segment:lan", f"unifi:{SWITCH}") in edges
+    assert ("segment:lan", "device:cc:00:00:00:00:03") in edges
+    assert ("segment:lan", "stranger:dd:00:00:00:00:01") in edges
+    assert ("segment:lan", f"machine:{dev}") in edges
+    assert not any(each["source"].startswith("unifi:") for each in logical["edges"])
+    tv = {each["id"]: each for each in logical["nodes"]}["device:cc:00:00:00:00:03"]
+    assert tv["via"] == {"name": "USW Lite 8 PoE Down", "port": 2}
+    assert staff.get(f"{SITES}/{site['id']}/map?view=other").status_code == 400
 
 
 def test_a_controller_refusing_its_key_is_noted_and_the_map_still_draws(told, unifi_answers):  # noqa: F811

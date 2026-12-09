@@ -157,9 +157,31 @@ class Graph:
         self.edges.append({"id": f"{source}>{target}", "source": source, "target": target})
 
 
-async def drawn(site: Site, user) -> dict:
+def _unsegmented(graph: Graph) -> None:
+    """The wiring alone: segments leave the picture, and what stood in one only for want of a
+    port or access point stands in one holder whose place is not known."""
+    kept, moved = [], set()
+    for each in graph.edges:
+        source, target = each["source"], each["target"]
+        if target.startswith("segment:"):
+            continue
+        if source.startswith("segment:"):
+            moved.add(target)
+            continue
+        kept.append(each)
+    graph.edges = kept
+    for key in [each for each in graph.nodes if each.startswith("segment:")]:
+        del graph.nodes[key]
+    if moved:
+        graph.node("unplaced", "unplaced", "")
+        for key in sorted(moved, key=list(graph.nodes).index):
+            graph.edge("unplaced", key)
+
+
+async def drawn(site: Site, user, view: str = "physical") -> dict:
     """The site's graph as its machines tell it now; a machine off its link is drawn from the
-    model alone, its guests and leases left out."""
+    model alone, its guests and leases left out. Physical is the wiring as the site's equipment
+    reads it, logical the segments and what stands in each; without equipment read, logical."""
     doc = site.model
     account = link.account(user)
     computers, faults = await _known(site, user)
@@ -178,6 +200,7 @@ async def drawn(site: Site, user) -> dict:
     }
     clients = {each.mac: each for each in reading.clients} if reading else {}
     segments = doc.get("segments", [])
+    wired = bool(gear) and view == "physical"
     graph = Graph()
     internet = graph.node("internet", "internet", "")
     for segment in segments:
@@ -241,26 +264,27 @@ async def drawn(site: Site, user) -> dict:
                 graph.edge(internet, upstream)
             graph.nodes[key]["wan"] = state.get("address") or wan.get("address") or ""
             graph.edge(upstream, key)
-            if seen:
+            if seen and wired:
                 graph.edge(key, _hung(gear, seen))
-        elif seen:
+        elif seen and wired:
             graph.edge(_hung(gear, seen), key)
         for segment in segments:
             if segment["addresses"].get(pk):
                 at = f"segment:{segment['name']}"
                 if wan is not None:
                     graph.edge(key, at)
-                elif not seen:
+                elif not (seen and wired):
                     graph.edge(at, key)
+    outside = None
     if not routers:
         # Another router runs the site: what it is called is not known, only its address.
         lan = next((each for each in segments if each["vlan"] == 0), None)
         if lan is not None:
-            upstream = graph.node(
+            outside = graph.node(
                 f"upstream:{lan['gateway']}", "upstream", "", addresses=[lan["gateway"]]
             )
-            graph.edge(internet, upstream)
-            graph.edge(upstream, f"segment:{lan['name']}")
+            graph.edge(internet, outside)
+            graph.edge(outside, f"segment:{lan['name']}")
     for each in floating:
         if not any(each["address"] in node.get("floating", []) for node in graph.nodes.values()):
             target = f"segment:{each['segment']}" if each.get("segment") else None
@@ -279,12 +303,18 @@ async def drawn(site: Site, user) -> dict:
             via=_via(gear, *each.uplink) if each.uplink else None,
             known=each.mac in known,
         )
-        if each.uplink and each.uplink[0] in gear:
+        if not wired:
+            on = _within(each.address, segments) if each.address else None
+            if on is not None:
+                graph.edge(f"segment:{on['name']}", key)
+        elif each.uplink and each.uplink[0] in gear:
             graph.edge(f"unifi:{each.uplink[0]}", key)
     # A router the system does not see as a client hangs on the switch nothing else is above,
     # through that switch's own port upward when it is the only one; without routers, on its
     # segment.
-    roots = [each for each in gear.values() if not (each.uplink and each.uplink[0] in gear)]
+    roots = [
+        each for each in gear.values() if wired and not (each.uplink and each.uplink[0] in gear)
+    ]
     unseen = [pk for pk in routers if "via" not in graph.nodes[f"machine:{pk}"]]
     upward = [each for each in roots if each.upward]
     for each in roots:
@@ -293,8 +323,8 @@ async def drawn(site: Site, user) -> dict:
             graph.edge(f"machine:{pk}", key)
             if len(unseen) == 1 and upward == [each]:
                 graph.nodes[f"machine:{pk}"]["via"] = {"name": each.name, "port": each.upward}
-        if not routers and (on := _within(each.address, segments) if each.address else None):
-            graph.edge(f"segment:{on['name']}", key)
+        if not routers and outside:
+            graph.edge(outside, key)
 
     taken = {
         address.split("/")[0]
@@ -327,7 +357,7 @@ async def drawn(site: Site, user) -> dict:
             taken.update(addresses)
             on = next(filter(None, (_within(each, segments) for each in addresses)), None)
             graph.nodes[key]["network"] = on["name"] if on else ""
-            if gear:
+            if wired:
                 # Wired, a guest stands on its machine.
                 graph.edge(f"machine:{pk}", key)
             else:
@@ -368,7 +398,7 @@ async def drawn(site: Site, user) -> dict:
             state=state,
             via=_via(gear, client.via, client.port, client) if client else None,
         )
-        _placed(graph, key, _hung(gear, client), device["segment"])
+        _placed(graph, key, _hung(gear, client) if wired else None, device["segment"])
     for mac, lease in sorted(leases.items(), key=lambda item: item[1]["address"]):
         if lease["address"] in taken:
             continue
@@ -387,7 +417,7 @@ async def drawn(site: Site, user) -> dict:
         client = clients.pop(mac, None)
         if client:
             graph.nodes[key]["via"] = _via(gear, client.via, client.port, client)
-        _placed(graph, key, _hung(gear, client), lease["network"])
+        _placed(graph, key, _hung(gear, client) if wired else None, lease["network"])
     for mac, client in sorted(clients.items(), key=lambda item: item[1].address):
         on = _within(client.address, segments) if client.address else None
         if on is None or client.address in taken or mac in gear:
@@ -401,8 +431,11 @@ async def drawn(site: Site, user) -> dict:
             addresses=[client.address],
             via=_via(gear, client.via, client.port, client),
         )
-        _placed(graph, key, _hung(gear, client), on["name"])
+        _placed(graph, key, _hung(gear, client) if wired else None, on["name"])
+    if wired:
+        _unsegmented(graph)
     return {
+        "view": "physical" if wired else "logical",
         "nodes": list(graph.nodes.values()),
         "edges": graph.edges,
         "connectors": [

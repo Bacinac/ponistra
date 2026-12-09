@@ -107,7 +107,7 @@ test('the site map draws the network left to right and a stranger becomes a devi
   await page.route('**/api/network/sites', (route) =>
     route.fulfill({ json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] } }),
   );
-  await page.route('**/api/network/sites/3/map', (route) => route.fulfill({ json: MAP }));
+  await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: MAP }));
   await page.goto('/computers/sites/3');
   await page.getByRole('tab', { name: 'Karta' }).click();
   const map = page.getByLabel('Karta', { exact: true }).locator('.react-flow');
@@ -138,7 +138,7 @@ test('the site map fits whole into its view as a frame opens', async ({ page }) 
   await page.route('**/api/network/sites', (route) =>
     route.fulfill({ json: { sites: [SITE], computers: [{ id: PRD, name: 'prd' }] } }),
   );
-  await page.route('**/api/network/sites/3/map', (route) => route.fulfill({ json: MAP }));
+  await page.route('**/api/network/sites/3/map?*', (route) => route.fulfill({ json: MAP }));
   await page.goto('/computers/sites/3');
   await page.getByRole('tab', { name: 'Karta' }).click();
   const map = page.getByLabel('Karta', { exact: true }).locator('.react-flow');

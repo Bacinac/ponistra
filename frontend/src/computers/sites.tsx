@@ -34,6 +34,7 @@ import {
   type SiteService,
   type SiteWitness,
   type Sites,
+  type SiteMapView as MapView,
 } from './data';
 import { SiteMapView } from './siteMap';
 
@@ -160,6 +161,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   // A change saved elsewhere replaces a draft nobody has touched.
   const [seen, setSeen] = useState(stored);
   const [mapSegment, setMapSegment] = useState('');
+  const [mapView, setMapView] = useState<MapView>('physical');
   const [opened, setOpened] = useState<{ device?: SiteDevice; seed?: SiteDevice } | null>(null);
   if (site?.revision !== base) {
     setBase(site?.revision);
@@ -340,6 +342,17 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                   content: () => (
                     <div className="flex flex-col gap-3">
                       <div className={inline}>
+                        {site.connectors.length > 0 && (
+                          <Picker
+                            label={t('sites.map.view')}
+                            value={mapView}
+                            options={[
+                              ['physical', t('sites.map.physical')],
+                              ['logical', t('sites.map.logical')],
+                            ]}
+                            onChange={(value) => setMapView(value as MapView)}
+                          />
+                        )}
                         <Picker
                           label={t('sites.segment')}
                           value={mapSegment}
@@ -350,6 +363,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                       <SiteMapView
                         site={site.id}
                         segment={mapSegment}
+                        view={site.connectors.length > 0 ? mapView : 'logical'}
                         onDevice={(mac) =>
                           setOpened({ device: draft.devices.find((each) => each.mac === mac) })
                         }

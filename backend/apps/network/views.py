@@ -374,7 +374,10 @@ _site_of = database(_held)
 async def site_map(request, pk: int):
     """The site's network as a graph of what it holds and how, as its machines tell it now."""
     found = await _site_of(request.user, pk)
-    return JsonResponse(await graph.drawn(found, request.user))
+    view = request.GET.get("view", "physical")
+    if view not in ("physical", "logical"):
+        raise Refused(400, "invalid")
+    return JsonResponse(await graph.drawn(found, request.user, view))
 
 
 @database

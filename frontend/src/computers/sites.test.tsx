@@ -399,12 +399,31 @@ const MAP = {
 };
 
 test('the map lays the site out from the internet to its devices, a stranger becoming a device', async () => {
+  const views: (string | null)[] = [];
+  const joined = {
+    ...site,
+    connectors: [
+      {
+        id: 1,
+        vendor: 'unifi',
+        address: 'https://192.168.1.110:11443',
+        hint: 'WXYZ',
+        version: '10.6.109',
+        error: '',
+        lost: false,
+        can: [],
+      },
+    ],
+  };
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    'GET /api/network/sites': () => ({ sites: [site], computers: [{ id: PRD, name: 'prd' }] }),
-    'GET /api/network/sites/3/map': () => MAP,
+    'GET /api/network/sites': () => ({ sites: [joined], computers: [{ id: PRD, name: 'prd' }] }),
+    'GET /api/network/sites/3/map': (request) => {
+      views.push(new URL(request.url).searchParams.get('view'));
+      return MAP;
+    },
   });
   // jsdom lays nothing out and applies no style sheet, which React Flow says of its pane.
   const told = vi.mocked(console.warn).getMockImplementation();
@@ -477,6 +496,11 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Uredi', hidden: true }));
   const held = await screen.findByRole('dialog');
   expect(within(held).getByLabelText('Naziv')).toHaveProperty('value', 'nvr');
+  await user.click(within(held).getByRole('button', { name: 'Odustani' }));
+  // With equipment read, the wiring is drawn first and the segments on asking.
+  expect(views[0]).toBe('physical');
+  await user.selectOptions(screen.getByLabelText('Prikaz'), 'logical');
+  await waitFor(() => expect(views.at(-1)).toBe('logical'));
 });
 
 test('a UniFi controller is added to the site with its key, and a refusal says why', async () => {

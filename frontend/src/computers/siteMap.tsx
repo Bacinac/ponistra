@@ -29,7 +29,13 @@ import type { MessageKey } from '../i18n/hr';
 import { StateDot, type Dot } from '../machines/Line';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
-import { refusalText, useSiteMap, type SiteMap, type SiteMapNode } from './data';
+import {
+  refusalText,
+  useSiteMap,
+  type SiteMap,
+  type SiteMapNode,
+  type SiteMapView as View,
+} from './data';
 
 const WIDTH = 200;
 const LINE = 16;
@@ -55,9 +61,10 @@ const KINDS: Record<SiteMapNode['kind'], MessageKey> = {
   stranger: 'sites.map.stranger',
   switch: 'sites.map.switch',
   ap: 'sites.map.ap',
+  unplaced: 'sites.map.unplaced',
 };
 // What holds what stands or hangs on it and on nothing else in a frame; a segment is one even empty.
-const FRAMES = new Set<SiteMapNode['kind']>(['segment', 'switch', 'ap', 'machine']);
+const FRAMES = new Set<SiteMapNode['kind']>(['segment', 'switch', 'ap', 'machine', 'unplaced']);
 const ROLES: Record<string, MessageKey> = {
   active: 'sites.map.role.active',
   standby: 'sites.map.role.standby',
@@ -459,16 +466,19 @@ export function SiteMapView({
   onDevice,
   onStranger,
   segment = '',
+  view = 'physical',
 }: {
   site: number;
   onDevice: (mac: string) => void;
   onStranger: (node: SiteMapNode) => void;
   /** The one segment shown, all of them when empty. */
   segment?: string;
+  /** The wiring, or the segments and what stands in each. */
+  view?: View;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const map = useSiteMap(site);
+  const map = useSiteMap(site, view);
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const drawn = useMemo(
