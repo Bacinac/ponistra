@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { accountsOf, activeAccount, environmentOf, heard as limitsHeard, limitsOf, probed } from './accounts.mjs';
 import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 
 const AGENT = join(homedir(), '.claude');
@@ -38,11 +39,15 @@ const ENV = {
   MCP_CONNECTION_NONBLOCKING: 'true',
 };
 const DENIED = 'The owner declined this.';
-// The plan's limits are read through the agent's own `get_usage`, which takes no turn and spends
-// nothing, by a process of its own, so that no chat has to run for them to be known.
+// The plan's limits of Claude Code's own sign-in are read through the agent's own `get_usage`, which
+// takes no turn and spends nothing, by a process of its own, so that no chat has to run for them to
+// be known. An account's token (accounts.mjs) is not let read them so, and is measured by the turns
+// of its chats, or by a turn of its own once they are older than these.
 const MEASURE = ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json', '--no-session-persistence', '--setting-sources='];
 const MEASURED_WITHIN = 30 * 1000;
 const WINDOWS = { five_hour: 'session', seven_day: 'week' };
+const ACTIVE_FRESH = 5 * 60 * 1000;
+const OTHER_FRESH = 30 * 60 * 1000;
 const ALLOW = 'allow';
 const REJECT = 'reject';
 const KINDS = {
@@ -162,24 +167,33 @@ const claudeContentOf = (prompt) =>
         : [],
   );
 
-// The process of one session, what it last asked its owner and the turns it owes an answer to.
+// The process of one session, the account it runs on, what it last asked its owner and the turns it
+// owes an answer to. Its process is replaced by one on another account while it is idle, and what
+// is written to it meanwhile waits for the new one.
 class Session {
-  constructor(id, folder, child, model) {
+  constructor(id, folder, model, servers) {
     this.id = id;
     this.folder = folder;
-    this.child = child;
     this.model = model;
+    this.servers = servers;
+    this.child = null;
+    this.account = null;
+    this.ended = null;
+    this.swapping = null;
+    this.held = [];
     this.choosing = new Map();
     this.withdrawing = new Map();
     // Each prompt written to it, {uuid, resolve, reject}, until the turn it began ends.
     this.prompts = [];
     this.asked = null;
     this.cancelling = false;
-    this.ended = new Promise((resolve) => child.once('exit', resolve));
+    // Whether the turn under way was refused at the plan's limit.
+    this.limited = false;
   }
 
   write(message) {
-    this.child.stdin.write(`${JSON.stringify(message)}\n`);
+    if (this.swapping) this.held.push(message);
+    else this.child.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
   // Asks Claude Code something of its own and resolves with its answer.
@@ -285,8 +299,11 @@ const turned = (session, message) => {
       : message.is_error === true
         ? 'refusal'
         : 'end_turn';
+  const limited = stopReason === 'refusal' && session.limited;
   session.cancelling = false;
-  for (const { resolve } of session.prompts.splice(0)) resolve({ stopReason });
+  session.limited = false;
+  for (const { resolve } of session.prompts.splice(0)) resolve({ stopReason, ...(limited && { _meta: { ponistra: { limited: true } } }) });
+  void swapped(session);
 };
 
 const told = (session, message) => {
@@ -333,15 +350,15 @@ const heard = (session, line) => {
     const { withdrawn } = session.asked;
     session.asked = null;
     withdrawn.abort();
+  } else if (message.type === 'rate_limit_event') {
+    if (limitsHeard(session.account, message.rate_limit_info)) session.limited = true;
   } else if (message.type === 'result') turned(session, message);
   else if (message.type === 'assistant' || message.type === 'user') told(session, message);
 };
 
-// The child keeps no variable of this service's own: a shell it opens would pass them on.
-const environment = () => {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
-  return { ...env, ...ENV };
-};
+// The child keeps no variable of this service's own: a shell it opens would pass them on. It has
+// the token of the account it runs on, or none, to run on Claude Code's own sign-in.
+const environment = (account) => ({ ...environmentOf(account), ...ENV });
 
 // ACP's MCP servers as Claude Code's --mcp-config has them, which win over the owner's own of the
 // same name, so that Ponistra's server reaches each session with that session's own mark.
@@ -358,15 +375,19 @@ const mcpConfigOf = (servers) => {
   return Object.keys(config).length ? [`--mcp-config=${JSON.stringify({ mcpServers: config })}`] : [];
 };
 
-const started = (id, folder, fresh, model = null, servers = []) => {
+// The session's process on the account chats run on now.
+const run = (session, fresh) => {
+  const { id, folder, model, servers } = session;
   const chosen = model ? [`--model=${model}`] : [];
+  const account = activeAccount();
   const child = spawn(agent(), [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`], {
     cwd: folder,
-    env: environment(),
+    env: environment(account),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
-  const session = new Session(id, folder, child, model);
-  sessions.set(id, session);
+  session.child = child;
+  session.account = account;
+  session.ended = new Promise((resolve) => child.once('exit', resolve));
   let rest = '';
   child.stdout.on('data', (part) => {
     rest += part;
@@ -384,6 +405,7 @@ const started = (id, folder, fresh, model = null, servers = []) => {
   child.stdin.on('error', () => {});
   child.once('error', (error) => console.error(`the chat ${id} did not start`, error));
   child.once('exit', (code, signal) => {
+    if (session.child !== child || session.swapping) return;
     const own = sessions.get(id) === session;
     if (own) sessions.delete(id);
     for (const { reject } of session.prompts.splice(0)) reject(refused('ended'));
@@ -395,7 +417,40 @@ const started = (id, folder, fresh, model = null, servers = []) => {
     else console.log(`the chat ${id} ended${stopping ? ' with the workspace' : ''}`);
     if (own && !stopping) client?.notify(METHODS.ended, { sessionId: id, error: failed ? `exit ${code}` : null });
   });
+};
+
+const started = (id, folder, fresh, model = null, servers = []) => {
+  const session = new Session(id, folder, model, servers);
+  sessions.set(id, session);
+  run(session, fresh);
   return session;
+};
+
+// A session on another account than chats run on now goes on there once it is idle: its process
+// ends and the session is resumed on the account, which reads its whole context anew once.
+const swapped = async (session) => {
+  if (session.swapping || stopping || session.prompts.length || session.asked || sessions.get(session.id) !== session) return;
+  if (session.account === activeAccount()) return;
+  const old = session.child;
+  session.swapping = (async () => {
+    old.kill('SIGTERM');
+    if (!(await Promise.race([session.ended.then(() => true), gone(old.pid)]))) throw new Error('not_ended');
+    run(session, false);
+  })();
+  try {
+    await session.swapping;
+    console.log(`the chat ${session.id} goes on on the account ${session.account ?? 'of the sign-in'}`);
+  } catch (error) {
+    console.error(`the chat ${session.id} was not moved to the account`, error);
+  } finally {
+    session.swapping = null;
+    for (const message of session.held.splice(0)) session.write(message);
+  }
+};
+
+/** Moves every session idle now onto the account chats run on; one at work goes once its turn ends. */
+export const accountMoved = () => {
+  for (const session of sessions.values()) void swapped(session);
 };
 
 // The register's processes of a session other than this engine's own.
@@ -506,9 +561,9 @@ const answerOf = (child, id) =>
     });
   });
 
-// The plan's limits and the models offered, read once; models read while the limits are not are
-// still told.
-const measure = async () => {
+// The plan's limits of Claude Code's own sign-in and the models offered, read once; models read
+// while the limits are not are still told.
+const measureSignIn = async () => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
   let child;
   let offering = null;
@@ -531,6 +586,42 @@ const measure = async () => {
   } finally {
     child?.kill('SIGTERM');
     measuring = null;
+  }
+};
+
+// Each account's limits, measured anew where its chats have not told them lately, and the models
+// offered as the account chats run on offers them; the limits the owner's chats are held to are
+// that account's.
+const measureAccounts = async (accounts) => {
+  const binary = agent();
+  await Promise.all(
+    accounts.map(async ({ id, active }) => {
+      const last = limitsOf(id);
+      const fresh = last?.at && !last.error && Date.now() - Date.parse(last.at) < (active ? ACTIVE_FRESH : OTHER_FRESH);
+      if (fresh && (!active || models.length)) return;
+      const offered = await probed(id, binary);
+      if (active && offered) models = modelsFrom(offered);
+    }),
+  );
+  const own = limitsOf(accounts.find(({ active }) => active).id);
+  return {
+    models: models.length ? models : null,
+    windows: own?.at && !own.error ? own.windows : null,
+    credits: null,
+    error: own?.error ?? (own?.at ? null : 'unread'),
+    at: own?.at ?? null,
+  };
+};
+
+const measure = async () => {
+  const accounts = accountsOf();
+  if (!accounts.length) return measureSignIn();
+  try {
+    return await measureAccounts(accounts);
+  } catch (error) {
+    const reason = reasonOf(error) ?? 'unread';
+    if (!reasonOf(error)) console.error("the accounts' limits were not read", error);
+    return { models: null, windows: null, credits: null, error: reason, at: null };
   }
 };
 
@@ -747,6 +838,7 @@ export const claude = {
   vendor: 'Anthropic',
   mode: null,
   installed,
+  agent,
   signIn,
   signedIn,
   signingIn,

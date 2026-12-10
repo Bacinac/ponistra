@@ -6,9 +6,14 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/workspaceEngines.tsx#EngineAccounts": "a1e22867145c",
+    "frontend/src/workspaceEngines.tsx#EngineAccounts": "ab83524e3d93",
     "frontend/src/workspaceEngines.tsx#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
-    "workspace/chats.mjs": "2a9ca7bf338f"
+    "workspace/chats.mjs": "6c0a1d223ff6",
+    "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "f7a30db8ba29",
+    "frontend/src/workspaceLimits.tsx#AccountLimits": "0a9810bbc948",
+    "backend/apps/workspace/accounts.py": "47fb399335ae",
+    "backend/apps/workspace/views.py#account": "6ec56f0bbd99",
+    "workspace/accounts.mjs": "241841cb1728"
   }
 }

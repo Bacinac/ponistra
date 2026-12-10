@@ -30,7 +30,8 @@ const args = process.argv.slice(2);
 const named = args.find((each) => each.startsWith('--session-id=') || each.startsWith('--resume='));
 const session = named ? named.split('=')[1] : 'measure';
 const log = join(${JSON.stringify(LOG)}, session + '.jsonl');
-appendFileSync(log, JSON.stringify({ args }) + '\\n');
+const token = process.env.CLAUDE_CODE_OAUTH_TOKEN ?? null;
+appendFileSync(log, JSON.stringify({ args, token }) + '\\n');
 if (named) {
   const stat = readFileSync('/proc/self/stat', 'latin1');
   writeFileSync(join(${JSON.stringify(SESSIONS)}, process.pid + '.json'), JSON.stringify({
@@ -60,7 +61,10 @@ process.stdin.on('data', (part) => {
     if (message.type === 'user') {
       const text = message.message.content.find((each) => each.type === 'text')?.text ?? '';
       if (text === 'die') process.exit(3);
-      if (text === 'ask') {
+      if (token) out({ type: 'rate_limit_event', rate_limit_info: { status: text === 'limit' ? 'rejected' : 'allowed', rateLimitType: 'five_hour',
+        unifiedWindows: { five_hour: { utilization: text === 'limit' ? 0.98 : 0.25, resetsAt: 1796935200 }, seven_day: { utilization: token.endsWith('B') ? 0.6 : 0.3, resetsAt: 1796958000 } } } });
+      if (text === 'limit') out({ type: 'result', subtype: 'success', is_error: true, result: 'limit reached', session_id: session });
+      else if (text === 'ask') {
         out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tool-1', name: 'Bash', input: { command: 'ls', description: 'list files' } }] } });
         asking = 'ask-' + Date.now();
         out({ type: 'control_request', request_id: asking, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls', description: 'list files' }, tool_use_id: 'tool-1' } });
@@ -318,4 +322,45 @@ test('a chat idle elsewhere is taken over, one working there is left', async () 
   await until(() => told(session).length);
   assert.equal(told(session).filter((each) => each.args).length, 1);
   assert.ok(told(session)[0].args.includes(`--resume=${session}`));
+});
+
+test('chats run on the account chosen, move to another once idle, and go on there after a limit', async () => {
+  const tokenA = `sk-ant-oat01-${'a'.repeat(40)}A`;
+  const tokenB = `sk-ant-oat01-${'b'.repeat(40)}B`;
+  const store = join(HOME, '.claude', 'ponistra-accounts.json');
+  writeFileSync(store, JSON.stringify({ active: 'aaaa1111', accounts: [
+    { id: 'aaaa1111', name: 'Ultra', token: tokenA },
+    { id: 'bbbb2222', name: 'Max', token: tokenB },
+  ] }));
+  try {
+    await chats.measured();
+    const listed = chats.accountsListed();
+    assert.deepEqual(listed.accounts.map(({ id, name, active }) => [id, name, active]), [['aaaa1111', 'Ultra', true], ['bbbb2222', 'Max', false]]);
+    assert.ok(!JSON.stringify(listed).includes('sk-ant'));
+    const week = (usage) => usage.windows.find(({ kind }) => kind === 'week');
+    assert.equal(week(listed.accounts[0].usage).percent, 30);
+    assert.equal(week(listed.accounts[1].usage).resets, '2026-12-11T03:00:00.000Z');
+    assert.equal(week(listed.accounts[1].usage).percent, 60);
+    assert.equal(week(chats.usageOf()).percent, 30);
+
+    const { session, chat } = await start('hello');
+    await until(() => hosted(session) && !hosted(session).answering);
+    assert.equal(told(session)[0].token, tokenA);
+
+    chats.say(chat, 'limit');
+    await until(() => told(session).some((each) => each.message?.content?.[0]?.text === 'limit'));
+    await until(() => !hosted(session).answering);
+    const five = chats.accountsListed().accounts[0].usage.windows.find(({ kind }) => kind === 'session');
+    assert.equal(five.percent, 100);
+
+    chats.accountUsed('bbbb2222');
+    const resumed = await until(() => told(session).filter((each) => each.args)[1]);
+    assert.ok(resumed.args.includes(`--resume=${session}`));
+    assert.equal(resumed.token, tokenB);
+    await until(() => told(session).some((each) => each.message?.content?.[0]?.text?.startsWith('Pretplata opet ima mjesta')));
+    assert.equal(chats.isHosted(session), true);
+    assert.equal(week(chats.usageOf()).percent, 60);
+  } finally {
+    rmSync(store);
+  }
 });

@@ -39,6 +39,7 @@ class Command(models.Model):
         MOVE = "move"
         CANCEL = "cancel"
         SIGNIN = "signin"
+        ACCOUNT = "account"
 
     class State(models.TextChoices):
         SENT = "sent"
@@ -223,14 +224,55 @@ class Commit(models.Model):
 
 class Limits(models.Model):
     """The plan's limits as the workspace measured them, each time they changed (PJ3): its
-    windows, {kind, name, percent, resets}, and the extra usage it spent, if any."""
+    windows, {kind, name, percent, resets}, and the extra usage it spent, if any; of one of its
+    accounts and whether chats ran on it then (PJ17), or blank for Claude Code's own sign-in."""
 
-    at = models.DateTimeField(unique=True)
+    at = models.DateTimeField()
+    account = models.CharField(max_length=8, blank=True)
+    active = models.BooleanField(default=False)
     windows = models.JSONField(default=list)
     credits = models.JSONField(null=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["account", "at"], name="workspace_limits_once")
+        ]
+
     def __str__(self) -> str:
-        return str(self.at)
+        return f"{self.account} {self.at}"
+
+
+class Account(models.Model):
+    """A Claude subscription of the workspace's (PJ17), by the key the workspace names it with:
+    whether chats run on it unless another must (`standard`), and whether its owner chose it by
+    hand. Its name, its token and its limits are the workspace's."""
+
+    key = models.CharField(max_length=8, unique=True)
+    standard = models.BooleanField(default=False)
+    pinned = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return self.key
+
+
+class Switch(models.Model):
+    """When chats were moved onto an account, and by which part of the rule (PJ17)."""
+
+    class Why(models.TextChoices):
+        PINNED = "pinned"
+        URGENT = "urgent"
+        STANDARD = "standard"
+        FULL = "full"
+
+    at = models.DateTimeField(auto_now_add=True)
+    account = models.CharField(max_length=8)
+    why = models.CharField(max_length=8, choices=Why.choices)
+
+    class Meta:
+        indexes = [models.Index(fields=["account", "at"], name="workspace_switch_account")]
+
+    def __str__(self) -> str:
+        return f"{self.account} {self.why}"
 
 
 class Sheet(models.Model):

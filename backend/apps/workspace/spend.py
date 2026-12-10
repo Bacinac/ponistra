@@ -26,7 +26,8 @@ from apps.actions.models import ActionRun
 from apps.ai.model import CACHE_WRITE, PRICES
 
 from . import plans
-from .models import Commit, Limits, Prompts, Spend, Stretch, Transcript
+from .accounts import standard_limits
+from .models import Commit, Prompts, Spend, Stretch, Transcript
 from .worked import BUCKETS, blocks, joined, seconds
 
 TOKENS = ("turns", "input", "output", "cache_read", "cache_write")
@@ -95,9 +96,7 @@ def _bounds(month: str) -> tuple[datetime, datetime]:
 def _limits(began: datetime, ended: datetime) -> list[dict]:
     """The five-hour and the weekly window at each measure in the month."""
     shown = []
-    for at, windows in Limits.objects.filter(at__gte=began, at__lt=ended).values_list(
-        "at", "windows"
-    ):
+    for at, windows in standard_limits(at__gte=began, at__lt=ended):
         named = {each["kind"]: each["percent"] for each in windows if each["kind"] != "model"}
         shown.append(
             {"at": at.isoformat(), "session": named.get("session"), "week": named.get("week")}
@@ -106,8 +105,8 @@ def _limits(began: datetime, ended: datetime) -> list[dict]:
 
 
 def _rate() -> float | None:
-    latest = Limits.objects.order_by("-at").first()
-    windows = latest.windows if latest else []
+    measures = standard_limits()
+    windows = measures[-1][1] if measures else []
     week = next((each for each in windows if each["kind"] == "week"), None)
     if week is None:
         return None
@@ -192,7 +191,7 @@ def summed(month: str | None = None) -> dict:
 def _ends_of_weeks() -> list[datetime]:
     """When the plan's weekly window reset, to the hour, as its measures said."""
     found = set()
-    for windows in Limits.objects.values_list("windows", flat=True):
+    for _, windows in standard_limits():
         for each in windows:
             if each.get("kind") == "week" and each.get("resets"):
                 reset = datetime.fromisoformat(each["resets"]) + HOUR / 2
@@ -254,9 +253,7 @@ def _percents(windows: list[tuple[datetime, datetime]]) -> list[float | None]:
     found: list[float | None] = [None] * len(windows)
     if not windows:
         return found
-    for at, listed in Limits.objects.filter(
-        at__gte=windows[0][0], at__lt=windows[-1][1]
-    ).values_list("at", "windows"):
+    for at, listed in standard_limits(at__gte=windows[0][0], at__lt=windows[-1][1]):
         index = _in(windows, at)
         week = next((each for each in listed if each.get("kind") == "week"), None)
         if index is None or week is None:

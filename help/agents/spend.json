@@ -12,9 +12,9 @@
   ],
   "describes": {
     "frontend/src/workspaceSpend.tsx#Spend": "eaa010c4d6d5",
-    "backend/apps/workspace/spend.py": "3e5c1acb1e61",
+    "backend/apps/workspace/spend.py": "6971e94b474f",
     "backend/apps/workspace/views.py#spend": "a1bea8ce69d6",
-    "backend/apps/workspace/views.py#limits_kept": "1bcc53c0d0d9",
+    "backend/apps/workspace/views.py#limits_kept": "bf2a254cc7d5",
     "backend/apps/workspace/worked.py": "016384b13359",
     "workspace/worked.mjs": "78d37e311301"
   }
