@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router';
@@ -20,6 +20,7 @@ import {
   useSiteRemoved,
   useSiteSaved,
   useSiteInternet,
+  useSiteMap,
   useSites,
   useSiteTested,
   type Site,
@@ -386,7 +387,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
             {
               id: 'devices',
               label: `${t('sites.tab.devices')} ${formatNumber(draft.devices.length)}`,
-              content: () => <Devices draft={draft} set={set} />,
+              content: () => <Devices draft={draft} set={set} site={site?.id} />,
             },
             {
               id: 'publishing',
@@ -1956,7 +1957,7 @@ function DeviceDialog({
   );
 }
 
-function Devices({ draft, set }: Part) {
+function Devices({ draft, set, site }: Part & { site?: number }) {
   const { t } = useI18n();
   const [segment, setSegment] = useState('');
   const [sort, setSort] = useState<DeviceColumn>('address');
@@ -2000,7 +2001,7 @@ function Devices({ draft, set }: Part) {
   const taken = clashes(draft);
   return (
     <>
-      <OnNetwork draft={draft} onAdd={(seed) => setAdding({ seed })} />
+      {site !== undefined && <OnNetwork site={site} onAdd={(seed) => setAdding({ seed })} />}
       <Headed
         heading={t('sites.devices')}
         action={
@@ -2224,52 +2225,30 @@ function CellText({
   );
 }
 
-interface Given {
-  network: string;
-  mac: string;
-  address: string;
-  name?: string;
-  expires: string;
-  fixed?: boolean;
-}
-
-/** The devices the site's computers have handed an address to and the site does not know yet. */
-function OnNetwork({ draft, onAdd }: { draft: SiteDoc; onAdd: (device: SiteDevice) => void }) {
+/** The devices the site's computers have handed an address to and the site does not know yet,
+    as its map tells them: where the site's equipment is read, only those it sees. */
+function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) => void }) {
   const { t, formatDate } = useI18n();
-  const asked = useQueries({
-    queries: draft.machines.map((machine) => ({
-      queryKey: ['computers', machine.computer, 'netexec'],
-      queryFn: () =>
-        computerApi(machine.computer, t).get<{ leases: Given[] | null }>('/v1/netexec'),
-      refetchInterval: 30_000,
-      retry: false,
-    })),
-  });
-  const known = new Set(draft.devices.map((each) => each.mac));
-  const now = Date.now();
-  const found = new Map<string, Given>();
-  for (const each of asked.flatMap((answer) => answer.data?.leases ?? [])) {
-    if (each.fixed || known.has(each.mac) || Date.parse(each.expires) <= now) continue;
-    const held = found.get(each.mac);
-    if (!held || Date.parse(held.expires) < Date.parse(each.expires)) found.set(each.mac, each);
-  }
-  const seen = [...found.values()].sort((a, b) =>
-    a.address.localeCompare(b.address, undefined, { numeric: true }),
-  );
+  const map = useSiteMap(site, 'physical');
+  const seen = (map.data?.nodes ?? [])
+    .filter((each) => each.kind === 'stranger')
+    .sort((a, b) =>
+      (a.addresses?.[0] ?? '').localeCompare(b.addresses?.[0] ?? '', undefined, { numeric: true }),
+    );
   if (seen.length === 0) return null;
   return (
     <Headed heading={t('sites.online')}>
       <ul aria-label={t('sites.online')} className="flex flex-col">
         {seen.map((each) => (
-          <li key={each.mac}>
+          <li key={each.id}>
             <button
               type="button"
               className={`${sideRow} w-full text-left`}
               onClick={() =>
                 onAdd({
-                  name: each.name ?? '',
-                  mac: each.mac,
-                  segment: each.network,
+                  name: each.name,
+                  mac: each.mac ?? '',
+                  segment: each.segment ?? '',
                   address: '',
                   everywhere: false,
                 })
@@ -2277,7 +2256,12 @@ function OnNetwork({ draft, onAdd }: { draft: SiteDoc; onAdd: (device: SiteDevic
             >
               <span className="truncate">{each.name || each.mac}</span>
               <span className="min-w-0 flex-1 truncate text-muted">
-                {joined(each.network, each.address, each.mac, formatDate(each.expires))}
+                {joined(
+                  each.segment,
+                  each.addresses?.[0],
+                  each.mac,
+                  each.seen && formatDate(each.seen),
+                )}
               </span>
             </button>
           </li>

@@ -81,7 +81,12 @@ test('a device changed in its row is saved at once, what points at it following'
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
+    'GET /api/network/sites/3/map': () => ({
+      view: 'logical',
+      nodes: [],
+      edges: [],
+      connectors: [],
+    }),
     ...kept(
       {
         ...site,
@@ -319,7 +324,12 @@ test('devices are found by a part of their name, address or MAC and by segment',
       ],
       computers: [{ id: PRD, name: 'prd' }],
     }),
-    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: null }),
+    'GET /api/network/sites/3/map': () => ({
+      view: 'logical',
+      nodes: [],
+      edges: [],
+      connectors: [],
+    }),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
   await user.click(await screen.findByRole('tab', { name: 'Uređaji 2' }));
@@ -344,31 +354,26 @@ test('a device on the network the site does not know becomes one of its devices'
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
     ...kept(site, sent),
-    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({
-      leases: [
-        {
-          network: 'lan',
-          mac: 'cc:00:00:00:00:01',
-          address: '192.168.1.20',
-          name: 'nvr',
-          expires: '0001-01-01T00:00:00Z',
-          fixed: true,
-        },
-        {
-          network: 'lan',
-          mac: 'dd:00:00:00:00:01',
-          address: '192.168.1.150',
-          name: 'tv-living',
-          expires: later,
-        },
-        {
-          network: 'lan',
-          mac: 'dd:00:00:00:00:02',
-          address: '192.168.1.151',
-          name: 'old',
-          expires: '2020-01-01T00:00:00Z',
-        },
-      ],
+    // The map tells the strangers: leases the site does not know, live, and seen where its
+    // equipment is read; once one is made a device, it is one no longer.
+    'GET /api/network/sites/3/map': () => ({
+      view: 'logical',
+      edges: [],
+      connectors: [],
+      nodes: sent.length
+        ? []
+        : [
+            {
+              id: 'stranger:dd:00:00:00:00:01',
+              kind: 'stranger',
+              name: 'tv-living',
+              state: 'ok',
+              mac: 'dd:00:00:00:00:01',
+              segment: 'lan',
+              addresses: ['192.168.1.150'],
+              seen: later,
+            },
+          ],
     }),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
@@ -410,7 +415,12 @@ test('a fixed address held twice is marked, and another segment offers its own f
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
+    'GET /api/network/sites/3/map': () => ({
+      view: 'logical',
+      nodes: [],
+      edges: [],
+      connectors: [],
+    }),
     ...kept(
       {
         ...site,
@@ -804,7 +814,12 @@ test('a target shows its address with the guest named there, whose device is not
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
-    [`GET /api/computers/${PRD}/agent/v1/netexec`]: () => ({ leases: [] }),
+    'GET /api/network/sites/3/map': () => ({
+      view: 'logical',
+      nodes: [],
+      edges: [],
+      connectors: [],
+    }),
     ...kept(
       {
         ...site,

@@ -271,8 +271,8 @@ def test_the_map_hangs_devices_and_strangers_on_the_switch_port_or_access_point(
     assert drawn["view"] == "physical"
     assert not any(each["kind"] == "segment" for each in drawn["nodes"])
     assert ("offline", "device:ee:00:00:00:00:01") in edges
-    # On the network by its lease but on no port the system reads: its place is not known.
-    assert ("unplaced", "stranger:dd:00:00:00:00:02") in edges
+    # A lease the equipment does not see is one left by a guest deleted before it ran out.
+    assert "stranger:dd:00:00:00:00:02" not in nodes
     assert nodes["device:ee:00:00:00:00:01"]["network"] == "lan"
     # The router the controller does not see hangs on the top switch through its port upward,
     # and a machine it sees hangs on its port.

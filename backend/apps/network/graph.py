@@ -350,7 +350,9 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             or (lease or {}).get("address", "")
             or getattr(client, "address", "")
         )
-        if lease or client:
+        # A lease outlives a guest deleted before it runs out, so where the site's equipment is
+        # read, it alone tells who is there.
+        if client or (lease and reading is None):
             state = "ok"
         else:
             # Where the site's switches and access points are read, one they do not see is away.
@@ -366,7 +368,7 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
         )
         _placed(graph, key, _hung(gear, client) if wired else None, device["segment"])
     for mac, lease in sorted(leases.items(), key=lambda item: item[1]["address"]):
-        if lease["address"] in taken:
+        if lease["address"] in taken or (reading is not None and mac not in clients):
             continue
         segment = f"segment:{lease['network']}"
         if segment not in graph.nodes:

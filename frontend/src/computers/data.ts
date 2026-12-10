@@ -642,7 +642,11 @@ export function useSiteSaved(id: number | undefined) {
         id === undefined
           ? postJson<SiteSent>('/api/network/sites', doc)
           : putJson<SiteSent>(`/api/network/sites/${id}`, doc),
-      onSuccess: () => client.invalidateQueries({ queryKey: SITES }),
+      onSuccess: () =>
+        Promise.all([
+          client.invalidateQueries({ queryKey: SITES }),
+          client.invalidateQueries({ queryKey: ['network', 'map'] }),
+        ]),
     },
     client,
   );
