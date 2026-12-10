@@ -3,7 +3,7 @@ of its parameters, the code that plans its operations, how its result is reviewe
 model that carries it out, if one does. The frontend lists them as commands, labelled in its
 own i18n."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Literal
@@ -17,6 +17,7 @@ from apps.content import schema
 from apps.content.operations import IDS
 from apps.content.sheets import Sheets
 from apps.documents.models import Node, Tab
+from apps.files import single
 from apps.mail import acting
 from apps.mail.models import Role as MailRole
 from apps.network import acting as network
@@ -82,6 +83,12 @@ TARGETS = {
         "required": ["site"],
         "additionalProperties": False,
     },
+    "attachment": {
+        "type": "object",
+        "properties": {"message": {"type": "integer"}, "part": {"type": "string", "maxLength": 64}},
+        "required": ["message", "part"],
+        "additionalProperties": False,
+    },
     "messages": {
         "type": "object",
         "properties": {
@@ -115,6 +122,7 @@ Plan = (
     | Callable[[Tab, dict, dict, object], list | Prompt]
     | Callable[[acting.Acting, object, dict], int | Prompt]
     | Callable[[dict, dict], None]
+    | Callable[[object, object, dict], Awaitable[dict]]
 )
 
 
@@ -132,6 +140,17 @@ def _given(**properties) -> dict:
 
 
 TEXT = {"type": "string", "minLength": 1, "maxLength": 253}
+# Where in Files an attachment is saved: the place by its key, the folder below it, the name.
+SAVED = {
+    "type": "object",
+    "properties": {
+        "place": {"type": "string", "minLength": 3, "maxLength": 200},
+        "folder": {"type": "string", "maxLength": 4096},
+        "name": {"type": "string", "minLength": 1, "maxLength": 255},
+    },
+    "required": ["place"],
+    "additionalProperties": False,
+}
 # A site's item as its page writes it; `was` names the one it replaces, its name (a device's,
 # its MAC) changed.
 PUBLICATION = {
@@ -405,6 +424,7 @@ ACTIONS = {
         Action(
             acting.TRIAGE, "messages", acting.triage, review="propose", model=acting.TRIAGE_MODEL
         ),
+        Action("mail.attachment.save", "attachment", single.attachment_saved, SAVED),
         Action("site.publication", "site", network.publication, PUBLICATION),
         Action("site.publication.remove", "site", network.publication_removed, _given(name=TEXT)),
         Action("site.name", "site", network.name, RECORD),

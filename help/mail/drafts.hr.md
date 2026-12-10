@@ -12,11 +12,11 @@ Skica odgovora je odgovor koji je pripremio vanjski agent, a čeka da ga pregled
 
 ## Kako radi
 
-Agent koji ste pustili u svoj račun može pripremiti odgovor, ali ga ne može poslati. Poruka ne odlazi nikamo dok je vi ne pošaljete. Prilikom otvaranja tekst skice ulazi u obrazac, a odatle se sve odvija kao kod svakog odgovora.
+Agent koji ste pustili u svoj račun može pripremiti odgovor, ali ga ne može poslati. Poruka ne odlazi nikamo dok je vi ne pošaljete. Datoteke koje je agent priložio navedene su u okviru skice. Prilikom otvaranja tekst skice i te datoteke ulaze u obrazac, a odatle se sve odvija kao kod svakog odgovora.
 
 ## Ograničenja
 
-Agent može pripremiti samo odgovor na postojeću poruku, ne i novu poruku. Skica nije isto što i nedovršena poruka koju ste sami započeli; te se nalaze pod {t:mail.unsentTitle}.
+Skica je uvijek odgovor na postojeću poruku ili njezino prosljeđivanje. Novu poruku koju agent pripremi naći ćete pod {t:mail.unsentTitle}, uz nedovršene poruke koje ste sami započeli.
 
 ## Povezano
 

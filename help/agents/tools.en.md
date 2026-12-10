@@ -18,7 +18,8 @@ An agent can read:
 - a folder's content, your documents, what is shared with you and the company's folders;
 - a document's tabs, a file's text page by page and a board's page;
 - the latest messages of a folder, yours or a shared mailbox's you read, the unread alone if it asks;
-- a message with its attachments and an attachment's text, but never the file itself;
+- a message with its attachments and an attachment's text; the file itself only by saving it into Files;
+- the places of Files it may use: your documents, the company's folders and the network locations you reach;
 - your calendars, events, tasks and contacts;
 - your mail [collections](help:mail/collections);
 - the articles of this help, in your language;
@@ -32,7 +33,8 @@ An agent can write:
 - a new empty document, into a chosen folder or at the top of your documents;
 - text into a tab, as proposals you accept or reject, in the action {t:action.agentEdit} that is undone at once;
 - the actions of the document's menu, except accepting and rejecting proposals and actions over several documents;
-- a draft reply, forward or new message, which you send;
+- a mail attachment saved into Files as a new file, in {t:action.mailAttachmentSave}: into your documents, a network location or, for the owner, a project of the code workspace, in a folder made where it is missing; a name the folder already holds gets the next number, so nothing is replaced;
+- a draft reply, forward or new message, which you send, carrying files from Files that you see among the attachments before sending;
 - actions on messages, at once and in Ponistra only: read and unread, the flag, moving to a folder, snoozing, waiting for an answer, blocking senders and a rule for where their mail goes, adding to your collection from your own mailbox only, in a shared mailbox only where you may change it;
 - an event in a calendar, without attendees, and a task;
 - a link on your page of links, in the group it names;
@@ -49,7 +51,7 @@ A chat that [Projects](help:agents/projects) runs in your code workspace can als
 ## Limits
 
 - An agent deletes nothing, except data a board keeps and a site's publications, DNS names and devices.
-- An agent changes a site without asking you to confirm again: the consent that let it in was confirmed, and its every change is in the journal.
+- An agent changes a site, or saves an attachment into a location, without asking you to confirm again: the consent that let it in was confirmed, a site's every change is in the journal, and a saved attachment only adds a file.
 - An agent does not send mail and does not add attendees to an event.
 - An agent does not delete messages for good and does not sort them with the installation's model; it can move them to {t:mail.role.trash}.
 - When an agent rewrites a board, its previous page stays as a version.

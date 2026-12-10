@@ -4370,8 +4370,13 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     gave the token was itself confirmed, the user revokes it on the account, each change is
     written in the journal and kept as a run of the action under that grant, the tools reach
     only an administrator's sites and only those three kinds of item, and every change takes
-    the page's one path (`sites.kept`), checked as the page's is. A token does not stand in
-    for a confirmation anywhere else: a new tool over something confirmed decides it anew.
+    the page's one path (`sites.kept`), checked as the page's is. The same holds for saving a
+    mail attachment into Files (S7-P, Ivo 2026-12-10): `save_attachment`, the registry's
+    `mail.attachment.save`, writes into any place the user may change (a location, a guest, a
+    workstation, a project of the workspace) without a browser to confirm at, because it only
+    adds a file: a name the folder holds gets the first free number and nothing is replaced, and
+    each save is kept as a run under the grant. A token does not stand in for a confirmation
+    anywhere else: a new tool over something confirmed decides it anew.
   - *Passkeys as the second factor.* A passkey is two factors already (the
     device and its PIN or biometrics) and a fake page cannot take it, which a
     one-time code from an app can be, so there is no TOTP. A new installation's

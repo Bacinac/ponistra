@@ -25,7 +25,7 @@ from apps.content.blocks import Block, Run
 from apps.content.tests.helpers import Room, fill
 from apps.core.api import Refused
 from apps.documents.address import compact
-from apps.documents.models import Tab
+from apps.documents.models import Node, Tab
 from apps.help.tests.test_help import shelf  # noqa: F401
 from apps.mail import sharing
 from apps.mail.models import Account, Attachment, Draft, Folder, Message, Unsent
@@ -1000,3 +1000,46 @@ async def test_an_agent_finds_and_reads_the_help_in_the_users_language(doors, li
     assert page["title"] == "Odgoda poruke"
     assert "## Kako se koristi" in page["text"]
     assert "no such article" in await doors.refused("read_help", article="mail/nothing")
+
+
+async def test_an_agent_saves_an_attachment_into_files_and_drafts_a_reply_carrying_a_file(doors):
+    user, browser = await signed_in()
+    await doors.register()
+    verifier = secrets.token_urlsafe(48)
+    await doors.exchange((await let_in(doors, browser, verifier))["code"], verifier)
+    message = await sync_to_async(stored)(user, "Ponuda")
+    await sync_to_async(_carrying)(message, "2", "ponuda.bin", bytes(range(256)))
+
+    places = (await doors.call("list_places"))["places"]
+    assert places[0] == {"place": "ponistra:mine", "name": "mine", "role": "own"}
+    saved = await doors.call("save_attachment", message=message.pk, part="2", place="ponistra:mine")
+    assert saved["name"] == "ponuda.bin"
+    again = await doors.call("save_attachment", message=message.pk, part="2", place="ponistra:mine")
+    assert again["name"] == "ponuda (2).bin"
+    titles = [node.title async for node in Node.objects.filter(parent=None, trashed_at=None)]
+    assert sorted(titles) == ["ponuda", "ponuda (2)"]
+    run = await ActionRun.objects.filter(action="mail.attachment.save").afirst()
+    assert run.grant_id is not None and run.target == {"message": message.pk, "part": "2"}
+    assert "not_found" in await doors.refused(
+        "save_attachment", message=message.pk, part="9", place="ponistra:mine"
+    )
+
+    attached = [{"place": "ponistra:mine", "path": saved["path"]}]
+    drafted = await doors.call(
+        "draft_reply", message=message.pk, text="U prilogu.", attachments=attached
+    )
+    assert [each["name"] for each in drafted["files"]] == ["ponuda.bin"]
+    corrected = await doors.call(
+        "draft_reply", message=message.pk, text="Bez priloga.", replaces=drafted["id"]
+    )
+    assert corrected["files"] == []
+    assert "each attachment is" in await doors.refused(
+        "draft_reply", message=message.pk, text="x", attachments=[{"path": saved["path"]}]
+    )
+
+    new = await doors.call(
+        "draft_mail", to=["ana@example.com"], subject="Ponuda", text="lp", attachments=attached
+    )
+    assert [each["name"] for each in new["files"]] == ["ponuda.bin"]
+    unsent = await Unsent.objects.aget(pk=new["id"])
+    assert await unsent.held.acount() == 1

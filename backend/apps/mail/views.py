@@ -1048,6 +1048,10 @@ def describe_draft(draft: Draft) -> dict:
         "id": draft.pk,
         "way": draft.way,
         "text": draft.text,
+        "files": [
+            {"sha256": each.blob_id, "name": each.name, "size": each.blob.size}
+            for each in draft.files.all()
+        ],
         "by": draft.grant.client.name if draft.grant_id else None,
         "created_at": draft.created_at,
     }
@@ -1061,6 +1065,7 @@ def drafts(request):
     found = (
         Draft.objects.filter(owner=request.user, message__in=_messages(request.user))
         .select_related("grant__client", "message")
+        .prefetch_related("files__blob")
         .order_by("-created_at", "-pk")
     )
     return JsonResponse(
@@ -1918,16 +1923,22 @@ def _letter(account: Account, written: str) -> str:
     return f'{html}<p></p><div data-signature="">{signature}</div>' if signature else html
 
 
-def agent_mail(grant, people: dict, subject: str, written: str, chosen, replaces) -> Unsent:
-    """A new message an outside agent drafted, among those the user began and has not sent."""
+def agent_mail(
+    grant, people: dict, subject: str, written: str, chosen, replaces, files: list
+) -> Unsent:
+    """A new message an outside agent drafted, among those the user began and has not sent, with
+    the files of Files it carries, each a name and its blob."""
     user = grant.user
     account = _agent_sends_from(user, chosen, people["to"][0]["address"])
     data = {**people, "account": account.pk, "subject": subject, "html": _letter(account, written)}
+    data["files"] = [{"sha256": blob.pk, "name": name, "size": blob.size} for name, blob in files]
     _, kept = _written(user, data)
     kept["agent"] = grant.pk
     with transaction.atomic():
         if replaces is None:
-            return Unsent.objects.create(owner=user, account=account, written=kept)
+            made = Unsent.objects.create(owner=user, account=account, written=kept)
+            _held(made)
+            return made
         # A save from the composer drops the mark: what the user touched is theirs.
         found = (
             Unsent.objects.select_for_update()
@@ -1938,6 +1949,7 @@ def agent_mail(grant, people: dict, subject: str, written: str, chosen, replaces
             raise Refused(404, "not_found")
         found.account, found.written = account, kept
         found.save()
+        _held(found)
         return found
 
 

@@ -3388,6 +3388,7 @@ export const en: Record<MessageKey, string> = {
   'action.documentTidy': 'Tidy the import',
   'action.mailTranslate': 'Translating a message',
   'action.mailTranslateReply': 'Translating a reply',
+  'action.mailAttachmentSave': 'Save an attachment into Files',
   'action.mailTriage': 'Sorting mail',
   'action.searchTranslate': 'Search by a sentence',
   'action.speechUnderstand': 'Understanding what was said',

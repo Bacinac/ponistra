@@ -6,6 +6,6 @@
   "describes": {
     "frontend/src/editor/Proposals.tsx#ProposalPopover": "7e6ea5208c9e",
     "frontend/src/editor/Proposals.tsx#kindOf": "b80a6c52ebdc",
-    "frontend/src/editor/actions.ts#ACTION_LOOKS": "212fe298eb38"
+    "frontend/src/editor/actions.ts#ACTION_LOOKS": "b35bf6ad9e19"
   }
 }

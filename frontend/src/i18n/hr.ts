@@ -3375,6 +3375,7 @@ export const hr = {
   'action.documentTidy': 'Pospremi uvoz',
   'action.mailTranslate': 'Prijevod poruke',
   'action.mailTranslateReply': 'Prijevod odgovora',
+  'action.mailAttachmentSave': 'Spremi privitak u Datoteke',
   'action.mailTriage': 'Razvrstavanje pošte',
   'action.searchTranslate': 'Pretraga rečenicom',
   'action.speechUnderstand': 'Razumijevanje izgovorenog',

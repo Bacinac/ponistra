@@ -7,8 +7,8 @@
   ],
   "describes": {
     "frontend/src/mail.tsx#WaitingDrafts": "96c57b2f1ddb",
-    "frontend/src/mail.tsx#DraftCard": "090ed54379e9",
-    "backend/apps/mail/views.py#drafts": "43b15ec6153e",
+    "frontend/src/mail.tsx#DraftCard": "07409b4ea990",
+    "backend/apps/mail/views.py#drafts": "0b4832649e31",
     "backend/apps/mail/views.py#drafted": "74afc271c9eb",
     "backend/apps/mail/views.py#draft": "d3aad5ed057d"
   }

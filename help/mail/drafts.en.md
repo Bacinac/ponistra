@@ -12,11 +12,11 @@ A draft reply is a reply prepared by an outside agent, waiting for you to review
 
 ## How it works
 
-An agent you let into your account can prepare a reply but cannot send it. The message goes nowhere until you send it. On opening, the draft's text enters the form, and from there everything goes as with any reply.
+An agent you let into your account can prepare a reply but cannot send it. The message goes nowhere until you send it. The files the agent attached are listed in the draft's box. On opening, the draft's text and those files enter the form, and from there everything goes as with any reply.
 
 ## Limits
 
-An agent can prepare only a reply to an existing message, not a new message. A draft is not the same as an unfinished message you began yourself; those are under {t:mail.unsentTitle}.
+A draft always answers or forwards an existing message. A new message an agent prepares is under {t:mail.unsentTitle}, with the unfinished messages you began yourself.
 
 ## Related
 

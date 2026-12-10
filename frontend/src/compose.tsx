@@ -55,7 +55,7 @@ export type Start =
       text?: string;
       files?: File[];
     }
-  | { way: Way; original: Opened; written?: string }
+  | { way: Way; original: Opened; written?: string; added?: Added[] }
   | { unsent: Unsent };
 
 /** A message the user began and has not sent, as they left the composer. */
@@ -182,7 +182,7 @@ function Answer({
   onClose,
 }: {
   accounts: Account[];
-  answering: { way: Way; original: Opened; written?: string };
+  answering: { way: Way; original: Opened; written?: string; added?: Added[] };
   onClose: (sent?: boolean) => void;
 }) {
   const { t, formatDate } = useI18n();
@@ -219,6 +219,7 @@ function Answer({
       accounts={accounts}
       draft={draft.data}
       body={body}
+      added={answering.added}
       answering={answering}
       heading={lines}
       onClose={onClose}
@@ -278,6 +279,7 @@ function ComposeForm({
   accounts,
   draft,
   files: given,
+  added: carriedIn,
   body,
   answering,
   heading = [],
@@ -298,6 +300,8 @@ function ComposeForm({
   body: Node;
   /** Attached as the form opens. */
   files?: File[];
+  /** Files already in Ponistra's store the form opens with, as an agent's draft carries them. */
+  added?: Added[];
   answering?: { way: Way; original: Opened };
   /** The lines saying what the message answers or forwards, above that message. */
   heading?: string[];
@@ -321,7 +325,7 @@ function ComposeForm({
     saved?.awaited ? new Date(saved.awaited) : null,
   );
   const [carried, setCarried] = useState(draft.attachments);
-  const [added, setAdded] = useState<Added[]>(saved?.files ?? []);
+  const [added, setAdded] = useState<Added[]>(saved?.files ?? carriedIn ?? []);
   const [shared, setShared] = useState<Shared[]>(saved?.shared ?? []);
   const [pickingNode, setPickingNode] = useState(false);
   const [discarding, setDiscarding] = useState(false);

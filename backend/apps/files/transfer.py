@@ -278,7 +278,7 @@ class _TreeWriter:
     async def folder(self, into: Node | None, name: str) -> Node:
         return await database(created)(into, Node.Kind.FOLDER, name[:200], None, self.user)
 
-    def _placed(self, kept, name: str, modified, into: Node | None) -> None:
+    def _placed(self, kept, name: str, modified, into: Node | None) -> Node:
         kept.seek(0)
         blob = store.put(kept)
         title, extension = placed.named(name)
@@ -287,12 +287,13 @@ class _TreeWriter:
         except convert.Unavailable:
             raise Refused(503, "converter_unavailable") from None
         dated(node, modified)
+        return node
 
-    async def file(self, into, item: Item, name: str, read: Read) -> None:
+    async def file(self, into, item: Item, name: str, read: Read) -> Node:
         with tempfile.TemporaryFile() as kept:
             async for part in read():
                 kept.write(part)
-            await database(self._placed)(kept, name, item.modified, into)
+            return await database(self._placed)(kept, name, item.modified, into)
 
     def _trashed(self, node: Node) -> None:
         _, reach = folder(self.user, node.parent_id, Role.EDIT)

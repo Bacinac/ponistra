@@ -31,6 +31,7 @@ from apps.ai import installation
 from apps.ai.model import Prompt
 from apps.ai.reading import text_of
 from apps.blobs import text
+from apps.blobs.models import Blob
 from apps.calendar.models import Calendar
 from apps.calendar.views import LONGEST, created_event, describe_calendar, occurrences_of, zone_of
 from apps.collab import server as rooms
@@ -57,9 +58,10 @@ from apps.documents.views import (
     live_tab,
     title_of,
 )
+from apps.files import single
 from apps.help import library
 from apps.mail import acting, reactions, sharing
-from apps.mail.models import Account, Draft, Message
+from apps.mail.models import Account, Draft, DraftFile, Message
 from apps.mail.models import Role as FolderRole
 from apps.mail.sending import WAYS
 from apps.mail.views import (
@@ -538,10 +540,7 @@ def _message(user, pk: int) -> dict[str, Any]:
 
 
 def _attachment(user, pk: int, part: str) -> dict[str, Any]:
-    found = loaded(_whose(user, [pk], sharing.READ), pk)
-    found = found.files.select_related("blob").filter(part=part, inline=False).first()
-    if found is None:
-        raise Refused(404, "not_found")
+    found = _attached_file(user, pk, part)
     described = {"part": found.part, "name": found.name, "media_type": found.blob.media_type}
     return described | _file_text(found.blob)
 
@@ -551,20 +550,90 @@ def _letter_text(text: str) -> None:
         raise ToolError("the text is empty or too long")
 
 
-def _drafted(grant: Grant, pk: int, way: str, text: str, replaces: int | None) -> dict[str, Any]:
+# How many files of Files one draft of an agent's carries.
+MOST_ATTACHED = 20
+# The address a document of Ponistra's tree saved for a draft links back to.
+PUBLIC_SITE = f"{settings.PUBLIC_URL}/"
+
+
+async def _attachment_saved(
+    grant: Grant, message: int, part: str, place: str, folder: str, name: str | None
+) -> dict[str, Any]:
+    """The file the message carries, saved into Files as the registry's action, kept as a run
+    of the agent's. The agent's token stands for a fresh confirmation of the user's here (D33):
+    the consent that gave it was confirmed, and a save only adds a file, never replaces one."""
+    action = ACTIONS["mail.attachment.save"]
+    target = {"message": message, "part": part}
+    parameters = {"place": place, "folder": folder} | ({"name": name} if name else {})
+    if why := invalid(action, target, parameters):
+        raise ToolError(why)
+    user = grant.user
+    attached = await call(_attached_file, user, message, part)
+    try:
+        saved = await action.plan(user, attached, parameters)
+    except Refused as refused:
+        raise ToolError(refused.error) from None
+    await database(ActionRun.objects.create)(
+        user=user,
+        action=action.id,
+        target=target,
+        parameters=parameters,
+        state=ActionRun.State.DONE,
+        finished_at=timezone.now(),
+        grant=grant,
+    )
+    return saved
+
+
+def _attached_file(user, pk: int, part: str):
+    found = loaded(_whose(user, [pk], sharing.READ), pk)
+    found = found.files.select_related("blob").filter(part=part, inline=False).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    return found
+
+
+async def _attached(user, given: list[dict[str, str]]) -> list[tuple[str, Blob]]:
+    """The files of Files a draft carries, each read into Ponistra's store as the user reads it."""
+    if len(given) > MOST_ATTACHED:
+        raise ToolError(f"at most {MOST_ATTACHED} attachments")
+    files = []
+    for each in given:
+        if not isinstance(each, dict) or set(each) != {"place", "path"}:
+            raise ToolError("each attachment is {place, path}")
+        try:
+            files.append(await single.taken(user, each["place"], each["path"], PUBLIC_SITE))
+        except Refused as refused:
+            raise ToolError(f"{refused.error}: {each['place']} {each['path']}") from None
+    return files
+
+
+def _drafted(
+    grant: Grant,
+    pk: int,
+    way: str,
+    text: str,
+    replaces: int | None,
+    files: list[tuple[str, Blob]],
+) -> dict[str, Any]:
     if way not in WAYS:
         raise ToolError(f"way must be one of {', '.join(WAYS)}")
     _letter_text(text)
     owner = _whose(grant.user, [pk], sharing.EDIT)
     found = loaded(owner, pk)
-    if replaces is None:
-        made = Draft.objects.create(owner=owner, message=found, way=way, text=text, grant=grant)
-        return describe_draft(made)
-    own = found.drafts.filter(owner=owner, pk=replaces, grant=grant).first()
-    if own is None:
-        raise Refused(404, "not_found")
-    own.way, own.text = way, text
-    own.save(update_fields=["way", "text"])
+    with transaction.atomic():
+        if replaces is None:
+            own = Draft.objects.create(owner=owner, message=found, way=way, text=text, grant=grant)
+        else:
+            own = found.drafts.filter(owner=owner, pk=replaces, grant=grant).first()
+            if own is None:
+                raise Refused(404, "not_found")
+            own.way, own.text = way, text
+            own.save(update_fields=["way", "text"])
+            own.files.all().delete()
+        DraftFile.objects.bulk_create(
+            DraftFile(draft=own, blob=blob, name=name) for name, blob in files
+        )
     return describe_draft(own)
 
 
@@ -580,12 +649,13 @@ def _new_mail(
     cc: list[str],
     account: int | None,
     replaces: int | None,
+    files: list[tuple[str, Blob]],
 ) -> dict[str, Any]:
     _letter_text(text)
     if not to:
         raise ToolError("the message needs a recipient")
     people = {"to": _people(to), "cc": _people(cc)}
-    return described_unsent(agent_mail(grant, people, subject, text, account, replaces))
+    return described_unsent(agent_mail(grant, people, subject, text, account, replaces, files))
 
 
 def _moment(given: str) -> datetime:
@@ -971,14 +1041,46 @@ async def read_attachment(message: int, part: str) -> dict[str, Any]:
 
 
 @server.tool()
+async def list_places() -> dict[str, Any]:
+    """The places of Files save_attachment writes into and a draft's attachments are read from,
+    each by the key those tools take as `place`: the user's own documents in Ponistra
+    ("ponistra:mine"), the company's folders ("ponistra:company", a folder's id list_folder
+    gives) and the network locations the user reaches, with their role there. For the owner of
+    the code workspace, "workspace:<folder>" is the project in that folder."""
+    grant = await _signed()
+    return {"places": await database(single.places)(grant.user)}
+
+
+@server.tool()
+async def save_attachment(
+    message: int, part: str, place: str, folder: str = "", name: str | None = None
+) -> dict[str, Any]:
+    """Saves a file a message carries, by the part read_message lists it under, as a new file
+    into Files: `place` as list_places gives it, `folder` the path below it (made where it is
+    missing; in Ponistra's tree the chain of folder ids, as "<id>/<id>", which must exist) and
+    `name` the file's, its own by default. A name the folder holds already is never replaced:
+    the file takes the first free number, "offer (2).xlsx". Gives the `place`, `path` and
+    `name` it was saved under, which a draft's `attachments` take."""
+    grant = await _signed()
+    return await _attachment_saved(grant, message, part, place, folder, name)
+
+
+@server.tool()
 async def draft_reply(
-    message: int, text: str, way: str = "reply", replaces: int | None = None
+    message: int,
+    text: str,
+    way: str = "reply",
+    replaces: int | None = None,
+    attachments: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Drafts a reply to a message ("reply", "all") or a forward ("forward") for the user to
     send: they open it over the message, read it and send or drop it. Nothing is sent here.
-    `replaces` is the id of a draft you wrote over this message, to correct it in place."""
+    `replaces` is the id of a draft you wrote over this message, to correct it in place.
+    `attachments` are files of Files the draft carries, each {place, path} as list_places and
+    save_attachment give them; the user sees them in the composer before sending."""
     grant = await _signed()
-    return await call(_drafted, grant, message, way, text, replaces)
+    files = await _attached(grant.user, attachments or [])
+    return await call(_drafted, grant, message, way, text, replaces, files)
 
 
 @server.tool()
@@ -989,15 +1091,19 @@ async def draft_mail(
     cc: list[str] | None = None,
     account: int | None = None,
     replaces: int | None = None,
+    attachments: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Drafts a new message for the user to send, among those they began and have not sent. `to`
     and `cc` are addresses, or "Name <address>"; `text` is plain, a paragraph a line, and the
     account's signature is added. Without `account` it goes from the account the user last wrote
     to the first recipient from, else their default (list_mail names the accounts). `replaces` is
-    the id of a draft you wrote that the user has not touched, to correct it in place. Nothing is
+    the id of a draft you wrote that the user has not touched, to correct it in place.
+    `attachments` are files of Files the draft carries, each {place, path} as list_places and
+    save_attachment give them; the user sees them in the composer before sending. Nothing is
     sent here."""
     grant = await _signed()
-    return await call(_new_mail, grant, to, subject, text, cc or [], account, replaces)
+    files = await _attached(grant.user, attachments or [])
+    return await call(_new_mail, grant, to, subject, text, cc or [], account, replaces, files)
 
 
 def _collections(user) -> dict[str, Any]:

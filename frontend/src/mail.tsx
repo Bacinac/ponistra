@@ -193,6 +193,7 @@ export interface Draft {
   id: number;
   way: Way;
   text: string;
+  files: { sha256: string; name: string; size: number }[];
   by: string | null;
   created_at: string;
   message: Pick<Message, 'id' | 'folder' | 'subject' | 'sender'>;
@@ -1593,7 +1594,7 @@ function Reader({
   id: number;
   /** What of the list's choice going back keeps. */
   search: string;
-  onCompose: (way: Way, original: Opened, written?: string) => void;
+  onCompose: (way: Way, original: Opened, written?: string, added?: Draft['files']) => void;
 }) {
   const href = useMailHref();
   const { t, formatDate } = useI18n();
@@ -2067,7 +2068,9 @@ function Reader({
           <DraftCard
             key={draft.id}
             draft={draft}
-            onOpen={() => onCompose(draft.way, withUnsealed(queryClient, shown), draft.text)}
+            onOpen={() =>
+              onCompose(draft.way, withUnsealed(queryClient, shown), draft.text, draft.files)
+            }
           />
         ))}
       {shown.attachments.length > 0 && <Attachments message={shown} />}
@@ -2120,6 +2123,19 @@ function DraftCard({ draft, onOpen }: { draft: Draft; onOpen: () => void }) {
         <time dateTime={draft.created_at}>{formatDate(draft.created_at)}</time>
       </p>
       <p className="whitespace-pre-line">{draft.text}</p>
+      {draft.files.length > 0 && (
+        <ul aria-label={t('mail.files')} className="flex flex-col gap-1">
+          {draft.files.map((file) => (
+            <li
+              key={`${file.sha256}-${file.name}`}
+              className="flex items-center gap-1.5 text-muted"
+            >
+              <Paperclip size={14} aria-hidden />
+              <span className="truncate">{file.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {drop.isError && <p className="text-danger">{errorMessage(drop.error, t)}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onOpen} className={primaryButton}>
@@ -2752,8 +2768,8 @@ function MailShown() {
                 accounts={mine}
                 id={opened}
                 search={kept}
-                onCompose={(way, original, written) =>
-                  setDialog({ type: 'compose', start: { way, original, written } })
+                onCompose={(way, original, written, added) =>
+                  setDialog({ type: 'compose', start: { way, original, written, added } })
                 }
               />
             </div>

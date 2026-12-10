@@ -684,6 +684,18 @@ class Draft(models.Model):
         return f"{self.way} to {self.message_id}"
 
 
+class DraftFile(models.Model):
+    """A file of Files an outside agent's draft carries, its bytes kept for as long as it waits;
+    the composer opens the draft with it among the attachments."""
+
+    draft = models.ForeignKey(Draft, on_delete=models.DB_CASCADE, related_name="files")
+    blob = models.ForeignKey("blobs.Blob", on_delete=models.DO_NOTHING, related_name="drafted")
+    name = models.CharField(max_length=255)
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Unsent(models.Model):
     """A message the user began and has not sent, kept as they left the composer so they go on
     with it later, or waiting for the moment they chose for it to leave (D40). It stays in
