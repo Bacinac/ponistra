@@ -7,16 +7,16 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Guest.tsx#Guest": "6f791f7ef3ea",
-    "frontend/src/machines/Guest.tsx#GuestParts": "71c2c8b8bf13",
+    "frontend/src/machines/Guest.tsx#Guest": "ac6219d29239",
+    "frontend/src/machines/Guest.tsx#GuestParts": "2e075f162ab3",
     "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",
-    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "08f9ce4de05b",
-    "frontend/src/machines/GuestSettings.tsx#UpdatesState": "741bfb744bac",
-    "frontend/src/machines/Resources.tsx#ResourceFields": "38918198c970",
-    "frontend/src/machines/Console.tsx#Console": "4d12ca1d1966",
+    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "69290eb5bdd0",
+    "frontend/src/machines/GuestSettings.tsx#UpdatesState": "7947d5625ef4",
+    "frontend/src/machines/Resources.tsx#ResourceFields": "6a8ea756940d",
+    "frontend/src/machines/Console.tsx#Console": "62c4e5656c74",
     "frontend/src/machines/Console.tsx#Text": "4738e5308807",
-    "frontend/src/machines/Console.tsx#Screen": "cf483723d287",
-    "frontend/src/machines/Firewall.tsx#Firewall": "5d885a9ccb6d",
-    "frontend/src/machines/Firewall.tsx#FirewallForm": "705e9cb5e65e"
+    "frontend/src/machines/Console.tsx#Screen": "e089db08071a",
+    "frontend/src/machines/Firewall.tsx#Firewall": "36beb7c4be44",
+    "frontend/src/machines/Firewall.tsx#FirewallForm": "79694aa9bbe5"
   }
 }

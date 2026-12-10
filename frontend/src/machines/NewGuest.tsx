@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import {
   CLASSES,
   GROUPS,
@@ -18,6 +17,7 @@ import {
 } from './api';
 import { Failure, Loaded, useFormats } from './parts';
 import { changeOf, draftOf, ResourceFields } from './Resources';
+import { Button, Input, Select, Tile } from '../controls';
 
 /** A guest from a recipe: the catalogue by group first, then the chosen recipe's form; with
  * `preset`, that recipe's form at once. */
@@ -53,12 +53,7 @@ export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: st
                     </h3>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {members.map((each) => (
-                        <button
-                          key={each.id}
-                          type="button"
-                          onClick={() => setRecipe(each)}
-                          className="flex flex-col items-start gap-1 rounded border border-line p-3 text-left hover:bg-hover"
-                        >
+                        <Tile key={each.id} onClick={() => setRecipe(each)}>
                           <span className="font-medium">{each.title}</span>
                           {each.description && (
                             <span className="text-xs text-muted">{each.description}</span>
@@ -75,7 +70,7 @@ export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: st
                               .join(' · ')}
                           </span>
                           <Opens recipe={each} />
-                        </button>
+                        </Tile>
                       ))}
                     </div>
                   </section>
@@ -199,14 +194,13 @@ function RecipeForm({
   ) => (
     <Labelled label={label}>
       {(id) => (
-        <input
+        <Input
           id={id}
           value={value}
           placeholder={placeholder}
           onChange={(event) => set(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          className={field}
         />
       )}
     </Labelled>
@@ -216,7 +210,7 @@ function RecipeForm({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <Labelled label={t('machine.guest.name')}>
         {(id) => (
-          <input
+          <Input
             id={id}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -225,7 +219,6 @@ function RecipeForm({
             spellCheck={false}
             maxLength={63}
             aria-invalid={name !== '' && !GUEST_NAME.test(name)}
-            className={field}
           />
         )}
       </Labelled>
@@ -269,12 +262,7 @@ function RecipeForm({
       <div className="grid grid-cols-[1fr_8rem] gap-2">
         <Labelled label={t('machine.network')}>
           {(id) => (
-            <select
-              id={id}
-              value={network}
-              onChange={(event) => setNetwork(event.target.value)}
-              className={field}
-            >
+            <Select id={id} value={network} onChange={(event) => setNetwork(event.target.value)}>
               {!unbridged && (
                 <option value={RECIPE_NETWORK}>
                   {recipe.network
@@ -289,7 +277,7 @@ function RecipeForm({
                   {each.name === fallback && ` · ${t('machine.network.noLan')}`}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Labelled>
         {text(t('machine.network.vlan'), vlan, setVlan)}
@@ -297,18 +285,12 @@ function RecipeForm({
       <Failure error={networks.error} />
       <Failure error={create.error} />
       <div className="flex justify-between gap-2">
-        {back ? (
-          <button type="button" className={button} onClick={back}>
-            {t('machine.recipes.back')}
-          </button>
-        ) : (
-          <span />
-        )}
+        {back ? <Button onClick={back}>{t('machine.recipes.back')}</Button> : <span />}
         <div className="flex gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || create.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || create.isPending}>
             {t('machine.guest.create')}
-          </button>
+          </Button>
         </div>
       </div>
     </form>
@@ -346,12 +328,7 @@ function InputField({
     <Labelled label={input.title}>
       {(id) =>
         choices ? (
-          <select
-            id={id}
-            value={value}
-            onChange={(event) => set(event.target.value)}
-            className={field}
-          >
+          <Select id={id} value={value} onChange={(event) => set(event.target.value)}>
             {!(input.type === 'choice' && input.default) && (
               <option value="" disabled={input.default === undefined}>
                 {t(prompt[input.type as keyof typeof prompt])}
@@ -362,9 +339,9 @@ function InputField({
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
-          <input
+          <Input
             id={id}
             type={input.type === 'secret' ? 'password' : 'text'}
             value={value}
@@ -374,7 +351,6 @@ function InputField({
             autoComplete={input.type === 'secret' ? 'new-password' : 'off'}
             spellCheck={false}
             aria-invalid={value !== '' && !fits(input, value)}
-            className={field}
           />
         )
       }

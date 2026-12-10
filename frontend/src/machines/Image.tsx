@@ -2,7 +2,6 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { button, field, primaryButton } from '../styles';
 import {
   useAgent,
   useImage,
@@ -15,6 +14,7 @@ import {
   type Role,
 } from './api';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { Button, Input } from '../controls';
 
 /** What the machine runs: its versions, where the next comes from and the role it has. */
 export function Image({ os }: { os: Machine['os'] }) {
@@ -69,10 +69,9 @@ function ImageParts({ image }: { image: ImageStatus }) {
     <>
       <div className="flex flex-wrap gap-2">
         {ACTIONS.map(({ action, label }) => (
-          <button
+          <Button
             key={action}
-            type="button"
-            className={action === 'update' && newer ? primaryButton : button}
+            tone={action === 'update' && newer ? 'primary' : 'plain'}
             disabled={
               running ||
               start.isPending ||
@@ -82,7 +81,7 @@ function ImageParts({ image }: { image: ImageStatus }) {
             onClick={() => start.mutate(action)}
           >
             {t(label)}
-          </button>
+          </Button>
         ))}
       </div>
       <Failure error={start.error} />
@@ -132,14 +131,12 @@ function ImageParts({ image }: { image: ImageStatus }) {
         heading={t('machine.channel')}
         action={
           image.channel && (
-            <button
-              type="button"
-              className={button}
+            <Button
               disabled={running || switchChannel.isPending}
               onClick={() => switchChannel.mutate(image.channel === 'test' ? 'stable' : 'test')}
             >
               {t(image.channel === 'test' ? 'machine.channel.toStable' : 'machine.channel.toTest')}
-            </button>
+            </Button>
           )
         }
       >
@@ -149,14 +146,9 @@ function ImageParts({ image }: { image: ImageStatus }) {
       <Choice
         heading={t('machine.role')}
         action={
-          <button
-            type="button"
-            className={button}
-            disabled={running || start.isPending}
-            onClick={() => setSwitching(true)}
-          >
+          <Button disabled={running || start.isPending} onClick={() => setSwitching(true)}>
             {t(image.role === 'server' ? 'machine.role.toWorkstation' : 'machine.role.toServer')}
-          </button>
+          </Button>
         }
       >
         {t(`machine.role.name.${image.role}`)}
@@ -226,14 +218,13 @@ function RoleSwitch({ role, onClose }: { role: Role; onClose: () => void }) {
         {role === 'workstation' && (
           <Labelled label={t('machine.role.ponistraUrl')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 type="url"
                 value={url}
                 placeholder="https://"
                 onChange={(event) => setUrl(event.target.value)}
                 spellCheck={false}
-                className={field}
               />
             )}
           </Labelled>
@@ -241,9 +232,9 @@ function RoleSwitch({ role, onClose }: { role: Role; onClose: () => void }) {
         <Failure error={change.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={change.isPending}>
+          <Button tone="primary" type="submit" disabled={change.isPending}>
             {t('machine.role.stage')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

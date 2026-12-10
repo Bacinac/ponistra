@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Close, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { useGuests, useMachineWrite } from './api';
 import { Failure, useFormats } from './parts';
+import { Button, Check, Input } from '../controls';
 
 /** Guests moving between machines by Incus's migration: the receiving machine gives a token,
  * the sending one is given it. */
@@ -17,12 +17,8 @@ export function Transfer() {
       heading={t('machine.transfer')}
       action={
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} onClick={() => setReceiving(true)}>
-            {t('machine.transfer.receive')}
-          </button>
-          <button type="button" className={button} onClick={() => setSending(true)}>
-            {t('machine.transfer.send')}
-          </button>
+          <Button onClick={() => setReceiving(true)}>{t('machine.transfer.receive')}</Button>
+          <Button onClick={() => setSending(true)}>{t('machine.transfer.send')}</Button>
         </div>
       }
     >
@@ -48,15 +44,13 @@ function Receive({ onClose }: { onClose: () => void }) {
             <code className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1.5 font-mono text-xs break-all">
               {open.data.token}
             </code>
-            <button
-              type="button"
-              className={button}
+            <Button
               onClick={() =>
                 navigator.clipboard.writeText(open.data!.token).then(() => setCopied(true))
               }
             >
               {t(copied ? 'machine.import.copied' : 'machine.import.copy')}
-            </button>
+            </Button>
           </div>
           <span className="text-muted">
             {t('machine.transfer.until')} {format.date(open.data.expires_at)}
@@ -71,14 +65,9 @@ function Receive({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <Cancel />
-            <button
-              type="button"
-              className={primaryButton}
-              disabled={open.isPending}
-              onClick={() => open.mutate(undefined)}
-            >
+            <Button tone="primary" disabled={open.isPending} onClick={() => open.mutate(undefined)}>
               {t('machine.transfer.token')}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -117,69 +106,53 @@ function Send({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('machine.transfer.tokenGiven')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={token}
               onChange={(event) => setToken(event.target.value)}
               autoFocus
               autoComplete="off"
               spellCheck={false}
-              className={field}
             />
           )}
         </Labelled>
         <fieldset className="flex flex-col gap-1 text-sm">
           <legend className="mb-1 text-muted">{t('machine.guests')}</legend>
           {guests.data?.map((guest) => (
-            <label key={guest.name} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={chosen.includes(guest.name)}
-                onChange={(event) =>
-                  setChosen(
-                    event.target.checked
-                      ? [...chosen, guest.name]
-                      : chosen.filter((each) => each !== guest.name),
-                  )
-                }
-              />
-              {guest.name}
-              <span className="text-xs text-muted">{guest.status}</span>
-            </label>
+            <Check
+              key={guest.name}
+              label={
+                <>
+                  {guest.name} <span className="text-xs text-muted">{guest.status}</span>
+                </>
+              }
+              checked={chosen.includes(guest.name)}
+              onChange={(checked) =>
+                setChosen(
+                  checked ? [...chosen, guest.name] : chosen.filter((each) => each !== guest.name),
+                )
+              }
+            />
           ))}
           <Failure error={guests.error} />
         </fieldset>
         <Labelled label={t('machine.transfer.volumes')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={volumes}
               onChange={(event) => setVolumes(event.target.value)}
               spellCheck={false}
-              className={field}
             />
           )}
         </Labelled>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={move}
-            onChange={(event) => setMove(event.target.checked)}
-          />
-          <span>
-            {t('machine.transfer.move')}
-            <span className="block text-xs text-muted">
-              {t(move ? 'machine.transfer.moveText' : 'machine.transfer.copyText')}
-            </span>
-          </span>
-        </label>
+        <Check label={t('machine.transfer.move')} checked={move} onChange={setMove} />
         <Failure error={send.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || send.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || send.isPending}>
             {t('machine.transfer.start')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

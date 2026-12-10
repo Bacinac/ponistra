@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { upload } from './api';
+import { Select } from './controls';
 import { IMPORTED } from './importable';
 import { IMAGE_ACCEPT, useFilePicker } from './upload';
 import { useI18n } from './i18n';
@@ -104,32 +105,37 @@ export function Labelled({
   );
 }
 
-export function Picker<T extends string>({
+export function Picker<T extends string | number>({
   label,
   value,
   options,
+  disabled,
   onChange,
 }: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
+  disabled?: boolean;
   onChange: (value: T) => void;
 }) {
   return (
     <Labelled label={label}>
       {(id) => (
-        <select
+        <Select
           id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value as T)}
-          className={field}
+          value={String(value)}
+          disabled={disabled}
+          onChange={(event) => {
+            const chosen = options.find(([option]) => String(option) === event.target.value);
+            if (chosen) onChange(chosen[0]);
+          }}
         >
           {options.map(([option, text]) => (
-            <option key={option} value={option}>
+            <option key={String(option)} value={String(option)}>
               {text}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </Labelled>
   );

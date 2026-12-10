@@ -1,0 +1,264 @@
+import { LoaderCircle } from 'lucide-react';
+import {
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { Link, type LinkProps } from 'react-router';
+import {
+  button,
+  compactField,
+  dangerButton,
+  field,
+  iconButton,
+  primaryButton,
+  smallField,
+} from './styles';
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
+
+const TONES = { plain: button, primary: primaryButton, danger: dangerButton };
+
+function join(...classes: (string | false | undefined)[]) {
+  return classes.filter(Boolean).join(' ');
+}
+
+/** A button of an action. `busy` replaces its label with the progress while the action runs. */
+export function Button({
+  tone = 'plain',
+  busy,
+  type = 'button',
+  className,
+  children,
+  ...rest
+}: ButtonProps & { tone?: keyof typeof TONES; busy?: string | false }) {
+  return (
+    <button type={type} className={join(TONES[tone], className)} {...rest}>
+      {busy && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
+      {busy || children}
+    </button>
+  );
+}
+
+/** A button that shows only its icon; `label` is what it is called for a screen reader and on
+ * hover. */
+export function IconButton({
+  label,
+  className,
+  type = 'button',
+  ...rest
+}: ButtonProps & { label: string }) {
+  return (
+    <button
+      type={type}
+      aria-label={label}
+      title={label}
+      className={join(iconButton, className)}
+      {...rest}
+    />
+  );
+}
+
+/** An action that reads as a link in running text. */
+export function LinkButton({ className, type = 'button', ...rest }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={join('min-w-0 rounded text-left text-link enabled:hover:underline', className)}
+      {...rest}
+    />
+  );
+}
+
+/** A card pressed as a whole, among others of its kind. */
+export function Tile({ className, type = 'button', ...rest }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={join(
+        'flex flex-col items-start gap-1 rounded border border-line p-3 text-left hover:bg-hover',
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** A whole row of a list that opens what it holds below it. */
+export function RowButton({
+  open,
+  className,
+  type = 'button',
+  ...rest
+}: ButtonProps & { open: boolean }) {
+  return (
+    <button
+      type={type}
+      aria-expanded={open}
+      className={join(
+        'flex w-full min-w-0 items-center gap-3 rounded px-3 py-2.5 text-left hover:bg-hover',
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** One of a few choices standing side by side, the chosen one pressed. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={join('flex gap-1', className)}>
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          className="rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-accent"
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export interface Tab {
+  id: string;
+  label: string;
+  content: () => ReactNode;
+}
+
+/** The details of one thing, one kind at a time, the first open. */
+export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const open = tabs.find((each) => each.id === chosen) ?? tabs[0];
+  return (
+    <div className="flex flex-col gap-3">
+      <div
+        role="tablist"
+        aria-label={label}
+        className="flex gap-1 overflow-x-auto border-b border-line pb-2"
+      >
+        {tabs.map((each) => (
+          <button
+            key={each.id}
+            type="button"
+            role="tab"
+            aria-selected={each === open}
+            onClick={() => setChosen(each.id)}
+            className="shrink-0 rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-selected:bg-selected aria-selected:font-semibold aria-selected:text-accent"
+          >
+            {each.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={open.label} className="flex min-w-0 flex-col gap-4">
+        {open.content()}
+      </div>
+    </div>
+  );
+}
+
+const DENSITIES = { normal: field, compact: compactField, small: smallField };
+type Density = keyof typeof DENSITIES;
+
+/** A field of text, a number, a date or a secret; a check or a choice is `Check` or `Radio`. */
+export function Input({
+  density = 'normal',
+  className,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  type?: 'text' | 'password' | 'email' | 'url' | 'number' | 'time' | 'datetime-local' | 'search';
+  density?: Density;
+  ref?: Ref<HTMLInputElement>;
+}) {
+  return <input className={join(DENSITIES[density], className)} {...rest} />;
+}
+
+export function TextArea({
+  className,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
+  return <textarea className={join(field, className)} {...rest} />;
+}
+
+export function Select({
+  density = 'normal',
+  className,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement> & { density?: Density; ref?: Ref<HTMLSelectElement> }) {
+  return <select className={join(DENSITIES[density], className)} {...rest} />;
+}
+
+type Box = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & {
+  label: ReactNode;
+  onChange: (checked: boolean) => void;
+};
+
+function Boxed({ type, label, onChange, className, ...rest }: Box & { type: string }) {
+  return (
+    <label className={join('flex items-center gap-2 text-sm', className)}>
+      <input
+        type={type}
+        className="shrink-0"
+        onChange={(event) => onChange(event.target.checked)}
+        {...rest}
+      />
+      <span className="min-w-0">{label}</span>
+    </label>
+  );
+}
+
+/** A check box with its label beside it. */
+export function Check(props: Box) {
+  return <Boxed type="checkbox" {...props} />;
+}
+
+/** One of a group's choices, with its label beside it. */
+export function Radio(props: Box & { name: string }) {
+  return <Boxed type="radio" {...props} />;
+}
+
+/** A value moved along a scale. */
+export function Slider({
+  className,
+  onChange,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & {
+  'aria-label': string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <input
+      type="range"
+      className={className}
+      onChange={(event) => onChange(event.target.valueAsNumber)}
+      {...rest}
+    />
+  );
+}
+
+export function BackLink({ className, children, ...rest }: LinkProps) {
+  return (
+    <Link className={join('text-sm text-link hover:underline', className)} {...rest}>
+      ← {children}
+    </Link>
+  );
+}

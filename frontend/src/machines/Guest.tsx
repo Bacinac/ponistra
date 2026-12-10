@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { button, dangerButton } from '../styles';
+import { button } from '../styles';
 import { GuestBackup, useKeeps } from './Backups';
 import {
   foreign,
@@ -31,7 +31,7 @@ import { Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';
-import { Tabs } from './Tabs';
+import { BackLink, Button, Tabs } from '../controls';
 import { Tasks } from './Tasks';
 
 const BUSY: Record<GuestAction, MessageKey> = {
@@ -45,9 +45,9 @@ export function Guest() {
   const guest = useGuest(name);
   return (
     <div className="flex flex-col gap-6">
-      <Link to=".." relative="path" className="text-sm text-link hover:underline">
-        ← {useI18n().t('machine.guests')}
-      </Link>
+      <BackLink to=".." relative="path">
+        {useI18n().t('machine.guests')}
+      </BackLink>
       <Loaded query={guest}>{(data) => <GuestParts guest={data} />}</Loaded>
     </div>
   );
@@ -177,49 +177,40 @@ function GuestParts({ guest }: { guest: GuestData }) {
               )}
             {!underway(guest) && guest.status !== 'Error' && (
               <>
-                <button
-                  type="button"
-                  className={button}
+                <Button
                   disabled={busy || running}
                   onClick={() => act.mutate({ action: 'start', force: false })}
                 >
                   {t('machine.guest.start')}
-                </button>
-                <button
-                  type="button"
-                  className={button}
+                </Button>
+                <Button
                   disabled={busy || !running}
                   onClick={() => act.mutate({ action: 'restart', force: false })}
                 >
                   {t('machine.guest.restart')}
-                </button>
-                <button
-                  type="button"
-                  className={button}
+                </Button>
+                <Button
                   disabled={busy || !running}
                   onClick={() => act.mutate({ action: 'stop', force: false })}
                 >
                   {t('machine.guest.stop')}
-                </button>
-                <button
-                  type="button"
-                  className={button}
+                </Button>
+                <Button
                   disabled={busy || old}
                   title={old ? t('machine.unsupported') : undefined}
                   onClick={() => setSetting(true)}
                 >
                   {t('machine.guest.settings')}
-                </button>
+                </Button>
               </>
             )}
-            <button
-              type="button"
-              className={dangerButton}
+            <Button
+              tone="danger"
               disabled={act.isPending || remove.isPending || underway(guest)}
               onClick={() => setDeleting(true)}
             >
               {t('machine.guest.delete')}
-            </button>
+            </Button>
           </div>
         </div>
         {guest.error && <p className="text-sm text-danger">{guest.error}</p>}
@@ -232,9 +223,8 @@ function GuestParts({ guest }: { guest: GuestData }) {
         <Failure error={act.error} />
         {failed && act.variables && !act.variables.force && (
           <div>
-            <button
-              type="button"
-              className={dangerButton}
+            <Button
+              tone="danger"
               onClick={() => act.mutate({ action: act.variables!.action, force: true })}
             >
               {t(
@@ -242,7 +232,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
                   ? 'machine.guest.forceStop'
                   : 'machine.guest.forceRestart',
               )}
-            </button>
+            </Button>
           </div>
         )}
         <Failure error={remove.error} />

@@ -3,10 +3,11 @@ import { Lock, RefreshCw, Wifi, WifiHigh, WifiLow, WifiPen, WifiZero } from 'luc
 import { useState, type FormEvent } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, compactField, primaryButton } from '../styles';
 import { EVERY, read, type WifiDevice, type WifiNetwork } from './api';
 import { failure } from './failure';
-import { ActionButton, Problem, Row, useAction } from './rows';
+import { Row, useAction } from './rows';
+import { Problem } from '../machines/parts';
+import { Button, Input, Select } from '../controls';
 
 export const WIFI = ['seat', 'wifi'] as const;
 
@@ -46,12 +47,13 @@ function Network({
     });
   };
   const forget = (
-    <ActionButton
-      label={t('seat.wifi.forget')}
+    <Button
       busy={busy && doing === 'wifi/forget' && t('seat.wifi.forgetting')}
       disabled={busy}
       onClick={() => action.mutate({ path: 'wifi/forget', body: { network: network.id } })}
-    />
+    >
+      {t('seat.wifi.forget')}
+    </Button>
   );
 
   return (
@@ -75,12 +77,13 @@ function Network({
     >
       {network.connected ? (
         <div className="flex flex-wrap gap-2">
-          <ActionButton
-            label={t('seat.wifi.disconnect')}
+          <Button
             busy={busy && doing === 'wifi/disconnect' && t('seat.wifi.disconnecting')}
             disabled={busy}
             onClick={() => action.mutate({ path: 'wifi/disconnect', body: { device } })}
-          />
+          >
+            {t('seat.wifi.disconnect')}
+          </Button>
           {forget}
         </div>
       ) : enterprise ? (
@@ -90,9 +93,9 @@ function Network({
           {asks && (
             <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
               {t('seat.wifi.passphrase')}
-              <input
+              <Input
+                density="compact"
                 type="password"
-                className={compactField}
                 value={passphrase}
                 onChange={(event) => setPassphrase(event.target.value)}
                 autoComplete="off"
@@ -102,13 +105,14 @@ function Network({
               />
             </label>
           )}
-          <ActionButton
+          <Button
+            tone="primary"
             type="submit"
-            look={primaryButton}
-            label={t('seat.wifi.connect')}
             busy={busy && doing === 'wifi/connect' && t('seat.wifi.connecting')}
             disabled={busy}
-          />
+          >
+            {t('seat.wifi.connect')}
+          </Button>
           {network.known && forget}
         </form>
       )}
@@ -146,8 +150,8 @@ function Hidden({
       <form className="flex flex-wrap items-end gap-2" onSubmit={join}>
         <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
           {t('seat.wifi.name')}
-          <input
-            className={compactField}
+          <Input
+            density="compact"
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="off"
@@ -158,22 +162,23 @@ function Hidden({
         </label>
         <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
           {t('seat.wifi.passphrase')}
-          <input
+          <Input
+            density="compact"
             type="password"
-            className={compactField}
             value={passphrase}
             onChange={(event) => setPassphrase(event.target.value)}
             autoComplete="off"
             disabled={action.isPending}
           />
         </label>
-        <ActionButton
+        <Button
+          tone="primary"
           type="submit"
-          look={primaryButton}
-          label={t('seat.wifi.connect')}
           busy={action.isPending && t('seat.wifi.connecting')}
           disabled={action.isPending}
-        />
+        >
+          {t('seat.wifi.connect')}
+        </Button>
       </form>
       <Problem message={action.message} />
     </Row>
@@ -238,9 +243,9 @@ export function WifiSection() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           {all.length > 1 && (
-            <select
+            <Select
+              density="compact"
               aria-label={t('seat.wifi.device')}
-              className={compactField}
               value={device.name}
               onChange={(event) => setChosen(event.target.value)}
             >
@@ -249,17 +254,15 @@ export function WifiSection() {
                   {each.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
-          <button
-            type="button"
-            className={button}
+          <Button
             disabled={scanning || !device.powered}
             onClick={() => scan.mutate({ path: 'wifi/scan', body: { device: device.name } })}
           >
             <RefreshCw size={16} aria-hidden className={scanning ? 'animate-spin' : ''} />
             {t('seat.wifi.scan')}
-          </button>
+          </Button>
         </div>
       }
     >

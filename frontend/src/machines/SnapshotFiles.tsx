@@ -1,12 +1,13 @@
+import { History } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, iconButton } from '../styles';
 import { MachineError, snapshotPath, useFiles, useMachineWrite, type SnapshotFile } from './api';
 import { Failure, table, useFormats } from './parts';
 import { CopySnapshot } from './Snapshots';
+import { BackLink, Button, IconButton, LinkButton } from '../controls';
 
 const join = (folder: string, name: string) => `${folder.replace(/\/$/, '')}/${name}`;
 
@@ -23,11 +24,7 @@ export function SnapshotFiles() {
         into={name}
         files={(path) => `${snapshotPath(name, snapshot)}/files?${new URLSearchParams({ path })}`}
         restore={`${snapshotPath(name, snapshot)}/files/restore`}
-        action={
-          <button type="button" className={button} onClick={() => setCopying(true)}>
-            {t('machine.snapshot.copy')}
-          </button>
-        }
+        action={<Button onClick={() => setCopying(true)}>{t('machine.snapshot.copy')}</Button>}
       />
       {copying && (
         <CopySnapshot
@@ -77,26 +74,20 @@ export function FileBrowser({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link to="../.." relative="path" className="text-sm text-link hover:underline">
-        ← {back}
-      </Link>
+      <BackLink to="../.." relative="path">
+        {back}
+      </BackLink>
       <Headed heading={heading} action={action}>
         <nav
           aria-label={t('machine.files.path')}
           className="flex flex-wrap items-center gap-1 font-mono text-sm"
         >
-          <button type="button" className="text-link hover:underline" onClick={() => open('/')}>
-            /
-          </button>
+          <LinkButton onClick={() => open('/')}>/</LinkButton>
           {steps.map((step, index) => (
             <span key={index} className="flex items-center gap-1">
-              <button
-                type="button"
-                className="text-link hover:underline"
-                onClick={() => open(`/${steps.slice(0, index + 1).join('/')}`)}
-              >
+              <LinkButton onClick={() => open(`/${steps.slice(0, index + 1).join('/')}`)}>
                 {step}
-              </button>
+              </LinkButton>
               {index < steps.length - 1 && <span className="text-muted">/</span>}
             </span>
           ))}
@@ -186,13 +177,7 @@ function FileRow({
   return (
     <tr>
       <td className="font-mono text-xs">
-        {file.type === 'dir' ? (
-          <button type="button" className="text-link hover:underline" onClick={open}>
-            {file.name}/
-          </button>
-        ) : (
-          file.name
-        )}
+        {file.type === 'dir' ? <LinkButton onClick={open}>{file.name}/</LinkButton> : file.name}
         {file.type === 'link' && <span className="text-muted"> → {file.target}</span>}
       </td>
       <td className="tabular-nums">{file.type === 'file' ? format.file(file.size) : '—'}</td>
@@ -202,9 +187,9 @@ function FileRow({
       </td>
       <td>{format.date(file.modified_at)}</td>
       <td className="text-right">
-        <button type="button" className={iconButton} disabled={busy} onClick={restore}>
-          {t('machine.files.restore')}
-        </button>
+        <IconButton label={t('machine.files.restore')} disabled={busy} onClick={restore}>
+          <History size={16} aria-hidden />
+        </IconButton>
       </td>
     </tr>
   );

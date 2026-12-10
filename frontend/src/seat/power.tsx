@@ -1,7 +1,9 @@
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Lid, Power } from './api';
-import { Choice, Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Problem } from '../machines/parts';
+import { Picker } from '../dialogs';
 
 const POWER = ['seat', 'power'] as const;
 
@@ -37,7 +39,7 @@ function PowerParts({ power }: { power: Power }) {
     <>
       <Headed heading={t('seat.power.idle')}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Choice
+          <Picker
             label={t('seat.power.lockAfter')}
             value={power.lock_after}
             options={options(power.lock_after)}
@@ -50,7 +52,7 @@ function PowerParts({ power }: { power: Power }) {
               )
             }
           />
-          <Choice
+          <Picker
             label={t('seat.power.sleepAfter')}
             value={power.sleep_after}
             options={options(power.sleep_after, power.lock_after)}
@@ -61,7 +63,7 @@ function PowerParts({ power }: { power: Power }) {
       </Headed>
       {power.has_lid && (
         <Headed heading={t('seat.power.lid')}>
-          <Choice
+          <Picker
             label={t('seat.power.lidClosed')}
             value={power.lid}
             options={LIDS.map((lid) => [lid, t(`seat.power.lid.${lid}`)] as const)}

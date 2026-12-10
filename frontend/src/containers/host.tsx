@@ -1,6 +1,6 @@
 import { Eraser } from 'lucide-react';
 import { useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSpace } from '../explorer';
@@ -8,7 +8,7 @@ import { Loading } from '../frame';
 import { Folded } from '../headed';
 import { useI18n } from '../i18n';
 import { Load } from '../machines/Load';
-import { Tabs } from '../machines/Tabs';
+import { BackLink, Tabs } from '../controls';
 import { button } from '../styles';
 import {
   dockerError,
@@ -171,9 +171,7 @@ export function DockerHostView() {
   return (
     <>
       <div className="flex w-full flex-col gap-4">
-        <Link to="/computers/containers" className="text-sm text-link hover:underline">
-          ← {t('docker.kind.containers')}
-        </Link>
+        <BackLink to="/computers/containers">{t('docker.kind.containers')}</BackLink>
         <h2 className="text-lg font-semibold">{shown?.name ?? t('docker.host')}</h2>
         {shown && (
           <p className="text-sm text-muted">

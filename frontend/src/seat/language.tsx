@@ -1,7 +1,9 @@
 import { Headed } from '../headed';
 import { isMessageKey, languageName, useI18n } from '../i18n';
 import type { Locale } from './api';
-import { Choice, Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Problem } from '../machines/parts';
+import { Picker } from '../dialogs';
 
 const LOCALE = ['seat', 'locale'] as const;
 
@@ -29,7 +31,7 @@ function LocaleParts({ locale }: { locale: Locale }) {
   return (
     <>
       <Headed heading={t('seat.locale.language')}>
-        <Choice
+        <Picker
           label={t('seat.locale.language')}
           value={locale.language}
           options={offered(locale.language, locale.languages).map(
@@ -41,7 +43,7 @@ function LocaleParts({ locale }: { locale: Locale }) {
       </Headed>
       <Headed heading={t('seat.locale.keyboard')}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Choice
+          <Picker
             label={t('seat.locale.layout')}
             value={locale.keyboard}
             options={offered(locale.keyboard, locale.keyboards).map(
@@ -50,7 +52,7 @@ function LocaleParts({ locale }: { locale: Locale }) {
             disabled={change.isPending}
             onChange={(keyboard) => save({ keyboard })}
           />
-          <Choice
+          <Picker
             label={t('seat.locale.onScreen')}
             value={locale.on_screen_keyboard}
             options={[

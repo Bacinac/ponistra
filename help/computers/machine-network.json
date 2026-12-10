@@ -8,10 +8,10 @@
     "machine.network.trialText"
   ],
   "describes": {
-    "frontend/src/machines/Network.tsx#Network": "46c226bc9bd0",
-    "frontend/src/machines/Network.tsx#Trial": "0570b76cfc35",
+    "frontend/src/machines/Network.tsx#Network": "01e2105a7205",
+    "frontend/src/machines/Network.tsx#Trial": "ecd0fc2fc0ec",
     "frontend/src/machines/Network.tsx#Summary": "0f49bb4a06ce",
-    "frontend/src/machines/Network.tsx#NetworkForm": "ae9c98ffb0ed",
+    "frontend/src/machines/Network.tsx#NetworkForm": "c2565cfb386b",
     "frontend/src/machines/Interfaces.tsx#Interfaces": "d292b7f846c7"
   }
 }

@@ -4,7 +4,6 @@ import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { dangerButton, field, primaryButton } from '../styles';
 import {
   GUEST_NAME,
   underway,
@@ -19,6 +18,7 @@ import {
 } from './api';
 import { NewGuest } from './NewGuest';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats, type Tone } from './parts';
+import { Button, Input } from '../controls';
 
 const TONES: Record<LinkState, Tone> = {
   'not-enrolled': 'quiet',
@@ -71,23 +71,14 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
       action={
         local &&
         (enrolled ? (
-          <button
-            type="button"
-            className={dangerButton}
-            disabled={leave.isPending}
-            onClick={() => setLeaving(true)}
-          >
+          <Button tone="danger" disabled={leave.isPending} onClick={() => setLeaving(true)}>
             {t('machine.ponistra.leave')}
-          </button>
+          </Button>
         ) : (
           !joinable && (
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={() => setEnrolling(link.url ?? '')}
-            >
+            <Button tone="primary" onClick={() => setEnrolling(link.url ?? '')}>
               {t('machine.ponistra.enroll')}
-            </button>
+            </Button>
           )
         ))
       }
@@ -159,23 +150,18 @@ function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boole
     api.send('POST', '/v1/ponistra/enroll', { guest: name }),
   );
   const join = guest && (
-    <button
-      type="button"
-      className={primaryButton}
-      disabled={enroll.isPending}
-      onClick={() => enroll.mutate(guest.name)}
-    >
+    <Button tone="primary" disabled={enroll.isPending} onClick={() => enroll.mutate(guest.name)}>
       {t('machine.ponistra.enroll')}
-    </button>
+    </Button>
   );
   return (
     <section className={card} aria-label={t('machine.ponistra.here')}>
       <h2 className="text-base font-semibold">{t('machine.ponistra.here')}</h2>
       {!guest ? (
         <div>
-          <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
+          <Button tone="primary" onClick={() => setCreating(true)}>
             {t('machine.ponistra.setUp')}
-          </button>
+          </Button>
         </div>
       ) : !made?.url ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -243,17 +229,16 @@ function Enroll({ url: given, onClose }: { url: string; onClose: () => void }) {
     label: string,
     value: string,
     set: (value: string) => void,
-    props: { type?: string; placeholder?: string; autoFocus?: boolean } = {},
+    props: { type?: 'password' | 'url'; placeholder?: string; autoFocus?: boolean } = {},
   ) => (
     <Labelled label={label}>
       {(id) => (
-        <input
+        <Input
           id={id}
           value={value}
           onChange={(event) => set(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          className={field}
           {...props}
         />
       )}
@@ -268,9 +253,9 @@ function Enroll({ url: given, onClose }: { url: string; onClose: () => void }) {
         <Failure error={enroll.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || enroll.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || enroll.isPending}>
             {t('machine.ponistra.enroll')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -296,7 +281,7 @@ export function RenameMachine({ current, onClose }: { current: string; onClose: 
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('machine.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -306,16 +291,15 @@ export function RenameMachine({ current, onClose }: { current: string; onClose: 
               autoComplete="off"
               spellCheck={false}
               aria-invalid={name !== '' && !GUEST_NAME.test(name)}
-              className={field}
             />
           )}
         </Labelled>
         <Failure error={rename.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || rename.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || rename.isPending}>
             {t('machine.rename')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

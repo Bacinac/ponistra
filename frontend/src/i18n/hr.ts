@@ -482,6 +482,7 @@ export const hr = {
   'machine.network.guestPort': 'Priključak za goste',
   'machine.network.link': 'Sučelje',
   'machine.network.kind': 'Vrsta',
+  'machine.network.mac': 'MAC',
   'machine.network.kind.port': 'Priključak',
   'machine.network.kind.bridge': 'Most',
   'machine.network.kind.vlan': 'VLAN',

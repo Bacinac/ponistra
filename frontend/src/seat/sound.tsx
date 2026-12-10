@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { iconButton } from '../styles';
 import type { Audio, AudioDevice } from './api';
-import { Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Problem } from '../machines/parts';
+import { IconButton, Radio, Slider } from '../controls';
 
 const AUDIO = ['seat', 'audio'] as const;
 
@@ -124,28 +125,27 @@ function Device({
   };
   return (
     <li className="flex flex-col gap-2 rounded border border-line bg-raised px-3 py-2.5">
-      <label className="flex min-w-0 items-center gap-2 text-sm">
-        <input type="radio" name={group} checked={device.default} onChange={choose} />
-        <span className="min-w-0 flex-1 truncate">{name}</span>
-      </label>
+      <Radio
+        name={group}
+        checked={device.default}
+        onChange={choose}
+        label={<span className="block truncate">{name}</span>}
+      />
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          className={iconButton}
-          aria-label={t('seat.sound.mute')}
+        <IconButton
+          label={t('seat.sound.mute')}
           aria-pressed={device.muted}
           onClick={() => set({ muted: !device.muted })}
         >
           <Mute size={16} aria-hidden />
-        </button>
-        <input
-          type="range"
+        </IconButton>
+        <Slider
           min={0}
           max={100}
           value={volume}
           aria-label={`${t('seat.sound.volume')}: ${name}`}
-          onChange={(event) => move(event.target.valueAsNumber)}
-          className="min-w-0 flex-1 accent-accent"
+          onChange={move}
+          className="min-w-0 flex-1"
         />
         <span className="w-12 shrink-0 text-right text-xs text-muted tabular-nums">
           {formatNumber(volume)} %

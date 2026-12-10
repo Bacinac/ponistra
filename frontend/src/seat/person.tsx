@@ -3,12 +3,13 @@ import { useState, type FormEvent } from 'react';
 import { Brand } from '../Brand';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { act, SeatError, type PersonState } from './api';
 import { failure } from './failure';
 import { Reason, useStatus } from './network';
-import { ActionButton, Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Problem } from '../machines/parts';
 import { WifiSection } from './wifi';
+import { Button, Input } from '../controls';
 
 const PERSON = ['seat', 'person'] as const;
 
@@ -49,61 +50,59 @@ export function SignIn() {
         <h1 className="text-2xl font-semibold">{t('auth.title')}</h1>
         <label className="flex flex-col gap-1 text-sm">
           {t('auth.email')}
-          <input
+          <Input
             type="email"
             autoComplete="username"
             required
             value={account}
             disabled={code !== null}
             onChange={(event) => setAccount(event.target.value)}
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('auth.password')}
-          <input
+          <Input
             type="password"
             autoComplete="current-password"
             required
             value={password}
             disabled={code !== null}
             onChange={(event) => setPassword(event.target.value)}
-            className={field}
           />
         </label>
         {code !== null && (
           <label className="flex flex-col gap-1 text-sm">
             {t('authenticator.code')}
-            <input
+            <Input
               inputMode="numeric"
               autoComplete="one-time-code"
               required
               autoFocus
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              className={field}
             />
           </label>
         )}
-        <ActionButton
+        <Button
+          tone="primary"
+          className="justify-center"
           type="submit"
-          label={t('auth.signIn')}
           busy={signIn.isPending && t('auth.signingIn')}
           disabled={signIn.isPending}
-          look={`${primaryButton} justify-center py-2 text-base`}
-        />
+        >
+          {t('auth.signIn')}
+        </Button>
         {code !== null && (
-          <button
-            type="button"
-            className={`${button} justify-center`}
+          <Button
             onClick={() => {
               setCode(null);
               setPassword('');
               signIn.reset();
             }}
+            className="justify-center"
           >
             {t('auth.back')}
-          </button>
+          </Button>
         )}
         <Problem message={message} />
       </form>
@@ -131,16 +130,18 @@ export function PersonPage() {
         <>
           <p className="text-sm text-muted">{signedIn.account}</p>
           <div className="flex flex-wrap gap-2">
-            <ActionButton
-              label={t('seat.person.lock')}
+            <Button
               disabled={change.isPending}
               onClick={() => change.mutate({ path: 'lock', body: {} })}
-            />
-            <ActionButton
-              label={t('auth.signOut')}
+            >
+              {t('seat.person.lock')}
+            </Button>
+            <Button
               disabled={change.isPending}
               onClick={() => change.mutate({ path: 'person', body: {}, method: 'DELETE' })}
-            />
+            >
+              {t('auth.signOut')}
+            </Button>
           </div>
           <Problem message={change.message} />
         </>

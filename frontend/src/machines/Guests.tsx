@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, primaryButton } from '../styles';
 import {
   GROUPS,
   guestGroup,
@@ -32,6 +31,7 @@ import { Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Held, StandbyCopies } from './Standby';
 import { Transfer } from './Transfer';
+import { Button } from '../controls';
 
 /** A guest put aside by a restore or standing by as another machine's copy rests as it should. */
 export function statusTone({ status, replaced_at, standby_copy }: Guest): Tone {
@@ -68,22 +68,12 @@ export function Guests() {
         heading={t('machine.guests')}
         action={
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={button}
-              disabled={closed}
-              onClick={() => setImporting(true)}
-            >
+            <Button disabled={closed} onClick={() => setImporting(true)}>
               {t('machine.import')}
-            </button>
-            <button
-              type="button"
-              className={primaryButton}
-              disabled={closed}
-              onClick={() => setCreating(true)}
-            >
+            </Button>
+            <Button tone="primary" disabled={closed} onClick={() => setCreating(true)}>
               {t('machine.guest.new')}
-            </button>
+            </Button>
           </div>
         }
       >

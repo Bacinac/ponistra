@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field } from '../styles';
 import {
   SCRUB_EVERY,
   useHardware,
@@ -12,6 +11,7 @@ import {
   type ScrubEvery,
 } from './api';
 import { amount, Failure, Loaded, Pill, Space, SpaceHead, table, useFormats } from './parts';
+import { Button, Select } from '../controls';
 
 type Disk = HardwareState['disks'][number];
 type PoolState = NonNullable<HardwareState['pools']>[number];
@@ -208,28 +208,26 @@ function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
         {state && (
           <label className="flex items-center gap-2">
             <span className="text-muted">{t('machine.pool.scrubEvery')}</span>
-            <select
+            <Select
               value={state.scrub_every || 'monthly'}
               disabled={busy}
               onChange={(event) => every.mutate(event.target.value as ScrubEvery)}
-              className={`${field} w-auto`}
+              className="w-auto"
             >
               {SCRUB_EVERY.map((each) => (
                 <option key={each} value={each}>
                   {t(`machine.scrub.every.${each}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
-        <button
-          type="button"
-          className={button}
+        <Button
           disabled={busy || state?.scrub?.state === 'scanning'}
           onClick={() => scrub.mutate(undefined)}
         >
           {t('machine.scrub.now')}
-        </button>
+        </Button>
       </div>
       <Failure error={scrub.error ?? every.error} />
     </div>

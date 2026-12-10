@@ -1,8 +1,8 @@
+import { Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field, iconButton, primaryButton } from '../styles';
 import {
   useMachineWrite,
   useNetwork,
@@ -14,6 +14,7 @@ import {
 import { Interfaces } from './Interfaces';
 import { card, Fact, Facts, Failure, Loaded } from './parts';
 import { same } from '../same';
+import { Button, Check, IconButton, Input } from '../controls';
 
 /** The machine's own network: what it is, and a change put on trial that undoes itself unless it
  * is confirmed from where the machine is reachable after it. */
@@ -31,14 +32,12 @@ export function Network() {
       <Headed
         heading={t('machine.network.machine')}
         action={
-          <button
-            type="button"
-            className={button}
+          <Button
             disabled={!network.data || !!network.data.pending}
             onClick={() => setEditing(true)}
           >
             {t('machine.network.change')}
-          </button>
+          </Button>
         }
       >
         <Loaded query={network}>{(state) => <Summary state={state} />}</Loaded>
@@ -84,22 +83,12 @@ function Trial({ state }: { state: NetworkState }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={primaryButton}
-          disabled={busy}
-          onClick={() => confirm.mutate(undefined)}
-        >
+        <Button tone="primary" disabled={busy} onClick={() => confirm.mutate(undefined)}>
           {t('machine.network.confirm')}
-        </button>
-        <button
-          type="button"
-          className={button}
-          disabled={busy}
-          onClick={() => revert.mutate(undefined)}
-        >
+        </Button>
+        <Button disabled={busy} onClick={() => revert.mutate(undefined)}>
           {t('machine.network.revert')}
-        </button>
+        </Button>
       </div>
       <Failure error={confirm.error ?? revert.error} />
     </section>
@@ -259,15 +248,12 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
           machine
           label={t('machine.network.address')}
         />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={uplink !== '' && bridge}
-            disabled={uplink === ''}
-            onChange={(event) => setBridge(event.target.checked)}
-          />
-          {t('machine.network.bridgeText')}
-        </label>
+        <Check
+          label={t('machine.network.bridgeText')}
+          checked={uplink !== '' && bridge}
+          disabled={uplink === ''}
+          onChange={setBridge}
+        />
         <fieldset className="flex flex-col gap-2" disabled={uplink === ''}>
           <legend className="mb-1 text-sm font-medium">{t('machine.network.vlans')}</legend>
           {vlans.map((vlan, index) => {
@@ -281,13 +267,12 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
                 <div className="w-24">
                   <Labelled label={t('machine.network.vlan')}>
                     {(id) => (
-                      <input
+                      <Input
                         id={id}
                         value={vlan.id}
                         inputMode="numeric"
                         onChange={(event) => set({ id: event.target.value })}
                         aria-invalid={vlan.id !== '' && !validVlan(vlan.id)}
-                        className={field}
                       />
                     )}
                   </Labelled>
@@ -300,35 +285,30 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
                     label={t('machine.network.address')}
                   />
                 </div>
-                <label className="flex items-center gap-2 pb-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={!bridged && vlan.bridge}
-                    disabled={bridged}
-                    onChange={(event) => set({ bridge: event.target.checked })}
-                  />
-                  {t('machine.network.vlanBridge')}
-                </label>
-                <button
-                  type="button"
-                  className={iconButton}
+                <Check
+                  className="pb-2"
+                  label={t('machine.network.vlanBridge')}
+                  checked={!bridged && vlan.bridge}
+                  disabled={bridged}
+                  onChange={(checked) => set({ bridge: checked })}
+                />
+                <IconButton
+                  label={t('machine.network.vlanRemove')}
                   onClick={() => setVlans(vlans.filter((_, at) => at !== index))}
                 >
-                  {t('machine.network.vlanRemove')}
-                </button>
+                  <Trash2 size={16} aria-hidden />
+                </IconButton>
               </div>
             );
           })}
           <div>
-            <button
-              type="button"
-              className={button}
+            <Button
               onClick={() =>
                 setVlans([...vlans, { id: '', bridge: true, address: drafted({ mode: 'none' }) }])
               }
             >
               {t('machine.network.vlanAdd')}
-            </button>
+            </Button>
           </div>
         </fieldset>
         {ports.some((link) => link.mac !== uplink) && (
@@ -337,33 +317,31 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
             {ports
               .filter((link) => link.mac !== uplink)
               .map((link) => (
-                <label key={link.mac} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={guestPorts.includes(link.mac)}
-                    onChange={(event) =>
-                      setGuestPorts(
-                        event.target.checked
-                          ? [...guestPorts, link.mac]
-                          : guestPorts.filter((mac) => mac !== link.mac),
-                      )
-                    }
-                  />
-                  {portLabel(link)}
-                </label>
+                <Check
+                  key={link.mac}
+                  label={portLabel(link)}
+                  checked={guestPorts.includes(link.mac)}
+                  onChange={(checked) =>
+                    setGuestPorts(
+                      checked
+                        ? [...guestPorts, link.mac]
+                        : guestPorts.filter((mac) => mac !== link.mac),
+                    )
+                  }
+                />
               ))}
           </fieldset>
         )}
         <Failure error={change.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
+            tone="primary"
             type="submit"
-            className={primaryButton}
             disabled={!valid || same(held, opened) || change.isPending}
           >
             {t('machine.network.apply')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -387,14 +365,14 @@ function AddressFields({
   const text = (name: string, value: string, key: keyof AddressDraft, placeholder: string) => (
     <Labelled label={name}>
       {(id) => (
-        <input
+        <Input
           id={id}
           value={value}
           placeholder={placeholder}
           onChange={(event) => set({ ...draft, [key]: event.target.value })}
           spellCheck={false}
           autoComplete="off"
-          className={`${field} font-mono`}
+          className="font-mono"
         />
       )}
     </Labelled>

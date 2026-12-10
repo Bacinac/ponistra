@@ -1,11 +1,13 @@
+import { Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, iconButton } from '../styles';
 import { ISO_NAME, useIsos, useMachineApi, useMachineWrite } from './api';
+import { useFilePicker } from '../upload';
 import { Failure, Loaded, Meter, table, useFormats } from './parts';
+import { Button, IconButton } from '../controls';
 
 /** The installation images guests are made from (a recipe's `iso` input), sent to the machine
  * as they are. */
@@ -41,32 +43,20 @@ export function Isos() {
       void client.invalidateQueries({ queryKey: ['machine', api.base] });
     }
   };
-  const picker = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker(([file]) => void send(file), {
+    accept: '.iso,application/x-iso9660-image',
+    multiple: false,
+  });
 
   return (
     <Headed
       heading={t('machine.isos')}
       action={
         <>
-          <input
-            ref={picker}
-            type="file"
-            accept=".iso,application/x-iso9660-image"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) void send(file);
-            }}
-          />
-          <button
-            type="button"
-            className={button}
-            disabled={!!sending}
-            onClick={() => picker.current?.click()}
-          >
+          {picker.element}
+          <Button disabled={!!sending} onClick={picker.open}>
             {t('machine.iso.upload')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -103,14 +93,13 @@ export function Isos() {
                     <td className="tabular-nums">{format.space(iso.size)}</td>
                     <td>{format.date(iso.created_at)}</td>
                     <td className="text-right">
-                      <button
-                        type="button"
-                        className={iconButton}
+                      <IconButton
+                        label={t('machine.iso.delete')}
                         disabled={remove.isPending}
                         onClick={() => setAsked(iso.name)}
                       >
-                        {t('machine.iso.delete')}
-                      </button>
+                        <Trash2 size={16} aria-hidden />
+                      </IconButton>
                     </td>
                   </tr>
                 ))}

@@ -10,7 +10,7 @@ import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
 import { Pill, table, useFormats } from '../machines/parts';
-import { Tabs, type Tab } from '../machines/Tabs';
+import { Tabs, type Tab } from '../controls';
 import { button, field, primaryButton, sideRow } from '../styles';
 import {
   computerApi,

@@ -13,10 +13,10 @@
   ],
   "describes": {
     "frontend/src/seat/network.tsx#NetworkPage": "c5b4496b396c",
-    "frontend/src/seat/network.tsx#Reason": "b28cb742dc9b",
-    "frontend/src/seat/wifi.tsx#WifiSection": "3cddc8fd3b85",
-    "frontend/src/seat/wifi.tsx#Network": "85fa2b17675f",
-    "frontend/src/seat/wifi.tsx#Hidden": "0c3e042ee6b8",
+    "frontend/src/seat/network.tsx#Reason": "67ce6b340f74",
+    "frontend/src/seat/wifi.tsx#WifiSection": "ff00588fb59b",
+    "frontend/src/seat/wifi.tsx#Network": "c8252ca6003e",
+    "frontend/src/seat/wifi.tsx#Hidden": "b93cecd578ec",
     "frontend/src/seat/wifi.tsx#Device": "e37ebdaaeb69",
     "ponistra-os:agent/API.md#Seat": "5a8b4e414545"
   }

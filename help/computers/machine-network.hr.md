@@ -7,7 +7,7 @@
 ### Čitanje
 
 1. Otvorite {t:machine.page.network}. {t:machine.network.machine} pokazuje {t:machine.network.uplink} ({t:machine.network.everyPort} ili jedan priključak), adresu ({t:machine.network.address}), {t:machine.network.dns}, ima li most ({t:machine.network.bridge}), {t:machine.network.vlans} i {t:machine.network.guestPorts}.
-2. Ispod svako sučelje ({t:machine.network.link}) ima vrstu ({t:machine.network.kind}: {t:machine.network.kind.port}, {t:machine.network.kind.bridge}, {t:machine.network.kind.vlan}, {t:machine.network.kind.wifi} ili {t:machine.network.kind.bond}), {t:machine.state}, je li {t:machine.network.carrier}, {t:machine.addresses} i je li {t:machine.network.guestPort}.
+2. Ispod svako sučelje ({t:machine.network.link}) ima vrstu ({t:machine.network.kind}: {t:machine.network.kind.port}, {t:machine.network.kind.bridge}, {t:machine.network.kind.vlan}, {t:machine.network.kind.wifi} ili {t:machine.network.kind.bond}), adresu {t:machine.network.mac}, {t:machine.state}, je li {t:machine.network.carrier}, {t:machine.addresses} i je li {t:machine.network.guestPort}.
 
 ### Promjena
 

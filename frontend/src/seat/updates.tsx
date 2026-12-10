@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Deployment } from '../machines/api';
-import { Fact, Facts, Pill, useFormats } from '../machines/parts';
-import { button, dangerButton, primaryButton } from '../styles';
+import { Fact, Facts, Pill, Problem, useFormats } from '../machines/parts';
 import type { Updates } from './api';
-import { Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Button } from '../controls';
 
 const UPDATES = ['seat', 'updates'] as const;
 
@@ -38,23 +38,20 @@ function UpdatesParts({ updates }: { updates: Updates }) {
         heading={t('seat.updates.image')}
         action={
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={button}
+            <Button
               disabled={busy}
               onClick={() => start.mutate({ path: 'updates/check', body: {} })}
             >
               {t('machine.image.check')}
-            </button>
+            </Button>
             {newer && (
-              <button
-                type="button"
-                className={primaryButton}
+              <Button
+                tone="primary"
                 disabled={busy}
                 onClick={() => start.mutate({ path: 'updates/stage', body: {} })}
               >
                 {t('machine.image.update')}
-              </button>
+              </Button>
             )}
           </div>
         }
@@ -105,31 +102,23 @@ function Restart({ busy }: { busy: boolean }) {
       heading={t('seat.updates.restart')}
       action={
         !asking && (
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={busy}
-            onClick={() => setAsking(true)}
-          >
+          <Button tone="primary" disabled={busy} onClick={() => setAsking(true)}>
             {t('seat.updates.restartNow')}
-          </button>
+          </Button>
         )
       }
     >
       {asking && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex-1 text-sm font-medium">{t('seat.updates.restartAsk')}</span>
-          <button type="button" className={button} onClick={() => setAsking(false)}>
-            {t('tree.cancel')}
-          </button>
-          <button
-            type="button"
-            className={dangerButton}
+          <Button onClick={() => setAsking(false)}>{t('tree.cancel')}</Button>
+          <Button
+            tone="danger"
             disabled={busy || restart.isPending || restart.isSuccess}
             onClick={() => restart.mutate({ path: 'restart', body: {} })}
           >
             {t(restart.isSuccess ? 'seat.updates.restarting' : 'seat.updates.restartNow')}
-          </button>
+          </Button>
         </div>
       )}
       <Problem message={restart.message} />

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button } from '../styles';
 import { ClearedAlerts } from './Alerts';
 import { MachineError, useHealth, useMachine, useMachineWrite, type Machine } from './api';
 import { Image } from './Image';
@@ -12,6 +11,7 @@ import { Ponistra, RenameMachine } from './Ponistra';
 import { Sensors } from './Sensors';
 import { useSlots } from './slots';
 import { Tasks } from './Tasks';
+import { Button } from '../controls';
 
 /** The machine itself: what it is and what it runs beside how warm it is, its link to Ponistra and
  * who may manage it, then what was done on it. A desktop, which has no page of its network, shows
@@ -104,18 +104,11 @@ function MachinePart({ machine }: { machine: Machine }) {
         action={
           <div className="flex flex-wrap gap-2">
             {os.variant === 'base' && (
-              <button
-                type="button"
-                className={button}
-                disabled={restart.isPending || restarting}
-                onClick={() => setAsking(true)}
-              >
+              <Button disabled={restart.isPending || restarting} onClick={() => setAsking(true)}>
                 {t('machine.restart')}
-              </button>
+              </Button>
             )}
-            <button type="button" className={button} onClick={() => setRenaming(true)}>
-              {t('machine.rename')}
-            </button>
+            <Button onClick={() => setRenaming(true)}>{t('machine.rename')}</Button>
           </div>
         }
       >

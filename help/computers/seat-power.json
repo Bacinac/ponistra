@@ -7,6 +7,6 @@
   "quiet": [],
   "describes": {
     "frontend/src/seat/power.tsx#PowerPage": "6d49f4d57cbe",
-    "frontend/src/seat/power.tsx#PowerParts": "3701d29ba724"
+    "frontend/src/seat/power.tsx#PowerParts": "5f6028875a09"
   }
 }

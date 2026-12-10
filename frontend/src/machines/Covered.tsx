@@ -5,7 +5,6 @@ import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import {
   BACKUP_EVERY,
   guestPath,
@@ -21,6 +20,7 @@ import { LastCopy, Policy, when } from './Backups';
 import { titleOf } from './names';
 import { Failure, table, useFormats } from './parts';
 import { same } from '../same';
+import { Button, Check, Input, LinkButton } from '../controls';
 
 const INTERVALS = ['1h', '3h', '6h', '12h', '2d', '7d', '30d'];
 
@@ -109,9 +109,9 @@ export function CoveredList({
     <Headed
       heading={t('machine.backup.coverage')}
       action={
-        <button type="button" className={button} disabled={locked} onClick={() => setAdding(true)}>
+        <Button disabled={locked} onClick={() => setAdding(true)}>
           {t('machine.backup.datasetAdd')}
-        </button>
+        </Button>
       }
     >
       <Failure error={remove.error} />
@@ -166,17 +166,15 @@ export function CoveredList({
               ) : (
                 <>
                   <td>
-                    <button
-                      type="button"
+                    <LinkButton
                       {...opener}
                       onClick={(event) => {
                         opener.onClick(event);
                         if (!event.defaultPrevented && !locked) setEditing([each]);
                       }}
-                      className="text-left hover:underline"
                     >
                       <DatasetName name={each.dataset.name} />
-                    </button>
+                    </LinkButton>
                   </td>
                   <td>—</td>
                   <td>{each.dataset.interval || t('machine.backup.nightly')}</td>
@@ -278,7 +276,7 @@ export function Exception({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('machine.backup.snapshots')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={snapshots}
               placeholder={shared(
@@ -287,13 +285,13 @@ export function Exception({
               onChange={(event) => setSnapshots(event.target.value)}
               autoComplete="off"
               spellCheck={false}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
           )}
         </Labelled>
         <Labelled label={t('machine.backup.every')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={every}
               placeholder={shared(guests.map((each) => own(each.backup_exception, each.backup)))}
@@ -301,20 +299,16 @@ export function Exception({
               aria-invalid={!valid}
               autoComplete="off"
               spellCheck={false}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
           )}
         </Labelled>
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            className={primaryButton}
-            disabled={!valid || unchanged || save.isPending}
-          >
+          <Button tone="primary" type="submit" disabled={!valid || unchanged || save.isPending}>
             {t('machine.backup.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -413,21 +407,20 @@ function DatasetForm({
             {below.map((each) => {
               const above = exclude.some((one) => one !== each && within(each, one));
               return (
-                <label key={each} className="flex items-center gap-2 font-mono text-xs">
-                  <input
-                    type="checkbox"
-                    checked={above || exclude.includes(each)}
-                    disabled={above}
-                    onChange={(event) =>
-                      setExclude(
-                        event.target.checked
-                          ? [...exclude.filter((one) => !within(one, each)), each]
-                          : exclude.filter((one) => one !== each),
-                      )
-                    }
-                  />
-                  {each.slice(name.length + 1)}
-                </label>
+                <Check
+                  key={each}
+                  className="font-mono text-xs"
+                  label={each.slice(name.length + 1)}
+                  checked={above || exclude.includes(each)}
+                  disabled={above}
+                  onChange={(checked) =>
+                    setExclude(
+                      checked
+                        ? [...exclude.filter((one) => !within(one, each)), each]
+                        : exclude.filter((one) => one !== each),
+                    )
+                  }
+                />
               );
             })}
           </fieldset>
@@ -435,13 +428,13 @@ function DatasetForm({
         <Failure error={save.error ?? datasets.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
+            tone="primary"
             type="submit"
-            className={primaryButton}
             disabled={(!several && !name) || unchanged || save.isPending}
           >
             {t('machine.backup.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

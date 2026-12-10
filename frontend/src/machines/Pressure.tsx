@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { BackLink, Segmented } from '../controls';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -28,9 +28,9 @@ export function Pressure() {
   const resources = useResources();
   return (
     <div className="flex flex-col gap-6">
-      <Link to=".." relative="path" className="text-sm text-link hover:underline">
-        ← {t('machine.page.overview')}
-      </Link>
+      <BackLink to=".." relative="path">
+        {t('machine.page.overview')}
+      </BackLink>
       {gathering(now.error) ? (
         <p className="text-sm text-muted">{t('machine.pressure.gathering')}</p>
       ) : (
@@ -288,19 +288,12 @@ export function PressureHistory({ guest }: { guest?: string }) {
     <Headed
       heading={t('machine.pressure.history')}
       action={
-        <div role="group" aria-label={t('machine.pressure.span')} className="flex gap-1">
-          {SPANS.map((each) => (
-            <button
-              key={each}
-              type="button"
-              aria-pressed={span === each}
-              onClick={() => setSpan(each)}
-              className="rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-accent"
-            >
-              {t(`machine.span.${each}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('machine.pressure.span')}
+          value={span}
+          options={SPANS.map((each) => [each, t(`machine.span.${each}`)] as const)}
+          onChange={setSpan}
+        />
       }
     >
       <Sampled query={history}>

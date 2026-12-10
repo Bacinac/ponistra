@@ -3,10 +3,10 @@ import { Plus, Printer as PrinterIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
-import { Fact, Facts, Pill } from '../machines/parts';
-import { button, dangerButton, field, primaryButton } from '../styles';
+import { Fact, Facts, Pill, Problem } from '../machines/parts';
 import { read, type DiscoveredPrinter, type Printer, type Printers } from './api';
-import { ActionButton, Page, Problem, Row, Unread, useAction, useSetting } from './rows';
+import { Page, Row, Unread, useAction, useSetting } from './rows';
+import { Button, Input } from '../controls';
 
 const PRINTERS = ['seat', 'printers'] as const;
 
@@ -22,10 +22,10 @@ export function PrintersPage() {
         heading={t('seat.printers.installed')}
         action={
           !adding && (
-            <button type="button" className={button} onClick={() => setAdding(true)}>
+            <Button onClick={() => setAdding(true)}>
               <Plus size={16} aria-hidden />
               {t('seat.printers.add')}
-            </button>
+            </Button>
           )
         }
       >
@@ -84,26 +84,29 @@ function Installed({
       </Facts>
       <div className="flex flex-wrap gap-2">
         {!printer.default && (
-          <ActionButton
-            label={t('seat.printers.makeDefault')}
+          <Button
             busy={doing === 'printers/default' && t('seat.printers.makingDefault')}
             disabled={!!doing}
             onClick={() => run('default')}
-          />
+          >
+            {t('seat.printers.makeDefault')}
+          </Button>
         )}
-        <ActionButton
-          label={t('seat.printers.test')}
+        <Button
           busy={doing === 'printers/test' && t('seat.printers.testing')}
           disabled={!!doing || !printer.accepting}
           onClick={() => run('test')}
-        />
-        <ActionButton
-          label={t('seat.printers.remove')}
+        >
+          {t('seat.printers.test')}
+        </Button>
+        <Button
+          tone="danger"
           busy={doing === 'printers/remove' && t('seat.printers.removing')}
           disabled={!!doing}
-          look={dangerButton}
           onClick={() => run('remove')}
-        />
+        >
+          {t('seat.printers.remove')}
+        </Button>
       </div>
       {action.isSuccess && action.variables?.path === 'printers/test' && (
         <p role="status" className="text-sm">
@@ -151,8 +154,7 @@ function Add({ known, onDone }: { known: Printer[]; onDone: () => void }) {
                 {each.info || each.make_and_model}
                 {each.location && <span className="text-muted"> · {each.location}</span>}
               </span>
-              <ActionButton
-                label={t('seat.printers.addThis')}
+              <Button
                 busy={
                   adding && 'uri' in adding.body && adding.body.uri === each.uri
                     ? t('seat.printers.adding')
@@ -160,7 +162,9 @@ function Add({ known, onDone }: { known: Printer[]; onDone: () => void }) {
                 }
                 disabled={add.isPending}
                 onClick={() => add.mutate({ path: 'printers', body: { uri: each.uri }, own })}
-              />
+              >
+                {t('seat.printers.addThis')}
+              </Button>
             </li>
           ))}
         </ul>
@@ -168,25 +172,23 @@ function Add({ known, onDone }: { known: Printer[]; onDone: () => void }) {
       <form onSubmit={submit} className={inline}>
         <label className={inlineField}>
           <span className="text-muted">{t('seat.printers.byAddress')}</span>
-          <input
+          <Input
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             placeholder="ipp://"
             spellCheck={false}
             required
-            className={field}
           />
         </label>
-        <button type="button" className={button} onClick={onDone}>
-          {t('tree.cancel')}
-        </button>
-        <ActionButton
+        <Button onClick={onDone}>{t('tree.cancel')}</Button>
+        <Button
+          tone="primary"
           type="submit"
-          label={t('seat.printers.addThis')}
           busy={adding && 'address' in adding.body ? t('seat.printers.adding') : false}
           disabled={add.isPending}
-          look={primaryButton}
-        />
+        >
+          {t('seat.printers.addThis')}
+        </Button>
       </form>
       <Problem message={add.message} />
     </div>

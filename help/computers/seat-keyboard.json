@@ -7,6 +7,6 @@
   "quiet": [],
   "describes": {
     "frontend/src/seat/language.tsx#LanguagePage": "4a51468ac107",
-    "frontend/src/seat/language.tsx#LocaleParts": "1ce4c095172f"
+    "frontend/src/seat/language.tsx#LocaleParts": "ad302fc5d44e"
   }
 }

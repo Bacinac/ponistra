@@ -12,18 +12,18 @@
   ],
   "describes": {
     "frontend/src/machines/MachinePage.tsx#Session": "d0470048466f",
-    "frontend/src/machines/MachinePage.tsx#SignIn": "8b5c441ba992",
-    "frontend/src/machines/MachinePage.tsx#Shell": "22908c6c6dc9",
+    "frontend/src/machines/MachinePage.tsx#SignIn": "7028288c8590",
+    "frontend/src/machines/MachinePage.tsx#Shell": "f51a4f8f69bf",
     "frontend/src/machines/Overview.tsx#Overview": "3b1c6455032d",
     "frontend/src/machines/Overview.tsx#Allotted": "e8d09f171dcd",
     "frontend/src/machines/Overview.tsx#Faults": "0f789d7eb5bf",
     "frontend/src/machines/Overview.tsx#down": "0cb968c6670c",
     "frontend/src/machines/Overview.tsx#DownGuests": "da84b638004a",
     "frontend/src/machines/Alerts.tsx#Alerts": "0b8c820a15aa",
-    "frontend/src/machines/Pressure.tsx#Pressure": "39173d085750",
+    "frontend/src/machines/Pressure.tsx#Pressure": "ecb56eb858f1",
     "frontend/src/machines/Pressure.tsx#Now": "a647f3154a56",
     "frontend/src/machines/Pressure.tsx#ResourcesPart": "80c0ab820cfe",
-    "frontend/src/machines/Pressure.tsx#PressureHistory": "0f199873c6b2",
+    "frontend/src/machines/Pressure.tsx#PressureHistory": "6a09a2f19cc4",
     "ponistra-os:agent/API.md#Signing in": "89b633062187"
   }
 }

@@ -7,8 +7,8 @@
   "quiet": [],
   "describes": {
     "frontend/src/seat/Seat.tsx#Seat": "dd89890350aa",
-    "frontend/src/seat/person.tsx#SignIn": "b4bef2066a84",
-    "frontend/src/seat/person.tsx#PersonPage": "393d3a102110",
+    "frontend/src/seat/person.tsx#SignIn": "9ce7aabf0edd",
+    "frontend/src/seat/person.tsx#PersonPage": "9750833e982d",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "11c2d46981da",
     "ponistra-os:agent/API.md#Seat": "5a8b4e414545"

@@ -8,4 +8,7 @@
 @source '../helpParts.tsx';
 @source '../headed.tsx';
 @source '../dialogs.tsx';
+@source '../controls.tsx';
+@source '../choice.tsx';
+@source '../vault/parts.tsx';
 @source '../Brand.tsx';

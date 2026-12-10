@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
+import { RowButton } from '../controls';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { button, field } from '../styles';
+import { Problem } from '../machines/parts';
 import { act, EVERY, read } from './api';
 import { failure } from './failure';
 
@@ -29,18 +30,12 @@ export function Row({
   const id = useId();
   return (
     <li className="rounded border border-line bg-raised">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={onToggle}
-        className="flex w-full min-w-0 items-center gap-3 rounded px-3 py-2.5 text-left hover:bg-hover"
-      >
+      <RowButton open={open} aria-controls={id} onClick={onToggle}>
         <Icon size={18} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {marks}
         {state && <span className="shrink-0 text-sm text-muted">{state}</span>}
-      </button>
+      </RowButton>
       {open && (
         <div id={id} className="flex flex-col gap-3 border-t border-line px-3 py-3">
           {children}
@@ -71,38 +66,6 @@ export function useAction(list: readonly unknown[], done?: () => void) {
   return { ...mutation, message: error || null };
 }
 
-/** A button of an entry's action, turning into its progress while the agent works on it. */
-export function ActionButton({
-  label,
-  busy,
-  disabled,
-  onClick,
-  look = button,
-  type = 'button',
-}: {
-  label: string;
-  busy?: string | false;
-  disabled?: boolean;
-  onClick?: () => void;
-  look?: string;
-  type?: 'button' | 'submit';
-}) {
-  return (
-    <button type={type} className={look} disabled={disabled} onClick={onClick}>
-      {busy && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
-      {busy || label}
-    </button>
-  );
-}
-
-export function Problem({ message }: { message: string | null }) {
-  return message ? (
-    <p role="alert" className="text-sm text-danger">
-      {message}
-    </p>
-  ) : null;
-}
-
 /** One page of the machine's settings, under its own address. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -122,70 +85,6 @@ export function useSetting<T>(path: string, every: number | false = EVERY, enabl
     retry: false,
     enabled,
   });
-}
-
-/** A choice that is saved the moment it is made. */
-export function Choice<T extends string | number>({
-  label,
-  value,
-  options,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  disabled?: boolean;
-  onChange: (value: T) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex min-w-0 flex-col gap-1 text-sm">
-      <label htmlFor={id} className="text-muted">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={String(value)}
-        disabled={disabled}
-        onChange={(event) => {
-          const chosen = options.find(([option]) => String(option) === event.target.value);
-          if (chosen) onChange(chosen[0]);
-        }}
-        className={field}
-      >
-        {options.map(([option, text]) => (
-          <option key={String(option)} value={String(option)}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-export function Check({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
-    </label>
-  );
 }
 
 /** What a setting's request answered in place of its data. */

@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { primaryButton } from '../styles';
 import type { Display, Mode, Output, Rotation } from './api';
-import { Check, Choice, Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Problem } from '../machines/parts';
+import { Picker } from '../dialogs';
+import { Check, Button } from '../controls';
 
 const DISPLAY = ['seat', 'display'] as const;
 
@@ -182,7 +184,7 @@ function Screen({
       {autoRotate}
       {output.enabled && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Choice
+          <Picker
             label={t('seat.display.resolution')}
             value={`${output.width}x${output.height}`}
             options={sizes.map(
@@ -199,21 +201,21 @@ function Screen({
               apply(change(output, { width, height, refresh: mode.refresh }));
             }}
           />
-          <Choice
+          <Picker
             label={t('seat.display.refresh')}
             value={output.refresh}
             options={rates.map((mode) => [mode.refresh, hz(mode.refresh)] as const)}
             disabled={busy}
             onChange={(refresh) => apply(change(output, { refresh }))}
           />
-          <Choice
+          <Picker
             label={t('seat.display.scale')}
             value={output.scale}
             options={scales.map((scale) => [scale, `${formatNumber(scale * 100)} %`] as const)}
             disabled={busy}
             onChange={(scale) => apply(change(output, { scale }))}
           />
-          <Choice
+          <Picker
             label={t('seat.display.rotate')}
             value={output.rotation}
             options={ROTATIONS.map((rotation) => [rotation, `${rotation}°`] as const)}
@@ -221,7 +223,7 @@ function Screen({
             onChange={(rotation) => apply(change(output, { rotation }))}
           />
           {anchor && (
-            <Choice
+            <Picker
               label={t('seat.display.place').replace('{screen}', anchor.description || anchor.name)}
               value={placeOf(output, anchor)}
               options={PLACES.map((place) => [place, t(`seat.display.place.${place}`)] as const)}
@@ -261,14 +263,13 @@ function Keep({ expiresAt }: { expiresAt: string }) {
           {t('seat.display.revertsIn').replace('{seconds}', String(seconds))}
         </span>
       </span>
-      <button
-        type="button"
-        className={primaryButton}
+      <Button
+        tone="primary"
         disabled={keep.isPending}
         onClick={() => keep.mutate({ path: 'display/confirm', body: {} })}
       >
         {t('seat.display.keep')}
-      </button>
+      </Button>
       <Problem message={keep.message} />
     </div>
   );

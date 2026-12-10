@@ -49,7 +49,7 @@ function InterfaceTable({ rows, network }: { rows: Row[]; network?: NetworkState
           <tr>
             <th>{t('machine.network.link')}</th>
             <th>{t('machine.network.kind')}</th>
-            <th>MAC</th>
+            <th>{t('machine.network.mac')}</th>
             <th>{t('machine.state')}</th>
             <th>{t('machine.addresses')}</th>
           </tr>
@@ -73,7 +73,9 @@ function InterfaceTable({ rows, network }: { rows: Row[]; network?: NetworkState
                   {t(row.carrier ? 'machine.network.carrier' : 'machine.network.noCarrier')}
                 </Pill>
                 {row.speed ? (
-                  <span className="ml-2 text-xs text-muted">{format.number(row.speed)} Mb/s</span>
+                  <span className="ml-2 text-xs whitespace-nowrap text-muted">
+                    {format.number(row.speed)} Mb/s
+                  </span>
                 ) : null}
               </td>
               <td className="font-mono text-xs">{row.addresses.join(', ') || '—'}</td>

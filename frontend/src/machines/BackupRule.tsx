@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { PublicKey } from '../vault/parts';
 import { KEEPS, useBackupDisks, useMachineWrite, type BackupStatus, type Keep } from './api';
 import {
@@ -19,6 +18,7 @@ import {
 } from './destinations';
 import { Failure, useFormats } from './parts';
 import { useSlots } from './slots';
+import { Button, Input, TextArea } from '../controls';
 
 const DEFAULT_KEEP: Keep = { hourly: 24, daily: 7, weekly: 4, monthly: 12 };
 const JURISDICTIONS = ['', 'eu', 'fedramp'] as const;
@@ -154,14 +154,14 @@ export function RuleForm({
   const area = (label: string, name: 'cacert' | 'rclone' | 'env', placeholder: string) => (
     <Labelled label={label}>
       {(id) => (
-        <textarea
+        <TextArea
           id={id}
           value={secrets[name]}
           placeholder={placeholder}
           onChange={(event) => setSecret(name)(event.target.value)}
           rows={3}
           spellCheck={false}
-          className={`${field} font-mono text-xs`}
+          className="font-mono text-xs"
         />
       )}
     </Labelled>
@@ -220,14 +220,12 @@ export function RuleForm({
         {isDrive(to) &&
           (cloud?.ready.includes(to) ? (
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <button
-                type="button"
-                className={button}
+              <Button
                 disabled={leaving.isPending || leaving.isSuccess}
                 onClick={() => leaving.mutate(to)}
               >
                 {t(`machine.backup.signIn.${to}`)}
-              </button>
+              </Button>
               {signed && <span>{signed.account}</span>}
               {to === returned && cloud.refused && (
                 <p role="alert" className="text-danger">
@@ -260,12 +258,11 @@ export function RuleForm({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Labelled label={t('machine.backup.at')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 type="time"
                 value={at}
                 onChange={(event) => setAt(event.target.value)}
-                className={field}
               />
             )}
           </Labelled>
@@ -275,7 +272,7 @@ export function RuleForm({
               label={`${t('machine.backup.keep')} · ${t(`machine.backup.keep.${each}`)}`}
             >
               {(id) => (
-                <input
+                <Input
                   id={id}
                   type="number"
                   min={0}
@@ -283,7 +280,6 @@ export function RuleForm({
                   onChange={(event) =>
                     setKeep((old) => ({ ...old, [each]: Number(event.target.value) }))
                   }
-                  className={field}
                 />
               )}
             </Labelled>
@@ -298,13 +294,9 @@ export function RuleForm({
         <Failure error={save.error ?? leaving.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            className={primaryButton}
-            disabled={!valid || unchanged || save.isPending}
-          >
+          <Button tone="primary" type="submit" disabled={!valid || unchanged || save.isPending}>
             {t('machine.backup.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -326,14 +318,13 @@ function Secret({
   return (
     <Labelled label={label}>
       {(id) => (
-        <input
+        <Input
           id={id}
           type="password"
           value={value}
           placeholder={kept ? KEPT : undefined}
           onChange={(event) => onChange(event.target.value)}
           autoComplete="off"
-          className={field}
         />
       )}
     </Labelled>
@@ -376,14 +367,13 @@ function PlaceField({
   return (
     <Labelled label={t(`machine.backup.${name}`)}>
       {(id) => (
-        <input
+        <Input
           id={id}
           value={value}
           placeholder={EXAMPLES[to]?.[name]}
           onChange={(event) => onChange(event.target.value)}
           autoComplete="off"
           spellCheck={false}
-          className={field}
         />
       )}
     </Labelled>

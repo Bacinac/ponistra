@@ -36,12 +36,15 @@ export function useFormats() {
 
 /** What a request to the machine answered instead of its data, said where the data would be. */
 export function Failure({ error }: { error: Error | null }) {
-  if (!error) return null;
-  return (
+  return <Problem message={error?.message ?? null} />;
+}
+
+export function Problem({ message }: { message: string | null }) {
+  return message ? (
     <p role="alert" className="text-sm text-danger">
-      {error.message}
+      {message}
     </p>
-  );
+  ) : null;
 }
 
 export function Loaded<T>({

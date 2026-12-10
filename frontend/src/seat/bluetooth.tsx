@@ -20,7 +20,6 @@ import {
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, compactField, primaryButton } from '../styles';
 import {
   EVERY,
   read,
@@ -29,7 +28,9 @@ import {
   type BluetoothState,
 } from './api';
 import { failure } from './failure';
-import { ActionButton, Page, Problem, Row, useAction } from './rows';
+import { Page, Row, useAction } from './rows';
+import { Problem } from '../machines/parts';
+import { Button, Select } from '../controls';
 
 export const BLUETOOTH = ['seat', 'bluetooth'] as const;
 
@@ -75,12 +76,13 @@ function Device({
     action.mutate({ path: `bluetooth/${path}`, body: { device: device.id }, own });
   const Signal = device.rssi ? strength(device.rssi) : null;
   const remove = (
-    <ActionButton
-      label={t('seat.bluetooth.remove')}
+    <Button
       busy={busy && doing === 'bluetooth/remove' && t('seat.bluetooth.removing')}
       disabled={busy}
       onClick={() => run('remove')}
-    />
+    >
+      {t('seat.bluetooth.remove')}
+    </Button>
   );
   return (
     <Row
@@ -107,32 +109,35 @@ function Device({
     >
       <div className="flex flex-wrap gap-2">
         {!device.paired ? (
-          <ActionButton
-            look={primaryButton}
-            label={t('seat.bluetooth.pair')}
+          <Button
+            tone="primary"
             busy={busy && t('seat.bluetooth.pairing')}
             disabled={busy}
             onClick={() => run('pair', { 400: 'seat.bluetooth.pairRefused' })}
-          />
+          >
+            {t('seat.bluetooth.pair')}
+          </Button>
         ) : device.connected ? (
           <>
-            <ActionButton
-              label={t('seat.bluetooth.disconnect')}
+            <Button
               busy={busy && doing === 'bluetooth/disconnect' && t('seat.bluetooth.disconnecting')}
               disabled={busy}
               onClick={() => run('disconnect')}
-            />
+            >
+              {t('seat.bluetooth.disconnect')}
+            </Button>
             {remove}
           </>
         ) : (
           <>
-            <ActionButton
-              look={primaryButton}
-              label={t('seat.bluetooth.connect')}
+            <Button
+              tone="primary"
               busy={busy && doing === 'bluetooth/connect' && t('seat.bluetooth.connecting')}
               disabled={busy}
               onClick={() => run('connect')}
-            />
+            >
+              {t('seat.bluetooth.connect')}
+            </Button>
             {remove}
           </>
         )}
@@ -210,9 +215,9 @@ function BluetoothSection() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           {adapters.length > 1 && (
-            <select
+            <Select
+              density="compact"
               aria-label={t('seat.bluetooth.adapter')}
-              className={compactField}
               value={adapter.id}
               onChange={(event) => setChosen(event.target.value)}
             >
@@ -221,12 +226,10 @@ function BluetoothSection() {
                   {each.address}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           {adapter.powered && (
-            <button
-              type="button"
-              className={button}
+            <Button
               aria-pressed={adapter.discovering}
               disabled={searching}
               onClick={() =>
@@ -242,11 +245,10 @@ function BluetoothSection() {
                 className={adapter.discovering ? 'animate-pulse' : ''}
               />
               {t(adapter.discovering ? 'seat.bluetooth.stop' : 'seat.bluetooth.search')}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className={adapter.powered ? button : primaryButton}
+          <Button
+            tone={adapter.powered ? 'plain' : 'primary'}
             disabled={switching}
             onClick={() =>
               control.mutate({
@@ -257,7 +259,7 @@ function BluetoothSection() {
           >
             <Power size={16} aria-hidden />
             {t(adapter.powered ? 'seat.bluetooth.turnOff' : 'seat.bluetooth.turnOn')}
-          </button>
+          </Button>
         </div>
       }
     >

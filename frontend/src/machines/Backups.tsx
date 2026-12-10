@@ -1,11 +1,10 @@
 import { ArchiveRestore, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, dangerButton, field, iconButton, primaryButton } from '../styles';
 import {
   copyPath,
   GUEST_NAME,
@@ -27,6 +26,7 @@ import { CoveredList, DatasetName, Exception } from './Covered';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
+import { Button, Input } from '../controls';
 
 /** Go's zero time, which the agent sends for a moment that has not come yet. */
 export const when = (iso: string | undefined) =>
@@ -113,33 +113,25 @@ function BackupParts({ status }: { status: BackupStatus }) {
           <div className="flex flex-wrap gap-2">
             {rule && (
               <>
-                <button
-                  type="button"
-                  className={button}
+                <Button
                   disabled={status.running || run.isPending}
                   onClick={() => run.mutate(undefined)}
                 >
                   {t('machine.backup.run')}
-                </button>
-                <button
-                  type="button"
-                  className={dangerButton}
-                  disabled={remove.isPending}
-                  onClick={() => setRemoving(true)}
-                >
+                </Button>
+                <Button tone="danger" disabled={remove.isPending} onClick={() => setRemoving(true)}>
                   {t('machine.backup.remove')}
-                </button>
+                </Button>
               </>
             )}
-            <button
-              type="button"
-              className={primaryButton}
+            <Button
+              tone="primary"
               disabled={locked}
               title={locked && disks.error ? t('machine.backup.older') : undefined}
               onClick={() => setEditing(true)}
             >
               {t(rule ? 'machine.backup.edit' : 'machine.backup.set')}
-            </button>
+            </Button>
           </div>
         }
       >
@@ -260,9 +252,7 @@ function Password() {
         <p className="font-mono break-all select-all">{password}</p>
       ) : (
         <div>
-          <button type="button" className={button} onClick={show}>
-            {t('machine.backup.showPassword')}
-          </button>
+          <Button onClick={show}>{t('machine.backup.showPassword')}</Button>
         </div>
       )}
       <Failure error={error} />
@@ -296,9 +286,9 @@ export function GuestBackup({ guest }: { guest: Guest }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold">{t('machine.backup')}</h2>
               {coverage && (
-                <button type="button" className={button} onClick={() => setExcepting(true)}>
+                <Button onClick={() => setExcepting(true)}>
                   {t('machine.backup.exceptionEdit')}
-                </button>
+                </Button>
               )}
             </div>
             {!status.rule && <p className="text-sm text-muted">{t('machine.backup.none')}</p>}
@@ -413,26 +403,8 @@ function CopyList({ guest }: { guest?: string }) {
                     {!guest && <td>{copy.guest ?? <DatasetName name={copy.dataset ?? ''} />}</td>}
                     <td>{copy.host}</td>
                     <td className="tabular-nums">{format.space(copy.bytes)}</td>
-                    <td className="text-right whitespace-nowrap">
-                      {!choosing && (
-                        <>
-                          <button
-                            type="button"
-                            className={iconButton}
-                            onClick={() => setRestoring(copy)}
-                          >
-                            {t('machine.backup.restore')}
-                          </button>
-                          <button
-                            type="button"
-                            className={iconButton}
-                            disabled={remove.isPending}
-                            onClick={() => setDeleting([copy])}
-                          >
-                            {t('machine.backup.deleteCopy')}
-                          </button>
-                        </>
-                      )}
+                    <td className="pr-0! text-right whitespace-nowrap">
+                      {!choosing && <ActionButtons actions={actionsOf([copy])} />}
                     </td>
                   </>
                 )}
@@ -503,7 +475,7 @@ function RestoreCopy({
         </p>
         <Labelled label={t(dataset ? 'machine.backup.dataset' : 'machine.guest.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={name}
               placeholder={copy.dataset}
@@ -512,16 +484,16 @@ function RestoreCopy({
               autoComplete="off"
               spellCheck={false}
               aria-invalid={!valid}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
           )}
         </Labelled>
         <Failure error={restore.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || restore.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || restore.isPending}>
             {t('machine.backup.restore')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

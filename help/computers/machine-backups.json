@@ -12,11 +12,11 @@
     "machine.backup.deleteCopiesText"
   ],
   "describes": {
-    "frontend/src/machines/Backups.tsx#BackupParts": "183c0fa3d29f",
-    "frontend/src/machines/Backups.tsx#GuestBackup": "6384adca5605",
-    "frontend/src/machines/Backups.tsx#CopyList": "e652cecd37af",
-    "frontend/src/machines/BackupRule.tsx#RuleForm": "7952a6406890",
-    "frontend/src/machines/Covered.tsx#CoveredList": "f4ca4e2085f8",
+    "frontend/src/machines/Backups.tsx#BackupParts": "e0a762534c97",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "dcfa6e7f7af8",
+    "frontend/src/machines/Backups.tsx#CopyList": "78a255c49f64",
+    "frontend/src/machines/BackupRule.tsx#RuleForm": "6f65b71683e4",
+    "frontend/src/machines/Covered.tsx#CoveredList": "c86f3b96637a",
     "frontend/src/machines/Backups.tsx#CopyFiles": "8da6ed5a5255",
     "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
     "backend/apps/computers/cloud.py#returned": "35094ceea539"

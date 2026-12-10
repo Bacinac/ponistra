@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
-import { button } from '../styles';
 import { useTasks, type Task } from './api';
 import { Loaded, Pill, table, useFormats, type Tone } from './parts';
+import { Button } from '../controls';
 
 const TONES: Record<Task['status'], Tone> = { running: 'quiet', ok: 'ok', error: 'bad' };
 
@@ -22,9 +22,7 @@ export function Tasks({ target }: { target?: string }) {
       action={
         !all &&
         (tasks.data?.length ?? 0) > LATEST && (
-          <button type="button" className={button} onClick={() => setAll(true)}>
-            {t('machine.tasks.all')}
-          </button>
+          <Button onClick={() => setAll(true)}>{t('machine.tasks.all')}</Button>
         )
       }
     >

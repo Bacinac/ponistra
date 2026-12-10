@@ -1,11 +1,10 @@
 import { Copy, History, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field, iconButton, primaryButton } from '../styles';
 import {
   GUEST_NAME,
   snapshotPath,
@@ -16,6 +15,7 @@ import {
   type Snapshot,
 } from './api';
 import { Failure, Loaded, table, useFormats } from './parts';
+import { Button, Input } from '../controls';
 
 type Asked = { snapshot: Snapshot; what: 'restore' | 'copy' } | { snapshots: Snapshot[] };
 
@@ -65,11 +65,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
   return (
     <Headed
       heading={t('machine.snapshots')}
-      action={
-        <button type="button" className={button} onClick={() => setMaking(true)}>
-          {t('machine.snapshot.new')}
-        </button>
-      }
+      action={<Button onClick={() => setMaking(true)}>{t('machine.snapshot.new')}</Button>}
     >
       {restore.isPending && (
         <p role="status" className="text-sm text-muted">
@@ -130,34 +126,8 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                     <td>{format.date(snapshot.created_at)}</td>
                     <td>{format.date(snapshot.expires_at)}</td>
                     <td className="tabular-nums">{format.space(snapshot.size)}</td>
-                    <td>
-                      {!choosing && (
-                        <div className="flex justify-end gap-1">
-                          <button
-                            type="button"
-                            className={iconButton}
-                            disabled={restore.isPending}
-                            onClick={() => setAsked({ snapshot, what: 'restore' })}
-                          >
-                            {t('machine.snapshot.restore')}
-                          </button>
-                          <button
-                            type="button"
-                            className={iconButton}
-                            onClick={() => setAsked({ snapshot, what: 'copy' })}
-                          >
-                            {t('machine.snapshot.copy')}
-                          </button>
-                          <button
-                            type="button"
-                            className={iconButton}
-                            disabled={remove.isPending}
-                            onClick={() => setAsked({ snapshots: [snapshot] })}
-                          >
-                            {t('machine.snapshot.delete')}
-                          </button>
-                        </div>
-                      )}
+                    <td className="pr-0! text-right whitespace-nowrap">
+                      {!choosing && <ActionButtons actions={actionsOf([snapshot])} />}
                     </td>
                   </>
                 )}
@@ -223,34 +193,32 @@ function NewSnapshot({ guest, onClose }: { guest: string; onClose: () => void })
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('machine.snapshot.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={name}
               onChange={(event) => setName(event.target.value)}
               autoFocus
               autoComplete="off"
               spellCheck={false}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('machine.snapshot.expiresAt')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="datetime-local"
               value={expires}
               onChange={(event) => setExpires(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Failure error={make.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={make.isPending}>
+          <Button tone="primary" type="submit" disabled={make.isPending}>
             {t('machine.snapshot.make')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -286,7 +254,7 @@ export function CopySnapshot({
         <p className="text-sm">{t('machine.snapshot.copyText').replace('{snapshot}', snapshot)}</p>
         <Labelled label={t('machine.guest.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -295,7 +263,6 @@ export function CopySnapshot({
               spellCheck={false}
               maxLength={63}
               aria-invalid={name !== '' && !GUEST_NAME.test(name)}
-              className={field}
             />
           )}
         </Labelled>
@@ -310,9 +277,9 @@ export function CopySnapshot({
         <Failure error={copy.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || copy.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || copy.isPending}>
             {t('machine.snapshot.copy')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

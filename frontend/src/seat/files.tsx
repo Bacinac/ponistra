@@ -2,7 +2,9 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { EVERY, type Places } from './api';
 import { usePerson } from './person';
-import { Check, Page, Problem, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting } from './rows';
+import { Check } from '../controls';
+import { Problem } from '../machines/parts';
 
 const FILES = ['seat', 'files'] as const;
 

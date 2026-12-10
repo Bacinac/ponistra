@@ -1,8 +1,8 @@
+import { Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Cancel, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, compactField, iconButton, primaryButton } from '../styles';
 import {
   guestPath,
   PROTOCOLS,
@@ -16,6 +16,7 @@ import {
 } from './api';
 import { Fact, Facts, Failure, Loaded, Pill, table } from './parts';
 import { same } from '../same';
+import { Button, IconButton, Input, Select } from '../controls';
 
 type Way = 'ingress' | 'egress';
 
@@ -29,14 +30,9 @@ export function Firewall({ guest }: { guest: string }) {
     <Headed
       heading={t('machine.firewall')}
       action={
-        <button
-          type="button"
-          className={button}
-          disabled={!firewall.data}
-          onClick={() => setEditing(true)}
-        >
+        <Button disabled={!firewall.data} onClick={() => setEditing(true)}>
           {t('machine.firewall.edit')}
-        </button>
+        </Button>
       }
     >
       <Loaded query={firewall}>{(data) => <FirewallParts firewall={data} />}</Loaded>
@@ -201,71 +197,71 @@ function FirewallForm({
         <legend className="mb-1 text-sm font-medium">{t(`machine.firewall.${way}`)}</legend>
         {list.map((rule, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
+              density="compact"
               aria-label={t('machine.firewall.rule.action')}
               value={rule.action}
               onChange={(event) => set(index, { action: event.target.value as RuleAction })}
-              className={`${compactField} w-28`}
+              className="w-28"
             >
               {actions.map(([action, label]) => (
                 <option key={action} value={action}>
                   {label}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
+              density="compact"
               aria-label={t('machine.firewall.rule.protocol')}
               value={rule.protocol ?? ''}
               onChange={(event) => set(index, { protocol: event.target.value as Protocol })}
-              className={`${compactField} w-28`}
+              className="w-28"
             >
               {PROTOCOLS.map((protocol) => (
                 <option key={protocol} value={protocol}>
                   {protocol || t('machine.firewall.any')}
                 </option>
               ))}
-            </select>
-            <input
+            </Select>
+            <Input
+              density="compact"
               aria-label={t(`machine.firewall.rule.${peer}`)}
               value={rule[peer] ?? ''}
               placeholder={t(`machine.firewall.rule.${peer}`)}
               onChange={(event) => set(index, { [peer]: event.target.value })}
               spellCheck={false}
-              className={`${compactField} min-w-40 flex-1 font-mono`}
+              className="min-w-40 flex-1 font-mono"
             />
-            <input
+            <Input
+              density="compact"
               aria-label={t('machine.firewall.rule.port')}
               value={PORTED.includes(rule.protocol ?? '') ? (rule.port ?? '') : ''}
               placeholder={t('machine.firewall.rule.port')}
               disabled={!PORTED.includes(rule.protocol ?? '')}
               onChange={(event) => set(index, { port: event.target.value })}
               spellCheck={false}
-              className={`${compactField} w-28 font-mono`}
+              className="w-28 font-mono"
             />
-            <input
+            <Input
+              density="compact"
               aria-label={t('machine.firewall.rule.description')}
               value={rule.description ?? ''}
               placeholder={t('machine.firewall.rule.description')}
               onChange={(event) => set(index, { description: event.target.value })}
-              className={`${compactField} min-w-40 flex-1`}
+              className="min-w-40 flex-1"
             />
-            <button
-              type="button"
-              className={iconButton}
+            <IconButton
+              label={t('machine.firewall.rule.remove')}
               onClick={() => setRules({ ...rules, [way]: list.filter((_, at) => at !== index) })}
             >
-              {t('machine.firewall.rule.remove')}
-            </button>
+              <Trash2 size={16} aria-hidden />
+            </IconButton>
           </div>
         ))}
         <div>
-          <button
-            type="button"
-            className={button}
-            onClick={() => setRules({ ...rules, [way]: [...list, blank(way)] })}
-          >
+          <Button onClick={() => setRules({ ...rules, [way]: [...list, blank(way)] })}>
             {t('machine.firewall.rule.add')}
-          </button>
+          </Button>
         </div>
       </fieldset>
     );
@@ -293,13 +289,9 @@ function FirewallForm({
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            className={primaryButton}
-            disabled={save.isPending || same(body, opened)}
-          >
+          <Button tone="primary" type="submit" disabled={save.isPending || same(body, opened)}>
             {t('machine.firewall.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -1,8 +1,7 @@
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n';
-import { button, primaryButton } from '../styles';
 import { look, terminalIn } from '../terminalLook';
 import { onScheme } from '../theme';
 import {
@@ -15,6 +14,7 @@ import {
   type MachineApi,
 } from './api';
 import { Failure } from './parts';
+import { BackLink, Button } from '../controls';
 
 /** Why a console is not shown: the guest is another account's, it refused (another client holds
  * a text console, the guest is not running), or the connection ended. */
@@ -61,9 +61,9 @@ export function Console() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to=".." relative="path" className="text-sm text-link hover:underline">
-          ← {name}
-        </Link>
+        <BackLink to=".." relative="path">
+          {name}
+        </BackLink>
         <h2 className="text-base font-semibold">
           {t(type === 'vga' ? 'machine.console.screen' : 'machine.console.text')} · {name}
         </h2>
@@ -75,9 +75,7 @@ export function Console() {
           {type === 'console' &&
             outcome.error instanceof MachineError &&
             outcome.error.status === 409 && (
-              <button type="button" className={button} onClick={() => again(true)}>
-                {t('machine.console.takeOver')}
-              </button>
+              <Button onClick={() => again(true)}>{t('machine.console.takeOver')}</Button>
             )}
         </div>
       )}
@@ -88,9 +86,9 @@ export function Console() {
           ) : (
             <p className="text-sm text-muted">{t('machine.console.ended')}</p>
           )}
-          <button type="button" className={primaryButton} onClick={() => again(false)}>
+          <Button tone="primary" onClick={() => again(false)}>
             {t('machine.console.reconnect')}
-          </button>
+          </Button>
         </div>
       )}
       {outcome.kind !== 'foreign' &&
@@ -284,14 +282,12 @@ function Screen({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className={button}
+        <Button
           disabled={!connected}
           onClick={() => connection.current && void ctrlAltDel(connection.current)}
         >
           {t('machine.console.ctrlAltDel')}
-        </button>
+        </Button>
       </div>
       <div
         id={screen}

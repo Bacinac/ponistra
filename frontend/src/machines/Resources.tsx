@@ -1,8 +1,8 @@
 import { Labelled } from '../dialogs';
 import { useI18n } from '../i18n';
-import { field } from '../styles';
 import type { Guest, GuestResources, GuestResourcesChange } from './api';
 import { useFormats } from './parts';
+import { Input } from '../controls';
 
 /** A guest's resources as its form holds them: cores as typed, memory in GB. */
 export interface ResourceDraft {
@@ -99,7 +99,7 @@ export function ResourceFields({
   ) => (
     <Labelled label={label}>
       {(id) => (
-        <input
+        <Input
           id={id}
           type={limits.pattern ? 'text' : 'number'}
           value={draft[name]}
@@ -107,7 +107,6 @@ export function ResourceFields({
           required={held[name] !== '' && !limits.pattern && !limits.disabled && name !== 'cap'}
           autoComplete="off"
           spellCheck={false}
-          className={field}
           {...limits}
         />
       )}

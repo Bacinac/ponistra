@@ -11,7 +11,7 @@
   "describes": {
     "frontend/src/seat/display.tsx#DisplayPage": "1900bdec243f",
     "frontend/src/seat/display.tsx#DisplayParts": "d0259f864682",
-    "frontend/src/seat/display.tsx#Screen": "f6e873e0f0b8",
-    "frontend/src/seat/display.tsx#Keep": "1986cf80de46"
+    "frontend/src/seat/display.tsx#Screen": "b1946d230fca",
+    "frontend/src/seat/display.tsx#Keep": "7b077689f734"
   }
 }

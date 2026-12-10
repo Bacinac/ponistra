@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useSession } from '../auth';
@@ -20,7 +20,7 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Load } from '../machines/Load';
 import { Fact, Facts, table, useFormats } from '../machines/parts';
-import { Tabs } from '../machines/Tabs';
+import { BackLink, Tabs } from '../controls';
 import { button } from '../styles';
 import { Opened, StateLabel, type Open } from './aside';
 import {
@@ -50,9 +50,7 @@ export function ContainerView() {
   if (admin === false && !isGuestHost(host)) return <Navigate to="/computers" replace />;
   return (
     <div className="flex w-full flex-col gap-4">
-      <Link to={hostHref(host)} className="text-sm text-link hover:underline">
-        ← {t('docker.host')}
-      </Link>
+      <BackLink to={hostHref(host)}>{t('docker.host')}</BackLink>
       {found.isPending && <Loading />}
       {found.error && (
         <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(found.error, t)}</p>

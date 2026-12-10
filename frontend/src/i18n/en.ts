@@ -485,6 +485,7 @@ export const en: Record<MessageKey, string> = {
   'machine.network.guestPort': 'Port for guests',
   'machine.network.link': 'Interface',
   'machine.network.kind': 'Kind',
+  'machine.network.mac': 'MAC',
   'machine.network.kind.port': 'Port',
   'machine.network.kind.bridge': 'Bridge',
   'machine.network.kind.vlan': 'VLAN',

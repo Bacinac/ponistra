@@ -1,10 +1,9 @@
 import { Play } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, field, iconButton, primaryButton } from '../styles';
 import {
   standbyPath,
   STARTS,
@@ -17,6 +16,7 @@ import {
   type StandbyCopy,
 } from './api';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { Button, Input, Select } from '../controls';
 
 /** 1m to 59m or 1h to 24h, as the agent takes it. */
 export const STANDBY_INTERVAL = /^(?:[1-9]|[1-5]\d)m$|^(?:[1-9]|1\d|2[0-4])h$/;
@@ -55,13 +55,9 @@ export function GuestStandby({ guest }: { guest: string }) {
               </h2>
               <div className="flex flex-wrap gap-2">
                 {standby && (
-                  <button type="button" className={button} onClick={() => setRemoving(true)}>
-                    {t('machine.standby.remove')}
-                  </button>
+                  <Button onClick={() => setRemoving(true)}>{t('machine.standby.remove')}</Button>
                 )}
-                <button type="button" className={button} onClick={() => setEditing(true)}>
-                  {t('machine.standby.edit')}
-                </button>
+                <Button onClick={() => setEditing(true)}>{t('machine.standby.edit')}</Button>
               </div>
             </div>
             {standby && (
@@ -158,60 +154,50 @@ function EditStandby({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('machine.standby.target')}>
           {(id) => (
-            <select
-              id={id}
-              value={chosen}
-              onChange={(event) => setTarget(event.target.value)}
-              className={field}
-            >
+            <Select id={id} value={chosen} onChange={(event) => setTarget(event.target.value)}>
               {names.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Labelled>
         <Labelled label={t('machine.standby.interval')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={interval}
               onChange={(event) => setInterval(event.target.value)}
               aria-invalid={!STANDBY_INTERVAL.test(interval.trim())}
               autoComplete="off"
               spellCheck={false}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
           )}
         </Labelled>
         <Labelled label={t('machine.standby.start')}>
           {(id) => (
-            <select
+            <Select
               id={id}
               value={start}
               onChange={(event) => setStart(event.target.value as (typeof STARTS)[number])}
-              className={field}
             >
               {STARTS.map((each) => (
                 <option key={each} value={each}>
                   {t(`machine.standby.start.${each}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Labelled>
         <Failure error={targets.error} />
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            className={primaryButton}
-            disabled={!valid || unchanged || save.isPending}
-          >
+          <Button tone="primary" type="submit" disabled={!valid || unchanged || save.isPending}>
             {t('machine.backup.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -241,7 +227,7 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
           {
             icon: Play,
             label: t('machine.standby.startCopy'),
-            disabled: start.isPending || on.length !== 1 || !!on[0].refused,
+            disabled: start.isPending || on.length !== 1 || !!on[0].refused || on[0].running,
             onSelect: () => start.mutate(on[0].guest),
           },
         ]
@@ -311,18 +297,8 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
                 )}
               </td>
               {startable && (
-                <td className="text-right whitespace-nowrap">
-                  {!choosing && (
-                    <button
-                      type="button"
-                      className={iconButton}
-                      disabled={start.isPending || !!copy.refused || copy.running}
-                      title={copy.refused}
-                      onClick={() => start.mutate(copy.guest)}
-                    >
-                      {t('machine.standby.startCopy')}
-                    </button>
-                  )}
+                <td className="pr-0! text-right whitespace-nowrap">
+                  {!choosing && <ActionButtons actions={actionsOf([copy])} />}
                   {copy.refused && <span className="block text-xs text-muted">{copy.refused}</span>}
                 </td>
               )}

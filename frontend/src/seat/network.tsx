@@ -110,7 +110,7 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
           {ponistra && (
             <li className="flex min-w-0 items-center gap-2">
               <Globe size={16} aria-hidden className="shrink-0" />
-              <span>Ponistra</span>
+              <span>{t('machine.ponistra')}</span>
               <span className="min-w-0 truncate text-muted">{host(ponistra)}</span>
             </li>
           )}

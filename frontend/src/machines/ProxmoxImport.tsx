@@ -1,7 +1,7 @@
+import { Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, iconButton, primaryButton } from '../styles';
 import {
   CLASSES,
   GUEST_NAME,
@@ -11,6 +11,7 @@ import {
   type GuestClass,
 } from './api';
 import { Failure } from './parts';
+import { Button, Check, IconButton, Input, Select } from '../controls';
 
 type Pair = { from: string; to: string };
 
@@ -69,7 +70,7 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
       <legend className="mb-1 text-sm text-muted">{label}</legend>
       {list.map((pair, index) => (
         <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-          <input
+          <Input
             aria-label={`${label} ${index + 1}`}
             value={pair.from}
             onChange={(event) =>
@@ -80,26 +81,20 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
               )
             }
             spellCheck={false}
-            className={field}
           />
           {target(pair, index)}
-          <button
-            type="button"
-            className={iconButton}
+          <IconButton
+            label={t('machine.import.remove')}
             onClick={() => set(list.filter((_, at) => at !== index))}
           >
-            {t('machine.import.remove')}
-          </button>
+            <Trash2 size={16} aria-hidden />
+          </IconButton>
         </div>
       ))}
       <div>
-        <button
-          type="button"
-          className={button}
-          onClick={() => set([...list, { from: '', to: '' }])}
-        >
+        <Button onClick={() => set([...list, { from: '', to: '' }])}>
           {t('machine.import.add')}
-        </button>
+        </Button>
       </div>
     </fieldset>
   );
@@ -114,15 +109,13 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
               <code className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1.5 font-mono text-xs break-all">
                 {key.data.public_key}
               </code>
-              <button
-                type="button"
-                className={button}
+              <Button
                 onClick={() =>
                   navigator.clipboard.writeText(key.data.public_key).then(() => setCopied(true))
                 }
               >
                 {t(copied ? 'machine.import.copied' : 'machine.import.copy')}
-              </button>
+              </Button>
             </div>
           ) : (
             <Failure error={key.error} />
@@ -131,31 +124,29 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-[1fr_8rem] gap-2">
           <Labelled label={t('machine.import.host')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 value={host}
                 onChange={(event) => setHost(event.target.value)}
                 autoFocus
                 spellCheck={false}
-                className={field}
               />
             )}
           </Labelled>
           <Labelled label={t('machine.import.vmid')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 value={vmid}
                 inputMode="numeric"
                 onChange={(event) => setVmid(event.target.value)}
-                className={field}
               />
             )}
           </Labelled>
         </div>
         <Labelled label={t('machine.guest.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -163,7 +154,6 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
               spellCheck={false}
               maxLength={63}
               aria-invalid={name !== '' && !GUEST_NAME.test(name)}
-              className={field}
             />
           )}
         </Labelled>
@@ -177,7 +167,7 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
           onChange={setKind}
         />
         {pairs(t('machine.import.bridges'), bridges, setBridges, (pair, index) => (
-          <select
+          <Select
             aria-label={`${t('machine.network')} ${index + 1}`}
             value={pair.to}
             onChange={(event) =>
@@ -187,7 +177,6 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
                 ),
               )
             }
-            className={field}
           >
             <option value="">{t('machine.network.nat')}</option>
             {networks.data?.map((each) => (
@@ -195,11 +184,11 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
                 {each.name} ({each.type})
               </option>
             ))}
-          </select>
+          </Select>
         ))}
         <Failure error={networks.error} />
         {pairs(t('machine.import.binds'), binds, setBinds, (pair, index) => (
-          <input
+          <Input
             aria-label={`${t('machine.import.hostPath')} ${index + 1}`}
             value={pair.to}
             placeholder="/"
@@ -211,31 +200,20 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
               )
             }
             spellCheck={false}
-            className={field}
           />
         ))}
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={dropFirewall}
-            onChange={(event) => setDropFirewall(event.target.checked)}
-          />
-          {t('machine.import.dropFirewall')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={start}
-            onChange={(event) => setStart(event.target.checked)}
-          />
-          {t('machine.import.start')}
-        </label>
+        <Check
+          label={t('machine.import.dropFirewall')}
+          checked={dropFirewall}
+          onChange={setDropFirewall}
+        />
+        <Check label={t('machine.import.start')} checked={start} onChange={setStart} />
         <Failure error={bring.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || bring.isPending}>
+          <Button tone="primary" type="submit" disabled={!valid || bring.isPending}>
             {t('machine.import.submit')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

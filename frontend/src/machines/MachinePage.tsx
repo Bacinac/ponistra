@@ -4,7 +4,7 @@ import { NavLink, Outlet, useSearchParams } from 'react-router';
 import { Brand } from '../Brand';
 import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
+import { primaryButton } from '../styles';
 import {
   browser,
   MachineAccount,
@@ -17,6 +17,7 @@ import {
 import { titled } from './names';
 import { Failure } from './parts';
 import { MACHINE_PAGES } from './routes';
+import { Button, Input, Segmented } from '../controls';
 
 /** The machine's own page: its sign-in, then its pages under one header. The session is the
  * agent's (`/api/session`), and every 401 brings the sign-in back in place of the page, which
@@ -222,24 +223,22 @@ function SignIn({
           <>
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('machine.signIn.name')}</span>
-              <input
+              <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 autoComplete="username"
                 autoFocus
                 required
-                className={field}
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('machine.signIn.password')}</span>
-              <input
+              <Input
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
                 required
-                className={field}
               />
             </label>
             {waiting > 0 && (
@@ -247,22 +246,19 @@ function SignIn({
                 {t('machine.signIn.wait').replace('{seconds}', String(waiting))}
               </p>
             )}
-            <button
+            <Button
               type="submit"
-              className={`${ponistra ? button : primaryButton} justify-center`}
+              tone={ponistra ? 'plain' : 'primary'}
+              className="justify-center"
               disabled={busy || waiting > 0}
             >
               {t('machine.signIn.submit')}
-            </button>
+            </Button>
           </>
         ) : (
-          <button
-            type="button"
-            className={`${button} justify-center`}
-            onClick={() => setLocal(true)}
-          >
+          <Button onClick={() => setLocal(true)} className="justify-center">
             {t('machine.signIn.local')}
-          </button>
+          </Button>
         )}
         <div className="flex items-center justify-center gap-2">
           <Languages />
@@ -276,19 +272,13 @@ function SignIn({
 function Languages() {
   const { t, language, setLanguage } = useI18n();
   return (
-    <div role="group" aria-label={t('frame.language')} className="flex justify-center gap-1">
-      {LANGUAGES.map((each) => (
-        <button
-          key={each}
-          type="button"
-          aria-pressed={language === each}
-          onClick={() => setLanguage(each)}
-          className="rounded px-2 py-1 text-xs text-muted uppercase hover:bg-hover aria-pressed:font-semibold aria-pressed:text-accent"
-        >
-          {each}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label={t('frame.language')}
+      value={language}
+      options={LANGUAGES.map((each) => [each, each.toUpperCase()] as const)}
+      onChange={setLanguage}
+      className="justify-center"
+    />
   );
 }
 
@@ -330,9 +320,7 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
           <span className="text-sm text-muted">
             {account.name} · {t(`machine.via.${account.via}`)}
           </span>
-          <button type="button" className={button} onClick={signOut}>
-            {t('machine.signOut')}
-          </button>
+          <Button onClick={signOut}>{t('machine.signOut')}</Button>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">

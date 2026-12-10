@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, dangerButton, field, primaryButton } from '../styles';
 import {
   GROUPS,
   guestPath,
@@ -17,6 +16,7 @@ import {
 } from './api';
 import { Failure } from './parts';
 import { changeOf, draftOf, ResourceFields } from './Resources';
+import { Button, Check, TextArea } from '../controls';
 
 const LONGEST = 2000;
 
@@ -64,36 +64,28 @@ export function GuestSettings({ guest, onClose }: { guest: Guest; onClose: () =>
           ]}
           onChange={setGroup}
         />
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={autostart}
-            onChange={(event) => setAutostart(event.target.checked)}
-          />
-          {t('machine.guest.autostart')}
-        </label>
+        <Check label={t('machine.guest.autostart')} checked={autostart} onChange={setAutostart} />
         <Labelled label={t('machine.guest.description')}>
           {(id) => (
-            <textarea
+            <TextArea
               id={id}
               rows={4}
               maxLength={LONGEST}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
-            className={restart ? dangerButton : primaryButton}
+            tone={restart ? 'danger' : 'primary'}
             disabled={save.isPending || Object.keys(body).length === 0}
           >
             {t(restart ? 'machine.guest.saveRestart' : 'tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -127,9 +119,9 @@ export function UpdatesOn({ guest }: { guest: string }) {
   if (updates.data?.unattended !== false) return null;
   return (
     <>
-      <button type="button" className={button} disabled={busy} onClick={() => set(true)}>
+      <Button disabled={busy} onClick={() => set(true)}>
         {t(busy ? 'machine.guest.updates.changing' : 'machine.guest.updates.on')}
-      </button>
+      </Button>
       <Failure error={error} />
     </>
   );
@@ -146,7 +138,7 @@ export function UpdatesState({ guest }: { guest: string }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       {t(unattended ? 'machine.yes' : 'machine.no')}
-      <button type="button" className={button} disabled={busy} onClick={() => set(!unattended)}>
+      <Button disabled={busy} onClick={() => set(!unattended)}>
         {t(
           busy
             ? 'machine.guest.updates.changing'
@@ -154,7 +146,7 @@ export function UpdatesState({ guest }: { guest: string }) {
               ? 'machine.guest.updates.off'
               : 'machine.guest.updates.on',
         )}
-      </button>
+      </Button>
       <Failure error={error} />
     </span>
   );
