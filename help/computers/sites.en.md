@@ -32,6 +32,8 @@ After saving, without holding the save up, Ponistra points the names of publicat
 
 A [connected agent](help:agents/tools) of an administrator reads the sites with `read_sites` and changes a site's publications, DNS names and devices with {t:action.sitePublication}, {t:action.sitePublicationRemove}, {t:action.siteName}, {t:action.siteNameRemove}, {t:action.siteDevice} and {t:action.siteDeviceRemove}. Each is saved as a change on this page is, checked the same way and sent to the computers at once, over the site as it stands: a change saved meanwhile is read again first. It asks no confirmation, as the consent that let the agent in was confirmed, and stays in the journal and among the agent's actions.
 
+A site with a WAN port has {t:sites.internet} on {t:sites.tab.network}, read from the router that is active now. {t:sites.internet.now} is the traffic its WAN carries, {t:sites.internet.down} and {t:sites.internet.up}, read again every two seconds. {t:sites.internet.test} measures the internet from that router against Cloudflare's speed service, in about ten to thirty seconds: the {t:sites.internet.latency} first, then downloads and uploads one at a time in growing sizes, until one takes a second. Meanwhile the button says {t:sites.internet.testing} Each result is kept, and {t:sites.internet.last} shows the newest with its time. A test that could not finish is kept as well, shown as {t:sites.internet.failed} with its time and reason; Cloudflare refuses an address that has moved much data lately, so a test right after another may fail that way. Speeds are always in MB/s. A router whose Ponistra OS does not know these yet is named beside {t:sites.internet.outdated}.
+
 Adding, changing and deleting a site are written to the [journal](help:admin/journal) as {t:journal.setting.network_site} with the site's name.
 
 ## Limits
@@ -93,6 +95,9 @@ Only an administrator edits site networks, with a [confirmation that it is you](
 - {t:sites.error.site_tunnel_id}
 - {t:sites.error.site_tunnel_secret}
 - {t:sites.error.site_email}
+- {t:sites.error.computer_outdated}
+- {t:sites.error.no_wan}
+- {t:sites.error.test_running}
 - {t:computers.error.site_forward_port}
 - {t:computers.error.site_forward_protocol}
 - {t:computers.error.site_forward_target}

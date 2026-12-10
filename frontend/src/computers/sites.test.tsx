@@ -14,6 +14,7 @@ const site = {
   connectors: [],
   unpointed: [],
   delivered: [{ computer: PRD, revision: 2, error: '' }],
+  speed: null,
   domain: 'home.arpa',
   zone: 'example.org',
   email: '',
@@ -804,4 +805,56 @@ test("Infra's left column lists the sites and its heading opens the first", asyn
   expect(row.getAttribute('aria-current')).toBe('page');
   await user.click(within(side).getByRole('link', { name: 'Nova lokacija' }));
   expect(await screen.findByRole('heading', { name: 'Nova lokacija' })).toBeTruthy();
+});
+
+test("a site's internet shows the traffic now and the last test, and tests again", async () => {
+  let internet: object = { rate: null, outdated: [PRD] };
+  let speed: object | null = null;
+  const ports = [...site.ports, { computer: PRD, mac: 'aa:00:00:00:00:02', role: 'wan' }];
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({
+      sites: [{ ...site, ports, speed }],
+      computers: [{ id: PRD, name: 'prd' }],
+    }),
+    'GET /api/network/sites/3/internet': () => internet,
+    'POST /api/network/sites/3/internet': () => {
+      speed = {
+        computer: PRD,
+        at: '2026-12-10T08:00:00Z',
+        down: 31_000_000,
+        up: 4_200_000,
+        latency: 12.5,
+        error: '',
+      };
+      return { speed };
+    },
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  const section = await screen.findByRole('region', { name: 'Internet' });
+  expect(
+    await within(section).findByText(
+      'Ažurirajte Ponistra OS da biste vidjeli brzinu interneta: prd',
+    ),
+  ).toBeTruthy();
+  internet = {
+    rate: { computer: PRD, down: 2_500_000, up: 400_000, at: '2026-12-10T08:00:00Z' },
+    outdated: [],
+  };
+  expect(
+    await within(section).findByText(
+      'Preuzimanje 2,50 MB/s · Slanje 0,40 MB/s',
+      {},
+      { timeout: 4000 },
+    ),
+  ).toBeTruthy();
+  expect(within(section).queryByRole('alert')).toBeNull();
+  await user.click(within(section).getByRole('button', { name: 'Testiraj' }));
+  expect(
+    await within(section).findByText(
+      /^Preuzimanje 31,00 MB\/s · Slanje 4,20 MB\/s · Latencija 12,50 ms · /,
+    ),
+  ).toBeTruthy();
 });

@@ -611,7 +611,7 @@ def candidates() -> dict[str, Computer]:
     return {str(each.pk): each for each in Computer.objects.filter(left_at__isnull=True)}
 
 
-def _refused(status: int, answer: bytes) -> str:
+def refusal(status: int, answer: bytes) -> str:
     try:
         return json.loads(answer).get("error") or str(status)
     except ValueError, AttributeError:
@@ -654,7 +654,7 @@ async def told(
         return AWAY, ""
     if status == 409 and await _proving(computer, account):
         return PROVING, ""
-    error = _refused(status, answer)
+    error = refusal(status, answer)
     log.error("computer %s refused its site: %s", computer.pk, error)
     return REFUSED, error
 
@@ -847,7 +847,7 @@ async def probed(computers: list[Computer], target: str, account: str) -> dict:
 
 
 @database
-def _linked(given) -> list[Computer]:
+def linked(given) -> list[Computer]:
     wanted = given.get("machines") if isinstance(given, dict) else None
     ids = [str(each.get("computer", "")) for each in wanted or [] if isinstance(each, dict)]
     found = candidates()
@@ -877,7 +877,7 @@ async def schemed(given, account: str) -> None:
     ]
     if not unsure:
         return
-    machines = await _linked(given)
+    machines = await linked(given)
     for each in unsure:
         found = await probed(machines, _address_of(given, each), account)
         if not found.get("answers") or found.get("scheme") not in ("http", "https"):
@@ -980,8 +980,7 @@ def named(given: dict, guests: dict[str, dict], whole: bool) -> list[str]:
     return changed
 
 
-@database
-def site_of(user, pk: int) -> Site:
+def held(user, pk: int) -> Site:
     """The site, for an administrator, or nobody acting."""
     if user is not None and not user.is_staff:
         raise Refused(403, "forbidden")
@@ -989,6 +988,9 @@ def site_of(user, pk: int) -> Site:
     if found is None:
         raise Refused(404, "not_found")
     return found
+
+
+site_of = database(held)
 
 
 @database
@@ -1059,7 +1061,7 @@ async def kept(
         raise Refused(403, "forbidden")
     if given is not None:
         await schemed(given, account)
-    machines = await _linked(given if given is not None else (await site_of(None, pk)).model)
+    machines = await linked(given if given is not None else (await site_of(None, pk)).model)
     guests, whole = await guests_of(machines, account)
     found, before, changed = await _saved(user, pk, given, guests, whole, revision)
     if given is None and not changed:

@@ -111,6 +111,28 @@ class Delivery(models.Model):
         return f"{self.site_id}/{self.computer_id}@{self.revision}"
 
 
+class Speed(models.Model):
+    """One test of a site's internet, run by its active router through its WAN (MR9): speeds in
+    bytes per second, the latency in milliseconds, or why it failed."""
+
+    site = models.ForeignKey(Site, on_delete=models.DB_CASCADE, related_name="speeds")
+    computer = models.ForeignKey(
+        "computers.Computer", on_delete=models.DB_CASCADE, related_name="+"
+    )
+    at = models.DateTimeField()
+    down = models.FloatField(default=0)
+    up = models.FloatField(default=0)
+    latency = models.FloatField(default=0)
+    error = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ("-at",)
+        indexes = [models.Index(fields=("site", "-at"), name="speed_site_at")]
+
+    def __str__(self) -> str:
+        return f"{self.site_id}@{self.at:%Y-%m-%d %H:%M}"
+
+
 class Connector(models.Model):
     """A site's link to the system its maker manages switches and access points with (MR4), one
     per controller, read and driven through its API with a secret sealed with the installation's

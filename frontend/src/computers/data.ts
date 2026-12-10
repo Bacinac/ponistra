@@ -501,6 +501,24 @@ export interface Site extends SiteDoc {
   unpointed: { name: string; error: string }[];
   /** The revision each of its machines holds, 0 before any, and what it refused the newest with. */
   delivered: { computer: string; revision: number; error: string }[];
+  /** The last test of its internet, speeds in bytes per second. */
+  speed: SiteSpeed | null;
+}
+
+export interface SiteSpeed {
+  computer: string;
+  at: string;
+  down: number;
+  up: number;
+  latency: number;
+  error: string;
+}
+
+/** The traffic the active router's WAN carries now, in bytes per second, and the routers whose
+ * Ponistra OS is too old to tell it. */
+export interface SiteInternet {
+  rate: { computer: string; down: number; up: number; at: string } | null;
+  outdated: string[];
 }
 
 export interface Sites {
@@ -584,6 +602,30 @@ export function useSiteMap(id: number, view: SiteMapView) {
 }
 
 const SITES = ['network', 'sites'];
+
+/** The WAN's traffic, read again while the page shows it. */
+export function useSiteInternet(id: number) {
+  return useQuery(
+    {
+      queryKey: ['network', 'internet', id],
+      queryFn: () => getFreshJson<SiteInternet>(`/api/network/sites/${id}/internet`),
+      refetchInterval: 2_000,
+    },
+    useClient(),
+  );
+}
+
+/** A test of the site's internet; its result reaches the site as a change. */
+export function useSiteTested(id: number) {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: () => postJson<{ speed: SiteSpeed }>(`/api/network/sites/${id}/internet`),
+      onSuccess: () => client.invalidateQueries({ queryKey: SITES }),
+    },
+    client,
+  );
+}
 
 export function useSites() {
   return useQuery(

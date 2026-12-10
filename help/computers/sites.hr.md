@@ -32,6 +32,8 @@ Nakon spremanja Ponistra, ne zadržavajući spremanje, imena objava s dosegom {t
 
 [Povezani agent](help:agents/tools) administratora čita lokacije alatom `read_sites` i mijenja objave, DNS imena i uređaje lokacije radnjama {t:action.sitePublication}, {t:action.sitePublicationRemove}, {t:action.siteName}, {t:action.siteNameRemove}, {t:action.siteDevice} i {t:action.siteDeviceRemove}. Svaka se sprema kao izmjena na ovoj stranici, jednako provjerena i odmah poslana računalima, nad lokacijom kakva jest: izmjena spremljena u međuvremenu najprije se ponovno pročita. Ne traži potvrdu, jer je privola kojom je agent pušten bila potvrđena, i ostaje u dnevniku i među radnjama agenta.
 
+Lokacija s WAN portom ima {t:sites.internet} na kartici {t:sites.tab.network}, pročitan s usmjernika koji je sada aktivan. {t:sites.internet.now} je promet koji nosi njegov WAN, {t:sites.internet.down} i {t:sites.internet.up}, ponovno pročitan svake dvije sekunde. {t:sites.internet.test} mjeri internet s tog usmjernika prema Cloudflareovoj usluzi za mjerenje brzine, desetak do tridesetak sekundi: najprije {t:sites.internet.latency}, zatim preuzimanja i slanja jedno po jedno, sve veća, dok jedno ne potraje sekundu. Za to vrijeme gumb kaže {t:sites.internet.testing} Svaki se rezultat čuva, a {t:sites.internet.last} pokazuje najnoviji s vremenom. Čuva se i test koji nije mogao završiti, prikazan kao {t:sites.internet.failed} s vremenom i razlogom; Cloudflare odbija adresu koja je nedavno prenijela mnogo podataka, pa test odmah nakon drugoga može tako pasti. Brzine su uvijek u MB/s. Usmjernik čiji Ponistra OS to još ne zna naveden je uz {t:sites.internet.outdated}.
+
 Dodavanje, promjena i brisanje lokacije bilježe se u [dnevnik](help:admin/journal) kao {t:journal.setting.network_site} s nazivom lokacije.
 
 ## Ograničenja
@@ -93,6 +95,9 @@ Mreže lokacija uređuje samo administrator, uz [potvrdu da ste to vi](help:acco
 - {t:sites.error.site_tunnel_id}
 - {t:sites.error.site_tunnel_secret}
 - {t:sites.error.site_email}
+- {t:sites.error.computer_outdated}
+- {t:sites.error.no_wan}
+- {t:sites.error.test_running}
 - {t:computers.error.site_forward_port}
 - {t:computers.error.site_forward_protocol}
 - {t:computers.error.site_forward_target}

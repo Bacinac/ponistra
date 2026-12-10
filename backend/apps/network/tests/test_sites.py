@@ -15,7 +15,7 @@ from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import administrator, enrolled
 from apps.core import sealed
 from apps.network import address, sites
-from apps.network.models import Delivery, Dns, Site
+from apps.network.models import Delivery, Dns, Site, Speed
 from apps.users.models import User
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -722,3 +722,55 @@ def test_an_agent_changes_a_site_as_its_page_does_with_the_user_s_rights(agents,
     User.objects.filter(email="admin@example.com").update(is_staff=False)
     grant.user.refresh_from_db()
     assert refused("site.name.remove", name="late.home.arpa") == "forbidden"
+
+
+def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agents):
+    asked, answers = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    pk = staff.post(SITES, house(prd, dev), content_type=JSON).json()["site"]["id"]
+    internet = f"{SITES}/{pk}/internet"
+    rate = {"link": "enp1s0", "down": 2_500_000.0, "up": 400_000.0, "at": "2026-12-10T08:00:00Z"}
+    answers[(prd, "/v1/wan")] = (200, json.dumps(rate).encode())
+    asked.clear()
+    assert staff.get(internet).json() == {
+        "rate": {"computer": prd, "down": 2_500_000.0, "up": 400_000.0, "at": rate["at"]},
+        "outdated": [],
+    }
+    assert {pk for pk, _, _ in asked} == {prd}
+
+    answers[(prd, "/v1/wan")] = (404, b"404 page not found")
+    assert staff.get(internet).json() == {"rate": None, "outdated": [prd]}
+    answers[(prd, "/v1/wan/test")] = (404, b"404 page not found")
+    assert staff.post(internet).json()["error"] == "computer_outdated"
+
+    result = {
+        "link": "enp1s0",
+        "at": "2026-12-10T08:01:00Z",
+        "down": 31_000_000.0,
+        "up": 4_200_000.0,
+        "latency_ms": 12.5,
+    }
+    answers[(prd, "/v1/wan/test")] = (200, json.dumps(result).encode())
+    answer = staff.post(internet)
+    assert answer.status_code == 200, answer.json()
+    kept = answer.json()["speed"]
+    assert kept.pop("at")
+    assert kept == {
+        "computer": prd,
+        "down": 31_000_000.0,
+        "up": 4_200_000.0,
+        "latency": 12.5,
+        "error": "",
+    }
+    answers[(prd, "/v1/wan/test")] = (502, b'{"error": "download: answered 429"}')
+    assert staff.post(internet).json()["speed"]["error"] == "download: answered 429"
+    listed = staff.get(SITES).json()["sites"][0]["speed"]
+    assert listed["error"] == "download: answered 429"
+    assert Speed.objects.filter(site_id=pk).count() == 2
+
+    answers[(prd, "/v1/wan/test")] = (409, b'{"error": "test_running"}')
+    assert staff.post(internet).json()["error"] == "test_running"
+    answers[(prd, "/v1/wan/test")] = (409, b'{"error": "no_wan"}')
+    assert staff.post(internet).json()["error"] == "no_wan"
+    assert person("ana@example.com").get(internet).status_code == 403

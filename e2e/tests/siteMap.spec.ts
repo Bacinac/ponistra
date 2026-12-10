@@ -9,6 +9,7 @@ const SITE = {
   revision: 2,
   unpointed: [],
   delivered: [],
+  speed: null,
   changed_at: '2026-12-05T10:00:00Z',
   domain: 'home.arpa',
   zone: '',

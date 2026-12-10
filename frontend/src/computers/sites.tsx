@@ -9,7 +9,7 @@ import { Headed, inline, inlineField } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
-import { Pill, table } from '../machines/parts';
+import { Pill, table, useFormats } from '../machines/parts';
 import { Tabs, type Tab } from '../machines/Tabs';
 import { button, field, primaryButton, sideRow } from '../styles';
 import {
@@ -19,7 +19,9 @@ import {
   useConnectorSaved,
   useSiteRemoved,
   useSiteSaved,
+  useSiteInternet,
   useSites,
+  useSiteTested,
   type Site,
   type SiteConnector,
   type SiteDevice,
@@ -123,6 +125,65 @@ export function SiteSide({ heading }: { heading: ReactNode }) {
         </ConfirmDialog>
       )}
     </section>
+  );
+}
+
+/** The site's internet through its active router: the traffic now, the last test and a new one. */
+function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string }) {
+  const { t, formatDate, formatAmount } = useI18n();
+  const { rate } = useFormats();
+  const live = useSiteInternet(site.id);
+  const tested = useSiteTested(site.id);
+  const now = live.data?.rate;
+  const outdated = live.data?.outdated ?? [];
+  const last = site.speed;
+  return (
+    <Headed
+      heading={t('sites.internet')}
+      action={
+        <button
+          type="button"
+          className={button}
+          disabled={tested.isPending}
+          onClick={() => tested.mutate()}
+        >
+          {t(tested.isPending ? 'sites.internet.testing' : 'sites.internet.test')}
+        </button>
+      }
+    >
+      {outdated.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t('sites.internet.outdated')}: {outdated.map(nameOf).join(', ')}
+        </p>
+      )}
+      {live.error && <Refusal error={live.error} />}
+      {tested.error && <Refusal error={tested.error} />}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {now && (
+          <>
+            <dt className="text-muted">{t('sites.internet.now')}</dt>
+            <dd>
+              {t('sites.internet.down')} {rate(now.down)} · {t('sites.internet.up')} {rate(now.up)}
+            </dd>
+          </>
+        )}
+        {last && !last.error && (
+          <>
+            <dt className="text-muted">{t('sites.internet.last')}</dt>
+            <dd>
+              {t('sites.internet.down')} {rate(last.down)} · {t('sites.internet.up')}{' '}
+              {rate(last.up)} · {t('sites.internet.latency')} {formatAmount(last.latency)} ms ·{' '}
+              {formatDate(last.at)}
+            </dd>
+          </>
+        )}
+      </dl>
+      {last?.error && (
+        <p role="alert" className="text-sm text-danger">
+          {t('sites.internet.failed')} {formatDate(last.at)}: {last.error}
+        </p>
+      )}
+    </Headed>
   );
 }
 
@@ -312,6 +373,9 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                     checked={draft.ipv6}
                     onChange={(ipv6) => put({ ipv6 })}
                   />
+                  {draft.ports.some((each) => each.role === 'wan') && (
+                    <Internet site={site} nameOf={nameOf} />
+                  )}
                   <Segments draft={draft} set={set} nameOf={nameOf} />
                   {site && <Connectors site={site} />}
                 </>

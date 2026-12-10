@@ -13,8 +13,8 @@ from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import address, equipment, graph, sites, tunnels, wireguard
-from .models import Connector, Delivery, Dns, Site, Tunnel
+from . import address, equipment, graph, internet, sites, tunnels, wireguard
+from .models import Connector, Delivery, Dns, Site, Speed, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
 
@@ -211,7 +211,12 @@ def _connector(found: Connector) -> dict:
     }
 
 
-def _site(found: Site, connectors: list[Connector] = (), held: list[Delivery] = ()) -> dict:
+def _site(
+    found: Site,
+    connectors: list[Connector] = (),
+    held: list[Delivery] = (),
+    speed: Speed | None = None,
+) -> dict:
     tunnel = found.model.get("tunnel")
     revisions = {str(each.computer_id): each for each in held}
     return {
@@ -227,6 +232,7 @@ def _site(found: Site, connectors: list[Connector] = (), held: list[Delivery] = 
             _delivered(each["computer"], revisions.get(each["computer"]))
             for each in found.model.get("machines", [])
         ],
+        "speed": internet.described(speed),
     }
 
 
@@ -264,9 +270,12 @@ def every_site(user) -> dict:
     held: dict[int, list[Delivery]] = {}
     for each in Delivery.objects.all():
         held.setdefault(each.site_id, []).append(each)
+    speeds = {
+        each.site_id: each for each in Speed.objects.order_by("site_id", "-at").distinct("site_id")
+    }
     return {
         "sites": [
-            _site(each, connectors.get(each.pk, []), held.get(each.pk, []))
+            _site(each, connectors.get(each.pk, []), held.get(each.pk, []), speeds.get(each.pk))
             for each in Site.objects.all()
         ],
         "computers": _site_candidates(),
@@ -325,25 +334,25 @@ async def site(request, pk: int):
         return _invalid(error)
     connectors = await database(lambda: list(Connector.objects.filter(site=found)))()
     held = await database(lambda: list(Delivery.objects.filter(site=found)))()
-    return JsonResponse({"site": _site(found, connectors, held)})
+    speed = await database(lambda: Speed.objects.filter(site=found).first())()
+    return JsonResponse({"site": _site(found, connectors, held, speed)})
 
 
-def _held(user, pk: int) -> Site:
-    if not user.is_staff:
-        raise Refused(403, "forbidden")
-    found = Site.objects.filter(pk=pk).first()
-    if found is None:
-        raise Refused(404, "not_found")
-    return found
-
-
-_site_of = database(_held)
+@api("GET", "POST")
+async def site_internet(request, pk: int):
+    """The traffic the site's active router carries through its WAN now; POST tests the speed of
+    the site's internet there and keeps the result, which reaches the site's page as a change."""
+    found = await sites.site_of(request.user, pk)
+    account = link.account(request.user)
+    if request.method == "GET":
+        return JsonResponse(await internet.rate(found, account))
+    return JsonResponse({"speed": internet.described(await internet.tested(found, account))})
 
 
 @api("GET")
 async def site_map(request, pk: int):
     """The site's network as a graph of what it holds and how, as its machines tell it now."""
-    found = await _site_of(request.user, pk)
+    found = await sites.site_of(request.user, pk)
     view = request.GET.get("view", "physical")
     if view not in ("physical", "logical"):
         raise Refused(400, "invalid")
@@ -352,7 +361,7 @@ async def site_map(request, pk: int):
 
 @database
 def _connector_of(user, pk: int, connector: int | None) -> tuple[Site, Connector | None]:
-    site = _held(user, pk)
+    site = sites.held(user, pk)
     if connector is None:
         return site, None
     found = Connector.objects.filter(site=site, pk=connector).first()
