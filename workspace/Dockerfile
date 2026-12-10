@@ -25,7 +25,8 @@ FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96
 ENV LANG=C.UTF-8 HOME=/home/owner
 # Debian's /etc/profile sets PATH anew for a login shell, which the terminal opens; the agents'
 # installers put them into the home's ~/.local/bin.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git openssh-client \
+RUN npm install -g --no-audit --no-fund npm@12.2.3 \
+	&& apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git openssh-client \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& userdel --remove node \
 	&& useradd --uid 1000 --create-home --shell /bin/bash owner \
@@ -36,8 +37,8 @@ COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/
 COPY --from=fetch /fetch/docker-compose /usr/local/libexec/docker/compose
 COPY --from=modules /modules/node_modules /etc/ponistra/node_modules
-COPY projects.mjs acp.mjs hosted.mjs mcp-stdio.mjs chats.mjs codex.mjs antigravity.mjs recorded.mjs memory.mjs terminal.mjs host.mjs worked.mjs files.mjs agent.mjs folders.mjs /etc/ponistra/
-RUN node --input-type=module -e "await import('/etc/ponistra/terminal.mjs')"
+COPY projects.mjs accounts.mjs acp.mjs hosted.mjs mcp-stdio.mjs chats.mjs codex.mjs antigravity.mjs recorded.mjs memory.mjs terminal.mjs host.mjs worked.mjs files.mjs agent.mjs folders.mjs /etc/ponistra/
+RUN node --input-type=module -e "await import('/etc/ponistra/terminal.mjs'); await import('/etc/ponistra/hosted.mjs')"
 # Every chat says through its hooks when it has answered or waits on its owner (D52), for whatever
 # settings of its own the owner keeps; a shell command that would wait on itself is refused.
 COPY heard.mjs guarded.mjs /etc/ponistra/
