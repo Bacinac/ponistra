@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 
 import httpx2
@@ -134,6 +135,24 @@ def unifi_answers(monkeypatch):
     monkeypatch.setattr(equipment, "certificate", certificate)
     monkeypatch.setattr(unifi, "client", client)
     return asked, state
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "problem"),
+    [
+        (502, "<html>starting</html>", "connector_unreached"),
+        (200, "<html></html>", "connector_foreign"),
+    ],
+)
+def test_a_system_still_starting_is_unreached_not_foreign(status, body, problem):
+    async def asked():
+        transport = httpx2.MockTransport(lambda request: httpx2.Response(status, text=body))
+        async with httpx2.AsyncClient(base_url="https://unifi", transport=transport) as http:
+            await equipment.got(http, "/status")
+
+    with pytest.raises(equipment.Refused) as refused:
+        asyncio.run(asked())
+    assert refused.value.problem == problem
 
 
 def test_an_address_is_typed_as_people_type_it():

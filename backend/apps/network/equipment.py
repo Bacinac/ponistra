@@ -152,6 +152,8 @@ async def got(http: httpx2.AsyncClient, path: str):
         raise Refused("connector_unreached") from None
     if answer.status_code in (401, 403):
         raise Refused("connector_secret")
+    if answer.status_code >= 500:
+        raise Refused("connector_unreached", str(answer.status_code))
     try:
         found = answer.json()
     except ValueError:
