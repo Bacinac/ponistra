@@ -720,6 +720,11 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
   });
   open('/system');
   expect(await screen.findByText(/still on the machine/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Update' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Check for updates' })).toHaveProperty(
+    'disabled',
+    false,
+  );
   expect(screen.getByRole('button', { name: 'Leave Ponistra' })).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Switch to test' }));
   await waitFor(() =>
@@ -727,6 +732,25 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
       channel: 'test',
     }),
   );
+});
+
+test('Update is offered once a check has found an image newer than the one booted', async () => {
+  const deployment = (digest: string) => ({
+    image: 'ghcr.io/bacinac/ponistra-os:stable',
+    version: digest,
+    digest,
+    timestamp: '2026-12-01T10:00:00Z',
+    pinned: false,
+  });
+  stub({
+    ...signedIn('desktop'),
+    'GET /api/v1/ponistra': {
+      body: { state: 'connected', url: 'https://office.example', recovery_key: 'machine' },
+    },
+    'GET /api/v1/image': { body: image({ booted: deployment('a'), available: deployment('b') }) },
+  });
+  open('/system');
+  expect(await screen.findByRole('button', { name: 'Update' })).toHaveProperty('disabled', false);
 });
 
 test("another account's guest says so instead of opening its files", async () => {
@@ -925,7 +949,9 @@ test("another account's guest offers no console, and its exception and copies ar
 
   await user.click(screen.getByRole('button', { name: "Guest's exception" }));
   const exception = await screen.findByRole('dialog');
+  expect(within(exception).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
   await user.type(within(exception).getByLabelText('Copied every'), '6h');
+  expect(within(exception).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
   await user.click(within(exception).getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(calls.find((call) => call.path === '/api/v1/guests/desk-1/backup')?.body).toEqual({

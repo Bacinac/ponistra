@@ -656,6 +656,39 @@ test('a UniFi controller is added to the site with its key, and a refusal says w
   });
 });
 
+test('a connected system is saved only once its address, key or site changes', async () => {
+  const joined = {
+    ...site,
+    connectors: [
+      {
+        id: 1,
+        vendor: 'unifi',
+        address: 'https://192.168.1.110:11443',
+        hint: 'WXYZ',
+        version: '10.6.109',
+        error: '',
+        lost: false,
+        can: [],
+      },
+    ],
+  };
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/network/sites': () => ({ sites: [joined], computers: [{ id: PRD, name: 'prd' }] }),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('button', { name: /192\.168\.1\.110:11443/ }));
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('Adresa'), '/');
+  expect(save).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('API ključ'), 'key');
+  expect(save).toHaveProperty('disabled', false);
+});
+
 test('the main line runs straight from the gateway through the active router along the switches', async () => {
   const { laidOut } = await import('./siteMap');
   const router = (id: string, role: string) =>

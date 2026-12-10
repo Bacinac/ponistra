@@ -74,7 +74,7 @@
     "backend/apps/workspace/terminal.py": "593d43e36f3c",
     "backend/apps/workspace/views.py#terminal": "4d63434c87e9",
     "workspace/terminal.mjs": "471431623248",
-    "frontend/src/workspaceLimits.tsx#Machine": "f7397b7e79f2",
+    "frontend/src/workspaceLimits.tsx#Machine": "d15c0c06a7fd",
     "workspace/host.mjs": "6aa34396938d",
     "frontend/src/workspace.ts#setAside": "54d103d53fdf",
     "frontend/src/meetingWindow.ts#openBeside": "fad04c7ff080",

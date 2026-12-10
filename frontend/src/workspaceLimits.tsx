@@ -202,10 +202,8 @@ export function Machine({
       ) : (
         <button
           type="button"
-          onClick={() => {
-            if (!measuring) onMeasure?.();
-          }}
-          disabled={!onMeasure}
+          onClick={() => onMeasure?.()}
+          disabled={!onMeasure || measuring}
           aria-busy={measuring}
           title={`${t('workspace.host.measure')} (${t('workspace.limits.measured')} ${when(host.at)})`}
           className={`flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded text-left text-muted hover:text-ink disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}

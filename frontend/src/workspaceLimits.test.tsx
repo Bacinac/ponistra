@@ -127,6 +127,28 @@ test('the server shows its processor, memory, swap and disk at a glance, a full 
   expect(measured).toHaveBeenCalledOnce();
 });
 
+test('the server is not measured again while a measure is under way', () => {
+  const { container } = render(
+    <I18nProvider>
+      <Machine
+        host={{
+          at: '2026-11-12T15:50:00.000Z',
+          load: 1,
+          cpus: 4,
+          memory: { total: GB, available: GB },
+          swap: { total: 0, free: 0 },
+          disk: { total: GB, free: GB },
+          error: null,
+        }}
+        onMeasure={() => {}}
+        measuring
+      />
+    </I18nProvider>,
+  );
+  const server = within(container).getByRole('region', { name: 'Radni prostor' });
+  expect(within(server).getByRole('button')).toHaveProperty('disabled', true);
+});
+
 test('a server without swap leaves it out, and one that cannot be measured says so', () => {
   const { container, unmount } = machine({
     at: '2026-11-12T15:50:00.000Z',

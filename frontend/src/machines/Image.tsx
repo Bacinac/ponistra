@@ -73,7 +73,12 @@ function ImageParts({ image }: { image: ImageStatus }) {
             key={action}
             type="button"
             className={action === 'update' && newer ? primaryButton : button}
-            disabled={running || start.isPending || (action === 'rollback' && !image.rollback)}
+            disabled={
+              running ||
+              start.isPending ||
+              (action === 'rollback' && !image.rollback) ||
+              (action === 'update' && !newer)
+            }
             onClick={() => start.mutate(action)}
           >
             {t(label)}
