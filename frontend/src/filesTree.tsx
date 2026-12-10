@@ -142,10 +142,13 @@ interface Place {
 
 const placeKey = (source: string, path: string) => (path ? `${source}/${path}` : source);
 
+/** The user's bookmarks; a visitor holding a link has none. */
 export function useBookmarks() {
+  const visitor = useVisitor();
   return useQuery({
     queryKey: BOOKMARKS,
     queryFn: () => getJson<{ bookmarks: Kept[]; full: boolean }>('/api/files/bookmarks'),
+    enabled: !visitor,
   });
 }
 

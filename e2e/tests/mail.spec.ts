@@ -488,7 +488,8 @@ test('an account is connected through its server settings, its mail kept once it
   await expect(outgoing).toBeHidden();
   await protocol.selectOption({ label: 'IMAP i SMTP' });
   await expect(outgoing.getByLabel('Priključak')).toHaveValue('1587');
-  await settings.getByRole('button', { name: 'Spremi' }).click();
+  await expect(settings.getByRole('button', { name: 'Spremi' })).toBeDisabled();
+  await settings.getByRole('button', { name: 'Odustani' }).click();
   await expect(settings).toBeHidden();
 
   await account.getByRole('heading').click({ button: 'right' });
