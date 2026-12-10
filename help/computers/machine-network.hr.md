@@ -1,0 +1,45 @@
+# Mreža poslužitelja
+
+{t:machine.page.network} određuje kako sam poslužitelj stoji u mreži: njegov priključak, adresu, most koji goste stavlja u LAN, njegove VLAN-ove i priključke čuvane za goste.
+
+## Kako se koristi
+
+### Čitanje
+
+1. Otvorite {t:machine.page.network}. {t:machine.network.machine} pokazuje {t:machine.network.uplink} ({t:machine.network.everyPort} ili jedan priključak), adresu ({t:machine.network.address}), {t:machine.network.dns}, ima li most ({t:machine.network.bridge}), {t:machine.network.vlans} i {t:machine.network.guestPorts}.
+2. Ispod svako sučelje ({t:machine.network.link}) ima vrstu ({t:machine.network.kind}: {t:machine.network.kind.port}, {t:machine.network.kind.bridge}, {t:machine.network.kind.vlan}, {t:machine.network.kind.wifi} ili {t:machine.network.kind.bond}), {t:machine.state}, je li {t:machine.network.carrier}, {t:machine.addresses} i je li {t:machine.network.guestPort}.
+
+### Promjena
+
+1. Pritisnite {t:machine.network.change}. Obrazac kaže: {t:machine.network.trialRule}
+2. Odaberite {t:machine.network.uplink}: {t:machine.network.everyPort} ili jedan priključak. Priključak bez kabela označen je s {t:machine.network.noCarrier}.
+3. Pod {t:machine.network.address} odaberite {t:machine.network.mode.dhcp}, {t:machine.network.mode.static} uz {t:machine.network.cidr}, {t:machine.network.gateway} i {t:machine.network.dns}, ili {t:machine.network.mode.none}.
+4. Označite {t:machine.network.bridgeText}.
+5. Pod {t:machine.network.vlans}, {t:machine.network.vlanAdd} dodaje VLAN: njegov broj ({t:machine.network.vlan}), adresu poslužitelja u njemu i je li {t:machine.network.vlanBridge}. {t:machine.network.vlanRemove} ga uklanja.
+6. Pod {t:machine.network.guestPorts} označite žičane priključke koje gosti dobivaju za sebe.
+7. Pritisnite {t:machine.network.apply}.
+
+### Potvrda promjene
+
+1. Stranica pokazuje {t:machine.network.trial} i koliko je ostalo prije nego što se poništi sama.
+2. Kad se adresa mijenja, stranica kaže {t:machine.network.reach} s novom adresom. Otvorite je ondje.
+3. Pritisnite {t:machine.network.confirm} da zadržite promjenu ili {t:machine.network.revert} da se odmah vratite.
+
+## Kako radi
+
+Promjena vrijedi odmah. Ako je nitko ne potvrdi u 2 minute, poslužitelj se vraća na mrežu koju je imao, pa ga pogreška nikad ne ostavlja nedostupnim. Potvrda s nove adrese dokazuje da poslužitelj ondje odgovara.
+
+S mostom je adresa poslužitelja na `br0`, a gosti u LAN-u spajaju se na taj most kao zasebna računala. VLAN s mostom za goste pušta goste u taj VLAN bez oznake. Priključak čuvan za goste nema adresu poslužitelja; gost ga dobiva kao svoju mrežnu karticu.
+
+Usmjernik lokacije, njezin DHCP, DNS i vatrozid postavljaju se u Ponistrinim mrežama lokacija, ne ovdje.
+
+## Ograničenja
+
+- Poslužitelj se ne pokreće ponovno dok promjena mreže čeka potvrdu.
+- S {t:machine.network.everyPort} poslužitelj nema ni most ni VLAN-ove; za njih odaberite jedan priključak. Ostali žičani priključci tada ostaju uključeni bez adrese.
+- Promjena napravljena ručno u mrežnim datotekama poslužitelja prepisuje se sljedećom promjenom ovdje.
+
+## Povezano
+
+- [Infra](help:computers/computers)
+- [Gosti](help:computers/machine-guests)

@@ -1,0 +1,52 @@
+# The workstation
+
+A workstation with Ponistra OS opens Ponistra for the person signed in at it, with a taskbar of apps and the workstation's own settings.
+
+## How to use it
+
+### Signing in
+
+1. After the workstation starts, its screen asks you to {t:auth.title}. Enter your Ponistra account under {t:auth.email} and your Ponistra password under {t:auth.password}, then press {t:auth.signIn}.
+2. An account with an authenticator app then asks for the {t:authenticator.code}; {t:auth.back} returns to the password.
+3. Ponistra opens in its window, already signed in as you.
+
+### The taskbar
+
+1. The taskbar holds the apps Ponistra pins for this workstation, Ponistra and {t:rail.files} unless the manager chose others. Press an app to open it in a window of its own; a guest's console opens in Ponistra.
+2. Your name on the taskbar opens {t:seat.page.person}, your page in the workstation's settings.
+
+### Locking and signing out
+
+1. On {t:seat.page.person} press {t:seat.person.lock} to lock the screen; closing the lid or pressing Super+L locks it too.
+2. The lock opens with your Ponistra password. Someone else who signed in at this workstation before may open it with their own password and takes the screen over; your windows close.
+3. {t:auth.signOut} closes your windows and brings back the sign-in screen.
+
+### The workstation's settings
+
+1. The workstation's settings ({t:seat.pages}) list {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} and {t:seat.page.updates}.
+2. They open by themselves while Ponistra cannot be reached, with the cause under {t:seat.page.network}.
+3. {k:F1} or {t:help.title} opens the help of the page in front of you.
+
+## How it works
+
+Only the people the workstation's manager lists in Infra sign in at it. The workstation checks the password with Ponistra and keeps it hashed, so the lock opens without a network too. The authenticator code is asked at a sign-in, never at the lock.
+
+Each person has a browser and a folder of their own on the workstation, with their downloads. Nobody is signed in after the workstation starts, and the taskbar has no apps until someone signs in.
+
+After 5 wrong passwords each next try waits, 1 second at first and twice as long each time, up to a minute. A right password clears the count.
+
+Before the workstation is joined to Ponistra it asks for no sign-in, and its lock opens with the password of its local account.
+
+## Limits
+
+- {t:seat.person.unreachable}: someone who never signed in at this workstation cannot sign in until Ponistra answers. Someone who did can still open the lock.
+- {t:seat.unauthorised}: {t:seat.unauthorised.text}
+- {t:seat.person.nobody} The page {t:seat.page.person} shows it while the workstation is not joined to Ponistra.
+- The settings report a failure in a few words: {t:seat.error.refused}, {t:seat.error.unauthorised}, {t:seat.error.gone}, {t:seat.error.busy}, {t:seat.error.unavailable} or {t:seat.error.unexpected}. {t:seat.loading} shows while a page reads the workstation.
+- The workstation remembers at most 32 people.
+
+## Related
+
+- [Remote help](help:computers/remote-help)
+- [Network on the workstation](help:computers/seat-network)
+- [Ponistra OS](help:computers/ponistra-os)

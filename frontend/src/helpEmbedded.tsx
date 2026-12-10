@@ -106,15 +106,20 @@ export function EmbeddedHelp({ place, files }: { place: HelpPlace; files: HelpFi
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-2 px-2">
+        <div className="px-2">
           <Brand compact />
-          <Link to={back} aria-label={t('frame.close')} className={iconButton}>
-            <X size={16} aria-hidden />
-          </Link>
         </div>
         <HelpContents sections={sections} />
       </aside>
       <main className="w-full min-w-0 px-6 py-8">
+        <header className="mb-2 flex items-start justify-between gap-4">
+          <h1 className="text-lg font-semibold">
+            {shown ? plain(parts(shown.texts[language])[0]) : t('help.title')}
+          </h1>
+          <Link to={back} aria-label={t('frame.close')} className={`${iconButton} shrink-0`}>
+            <X size={16} aria-hidden />
+          </Link>
+        </header>
         {shown ? (
           <Article
             text={shown.texts[language]}
@@ -122,10 +127,7 @@ export function EmbeddedHelp({ place, files }: { place: HelpPlace; files: HelpFi
             plain={plain}
           />
         ) : (
-          <>
-            <h1 className="mb-4 text-lg font-semibold">{t('help.title')}</h1>
-            <HelpOverview sections={sections} />
-          </>
+          <HelpOverview sections={sections} />
         )}
       </main>
     </div>
@@ -142,7 +144,7 @@ function Article({
   plain: (text: string) => string;
 }) {
   const { t } = useI18n();
-  const [title, summary, body] = parts(text);
+  const [, summary, body] = parts(text);
   const marked = body
     .replace(SHOT, '')
     .replace(LABEL, (_, key) => `**${t(key as MessageKey)}**`)
@@ -167,7 +169,6 @@ function Article({
   };
   return (
     <>
-      <h1 className="mb-2 text-lg font-semibold">{plain(title)}</h1>
       <p className="ponistra-help-summary">{plain(summary)}</p>
       <div className="ponistra-help">
         <Markdown remarkPlugins={[remarkGfm]} components={components} urlTransform={(url) => url}>

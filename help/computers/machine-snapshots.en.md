@@ -13,7 +13,7 @@ The tab {t:machine.snapshots} on a guest's page takes a guest's snapshots, bring
 ### The list
 
 1. Each {t:machine.snapshot} shows when it was {t:machine.snapshot.createdAt} and when it {t:machine.snapshot.expiresAt}; one of a virtual machine that kept its running state is marked {t:machine.snapshot.stateful}. With none the tab says {t:machine.snapshots.none}
-2. Right-click a snapshot, or press the button at the end of its row, for {t:machine.snapshot.restore}, {t:machine.snapshot.copy} and {t:machine.snapshot.delete}.
+2. Right-click a snapshot, or press the button at the end of its row, for {t:machine.snapshot.restore}, {t:machine.snapshot.copy} and {t:machine.snapshot.delete}, which first asks {t:machine.snapshot.deleteHeading}
 3. To delete several at once, long-press a snapshot or press it with {k:Mod}, add the others and choose {t:machine.snapshot.delete} on the choice bar.
 
 ### Bringing the guest back
@@ -31,7 +31,7 @@ The tab {t:machine.snapshots} on a guest's page takes a guest's snapshots, bring
 1. Press a container's snapshot by its name. {t:machine.files} opens at the guest's root; {t:machine.files.preparing}
 2. Open the {t:machine.files.path} you need. Each entry shows its {t:machine.files.name}, {t:machine.files.mode}, {t:machine.files.owner} and when it was {t:machine.files.modified}; an empty folder says {t:machine.files.empty}
 3. Press {t:machine.files.restore} on a file or a folder. The confirmation asks {t:machine.files.restoreHeading}
-4. Confirm. While it runs it says {t:machine.files.restoring}, and then that the file is back and what the one that stood there is now called.
+4. Confirm. While it runs it says {t:machine.files.restoring} Then it says that the file is back and what the one that stood there is now called.
 
 ## How it works
 

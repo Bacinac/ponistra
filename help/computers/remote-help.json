@@ -1,0 +1,25 @@
+{
+  "order": 70,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [
+    "computers.help.allowed",
+    "computers.help.by.meeting",
+    "computers.help.by.person",
+    "computers.help.by.ponistra",
+    "computers.help.by.screen",
+    "computers.help.declined",
+    "computers.help.ended",
+    "computers.help.expired",
+    "computers.help.sharing",
+    "meeting.help.asking",
+    "meeting.help.ended",
+    "meeting.help.joining",
+    "meeting.help.refused",
+    "meeting.help.sharing"
+  ],
+  "describes": {
+    "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "279123ad52af",
+    "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de"
+  }
+}

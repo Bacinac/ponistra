@@ -1,19 +1,22 @@
 {
   "order": 32,
   "audience": "everyone",
-  "covers": [],
+  "covers": [
+    "route:/computers/:id/guests/:name",
+    "route:/computers/:id/guests/:name/console"
+  ],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Guest.tsx#Guest": "",
-    "frontend/src/machines/Guest.tsx#GuestParts": "",
-    "frontend/src/machines/Guest.tsx#BUSY": "",
-    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "",
-    "frontend/src/machines/GuestSettings.tsx#UpdatesState": "",
-    "frontend/src/machines/Resources.tsx#ResourceFields": "",
-    "frontend/src/machines/Console.tsx#Console": "",
-    "frontend/src/machines/Console.tsx#Text": "",
-    "frontend/src/machines/Console.tsx#Screen": "",
-    "frontend/src/machines/Firewall.tsx#Firewall": "",
-    "frontend/src/machines/Firewall.tsx#FirewallForm": ""
+    "frontend/src/machines/Guest.tsx#Guest": "6f791f7ef3ea",
+    "frontend/src/machines/Guest.tsx#GuestParts": "71c2c8b8bf13",
+    "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",
+    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "08f9ce4de05b",
+    "frontend/src/machines/GuestSettings.tsx#UpdatesState": "741bfb744bac",
+    "frontend/src/machines/Resources.tsx#ResourceFields": "38918198c970",
+    "frontend/src/machines/Console.tsx#Console": "4d12ca1d1966",
+    "frontend/src/machines/Console.tsx#Text": "4738e5308807",
+    "frontend/src/machines/Console.tsx#Screen": "cf483723d287",
+    "frontend/src/machines/Firewall.tsx#Firewall": "5d885a9ccb6d",
+    "frontend/src/machines/Firewall.tsx#FirewallForm": "705e9cb5e65e"
   }
 }

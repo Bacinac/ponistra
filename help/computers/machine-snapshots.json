@@ -1,7 +1,9 @@
 {
   "order": 33,
   "audience": "everyone",
-  "covers": [],
+  "covers": [
+    "route:/computers/:id/guests/:name/snapshots/:snapshot"
+  ],
   "quiet": [
     "machine.snapshot.restoreText",
     "machine.snapshot.deleteText",
@@ -12,9 +14,9 @@
     "machine.files.restoreText"
   ],
   "describes": {
-    "frontend/src/machines/Snapshots.tsx#Snapshots": "",
-    "frontend/src/machines/Snapshots.tsx#NewSnapshot": "",
-    "frontend/src/machines/Snapshots.tsx#CopySnapshot": "",
-    "frontend/src/machines/SnapshotFiles.tsx#FileBrowser": ""
+    "frontend/src/machines/Snapshots.tsx#Snapshots": "f3991ef504fc",
+    "frontend/src/machines/Snapshots.tsx#NewSnapshot": "ba54be953436",
+    "frontend/src/machines/Snapshots.tsx#CopySnapshot": "a5f17501670a",
+    "frontend/src/machines/SnapshotFiles.tsx#FileBrowser": "43c5a6b5c1da"
   }
 }

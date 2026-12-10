@@ -8,7 +8,9 @@
     "action:site.name",
     "action:site.name.remove",
     "action:site.device",
-    "action:site.device.remove"
+    "action:site.device.remove",
+    "route:/computers/sites",
+    "route:/computers/sites/:site"
   ],
   "quiet": [
     "sites.one",

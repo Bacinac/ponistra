@@ -1,10 +1,11 @@
 """The help's gate, run by scripts/help.sh in the backend's image with the tree at /tree.
 
   help.py check            what a push waits for: every article whole in both languages, each thing
-                           the interface offers covered by one, none describing code that has
-                           changed since it was last read
+                           the interface offers covered by one, none describing this tree's code
+                           that has changed since it was last read
   help.py check <repo>     only the last, for the code of a repository beside this one (OUTSIDE),
-                           which that repository's own gate runs
+                           which that repository's own gate runs; Ponistra's gate leaves it to that
+                           one, as Ponistra's check runs on a host without the other tree
   help.py seen <article>…  after reading an article against the changed code: note the code as read
   help.py gaps [prefix…]   what no article covers yet, as `help/uncovered.txt` holds it
   help.py sync             takes what has since been covered out of help/uncovered.txt
@@ -37,7 +38,10 @@ MACHINE_ROUTE = re.compile(r"^  \{\s+(?:index: true|path: '([^']+)')", re.M)
 SEAT_PAGE = re.compile(r"\{ path: '([\w-]+)', label: 'seat\.page\.")
 SEAT_ROUTE = re.compile(r"\{ path: '(settings/[\w/-]+)'")
 OUTSIDE = {"ponistra-os": Path("/os")}
-GO_UNIT = re.compile(r"(?:func\s+(?:\(\s*\w*\s*\*?(?P<receiver>\w+)(?:\[[^\]]*\])?\s*\)\s*)?|type\s+|var\s+|const\s+)(?P<name>\w+)")
+GO_UNIT = re.compile(
+    r"(?:func\s+(?:\(\s*\w*\s*\*?(?P<receiver>\w+)(?:\[[^\]]*\])?\s*\)\s*)?|type\s+|var\s+|const\s+)"
+    r"(?P<name>\w+)"
+)
 SETTING = re.compile(r"to: '(/settings/[^']+)'")
 ACTION = re.compile(r'Action\(\s*"([\w.]+)"')
 TOOL = re.compile(r"@server\.tool\(\)\s*\n(?:async )?def (\w+)")
@@ -150,7 +154,9 @@ def go_units(lines: list[str]) -> list[tuple[int, int, str]]:
 
 def markdown_units(lines: list[str]) -> list[tuple[int, int, str]]:
     """A Markdown file's `## ` sections, each to the next."""
-    marks = [(number, line[3:].strip()) for number, line in enumerate(lines, 1) if line.startswith("## ")]
+    marks = [
+        (number, line[3:].strip()) for number, line in enumerate(lines, 1) if line.startswith("## ")
+    ]
     ends = [number - 1 for number, _ in marks[1:]] + [len(lines)] * bool(marks)
     return [(first, last, name) for (first, name), last in zip(marks, ends, strict=True)]
 
@@ -223,14 +229,20 @@ def body_problems(article, language: str, labels: dict[str, str], known) -> list
         found.append(f"{language}: must start with `# Title`")
     summary = source.summary_of(body)
     if not summary or summary[0] in "#-!|" or STEP.match(summary):
-        found.append(f"{language}: the paragraph under the title must say what the article is about")
+        found.append(
+            f"{language}: the paragraph under the title must say what the article is about"
+        )
     parts = source.parts_of(body)
     if tuple(heading for heading, _ in parts) != source.HEADINGS[language]:
         found.append(f"{language}: headings must be exactly {source.HEADINGS[language]}")
     for heading, text in parts:
         if not text:
             found.append(f"{language}: `## {heading}` is empty")
-    if parts and parts[-1][0] == source.HEADINGS[language][-1] and not source.LINK.search(parts[-1][1]):
+    if (
+        parts
+        and parts[-1][0] == source.HEADINGS[language][-1]
+        and not source.LINK.search(parts[-1][1])
+    ):
         found.append(f"{language}: `## {parts[-1][0]}` must link to at least one article")
     plain = source.LABEL.sub("", body)
     if "**" in plain:
@@ -239,7 +251,9 @@ def body_problems(article, language: str, labels: dict[str, str], known) -> list
         if key not in labels:
             found.append(f"{language}: no interface string {key}")
         elif "{" in labels[key]:
-            found.append(f"{language}: {key} takes values; list it under quiet, describe it in words")
+            found.append(
+                f"{language}: {key} takes values; list it under quiet, describe it in words"
+            )
     for key, mark in re.findall(r"\{t:([^}]+)\}([.,:;!?])", body):
         if labels.get(key, "")[-1:] in {".", "!", "?", ":", "…"}:
             found.append(f"{language}: {key} ends in its own mark; {mark} after it doubles it")
@@ -325,7 +339,7 @@ def check() -> list[str]:
             if f"label:{key}" not in items:
                 said.append(f"quiet names {key}, which the code no longer has")
         for described, seen in record.get("describes", {}).items():
-            if said_of := unread(article, described, seen):
+            if not outside(described) and (said_of := unread(article, described, seen)):
                 said.append(said_of)
         problems += [f"help/{article.id}: {each}" for each in said]
     waiting = listed(UNCOVERED)

@@ -1,7 +1,13 @@
 {
   "order": 87,
   "audience": "admin",
-  "covers": [],
+  "covers": [
+    "route:/computers/containers",
+    "route:/computers/containers/:location",
+    "route:/computers/containers/:computer/:guest",
+    "route:/computers/containers/:location/c/:name",
+    "route:/computers/containers/:computer/:guest/c/:name"
+  ],
   "quiet": [
     "docker.host",
     "docker.hostNone",

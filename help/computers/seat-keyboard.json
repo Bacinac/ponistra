@@ -1,0 +1,12 @@
+{
+  "order": 56,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/keyboard"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/seat/language.tsx#LanguagePage": "4a51468ac107",
+    "frontend/src/seat/language.tsx#LocaleParts": "1ce4c095172f"
+  }
+}

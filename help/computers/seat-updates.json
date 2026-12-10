@@ -1,0 +1,13 @@
+{
+  "order": 59,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/updates"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/seat/updates.tsx#UpdatesPage": "3f053c664e94",
+    "frontend/src/seat/updates.tsx#UpdatesParts": "d351db54f9ea",
+    "frontend/src/seat/updates.tsx#Restart": "6db5671d5da2"
+  }
+}

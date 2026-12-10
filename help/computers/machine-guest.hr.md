@@ -6,7 +6,7 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 
 ### Što je gost
 
-1. Na stranici {t:machine.page.guests} pritisnite ime gosta. Uz ime stoji njegovo stanje; dok radnja traje, njezin gumb kaže {t:machine.guest.starting}, {t:machine.guest.stopping} ili {t:machine.guest.restarting}.
+1. Na stranici {t:machine.page.guests} pritisnite ime gosta. Uz ime stoji njegovo stanje; dok radnja traje, njezin gumb kaže {t:machine.guest.starting} ili {t:machine.guest.stopping} ili {t:machine.guest.restarting}
 2. Pod {t:machine.guest.details} su redci {t:machine.guest.kind}, {t:machine.guest.template} iz kojeg je nastao, {t:machine.guest.description}, procesor i memorija (uz to koliko smije narasti, {t:machine.guest.hotplug}, i njezin {t:machine.guest.peak}), {t:machine.guest.processes} dok radi, redak {t:machine.guest.updates} ({t:machine.yes} ili {t:machine.no}), {t:machine.guest.snapshotPolicy}, kad je {t:machine.guest.createdAt} i {t:machine.guest.lastUsedAt}.
 3. Dok radi, njegovo je opterećenje iznad kartica, a kartica {t:machine.page.pressure} drži njegovu povijest kao i za računalo. {t:machine.tasks} navode što mu je učinjeno i tko je to učinio.
 
@@ -16,7 +16,7 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 2. Dok radi, otvorite {t:machine.console.text} za kontejner, odnosno {t:machine.console.screen} i {t:machine.console.serial} za virtualni stroj. Konzola se otvara u pregledniku.
 3. U tekstnoj konzoli pritisnite {k:Enter}: {t:machine.console.enter} Javlja se gostova vlastita prijava.
 4. Na zaslonu virtualnog stroja gumb {t:machine.console.ctrlAltDel} šalje tu kombinaciju tipki gostu.
-5. Kad tekstnu konzolu drži netko drugi, {t:machine.console.takeOver} je preuzima od njega. Kad se veza zatvori, stranica kaže {t:machine.console.ended}, a {t:machine.console.reconnect} je otvara ponovno.
+5. Kad tekstnu konzolu drži netko drugi, {t:machine.console.takeOver} je preuzima od njega. Kad se veza zatvori, stranica kaže {t:machine.console.ended} {t:machine.console.reconnect} je otvara ponovno.
 
 ### Postavke
 
@@ -36,7 +36,7 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 ### Brisanje
 
 1. Pritisnite {t:machine.guest.delete}. Potvrda pita {t:machine.guest.deleteHeading} i kaže {t:machine.guest.deleteText}
-2. Za gosta čija izrada nije uspjela kaže umjesto toga {t:machine.guest.deleteFailed}, a za gosta kakav je bio prije vraćanja: {t:machine.guest.deleteReplaced}
+2. Za gosta čija izrada nije uspjela kaže umjesto toga {t:machine.guest.deleteFailed} Za gosta kakav je bio prije vraćanja kaže: {t:machine.guest.deleteReplaced}
 
 ## Kako radi
 

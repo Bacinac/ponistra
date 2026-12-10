@@ -1,0 +1,12 @@
+{
+  "order": 58,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/files"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/seat/files.tsx#FilesPage": "8e3b2daf3395",
+    "ponistra-os:agent/API.md#Seat": "5a8b4e414545"
+  }
+}

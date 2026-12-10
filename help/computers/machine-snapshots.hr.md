@@ -13,7 +13,7 @@ Kartica {t:machine.snapshots} na stranici gosta snima gosta, vraća gosta ili je
 ### Popis
 
 1. Svaka snimka ({t:machine.snapshot}) pokazuje kad je {t:machine.snapshot.createdAt} i kad {t:machine.snapshot.expiresAt}; snimka virtualnog stroja koja je sačuvala i njegovo pokrenuto stanje označena je s {t:machine.snapshot.stateful}. Bez snimki kartica kaže {t:machine.snapshots.none}
-2. Desnim klikom na snimku, ili gumbom na kraju njezina retka, dobivate {t:machine.snapshot.restore}, {t:machine.snapshot.copy} i {t:machine.snapshot.delete}.
+2. Desnim klikom na snimku, ili gumbom na kraju njezina retka, dobivate {t:machine.snapshot.restore}, {t:machine.snapshot.copy} i {t:machine.snapshot.delete}, koje najprije pita {t:machine.snapshot.deleteHeading}
 3. Za brisanje više snimki odjednom dugo pritisnite snimku ili je pritisnite uz {k:Mod}, dodajte ostale i odaberite {t:machine.snapshot.delete} na traci izbora.
 
 ### Vraćanje gosta
@@ -31,7 +31,7 @@ Kartica {t:machine.snapshots} na stranici gosta snima gosta, vraća gosta ili je
 1. Pritisnite snimku kontejnera po imenu. Otvara se {t:machine.files} u korijenu gosta; {t:machine.files.preparing}
 2. Otvorite mapu ({t:machine.files.path}) koja vam treba. Svaka stavka pokazuje {t:machine.files.name}, {t:machine.files.mode}, {t:machine.files.owner} i {t:machine.files.modified}; prazna mapa kaže {t:machine.files.empty}
 3. Na datoteci ili mapi pritisnite {t:machine.files.restore}. Potvrda pita {t:machine.files.restoreHeading}
-4. Potvrdite. Dok traje, piše {t:machine.files.restoring}, a zatim da je datoteka vraćena i kako se sada zove ona koja je ondje stajala.
+4. Potvrdite. Dok traje, piše {t:machine.files.restoring} Zatim piše da je datoteka vraćena i kako se sada zove ona koja je ondje stajala.
 
 ## Kako radi
 

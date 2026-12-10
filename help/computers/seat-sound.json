@@ -1,0 +1,13 @@
+{
+  "order": 54,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/sound"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/seat/sound.tsx#SoundPage": "a234a576be2b",
+    "frontend/src/seat/sound.tsx#Devices": "bb30e140a749",
+    "frontend/src/seat/sound.tsx#Device": "52049c21a2f1"
+  }
+}

@@ -6,7 +6,7 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 
 ### What the guest is
 
-1. On {t:machine.page.guests} press the guest's name. Its state stands beside the name; while an action runs, its button says {t:machine.guest.starting}, {t:machine.guest.stopping} or {t:machine.guest.restarting}.
+1. On {t:machine.page.guests} press the guest's name. Its state stands beside the name; while an action runs, its button says {t:machine.guest.starting} or {t:machine.guest.stopping} or {t:machine.guest.restarting}
 2. Under {t:machine.guest.details} are its {t:machine.guest.kind}, the {t:machine.guest.template} it was made from, its {t:machine.guest.description}, processor and memory (with how far it may grow {t:machine.guest.hotplug} and its {t:machine.guest.peak}), {t:machine.guest.processes} while it runs, whether it {t:machine.guest.updates} ({t:machine.yes} or {t:machine.no}), its {t:machine.guest.snapshotPolicy}, when it was {t:machine.guest.createdAt} and {t:machine.guest.lastUsedAt}.
 3. While it runs, its load is above the tabs, and the tab {t:machine.page.pressure} holds its history as the computer's does. {t:machine.tasks} lists what was done to it and by whom.
 
@@ -16,7 +16,7 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 2. While it runs, open {t:machine.console.text} for a container, or {t:machine.console.screen} and {t:machine.console.serial} for a virtual machine. The console opens in the browser.
 3. In a text console press {k:Enter}: {t:machine.console.enter} The guest's own login answers.
 4. On a virtual machine's screen, {t:machine.console.ctrlAltDel} sends that key combination to the guest.
-5. When someone else holds the text console, {t:machine.console.takeOver} takes it from them. When the connection closes the page says {t:machine.console.ended}, and {t:machine.console.reconnect} opens it again.
+5. When someone else holds the text console, {t:machine.console.takeOver} takes it from them. When the connection closes the page says {t:machine.console.ended} {t:machine.console.reconnect} opens it again.
 
 ### Settings
 
@@ -36,7 +36,7 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 ### Deleting
 
 1. Press {t:machine.guest.delete}. The confirmation asks {t:machine.guest.deleteHeading} and says {t:machine.guest.deleteText}
-2. For a guest whose making failed it says instead {t:machine.guest.deleteFailed}, and for the guest as it was before a restore: {t:machine.guest.deleteReplaced}
+2. For a guest whose making failed it says instead {t:machine.guest.deleteFailed} For the guest as it was before a restore it says: {t:machine.guest.deleteReplaced}
 
 ## How it works
 

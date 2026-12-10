@@ -1,0 +1,52 @@
+# Radna stanica
+
+Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena, uz programsku traku s aplikacijama i vlastite postavke radne stanice.
+
+## Kako se koristi
+
+### Prijava
+
+1. Nakon pokretanja zaslon radne stanice traži prijavu ({t:auth.title}). Upišite svoj račun u Ponistri pod {t:auth.email} i lozinku za Ponistru pod {t:auth.password}, zatim pritisnite {t:auth.signIn}.
+2. Račun s aplikacijom za autentifikaciju zatim traži kod ({t:authenticator.code}); {t:auth.back} vraća na lozinku.
+3. Ponistra se otvara u svom prozoru, već prijavljena kao vi.
+
+### Programska traka
+
+1. Programska traka nosi aplikacije koje Ponistra prikvači za ovu radnu stanicu: Ponistru i {t:rail.files}, osim ako je upravitelj odabrao druge. Pritisnite aplikaciju da je otvorite u vlastitom prozoru; konzola gosta otvara se u Ponistri.
+2. Vaše ime na programskoj traci otvara stranicu {t:seat.page.person}, vašu stranicu u postavkama radne stanice.
+
+### Zaključavanje i odjava
+
+1. Na stranici {t:seat.page.person} pritisnite {t:seat.person.lock} da zaključate zaslon; zaključava ga i zatvaranje poklopca ili Super+L.
+2. Zaključani zaslon otvara se vašom lozinkom za Ponistru. Netko drugi tko se već prijavljivao na ovoj radnoj stanici može ga otvoriti svojom lozinkom i preuzima zaslon; vaši se prozori zatvaraju.
+3. {t:auth.signOut} zatvara vaše prozore i vraća zaslon za prijavu.
+
+### Postavke radne stanice
+
+1. Postavke radne stanice ({t:seat.pages}) navode stranice {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} i {t:seat.page.updates}.
+2. Otvaraju se same dok Ponistra nije dostupna, s uzrokom na stranici {t:seat.page.network}.
+3. {k:F1} ili {t:help.title} otvara pomoć za stranicu pred vama.
+
+## Kako radi
+
+Na radnoj stanici se prijavljuju samo osobe koje njezin upravitelj navede u Infri. Radna stanica provjerava lozinku s Ponistrom i čuva je u obliku sažetka, pa se zaključani zaslon otvara i bez mreže. Kod iz aplikacije za autentifikaciju traži se pri prijavi, nikad pri otključavanju.
+
+Svaka osoba ima na radnoj stanici svoj preglednik i svoju mapu, sa svojim preuzimanjima. Nakon pokretanja radne stanice nitko nije prijavljen, a programska traka nema aplikacija dok se netko ne prijavi.
+
+Nakon 5 krivih lozinki svaki sljedeći pokušaj čeka, najprije 1 sekundu, a svaki put dvostruko dulje, najviše minutu. Ispravna lozinka briše brojanje.
+
+Dok radna stanica nije spojena na Ponistru, ne traži prijavu, a zaključani zaslon otvara se lozinkom njezina lokalnog računa.
+
+## Ograničenja
+
+- {t:seat.person.unreachable}: tko se nikad nije prijavio na ovoj radnoj stanici ne može se prijaviti dok se Ponistra ne javi. Tko se prijavljivao, i dalje može otvoriti zaključani zaslon.
+- {t:seat.unauthorised}: {t:seat.unauthorised.text}
+- {t:seat.person.nobody} Stranica {t:seat.page.person} to pokazuje dok radna stanica nije spojena na Ponistru.
+- Postavke javljaju neuspjeh u nekoliko riječi: {t:seat.error.refused}, {t:seat.error.unauthorised}, {t:seat.error.gone}, {t:seat.error.busy}, {t:seat.error.unavailable} ili {t:seat.error.unexpected}. Dok stranica čita radnu stanicu, stoji {t:seat.loading}
+- Radna stanica pamti najviše 32 osobe.
+
+## Povezano
+
+- [Pomoć na daljinu](help:computers/remote-help)
+- [Mreža na radnoj stanici](help:computers/seat-network)
+- [Ponistra OS](help:computers/ponistra-os)

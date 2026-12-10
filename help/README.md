@@ -28,14 +28,17 @@ An article is three files in its section's folder, its id being `<section>/<slug
 - `audience`: `everyone` or `admin`. An administrator's article never loads for anyone else; one for
   everyone cannot link to it.
 - `covers`: what of the structure this article explains, from `scripts/help.sh gaps`:
-  `route:` (the screen F1 opens this article from; one article per route), `setting:`, `action:`,
-  `tool:`.
+  `route:` (the screen F1 opens this article from; one article per route; a computer's page is
+  `route:/computers/:id/<path>`), `seat:` (a page of a workstation's settings screen, as
+  `seat:/settings/<path>`; one article per page), `setting:`, `action:`, `tool:`.
 - `quiet`: interface strings of this article's screens that need no mention of their own (a title
   repeated, an aria label, a string that takes values). Exact keys, no patterns. Every string the
   user meets as a function or a choice is named in the text instead; `quiet` is not a way around it.
 - `describes`: the code the text makes promises about, as `path#TopLevelName` (or `path` alone only
   for a short file). List what decides the behaviour: the component, the view, the sync. Leave the
-  values empty and run `scripts/help.sh seen <id>`, which fills them.
+  values empty and run `scripts/help.sh seen <id>`, which fills them. Code of Ponistra OS is
+  `ponistra-os:<path>#<name>`, read from `../ponistra-os`: in Go a function, `Type.Method`, a type, a
+  var or a const; in a `.md` a `##` heading with its section; a file without `#` is the whole file.
 
 ## The text
 
@@ -77,7 +80,9 @@ what to do about it. If there truly are none, say so in a sentence, having check
 
 Never retype an interface name: it goes stale silently when the name changes. Bold is reserved for
 `{t:…}`, and the gate refuses any other. A string that takes values (`{n}`) cannot be named; list it
-under `quiet` and describe it in words.
+under `quiet` and describe it in words. A string that ends in its own punctuation (`.`, `?`, `:`,
+`…`) closes its clause: the gate refuses a `,` or `.` after it. A name renders in the nominative, so
+in Croatian it stands in parentheses after a declined noun: "upišite račun ({t:auth.email})".
 
 ### Style and depth
 

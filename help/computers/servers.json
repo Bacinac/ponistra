@@ -1,7 +1,9 @@
 {
   "order": 60,
   "audience": "admin",
-  "covers": [],
+  "covers": [
+    "route:/computers/servers/:id"
+  ],
   "quiet": [
     "watches.yes",
     "watches.no",

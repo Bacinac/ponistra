@@ -10,6 +10,7 @@ Računalo s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mreži 
 2. Kad je računalo u Ponistri, pritisnite {t:machine.signIn.ponistra}: Ponistra prijavljuje upravitelje računala bez ponovnog pitanja.
 3. Dok Ponistra nije dostupna, pritisnite {t:machine.signIn.local}, upišite račun ({t:machine.signIn.name}) i lozinku ({t:machine.signIn.password}) vlastitog računa računala, na primjer admin, i pritisnite {t:machine.signIn.submit}.
 4. Zaglavlje pokazuje račun uz {t:machine.via.ponistra} ili {t:machine.via.local}. {t:machine.signOut} završava sesiju. Kad sesija kroz Ponistru istekne, stranica se sama vraća kroz Ponistru.
+5. {k:F1} ili {t:help.title} u zaglavlju otvara pomoć za karticu pred vama, i prije prijave.
 
 ### Stanje na prvi pogled
 
@@ -25,7 +26,7 @@ Računalo s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mreži 
 3. {t:machine.pressure.lastMinute} pokazuje {t:machine.measure.cpu}, {t:machine.measure.memory}, {t:machine.measure.read} i {t:machine.measure.write} diskova te {t:machine.measure.receive} i {t:machine.measure.send} mreže.
 4. Na poslužitelju {t:machine.pressure.guests} navodi svakog gosta ({t:machine.guest}) s udjelom u procesoru, memoriji, diskovima ({t:machine.share.disk}) i mreži ({t:machine.share.network}), a pod {t:machine.limits} jezgre i memoriju koje smije koristiti.
 5. {t:machine.resources} pokazuje {t:machine.load}, {t:machine.memory} i {t:machine.swap} kao {t:machine.used} i {t:machine.free}. {t:machine.pressure.now} daje udio vremena za {t:machine.psi.cpu.some}, {t:machine.psi.memory.some}, {t:machine.psi.memory.full}, {t:machine.psi.io.some} i {t:machine.psi.io.full}.
-6. Pod {t:machine.pressure.history} odaberite {t:machine.pressure.span}: {t:machine.span.90m}, {t:machine.span.24h}, {t:machine.span.7d} ili {t:machine.span.30d}. Grafovi pokazuju procesor, {t:machine.chart.disk} i {t:machine.chart.network}, uz njih {t:machine.chart.waiting} i {t:machine.chart.stalled}; resurs koji je bio {t:machine.pressure.busy} ili {t:machine.pressure.congested} tako je i označen.
+6. Pod {t:machine.pressure.history} odaberite {t:machine.pressure.span}: {t:machine.span.90m}, {t:machine.span.24h}, {t:machine.span.7d} ili {t:machine.span.30d}. Grafovi pokazuju procesor, {t:machine.chart.disk} i {t:machine.chart.network}, uz njih {t:machine.chart.waiting} i {t:machine.chart.stalled}, svaki za stavke {t:machine.resource.cpu}, {t:machine.resource.memory} i {t:machine.resource.io}; resurs koji je bio {t:machine.pressure.busy} ili {t:machine.pressure.congested} tako je i označen.
 7. {t:machine.chart.table} ispod grafa daje {t:machine.chart.lowest}, {t:machine.chart.average}, {t:machine.chart.highest} i {t:machine.chart.last} vrijednost razdoblja.
 
 ## Kako radi
@@ -38,12 +39,13 @@ Gost koji se ne pokreće s poslužiteljem smatra se namjerno zaustavljenim, a go
 
 Jamstva gostiju koji rade ili se pokreću s poslužiteljem ne smiju prijeći ono što on ima i poslužitelj takvu promjenu odbija; strop smije, i tada {t:machine.allotted} kaže {t:machine.allotted.over}.
 
-Lokalni račun je vlastiti račun računala i ne ovisi o Ponistri. Račun Ponistre prijavljuje se samo kad ga Ponistra navodi kao upravitelja ovog računala.
+Lokalni račun je vlastiti račun računala i ne ovisi o Ponistri. Račun Ponistre prijavljuje se samo kad ga Ponistra navodi kao upravitelja ovog računala. Sesija završava nakon 2 sata bez korištenja i 24 sata nakon prijave.
 
 ## Ograničenja
 
-- {t:machine.signIn.wrong} Nakon nekoliko krivih pokušaja računalo prestaje primati prijavu i pokazuje koliko sekundi treba pričekati.
+- {t:machine.signIn.wrong} Nakon 5 krivih pokušaja s jedne adrese računalo neko vrijeme ne prima prijavu s nje, a to se vrijeme sa svakim novim krivim pokušajem udvostručuje do 15 minuta; pokazuje koliko sekundi treba pričekati.
 - {t:machine.signIn.noAccount}
+- {t:machine.desktop.none}
 - {t:machine.signIn.error.unavailable}
 - {t:machine.signIn.error.expired}
 - {t:machine.signIn.error.refused} Administrator račun postavlja za upravitelja računala u {t:rail.computers}.

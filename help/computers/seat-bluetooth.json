@@ -1,0 +1,19 @@
+{
+  "order": 52,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/bluetooth"
+  ],
+  "quiet": [
+    "seat.bluetooth.connecting",
+    "seat.bluetooth.disconnecting",
+    "seat.bluetooth.pairing",
+    "seat.bluetooth.removing"
+  ],
+  "describes": {
+    "frontend/src/seat/bluetooth.tsx#BluetoothPage": "8f51594db01e",
+    "frontend/src/seat/bluetooth.tsx#BluetoothSection": "c5b947de8f07",
+    "frontend/src/seat/bluetooth.tsx#Adapter": "3bfe7c15f145",
+    "frontend/src/seat/bluetooth.tsx#Device": "2d376d833268"
+  }
+}

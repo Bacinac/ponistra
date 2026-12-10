@@ -10,6 +10,7 @@ A computer with Ponistra OS has the same page at its address on the local networ
 2. Once the computer is in Ponistra, press {t:machine.signIn.ponistra}: Ponistra signs in the computer's managers without asking again.
 3. While Ponistra cannot be reached, press {t:machine.signIn.local}, enter the {t:machine.signIn.name} and {t:machine.signIn.password} of the computer's own account, such as admin, and press {t:machine.signIn.submit}.
 4. The header shows the account beside {t:machine.via.ponistra} or {t:machine.via.local}. {t:machine.signOut} ends the session. When a session through Ponistra ends, the page goes back through Ponistra by itself.
+5. {k:F1} or {t:help.title} in the header opens the help of the tab in front of you, also before signing in.
 
 ### State at a glance
 
@@ -25,7 +26,7 @@ A computer with Ponistra OS has the same page at its address on the local networ
 3. {t:machine.pressure.lastMinute} shows {t:machine.measure.cpu}, {t:machine.measure.memory}, {t:machine.measure.read} and {t:machine.measure.write} of the disks, {t:machine.measure.receive} and {t:machine.measure.send} of the network.
 4. On a server, {t:machine.pressure.guests} lists each {t:machine.guest} with its share of the processor, memory, {t:machine.share.disk} and {t:machine.share.network}, and under {t:machine.limits} the cores and memory it may use.
 5. {t:machine.resources} shows {t:machine.load}, {t:machine.memory} and {t:machine.swap} as {t:machine.used} and {t:machine.free}. {t:machine.pressure.now} gives the share of time spent {t:machine.psi.cpu.some}, {t:machine.psi.memory.some}, {t:machine.psi.memory.full}, {t:machine.psi.io.some} and {t:machine.psi.io.full}.
-6. Under {t:machine.pressure.history} choose the {t:machine.pressure.span}: {t:machine.span.90m}, {t:machine.span.24h}, {t:machine.span.7d} or {t:machine.span.30d}. The charts show the processor, {t:machine.chart.disk} and {t:machine.chart.network}, with {t:machine.chart.waiting} and {t:machine.chart.stalled} beside them; a resource that was {t:machine.pressure.busy} or {t:machine.pressure.congested} is marked so.
+6. Under {t:machine.pressure.history} choose the {t:machine.pressure.span}: {t:machine.span.90m}, {t:machine.span.24h}, {t:machine.span.7d} or {t:machine.span.30d}. The charts show the processor, {t:machine.chart.disk} and {t:machine.chart.network}, with {t:machine.chart.waiting} and {t:machine.chart.stalled} beside them, each for {t:machine.resource.cpu}, {t:machine.resource.memory} and {t:machine.resource.io}; a resource that was {t:machine.pressure.busy} or {t:machine.pressure.congested} is marked so.
 7. {t:machine.chart.table} under a chart gives the {t:machine.chart.lowest}, {t:machine.chart.average}, {t:machine.chart.highest} and {t:machine.chart.last} value of the span.
 
 ## How it works
@@ -38,12 +39,13 @@ A guest that does not start with the server counts as stopped on purpose, and a 
 
 The guarantees of guests that run or start with the server may not pass what it has, and the server refuses such a change; the caps may, and {t:machine.allotted} then says {t:machine.allotted.over}.
 
-A local account is the computer's own and does not depend on Ponistra. A Ponistra account signs in only when Ponistra names it a manager of this computer.
+A local account is the computer's own and does not depend on Ponistra. A Ponistra account signs in only when Ponistra names it a manager of this computer. A session ends after 2 hours without use and 24 hours after signing in.
 
 ## Limits
 
-- {t:machine.signIn.wrong} After several wrong tries the computer stops taking sign-ins and shows how many seconds to wait.
+- {t:machine.signIn.wrong} After 5 wrong tries from one address the computer stops taking sign-ins from it for a while, which doubles with each further wrong try up to 15 minutes, and shows how many seconds to wait.
 - {t:machine.signIn.noAccount}
+- {t:machine.desktop.none}
 - {t:machine.signIn.error.unavailable}
 - {t:machine.signIn.error.expired}
 - {t:machine.signIn.error.refused} An administrator makes the account a manager of the computer in {t:rail.computers}.

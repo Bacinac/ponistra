@@ -1,0 +1,14 @@
+{
+  "order": 36,
+  "audience": "everyone",
+  "covers": [
+    "route:/computers/:id/storage"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/machines/Storage.tsx#Storage": "4aa908eaf29c",
+    "frontend/src/machines/Datasets.tsx#Datasets": "8935a8c4fb3d",
+    "frontend/src/machines/Disks.tsx#Pools": "55619f60b517",
+    "frontend/src/machines/Disks.tsx#Disks": "00faef54a845"
+  }
+}

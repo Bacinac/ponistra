@@ -1,0 +1,17 @@
+{
+  "order": 53,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/display"
+  ],
+  "quiet": [
+    "seat.display.place",
+    "seat.display.revertsIn"
+  ],
+  "describes": {
+    "frontend/src/seat/display.tsx#DisplayPage": "1900bdec243f",
+    "frontend/src/seat/display.tsx#DisplayParts": "d0259f864682",
+    "frontend/src/seat/display.tsx#Screen": "f6e873e0f0b8",
+    "frontend/src/seat/display.tsx#Keep": "1986cf80de46"
+  }
+}

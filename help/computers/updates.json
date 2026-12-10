@@ -1,0 +1,14 @@
+{
+  "order": 80,
+  "audience": "admin",
+  "covers": [],
+  "quiet": [],
+  "describes": {
+    "frontend/src/machines/Image.tsx#Image": "e46cf67f8705",
+    "frontend/src/machines/Image.tsx#ImageParts": "06a276d4b36d",
+    "frontend/src/machines/Image.tsx#RoleSwitch": "26f05a2a5447",
+    "ponistra-os:agent/API.md#Channel": "5727c96ac38e",
+    "ponistra-os:image/base/files/usr/libexec/ponistra-os/update": "f9c322780911",
+    "ponistra-os:image/base/files/usr/libexec/ponistra-os/trial": "d91e5c383d8d"
+  }
+}

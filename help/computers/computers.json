@@ -2,7 +2,9 @@
   "order": 10,
   "audience": "everyone",
   "covers": [
-    "route:/computers/*"
+    "route:/computers/*",
+    "route:/computers",
+    "route:/computers/taskbar"
   ],
   "quiet": [
     "computers.title",

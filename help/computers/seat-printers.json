@@ -1,0 +1,18 @@
+{
+  "order": 57,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/printers"
+  ],
+  "quiet": [
+    "seat.printers.adding",
+    "seat.printers.makingDefault",
+    "seat.printers.removing",
+    "seat.printers.testing"
+  ],
+  "describes": {
+    "frontend/src/seat/printers.tsx#PrintersPage": "187f563b6678",
+    "frontend/src/seat/printers.tsx#Installed": "1b73081f3a6d",
+    "frontend/src/seat/printers.tsx#Add": "5b74dfbef2b8"
+  }
+}

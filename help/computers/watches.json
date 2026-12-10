@@ -1,7 +1,9 @@
 {
   "order": 50,
   "audience": "admin",
-  "covers": [],
+  "covers": [
+    "route:/computers/watches/:id"
+  ],
   "quiet": [
     "watches.removeWarning",
     "watches.removeTitle",

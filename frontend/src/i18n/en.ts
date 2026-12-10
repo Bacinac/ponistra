@@ -192,7 +192,6 @@ export const en: Record<MessageKey, string> = {
   'machine.sensors': 'All sensors',
   'machine.sensor': 'Sensor',
   'machine.critical': 'Critical',
-  'machine.pools.state': 'State of the pools',
   'machine.pool.errors': 'errors',
   'machine.pool.errorsHeading': 'Errors',
   'machine.pool.scrub': 'Last scrub',

@@ -4,10 +4,10 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Standby.tsx#GuestStandby": "",
-    "frontend/src/machines/Standby.tsx#EditStandby": "",
-    "frontend/src/machines/Standby.tsx#StandbyCopies": "",
-    "frontend/src/machines/Standby.tsx#CopyTable": "",
-    "frontend/src/machines/Standby.tsx#Held": ""
+    "frontend/src/machines/Standby.tsx#GuestStandby": "07b522c4a72d",
+    "frontend/src/machines/Standby.tsx#EditStandby": "3c593ec51de1",
+    "frontend/src/machines/Standby.tsx#StandbyCopies": "75a689e30b9d",
+    "frontend/src/machines/Standby.tsx#CopyTable": "e9bc25e454eb",
+    "frontend/src/machines/Standby.tsx#Held": "7156f9d23a78"
   }
 }

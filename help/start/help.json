@@ -6,10 +6,12 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/help.tsx#HelpPage": "645a34c2dab4",
-    "frontend/src/help.tsx#Overview": "bb9fd8a3f64d",
-    "frontend/src/helpKey.ts#useHelpKey": "5b48db4298c7",
-    "frontend/src/helpKey.ts#helpFrom": "ba183051e90e",
-    "backend/apps/help/library.py#found": "d69ba9e3f9c1"
+    "frontend/src/help.tsx#HelpPage": "7abcd3e574eb",
+    "frontend/src/helpParts.tsx#HelpOverview": "b71883d5dec9",
+    "frontend/src/helpKey.tsx#useHelpKey": "2c9e743ec610",
+    "frontend/src/helpKey.tsx#helpFrom": "ba183051e90e",
+    "backend/apps/help/library.py#found": "d69ba9e3f9c1",
+    "frontend/src/helpKey.tsx#HelpButton": "b9b4403a1696",
+    "frontend/src/helpParts.tsx#screenArticle": "3d1cdcd62d28"
   }
 }

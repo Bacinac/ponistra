@@ -1,20 +1,24 @@
 {
   "order": 34,
   "audience": "everyone",
-  "covers": [],
+  "covers": [
+    "route:/computers/:id/backups",
+    "route:/computers/:id/backups/copies/:copy",
+    "route:/computers/:id/guests/:name/copies/:copy"
+  ],
   "quiet": [
     "machine.backup.restoring",
     "machine.backup.deleteCopyText",
     "machine.backup.deleteCopiesText"
   ],
   "describes": {
-    "frontend/src/machines/Backups.tsx#BackupParts": "",
-    "frontend/src/machines/Backups.tsx#GuestBackup": "",
-    "frontend/src/machines/Backups.tsx#CopyList": "",
-    "frontend/src/machines/BackupRule.tsx#RuleForm": "",
-    "frontend/src/machines/Covered.tsx#CoveredList": "",
-    "frontend/src/machines/Backups.tsx#CopyFiles": "",
-    "backend/apps/computers/cloud.py#cloud": "",
-    "backend/apps/computers/cloud.py#returned": ""
+    "frontend/src/machines/Backups.tsx#BackupParts": "183c0fa3d29f",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "6384adca5605",
+    "frontend/src/machines/Backups.tsx#CopyList": "e652cecd37af",
+    "frontend/src/machines/BackupRule.tsx#RuleForm": "7952a6406890",
+    "frontend/src/machines/Covered.tsx#CoveredList": "f4ca4e2085f8",
+    "frontend/src/machines/Backups.tsx#CopyFiles": "8da6ed5a5255",
+    "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
+    "backend/apps/computers/cloud.py#returned": "35094ceea539"
   }
 }

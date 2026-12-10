@@ -1,7 +1,9 @@
 {
   "order": 45,
   "audience": "everyone",
-  "covers": [],
+  "covers": [
+    "route:/computers/alarms"
+  ],
   "quiet": [
     "health.problems.none",
     "health.problems.since"

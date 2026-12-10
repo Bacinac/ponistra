@@ -191,7 +191,6 @@ export const hr = {
   'machine.sensors': 'Svi senzori',
   'machine.sensor': 'Senzor',
   'machine.critical': 'Kritično',
-  'machine.pools.state': 'Stanje bazena',
   'machine.pool.errors': 'grešaka',
   'machine.pool.errorsHeading': 'Greške',
   'machine.pool.scrub': 'Zadnja provjera',
