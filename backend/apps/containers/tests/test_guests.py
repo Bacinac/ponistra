@@ -46,6 +46,7 @@ ARGS = {
     "stop": "stop",
     "restart": "restart",
     "down": "down",
+    "config": "config --hash '*'",
 }
 
 
@@ -105,6 +106,8 @@ def agent(monkeypatch):
         if found.path.endswith("/docker"):
             return Agent(await Process(_target(), DIAL).open(), False)
         query = parse_qs(found.query)
+        if query["verb"][0] not in ARGS:
+            raise streams.Refused(400, "invalid: compose's verb is one of up, ps, pull")
         command = f"cd -- {shlex.quote(query['dir'][0])} && docker compose {ARGS[query['verb'][0]]}"
         return Agent(await Process(_target(), f"{command} 2>&1").open(), True)
 
@@ -157,7 +160,7 @@ async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_witho
         assert asked[0] == ("GET", "/v1/guests/web/docker", "ivo@example.com")
 
         empty = (await browser.get(f"{base}/stack", {"path": "home/dock"})).json()
-        assert empty == {"file": None, "containers": [], "said": []}
+        assert empty == {"file": None, "containers": [], "said": [], "changed": None}
         found = (await browser.get(f"{base}/stack", {"path": path})).json()
         assert (found["file"], found["containers"]) == ("compose.yaml", [])
         folder = f"/home/dock/stacks/{name}"
@@ -173,8 +176,14 @@ async def test_a_guests_stack_is_brought_up_watched_stopped_and_taken_down_witho
             for line in b"".join([each async for each in up.streaming_content]).splitlines()
         ]
         assert said[-1] == {"status": 0}, said
-        running = (await browser.get(f"{base}/stack", {"path": path})).json()["containers"]
+        brought = (await browser.get(f"{base}/stack", {"path": path})).json()
+        running = brought["containers"]
         assert [(each["service"], each["state"]) for each in running] == [("app", "running")]
+        assert brought["changed"] is False
+        assert (await browser.get(f"{base}/stacks/{name}")).json() == {"changed": False}
+        with monkeypatch.context() as older:
+            older.delitem(ARGS, "config")
+            assert (await browser.get(f"{base}/stacks/{name}")).json() == {"changed": None}
         container = running[0]["id"]
 
         async def stack() -> dict:

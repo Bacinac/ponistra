@@ -178,6 +178,7 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
           },
         ],
         said: [],
+        changed: false,
       };
     },
   });

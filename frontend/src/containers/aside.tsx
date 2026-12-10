@@ -22,6 +22,7 @@ import {
   act,
   dockerError,
   hostHref,
+  idle,
   isGuestHost,
   stackPath,
   useDockerChange,
@@ -209,7 +210,11 @@ export function ContainersAside({
     return path === '' && stack.isSuccess && !reached.isLoading ? (
       <div className="pb-2">{toHost}</div>
     ) : null;
-  const { file, containers, said } = stack.data;
+  const { file, containers, said, changed } = stack.data;
+  const counts = {
+    total: containers.length,
+    running: containers.filter((each) => each.state === 'running').length,
+  };
   const run = (verb: Verb) =>
     setOpen({ type: 'verb', verb, at: stackPath(host, path), name: path.split('/').pop() || file });
   return (
@@ -222,7 +227,12 @@ export function ContainersAside({
         <h2 className="min-w-0 flex-1 truncate font-semibold">
           {t('docker.stack')} <span className="font-normal text-muted">· {file}</span>
         </h2>
-        <button type="button" className={primaryButton} onClick={() => run('up')}>
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={idle('up', counts, changed)}
+          onClick={() => run('up')}
+        >
           <Play size={16} aria-hidden />
           {t('docker.verb.up')}
         </button>
@@ -232,6 +242,7 @@ export function ContainersAside({
               key={verb}
               icon={VERB_ICONS[verb]}
               label={t(`docker.verb.${verb}`)}
+              disabled={idle(verb, counts)}
               onSelect={() => run(verb)}
             />
           ))}
@@ -245,6 +256,11 @@ export function ContainersAside({
       </div>
       {failed && (
         <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(failed, t)}</p>
+      )}
+      {changed === null && (
+        <p className="text-sm text-danger">
+          {t(isGuestHost(host) ? 'docker.changeUnknownGuest' : 'docker.changeUnknownKey')}
+        </p>
       )}
       {said.length > 0 && (
         <p className="text-xs whitespace-pre-wrap text-muted">{said.join('\n')}</p>

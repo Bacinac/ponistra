@@ -3669,6 +3669,10 @@ export const en: Record<MessageKey, string> = {
   'docker.running': 'Running…',
   'docker.done': 'Done.',
   'docker.failedWith': 'Ended with code {status}.',
+  'docker.changeUnknownGuest':
+    "This machine's Ponistra OS does not tell whether Up would change anything. Update the machine first.",
+  'docker.changeUnknownKey':
+    "The line in authorized_keys on the host does not let Ponistra check whether Up would change anything. Replace it with the host's line.",
   'docker.verb.up': 'Up',
   'docker.verb.pull': 'Pull images',
   'docker.verb.restart': 'Restart',

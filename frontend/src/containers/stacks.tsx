@@ -12,6 +12,8 @@ import {
   act,
   containerHref,
   dockerError,
+  idle,
+  usePending,
   projectPath,
   useDockerChange,
   useStacks,
@@ -183,6 +185,7 @@ function StackLine({
   const { t, formatNumber } = useI18n();
   const [whole, setWhole] = useState(false);
   const { counts } = stack;
+  const pending = usePending(host, stack.name, stack.verbs.includes('up'));
   const name = stack.name || t('docker.noStack');
   const shown = whole ? stack.containers : stack.containers.filter((each) => each.failed);
   return (
@@ -201,6 +204,7 @@ function StackLine({
             key={verb}
             icon={VERB_ICONS[verb]}
             label={t(`docker.verb.${verb}`)}
+            disabled={idle(verb, counts, pending.data)}
             onClick={() =>
               onOpen({
                 type: 'verb',

@@ -18,7 +18,7 @@ Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a 
 
 1. U [Datotekama](/files) otvorite lokaciju domaćina pod {t:locations.title} i uđite u mapu stoga, mapu s datotekom `compose.yaml`, `compose.yml`, `docker-compose.yaml` ili `docker-compose.yml`.
 2. Iznad datoteka stoji {t:docker.stack} s kontejnerima i njihovim stanjem, a uz njih {t:docker.stackDown} dok stog ne radi.
-3. Pritisnite {t:docker.verb.up} za pokretanje stoga ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}. Posljednje dvije najprije traže potvrdu. Prozor ispisuje što Docker Compose radi i kako je završio.
+3. Pritisnite {t:docker.verb.up} za pokretanje stoga ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}. Posljednje dvije najprije traže potvrdu. Prozor ispisuje što Docker Compose radi i kako je završio. Gumb je zasivljen dok ne bi ništa promijenio: {t:docker.verb.up} dok svi kontejneri rade kako kažu compose datoteka i njezin `.env`, {t:docker.verb.restart} i {t:docker.verb.stop} dok nijedan ne radi, {t:docker.verb.down} dok ništa nije ostalo. Kad domaćin ne može reći bi li {t:docker.verb.up} išta promijenio, gost kaže {t:docker.changeUnknownGuest} a server {t:docker.changeUnknownKey} Gumb tada ostaje dostupan.
 4. Compose datoteku uređujete kao svaku drugu tekstnu datoteku: otvorite je dvoklikom, a izmjenu primijenite s {t:docker.verb.up}.
 5. U korijenu lokacije gumb {t:docker.host} vodi na stranicu domaćina.
 
@@ -32,10 +32,10 @@ U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u 
 
 1. Otvorite je retkom domaćina ili gumbom {t:docker.host} u Datotekama. Na vrhu su grafovi CPU-a, memorije, diska i mreže za zadnji dan.
 2. {t:docker.kind.containers} ima redak za svaki stog, a kontejneri izvan stogova su pod {t:docker.noStack}. Svaki kontejner ima kvadratić koji vodi na njegovu stranicu. Ispod stoga vide se samo kontejneri u kvaru; za sve pritisnite naziv stoga.
-3. Gumbi u retku stoga su {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} i {t:docker.verb.down}. Prije zaustavljanja prozor kaže: {t:docker.warning.stop} Prije spuštanja: {t:docker.warning.down} {t:docker.verb.up} traži potvrdu samo kad bi uz to uklonio kontejnere, i navodi ih.
+3. Gumbi u retku stoga su {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} i {t:docker.verb.down}. Prije zaustavljanja prozor kaže: {t:docker.warning.stop} Prije spuštanja: {t:docker.warning.down} {t:docker.verb.up} traži potvrdu samo kad bi uz to uklonio kontejnere, i navodi ih. Gumbi su zasivljeni kao u Datotekama.
 4. Gumbi u retku kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.restart} i {t:docker.stop} ili {t:docker.start}.
 5. {t:docker.kind.images}, {t:docker.kind.volumes} i {t:docker.kind.networks} složeni su pod {t:docker.notInUse} i {t:docker.inUse}, s brojem i, za slike, veličinom. Pojedinačnu stavku koja se ne koristi uklanjate s {t:docker.remove}.
-6. Gumbi ispod popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Nakon potvrde na vrhu stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
+6. Gumbi ispod popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Svaki je zasivljen dok nema što ukloniti. Nakon potvrde na vrhu stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
 
 ### Stranica kontejnera
 

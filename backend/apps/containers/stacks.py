@@ -1,6 +1,7 @@
 """A Docker host's containers as the pages show them (RC44): by the stack compose made them in,
 each with what it takes, and one container with everything its record tells."""
 
+import json
 import posixpath
 from collections import Counter
 from collections.abc import AsyncIterator
@@ -16,6 +17,8 @@ PROJECT = "com.docker.compose.project"
 SERVICE = "com.docker.compose.service"
 FOLDER = "com.docker.compose.project.working_dir"
 FILES = "com.docker.compose.project.config_files"
+HASH = "com.docker.compose.config-hash"
+ONEOFF = "com.docker.compose.oneoff"
 # What compose reads in a folder by itself.
 DEFAULT = {*compose.FILES} | {
     each.replace("compose.", "compose.override.") for each in compose.FILES
@@ -228,6 +231,41 @@ async def ran(engine: Engine, name: str, verb: str) -> AsyncIterator[dict]:
     if verb not in (COMPOSED if folder else ONE_BY_ONE):
         raise Refused(400, "invalid_verb")
     return compose.ran(engine, folder, verb) if folder else _one_by_one(engine, found, verb)
+
+
+async def changed(engine: Engine, folder: str, project: str | None) -> bool | None:
+    """Whether compose would change the stack as it brings it up, but for starting what is stopped:
+    a service made from other files or environment than those it reads now, one without a container,
+    a container of no service it knows, or one whose image name has moved on, which the daemon then
+    lists by the image's id; None while the host cannot tell."""
+    hashed = await compose.hashes(engine, folder)
+    if hashed is None:
+        return None
+    found = []
+    if project:
+        found = await engine.get(
+            "/containers/json", all="true", filters=json.dumps({"label": [f"{PROJECT}={project}"]})
+        )
+    made = set()
+    for each in found:
+        labels = each.get("Labels") or {}
+        if labels.get(ONEOFF) == "True":
+            continue
+        service = labels.get(SERVICE, "")
+        if hashed.get(service) != labels.get(HASH) or each.get("Image", "").startswith("sha256:"):
+            return True
+        made.add(service)
+    return made != set(hashed)
+
+
+async def pending(engine: Engine, name: str) -> bool | None:
+    """Whether bringing the stack of that name up would change it; None where compose cannot be
+    run for it, or the host cannot tell."""
+    found = _grouped(await engine.get("/containers/json", all="true")).get(name)
+    if not name or not found:
+        raise Refused(404, "docker_not_found")
+    folder, _ = composed(found)
+    return await changed(engine, folder, name) if folder else None
 
 
 def detailed(host: str, found: dict) -> dict:

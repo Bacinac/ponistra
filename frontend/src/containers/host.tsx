@@ -19,6 +19,7 @@ import {
   removeHeld,
   useDockerChange,
   useHeld,
+  usePrunable,
   useReached,
   type Held,
   type Kind,
@@ -106,6 +107,36 @@ const PRUNES: Record<Kind, Pruned[]> = {
   networks: ['networks'],
 };
 
+/** A prune of each sort the tab offers, while it would remove something. */
+function Prunes({
+  host,
+  kind,
+  onPrune,
+}: {
+  host: string;
+  kind: Kind;
+  onPrune: (pruned: Pruned) => void;
+}) {
+  const { t } = useI18n();
+  const prunable = usePrunable(host, kind).data;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {PRUNES[kind].map((each) => (
+        <button
+          key={each}
+          type="button"
+          className={button}
+          disabled={!prunable?.[each]}
+          onClick={() => onPrune(each)}
+        >
+          <Eraser size={16} aria-hidden />
+          {t(`docker.prune.${each}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The host a page's address names. */
 export function useHostParam() {
   const { location, computer, guest } = useParams();
@@ -176,19 +207,7 @@ export function DockerHostView() {
                     ) : (
                       <Listed host={host} kind={kind} onRemove={setRemoving} />
                     )}
-                    <div className="flex flex-wrap gap-2">
-                      {PRUNES[kind].map((each) => (
-                        <button
-                          key={each}
-                          type="button"
-                          className={button}
-                          onClick={() => setPruning(each)}
-                        >
-                          <Eraser size={16} aria-hidden />
-                          {t(`docker.prune.${each}`)}
-                        </button>
-                      ))}
-                    </div>
+                    <Prunes host={host} kind={kind} onPrune={setPruning} />
                   </>
                 ),
               }))}

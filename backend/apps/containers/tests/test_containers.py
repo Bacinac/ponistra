@@ -74,6 +74,14 @@ async def _stack_folder() -> str:
     return name
 
 
+async def _rewritten(path: str, text: str) -> None:
+    async def written(server):
+        await server.remove(path)
+        await server.put(path, _text(text))
+
+    await _on_server(written)
+
+
 async def _trusted(line: str) -> None:
     await _on_server(lambda server: _keys(server, f"{line}\n"))
 
@@ -187,16 +195,18 @@ async def test_a_stack_is_brought_up_watched_stopped_and_taken_down_on_the_host(
         refused.close()
 
         empty = (await browser.get(f"{base}/stack", {"path": ""})).json()
-        assert empty == {"file": None, "containers": [], "said": []}
+        assert empty == {"file": None, "containers": [], "said": [], "changed": None}
         found = (await browser.get(f"{base}/stack", {"path": name})).json()
-        assert (found["file"], found["containers"]) == ("compose.yaml", [])
+        assert (found["file"], found["containers"], found["changed"]) == ("compose.yaml", [], True)
 
         up = await browser.post(f"{base}/stack?path={name}", {"verb": "up"}, content_type=JSON)
         streamed = b"".join([each async for each in up.streaming_content])
         said = [json.loads(line) for line in streamed.splitlines()]
         assert said[-1] == {"status": 0}, said
-        running = (await browser.get(f"{base}/stack", {"path": name})).json()["containers"]
+        brought = (await browser.get(f"{base}/stack", {"path": name})).json()
+        running = brought["containers"]
         assert [(each["service"], each["state"]) for each in running] == [("app", "running")]
+        assert brought["changed"] is False
         container = running[0]["id"]
 
         stacks = (await browser.get(f"{base}/containers")).json()["stacks"]
@@ -204,6 +214,12 @@ async def test_a_stack_is_brought_up_watched_stopped_and_taken_down_on_the_host(
         assert mine["containers"][0]["id"].startswith(container)
         assert (mine["containers"][0]["service"], mine["strays"]) == ("app", [])
         assert mine["verbs"] == ["up", "pull", "restart", "stop", "down"]
+        assert (await browser.get(f"{base}/stacks/{name}")).json() == {"changed": False}
+        await _on_server(lambda server: server.put(f"stacks/{name}/.env", _text("UNUSED=1\n")))
+        assert (await browser.get(f"{base}/stacks/{name}")).json() == {"changed": False}
+        await _rewritten(f"stacks/{name}/compose.yaml", STACK.replace("{KEY: secret}", "{K: v}"))
+        assert (await browser.get(f"{base}/stacks/{name}")).json() == {"changed": True}
+        await _rewritten(f"stacks/{name}/compose.yaml", STACK)
         again = await browser.post(f"{base}/stacks/{name}", {"verb": "restart"}, content_type=JSON)
         streamed = b"".join([each async for each in again.streaming_content])
         assert json.loads(streamed.splitlines()[-1]) == {"status": 0}, streamed
@@ -218,11 +234,18 @@ async def test_a_stack_is_brought_up_watched_stopped_and_taken_down_on_the_host(
         disk = await remote.disk()
         await remote.close()
         assert 0 < disk["share"] < 100
-        images = (await browser.get(f"{base}/images")).json()["images"]
+        listed = (await browser.get(f"{base}/images")).json()
+        images = listed["images"]
         assert any("ponistra/test:1" in each["tags"] and each["used"] for each in images)
-        networks = (await browser.get(f"{base}/networks")).json()["networks"]
+        assert listed["prunable"]["images"] == sum(not each["used"] for each in images)
+        assert listed["prunable"]["builder"] >= 0
+        listed = (await browser.get(f"{base}/networks")).json()
+        networks = listed["networks"]
         assert any(each["name"] == "bridge" and each["built_in"] for each in networks)
         assert any(each["project"] == name and each["used"] for each in networks)
+        assert listed["prunable"]["networks"] == sum(
+            not (each["used"] or each["built_in"]) for each in networks
+        )
         assert "volumes" in (await browser.get(f"{base}/volumes")).json()
 
         await _shelled(browser.cookies["sessionid"].value, location["id"], container)
@@ -234,6 +257,7 @@ async def test_a_stack_is_brought_up_watched_stopped_and_taken_down_on_the_host(
         assert "zdravo" in text
         exited = (await browser.get(f"{base}/stack", {"path": name})).json()["containers"]
         assert exited[0]["state"] == "exited"
+        assert (await browser.get(f"{base}/containers")).json()["prunable"]["containers"] >= 1
 
         down = await browser.post(f"{base}/stack?path={name}", {"verb": "down"}, content_type=JSON)
         assert b'{"status": 0}' in b"".join([each async for each in down.streaming_content])

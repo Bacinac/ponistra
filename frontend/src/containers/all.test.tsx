@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { SESSION_KEY } from '../auth';
 import { I18nProvider } from '../i18n';
@@ -11,6 +11,7 @@ import { newQueryClient } from '../root';
 import { serve } from '../testing';
 import { ContainersView } from './all';
 import { FailedContainers, GuestCount } from './guest';
+import { DockerHostView } from './host';
 import { DockerLine } from './line';
 import { Stacks } from './stacks';
 
@@ -106,6 +107,7 @@ test('A host shows a line for each stack with its failed containers, all of them
       return new Response(null, { status: 204 });
     },
     'POST /api/containers/confirm': () => undefined,
+    'GET /api/containers/hosts/:host/stacks/:name': () => ({ changed: true }),
     'POST /api/containers/hosts/:host/stacks/:name': async (request, { name }) => {
       done.push(`${name}:${((await request.json()) as { verb: string }).verb}`);
       return new Response('{"status": 0}\n');
@@ -130,6 +132,122 @@ test('A host shows a line for each stack with its failed containers, all of them
   expect(done).toHaveLength(1);
   await user.click(within(asked).getByRole('button', { name: 'Podigni' }));
   await waitFor(() => expect(done).toEqual(['other:start', 'app:up']));
+});
+
+test('A stack offers only what would change it: no Podigni while all of it runs as its files say, no Zaustavi while none runs, no Spusti while nothing is left', async () => {
+  const stack = (name: string, running: number, total: number) => ({
+    name,
+    folder: `/srv/${name}`,
+    strays: [],
+    verbs: ['up', 'pull', 'restart', 'stop', 'down'],
+    counts: { total, running, failed: 0 },
+    usage: null,
+    containers: [],
+  });
+  serve({
+    'GET /api/containers/hosts/:host/containers': () => ({
+      stacks: [
+        stack('up', 2, 2),
+        stack('edited', 2, 2),
+        stack('half', 1, 2),
+        stack('down', 0, 1),
+        stack('gone', 0, 0),
+      ],
+    }),
+    'GET /api/containers/hosts/:host/stacks/:name': (_, { name }) => ({
+      changed: name === 'edited' || name === 'gone',
+    }),
+  });
+  show(<Stacks host={NAS} />);
+  const offered = async (name: string) => {
+    const line = await screen.findByRole('article', { name });
+    return ['Podigni', 'Preuzmi slike', 'Ponovno pokreni', 'Zaustavi', 'Spusti'].filter(
+      (label) => !(within(line).getByRole('button', { name: label }) as HTMLButtonElement).disabled,
+    );
+  };
+  await waitFor(async () =>
+    expect(await offered('up')).toEqual(['Preuzmi slike', 'Ponovno pokreni', 'Zaustavi', 'Spusti']),
+  );
+  expect(await offered('edited')).toEqual([
+    'Podigni',
+    'Preuzmi slike',
+    'Ponovno pokreni',
+    'Zaustavi',
+    'Spusti',
+  ]);
+  expect(await offered('half')).toEqual([
+    'Podigni',
+    'Preuzmi slike',
+    'Ponovno pokreni',
+    'Zaustavi',
+    'Spusti',
+  ]);
+  expect(await offered('down')).toEqual(['Podigni', 'Preuzmi slike', 'Spusti']);
+  expect(await offered('gone')).toEqual(['Podigni', 'Preuzmi slike']);
+});
+
+test('A prune is offered only while it would remove something', async () => {
+  serve({
+    'GET /api/auth/session': () => session(true),
+    'GET /api/containers/hosts/:host': () => ({
+      name: 'NAS',
+      version: '29.1',
+      api: '1.52',
+      os: 'Debian',
+      arch: 'amd64',
+      cpus: 4,
+      memory: null,
+      containers: { running: 1, stopped: 0, paused: 0 },
+      images: 1,
+      disk: null,
+      history: [],
+    }),
+    'GET /api/containers/hosts/:host/containers': () => ({
+      stacks: [],
+      prunable: { containers: 0 },
+    }),
+    'GET /api/containers/hosts/:host/networks': () => ({
+      networks: [
+        {
+          id: 'n',
+          name: 'bridge',
+          driver: 'bridge',
+          scope: 'local',
+          created: null,
+          project: '',
+          used: false,
+          built_in: true,
+        },
+      ],
+      prunable: { networks: 0 },
+    }),
+    'GET /api/containers/hosts/:host/images': () => ({
+      images: [{ id: 'sha256:1', tags: ['old:1'], size: 10, created: null, used: false }],
+      prunable: { images: 1, builder: 0 },
+    }),
+  });
+  const client = newQueryClient();
+  client.setQueryData(SESSION_KEY, session(true));
+  render(
+    <QueryClientProvider client={client}>
+      <I18nProvider>
+        <MemoryRouter initialEntries={[`/computers/containers/${NAS}`]}>
+          <Routes>
+            <Route path="/computers/containers/:location" element={<DockerHostView />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const pressable = async (label: string) =>
+    !((await screen.findByRole('button', { name: label })) as HTMLButtonElement).disabled;
+  expect(await pressable('Ukloni zaustavljene kontejnere')).toBe(false);
+  await user.click(screen.getByRole('tab', { name: 'Mreže' }));
+  expect(await pressable('Ukloni nekorištene mreže')).toBe(false);
+  await user.click(screen.getByRole('tab', { name: 'Slike' }));
+  await waitFor(async () => expect(await pressable('Ukloni nekorištene slike')).toBe(true));
+  expect(await pressable('Isprazni priručnu memoriju izgradnje')).toBe(false);
 });
 
 test("A machine's pages count a guest's containers and name those that failed, and nothing for a guest without Docker", async () => {

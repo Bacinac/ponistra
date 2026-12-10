@@ -38,10 +38,15 @@ COMMAND = (
     "*) echo 'ponistra: refused' >&2; exit 126;; esac; "
     "v=${c#docker compose }; d=${v#* -- }; v=${v%% -- *}; "
     "case $v in up) set -- up -d --remove-orphans;; ps) set -- ps --all --format json;; "
+    "config) set -- config --hash '*';; "
     "pull|start|stop|restart|down) set -- $v;; "
     "*) echo 'ponistra: refused' >&2; exit 126;; esac; "
     'cd -- "$d" && exec docker compose "$@" 2>&1'
 )
+
+
+# How a machine's Ponistra OS refuses a compose verb it does not know yet.
+OLDER = "compose's verb is one of"
 
 
 def authorized(public_key: str) -> str:
@@ -153,6 +158,8 @@ def guest_engine(computer: Computer, guest: str, account: str) -> Engine:
             try:
                 return await streams.opened(computer, "GET", path, account)
             except streams.Refused as error:
+                if OLDER in error.error:
+                    raise Failed("docker_command_refused") from None
                 raise _named(guests.refused(error)) from None
 
         return Carried(opening, _ended).open()

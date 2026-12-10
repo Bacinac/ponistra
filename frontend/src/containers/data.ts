@@ -136,6 +136,9 @@ export interface Stack {
   file: string | null;
   containers: Container[];
   said: string[];
+  /** Whether Up would change the stack, but for starting what is stopped; null while the host
+   * cannot tell. */
+  changed: boolean | null;
 }
 
 export const KINDS = ['containers', 'images', 'volumes', 'networks'] as const;
@@ -145,6 +148,20 @@ export type Held = { stacks: Project[] } & { images: Image[] } & { volumes: Volu
 };
 export const VERBS = ['up', 'pull', 'restart', 'stop', 'down'] as const;
 export type Verb = (typeof VERBS)[number] | 'start';
+
+/** A verb that would change nothing on the stack as it stands; `up` changes nothing only where
+ * the host told that compose would apply nothing but starting what is stopped. */
+export function idle(
+  verb: Verb,
+  { total, running }: Pick<Counts, 'total' | 'running'>,
+  changed?: boolean | null,
+): boolean {
+  if (verb === 'up') return changed === false && total > 0 && running === total;
+  if (verb === 'start') return total > 0 && running === total;
+  if (verb === 'restart' || verb === 'stop') return running === 0;
+  if (verb === 'down') return total === 0;
+  return false;
+}
 export const PRUNED = ['containers', 'images', 'volumes', 'networks', 'builder'] as const;
 export type Pruned = (typeof PRUNED)[number];
 
@@ -252,6 +269,16 @@ export const environmentOf = (host: string, name: string) =>
     `${base(host)}/containers/${encodeURIComponent(name)}/environment`,
   );
 
+/** How many of what a prune of each sort would remove, read with the tab's own list. */
+export function usePrunable(host: string, kind: Kind) {
+  return useQuery({
+    queryKey: [CONTAINERS, 'held', host, kind],
+    queryFn: () => getJson<{ prunable: Partial<Record<Pruned, number>> }>(`${base(host)}/${kind}`),
+    select: (data) => data.prunable,
+    retry: false,
+  });
+}
+
 export function useHeld<K extends Exclude<Kind, 'containers'>>(host: string, kind: K) {
   return useQuery({
     queryKey: [CONTAINERS, 'held', host, kind],
@@ -269,6 +296,17 @@ export function useStack(host: string, path: string, enabled: boolean, listedAt:
       getJson<Stack>(`${base(host)}/stack?${new URLSearchParams({ path }).toString()}`),
     // Read once the folder is: the stack follows each time it is listed again.
     enabled: enabled && listedAt > 0,
+    retry: false,
+  });
+}
+
+/** Whether Up would change a stack the list shows by its name. */
+export function usePending(host: string, name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [CONTAINERS, 'pending', host, name],
+    queryFn: () => getJson<{ changed: boolean | null }>(projectPath(host, name)),
+    select: (data) => data.changed,
+    enabled,
     retry: false,
   });
 }

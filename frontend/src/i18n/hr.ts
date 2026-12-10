@@ -3656,6 +3656,10 @@ export const hr = {
   'docker.running': 'U tijeku…',
   'docker.done': 'Gotovo.',
   'docker.failedWith': 'Završeno s kodom {status}.',
+  'docker.changeUnknownGuest':
+    'Ponistra OS ovog stroja ne kaže bi li Podigni išta promijenio. Najprije ažurirajte stroj.',
+  'docker.changeUnknownKey':
+    'Redak u authorized_keys na domaćinu ne dopušta provjeru bi li Podigni išta promijenio. Zamijenite ga retkom domaćina.',
   'docker.verb.up': 'Podigni',
   'docker.verb.pull': 'Preuzmi slike',
   'docker.verb.restart': 'Ponovno pokreni',

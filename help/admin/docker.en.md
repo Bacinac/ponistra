@@ -18,7 +18,7 @@ The message {t:docker.noCandidates} means you own no SFTP location that is not a
 
 1. In [Files](/files) open the host's location under {t:locations.title} and go into the stack's folder, a folder with a `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml` file.
 2. Above the files stands {t:docker.stack} with its containers and their state, or {t:docker.stackDown} while the stack is not running.
-3. Press {t:docker.verb.up} to start the stack, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}. The last two ask first. A window writes out what Docker Compose does and how it ended.
+3. Press {t:docker.verb.up} to start the stack, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}. The last two ask first. A window writes out what Docker Compose does and how it ended. A button stays greyed out while it would change nothing: {t:docker.verb.up} while every container runs as the compose file and its `.env` say, {t:docker.verb.restart} and {t:docker.verb.stop} while none runs, {t:docker.verb.down} while nothing is left. Where the host cannot tell whether {t:docker.verb.up} would change anything, a guest says {t:docker.changeUnknownGuest} and a server {t:docker.changeUnknownKey} The button then stays available.
 4. You edit the compose file like any other text file: open it with a double click, and apply the change with {t:docker.verb.up}.
 5. At the root of the location the {t:docker.host} button leads to the host's page.
 
@@ -32,10 +32,10 @@ Failed are the containers that keep restarting, are dead or {t:docker.state.unhe
 
 1. Open it by the host's line, or with the {t:docker.host} button in Files. At the top are charts of CPU, memory, disk and network over the last day.
 2. {t:docker.kind.containers} has a line for each stack, those outside any under {t:docker.noStack}. A small square stands for each container and leads to its page. Below a stack only its failed containers show; press the stack's name for all of them.
-3. The buttons in a stack's line are {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} and {t:docker.verb.down}. Before the stack stops a window says: {t:docker.warning.stop} Before it is taken down: {t:docker.warning.down} {t:docker.verb.up} asks only when it would also remove containers, and names them.
+3. The buttons in a stack's line are {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} and {t:docker.verb.down}. Before the stack stops a window says: {t:docker.warning.stop} Before it is taken down: {t:docker.warning.down} {t:docker.verb.up} asks only when it would also remove containers, and names them. The buttons stay greyed out as in Files.
 4. The buttons in a container's line are {t:docker.logs}, {t:docker.shell}, {t:docker.restart} and {t:docker.stop} or {t:docker.start}.
 5. {t:docker.kind.images}, {t:docker.kind.volumes} and {t:docker.kind.networks} are folded into {t:docker.notInUse} and {t:docker.inUse}, with their number and, for images, size. You remove a single unused item with {t:docker.remove}.
-6. The buttons below the list remove everything unused at once: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} and {t:docker.prune.networks}. After you confirm, a line at the top says how much was removed and how much space was freed.
+6. The buttons below the list remove everything unused at once: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} and {t:docker.prune.networks}. Each stays greyed out while there is nothing for it to remove. After you confirm, a line at the top says how much was removed and how much space was freed.
 
 ### A container's page
 

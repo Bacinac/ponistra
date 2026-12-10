@@ -38,6 +38,8 @@ PRUNED = {
     "builder": ("/build/prune", None),
 }
 ACTIONS = ("start", "stop", "restart", "pause", "unpause", "kill")
+# States `docker container prune` leaves alone.
+LIVE = ("running", "paused", "restarting")
 TAIL = 500
 INFO = path_of("/info")
 # How long one host may take to list its containers before it counts as unreachable.
@@ -362,12 +364,27 @@ async def listed(request, kind, **where):
     containers = await engine.get("/containers/json", all="true")
     if kind == "containers":
         shown = await stacks.shown(engine, containers)
-        return JsonResponse({"stacks": stacks.grouped(_host(where), containers, shown)})
+        stopped = sum(each.get("State") not in LIVE for each in containers)
+        return JsonResponse(
+            {
+                "stacks": stacks.grouped(_host(where), containers, shown),
+                "prunable": {"containers": stopped},
+            }
+        )
     if kind == "images":
         used = {each.get("ImageID", "") for each in containers}
         found = await engine.get("/images/json")
         shown = [_image(each, used) for each in found]
-        return JsonResponse({"images": sorted(shown, key=lambda each: each["tags"] or ["~"])})
+        cache = (await engine.get("/system/df", type="build-cache")).get("BuildCache") or []
+        return JsonResponse(
+            {
+                "images": sorted(shown, key=lambda each: each["tags"] or ["~"]),
+                "prunable": {
+                    "images": sum(not each["used"] for each in shown),
+                    "builder": sum(not each.get("InUse") for each in cache),
+                },
+            }
+        )
     async with engine.session() as read:
         paths = [path_of(f"/containers/{part(each['Id'])}/json") for each in containers]
         details = [each for each in await read(paths) if each]
@@ -380,6 +397,7 @@ async def listed(request, kind, **where):
         }
         found = (await engine.get("/volumes")).get("Volumes") or []
         shown = [_volume(each, used) for each in found]
+        prunable = sum(not each["used"] for each in shown)
     else:
         used = {
             network.get("NetworkID", "")
@@ -387,7 +405,10 @@ async def listed(request, kind, **where):
             for network in ((each.get("NetworkSettings") or {}).get("Networks") or {}).values()
         }
         shown = [_network(each, used) for each in await engine.get("/networks")]
-    return JsonResponse({kind: sorted(shown, key=lambda each: each["name"])})
+        prunable = sum(not (each["used"] or each["built_in"]) for each in shown)
+    return JsonResponse(
+        {kind: sorted(shown, key=lambda each: each["name"]), "prunable": {kind: prunable}}
+    )
 
 
 @api("GET", "DELETE", confirmed=CHANGES)
@@ -512,11 +533,15 @@ def _streamed(said: AsyncIterator[dict]) -> StreamingHttpResponse:
     )
 
 
-@api("POST", confirmed=CHANGES)
+@api("GET", "POST", confirmed=CHANGES)
 @answered
 async def stacked(request, name, **where):
-    """One verb run for the stack of that name, its output streamed line by line as JSON."""
-    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
+    """Whether bringing the stack of that name up would change it; POST runs one verb for it, its
+    output streamed line by line as JSON."""
+    needs = Role.EDIT if request.method == "POST" else Role.READ
+    engine = (await reach.reached(request.user, where, needs)).engine
+    if request.method == "GET":
+        return JsonResponse({"changed": await stacks.pending(engine, name)})
     return _streamed(await stacks.ran(engine, name, body(request).get("verb")))
 
 
@@ -543,10 +568,11 @@ async def stack(request, **where):
         await remote.close()
     file = next((each for each in compose.FILES if each in names), None)
     if file is None:
-        return JsonResponse({"file": None, "containers": [], "said": []})
-    containers, said = await compose.listed(engine, folder)
+        return JsonResponse({"file": None, "containers": [], "said": [], "changed": None})
+    containers, said, project = await compose.listed(engine, folder)
     reach.answered(where)
-    return JsonResponse({"file": file, "containers": containers, "said": said})
+    changed = await stacks.changed(engine, folder, project)
+    return JsonResponse({"file": file, "containers": containers, "said": said, "changed": changed})
 
 
 # The routes of one Docker host after its own, a location's or a guest's.

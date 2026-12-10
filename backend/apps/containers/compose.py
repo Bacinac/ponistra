@@ -73,11 +73,13 @@ def _container(found: dict) -> dict:
     }
 
 
-async def listed(engine: Engine, folder: str) -> tuple[list[dict], list[str]]:
-    """The stack's containers as compose finds them, running or not, and what it warned of."""
+async def listed(engine: Engine, folder: str) -> tuple[list[dict], list[str], str | None]:
+    """The stack's containers as compose finds them, running or not, what it warned of, and the
+    project it names them by."""
     process = await engine.composed("ps", folder)
     containers: list[dict] = []
     said: list[str] = []
+    projects: set[str] = set()
     size = 0
     try:
         while line := await process.reader.readline():
@@ -89,10 +91,11 @@ async def listed(engine: Engine, folder: str) -> tuple[list[dict], list[str]]:
                 found = json.loads(text) if text[:1] in "[{" else None
             except ValueError:
                 found = None
-            if isinstance(found, dict):
-                containers.append(_container(found))
-            elif isinstance(found, list):
-                containers += [_container(each) for each in found if isinstance(each, dict)]
+            found = [found] if isinstance(found, dict) else found
+            if isinstance(found, list):
+                found = [each for each in found if isinstance(each, dict)]
+                containers += [_container(each) for each in found]
+                projects |= {each["Project"] for each in found if each.get("Project")}
             elif text:
                 said.append(text[:LINE])
         status = await process.ended()
@@ -107,7 +110,44 @@ async def listed(engine: Engine, folder: str) -> tuple[list[dict], list[str]]:
                 raise Failed(code)
         raise StackFailed(said)
     await judged(engine, containers)
-    return sorted(containers, key=lambda each: (each["service"], each["name"])), said
+    project = next(iter(projects)) if len(projects) == 1 else None
+    return sorted(containers, key=lambda each: (each["service"], each["name"])), said, project
+
+
+# A service's hash, as `config --hash` writes it.
+HASHED = re.compile(r"^(\S+) ([0-9a-f]{64})$")
+
+
+async def hashes(engine: Engine, folder: str) -> dict[str, str] | None:
+    """The hash compose gives each service as its files and environment read now, the one it labels
+    a container it makes with; None where the host's key line or the machine's Ponistra OS is older
+    than `config` and refuses it."""
+    try:
+        process = await engine.composed("config", folder)
+    except Failed as refused:
+        if refused.error == "docker_command_refused":
+            return None
+        raise
+    found: dict[str, str] = {}
+    said: list[str] = []
+    try:
+        while line := await process.reader.readline():
+            text = line.decode(errors="replace").strip()
+            if hashed := HASHED.match(text):
+                found[hashed[1]] = hashed[2]
+            elif text:
+                said.append(text[:LINE])
+        status = await process.ended()
+    finally:
+        process.close()
+    if status == 0:
+        return found
+    if process.said.strip() or not said:
+        failure = await process.failure()
+        if failure.error == "docker_command_refused":
+            return None
+        raise failure
+    raise StackFailed(said)
 
 
 class StackFailed(Failed):
