@@ -701,7 +701,11 @@ const chatsOf = (path, live, trees, held) => {
     .flatMap((each) =>
       readdirSync(each)
         .filter((name) => TRANSCRIPT.test(name))
-        .map((name) => ({ id: name.slice(0, -'.jsonl'.length), at: statSync(join(each, name)).mtimeMs })),
+        .flatMap((name) => {
+          // An archived chat's transcript may be removed (worked.removed) between the listing and here.
+          const stat = statSync(join(each, name), { throwIfNoEntry: false });
+          return stat ? [{ id: name.slice(0, -'.jsonl'.length), at: stat.mtimeMs }] : [];
+        }),
     )
     .sort((one, other) => other.at - one.at);
   const stopped = found
