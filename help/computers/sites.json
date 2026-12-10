@@ -33,7 +33,7 @@
     "backend/apps/network/views.py#site_map": "8496672e77e8",
     "backend/apps/agents/tools.py#_site_acted": "7fd8d809a09e",
     "backend/apps/network/acting.py": "7ec4f1caae0a",
-    "frontend/src/computers/sites.tsx#SiteSide": "9773b779628d",
+    "frontend/src/computers/sites.tsx#SiteSide": "83a7a2f6e647",
     "frontend/src/computers/sites.tsx#SiteFirst": "0ed55633aef8",
     "frontend/src/computers/sites.tsx#Internet": "a242c7b052d4",
     "backend/apps/network/internet.py": "6126e3f0e47b",

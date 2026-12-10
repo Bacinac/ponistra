@@ -72,6 +72,11 @@ export function SiteSide({ heading }: { heading: ReactNode }) {
   const [removing, setRemoving] = useState<Site[] | null>(null);
   const actions = (on: Site[]): RowAction[] => [
     {
+      icon: Plus,
+      label: t('sites.add'),
+      onSelect: () => void navigate('/computers/sites/new'),
+    },
+    {
       icon: Trash2,
       label: t('sites.remove'),
       disabled: removed.isPending,
@@ -79,10 +84,10 @@ export function SiteSide({ heading }: { heading: ReactNode }) {
     },
   ];
   return (
-    <section aria-label={t('sites.title')} className="flex flex-col gap-0.5">
+    <section aria-label={t('sites.title')} className="flex flex-col gap-1">
       {heading}
       {listed.error && <Refusal error={listed.error} />}
-      {listed.data && (
+      {listed.data && pathname.startsWith('/computers/sites') && (
         <ChoiceList
           items={listed.data.sites}
           idOf={(site) => site.id}
@@ -103,10 +108,6 @@ export function SiteSide({ heading }: { heading: ReactNode }) {
           )}
         </ChoiceList>
       )}
-      <NavLink to="/computers/sites/new" className={sideRow}>
-        <Plus size={14} aria-hidden />
-        {t('sites.add')}
-      </NavLink>
       {removed.error && <Refusal error={removed.error} />}
       {removing && (
         <ConfirmDialog

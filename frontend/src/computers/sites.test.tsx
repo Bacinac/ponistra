@@ -789,7 +789,7 @@ test('a target shows its address with the guest named there, whose device is not
   expect((screen.getByLabelText('Naziv: baba') as HTMLInputElement).disabled).toBe(true);
 });
 
-test("Infra's left column lists the sites and its heading opens the first", async () => {
+test("Infra's left column opens the first site under its heading, and New site is in a site's menu", async () => {
   serve({
     'GET /api/watches': () => ({ watches: [] }),
     'GET /api/computers': () => LIST,
@@ -798,12 +798,14 @@ test("Infra's left column lists the sites and its heading opens the first", asyn
   });
   const { user } = open('/computers', { is_admin: true });
   const side = await screen.findByRole('region', { name: 'Mreže lokacija' });
-  const row = await within(side).findByRole('link', { name: /Kuća/ });
-  expect(row.textContent).toBe('Kućahome.arpa');
+  expect(within(side).queryByRole('link', { name: /Kuća/ })).toBeNull();
   await user.click(within(side).getByRole('link', { name: 'Mreže lokacija' }));
   expect(await screen.findByRole('heading', { name: 'Kuća' })).toBeTruthy();
+  const row = await within(side).findByRole('link', { name: /Kuća/ });
+  expect(row.textContent).toBe('Kućahome.arpa');
   expect(row.getAttribute('aria-current')).toBe('page');
-  await user.click(within(side).getByRole('link', { name: 'Nova lokacija' }));
+  await user.pointer({ keys: '[MouseRight]', target: row });
+  await user.click(await screen.findByRole('menuitem', { name: 'Nova lokacija' }));
   expect(await screen.findByRole('heading', { name: 'Nova lokacija' })).toBeTruthy();
 });
 
