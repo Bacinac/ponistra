@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { I18nProvider } from './i18n';
-import { type Host, Limits, Machine, type Usage } from './workspaceLimits';
+import {
+  type Account,
+  AccountLimits,
+  type Host,
+  Limits,
+  Machine,
+  type Usage,
+} from './workspaceLimits';
 
 const RESETS = '2026-11-15T21:00:00.000Z';
 
@@ -13,6 +20,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
 });
 
@@ -90,6 +98,86 @@ test('a click on the limits measures them again', async () => {
     limits.getByRole('button', { name: /^izmjereno/, description: 'Izmjeri potrošnju sada' }),
   );
   expect(measured).toHaveBeenCalledTimes(2);
+});
+
+function account(id: string, name: string, given: Partial<Account> = {}): Account {
+  return {
+    id,
+    name,
+    active: false,
+    standard: false,
+    pinned: false,
+    usage: {
+      at: '2026-11-12T12:20:00.000Z',
+      windows: [
+        { kind: 'session', name: null, percent: 40, resets: '2026-11-12T15:00:00.000Z' },
+        { kind: 'week', name: null, percent: 90, resets: RESETS },
+      ],
+      error: null,
+    },
+    ...given,
+  };
+}
+
+test('each account shows its windows with when they reset, the one chats run on marked', () => {
+  render(
+    <I18nProvider>
+      <AccountLimits
+        heading="Anthropic"
+        accounts={[
+          account('aaaa0001', 'Ultra', { standard: true }),
+          account('aaaa0002', 'Max', {
+            active: true,
+            usage: { at: null, windows: [], error: 'unread: seven_day' },
+          }),
+        ]}
+        onChoose={() => {}}
+      />
+    </I18nProvider>,
+  );
+  const region = screen.getByRole('region', { name: 'Anthropic' });
+  expect(within(region).getAllByRole('meter')).toHaveLength(2);
+  // The session resets today and shows its time alone, the week its day as well.
+  expect(within(region).getAllByText(/^\d{2}:\d{2}$/)).toHaveLength(1);
+  within(region).getByText(/^15\. 11\. \d{2}:\d{2}$/);
+  expect(
+    within(region).getByText('Max', { selector: 'span' }).closest('[aria-current]'),
+  ).not.toBeNull();
+  expect(
+    within(region).getByText('Ultra', { selector: 'span' }).closest('[aria-current]'),
+  ).toBeNull();
+  expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('unread: seven_day');
+});
+
+test('the owner holds the chats to one account, and lets the rule choose again', async () => {
+  const chose = vi.fn();
+  const { rerender } = render(
+    <I18nProvider>
+      <AccountLimits
+        heading="Anthropic"
+        accounts={[account('aaaa0001', 'Ultra'), account('aaaa0002', 'Max', { active: true })]}
+        onChoose={chose}
+      />
+    </I18nProvider>,
+  );
+  const chosen = screen.getByRole('combobox', { name: 'Račun razgovora' });
+  expect((chosen as HTMLSelectElement).value).toBe('');
+  await userEvent.selectOptions(chosen, 'Ultra');
+  expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', pinned: true });
+  rerender(
+    <I18nProvider>
+      <AccountLimits
+        heading="Anthropic"
+        accounts={[
+          account('aaaa0001', 'Ultra', { active: true, pinned: true }),
+          account('aaaa0002', 'Max'),
+        ]}
+        onChoose={chose}
+      />
+    </I18nProvider>,
+  );
+  await userEvent.selectOptions(chosen, 'Automatski');
+  expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', pinned: false });
 });
 
 const GB = 1_000_000_000;

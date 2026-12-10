@@ -69,6 +69,10 @@ import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { culled, registered } from './chats.mjs';
 import {
+  accountAdded,
+  accountRemoved,
+  accountsListed,
+  accountUsed,
   answer as answered,
   askedOf,
   begun,
@@ -138,7 +142,7 @@ const ASKED = { consolidate: 'objedini', push: 'pushaj' };
 const RESTARTS = new Set(['finish', 'force']);
 // What goes into a chat's process, which waits while the chat works in a terminal.
 const CARRIED = new Set(['say', 'rename', 'model', ...Object.keys(ASKED)]);
-const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel', 'signin']);
+const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel', 'signin', 'account']);
 const HOUR = 60 * 60 * 1000;
 // What Claude Code writes as a compaction begins, the hook that announced it among it.
 const COMPACTION_WRITES = 5000;
@@ -967,7 +971,15 @@ const projects = () => {
     return { name, path, gate: gateOf(path), chats: chatsOf(path, live, trees, held), rounds: own };
   };
   const found = known.map(({ name, path }) => entry(name, path));
-  return { projects: [entry(null, ROOT), ...found], restart: restartOf(live, scripts), usage: usageOf(), models: modelsOf(), engines: enginesOf(), host: hostOf(ROOT) };
+  return {
+    projects: [entry(null, ROOT), ...found],
+    restart: restartOf(live, scripts),
+    usage: usageOf(),
+    models: modelsOf(),
+    engines: enginesOf(),
+    ...accountsListed(),
+    host: hostOf(ROOT),
+  };
 };
 
 const roundAt = (id) => {
@@ -1790,11 +1802,20 @@ const ordered = async (given) => {
     }
     const chat = await begun(randomUUID(), given.folder, text, images, model, engine);
     command = { ...command, folder: given.folder, session: chat.session, text, images, model, engine, state: 'done' };
+  } else if (kind === 'signin' && (given.account !== undefined || given.cancel === true || (typeof given.address === 'string' && accountsListed().adding?.url))) {
+    if (engineGiven(text) !== STANDARD) throw new Refusal(400, 'invalid_engine');
+    accountAdded(given.cancel === true ? null : (given.account ?? null), given.cancel === true ? undefined : given.address);
+    command = { ...command, text: STANDARD, state: 'done' };
   } else if (kind === 'signin') {
     const engine = engineGiven(text);
     if (typeof given.address === 'string') signedIn(engine, given.address);
     else signIn(engine);
     command = { ...command, text: engine, state: 'done' };
+  } else if (kind === 'account') {
+    if (!accountsListed().accounts.some(({ id }) => id === text)) throw new Refusal(404, 'no_account');
+    if (given.remove === true) accountRemoved(text);
+    else accountUsed(text);
+    command = { ...command, text, state: 'done' };
   } else if (kind === 'cancel' && given.round === undefined) {
     const waiting = /^\d{1,18}$/.test(text ?? '') ? readJson(commandAt(Number(text))) : null;
     const said = waiting?.kind === 'say' && (waiting.state === 'sent' || waiting.state === 'done');
@@ -2121,6 +2142,7 @@ const shown = (live) =>
     modelsOf(),
     enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
     hostedChats().map(({ session, model }) => [session, model]),
+    accountsListed(),
   ]);
 
 let last = null;
@@ -2136,6 +2158,18 @@ const limitsOf = () => {
   return usage?.at && !usage.error ? { at: usage.at, windows: usage.windows, credits: usage.credits } : null;
 };
 const sameLimits = (one, other) => JSON.stringify([one?.windows, one?.credits]) === JSON.stringify([other?.windows, other?.credits]);
+// What PONISTRA last kept of each account's limits, which it keeps again only once they change: it
+// hears the account chats run on with each change, by which it decides which they run on (PJ17).
+const accountsTold = new Map();
+const accountsOfNow = () => {
+  const { accounts } = accountsListed();
+  if (!accounts.length) return null;
+  const measured = accounts
+    .filter(({ usage }) => usage?.at && !usage.error)
+    .map(({ id, active, usage }) => ({ account: id, active, at: usage.at, windows: usage.windows }))
+    .filter((each) => accountsTold.get(each.account) !== JSON.stringify([each.active, each.windows]));
+  return { active: accounts.find(({ active }) => active)?.id ?? null, known: accounts.map(({ id }) => id), measured };
+};
 
 const tell = async () => {
   waiting = null;
@@ -2157,8 +2191,9 @@ const tell = async () => {
     console.error('the workspace could not read its sessions and rounds', error);
     return;
   }
-  const limits = limitsOf();
-  const measuredAnew = limits && !sameLimits(limits, limitsTold);
+  const accounts = accountsOfNow();
+  const limits = accounts ? null : limitsOf();
+  const measuredAnew = (limits && !sameLimits(limits, limitsTold)) || Boolean(accounts?.measured.length);
   if (now === last && !moved.length && !measuredAnew) return;
   last = now;
   const commands = moved.map(({ id, state, error, session }) => ({ id, state, error, session }));
@@ -2166,12 +2201,13 @@ const tell = async () => {
     const answer = await fetch(TOLD, {
       method: 'POST',
       headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ commands, ...(measuredAnew && { limits }) }),
+      body: JSON.stringify({ commands, ...(limits && measuredAnew && { limits }), ...(accounts && { accounts }) }),
     });
     if (!answer.ok) console.error(`PONISTRA refused the change of the workspace: ${answer.status}`);
     else {
       for (const command of moved) reported.set(command.id, movedTo(command));
-      if (measuredAnew) limitsTold = limits;
+      if (limits && measuredAnew) limitsTold = limits;
+      for (const each of accounts?.measured ?? []) accountsTold.set(each.account, JSON.stringify([each.active, each.windows]));
     }
   } catch (error) {
     console.error('PONISTRA was not told of the change of the workspace', error);

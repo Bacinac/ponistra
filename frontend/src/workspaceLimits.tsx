@@ -40,13 +40,89 @@ const NEAR = 80;
 export const HEADING = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
 
 function useWhen() {
-  const { formatTime, formatDay } = useI18n();
-  const today = formatDay(new Date());
+  const { formatTime, formatShortDay } = useI18n();
+  const today = formatShortDay(new Date());
   return (iso: string) => {
     const at = new Date(iso);
-    const day = formatDay(at);
+    const day = formatShortDay(at);
     return day === today ? formatTime(at) : `${day} ${formatTime(at)}`;
   };
+}
+
+/** One account of Claude the workspace keeps, and what the owner chose of it (PJ17). */
+export interface Account {
+  id: string;
+  name: string;
+  active: boolean;
+  usage: { windows: Limit[]; at: string | null; error: string | null } | null;
+  standard: boolean;
+  pinned: boolean;
+}
+
+/** The cells of one window in a grid whose columns end in its meter, share and reset. */
+function Window({ limit }: { limit: Limit }) {
+  const { t, formatNumber } = useI18n();
+  const when = useWhen();
+  const label = limit.kind === 'model' ? (limit.name ?? '') : t(NAMED[limit.kind]);
+  const near = limit.percent >= NEAR;
+  const percent = t('workspace.limits.percent').replace(
+    '{percent}',
+    formatNumber(Math.round(limit.percent)),
+  );
+  const resets = t('workspace.limits.resets').replace('{when}', when(limit.resets));
+  return (
+    <>
+      <span className="truncate leading-4 text-muted">{label}</span>
+      <span
+        role="meter"
+        aria-label={label}
+        aria-valuenow={limit.percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={`${percent}, ${resets}`}
+        className="h-1.5 min-w-6 rounded bg-line"
+      >
+        <span
+          className={`block h-1.5 rounded ${near ? 'bg-danger' : 'bg-accent'}`}
+          style={{ width: `${Math.min(100, limit.percent)}%` }}
+        />
+      </span>
+      <span
+        className={`text-right leading-4 tabular-nums ${near ? 'font-semibold text-danger' : ''}`}
+      >
+        {percent}
+      </span>
+      <span className="text-right leading-4 whitespace-nowrap text-muted tabular-nums">
+        {when(limit.resets)}
+      </span>
+    </>
+  );
+}
+
+/** When the limits were measured, measuring them again on a press. */
+function Measured({
+  at,
+  onMeasure,
+  measuring,
+}: {
+  at: string | null;
+  onMeasure?: () => void;
+  measuring: boolean;
+}) {
+  const { t } = useI18n();
+  const when = useWhen();
+  return (
+    <button
+      type="button"
+      onClick={() => onMeasure?.()}
+      disabled={!onMeasure || measuring}
+      title={t('workspace.limits.measure')}
+      aria-busy={measuring}
+      className={`ml-auto rounded text-[11px] text-muted tabular-nums hover:text-accent disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}
+    >
+      {t('workspace.limits.measured')} {at ? when(at) : '–'}
+    </button>
+  );
 }
 
 export function Limits({
@@ -61,68 +137,24 @@ export function Limits({
   measuring?: boolean;
 }) {
   const { t, formatNumber } = useI18n();
-  const when = useWhen();
   const heading = useId();
   if (!usage) return null;
-  const percent = (value: number) =>
-    t('workspace.limits.percent').replace('{percent}', formatNumber(Math.round(value)));
-  const measure = () => {
-    if (!measuring) onMeasure?.();
-  };
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-baseline gap-2">
         <h3 id={heading} className={HEADING}>
           {named}
         </h3>
-        <button
-          type="button"
-          onClick={measure}
-          disabled={!onMeasure || measuring}
-          title={t('workspace.limits.measure')}
-          aria-busy={measuring}
-          className={`rounded text-[11px] text-muted tabular-nums hover:text-accent disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}
-        >
-          {t('workspace.limits.measured')} {usage.at ? when(usage.at) : '–'}
-        </button>
+        <Measured at={usage.at} onMeasure={onMeasure} measuring={measuring} />
       </div>
       <div
-        onClick={measure}
+        onClick={() => !measuring && onMeasure?.()}
         title={t('workspace.limits.measure')}
-        className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
+        className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
       >
-        {usage.windows.map((limit) => {
-          const label = limit.kind === 'model' ? (limit.name ?? '') : t(NAMED[limit.kind]);
-          const near = limit.percent >= NEAR;
-          const resets = t('workspace.limits.resets').replace('{when}', when(limit.resets));
-          return (
-            <Fragment key={`${limit.kind} ${limit.name ?? ''}`}>
-              <span className="w-14 truncate leading-4 text-muted" title={resets}>
-                {label}
-              </span>
-              <span
-                role="meter"
-                aria-label={label}
-                aria-valuenow={limit.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuetext={`${percent(limit.percent)}, ${resets}`}
-                title={resets}
-                className="h-1.5 min-w-0 rounded bg-line"
-              >
-                <span
-                  className={`block h-1.5 rounded ${near ? 'bg-danger' : 'bg-accent'}`}
-                  style={{ width: `${Math.min(100, limit.percent)}%` }}
-                />
-              </span>
-              <span
-                className={`w-10 text-right leading-4 tabular-nums ${near ? 'font-semibold text-danger' : ''}`}
-              >
-                {percent(limit.percent)}
-              </span>
-            </Fragment>
-          );
-        })}
+        {usage.windows.map((limit) => (
+          <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} />
+        ))}
       </div>
       {usage.credits && (
         <p className={usage.credits.using ? 'font-semibold text-danger' : 'text-muted'}>
@@ -137,6 +169,105 @@ export function Limits({
           {t('workspace.limits.unread')}
         </p>
       )}
+    </section>
+  );
+}
+
+/** Each Claude account's limits, the one chats run on marked, and which one the owner holds them
+    to (PJ17). */
+export function AccountLimits({
+  accounts,
+  heading: named,
+  onChoose,
+  choosing = false,
+  onMeasure,
+  measuring = false,
+}: {
+  accounts: Account[];
+  heading: string;
+  onChoose: (asked: { key: string; pinned: boolean }) => void;
+  choosing?: boolean;
+  onMeasure?: () => void;
+  measuring?: boolean;
+}) {
+  const { t } = useI18n();
+  const heading = useId();
+  const pinned = accounts.find((account) => account.pinned) ?? null;
+  const at =
+    accounts
+      .map((account) => account.usage?.at ?? null)
+      .filter((each): each is string => each !== null)
+      .sort()
+      .at(-1) ?? null;
+  return (
+    <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
+      <div className="flex items-center gap-2">
+        <h3 id={heading} className={HEADING}>
+          {named}
+        </h3>
+        <select
+          value={pinned?.id ?? ''}
+          aria-label={t('workspace.accounts.chosen')}
+          disabled={choosing}
+          onChange={(event) =>
+            event.target.value
+              ? onChoose({ key: event.target.value, pinned: true })
+              : pinned && onChoose({ key: pinned.id, pinned: false })
+          }
+          className="min-w-0 rounded border border-control bg-surface px-1 text-xs text-ink disabled:opacity-60"
+        >
+          <option value="">{t('workspace.accounts.automatic')}</option>
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </select>
+        <Measured at={at} onMeasure={onMeasure} measuring={measuring} />
+      </div>
+      <div
+        onClick={() => !measuring && onMeasure?.()}
+        title={t('workspace.limits.measure')}
+        className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
+      >
+        {accounts.map((account) => {
+          const name = (
+            <span
+              className={`flex max-w-20 min-w-0 items-center gap-1 leading-4 ${account.active ? 'font-semibold text-ink' : 'text-muted'}`}
+              aria-current={account.active || undefined}
+            >
+              <span
+                aria-hidden
+                className={`size-1.5 shrink-0 rounded-full ${account.active ? 'bg-accent' : 'bg-transparent'}`}
+              />
+              <span className="truncate">{account.name}</span>
+            </span>
+          );
+          const windows = account.usage?.windows ?? [];
+          const error = account.usage?.error ?? null;
+          return (
+            <Fragment key={account.id}>
+              {windows.map((limit, index) => (
+                <Fragment key={`${limit.kind} ${limit.name ?? ''}`}>
+                  {index === 0 ? name : <span />}
+                  <Window limit={limit} />
+                </Fragment>
+              ))}
+              {(error || windows.length === 0) && (
+                <>
+                  {windows.length === 0 ? name : <span />}
+                  <span
+                    className={`col-span-4 ${error ? 'text-danger' : 'text-muted'}`}
+                    title={error ?? undefined}
+                  >
+                    {error ? t('workspace.limits.unread') : '–'}
+                  </span>
+                </>
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
     </section>
   );
 }

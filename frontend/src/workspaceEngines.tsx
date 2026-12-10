@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogIn } from 'lucide-react';
+import { LogIn, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { getJson, postJson } from './api';
+import { ConfirmDialog } from './dialogs';
 import { Loading } from './frame';
 import { Headed, inline, inlineField } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
+import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { button, compactField, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
-import type { Usage } from './workspaceLimits';
+import type { Account, Usage } from './workspaceLimits';
 
 /** An engine a chat may run on, as the workspace last found it (SA4). */
 export interface Engine {
@@ -42,9 +44,20 @@ export function shownLimits(engines: Engine[], hidden: string[]): Engine[] {
 
 const ACCOUNTS = ['workspace', 'engines'];
 
+/** A Claude account being added: its name, the address of its sign-in once said, whether the code
+    is being taken, and why it was refused (PJ17). */
+interface Adding {
+  name: string;
+  url: string | null;
+  finishing: boolean;
+  refused: string | null;
+}
+
 interface Accounts {
   engines: Engine[];
   hidden: string[];
+  accounts: Account[];
+  adding: Adding | null;
 }
 
 interface Signed {
@@ -57,7 +70,12 @@ function useAccounts() {
     queryKey: ACCOUNTS,
     queryFn: () =>
       getJson<Partial<Accounts>>('/api/workspace/projects').then(
-        ({ engines, hidden }): Accounts => ({ engines: engines ?? [], hidden: hidden ?? [] }),
+        ({ engines, hidden, accounts, adding }): Accounts => ({
+          engines: engines ?? [],
+          hidden: hidden ?? [],
+          accounts: accounts ?? [],
+          adding: adding ?? null,
+        }),
       ),
   });
 }
@@ -155,7 +173,7 @@ function SignIn({
   );
 }
 
-function AccountList({ engines, hidden }: Accounts) {
+function AccountList({ engines, hidden }: Pick<Accounts, 'engines' | 'hidden'>) {
   const { t } = useI18n();
   const client = useQueryClient();
   const signIn = useSignIn();
@@ -243,6 +261,203 @@ function AccountList({ engines, hidden }: Accounts) {
   );
 }
 
+/** Adds a Claude account by its own sign-in: the name first, then the code its page shows. */
+function useAdding() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (asked: { account: string } | { address: string } | { cancel: true }) =>
+      postJson<Signed>('/api/workspace/commands', { kind: 'signin', text: STANDARD, ...asked }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
+  });
+}
+
+function AddingAccount({
+  adding,
+  add,
+  onClose,
+}: {
+  adding: Adding | null;
+  add: ReturnType<typeof useAdding>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const url = adding?.url ?? null;
+  const busy = add.isPending || Boolean(adding?.finishing) || (Boolean(adding) && !url);
+  const failed = add.data?.state === 'failed' ? (add.data.error ?? 'unexpected') : null;
+  const refused = failed ?? adding?.refused ?? null;
+  const cancel = () => {
+    if (adding) add.mutate({ cancel: true });
+    onClose();
+  };
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer" className="self-start text-link underline">
+          {t('workspace.engines.open')}
+        </a>
+      )}
+      <form
+        className={inline}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (url) {
+            if (address.trim()) add.mutate({ address: address.trim() });
+          } else if (name.trim()) add.mutate({ account: name.trim() });
+        }}
+      >
+        {url ? (
+          <label className={inlineField}>
+            {t('workspace.engines.address')}
+            <input
+              required
+              autoFocus
+              spellCheck={false}
+              value={address}
+              disabled={busy}
+              onChange={(event) => setAddress(event.target.value)}
+              className={compactField}
+            />
+          </label>
+        ) : (
+          <label className={inlineField}>
+            {t('workspace.accounts.name')}
+            <input
+              required
+              autoFocus
+              maxLength={40}
+              value={adding?.name ?? name}
+              disabled={busy}
+              onChange={(event) => setName(event.target.value)}
+              className={compactField}
+            />
+          </label>
+        )}
+        <button type="button" onClick={cancel} className={button}>
+          {t('tree.cancel')}
+        </button>
+        <button
+          type="submit"
+          disabled={busy || !(url ? address.trim() : name.trim())}
+          aria-busy={busy}
+          className={primaryButton}
+        >
+          {url ? (
+            t('workspace.engines.finish')
+          ) : (
+            <>
+              <LogIn size={16} aria-hidden />
+              {t('workspace.engines.signIn')}
+            </>
+          )}
+        </button>
+      </form>
+      {refused && <p className="text-danger">{refusedText(refused, t)}</p>}
+      {add.isError && <p className="text-danger">{errorMessage(add.error, t)}</p>}
+    </div>
+  );
+}
+
+/** The Claude accounts chats run on, each added by its own sign-in, and the default among them
+    (PJ17). */
+function ClaudeAccounts({ accounts, adding }: Pick<Accounts, 'accounts' | 'adding'>) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const add = useAdding();
+  const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState<Account | null>(null);
+  const settled = () => client.invalidateQueries({ queryKey: ['workspace'] });
+  const standard = useMutation({
+    mutationFn: (key: string) => postJson<void>('/api/workspace/account', { key, standard: true }),
+    onSettled: settled,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      postJson<Signed>('/api/workspace/commands', { kind: 'account', text: id, remove: true }),
+    onSettled: settled,
+  });
+  const shown = open || Boolean(adding);
+  return (
+    <Headed
+      heading={t('workspace.accounts')}
+      action={
+        <button
+          type="button"
+          disabled={shown}
+          onClick={() => {
+            add.reset();
+            setOpen(true);
+          }}
+          className={button}
+        >
+          {t('workspace.accounts.add')}
+        </button>
+      }
+    >
+      {shown && (
+        <AddingAccount
+          adding={adding}
+          add={add}
+          onClose={() => {
+            setOpen(false);
+            add.reset();
+          }}
+        />
+      )}
+      {accounts.length === 0 ? (
+        <p className="text-sm text-muted">{t('workspace.accounts.none')}</p>
+      ) : (
+        <ul aria-label={t('workspace.accounts')} className="flex flex-col">
+          {accounts.map((account) => (
+            <li
+              key={account.id}
+              className="flex min-w-0 items-center gap-x-3 border-b border-line py-2 pl-2"
+            >
+              <span className="min-w-0 flex-1 truncate">{account.name}</span>
+              <span className="truncate text-sm text-muted">
+                {[
+                  account.active && t('workspace.accounts.active'),
+                  account.standard && t('workspace.accounts.standard'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <ActionsMenu>
+                <MenuItem
+                  icon={Star}
+                  label={t('workspace.accounts.makeStandard')}
+                  disabled={account.standard || standard.isPending}
+                  onSelect={() => standard.mutate(account.id)}
+                />
+                <MenuSeparator />
+                <MenuItem
+                  icon={Trash2}
+                  label={t('workspace.accounts.remove')}
+                  disabled={remove.isPending}
+                  onSelect={() => setRemoving(account)}
+                />
+              </ActionsMenu>
+            </li>
+          ))}
+        </ul>
+      )}
+      {standard.isError && <p className="text-sm text-danger">{errorMessage(standard.error, t)}</p>}
+      {remove.isError && <p className="text-sm text-danger">{errorMessage(remove.error, t)}</p>}
+      {removing && (
+        <ConfirmDialog
+          heading={t('workspace.accounts.removeTitle')}
+          confirmLabel={t('workspace.accounts.remove')}
+          onConfirm={() => remove.mutate(removing.id)}
+          onClose={() => setRemoving(null)}
+        >
+          <strong>{removing.name}</strong> {t('workspace.accounts.removeWarning')}
+        </ConfirmDialog>
+      )}
+    </Headed>
+  );
+}
+
 /** Settings → Engines: the engines' accounts, each added by its own sign-in, and whether its plan's
     limits stand in the side bar of Projects (SA9). */
 export function EngineAccounts() {
@@ -257,6 +472,9 @@ export function EngineAccounts() {
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <AccountList {...accounts.data} />
+      {accounts.data.engines.some((engine) => engine.name === STANDARD && engine.installed) && (
+        <ClaudeAccounts {...accounts.data} />
+      )}
     </div>
   );
 }

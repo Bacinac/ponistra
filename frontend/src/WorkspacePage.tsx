@@ -62,7 +62,7 @@ import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './fram
 import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
-import { type Host, Limits, Machine } from './workspaceLimits';
+import { type Account, AccountLimits, type Host, Limits, Machine } from './workspaceLimits';
 import { type Engine, refusedText, shownLimits, STANDARD } from './workspaceEngines';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
@@ -251,6 +251,8 @@ interface Listed {
   engines: Engine[];
   /** The engines whose plan's limits their owner took out of the side bar. */
   hidden: string[];
+  /** The Claude accounts chats run on, by the rule or as the owner chose (PJ17). */
+  accounts: Account[];
   host: Host | null;
   /** When the workspace last answered, while it does not and this is what it said then. */
   away: string | null;
@@ -2817,6 +2819,7 @@ function Pult({
   models,
   engines,
   hidden,
+  accounts,
   host,
   away,
   beside = false,
@@ -2826,6 +2829,7 @@ function Pult({
   models: Model[];
   engines: Engine[];
   hidden: string[];
+  accounts: Account[];
   host: Host | null;
   away: string | null;
   beside?: boolean;
@@ -2840,6 +2844,11 @@ function Pult({
   const measured = useMutation({
     mutationFn: () => read(true),
     onSuccess: (data) => queryClient.setQueryData(['workspace', 'projects'], data),
+  });
+  const pinned = useMutation({
+    mutationFn: (asked: { key: string; pinned: boolean }) =>
+      postJson<void>('/api/workspace/account', asked),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['workspace'] }),
   });
   const moving = useMutation({ mutationFn: toNextScreen });
   const reread = useMutation({
@@ -2951,15 +2960,30 @@ function Pult({
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-4">
             <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
-            {shownLimits(engines, hidden).map((engine) => (
-              <Limits
-                key={engine.name}
-                usage={engine.usage}
-                heading={engine.vendor}
-                onMeasure={() => measured.mutate()}
-                measuring={measured.isPending}
-              />
-            ))}
+            {shownLimits(engines, hidden).map((engine) =>
+              engine.name === STANDARD && accounts.length > 0 ? (
+                <AccountLimits
+                  key={engine.name}
+                  accounts={accounts}
+                  heading={engine.vendor}
+                  onChoose={(asked) => pinned.mutate(asked)}
+                  choosing={pinned.isPending}
+                  onMeasure={() => measured.mutate()}
+                  measuring={measured.isPending}
+                />
+              ) : (
+                <Limits
+                  key={engine.name}
+                  usage={engine.usage}
+                  heading={engine.vendor}
+                  onMeasure={() => measured.mutate()}
+                  measuring={measured.isPending}
+                />
+              ),
+            )}
+            {pinned.isError && (
+              <p className="text-xs text-danger">{errorMessage(pinned.error, t)}</p>
+            )}
           </div>
           <Waiting known={known} onChoose={choose} />
           {projects
@@ -3355,6 +3379,7 @@ function listed(given: Listed): Listed {
     models: given.models ?? [],
     engines: given.engines ?? [],
     hidden: given.hidden ?? [],
+    accounts: given.accounts ?? [],
     host: given.host ?? null,
     away: given.away ?? null,
     projects: given.projects.map((project) => ({

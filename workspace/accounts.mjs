@@ -1,0 +1,344 @@
+// The owner's Claude subscriptions as accounts chats run on (PJ17), each signed in by Claude Code's
+// own flow for a token that lasts a year, `claude setup-token`, and kept here alone: Ponistra hears
+// their names and limits, never their tokens. With no account kept, chats run on Claude Code's own
+// sign-in as before. Which account chats run on PONISTRA decides and tells this service; a token is
+// handed to a chat in its environment, so no account's sign-in is ever copied into another's home.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { refused } from './acp.mjs';
+
+const STORE = join(homedir(), '.claude', 'ponistra-accounts.json');
+const ID = /^[a-z0-9]{8}$/;
+const NAME = /^[^\n\r\t]{1,40}$/;
+const TOKEN = /sk-ant-oat01-[A-Za-z0-9_-]{20,}/;
+// A token printed whole: what follows it is no part of it, as its output may come in pieces.
+const PRINTED = /sk-ant-oat01-[A-Za-z0-9_-]{20,}(?=[^A-Za-z0-9_-])/;
+const LOGIN = /https:\/\/[^\s\x07\x1b]+\/oauth\/authorize\?[^\s\x07\x1b]+/;
+const CODE = /^[\x21-\x7e]{1,4096}$/;
+// What the sign-in says when the account's page refused the code; it then wants a new sign-in.
+const REFUSED = /OAuth error/;
+const LOGIN_STARTED_WITHIN = 30 * 1000;
+const LOGIN_WITHIN = 15 * 60 * 1000;
+const TOKEN_WITHIN = 60 * 1000;
+// Claude Code's windows as the API names them in a turn's rate limits; any other is a model's own.
+const WINDOWS = { five_hour: 'session', seven_day: 'week' };
+// A turn the plan's limit refused says so in its rate limits.
+const REJECTED = 'rejected';
+
+const readJson = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+const storeOf = () => {
+  const found = readJson(STORE);
+  const accounts = (Array.isArray(found?.accounts) ? found.accounts : []).filter(
+    (each) => ID.test(each?.id ?? '') && NAME.test(each?.name ?? '') && TOKEN.test(each?.token ?? ''),
+  );
+  const active = accounts.some(({ id }) => id === found?.active) ? found.active : (accounts[0]?.id ?? null);
+  return { active, accounts };
+};
+
+// Written whole and readable by its owner alone, as Claude Code keeps its own credentials.
+const kept = (store) => {
+  const written = `${STORE}.${process.pid}`;
+  writeFileSync(written, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
+  renameSync(written, STORE);
+};
+
+/** The accounts as Ponistra may hear of them, without their tokens. */
+export const accountsOf = () => {
+  const { active, accounts } = storeOf();
+  return accounts.map(({ id, name }) => ({ id, name, active: id === active }));
+};
+
+/** The account chats run on now, null with none kept. */
+export const activeAccount = () => storeOf().active;
+
+/** The token of the account, for a chat's environment alone. */
+export const tokenOf = (id) => storeOf().accounts.find((each) => each.id === id)?.token ?? null;
+
+/** Chats run on the account from now on; false when it was so already. */
+export const activated = (id) => {
+  const store = storeOf();
+  if (!store.accounts.some((each) => each.id === id)) throw refused('invalid_account');
+  if (store.active === id) return false;
+  kept({ ...store, active: id });
+  return true;
+};
+
+/** The account forgotten here; its token stays valid at Anthropic until revoked there. */
+export const removed = (id) => {
+  const store = storeOf();
+  if (!store.accounts.some((each) => each.id === id)) throw refused('invalid_account');
+  const accounts = store.accounts.filter((each) => each.id !== id);
+  kept({ active: store.active === id ? (accounts[0]?.id ?? null) : store.active, accounts });
+  measured.delete(id);
+};
+
+const added = (name, token) => {
+  const store = storeOf();
+  const id = randomBytes(4).toString('hex');
+  kept({ active: store.active ?? id, accounts: [...store.accounts, { id, name, token, added: new Date().toISOString() }] });
+  return id;
+};
+
+class Unread extends Error {}
+
+// A window's end comes a little different with every answer, so it is kept to the minute.
+const windowOf = (key, given) => {
+  const kind = WINDOWS[key] ?? 'model';
+  const { utilization, resetsAt } = given ?? {};
+  if (typeof utilization !== 'number' || !Number.isFinite(utilization)) throw new Unread(`${key} utilization`);
+  if (!Number.isFinite(resetsAt)) throw new Unread(`${key} resetsAt`);
+  return {
+    kind,
+    name: kind === 'model' ? key : null,
+    percent: Math.round(utilization * 1000) / 10,
+    resets: new Date(Math.round(resetsAt / 60) * 60000).toISOString(),
+  };
+};
+
+/** The windows a turn's rate limits tell, read strictly: a shape not known is said aloud. */
+export const windowsFrom = (info) => {
+  const given = info?.unifiedWindows;
+  if (!given || typeof given !== 'object') throw new Unread('unifiedWindows');
+  const windows = Object.entries(given).map(([key, each]) => windowOf(key, each));
+  if (!windows.some(({ kind }) => kind === 'week')) throw new Unread('seven_day');
+  return windows;
+};
+
+// Each account's limits as last heard, {windows, at, error}, from a chat's turn or a measure.
+const measured = new Map();
+
+/** What a chat's turn on the account told of its limits; whether the turn was refused at one. A
+    window that refused it is full, whatever share it says. */
+export const heard = (id, info) => {
+  const rejected = info?.status === REJECTED;
+  if (!id) return rejected;
+  try {
+    const full = rejected ? (WINDOWS[info.rateLimitType] ?? 'week') : null;
+    const windows = windowsFrom(info).map((each) => (each.kind === full ? { ...each, percent: Math.max(each.percent, 100) } : each));
+    measured.set(id, { windows, at: new Date().toISOString(), error: null });
+  } catch (error) {
+    if (!(error instanceof Unread)) throw error;
+    console.error(`the limits of the account ${id} were not read (unread: ${error.message})`);
+    measured.set(id, { ...(measured.get(id) ?? { windows: [], at: null }), error: `unread: ${error.message}`.slice(0, 60) });
+  }
+  return rejected;
+};
+
+/** The account's limits as last heard, null before the first. */
+export const limitsOf = (id) => measured.get(id) ?? null;
+
+// A measure is one turn of the smallest model with nothing around it, in a home of its own: it
+// leaves nothing in the owner's and costs a hundredth of a cent.
+const PROBE = [
+  '--output-format', 'stream-json',
+  '--verbose',
+  '--input-format', 'stream-json',
+  '--no-session-persistence',
+  '--setting-sources=',
+  '--strict-mcp-config',
+  '--disable-slash-commands',
+  '--tools', '',
+  '--model', 'haiku',
+  '--system-prompt', 'Answer with one word.',
+];
+const PROBED_WITHIN = 60 * 1000;
+let probeHome = null;
+
+const envFor = (token) => {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_') && name !== 'CLAUDE_CODE_OAUTH_TOKEN'),
+  );
+  return token ? { ...env, CLAUDE_CODE_OAUTH_TOKEN: token } : env;
+};
+
+/** Measures the account by a turn of its own; resolves with the models Claude Code offered it. */
+export const probed = (id, binary) =>
+  new Promise((resolve) => {
+    const token = tokenOf(id);
+    if (!token) {
+      resolve(null);
+      return;
+    }
+    probeHome ??= mkdtempSync(join(tmpdir(), 'ponistra-measure-'));
+    const child = spawn(binary, PROBE, { cwd: probeHome, env: { ...envFor(token), HOME: probeHome }, stdio: ['pipe', 'pipe', 'pipe'] });
+    let rest = '';
+    let errors = '';
+    let models = null;
+    let told = false;
+    const done = (error = null) => {
+      clearTimeout(late);
+      if (error && !told) {
+        console.error(`the account ${id} was not measured (${error}): ${errors.trim().split('\n').at(-1) ?? ''}`);
+        measured.set(id, { ...(measured.get(id) ?? { windows: [], at: null }), error: error.slice(0, 60) });
+      }
+      child.kill('SIGTERM');
+      resolve(models);
+    };
+    const late = setTimeout(() => done('unanswered'), PROBED_WITHIN);
+    child.stdin.on('error', () => {});
+    child.once('error', (error) => done(String(error.code ?? 'unread')));
+    child.once('exit', () => done(told ? null : 'not_signed_in'));
+    child.stderr.setEncoding('utf8').on('data', (part) => {
+      errors = (errors + part).slice(-2000);
+    });
+    child.stdout.setEncoding('utf8').on('data', (part) => {
+      rest += part;
+      let at;
+      while ((at = rest.indexOf('\n')) >= 0) {
+        const line = rest.slice(0, at);
+        rest = rest.slice(at + 1);
+        let message;
+        try {
+          message = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (message.type === 'control_response' && message.response?.request_id === 'models') models = message.response.response ?? null;
+        else if (message.type === 'rate_limit_event') {
+          heard(id, message.rate_limit_info);
+          told = true;
+        } else if (message.type === 'result') done(told ? null : 'unread: rate_limit_event');
+      }
+    });
+    child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } })}\n`);
+    child.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Hi' }] }, parent_tool_use_id: null, session_id: '' })}\n`);
+  });
+
+/** The environment a chat on the account runs in: its token, or Claude Code's own sign-in. */
+export const environmentOf = (id) => envFor(id ? tokenOf(id) : null);
+
+// An account is added by `claude setup-token`, which draws in a terminal only: it runs in a
+// pseudo-terminal of its own, in a home of its own so that it touches nothing of the owner's sign-in,
+// says the address to open in the browser of the account meant, and takes back the code the
+// sign-in page shows, `code#state`, to print the token.
+let adding = null;
+
+const plain = (said) => said.replace(/\x1b\][^\x07]*\x07/g, '').replace(/\x1b\[[0-9;?>]*[A-Za-z]/g, ' ');
+
+/** The account being added, {name, url, finishing, refused}, null with none. */
+export const addingOf = () => (adding ? { name: adding.name, url: adding.url, finishing: adding.finishing, refused: adding.refused } : null);
+
+/** Starts adding an account of the name; the address to open comes in `addingOf()`. */
+export const add = (name, binary, onChange) => {
+  const given = String(name ?? '').trim();
+  if (!NAME.test(given)) throw refused('invalid_name');
+  if (storeOf().accounts.some((each) => each.name === given)) throw refused('name_taken');
+  adding?.end();
+  const own = { name: given, url: null, finishing: false, refused: null, said: '', child: null, end: () => {} };
+  adding = own;
+  onChange();
+  // The terminal's own module, loaded where an account is added rather than with this service.
+  import('node-pty').then(
+    ({ default: pty }) => adding === own && signingIn(own, pty, binary, onChange),
+    (error) => {
+      console.error('no pseudo-terminal to add the account in', error);
+      if (adding === own) adding = { ...own, refused: 'not_started' };
+      onChange();
+    },
+  );
+};
+
+const signingIn = (own, pty, binary, onChange) => {
+  const home = mkdtempSync(join(tmpdir(), 'ponistra-account-'));
+  const child = pty.spawn(binary, ['setup-token'], {
+    name: 'xterm-256color',
+    cols: 1000,
+    rows: 50,
+    cwd: home,
+    env: { ...envFor(null), HOME: home, TERM: 'xterm-256color' },
+  });
+  own.child = child;
+  const late = setTimeout(() => own.end('not_started'), LOGIN_STARTED_WITHIN);
+  const gone = setTimeout(() => own.end('timed_out'), LOGIN_WITHIN);
+  own.end = (why = null) => {
+    clearTimeout(late);
+    clearTimeout(gone);
+    clearTimeout(own.waiting);
+    try {
+      child.kill();
+    } catch {
+      // Gone already.
+    }
+    rmSync(home, { recursive: true, force: true });
+    if (adding !== own) return;
+    adding = why ? { ...own, url: null, finishing: false, refused: why, end: () => {} } : null;
+    onChange();
+  };
+  child.onData((part) => {
+    own.said = (own.said + part).slice(-20000);
+    const url = own.url ?? LOGIN.exec(own.said)?.[0];
+    if (url && !own.url) {
+      own.url = url;
+      clearTimeout(late);
+      onChange();
+    }
+    if (own.finishing && REFUSED.test(plain(own.said))) {
+      own.end('code_refused');
+      return;
+    }
+    const token = own.finishing ? PRINTED.exec(plain(own.said))?.[0] : null;
+    if (!token) return;
+    try {
+      added(own.name, token);
+      own.end();
+    } catch (error) {
+      console.error('the account was not kept', error);
+      own.end('not_kept');
+    }
+  });
+  child.onExit(({ exitCode }) => {
+    // Claude Code writes into its home as it is killed, after `end` removed it.
+    rmSync(home, { recursive: true, force: true });
+    if (adding !== own) return;
+    console.error(`Claude Code did not give a token (${exitCode}): ${plain(own.said).trim().split(/\s{2,}/).at(-1) ?? ''}`);
+    own.end('not_signed_in');
+  });
+};
+
+// The page the sign-in ends on may be brought back whole rather than the code it shows.
+const codeOf = (given) => {
+  try {
+    const address = new URL(given);
+    const code = address.searchParams.get('code');
+    const state = address.searchParams.get('state');
+    return code && state ? `${code}#${state}` : given;
+  } catch {
+    return given;
+  }
+};
+
+/** Gives the sign-in the code its page showed; the token it prints is kept as the account. */
+export const finish = (answer, onChange) => {
+  const given = codeOf(String(answer ?? '').trim());
+  if (!CODE.test(given) || !given.includes('#')) throw refused('invalid_address');
+  const own = adding;
+  if (!own?.url || own.refused || own.finishing) throw refused('not_signing_in');
+  own.finishing = true;
+  own.said = '';
+  own.child.write(given);
+  setTimeout(() => own.child.write('\r'), 200).unref();
+  own.waiting = setTimeout(() => own.end('invalid_address'), TOKEN_WITHIN);
+  onChange();
+};
+
+/** Gives up adding the account, or forgets why the last one failed. */
+export const cancelled = () => {
+  if (!adding) return;
+  if (adding.refused) {
+    adding = null;
+    return;
+  }
+  const own = adding;
+  adding = null;
+  own.end();
+};

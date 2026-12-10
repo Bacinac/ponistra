@@ -44,10 +44,10 @@ from apps.reader import client as reading
 from apps.users.sessions import CONFIRMED as CONFIRMED_AT
 from apps.users.sessions import fresh
 
-from . import kept, plans, remote, sheets
+from . import accounts, kept, plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
-from .models import Aside, Command, Hidden, Limits, Removal, Sheet
+from .models import Account, Aside, Command, Hidden, Limits, Removal, Sheet
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +65,7 @@ MODEL = re.compile(r"[A-Za-z0-9._:/-]{1,60}")
 ENGINE = re.compile(r"[a-z]{1,20}")
 # What the browser brought back from an engine's sign-in: the address it was sent to, or a code.
 ADDRESS = re.compile(r"[\x21-\x7e]{1,4096}")
+ACCOUNT_NAME = re.compile(r"[^\n\r\t]{1,40}")
 HASH = re.compile(r"[0-9a-f]{64}")
 BY_NAME = icu.Collator.createInstance(icu.Locale("hr"))
 LISTED = 50
@@ -201,7 +202,57 @@ async def projects(request):
         project["plan"] = plans.get(project.get("name"))
     await database(_aside)(request.user, found)
     listed["hidden"] = await database(_hidden)(request.user)
+    if listed.get("accounts"):
+        listed["accounts"] = await database(_accounts)(listed["accounts"])
     return JsonResponse(listed)
+
+
+def _accounts(listed: list) -> list:
+    """The workspace's accounts with what the owner chose of them: the standard, and the one chats
+    run on by hand."""
+    chosen = {each.key: each for each in Account.objects.all()}
+    standard = accounts.standard_of(list(Account.objects.order_by("pk")))
+    return [
+        {
+            **each,
+            "standard": standard is not None and each.get("id") == standard.key,
+            "pinned": bool(chosen.get(each.get("id")) and chosen[each.get("id")].pinned),
+        }
+        for each in listed
+        if isinstance(each, dict)
+    ]
+
+
+def _chose(given: dict) -> None:
+    key = given.get("key")
+    if not isinstance(key, str) or not Account.objects.filter(key=key).exists():
+        raise Refused(404, "no_account")
+    if "standard" in given:
+        if given["standard"] is not True:
+            raise Refused(400, "invalid_standard")
+        with transaction.atomic():
+            Account.objects.exclude(key=key).update(standard=False)
+            Account.objects.filter(key=key).update(standard=True)
+    elif "pinned" in given:
+        if not isinstance(given["pinned"], bool):
+            raise Refused(400, "invalid_pinned")
+        with transaction.atomic():
+            Account.objects.update(pinned=False)
+            if given["pinned"]:
+                Account.objects.filter(key=key).update(pinned=True)
+    else:
+        raise Refused(400, "invalid_choice")
+    accounts.steer(accounts.active_now())
+
+
+@api("POST")
+async def account(request):
+    """The owner choosing of the workspace's Claude accounts the standard one, or the one chats run
+    on whatever the rule says, or none such again (PJ17)."""
+    if not owns(request.user):
+        return JsonResponse({"error": "not_the_owner"}, status=403)
+    await database(_chose)(body(request))
+    return HttpResponse(status=204)
 
 
 def _hidden(user) -> list[str]:
@@ -772,11 +823,27 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
             carried["engine"] = _engine(given["engine"])
     elif kind == Kind.SIGNIN:
         fields["text"] = _engine(given.get("text"))
+        named = given.get("account")
+        if named is not None:
+            if not isinstance(named, str) or not ACCOUNT_NAME.fullmatch(named.strip()):
+                raise Refused(400, "invalid_name")
+            carried["account"] = named.strip()
+        if given.get("cancel") is True:
+            carried["cancel"] = True
         address = given.get("address")
         if address is not None:
             if not isinstance(address, str) or not ADDRESS.fullmatch(address.strip()):
                 raise Refused(400, "invalid_address")
             carried["address"] = address.strip()
+    elif kind == Kind.ACCOUNT:
+        # The owner only forgets an account here; which one chats run on the rule tells.
+        key = given.get("text")
+        if not isinstance(key, str) or not Account.objects.filter(key=key).exists():
+            raise Refused(404, "no_account")
+        if given.get("remove") is not True:
+            raise Refused(400, "invalid_command")
+        fields["text"] = key
+        carried["remove"] = True
     elif kind == Kind.SAY:
         fields["text"] = _text(given)
     elif kind == Kind.ANSWER:
@@ -947,7 +1014,7 @@ def limits_kept(given) -> None:
         logger.warning("the workspace told limits of a shape not known: %r", given)
         return
     Limits.objects.get_or_create(
-        at=at, defaults={"windows": windows, "credits": credits and dict(credits)}
+        account="", at=at, defaults={"windows": windows, "credits": credits and dict(credits)}
     )
 
 
@@ -1007,6 +1074,8 @@ def changed(request):
     if isinstance(said, dict):
         reported(said.get("commands"))
         limits_kept(said.get("limits"))
+        if "accounts" in said and (active := accounts.kept(said["accounts"])) is not None:
+            accounts.steer(active or None)
     # live reaches this module through the users' session, which says where the workspace is.
     from apps.collab.live import CHANGES
 

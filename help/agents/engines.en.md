@@ -14,6 +14,18 @@ The accounts of the engines that run the chats in Projects, Claude Code (Anthrop
 
 If the sign-in does not start, the reason stands below, and {t:workspace.engines.signIn} starts it again. {t:tree.cancel} closes the sign-in.
 
+### Claude accounts
+
+Claude Code can run on several plans, each on its own account, and the workspace chooses itself which one the chats run on.
+
+1. Under {t:workspace.accounts} press {t:workspace.accounts.add}.
+2. Type the {t:workspace.accounts.name}, for instance the plan's name, and press {t:workspace.engines.signIn}.
+3. When {t:workspace.engines.open} shows, open it in a browser signed in to that account and allow access.
+4. Paste the code the page shows into {t:workspace.engines.address} and press {t:workspace.engines.finish}. The account stands in the list.
+5. In the row's menu ({t:tree.actions}), {t:workspace.accounts.makeStandard} sets the account the chats run on when there is no reason for another, and {t:workspace.accounts.remove} removes it once you answer the question {t:workspace.accounts.removeTitle} The account then {t:workspace.accounts.removeWarning} While no account has been added, it says {t:workspace.accounts.none} Beside an account stands {t:workspace.accounts.active} while the chats run on it and {t:workspace.accounts.standard} for the default.
+
+Which account the chats run on can also be set by hand in the side bar of Projects, in the menu {t:workspace.accounts.chosen} beside the limits' heading: {t:workspace.accounts.automatic} leaves it to the rule, an account's name holds every chat on it.
+
 ### Usage in the side bar
 
 1. Find the engine in the list under {t:settings.engines}.
@@ -22,6 +34,19 @@ If the sign-in does not start, the reason stands below, and {t:workspace.engines
 ## How it works
 
 The engine keeps its sign-in itself in the workspace, with its official tool (`claude auth login`, Codex's sign-in, `agy acp --login`); Ponistra only carries the code or address you paste and holds none of the engine's tokens.
+
+A Claude account signs in with the token `claude setup-token` issues for a year. The sign-in runs in a temporary folder of its own, so it leaves the owner's sign-in in the workspace alone, and the workspace keeps the token to itself, in a file only it reads, and gives it to a chat as it starts. Ponistra never sees the tokens.
+
+With at least one account, Ponistra decides after every measure which one the chats run on, in this order:
+
+1. The account chosen by hand in the side bar, while it is chosen.
+2. An account other than the default whose remaining weekly limit would not be spent by its reset at the pace the chats spend it, counting that the five-hour window allows no more than one window's spending in five hours. Such an account stays first until its weekly limit resets. Of several, the one whose weekly limit resets first.
+3. The default account.
+4. Any other account with room, the one resetting first.
+
+An account has room while its weekly limit is below 100 % and its five-hour window below 95 %. So the chats move to another account when the default is full or another account's five-hour window nears its end, and come back once the window resets. An idle chat moves at once, a working one after its turn, going on in the same chat. A chat a limit stopped mid-task goes on by itself once the account it runs on has room, another account included. When no account has room, the chats wait for a reset.
+
+The workspace reads each account's limits from the chats' own answers; an account whose measure is old, the active one after five minutes and the others after half an hour, it measures with one short question to the smallest model.
 
 The side bar of Projects shows the usage of every engine signed in for which you did not untick {t:workspace.engines.limits}, each under its company's name and in the same look. An engine not signed in does not stand in the side bar. The choice is your account's and reaches every open page of Projects at once.
 
@@ -35,6 +60,12 @@ The side bar of Projects shows the usage of every engine signed in for which you
 - {t:workspace.refused.timed_out} The sign-in took too long; start it again.
 - {t:workspace.refused.not_installed} The engine could not be installed in the workspace.
 - When no engine is signed in, it says: {t:workspace.engines.none}
+- {t:workspace.refused.invalid_name} An account's name has 1 to 40 characters on one line.
+- {t:workspace.refused.name_taken} Each account has a name of its own.
+- {t:workspace.refused.code_refused} The account's page did not accept the code, for instance as it is incomplete or from an earlier sign-in.
+- {t:workspace.refused.not_kept} The sign-in gave no token; start it again.
+- {t:workspace.refused.no_account} and {t:workspace.refused.invalid_account} The account was removed meanwhile.
+- An account's pace is known only once the chats on it have spent at least two per cent of its weekly limit; until then it counts as one to spend, so the chats move to it to measure it.
 
 ## Related
 

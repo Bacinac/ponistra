@@ -14,6 +14,18 @@ Računi pogona koji vode razgovore u Projektima, Claude Code (Anthropic), Codex 
 
 Ako se prijava ne pokrene, ispod stoji razlog, a {t:workspace.engines.signIn} je pokreće ponovno. {t:tree.cancel} zatvara prijavu.
 
+### Računi za Claude
+
+Claude Code može raditi na više pretplata, svaka na svom računu, a radni prostor sam bira na kojoj razgovori rade.
+
+1. Pod {t:workspace.accounts} pritisnite {t:workspace.accounts.add}.
+2. Upišite {t:workspace.accounts.name}, primjerice ime pretplate, i pritisnite {t:workspace.engines.signIn}.
+3. Kad se pojavi {t:workspace.engines.open}, otvorite je u pregledniku prijavljenom na taj račun i dopustite pristup.
+4. Zalijepite kôd koji stranica pokaže u {t:workspace.engines.address} i pritisnite {t:workspace.engines.finish}. Račun stoji u popisu.
+5. Na izborniku retka ({t:tree.actions}) {t:workspace.accounts.makeStandard} određuje račun na kojemu razgovori rade kad nema razloga za drugi, a {t:workspace.accounts.remove} ga uklanja kad potvrdite pitanje {t:workspace.accounts.removeTitle} Račun tada {t:workspace.accounts.removeWarning} Dok nijedan račun nije dodan, piše {t:workspace.accounts.none} Uz račun stoji {t:workspace.accounts.active} kad razgovori rade na njemu i {t:workspace.accounts.standard} za zadani.
+
+Na kojemu računu razgovori rade, može se odrediti i ručno u bočnoj traci Projekata, na izborniku {t:workspace.accounts.chosen} uz naslov limita: {t:workspace.accounts.automatic} prepušta izbor pravilu, a ime računa drži sve razgovore na njemu.
+
 ### Potrošnja u bočnoj traci
 
 1. U popisu pod {t:settings.engines} pronađite pogon.
@@ -22,6 +34,19 @@ Ako se prijava ne pokrene, ispod stoji razlog, a {t:workspace.engines.signIn} je
 ## Kako radi
 
 Prijavu čuva sam pogon u radnom prostoru, svojim službenim alatom (`claude auth login`, prijava Codexa, `agy acp --login`); Ponistra prenosi samo kôd ili adresu koju zalijepite i tokene pogona ne drži.
+
+Račun za Claude prijavljuje se tokenom koji `claude setup-token` izda za godinu dana. Prijava teče u zasebnoj privremenoj mapi, pa prijavu vlasnika u radnom prostoru ne dira, a token radni prostor drži samo kod sebe, u datoteci koju čita samo on, i daje ga razgovoru pri pokretanju. Ponistra tokene ne vidi.
+
+Kad postoji barem jedan račun, Ponistra po svakom mjerenju odlučuje na kojemu razgovori rade, ovim redom:
+
+1. Račun izabran ručno u bočnoj traci, dok god je izabran.
+2. Račun koji nije zadani i čiji ostatak tjednog limita do obnove ne bi bio potrošen tempom kojim ga razgovori troše, uz to da petosatni prozor ne dopušta više od jednog prozora potrošnje u pet sati. Takav račun ostaje na redu do obnove svog tjednog limita. Od više takvih ide onaj čiji se tjedni limit prvi obnavlja.
+3. Zadani račun.
+4. Bilo koji drugi račun koji ima mjesta, prvi onaj koji se prvi obnavlja.
+
+Račun ima mjesta dok mu je tjedni limit ispod 100 % i petosatni prozor ispod 95 %. Zato razgovori prelaze na drugi račun kad je zadani pun ili se petosatni prozor drugog računa približi kraju, a vraćaju se kad se prozor obnovi. Razgovor koji ne radi prelazi odmah, a onaj koji radi nakon svog koraka, nastavljajući isti razgovor. Razgovor koji je limit zaustavio usred posla nastavlja sam čim račun na kojemu radi ima mjesta, i kad je to drugi račun. Kad nijedan račun nema mjesta, razgovori čekaju obnovu.
+
+Limite svakog računa radni prostor čita iz odgovora samih razgovora; račun čije je mjerenje staro, aktivni nakon pet minuta, a ostali nakon pola sata, izmjeri jednim kratkim upitom najmanjem modelu.
 
 Bočna traka Projekata pokazuje potrošnju svakog prijavljenog pogona kojemu niste isključili {t:workspace.engines.limits}, svaku pod imenom tvrtke i u istom obliku. Pogon koji nije prijavljen u bočnoj traci ne stoji. Izbor vrijedi za vaš račun i stiže na svaku otvorenu stranicu Projekata odmah.
 
@@ -35,6 +60,12 @@ Bočna traka Projekata pokazuje potrošnju svakog prijavljenog pogona kojemu nis
 - {t:workspace.refused.timed_out} Prijava je trajala predugo; pokrenite je ponovno.
 - {t:workspace.refused.not_installed} Pogon se nije uspio instalirati u radni prostor.
 - Kad nijedan pogon nije prijavljen, piše: {t:workspace.engines.none}
+- {t:workspace.refused.invalid_name} Naziv računa ima od 1 do 40 znakova u jednom retku.
+- {t:workspace.refused.name_taken} Svaki račun ima svoj naziv.
+- {t:workspace.refused.code_refused} Stranica računa nije prihvatila kôd, primjerice jer je nepotpun ili iz ranije prijave.
+- {t:workspace.refused.not_kept} Prijava nije dala token; pokrenite je ponovno.
+- {t:workspace.refused.no_account} i {t:workspace.refused.invalid_account} Račun je u međuvremenu uklonjen.
+- Tempo računa poznat je tek kad su razgovori na njemu potrošili barem dva posto tjednog limita; dotad se računa da ga treba trošiti, pa razgovori na njega prijeđu da ga izmjere.
 
 ## Povezano
 

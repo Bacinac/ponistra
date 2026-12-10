@@ -11,8 +11,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentOf, Engine, modelIn, modelsIn, reasonOf } from './acp.mjs';
+import { accountsOf, activated, activeAccount, add, addingOf, cancelled, finish, limitsOf, removed } from './accounts.mjs';
 import { antigravity } from './antigravity.mjs';
-import { claude } from './chats.mjs';
+import { accountMoved, claude } from './chats.mjs';
 import { codex } from './codex.mjs';
 import { Record, recordFound } from './recorded.mjs';
 
@@ -87,6 +88,8 @@ class Chat {
     this.queued = new Map();
     // What it says in a turn Ponistra asked of it (`written`), its words after its last tool.
     this.writing = null;
+    // When a turn of its own ended at the plan's limit, {at, account}, until it is told to go on.
+    this.limited = null;
   }
 
   /** From a message written to it until it ends the turn that message began. */
@@ -330,10 +333,12 @@ const sent = (chat, prompt, messageId) => {
     return null;
   }
   chat.prompts++;
+  chat.limited = null;
   chat.record?.said(prompt);
   return engine
     .prompt(chat.session, prompt, messageId)
     .then((answer) => {
+      if (answer?._meta?.ponistra?.limited === true) chat.limited = { at: new Date().toISOString(), account: activeAccount() };
       chat.record?.ended(answer?.stopReason);
       if (answer?.stopReason === 'end_turn' && chat.prompts === 1 && !chat.held.length) heard(chat, 'stop');
       return answer?.stopReason ?? null;
@@ -584,7 +589,7 @@ const stated = (name, given) => {
 const usageFrom = (before, found) =>
   found.error
     ? { windows: before?.windows ?? [], credits: before?.credits ?? null, error: found.error, at: before?.at ?? null }
-    : { windows: found.windows, credits: found.credits, error: null, at: new Date().toISOString() };
+    : { windows: found.windows, credits: found.credits, error: null, at: found.at ?? new Date().toISOString() };
 
 /** Whether the engine cannot take a turn, as far as is known: signed out, or one of its plan's
     own windows full. */
@@ -617,7 +622,69 @@ const measureClaude = async () => {
     changed();
   }
   const installed = Boolean(claude.installed());
-  stated(STANDARD, { installed, signedIn: installed ? !found.error || found.windows !== null : false, usage: usageFrom(stateOf(STANDARD).usage, found) });
+  stated(STANDARD, {
+    installed,
+    // An account kept is a sign-in of its own, whatever its last measure said; its row says that.
+    signedIn: installed ? accountsOf().length > 0 || !found.error || found.windows !== null : false,
+    usage: usageFrom(stateOf(STANDARD).usage, found),
+  });
+  relieved();
+};
+
+// What a chat stopped at the plan's limit is told once the account chats run on has room again.
+const RELIEVED = 'Pretplata opet ima mjesta. Nastavi zadatak od mjesta gdje si stao.';
+
+// The chats a limit stopped go on once the limits of the account chats run on leave room: measured
+// after it, or of another account than the one it stopped on.
+const relieved = () => {
+  const usage = stateOf(STANDARD).usage;
+  if (!usage?.at || usage.error || spent(STANDARD)) return;
+  const account = activeAccount();
+  for (const chat of hosted.values())
+    if (chat.limited && (chat.limited.at < usage.at || chat.limited.account !== account) && !chat.prompts) {
+      chat.limited = null;
+      try {
+        say(chat, RELIEVED);
+      } catch (error) {
+        console.error(`the chat ${chat.session} was not told to go on`, error);
+      }
+    }
+};
+
+/** Claude's accounts, each with its limits as its chats or a measure last told them, and the one
+    being added. */
+export const accountsListed = () => ({
+  accounts: accountsOf().map((account) => ({ ...account, usage: limitsOf(account.id) })),
+  adding: addingOf(),
+});
+
+const accountsChanged = () => {
+  changed();
+  void measured();
+};
+
+/** Chats run on the account from now on: those idle go on there at once, those at work after
+    their turn. */
+export const accountUsed = (id) => {
+  if (!activated(id)) return;
+  accountMoved();
+  accountsChanged();
+};
+
+/** The account forgotten; chats on it go on on the one chats run on now. */
+export const accountRemoved = (id) => {
+  removed(id);
+  accountMoved();
+  accountsChanged();
+};
+
+/** Starts adding a Claude account by its own sign-in, or ends it with the code its page showed. */
+export const accountAdded = (name, address) => {
+  if (typeof address === 'string') finish(address, accountsChanged);
+  else if (name === null) {
+    cancelled();
+    changed();
+  } else add(name, claude.agent(), accountsChanged);
 };
 
 // An engine that names its models only in a session is asked by a session opened in the home and

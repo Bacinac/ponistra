@@ -117,6 +117,97 @@ test("an engine's limits are taken out of the side bar of Projects and put back"
   expect(asked).toEqual([{ name: 'claude', limits: true }]);
 });
 
+test('a Claude account is added by its own sign-in, made the default and removed', async () => {
+  const asked: Asked[] = [];
+  const USAGE = { at: null, windows: [], error: null };
+  let accounts = [
+    { id: 'aaaa0001', name: 'Max', active: true, usage: USAGE, standard: true, pinned: false },
+  ];
+  let adding: { name: string; url: string | null; finishing: boolean; refused: null } | null = null;
+  serve({
+    'GET /api/workspace/projects': () => ({
+      projects: [],
+      engines: [CLAUDE],
+      hidden: [],
+      accounts,
+      adding,
+    }),
+    'POST /api/workspace/commands': async (request: Request) => {
+      const given = (await request.json()) as Asked;
+      asked.push(given);
+      if (given.account)
+        adding = {
+          name: 'Ultra',
+          url: 'https://claude.example/oauth/authorize',
+          finishing: false,
+          refused: null,
+        };
+      if (given.address) {
+        adding = null;
+        accounts = [
+          ...accounts,
+          {
+            id: 'aaaa0002',
+            name: 'Ultra',
+            active: false,
+            usage: USAGE,
+            standard: false,
+            pinned: false,
+          },
+        ];
+      }
+      if (given.remove) accounts = accounts.filter((each) => each.id !== given.text);
+      return { ...COMMAND, ...given, id: asked.length, state: 'done' };
+    },
+    'POST /api/workspace/account': async (request: Request) => {
+      const given = (await request.json()) as { key: string };
+      asked.push(given);
+      accounts = accounts.map((each) => ({ ...each, standard: each.id === given.key }));
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { user } = open('/settings/engines', OWNER);
+  const section = await screen.findByRole('region', { name: 'Računi za Claude' });
+  const list = within(section).getByRole('list', { name: 'Računi za Claude' });
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+  ).toEqual(['Maxaktivan · zadani']);
+  await user.click(within(section).getByRole('button', { name: 'Dodaj račun' }));
+  await user.type(within(section).getByRole('textbox', { name: 'Naziv računa' }), 'Ultra');
+  await user.click(within(section).getByRole('button', { name: 'Prijava' }));
+  const link = await within(section).findByRole('link', { name: 'Otvorite stranicu prijave' });
+  expect(link.getAttribute('href')).toBe('https://claude.example/oauth/authorize');
+  await user.type(
+    within(section).getByRole('textbox', { name: 'Adresa ili kôd iz preglednika' }),
+    'code#state',
+  );
+  await user.click(within(section).getByRole('button', { name: 'Dovrši' }));
+  const ultra = await within(list).findByText('Ultra');
+  await user.click(within(ultra.closest('li')!).getByRole('button', { name: 'Radnje' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Postavi kao zadani' }));
+  await waitFor(() =>
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Maxaktivan', 'Ultrazadani']),
+  );
+  await user.click(
+    within(within(list).getByText('Max').closest('li')!).getByRole('button', { name: 'Radnje' }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: 'Ukloni' }));
+  await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
+  await waitFor(() => expect(within(list).queryByText('Max')).toBeNull());
+  expect(asked).toEqual([
+    { kind: 'signin', text: 'claude', account: 'Ultra' },
+    { kind: 'signin', text: 'claude', address: 'code#state' },
+    { key: 'aaaa0002', standard: true },
+    { kind: 'account', text: 'aaaa0001', remove: true },
+  ]);
+});
+
 test('the engines are a page of Settings only for the owner of a workspace', async () => {
   serve({ 'GET /api/agents/clients': () => ({ url: '', clients: [] }) });
   open('/settings/agents', { workspace: false });
