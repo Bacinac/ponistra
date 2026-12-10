@@ -45,7 +45,7 @@ def authenticator(request):
         if kept:
             entries.wrote(Kind.AUTHENTICATOR_REMOVED, request=request, subject=user)
         return HttpResponse(status=204)
-    return JsonResponse(describe(found))
+    return JsonResponse(describe(found, request.user))
 
 
 @api("POST", due=True)
@@ -61,4 +61,4 @@ def confirmed(request):
     settle(request)
     entries.wrote(Kind.AUTHENTICATOR_ADDED, request=request, subject=request.user)
     notices.tell([request.user.pk], Notice.Kind.SECURITY, {"event": "authenticator"})
-    return JsonResponse(describe(found))
+    return JsonResponse(describe(found, request.user))

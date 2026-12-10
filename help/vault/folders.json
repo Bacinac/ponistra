@@ -7,7 +7,7 @@
     "vault.moveNote"
   ],
   "describes": {
-    "frontend/src/vault/page.tsx#VaultOpen": "85ae65cdfbec",
+    "frontend/src/vault/page.tsx#VaultOpen": "6fb27014c4bb",
     "frontend/src/vault/page.tsx#Items": "0ed1eb05a2ed",
     "frontend/src/vault/page.tsx#MoveDialog": "0e1354eff0eb",
     "frontend/src/choice.tsx#useChoice": "5c665da8064b",

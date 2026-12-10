@@ -119,6 +119,13 @@ export function RuleForm({
     (to !== 'rest' || ready.rest) &&
     /^\d{2}:\d{2}$/.test(at) &&
     KEEPS.every((each) => Number.isInteger(keep[each]) && keep[each] >= 0);
+  const unchanged =
+    kept &&
+    !signed &&
+    !password &&
+    !Object.values(secrets).some((each) => each.trim()) &&
+    at === rule!.at &&
+    KEEPS.every((each) => keep[each] === rule!.keep[each]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -291,7 +298,11 @@ export function RuleForm({
         <Failure error={save.error ?? leaving.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || save.isPending}>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={!valid || unchanged || save.isPending}
+          >
             {t('machine.backup.save')}
           </button>
         </div>

@@ -1663,6 +1663,7 @@ test('a chat is renamed from its menu', async () => {
   await user.click(await screen.findByRole('menuitem', { name: 'Preimenuj' }));
   const dialog = await screen.findByRole('dialog', { name: 'Preimenuj' });
   const name = within(dialog).getByRole('textbox');
+  expect(within(dialog).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.clear(name);
   await user.type(name, 'Tablice za izvoz');
   await user.click(within(dialog).getByRole('button', { name: 'Spremi' }));
@@ -1801,6 +1802,7 @@ test('the owner writes a record of the memory through the one form', async () =>
   await within(region).findByText('U ovom opsegu nema zapisa.');
   await user.click(within(region).getByRole('button', { name: 'Novi zapis' }));
   const dialog = await screen.findByRole('dialog', { name: 'Novi zapis' });
+  expect(within(dialog).getByRole('button', { name: 'Izradi' })).toHaveProperty('disabled', true);
   await user.type(within(dialog).getByLabelText('Ime'), 'jezik');
   await user.type(within(dialog).getByLabelText('Sažetak'), 'Odgovaraj na hrvatskom.');
   await user.type(within(dialog).getByLabelText('Zašto'), 'Čitatelji su hrvatski.');
@@ -1822,6 +1824,12 @@ test('the owner writes a record of the memory through the one form', async () =>
   within(fresh).getByText('nikad korišten');
   const used = within(region).getByText('Push čeka vrata.').closest('button')!;
   within(used).getByText(/^3 · 30\. stu/);
+  fireEvent.contextMenu(used);
+  await user.click(await screen.findByRole('menuitem', { name: 'Uredi' }));
+  const record = await screen.findByRole('dialog');
+  expect(within(record).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
+  await user.clear(within(record).getByLabelText('Zašto'));
+  expect(within(record).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', false);
 });
 
 test('a phone keeps the overview and the conversation in the row and the other views in a menu', async () => {

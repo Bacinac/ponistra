@@ -27,7 +27,7 @@ Aplikacija za autentifikaciju na telefonu daje kôd koji prijava lozinkom traži
 ### Uklanjanje
 
 1. U Postavkama, pod {t:settings.signIn}, uz {t:authenticator.title} piše {t:authenticator.since} i datum dodavanja.
-2. Pritisnite {t:authenticator.remove} i potvrdite u dijalogu {t:authenticator.removeTitle} Ponistra može zatražiti potvrdu da ste to vi.
+2. Pritisnite {t:authenticator.remove} i potvrdite u dijalogu {t:authenticator.removeTitle} Ponistra može zatražiti potvrdu da ste to vi. Gumb je zasivljen dok instalacija traži drugi korak, a pristupni ključ nemate.
 
 ## Kako radi
 

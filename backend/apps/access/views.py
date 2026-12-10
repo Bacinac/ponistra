@@ -21,6 +21,7 @@ def describe(grant: Grant) -> dict:
         "grantee": rights.grantee(grant),
         "role": grant.role,
         "download": grant.download,
+        "last_owner": rights.orphaned(Grant.objects.filter(pk=grant.pk)).exists(),
     }
 
 

@@ -222,7 +222,7 @@ function KeyForm({
           >
             {t('tree.cancel')}
           </button>
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || !key.trim()} className={primaryButton}>
             {t('ai.save')}
           </button>
         </form>

@@ -11,6 +11,8 @@ import { errorMessage } from './tree';
 interface Kept {
   authenticator: boolean;
   confirmed_at: string | null;
+  /** Whether the policy lets it go, the user having another second factor or needing none. */
+  removable: boolean;
 }
 
 interface Made {
@@ -69,7 +71,12 @@ export function Authenticator({ onAdded, headed }: { onAdded?: () => void; heade
 
   const added = kept.data?.authenticator;
   const action = added ? (
-    <button type="button" onClick={() => setRemoving(true)} className={button}>
+    <button
+      type="button"
+      disabled={!kept.data?.removable}
+      onClick={() => setRemoving(true)}
+      className={button}
+    >
       {t('authenticator.remove')}
     </button>
   ) : (

@@ -65,6 +65,7 @@ Između izvora prenosi poslužitelj, ne preglednik, pa prijenos teče i kad zatv
 
 1. U izborniku mape, ili praznog dijela popisa za otvorenu mapu, pritisnite {t:files.bookmark}.
 2. Oznaka se pojavljuje pod {t:files.bookmarks} u stablu i na početku stranice, i vodi ravno u tu mapu.
+3. {t:files.bookmark} je zasivljeno za mapu koja je već među oznakama i kad ih je već 200.
 3. Desni ili dugi pritisak na oznaku u stablu nudi {t:files.unbookmark}
 
 ### Ostale radnje

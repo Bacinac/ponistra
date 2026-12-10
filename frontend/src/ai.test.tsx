@@ -83,4 +83,11 @@ test('an administrator bounds what each user may spend in a month, or lifts the 
   await user.click(within(form).getByRole('button', { name: 'Spremi' }));
 
   await expect.poll(() => sent).toEqual([{ monthly: 12.5 }, { monthly: null }]);
+
+  await user.click(screen.getAllByRole('button', { name: 'Promijeni ključ' })[0]);
+  const key = screen.getByLabelText('API ključ tvrtke Anthropic');
+  const save = within(key.closest('form')!).getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.type(key, 'sk-ant-1');
+  expect(save).toHaveProperty('disabled', false);
 });

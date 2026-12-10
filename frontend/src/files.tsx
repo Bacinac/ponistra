@@ -628,6 +628,7 @@ export interface Desk {
   /** The source entries dragged from another pane come from. */
   sourceOf: (key: string) => FileSource | undefined;
   bookmark: (source: FileSource, path: string) => void;
+  bookmarkable: (source: FileSource, path: string) => boolean;
 }
 
 export const DeskContext = createContext<Desk | null>(null);
@@ -981,6 +982,7 @@ export function FileBrowser({
           <MenuItem
             icon={Bookmark}
             label={t('files.bookmark')}
+            disabled={!desk.bookmarkable(source, path)}
             onSelect={() => desk.bookmark(source, path)}
           />
         </>
@@ -1057,6 +1059,7 @@ export function FileBrowser({
                 <MenuItem
                   icon={Bookmark}
                   label={t('files.bookmark')}
+                  disabled={!desk.bookmarkable(source, paths[0])}
                   onSelect={() => desk.bookmark(source, paths[0])}
                 />
               </>
@@ -1549,7 +1552,7 @@ export function FileBrowser({
           <NameDialog
             heading={t('tree.rename')}
             submitLabel={t('tree.save')}
-            initial={dialog.label}
+            held={dialog.label}
             maxLength={255}
             onSubmit={(name) => source.rename(within(path, dialog.name), within(path, name))}
             onDone={() => {

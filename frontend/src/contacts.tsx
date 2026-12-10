@@ -36,6 +36,7 @@ import { button, field, iconButton, primaryButton } from './styles';
 import { errorMessage, codeText } from './tree';
 import { useFilePicker } from './upload';
 import { SearchField } from './searchField';
+import { same } from './same';
 
 type Kind = 'email' | 'phone' | 'address' | 'url';
 
@@ -946,6 +947,13 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
     save.mutate();
   }
 
+  const unchanged = contact
+    ? same(fields, initial) && same(points, contact.points)
+    : Object.values(fields).every((value) => !value) &&
+      points.every((each) =>
+        each.kind === 'address' ? !each.parts.some((part) => part.trim()) : !each.value.trim(),
+      );
+
   return (
     <Modal heading={t(contact ? 'contacts.editTitle' : 'contacts.new')} wide onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
@@ -991,7 +999,7 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t('tree.save')}
           </button>
         </div>

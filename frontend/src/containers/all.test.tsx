@@ -123,6 +123,10 @@ test('A host shows a line for each stack with its failed containers, all of them
   expect(within(row).getByRole('link', { name: 'other' }).getAttribute('href')).toBe(
     `/computers/containers/${NAS}/c/other`,
   );
+  expect(within(row).getByRole('button', { name: 'Ponovno pokreni' })).toHaveProperty(
+    'disabled',
+    true,
+  );
   await user.click(within(row).getByRole('button', { name: 'Pokreni' }));
   await waitFor(() => expect(done).toEqual(['other:start']));
 

@@ -181,7 +181,7 @@ export function FindBar({
         aria-label={t('find.previous')}
         disabled={!total}
         onClick={() => go(-1)}
-        className={`${iconButton} disabled:opacity-40`}
+        className={iconButton}
       >
         <ChevronUp size={16} />
       </button>
@@ -190,7 +190,7 @@ export function FindBar({
         aria-label={t('find.next')}
         disabled={!total}
         onClick={() => go(1)}
-        className={`${iconButton} disabled:opacity-40`}
+        className={iconButton}
       >
         <ChevronDown size={16} />
       </button>

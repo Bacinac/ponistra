@@ -30,7 +30,7 @@ The owner of a document or folder decides who besides them may read, edit or own
 
 Access is inherited: what you get for a folder holds for everything in it. Beside each access it says where it comes from: {t:access.direct}, {t:access.fromAbove} or {t:access.from} with a link to the folder. Inheritance only adds rights, so access that comes from a folder is changed or removed on that folder. Under {t:access.below} stand the items in the folder that have rights of their own, each with its path. In the document list such items carry the mark {t:access.wider}.
 
-{t:access.role.read} allows opening and commenting, {t:access.role.edit} changes as well, and {t:access.role.own} also sharing and deleting for good. An item at the top must keep at least one owner.
+{t:access.role.read} allows opening and commenting, {t:access.role.edit} changes as well, and {t:access.role.own} also sharing and deleting for good. An item at the top must keep at least one owner, so its last owner's other roles and {t:access.remove} are greyed out.
 
 In a {t:confined.label} folder, those who are not owners read and edit the documents only in Ponistra: they do not download, export or print them, nor copy them out of the folder. Such actions are disabled, with the note {t:confined.hint}
 

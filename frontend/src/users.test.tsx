@@ -132,3 +132,40 @@ test("an administrator saves a user's data as one file", async () => {
   ]);
   click.mockRestore();
 });
+
+test('a user is saved only once something of theirs changes', async () => {
+  serve({ ...company(), 'GET /api/users': () => ({ users: [me, ana], groups: [] }) });
+  const { user } = open('/users', { id: 1, is_admin: true });
+  await actions(user, /Ana Horvat/, 'Uredi korisnika');
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.click(within(dialog).getByRole('checkbox', { name: 'Administrator' }));
+  expect(save).toHaveProperty('disabled', false);
+});
+
+test('a group that alone owns a folder or a vault collection may not be deleted', async () => {
+  const group = (id: number, name: string, sole_owner: string | null) => ({
+    id,
+    name,
+    kept_by: null,
+    sole_owner,
+  });
+  serve({
+    ...company(),
+    'GET /api/users': () => ({
+      users: [me],
+      groups: [group(7, 'Ured', 'last_owner'), group(8, 'Prodaja', null)],
+    }),
+  });
+  const { user } = open('/users', { id: 1, is_admin: true });
+  for (const [name, held] of [
+    ['Ured', 'true'],
+    ['Prodaja', null],
+  ] as const) {
+    const row = within((await screen.findByText(name)).closest('li')!);
+    await user.click(row.getByRole('button', { name: 'Radnje' }));
+    expect((await screen.findByRole('menuitem', { name: 'Obriši grupu' })).ariaDisabled).toBe(held);
+    await user.keyboard('{Escape}');
+  }
+});

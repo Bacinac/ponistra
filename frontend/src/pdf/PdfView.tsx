@@ -505,7 +505,7 @@ export default function PdfView({
                   title={refusal ?? t('pdf.redact.found')}
                   disabled={!matches?.total || refusal !== null || blackOut.isPending}
                   onClick={() => blackOut.mutate(query)}
-                  className={`${iconButton} disabled:opacity-40`}
+                  className={iconButton}
                 >
                   <EyeOff size={16} aria-hidden />
                 </button>
@@ -516,7 +516,7 @@ export default function PdfView({
                 title={t('pdf.find.previous')}
                 disabled={!matches?.total}
                 onClick={() => seek(true)}
-                className={`${iconButton} disabled:opacity-40`}
+                className={iconButton}
               >
                 <ChevronUp size={16} aria-hidden />
               </button>
@@ -526,7 +526,7 @@ export default function PdfView({
                 title={t('pdf.find.next')}
                 disabled={!matches?.total}
                 onClick={() => seek(false)}
-                className={`${iconButton} disabled:opacity-40`}
+                className={iconButton}
               >
                 <ChevronDown size={16} aria-hidden />
               </button>

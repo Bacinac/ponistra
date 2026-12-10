@@ -10,12 +10,12 @@ def test_a_bookmark_is_kept_for_its_user_alone_and_removed(api):
     given = {"source": "location:1b0f", "path": "Ponude/2026", "name": "Ponude"}
     made = post(api, "/api/files/bookmarks", given)
     assert made.status_code == 201
-    assert api.get("/api/files/bookmarks").json() == {"bookmarks": [made.json()]}
+    assert api.get("/api/files/bookmarks").json() == {"bookmarks": [made.json()], "full": False}
     ana = person("ana@example.com")
-    assert ana.get("/api/files/bookmarks").json() == {"bookmarks": []}
+    assert ana.get("/api/files/bookmarks").json() == {"bookmarks": [], "full": False}
     assert ana.delete(f"/api/files/bookmarks/{made.json()['id']}").status_code == 404
     assert api.delete(f"/api/files/bookmarks/{made.json()['id']}").status_code == 204
-    assert api.get("/api/files/bookmarks").json() == {"bookmarks": []}
+    assert api.get("/api/files/bookmarks").json() == {"bookmarks": [], "full": False}
 
 
 @pytest.mark.parametrize(
@@ -36,7 +36,9 @@ def test_a_user_keeps_so_many_bookmarks_at_most(api, monkeypatch):
     monkeypatch.setattr("apps.files.views.BOOKMARKS", 2)
     given = {"source": "ponistra:mine", "path": "", "name": "Moji"}
     for _ in range(2):
+        assert api.get("/api/files/bookmarks").json()["full"] is False
         assert post(api, "/api/files/bookmarks", given).status_code == 201
+    assert api.get("/api/files/bookmarks").json()["full"] is True
     assert post(api, "/api/files/bookmarks", given).json() == {"error": "too_many_bookmarks"}
 
 

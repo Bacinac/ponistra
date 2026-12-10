@@ -93,6 +93,12 @@ export function TaskDialog({
     done: task?.done ?? false,
   });
   const source = task ? task.source : (draft?.source ?? null);
+  const unchanged =
+    !form.text.trim() ||
+    (task !== undefined &&
+      form.text.trim() === task.text &&
+      form.due === (task.due ?? '') &&
+      form.done === task.done);
   const save = useTaskChange(() => {
     const body = { text: form.text.trim(), due: form.due || null, done: form.done };
     return task
@@ -165,7 +171,7 @@ export function TaskDialog({
             </button>
           )}
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t(task ? 'tree.save' : 'tree.create')}
           </button>
         </div>

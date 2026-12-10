@@ -75,6 +75,7 @@ def described(tunnel: Tunnel) -> dict:
         "detail": tunnel.detail,
         "address": tunnel.address,
         "since": tunnel.since,
+        "used": tunnel.locations.exists(),
     }
 
 

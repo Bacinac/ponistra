@@ -20,6 +20,7 @@ import {
 import { LastCopy, Policy, when } from './Backups';
 import { titleOf } from './names';
 import { Failure, table, useFormats } from './parts';
+import { same } from '../same';
 
 const INTERVALS = ['1h', '3h', '6h', '12h', '2d', '7d', '30d'];
 
@@ -258,6 +259,11 @@ export function Exception({
     done,
   );
   const valid = every.trim() === '' || BACKUP_EVERY.test(every.trim());
+  const unchanged = guests.every(
+    (each) =>
+      (each.snapshots_exception ? each.snapshots : '') === snapshots.trim() &&
+      (each.backup_exception ? each.backup : '') === every.trim(),
+  );
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (valid) save.mutate({ snapshots: snapshots.trim(), backup: every.trim() });
@@ -302,7 +308,11 @@ export function Exception({
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || save.isPending}>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={!valid || unchanged || save.isPending}
+          >
             {t('machine.backup.save')}
           </button>
         </div>
@@ -342,6 +352,13 @@ function DatasetForm({
     .map((each) => each.name)
     .filter((each) => name && each !== name && within(each, name));
   const several = edited.length > 1;
+  const unchanged =
+    edited.length > 0 &&
+    edited.every(
+      (each) =>
+        (each.interval ?? '') === interval &&
+        (several || same([...(each.exclude ?? [])].sort(), [...exclude].sort())),
+    );
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const changed = (each: BackupDataset): BackupDataset => ({
@@ -421,7 +438,7 @@ function DatasetForm({
           <button
             type="submit"
             className={primaryButton}
-            disabled={(!several && !name) || save.isPending}
+            disabled={(!several && !name) || unchanged || save.isPending}
           >
             {t('machine.backup.save')}
           </button>

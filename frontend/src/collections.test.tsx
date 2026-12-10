@@ -106,4 +106,10 @@ test('a collection is made with consent to recognise bills, and its month is sen
   await page.user.type(converted, '4,80{Enter}');
   await waitFor(() => expect(written).toEqual(['11:4.80']));
   expect(await screen.findByText('upisano rukom')).toBeTruthy();
+
+  await page.user.click(screen.getByRole('button', { name: 'Uredi' }));
+  const save = screen.getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await page.user.type(screen.getByLabelText('Naziv'), ' 2026');
+  expect(save).toHaveProperty('disabled', false);
 });

@@ -17,7 +17,7 @@
   ],
   "describes": {
     "frontend/src/watches/page.tsx#WatchList": "3e455a2b54b2",
-    "frontend/src/watches/form.tsx#WatchDialog": "21c667ca96a0",
+    "frontend/src/watches/form.tsx#WatchDialog": "493c86f9e1f6",
     "backend/apps/watches/checks.py#asked": "730a909e5cf5",
     "backend/apps/watches/follow.py#answered": "0b569a9532a6",
     "backend/apps/watches/state.py#silent": "b0c3ce40fa70",

@@ -82,7 +82,21 @@ def group_kept_by(group: Group) -> str | None:
 
 
 def describe_group(group: Group) -> dict:
-    return {"id": group.pk, "name": group.name, "kept_by": group_kept_by(group)}
+    return {
+        "id": group.pk,
+        "name": group.name,
+        "kept_by": group_kept_by(group),
+        "sole_owner": sole_owner(group),
+    }
+
+
+def sole_owner(group: Group) -> str | None:
+    """What the group alone owns, so that it may not be deleted."""
+    if orphaned(Grant.objects.filter(group=group)).exists():
+        return "last_owner"
+    if orphaned_by(group):
+        return "collection_owner"
+    return None
 
 
 def text(data: dict, field: str, limit: int, required: bool = False) -> str:
@@ -310,10 +324,8 @@ def group(request, pk):
     if group_kept_by(group):
         raise Refused(400, "kept_by_directory")
     if request.method == "DELETE":
-        if orphaned(Grant.objects.filter(group=group)).exists():
-            raise Refused(400, "last_owner")
-        if orphaned_by(group):
-            raise Refused(400, "collection_owner")
+        if owned := sole_owner(group):
+            raise Refused(400, owned)
         with transaction.atomic():
             group.delete()
             settle()

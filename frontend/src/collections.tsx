@@ -14,6 +14,7 @@ import { Recipients } from './recipients';
 import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage, nodeHref } from './tree';
 import { day } from './when';
+import { same } from './same';
 
 interface Placed {
   id: string;
@@ -139,6 +140,9 @@ function CollectionForm({
   const [senders, setSenders] = useState(given.senders.join(', '));
   const [words, setWords] = useState(given.words.join(', '));
   const [removing, setRemoving] = useState(false);
+  const held = { given, senders, words };
+  const [opened] = useState(held);
+  const unchanged = collection !== null && same(held, opened);
   const change = (values: Partial<Written>) => setGiven((before) => ({ ...before, ...values }));
   const save = useMutation({
     mutationFn: (consent: boolean) => {
@@ -393,7 +397,11 @@ function CollectionForm({
       </label>
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={!ready || save.isPending} className={primaryButton}>
+        <button
+          type="submit"
+          disabled={!ready || unchanged || save.isPending}
+          className={primaryButton}
+        >
           {t('tree.save')}
         </button>
         <button type="button" onClick={onDone} className={button}>

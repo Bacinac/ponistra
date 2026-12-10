@@ -595,6 +595,10 @@ test('a network change goes on trial, counts down and is confirmed', async () =>
   open('/network');
   await user.click(await screen.findByRole('button', { name: 'Change the network' }));
   const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByRole('button', { name: 'Apply on trial' })).toHaveProperty(
+    'disabled',
+    true,
+  );
   await user.selectOptions(within(dialog).getByLabelText('Address'), 'static');
   await user.type(within(dialog).getByLabelText('Address with prefix'), '10.0.0.9/24');
   await user.type(within(dialog).getByLabelText('Gateway'), '10.0.0.1');
@@ -669,6 +673,7 @@ test("a guest's firewall shows its rules and replaces them", async () => {
   await user.click(within(part).getByRole('button', { name: 'Edit the rules' }));
   const dialog = await screen.findByRole('dialog');
   const outgoing = within(dialog).getByRole('group', { name: 'Outgoing' });
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
   await user.click(within(outgoing).getByRole('button', { name: 'Add a rule' }));
   await user.type(within(outgoing).getByLabelText('Destination'), '10.0.0.0/8');
   await user.selectOptions(within(outgoing).getByLabelText('Protocol'), '');
@@ -966,11 +971,13 @@ test('a backup rule is changed without its keys, which another place asks for', 
   await user.type(dialog.getByLabelText('Bucket'), '2');
   expect(save).toHaveProperty('disabled', true);
   await user.type(dialog.getByLabelText('Bucket'), '{Backspace}');
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.change(dialog.getByLabelText('Nightly window from'), { target: { value: '02:00' } });
   await user.click(save);
   await waitFor(() =>
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       repository: 's3:s3.example/bucket',
-      at: '01:30',
+      at: '02:00',
       keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
       datasets: [],
     }),
@@ -1039,6 +1046,7 @@ test('what is copied is added, edited one by one or together, and removed from i
 
   await user.click(copied.getByRole('button', { name: /tank\/work/ }));
   dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
   await user.selectOptions(dialog.getByLabelText('Copied every'), '12h');
   await user.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
@@ -1052,6 +1060,7 @@ test('what is copied is added, edited one by one or together, and removed from i
   fireEvent.click(copied.getByRole('link', { name: 'desk-1' }));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
   dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
   await user.type(dialog.getByLabelText('Copied every'), '6h');
   await user.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
@@ -1452,6 +1461,9 @@ test("a guest's standby is set with how its copy starts and keeps the networks i
   expect(section.getByText('Manual')).toBeTruthy();
   await user.click(section.getByRole('button', { name: 'Set standby' }));
   const dialog = within(await screen.findByRole('dialog'));
+  await user.selectOptions(dialog.getByLabelText('Start'), 'auto');
+  await user.selectOptions(dialog.getByLabelText('Start'), 'manual');
+  expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
   await user.selectOptions(dialog.getByLabelText('Start'), 'auto');
   await user.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() =>

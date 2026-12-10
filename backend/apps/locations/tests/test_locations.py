@@ -356,6 +356,7 @@ def test_a_tunnel_a_location_goes_through_is_not_removed(api, client, spot, far)
     through = tunnel()
     added(api, spot, tunnel=through.pk)
     client.force_login(User.objects.create_superuser("admin@example.com", "Kamen-Most-Rijeka-71"))
+    assert [each["used"] for each in client.get("/api/network/tunnels").json()["tunnels"]] == [True]
     removed = client.delete(f"/api/network/tunnels/{through.pk}")
     assert (removed.status_code, removed.json()) == (409, {"error": "tunnel_in_use"})
     assert Tunnel.objects.filter(pk=through.pk).exists()

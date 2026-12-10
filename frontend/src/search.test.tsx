@@ -220,6 +220,7 @@ test('events, tasks and people stand in the box in their groups, and a hit opens
   await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'));
   const edited = await screen.findByRole('dialog', { name: 'Uredi zadatak' });
   expect(within(edited).getByLabelText('Što')).toHaveProperty('value', 'Nazvati vulkanizera');
+  expect(within(edited).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
 });
 
 test('filters are typed or added as chips, and each can be taken out', async () => {

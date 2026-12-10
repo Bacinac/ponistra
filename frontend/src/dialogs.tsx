@@ -326,7 +326,8 @@ export function CopyDialog({
 export function NameDialog<R>({
   heading,
   submitLabel,
-  initial = '',
+  initial,
+  held,
   maxLength = 200,
   note,
   onSubmit,
@@ -335,7 +336,10 @@ export function NameDialog<R>({
 }: {
   heading: string;
   submitLabel: string;
+  /** What a new thing is called unless the user names it otherwise. */
   initial?: string;
+  /** The name a renamed thing holds now, which Save does not offer to give again. */
+  held?: string;
   maxLength?: number;
   /** What the user should know before the thing is made. */
   note?: string;
@@ -344,8 +348,9 @@ export function NameDialog<R>({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [title, setTitle] = useState(initial);
+  const [title, setTitle] = useState(held ?? initial ?? '');
   const save = useTreeChange(onSubmit);
+  const named = title.trim();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -370,7 +375,11 @@ export function NameDialog<R>({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button
+            type="submit"
+            disabled={save.isPending || !named || named === held}
+            className={primaryButton}
+          >
             {submitLabel}
           </button>
         </div>
@@ -416,11 +425,14 @@ export function LinkDialog({
     [picked],
   );
 
+  const named = title.trim();
+  const renamed = link ? named !== link.title : named !== '';
+  const icon = iconName.trim() ? { icon: iconName.trim() } : removed ? { icon: null } : {};
+  const unchanged =
+    link !== undefined && href === link.href && !renamed && !picked && !('icon' in icon);
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    const named = title.trim();
-    const renamed = link ? named !== link.title : named !== '';
-    const icon = iconName.trim() ? { icon: iconName.trim() } : removed ? { icon: null } : {};
     save.mutate(
       { href, ...(renamed ? { title: named } : {}), ...icon, picked: picked?.file },
       { onSuccess: onClose },
@@ -509,7 +521,7 @@ export function LinkDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {submitLabel}
           </button>
         </div>

@@ -8,7 +8,7 @@ You can connect a company folder to a folder on your network's file server, as a
 
 1. On the {t:users.title} page, in the menu of a company folder's row, choose {t:fileServer.connect}
 2. In the dialog {t:fileServer.connectTitle} type the {t:fileServer.address}, {t:fileServer.username} and {t:fileServer.password}.
-3. Choose {t:fileServer.mode.copy} or {t:fileServer.mode.inbox} and press {t:fileServer.connectAction}.
+3. Choose {t:fileServer.mode.copy} or {t:fileServer.mode.inbox} and press {t:fileServer.connectAction}. {t:fileServer.mode.copy} is greyed out for a company folder that already holds something.
 
 ### A copy
 

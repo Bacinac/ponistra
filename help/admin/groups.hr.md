@@ -19,7 +19,7 @@ Dodavanje, preimenovanje i uklanjanje grupe upisuju se u [dnevnik](help:admin/jo
 
 - Dvije grupe ne mogu imati isti naziv.
 - Grupa koja dolazi od izdavatelja ili imenika ne može se preimenovati ni obrisati, a članove joj određuje izvor; uz njezin naziv piše naziv izvora. Vidi [Vanjska prijava i imenici](help:admin/sources).
-- Grupa se ne može obrisati ako bi neka stavka na vrhu ostala bez vlasnika ili neka zbirka sefa bez vlasnika.
+- {t:users.deleteGroup} je zasivljeno ako bi neka stavka na vrhu ostala bez vlasnika ili neka zbirka sefa bez vlasnika.
 - Dok nema nijedne grupe, piše: {t:users.noGroups}
 
 ## Povezano

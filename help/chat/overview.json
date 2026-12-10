@@ -13,7 +13,7 @@
     "frontend/src/ChatPage.tsx#ChatPage": "515f8c9065b8",
     "frontend/src/chat.tsx#PeopleDialog": "edc9e5eddd78",
     "frontend/src/chat.tsx#NewConversation": "5b44e4ea4d65",
-    "frontend/src/chat.tsx#ConversationPage": "dd7ee1e0a858",
+    "frontend/src/chat.tsx#ConversationPage": "285116950518",
     "frontend/src/chat.tsx#Conversations": "82cb30a6141a",
     "frontend/src/chat.tsx#lastConversation": "ba807c4cc89a",
     "backend/apps/chat/conversations.py#started": "2fb6ae05d319",

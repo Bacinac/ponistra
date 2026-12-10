@@ -117,7 +117,12 @@ export function ContainerMenu({
       ) : (
         <MenuItem icon={Play} label={t('docker.start')} onSelect={() => run('start')} />
       )}
-      <MenuItem icon={RotateCw} label={t('docker.restart')} onSelect={() => run('restart')} />
+      <MenuItem
+        icon={RotateCw}
+        label={t('docker.restart')}
+        disabled={!running}
+        onSelect={() => run('restart')}
+      />
     </ActionsMenu>
   );
 }

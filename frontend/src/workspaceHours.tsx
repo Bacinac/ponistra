@@ -7,6 +7,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
+import { same } from './same';
 
 type Seconds = Record<string, number>;
 
@@ -252,6 +253,9 @@ function SheetForm({
   const [nightly, setNightly] = useState(sheet?.nightly ?? false);
   const [mapped, setMapped] = useState<Record<string, string>>(sheet?.projects ?? {});
   const [excluded, setExcluded] = useState<string[]>(sheet?.excluded ?? []);
+  const held = { key, address, person, label, since, nightly, mapped, excluded };
+  const [opened] = useState(held);
+  const unchanged = sheet !== undefined && same(held, opened);
   const save = useMutation({
     mutationFn: (refresh: boolean) =>
       putJson<Sheet>(`/api/workspace/sheets/${kind}`, {
@@ -436,7 +440,7 @@ function SheetForm({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={save.isPending}>
+          <button type="submit" className={primaryButton} disabled={save.isPending || unchanged}>
             {t('tree.save')}
           </button>
         </div>

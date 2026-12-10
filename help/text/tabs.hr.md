@@ -31,7 +31,7 @@ Dokument se dijeli na kartice i podkartice, svaku sa svojim sadržajem, a ispod 
 
 Svaka kartica ima svoj sadržaj, a tablice, prezentacije i tekst mogu stajati u različitim karticama istog dokumenta. Kartica bez naziva prikazuje se kao {t:tab.untitled}. Adresa u pregledniku vodi na otvorenu karticu, pa poveznica otvara upravo nju.
 
-Kartica se briše zajedno sa svojim podkarticama. Dokument se prije brisanja sprema kao verzija, pa se obrisana kartica može vratiti [iz verzije](help:documents/versions).
+Kartica se briše zajedno sa svojim podkarticama. Dokument zadržava barem jednu karticu na vrhu, pa je {t:tab.delete} na zadnjoj zasivljeno. Dokument se prije brisanja sprema kao verzija, pa se obrisana kartica može vratiti [iz verzije](help:documents/versions).
 
 ## Ograničenja
 

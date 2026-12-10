@@ -26,6 +26,7 @@ def describe(collection: Collection) -> dict:
     return {
         "id": collection.pk,
         "name": collection.name,
+        "empty": not collection.items.exists(),
         "grants": [
             {
                 "group": member.group and {"id": member.group.pk, "name": member.group.name},

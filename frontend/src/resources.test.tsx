@@ -50,6 +50,7 @@ test('an administrator keeps the rooms and resources', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Novi resurs' }));
   const dialog = screen.getByRole('dialog', { name: 'Novi resurs' });
+  expect(within(dialog).getByRole('button', { name: 'Izradi' })).toHaveProperty('disabled', true);
   await user.type(within(dialog).getByLabelText('Naziv'), 'Mala soba');
   await user.selectOptions(within(dialog).getByLabelText('Vrsta'), 'Soba');
   await user.type(within(dialog).getByLabelText('Kapacitet'), '4');
@@ -63,6 +64,7 @@ test('an administrator keeps the rooms and resources', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Uredi resurs: Mala soba' }));
   const edit = screen.getByRole('dialog', { name: 'Uredi resurs' });
+  expect(within(edit).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.click(within(edit).getByLabelText('U uporabi'));
   await user.click(within(edit).getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Uredi resurs' })).toBeNull());

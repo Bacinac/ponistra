@@ -47,6 +47,7 @@ export interface VaultData {
   unlocks: { passkey: number; name: string; credential: string; salt: string; wrapped: string }[];
   recovery: { public_key: string } | null;
   escrowed: boolean;
+  last_holder: boolean;
   recovered: { by: Person | null; at: string } | null;
 }
 

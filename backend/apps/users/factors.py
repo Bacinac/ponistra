@@ -104,10 +104,12 @@ def needs_authenticator(user: User) -> bool:
     return found.second_factor and not passkey_second(user, found)
 
 
-def describe(found: Authenticator | None) -> dict:
+def describe(found: Authenticator | None, user: User) -> dict:
+    kept = found is not None and found.confirmed_at is not None
     return {
-        "authenticator": found is not None and found.confirmed_at is not None,
+        "authenticator": kept,
         "confirmed_at": found and found.confirmed_at,
+        "removable": kept and not needs_authenticator(user),
     }
 
 

@@ -213,6 +213,16 @@ def logged(kind, collection: Collection | None, user, item=None, subject=None, *
     )
 
 
+def last_holder(user) -> bool:
+    """No other active administrator holds the recovery key, so the user's vault must stay."""
+    return (
+        Holder.objects.filter(user=user).exists()
+        and not Holder.objects.exclude(user=user)
+        .filter(user__is_active=True, user__is_staff=True)
+        .exists()
+    )
+
+
 def describe_vault(found: Vault) -> dict:
     user = found.user
     recovery = Recovery.objects.first()
@@ -243,6 +253,7 @@ def describe_vault(found: Vault) -> dict:
         ],
         "recovery": recovery and {"public_key": encoded(recovery.public_key)},
         "escrowed": Escrow.objects.filter(user=user).exists(),
+        "last_holder": last_holder(user),
         "recovered": recovered
         and {"by": recovered.user and describe_user(recovered.user), "at": recovered.at},
     }
@@ -292,12 +303,7 @@ def vault(request):
             found.code = decoded(data, "code")
         found.save()
     elif request.method == "DELETE":
-        if (
-            Holder.objects.filter(user=user).exists()
-            and not Holder.objects.exclude(user=user)
-            .filter(user__is_active=True, user__is_staff=True)
-            .exists()
-        ):
+        if last_holder(user):
             raise Refused(409, "last_holder")
         with transaction.atomic():
             Collection.objects.filter(kind=Collection.Kind.PERSONAL, owner=user).delete()

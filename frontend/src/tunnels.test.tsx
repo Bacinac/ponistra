@@ -34,6 +34,7 @@ const OFFICE: Tunnel = {
   detail: 'User authentication failed.',
   address: '',
   since: '2026-11-22T10:00:00Z',
+  used: true,
 };
 
 test('a WireGuard tunnel is added from its configuration and shows the state the service tells', async () => {
@@ -57,6 +58,7 @@ test('a WireGuard tunnel is added from its configuration and shows the state the
           detail: '',
           address: '10.9.0.2',
           since: '2026-11-22T10:00:00Z',
+          used: false,
         },
       ];
       return tunnels[0];
@@ -97,9 +99,11 @@ test('a refused SoftEther tunnel says why, keeps its password when edited and is
     await screen.findByText('Poslužitelj je odbio prijavu: User authentication failed.'),
   ).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Radnje' }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Uredi tunel' }));
+  expect((await screen.findByRole('menuitem', { name: 'Ukloni tunel' })).ariaDisabled).toBe('true');
+  await user.click(screen.getByRole('menuitem', { name: 'Uredi tunel' }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).queryByLabelText('Vrsta')).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.clear(within(dialog).getByLabelText('Virtualni hub'));
   await user.type(within(dialog).getByLabelText('Virtualni hub'), 'VPN');
   await user.click(within(dialog).getByRole('button', { name: 'Spremi' }));

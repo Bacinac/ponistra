@@ -15,7 +15,7 @@
     "calendar.organisationCalendar"
   ],
   "describes": {
-    "frontend/src/calendar.tsx#CalendarDialog": "305016e0bf8b",
+    "frontend/src/calendar.tsx#CalendarDialog": "1d5c016e1dc5",
     "frontend/src/calendar.tsx#Side": "49010c769b24",
     "backend/apps/calendar/views.py#calendars": "e0127d43548f",
     "backend/apps/calendar/views.py#calendar": "1281adedaac4",

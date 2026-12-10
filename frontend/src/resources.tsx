@@ -11,6 +11,7 @@ import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
 import { field, iconButton, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { same } from './same';
 
 const RESOURCES = [...CALENDAR, 'resources'];
 
@@ -26,13 +27,14 @@ function useResourceChange<V>(mutationFn: (variables: V) => Promise<unknown>) {
 
 function ResourceDialog({ resource, onClose }: { resource?: Resource; onClose: () => void }) {
   const { t } = useI18n();
-  const [form, setForm] = useState({
+  const [initial] = useState(() => ({
     name: resource?.name ?? '',
     kind: resource?.kind ?? ('room' as Resource['kind']),
     capacity: resource?.capacity ? String(resource.capacity) : '',
     place: resource?.place ?? '',
     active: resource?.active ?? true,
-  });
+  }));
+  const [form, setForm] = useState(initial);
   const save = useResourceChange(() => {
     const body = {
       name: form.name.trim(),
@@ -106,7 +108,11 @@ function ResourceDialog({ resource, onClose }: { resource?: Resource; onClose: (
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button
+            type="submit"
+            disabled={save.isPending || !form.name.trim() || same(form, initial)}
+            className={primaryButton}
+          >
             {t(resource ? 'tree.save' : 'tree.create')}
           </button>
         </div>

@@ -30,6 +30,7 @@ interface Grant {
   role: Role;
   /** Whether whoever it gives the node to may take it out of the browser (D39). */
   download: boolean;
+  last_owner: boolean;
   from?: { id: string | null; title: string | null } | null;
 }
 
@@ -598,7 +599,11 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
                     className="rounded border border-line bg-surface px-1 py-1 text-sm"
                   >
                     {(grant.grantee.outside ? OUTSIDE_ROLES : ROLES).map((option) => (
-                      <option key={option} value={option}>
+                      <option
+                        key={option}
+                        value={option}
+                        disabled={grant.last_owner && option !== 'own'}
+                      >
                         {t(`access.role.${option}`)}
                       </option>
                     ))}
@@ -606,6 +611,7 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
                   <button
                     type="button"
                     aria-label={t('access.remove')}
+                    disabled={grant.last_owner}
                     onClick={() => change.mutate(() => deleteJson(`/api/grants/${grant.id}`))}
                     className={iconButton}
                   >

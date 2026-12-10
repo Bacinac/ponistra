@@ -4,7 +4,7 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/mailAccounts.tsx#SignatureDialog": "feb914569a31",
+    "frontend/src/mailAccounts.tsx#SignatureDialog": "16ffdf1ed67a",
     "backend/apps/mail/views.py#signature": "9a4badef0464",
     "backend/apps/mail/views.py#shared_signature": "57b0b780b924"
   }

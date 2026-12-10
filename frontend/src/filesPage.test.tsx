@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { segment } from './address';
 import { open, serve } from './testing';
@@ -299,4 +299,37 @@ test('the address of a folder of my documents names each folder on the way once'
   await within(address).findByRole('button', { name: 'Projekti' });
   await settled();
   expect(within(address).getAllByText('Most')).toHaveLength(1);
+});
+
+test('a folder already among the bookmarks is not offered to them again', async () => {
+  const home = `seat:${STOL}/home`;
+  serve({
+    'GET /api/seats': () => ({
+      computers: [{ id: STOL, name: 'stol', places: [{ place: 'home', kind: 'home' }] }],
+    }),
+    'GET /api/seats/:computer/:place/files': () => ({
+      path: '',
+      entries: ['Slike', 'Glazba'].map((name) => ({
+        name,
+        kind: 'folder',
+        size: null,
+        modified: null,
+      })),
+    }),
+    'GET /api/files/bookmarks': () => ({
+      bookmarks: [{ id: 1, source: home, path: 'Slike', name: 'Slike' }],
+      full: false,
+    }),
+  });
+  const { user } = open(`/files/${encodeURIComponent(home)}`);
+  for (const [name, held] of [
+    ['Slike', 'true'],
+    ['Glazba', null],
+  ] as const) {
+    fireEvent.contextMenu((await screen.findAllByText(name)).at(-1)!);
+    expect((await screen.findByRole('menuitem', { name: 'Dodaj u oznake' })).ariaDisabled).toBe(
+      held,
+    );
+    await user.keyboard('{Escape}');
+  }
 });

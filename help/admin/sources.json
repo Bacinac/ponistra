@@ -10,7 +10,7 @@
   ],
   "describes": {
     "frontend/src/identityProviders.tsx#ProvidersSection": "68bac1520e2d",
-    "frontend/src/identityProviders.tsx#ProviderDialog": "1602cd6d2938",
+    "frontend/src/identityProviders.tsx#ProviderDialog": "cab628ef891e",
     "frontend/src/identityProviders.tsx#FIELDS": "4773db364122",
     "backend/apps/identity/providers.py#_settings": "eb919bc1ca4a",
     "backend/apps/identity/providers.py#_filled": "e11fa7953123",

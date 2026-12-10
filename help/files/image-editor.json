@@ -11,7 +11,7 @@
     "image.mark"
   ],
   "describes": {
-    "frontend/src/image/EditPanel.tsx#EditPanel": "1312cc770ced",
+    "frontend/src/image/EditPanel.tsx#EditPanel": "52485176205d",
     "frontend/src/image/EditPanel.tsx#useUndoKeys": "f74f8970289b",
     "frontend/src/image/ImageView.tsx#ImageView": "245adc645672",
     "frontend/src/image/edits.ts#EDITABLE": "6125b00acf07",

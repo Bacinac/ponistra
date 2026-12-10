@@ -167,7 +167,7 @@ export function EditPanel({
           title={t('command.undo')}
           disabled={!kept.undoable}
           onClick={room.undo}
-          className={`${iconButton} disabled:opacity-40`}
+          className={iconButton}
         >
           <Undo2 size={16} aria-hidden />
         </button>
@@ -177,7 +177,7 @@ export function EditPanel({
           title={t('command.redo')}
           disabled={!kept.redoable}
           onClick={room.redo}
-          className={`${iconButton} disabled:opacity-40`}
+          className={iconButton}
         >
           <Redo2 size={16} aria-hidden />
         </button>

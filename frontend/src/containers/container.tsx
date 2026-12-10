@@ -101,7 +101,7 @@ function Parts({ host, container }: { host: string; container: Detail }) {
           {alive
             ? does(Square, 'docker.stop', busy, run('stop'))
             : does(Play, 'docker.start', busy, run('start'))}
-          {does(RotateCw, 'docker.restart', busy, run('restart'))}
+          {does(RotateCw, 'docker.restart', busy || !alive, run('restart'))}
           {paused
             ? does(Play, 'docker.unpause', busy, run('unpause'))
             : does(Pause, 'docker.pause', busy || !running, run('pause'))}

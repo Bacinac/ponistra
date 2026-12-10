@@ -11,6 +11,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { same } from './same';
 
 type Grade = 'rule' | 'fact';
 type Load = 'always' | 'topic' | 'demand';
@@ -116,21 +117,23 @@ function RecordDialog({
   const origins = options(ORIGINS, t).filter(
     ([each]) => each !== 'import' || record?.origin === 'import',
   );
+  const given = {
+    grade,
+    load: rule ? load : 'always',
+    hook: hook.trim(),
+    body,
+    why,
+    how,
+    priority,
+    sensitivity,
+    origin,
+    said_on: saidOn || null,
+    cause: cause.trim(),
+  };
+  const [opened] = useState(given);
+  const unchanged = record ? same(given, opened) : !name.trim();
   const save = useMutation({
     mutationFn: () => {
-      const given = {
-        grade,
-        load: rule ? load : 'always',
-        hook: hook.trim(),
-        body,
-        why,
-        how,
-        priority,
-        sensitivity,
-        origin,
-        said_on: saidOn || null,
-        cause: cause.trim(),
-      };
       return record
         ? patchJson(`/api/memory/records/${record.id}`, given)
         : postJson('/api/memory/records', { scope, name: name.trim(), ...given });
@@ -269,7 +272,7 @@ function RecordDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t(record ? 'tree.save' : 'tree.create')}
           </button>
         </div>

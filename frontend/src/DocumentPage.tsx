@@ -56,6 +56,7 @@ import { button } from './styles';
 import { usePrint } from './PrintPage';
 import { useSaveAs } from './saveAs';
 import {
+  lastTab,
   outlineStore,
   TabList,
   tabHref,
@@ -456,7 +457,7 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
               <MenuItem
                 icon={Trash2}
                 label={t('tab.delete')}
-                disabled={!writable}
+                disabled={!writable || lastTab(tabs, tab)}
                 onSelect={() => setDialog({ type: 'delete', tab })}
               />
             </>
@@ -611,7 +612,7 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
               <NameDialog
                 heading={t('tree.rename')}
                 submitLabel={t('tree.save')}
-                initial={tabLabel(dialog.tab, t)}
+                held={tabLabel(dialog.tab, t)}
                 onSubmit={(title) => patchJson(`/api/tabs/${dialog.tab.id}`, { title })}
                 onDone={close}
                 onClose={close}
@@ -621,7 +622,7 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
               <NameDialog
                 heading={t('tree.rename')}
                 submitLabel={t('tree.save')}
-                initial={node.title}
+                held={node.title}
                 onSubmit={(title) => patchJson(`/api/nodes/${node.id}`, { title })}
                 onDone={close}
                 onClose={close}

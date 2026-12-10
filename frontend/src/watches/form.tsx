@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Modal, NumberField, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
+import { same } from '../same';
 import { field, primaryButton } from '../styles';
 import {
   useChanged,
@@ -48,6 +49,10 @@ export function WatchDialog({
   const failure = made.error ?? changed.error;
   const set = (given: Partial<AddressSettings>) => setAsked((before) => ({ ...before, ...given }));
   const tcp = asked.target.trim().startsWith('tcp:');
+  const unchanged = watch
+    ? name === watch.name &&
+      (watch.kind === 'address' ? same(asked, settingsOf(watch)) : minutes === watch.silence / 60)
+    : !name.trim();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const given = {
@@ -153,7 +158,11 @@ export function WatchDialog({
             )}
           </>
         )}
-        <Submit failure={failure} pending={made.isPending || changed.isPending} added={!watch} />
+        <Submit
+          failure={failure}
+          disabled={made.isPending || changed.isPending || unchanged}
+          added={!watch}
+        />
       </form>
     </Modal>
   );
@@ -177,11 +186,11 @@ export function NameField({ value, change }: { value: string; change: (name: str
 
 export function Submit({
   failure,
-  pending,
+  disabled,
   added,
 }: {
   failure: Error | null;
-  pending: boolean;
+  disabled: boolean;
   added: boolean;
 }) {
   const { t } = useI18n();
@@ -194,7 +203,7 @@ export function Submit({
       )}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button type="submit" disabled={pending} className={primaryButton}>
+        <button type="submit" disabled={disabled} className={primaryButton}>
           {t(added ? 'watches.add' : 'tree.save')}
         </button>
       </div>
@@ -217,7 +226,11 @@ export function RenameDialog({ watch, onClose }: { watch: Watch; onClose: () => 
         }}
       >
         <NameField value={name} change={setName} />
-        <Submit failure={changed.error} pending={changed.isPending} added={false} />
+        <Submit
+          failure={changed.error}
+          disabled={changed.isPending || !name.trim() || name === watch.name}
+          added={false}
+        />
       </form>
     </Modal>
   );

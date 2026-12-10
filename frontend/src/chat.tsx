@@ -1283,7 +1283,7 @@ export function ConversationPage({ id }: { id: string }) {
       <NameDialog
         heading={t(channel ? 'channel.rename' : 'chat.renameGroup')}
         submitLabel={t('tree.save')}
-        initial={shown.data.title}
+        held={shown.data.title}
         onSubmit={(title) => patchJson(`/api/conversations/${id}`, { title })}
         onDone={() => {
           void refreshed();

@@ -11,7 +11,7 @@
     "version.number"
   ],
   "describes": {
-    "frontend/src/versions.tsx#VersionsPanel": "3c776844ec8d",
+    "frontend/src/versions.tsx#VersionsPanel": "08de3d8c69c1",
     "frontend/src/versions.tsx#VersionPage": "6447d7c49932",
     "frontend/src/versions.tsx#OpenVersion": "51fa9ad40b41",
     "frontend/src/versions.tsx#RestoreDialog": "2883dc752250",

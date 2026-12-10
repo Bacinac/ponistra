@@ -369,7 +369,7 @@ function FolderMenu({
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={folder.title}
+          held={folder.title}
           onSubmit={(renamed) => patchJson(`/api/nodes/${folder.id}`, { title: renamed })}
           onDone={() => setRenaming(false)}
           onClose={() => setRenaming(false)}

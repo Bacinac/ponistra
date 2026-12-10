@@ -61,7 +61,7 @@ Poruke ispod naziva tunela:
 - {t:network.tunnelError.failed}: ostali razlozi; tekst iza poruke je odgovor servisa.
 - {t:error.invalid_wireguard} Konfiguracija nema jedno [Interface] s PrivateKey i Address ili barem jedan [Peer] s PublicKey i Endpoint, ili ključ nije ključ WireGuarda.
 - {t:error.tunnel_taken} Odaberite drugi naziv.
-- {t:error.tunnel_in_use} Tunel se ne uklanja dok kroz njega ide ijedna lokacija; isključite ga ili vlasnici lokacija odaberu drugi tunel.
+- Dok kroz tunel ide ijedna lokacija, {t:network.tunnelDelete} je zasivljeno; isključite ga ili vlasnici lokacija odaberu drugi tunel.
 
 ## Povezano
 

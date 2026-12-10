@@ -45,6 +45,7 @@ export interface FileServer {
 interface Connectable {
   id: string;
   name: string;
+  empty: boolean;
   share?: FileServer | null;
 }
 
@@ -131,7 +132,7 @@ function SignInDialog({
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(share?.username ?? '');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<FileServer['mode']>('copy');
+  const [mode, setMode] = useState<FileServer['mode']>(place.empty ? 'copy' : 'inbox');
   const save = useMutation({
     mutationFn: () =>
       share
@@ -202,6 +203,7 @@ function SignInDialog({
                   type="radio"
                   name="mode"
                   checked={mode === each}
+                  disabled={each === 'copy' && !place.empty}
                   onChange={() => setMode(each)}
                   className="mt-0.5"
                 />

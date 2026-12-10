@@ -64,6 +64,7 @@ def test_an_administrator_lays_out_company_folders_without_reading_them(admin, a
             "id": rules,
             "title": "Pravilnici",
             "confined": False,
+            "empty": True,
             "share": None,
             "grants": [
                 {"group": None, "role": "read"},
@@ -74,6 +75,7 @@ def test_an_administrator_lays_out_company_folders_without_reading_them(admin, a
             "id": books,
             "title": "Računovodstvo",
             "confined": False,
+            "empty": False,
             "share": None,
             "grants": [{"group": {"id": finance.pk, "name": "Financije"}, "role": "own"}],
         },
@@ -124,7 +126,9 @@ def test_an_administrator_renames_regroups_and_removes_an_empty_company_folder(
         "own",
     ]
 
+    assert [each["empty"] for each in admin.get("/api/company").json()["folders"]] == [True]
     create(marko, "document", "Bilanca", books)
+    assert [each["empty"] for each in admin.get("/api/company").json()["folders"]] == [False]
     assert admin.delete(url).json() == {"error": "not_empty"}
     Node.objects.filter(parent=books).delete()
     hold = Hold.objects.create(name="Revizija", folder_id=books)

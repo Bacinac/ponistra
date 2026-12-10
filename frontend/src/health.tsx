@@ -249,6 +249,12 @@ function OffsiteForm({
     },
   });
   const kept = !!setting && setting.hint !== '' && !setting.lost;
+  const unchanged =
+    kept &&
+    endpoint.trim() === setting.endpoint &&
+    bucket.trim() === setting.bucket &&
+    accessKey.trim() === setting.access_key &&
+    !secret.trim();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate();
@@ -324,7 +330,7 @@ function OffsiteForm({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t(save.isPending ? 'health.offsite.checking' : 'health.offsite.save')}
           </button>
         </div>

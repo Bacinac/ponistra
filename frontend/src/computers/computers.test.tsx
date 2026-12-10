@@ -734,6 +734,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
     within(watches).getByRole('button', { name: 'Recepcija: Adresa poslužitelja drugi' }),
   );
   const address = await screen.findByRole('textbox', { name: 'Adresa poslužitelja drugi' });
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.clear(address);
   await user.type(address, '10.0.0.2');
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
@@ -817,6 +818,7 @@ test('an administrator sends critical faults to Telegram, hears why a test fails
   const section = await screen.findByRole('region', { name: 'Kritični kvarovi na Telegram' });
   await user.click(await within(section).findByRole('button', { name: 'Postavi…' }));
   const form = screen.getByRole('dialog');
+  expect(within(form).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.type(within(form).getByLabelText('Token bota'), '123:abc');
   await user.type(within(form).getByLabelText('ID razgovora'), '-100');
   await user.click(within(form).getByRole('button', { name: 'Spremi' }));
@@ -827,6 +829,7 @@ test('an administrator sends critical faults to Telegram, hears why a test fails
 
   const watched = screen.getByRole('region', { name: 'Vanjski nadzor Ponistre' });
   await user.click(await within(watched).findByRole('button', { name: 'Postavi…' }));
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.type(screen.getByLabelText('Adresa koju Ponistra poziva'), 'https://hc.test/1');
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
   await within(watched).findByText('Još nije pozvano');

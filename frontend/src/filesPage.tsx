@@ -437,6 +437,7 @@ export function FilesPage() {
       ),
     onError: setFailure,
   });
+  const kept = useBookmarks().data;
   const desk: Desk = {
     view: look.view === 'grid' ? 'grid' : 'list',
     hidden: look.hidden,
@@ -460,6 +461,10 @@ export function FilesPage() {
         .then((names) => (names.length ? setAsked({ names, go }) : go(null)))
         .catch(setFailure);
     },
+    bookmarkable: (source, path) =>
+      !!kept &&
+      !kept.full &&
+      !kept.bookmarks.some((each) => each.source === source.key && each.path === path),
     bookmark: (source, path) => {
       const name = path
         ? (queryClient.getQueryData<string[]>(['files', source.key, 'labels', path])?.at(-1) ??

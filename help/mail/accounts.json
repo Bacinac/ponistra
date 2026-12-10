@@ -16,11 +16,11 @@
     "mail.signInOnlyMissing"
   ],
   "describes": {
-    "frontend/src/mailAccounts.tsx#AccountDialog": "80045bd615e6",
+    "frontend/src/mailAccounts.tsx#AccountDialog": "bb19679c32f2",
     "frontend/src/mailAccounts.tsx#Providers": "601e47eb7e91",
     "frontend/src/mailAccounts.tsx#ServerFields": "722b248a0f11",
     "frontend/src/mailAccounts.tsx#SignInAgain": "a13ec344e870",
-    "frontend/src/mailAccounts.tsx#OAuthAccountDialog": "39b46440b6e0",
+    "frontend/src/mailAccounts.tsx#OAuthAccountDialog": "92bf7c6a5d4d",
     "frontend/src/mail.tsx#MailAccounts": "a41a834487ce",
     "frontend/src/mailParts.tsx#RemoveButton": "36cbe5ca0884",
     "backend/apps/mail/views.py#accounts": "1d7737e96e81",

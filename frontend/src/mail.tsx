@@ -2805,7 +2805,7 @@ function MailShown() {
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={accountName(dialog.account)}
+          held={accountName(dialog.account)}
           onSubmit={(label) => patchJson(`/api/mail/accounts/${dialog.account.id}`, { label })}
           onDone={() => {
             close();

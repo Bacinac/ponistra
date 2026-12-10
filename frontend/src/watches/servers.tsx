@@ -335,7 +335,7 @@ export function NewServer({ onClose }: { onClose: () => void }) {
       }}
     >
       <NameField value={name} change={setName} />
-      <Submit failure={made.error} pending={made.isPending} added />
+      <Submit failure={made.error} disabled={made.isPending || !name.trim()} added />
     </form>
   );
 }

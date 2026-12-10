@@ -10,8 +10,8 @@
     "users.eraseWarning"
   ],
   "describes": {
-    "frontend/src/users.tsx#Directory": "a2a39b2d8ed6",
-    "frontend/src/users.tsx#AccountDialog": "2cee6e70713a",
+    "frontend/src/users.tsx#Directory": "1e4c9fa05d9b",
+    "frontend/src/users.tsx#AccountDialog": "2920f846d3ed",
     "frontend/src/users.tsx#UsersPage": "49f7fd8dba86",
     "frontend/src/devices.tsx#DevicesDialog": "b9f62d6c4f56",
     "backend/apps/users/accounts.py#users": "d245125b021e",

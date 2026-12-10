@@ -101,6 +101,7 @@ test('the form maps our projects to the sheet’s and leaves the key as it was u
   await userEvent.click(within(clockify).getByRole('button', { name: 'Uredi…' }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByRole('combobox', { name: 'Porat' })).toHaveProperty('disabled', true);
+  expect(within(dialog).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Dida' }), 'p2');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(sent.some(({ method }) => method === 'PUT')).toBe(true));

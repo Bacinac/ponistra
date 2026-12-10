@@ -135,7 +135,7 @@ export function Passkeys() {
   );
   const kept = useQuery({
     queryKey: PASSKEYS,
-    queryFn: () => getJson<{ passkeys: Passkey[] }>('/api/passkeys'),
+    queryFn: () => getJson<{ passkeys: Passkey[]; last_needed: boolean }>('/api/passkeys'),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: PASSKEYS });
   const close = () => setDialog(null);
@@ -218,6 +218,7 @@ export function Passkeys() {
                     <MenuItem
                       icon={Trash2}
                       label={t('passkeys.delete')}
+                      disabled={kept.data.passkeys.length === 1 && kept.data.last_needed}
                       onSelect={() => setDialog({ type: 'delete', passkey })}
                     />
                   </ActionsMenu>
@@ -261,7 +262,7 @@ export function Passkeys() {
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={dialog.passkey.name}
+          held={dialog.passkey.name}
           onSubmit={(renamed) => patchJson(`/api/passkeys/${dialog.passkey.id}`, { name: renamed })}
           onDone={() => {
             refresh();

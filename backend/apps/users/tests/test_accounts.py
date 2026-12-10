@@ -138,8 +138,10 @@ def test_a_group_that_alone_owns_a_top_level_node_stays(admin):
     office = Group.objects.create(name="Ured")
     folder = Node.objects.create(kind=Node.Kind.FOLDER, title="Ured")
     grant = Grant.objects.create(node=folder, group=office, role=Role.OWN)
+    assert admin.get("/api/users").json()["groups"][0]["sole_owner"] == "last_owner"
     assert admin.delete(f"/api/groups/{office.pk}").json() == {"error": "last_owner"}
     Grant.objects.create(node=folder, user=admin.user, role=Role.OWN)
+    assert admin.get("/api/users").json()["groups"][0]["sole_owner"] is None
     assert admin.delete(f"/api/groups/{office.pk}").status_code == 204
     assert not Grant.objects.filter(pk=grant.pk).exists()
 

@@ -27,7 +27,7 @@ Zbirku sefa tvrtke administrator slaže, ali je ne može pročitati: ključ zbir
 ## Ograničenja
 
 - Mapa i zbirka spremaju se tek kad barem jedna grupa ili {t:access.everyone} ima ulogu {t:access.role.own}.
-- Obrisati se može samo prazna mapa tvrtke i samo prazna zbirka, a mapa pod zakonskim čuvanjem ne može se obrisati.
+- Obrisati se može samo prazna mapa tvrtke i samo prazna zbirka, inače je {t:company.delete} ili {t:vault.company.delete} zasivljeno, a mapa pod zakonskim čuvanjem ne može se obrisati.
 - Dok ih nema, piše: {t:company.none} odnosno {t:vault.company.none}
 
 ## Povezano

@@ -39,6 +39,7 @@ import {
   type SiteMapView as MapView,
 } from './data';
 import { SiteMapView } from './siteMap';
+import { same } from '../same';
 
 const NEW: SiteDoc = {
   name: '',
@@ -679,7 +680,12 @@ function ConnectorDialog({
           <button
             type="submit"
             className={primaryButton}
-            disabled={saved.isPending || !address || !(secret || kept)}
+            disabled={
+              saved.isPending ||
+              !address ||
+              !(secret || kept) ||
+              (kept && !secret && vendor === connector.vendor && !chosen)
+            }
           >
             {t('sites.save')}
           </button>
@@ -1165,10 +1171,12 @@ function ItemDialog<T>({
       const now = { ...given, [key]: value };
       return kind.filled ? kind.filled(now, key) : now;
     });
+  const [opened] = useState(values);
   const invalid = kind
     .inputs(values)
     .flat()
     .some((input) => input.invalid);
+  const unchanged = item !== undefined && same(values, opened);
   const fieldOf = (input: Input) => {
     const value = String(values[input.key] ?? '');
     const change = (given: string) => set(input.key, given);
@@ -1288,7 +1296,7 @@ function ItemDialog<T>({
           <button type="button" className={button} onClick={onClose}>
             {t('tree.cancel')}
           </button>
-          <button type="submit" className={primaryButton} disabled={invalid || saving}>
+          <button type="submit" className={primaryButton} disabled={invalid || unchanged || saving}>
             {t(item ? 'sites.save' : 'sites.addItem')}
           </button>
         </div>

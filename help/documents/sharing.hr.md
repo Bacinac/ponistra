@@ -30,7 +30,7 @@ Vlasnik dokumenta ili mape određuje tko ga osim njega smije čitati, uređivati
 
 Pristup se nasljeđuje: što dobijete za mapu vrijedi i za sve u njoj. Uz svaki pristup piše odakle dolazi: {t:access.direct}, {t:access.fromAbove} ili {t:access.from} s poveznicom na mapu. Nasljeđe samo dodaje prava, pa se pristup dobiven iz mape mijenja ili uklanja na toj mapi. Pod {t:access.below} navedene su stavke u mapi koje imaju dodatna prava, s putanjom do svake. U popisu dokumenata takve stavke nose oznaku {t:access.wider}.
 
-{t:access.role.read} dopušta otvaranje i komentiranje, {t:access.role.edit} i izmjene, a {t:access.role.own} i dijeljenje te trajno brisanje. Stavka na vrhu mora zadržati barem jednog vlasnika.
+{t:access.role.read} dopušta otvaranje i komentiranje, {t:access.role.edit} i izmjene, a {t:access.role.own} i dijeljenje te trajno brisanje. Stavka na vrhu mora zadržati barem jednog vlasnika, pa su njezinu zadnjem vlasniku ostale uloge i {t:access.remove} zasivljeni.
 
 U mapi {t:confined.label} oni koji nisu vlasnici dokumente čitaju i uređuju samo u Ponistri: ne preuzimaju ih, ne izvoze, ne ispisuju i ne kopiraju izvan mape. Takve radnje su onemogućene, s napomenom {t:confined.hint}
 

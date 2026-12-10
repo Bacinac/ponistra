@@ -25,6 +25,7 @@ import {
   useAccounts,
   useBox,
 } from './mailData';
+import { same } from './same';
 
 type Kind = 'imap' | 'smtp';
 
@@ -288,7 +289,11 @@ export function OAuthAccountDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button
+            type="submit"
+            disabled={save.isPending || !name.trim() || name === account.name}
+            className={primaryButton}
+          >
             {t('tree.save')}
           </button>
         </div>
@@ -314,6 +319,8 @@ export function SignatureDialog({ account, onClose }: { account: Account; onClos
     own: mailDoc(written.own),
   }));
   const scope = own ? 'own' : 'shared';
+  const [opened] = useState(written);
+  const unchanged = own === account.own_signature && written[scope] === opened[scope];
   const save = useMutation({
     mutationFn: async () => {
       if (own) return patchJson(`/api/mail/accounts/${account.id}`, { signature: written.own });
@@ -367,7 +374,7 @@ export function SignatureDialog({ account, onClose }: { account: Account; onClos
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t('tree.save')}
           </button>
         </div>
@@ -403,6 +410,12 @@ export function AccountDialog({
   const [password, setPassword] = useState('');
   const [servers, setServers] = useState<Servers | null>(account ? accountServers(account) : null);
   const [open, setOpen] = useState(false);
+  const unchanged =
+    account !== undefined &&
+    address === account.address &&
+    name === account.name &&
+    !password &&
+    same(servers, accountServers(account));
   const guess = useMutation({ mutationFn: () => guessed(address), onSuccess: setServers });
   const save = useMutation({
     mutationFn: async () => {
@@ -579,7 +592,7 @@ export function AccountDialog({
         <div className="flex justify-end gap-2">
           <Cancel />
           {!signsIn && (
-            <button type="submit" disabled={save.isPending} className={primaryButton}>
+            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
               {t(save.isPending ? 'mail.checking' : account ? 'tree.save' : 'mail.connect')}
             </button>
           )}

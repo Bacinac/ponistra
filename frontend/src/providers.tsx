@@ -68,6 +68,9 @@ function ClientForm({ client }: { client: Client }) {
       changed();
     },
   });
+  const unchanged =
+    !clientId.trim() ||
+    (clientId.trim() === client.client_id && !secret.trim() && expires === (client.expires ?? ''));
   const remove = useMutation({
     mutationFn: () => deleteJson(`/api/mail/clients/${client.provider}`),
     onSuccess: () => {
@@ -197,7 +200,7 @@ function ClientForm({ client }: { client: Client }) {
             <button type="button" onClick={close} className={button}>
               {t('tree.cancel')}
             </button>
-            <button type="submit" disabled={save.isPending} className={primaryButton}>
+            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
               {t(save.isPending ? 'mail.checking' : 'providers.save')}
             </button>
           </div>

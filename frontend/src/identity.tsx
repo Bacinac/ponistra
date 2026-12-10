@@ -155,6 +155,12 @@ function ApplicationDialog({
       : postJson<Made>('/api/identity/applications', body);
   });
   const made = !application && save.data ? (save.data as Made) : null;
+  const unchanged =
+    !name.trim() ||
+    (application !== undefined &&
+      name.trim() === application.name &&
+      redirects.trim() === application.redirect_uris.join('\n') &&
+      (who === 'everyone') === application.everyone);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -197,7 +203,7 @@ function ApplicationDialog({
           {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={save.isPending} className={primaryButton}>
+            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
               {t(application ? 'tree.save' : 'tree.create')}
             </button>
           </div>

@@ -193,7 +193,11 @@ function LinkDialog({ view, onClose }: { view: EditorView; onClose: () => void }
         {invalid && <p className="text-sm text-danger">{t('mail.linkInvalid')}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton}>
+          <button
+            type="submit"
+            disabled={!href.trim() || (text === initial.text && href === initial.href)}
+            className={primaryButton}
+          >
             {t('tree.save')}
           </button>
         </div>

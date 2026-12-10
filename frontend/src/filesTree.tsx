@@ -145,7 +145,7 @@ const placeKey = (source: string, path: string) => (path ? `${source}/${path}` :
 export function useBookmarks() {
   return useQuery({
     queryKey: BOOKMARKS,
-    queryFn: () => getJson<{ bookmarks: Kept[] }>('/api/files/bookmarks'),
+    queryFn: () => getJson<{ bookmarks: Kept[]; full: boolean }>('/api/files/bookmarks'),
   });
 }
 

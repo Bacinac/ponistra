@@ -254,7 +254,7 @@ export function VersionsPanel({
         <NameDialog
           heading={dialog.version.title ? t('tree.rename') : t('version.name')}
           submitLabel={t('tree.save')}
-          initial={dialog.version.title}
+          held={dialog.version.title}
           onSubmit={(title) => patchJson(`/api/versions/${dialog.version.id}`, { title })}
           onDone={close}
           onClose={close}

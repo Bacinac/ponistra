@@ -28,7 +28,7 @@ U postavkama sefa mijenjate njegovu lozinku, prikazujete ili obnavljate kod za o
 ### Početak ispočetka
 
 1. Ako nemate ni lozinku ni kod, pritisnite {t:vault.forgot}.
-2. Pritisnite {t:vault.restart} i potvrdite u dijalogu {t:vault.restartTitle}
+2. Pritisnite {t:vault.restart} i potvrdite u dijalogu {t:vault.restartTitle} Gumb je zasivljen dok ste jedini aktivni administrator koji drži ključ za oporavak.
 
 ## Kako radi
 

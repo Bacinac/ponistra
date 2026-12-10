@@ -16,7 +16,7 @@ Zajednički sandučić drži račune, poštu, kalendare i kontakte koje dijeli v
 1. Pod {t:mail.mailboxes} dugo pritisnite ili desnom tipkom kliknite ime sandučića koji posjedujete.
 2. Odaberite {t:mail.mailboxShare}.
 3. Dodajte kolegu, grupu ili sve korisnike i odaberite ulogu: {t:access.role.read}, {t:access.role.edit} ili {t:access.role.own}.
-4. Ulogu promijenite u izborniku uz osobu, a pristup oduzmite gumbom {t:access.remove}.
+4. Ulogu promijenite u izborniku uz osobu, a pristup oduzmite gumbom {t:access.remove}. Sandučić zadržava barem jednog vlasnika, pa su njegovu zadnjem vlasniku ostale uloge i {t:access.remove} zasivljeni.
 
 ### Rad u sandučiću
 

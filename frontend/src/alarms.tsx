@@ -171,18 +171,24 @@ function TelegramForm({ setting, onClose }: { setting: Telegram; onClose: () => 
           </>
         )}
         <Failure error={save.error} />
-        <Buttons pending={save.isPending} />
+        <Buttons
+          disabled={
+            save.isPending ||
+            (on && !kept && !token.trim()) ||
+            (on === setting.on && !token.trim() && chat.trim() === setting.chat)
+          }
+        />
       </form>
     </Modal>
   );
 }
 
-function Buttons({ pending }: { pending: boolean }) {
+function Buttons({ disabled }: { disabled: boolean }) {
   const { t } = useI18n();
   return (
     <div className="flex justify-end gap-2">
       <Cancel />
-      <button type="submit" disabled={pending} className={primaryButton}>
+      <button type="submit" disabled={disabled} className={primaryButton}>
         {t('alarms.save')}
       </button>
     </div>
@@ -263,7 +269,7 @@ function MonitorForm({ setting, onClose }: { setting: Monitor; onClose: () => vo
           )}
         </Labelled>
         <Failure error={save.error} />
-        <Buttons pending={save.isPending} />
+        <Buttons disabled={save.isPending || url.trim() === setting.url} />
       </form>
     </Modal>
   );

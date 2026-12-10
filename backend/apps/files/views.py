@@ -37,7 +37,12 @@ def _text(given: object, most: int, error: str, empty: bool = False) -> str:
 def bookmarks(request):
     kept = Bookmark.objects.filter(user=request.user)
     if request.method == "GET":
-        return JsonResponse({"bookmarks": [_described(each) for each in kept]})
+        return JsonResponse(
+            {
+                "bookmarks": [_described(each) for each in kept],
+                "full": kept.count() >= BOOKMARKS,
+            }
+        )
     data = body(request)
     if kept.count() >= BOOKMARKS:
         raise Refused(409, "too_many_bookmarks")

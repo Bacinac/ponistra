@@ -65,6 +65,12 @@ function ClosureDialog({ closure, onClose }: { closure?: Closure; onClose: () =>
       : postJson('/api/calendar/closures', { closures: [span] }),
   );
 
+  const unchanged = closure
+    ? form.name.trim() === closure.name &&
+      form.first === closure.first &&
+      form.last === closure.last
+    : !form.name.trim();
+
   function submit(event: FormEvent) {
     event.preventDefault();
     save.mutate({ ...form, name: form.name.trim() }, { onSuccess: onClose });
@@ -117,7 +123,7 @@ function ClosureDialog({ closure, onClose }: { closure?: Closure; onClose: () =>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t(closure ? 'tree.save' : 'tree.create')}
           </button>
         </div>

@@ -105,7 +105,12 @@ def passkeys(request):
         notices.tell([request.user.pk], Notice.Kind.SECURITY, {"event": "passkey", "name": name})
         return JsonResponse(describe(made), status=201)
     kept = request.user.passkeys.order_by("created_at")
-    return JsonResponse({"passkeys": [describe(passkey) for passkey in kept]})
+    return JsonResponse(
+        {
+            "passkeys": [describe(passkey) for passkey in kept],
+            "last_needed": factors.needs_last_passkey(request.user),
+        }
+    )
 
 
 @api("PATCH", "DELETE", confirmed=("DELETE",))

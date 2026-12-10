@@ -115,6 +115,7 @@ function SharingDialog({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => 
     postJson(path, grant),
   );
   const take = useMailboxChange((id: number) => deleteJson(`${path}/${id}`));
+  const owners = grants.data?.filter((grant) => grant.role === 'own').length;
   const failure = grants.error ?? give.error ?? take.error;
   return (
     <Modal heading={`${t('mail.mailboxShare')} ${mailbox.name}`} onClose={onClose}>
@@ -124,38 +125,41 @@ function SharingDialog({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => 
         <Loading />
       ) : (
         <ul aria-label={t('mail.mailboxShare')} className="flex flex-col gap-2">
-          {grants.data?.map((grant) => (
-            <li key={grant.id} className="flex items-center gap-2">
-              <Badge grantee={grant.grantee} />
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {granteeName(grant.grantee, t)}
-              </span>
-              <select
-                value={grant.role}
-                aria-label={t('access.role')}
-                disabled={give.isPending}
-                onChange={(event) =>
-                  give.mutate({
-                    kind: grant.grantee.kind,
-                    id: grant.grantee.id,
-                    role: event.target.value as Role,
-                  })
-                }
-                className="rounded border border-line bg-surface px-1 py-1 text-sm"
-              >
-                {ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {t(`access.role.${role}`)}
-                  </option>
-                ))}
-              </select>
-              <RemoveButton
-                label={`${t('access.remove')} ${granteeName(grant.grantee, t)}`}
-                disabled={take.isPending}
-                onClick={() => take.mutate(grant.id)}
-              />
-            </li>
-          ))}
+          {grants.data?.map((grant) => {
+            const last = grant.role === 'own' && owners === 1;
+            return (
+              <li key={grant.id} className="flex items-center gap-2">
+                <Badge grantee={grant.grantee} />
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {granteeName(grant.grantee, t)}
+                </span>
+                <select
+                  value={grant.role}
+                  aria-label={t('access.role')}
+                  disabled={give.isPending}
+                  onChange={(event) =>
+                    give.mutate({
+                      kind: grant.grantee.kind,
+                      id: grant.grantee.id,
+                      role: event.target.value as Role,
+                    })
+                  }
+                  className="rounded border border-line bg-surface px-1 py-1 text-sm"
+                >
+                  {ROLES.map((role) => (
+                    <option key={role} value={role} disabled={last && role !== 'own'}>
+                      {t(`access.role.${role}`)}
+                    </option>
+                  ))}
+                </select>
+                <RemoveButton
+                  label={`${t('access.remove')} ${granteeName(grant.grantee, t)}`}
+                  disabled={take.isPending || last}
+                  onClick={() => take.mutate(grant.id)}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className="flex justify-end">
@@ -220,7 +224,7 @@ function MailboxRow({ mailbox, children }: { mailbox: Mailbox; children: ReactNo
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={mailbox.name}
+          held={mailbox.name}
           onSubmit={(name) => patchJson(`/api/mail/mailboxes/${mailbox.id}`, { name })}
           onDone={close}
           onClose={close}

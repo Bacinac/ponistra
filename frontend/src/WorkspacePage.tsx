@@ -1805,7 +1805,7 @@ function ProjectSection({
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={renaming.title}
+          held={renaming.title}
           maxLength={TITLE}
           onSubmit={(text) =>
             told.mutateAsync({ kind: 'rename', session: renaming.session!, text })

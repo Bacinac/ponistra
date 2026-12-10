@@ -14,7 +14,7 @@
   ],
   "describes": {
     "frontend/src/collections.tsx#Collections": "d3cabba6ee30",
-    "frontend/src/collections.tsx#CollectionForm": "056218605b73",
+    "frontend/src/collections.tsx#CollectionForm": "db856eba91e8",
     "frontend/src/collections.tsx#MonthRow": "00f1b3533f8d",
     "frontend/src/collections.tsx#GatherDialog": "f902f6998909",
     "backend/apps/collecting/views.py#_kept": "cc36d6230ef5",

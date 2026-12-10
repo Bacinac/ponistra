@@ -33,6 +33,7 @@ export interface Tunnel {
   detail: string;
   address: string;
   since: string | null;
+  used: boolean;
 }
 
 export const TUNNELS = ['network', 'tunnels'];
@@ -79,6 +80,18 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
     event.preventDefault();
     save.mutate(undefined, { onSuccess: onClose });
   };
+  const unchanged =
+    tunnel !== undefined &&
+    kind === tunnel.kind &&
+    name.trim() === tunnel.name &&
+    enabled === tunnel.enabled &&
+    (kind === 'wireguard'
+      ? !configuration
+      : server.trim() === (tunnel.shown.server ?? '') &&
+        Number(port) === (tunnel.shown.port ?? 443) &&
+        hub.trim() === (tunnel.shown.hub ?? '') &&
+        username.trim() === (tunnel.shown.username ?? '') &&
+        !password);
   const text = (label: MessageKey, value: string, onChange: (value: string) => void, max = 200) => (
     <label className="flex flex-col gap-1 text-sm">
       {t(label)}
@@ -181,7 +194,7 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t(tunnel ? 'tree.save' : 'tree.create')}
           </button>
         </div>
@@ -282,6 +295,7 @@ export function TunnelsSection() {
                   <MenuItem
                     icon={Trash2}
                     label={t('network.tunnelDelete')}
+                    disabled={tunnel.used}
                     onSelect={() => setDialog({ type: 'delete', tunnel })}
                   />
                 </ActionsMenu>

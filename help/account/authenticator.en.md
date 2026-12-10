@@ -27,7 +27,7 @@ An authenticator app on your phone gives the code a sign-in with a password asks
 ### Removing it
 
 1. In Settings, under {t:settings.signIn}, {t:authenticator.title} shows {t:authenticator.since} and the date it was added.
-2. Press {t:authenticator.remove} and confirm in the dialog {t:authenticator.removeTitle} Ponistra may ask you to confirm that it is you.
+2. Press {t:authenticator.remove} and confirm in the dialog {t:authenticator.removeTitle} Ponistra may ask you to confirm that it is you. The button is greyed out while the installation asks for a second step and you have no passkey.
 
 ## How it works
 

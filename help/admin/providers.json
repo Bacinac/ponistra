@@ -13,7 +13,7 @@
     "providers.secretReplace"
   ],
   "describes": {
-    "frontend/src/providers.tsx#ClientForm": "9e4937b2923b",
+    "frontend/src/providers.tsx#ClientForm": "d544e7968d2d",
     "frontend/src/providers.tsx#endsSoon": "83de0f47565a",
     "frontend/src/providers.tsx#ProvidersPage": "8027380633e8",
     "backend/apps/mail/views.py#client": "a5c1d2125262"

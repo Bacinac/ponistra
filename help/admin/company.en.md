@@ -27,7 +27,7 @@ An administrator arranges a company vault collection but cannot read it: the col
 ## Limits
 
 - A folder or collection is saved only once at least one group or {t:access.everyone} has the role {t:access.role.own}.
-- Only an empty company folder and only an empty collection can be deleted, and a folder under a legal hold cannot be deleted.
+- Only an empty company folder and only an empty collection can be deleted, otherwise {t:company.delete} or {t:vault.company.delete} is greyed out, and a folder under a legal hold cannot be deleted.
 - While there are none, it says: {t:company.none} or {t:vault.company.none}
 
 ## Related

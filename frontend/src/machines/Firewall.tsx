@@ -15,6 +15,7 @@ import {
   type RuleAction,
 } from './api';
 import { Fact, Facts, Failure, Loaded, Pill, table } from './parts';
+import { same } from '../same';
 
 type Way = 'ingress' | 'egress';
 
@@ -162,26 +163,29 @@ function FirewallForm({
     (action) => [action, t(`machine.firewall.action.${action}`)] as const,
   );
 
+  const cleaned = (list: Rule[], way: Way) =>
+    list.map((rule) => {
+      const peer = (way === 'ingress' ? rule.source : rule.destination)?.trim();
+      const port = PORTED.includes(rule.protocol ?? '') ? rule.port?.trim() : '';
+      return {
+        action: rule.action,
+        ...(rule.protocol && { protocol: rule.protocol }),
+        ...(peer && { [way === 'ingress' ? 'source' : 'destination']: peer }),
+        ...(port && { port }),
+        ...(rule.description?.trim() && { description: rule.description.trim() }),
+      };
+    });
+  const body = {
+    ingress_default: ingressDefault,
+    egress_default: egressDefault,
+    ingress: cleaned(rules.ingress, 'ingress'),
+    egress: cleaned(rules.egress, 'egress'),
+  };
+  const [opened] = useState(body);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const cleaned = (list: Rule[], way: Way) =>
-      list.map((rule) => {
-        const peer = (way === 'ingress' ? rule.source : rule.destination)?.trim();
-        const port = PORTED.includes(rule.protocol ?? '') ? rule.port?.trim() : '';
-        return {
-          action: rule.action,
-          ...(rule.protocol && { protocol: rule.protocol }),
-          ...(peer && { [way === 'ingress' ? 'source' : 'destination']: peer }),
-          ...(port && { port }),
-          ...(rule.description?.trim() && { description: rule.description.trim() }),
-        };
-      });
-    save.mutate({
-      ingress_default: ingressDefault,
-      egress_default: egressDefault,
-      ingress: cleaned(rules.ingress, 'ingress'),
-      egress: cleaned(rules.egress, 'egress'),
-    });
+    save.mutate(body);
   };
 
   const editor = (way: Way) => {
@@ -289,7 +293,11 @@ function FirewallForm({
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={save.isPending}>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={save.isPending || same(body, opened)}
+          >
             {t('machine.firewall.save')}
           </button>
         </div>

@@ -65,6 +65,7 @@ Between sources the server transfers, not the browser, so a transfer goes on whe
 
 1. In a folder's menu, or the menu of the list's empty part for the open folder, press {t:files.bookmark}.
 2. The bookmark appears under {t:files.bookmarks} in the tree and at the start of the page, and leads straight to that folder.
+3. {t:files.bookmark} is greyed out for a folder already among the bookmarks, and once there are 200 of them.
 3. A right or long press on a bookmark in the tree offers {t:files.unbookmark}
 
 ### Other actions

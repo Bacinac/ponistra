@@ -831,7 +831,7 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
           <NameDialog
             heading={t('tree.rename')}
             submitLabel={t('tree.save')}
-            initial={dialog.renaming.title}
+            held={dialog.renaming.title}
             onSubmit={(title) => patchJson(`/api/nodes/${dialog.renaming.id}`, { title })}
             onDone={close}
             onClose={close}

@@ -77,6 +77,7 @@ import { useDark } from './theme';
 import { codeText, errorMessage } from './tree';
 import { BoxContext, inBox, type Person, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
+import { same } from './same';
 
 export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
 export type View = (typeof VIEWS)[number];
@@ -314,7 +315,12 @@ function CalendarShown() {
           >
             <ChevronRight size={18} aria-hidden />
           </button>
-          <button type="button" onClick={() => go(view, today)} className={button}>
+          <button
+            type="button"
+            disabled={spanOf(view, today)[0] === first}
+            onClick={() => go(view, today)}
+            className={button}
+          >
             {t('calendar.today')}
           </button>
           <h2 className="min-w-0 flex-1 truncate text-lg font-semibold first-letter:uppercase">
@@ -2011,7 +2017,11 @@ function EventForm({
           )}
           <Cancel />
           {!readOnly && (
-            <button type="submit" disabled={save.isPending} className={primaryButton}>
+            <button
+              type="submit"
+              disabled={save.isPending || (occurrence !== undefined && same(form, initial))}
+              className={primaryButton}
+            >
               {t('tree.save')}
             </button>
           )}
@@ -2227,7 +2237,15 @@ function CalendarDialog({ calendar, onClose }: { calendar?: Calendar; onClose: (
             </button>
           )}
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button
+            type="submit"
+            disabled={
+              save.isPending ||
+              !name.trim() ||
+              (calendar && name.trim() === calendar.name && color === calendar.color)
+            }
+            className={primaryButton}
+          >
             {t('tree.save')}
           </button>
         </div>

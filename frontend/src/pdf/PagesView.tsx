@@ -386,7 +386,7 @@ export default function PagesView({
       title={t(labelKey)}
       disabled={disabled}
       onClick={action}
-      className={`${iconButton} disabled:opacity-40`}
+      className={iconButton}
     >
       <Icon size={16} aria-hidden />
     </button>

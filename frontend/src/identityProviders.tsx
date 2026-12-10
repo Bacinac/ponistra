@@ -9,6 +9,7 @@ import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
+import { same } from './same';
 
 const KINDS = ['oidc', 'saml', 'ldap', 'scim'] as const;
 type Kind = (typeof KINDS)[number];
@@ -255,6 +256,17 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
   const [domains, setDomains] = useState(provider?.domains.join(', ') ?? '');
   const [values, setValues] = useState(() => valuesOf(provider));
   const [token, setToken] = useState<Made | null>(null);
+  const given = {
+    kind,
+    name: name.trim(),
+    enabled,
+    chosen,
+    groups,
+    domains: domains.trim(),
+    values,
+  };
+  const [opened] = useState(given);
+  const unchanged = !name.trim() || (current !== undefined && same(given, opened));
   const creates = chosen ?? kind === 'scim';
   const first = !current && namedFirst(kind);
   const shown = FIELDS[kind].filter(
@@ -371,7 +383,7 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
           {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={save.isPending} className={primaryButton}>
+            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
               {t(first ? 'sources.next' : current ? 'tree.save' : 'tree.create')}
             </button>
           </div>

@@ -123,9 +123,12 @@ test('a rename and a delete go to the source with the paths of the folder shown'
   fireEvent.contextMenu(await row('ponuda.bin'));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Preimenuj' }));
   const name = within(await screen.findByRole('dialog')).getByRole('textbox');
+  const save = screen.getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
   await userEvent.clear(name);
+  expect(save).toHaveProperty('disabled', true);
   await userEvent.type(name, 'stara.bin');
-  await userEvent.click(screen.getByRole('button', { name: 'Spremi' }));
+  await userEvent.click(save);
   await waitFor(() =>
     expect(calls).toContainEqual(['rename', 'Ponude/ponuda.bin', 'Ponude/stara.bin']),
   );

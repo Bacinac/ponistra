@@ -8,6 +8,7 @@ import { Headed } from './headed';
 import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
 import { day } from './when';
+import { same } from './same';
 
 export interface Away {
   starts_at: string;
@@ -49,7 +50,14 @@ function AwayForm({ away, onClose }: { away: Away | null; onClose: () => void })
       onClose();
     },
   });
-  const ready = first !== '' && last !== '' && first <= last && Boolean(hr.trim() || en.trim());
+  const held = { first, last, hr, en };
+  const [opened] = useState(held);
+  const ready =
+    first !== '' &&
+    last !== '' &&
+    first <= last &&
+    Boolean(hr.trim() || en.trim()) &&
+    !(away && same(held, opened));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate();

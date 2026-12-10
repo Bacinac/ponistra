@@ -40,6 +40,10 @@ def share(client, node, role, kind="user", id=None):
     )
 
 
+def granted(client, node) -> list[dict]:
+    return client.get(f"/api/nodes/{node}/access").json()["grants"]
+
+
 def titles(listing) -> list[str]:
     return [child["title"] for child in listing["children"]]
 
@@ -193,12 +197,15 @@ def test_a_top_level_node_keeps_an_owner(api, ana):
     folder = create(api, "folder", "Ponude")
     inner = create(api, "folder", "Interno", folder)
     mine = Grant.objects.get(node=folder)
+    assert [each["last_owner"] for each in granted(api, folder)] == [True]
+    assert [each["last_owner"] for each in granted(api, inner)] == [True]
     assert api.delete(f"/api/grants/{mine.pk}").json() == {"error": "last_owner"}
     assert api.patch(f"/api/grants/{mine.pk}", {"role": "read"}, JSON).status_code == 400
     gone = person("staro@example.com", is_active=False).user
     Grant.objects.create(node_id=folder, user=gone, role="own")
     assert api.delete(f"/api/grants/{mine.pk}").json() == {"error": "last_owner"}
     share(api, folder, "own", id=ana.user.pk)
+    assert not any(each["last_owner"] for each in granted(api, folder))
     assert api.delete(f"/api/grants/{mine.pk}").status_code == 204
     assert api.get(f"/api/nodes/{folder}").status_code == 404
     deep = share(ana, inner, "own", id=ana.user.pk).json()

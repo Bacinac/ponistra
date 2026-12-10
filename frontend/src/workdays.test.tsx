@@ -83,6 +83,7 @@ test('an administrator chooses the country and keeps the company days off', asyn
 
   await user.click(screen.getByRole('button', { name: 'Novi neradni dan' }));
   const dialog = screen.getByRole('dialog', { name: 'Novi neradni dan' });
+  expect(within(dialog).getByRole('button', { name: 'Izradi' })).toHaveProperty('disabled', true);
   await user.type(within(dialog).getByLabelText('Naziv'), 'Dan između');
   await user.type(within(dialog).getByLabelText('Od'), '2027-05-28');
   expect(within(dialog).getByLabelText('Do')).toHaveProperty('value', '2027-05-28');

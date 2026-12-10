@@ -13,6 +13,7 @@ import {
 } from './api';
 import { Interfaces } from './Interfaces';
 import { card, Fact, Facts, Failure, Loaded } from './parts';
+import { same } from '../same';
 
 /** The machine's own network: what it is, and a change put on trial that undoes itself unless it
  * is confirmed from where the machine is reachable after it. */
@@ -206,6 +207,8 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
     (api, config: NetworkConfig) => api.send('PUT', '/v1/network', config),
     onClose,
   );
+  const held = { uplink, address, bridge, vlans, guestPorts };
+  const [opened] = useState(held);
   const ids = vlans.map((vlan) => vlan.id);
   const valid =
     vlans.every((vlan) => validVlan(vlan.id)) &&
@@ -354,7 +357,11 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
         <Failure error={change.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || change.isPending}>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={!valid || same(held, opened) || change.isPending}
+          >
             {t('machine.network.apply')}
           </button>
         </div>

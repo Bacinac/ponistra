@@ -8,7 +8,7 @@ Mapu tvrtke možete spojiti s mapom na poslužitelju datoteka vaše mreže, kao 
 
 1. Na stranici {t:users.title}, u izborniku retka mape tvrtke, odaberite {t:fileServer.connect}
 2. U dijalogu {t:fileServer.connectTitle} upišite {t:fileServer.address}, {t:fileServer.username} i {t:fileServer.password}.
-3. Odaberite {t:fileServer.mode.copy} ili {t:fileServer.mode.inbox} i pritisnite {t:fileServer.connectAction}.
+3. Odaberite {t:fileServer.mode.copy} ili {t:fileServer.mode.inbox} i pritisnite {t:fileServer.connectAction}. {t:fileServer.mode.copy} je zasivljeno za mapu tvrtke u kojoj već nešto stoji.
 
 ### Kopija
 

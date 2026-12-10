@@ -10,7 +10,7 @@ Kalendar na jednom mjestu prikazuje događaje svih vaših kalendara, zadatke s r
 
 1. Otvorite [kalendar](/calendar) na traci s lijeve strane.
 2. Iznad kalendara, u skupini {t:calendar.view}, birate prikaz: {t:calendar.view.month}, {t:calendar.view.week}, {t:calendar.view.day} ili {t:calendar.view.agenda}.
-3. Strelicama {t:calendar.previous} i {t:calendar.next} idete za cijeli prikaz unatrag ili naprijed, a gumbom {t:calendar.today} vraćate se na današnji dan.
+3. Strelicama {t:calendar.previous} i {t:calendar.next} idete za cijeli prikaz unatrag ili naprijed, a gumbom {t:calendar.today} vraćate se na današnji dan; zasivljen je dok je današnji dan u prikazu.
 4. U lijevom stupcu mali mjesec vodi na bilo koji dan; njegove strelice {t:calendar.previousMonth} i {t:calendar.nextMonth} listaju mjesece.
 
 ### Što se vidi u kojem prikazu

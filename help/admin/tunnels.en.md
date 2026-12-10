@@ -61,7 +61,7 @@ The messages under a tunnel's name:
 - {t:network.tunnelError.failed}: any other reason; the text after the message is the service's answer.
 - {t:error.invalid_wireguard} The configuration lacks one [Interface] with PrivateKey and Address or at least one [Peer] with PublicKey and Endpoint, or a key is not a WireGuard key.
 - {t:error.tunnel_taken} Choose another name.
-- {t:error.tunnel_in_use} A tunnel is not removed while any location goes through it; switch it off, or the locations' owners choose another tunnel.
+- While any location goes through a tunnel, {t:network.tunnelDelete} is greyed out; switch it off, or the locations' owners choose another tunnel.
 
 ## Related
 

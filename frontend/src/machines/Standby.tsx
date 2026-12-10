@@ -137,6 +137,11 @@ function EditStandby({
   if (standby && !names.includes(standby.target)) names.push(standby.target);
   const chosen = target || names[0] || '';
   const valid = chosen !== '' && STANDBY_INTERVAL.test(interval.trim());
+  const unchanged =
+    !!standby &&
+    chosen === standby.target &&
+    interval.trim() === standby.interval &&
+    start === standby.start;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
@@ -200,7 +205,11 @@ function EditStandby({
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={!valid || save.isPending}>
+          <button
+            type="submit"
+            className={primaryButton}
+            disabled={!valid || unchanged || save.isPending}
+          >
             {t('machine.backup.save')}
           </button>
         </div>

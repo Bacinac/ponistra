@@ -80,6 +80,11 @@ function indexIn(tabs: readonly Tab[], id: string): number {
   return tabs.findIndex((tab) => tab.id === id);
 }
 
+/** A document keeps at least one tab at its top. */
+export function lastTab(tabs: readonly Tab[], tab: Tab): boolean {
+  return !tab.parent && row(tabs, null).length === 1;
+}
+
 /** Where each move of a tab's menu takes it; null where it has nowhere to go. */
 export function tabMoves(tabs: readonly Tab[], tab: Tab): Record<Move, Place | null> {
   const siblings = row(tabs, tab.parent);

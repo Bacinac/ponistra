@@ -278,7 +278,7 @@ function Host({ held }: { held: Held }) {
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={dialog.node.title}
+          held={dialog.node.title}
           onSubmit={(title) => patchJson(`/api/nodes/${dialog.node.id}`, { title })}
           onDone={() => {
             close();

@@ -255,7 +255,9 @@ def test_an_administrator_lays_out_company_collections_without_a_key_to_them(adm
     assert ana.patch(f"/api/vault/collections/{company}", {"name": "Drugo"}, JSON).json() == {
         "error": "not_shared"
     }
+    assert admin.get("/api/vault/company").json()["collections"][0]["empty"] is True
     add(ana, company)
+    assert admin.get("/api/vault/company").json()["collections"][0]["empty"] is False
     assert admin.delete(f"/api/vault/company/{company}").json() == {"error": "collection_not_empty"}
     assert admin.delete(f"/api/groups/{it.pk}").json() == {"error": "collection_owner"}
 
@@ -417,6 +419,7 @@ def test_the_recovery_key_reaches_another_administrator_only_through_one_who_hol
     assert ana.get("/api/vault/recovery").json()["sealed"] == sealed("for ana")
     admin.patch(f"/api/users/{ana.user.pk}", {"is_admin": False}, JSON)
     assert not Holder.objects.filter(user=ana.user).exists()
+    assert admin.get("/api/vault").json()["last_holder"] is True
     assert admin.delete("/api/vault").json() == {"error": "last_holder"}
 
 

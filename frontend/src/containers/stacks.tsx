@@ -43,7 +43,7 @@ function Action({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={`${iconButton} disabled:opacity-40`}
+      className={iconButton}
     >
       <Icon size={16} aria-hidden />
     </button>
@@ -139,7 +139,7 @@ function ContainerLine({
           <Action
             icon={RotateCw}
             label={t('docker.restart')}
-            disabled={acted.isPending}
+            disabled={acted.isPending || !running}
             onClick={run('restart')}
           />
           {running ? (

@@ -9,7 +9,7 @@
     "tasks.from.message"
   ],
   "describes": {
-    "frontend/src/tasks.tsx#TaskDialog": "87bfe1b04ed8",
+    "frontend/src/tasks.tsx#TaskDialog": "4eb3c3037204",
     "frontend/src/tasks.tsx#TaskRow": "00d20a0239d9",
     "frontend/src/tasks.tsx#groupOf": "a211154a6d4e",
     "frontend/src/tasks.tsx#List": "42a53d33f6cd",

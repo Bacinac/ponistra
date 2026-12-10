@@ -9,7 +9,7 @@
     "away.until"
   ],
   "describes": {
-    "frontend/src/away.tsx#AwayForm": "077e013133cb",
+    "frontend/src/away.tsx#AwayForm": "f4d6072a84d1",
     "frontend/src/away.tsx#AwayNote": "06f4fdbeaad7",
     "backend/apps/mail/absence.py": "66bbfc59a43d",
     "backend/apps/mail/automatic.py": "79fe9549c171",

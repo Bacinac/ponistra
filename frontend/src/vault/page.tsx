@@ -212,8 +212,9 @@ function Locked({ vault }: { vault: VaultData }) {
       {mode === 'code' && (
         <button
           type="button"
+          disabled={vault.last_holder}
           onClick={() => setRestart(true)}
-          className="self-start text-sm text-danger hover:underline"
+          className="self-start text-sm text-danger hover:underline disabled:opacity-40 disabled:no-underline"
         >
           {t('vault.restart')}
         </button>
@@ -538,7 +539,7 @@ function VaultOpen({
         <NameDialog
           heading={t('tree.rename')}
           submitLabel={t('tree.save')}
-          initial={collection.name}
+          held={collection.name}
           onSubmit={(name) => patchJson(`/api/vault/collections/${collection.id}`, { name })}
           onDone={() => {
             void queryClient.invalidateQueries({ queryKey: COLLECTIONS });
@@ -605,7 +606,7 @@ function VaultOpen({
         <NameDialog
           heading={t('vault.renameFolder')}
           submitLabel={t('tree.save')}
-          initial={folder.name}
+          held={folder.name}
           onSubmit={async (name) => {
             const key = await collectionKey(unlocked, collection.key!);
             return patchJson(`/api/vault/folders/${folder.id}`, {

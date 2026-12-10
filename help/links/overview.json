@@ -7,10 +7,10 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/links.tsx#LinksPage": "26c5fc79bf0a",
+    "frontend/src/links.tsx#LinksPage": "97959d602f74",
     "frontend/src/links.tsx#GroupHeading": "e2d643792b67",
     "frontend/src/links.tsx#Tile": "7adb1fd64c63",
-    "frontend/src/dialogs.tsx#LinkDialog": "e9b866bb18c7",
+    "frontend/src/dialogs.tsx#LinkDialog": "4568fc3fca4c",
     "backend/apps/documents/links.py#address_of": "404acfa3d078",
     "backend/apps/documents/links.py#read": "8af4adcdd3cb",
     "backend/apps/documents/links.py#icon_source": "cb002aa75049",

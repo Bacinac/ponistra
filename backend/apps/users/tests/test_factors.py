@@ -87,6 +87,7 @@ def test_an_authenticator_app_asks_for_its_code_after_the_password(ana):
         None,
         None,
     )
+    assert browser.get("/api/authenticator").json()["removable"] is True
     again = Client()
     login(again)
     replayed = again.post("/api/auth/second", {"code": code(secret, 1)}, JSON)
@@ -113,6 +114,7 @@ def test_the_policy_holds_everyone_to_a_second_factor(ana):
     enrolled(owing)
     assert owing.get("/api/auth/session").json()["due"] is None
     assert owing.get("/api/nodes").status_code == 200
+    assert owing.get("/api/authenticator").json()["removable"] is False
     kept = owing.delete("/api/authenticator")
     assert (kept.status_code, kept.json()) == (400, {"error": "last_factor"})
 
@@ -128,7 +130,9 @@ def test_a_passkey_is_the_second_factor_while_passkeys_are_offered(api):
     assert [each["id"] for each in options["allowCredentials"]] == [device.answer({})["id"]]
     signed = post(browser, "/api/auth/second", {"credential": device.get(options)}).json()
     assert signed["user"]["email"] == "ivo@example.com"
-    only = browser.get("/api/passkeys").json()["passkeys"][0]["id"]
+    listed = browser.get("/api/passkeys").json()
+    assert listed["last_needed"] is True
+    only = listed["passkeys"][0]["id"]
     assert browser.delete(f"/api/passkeys/{only}").json() == {"error": "last_passkey"}
     Policy.objects.update(passkeys=Policy.Passkeys.OFF)
     assert signed_in("ivo@example.com").get("/api/auth/session").json()["due"] == "factor"

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { open, serve } from './testing';
 
@@ -104,4 +104,45 @@ test('the calendar opens as a list on a phone and as a month on a wide screen', 
       'true',
     ),
   );
+});
+
+test('Danas waits while today is shown, and a calendar is saved only once it changes', async () => {
+  serve({
+    'GET /api/calendar': () => ({
+      calendars: [{ id: 1, name: 'Moj', color: 0, kind: 'own', read_only: false, account: null }],
+      role: null,
+      next_color: 1,
+      unfollowed: [],
+      failed: [],
+      zone: 'Europe/Zagreb',
+    }),
+    'GET /api/calendar/events': () => ({
+      events: [],
+      bookings: [],
+      holidays: [],
+      days_off: [],
+      birthdays: [],
+    }),
+    'GET /api/calendar/days-off': () => ({ days_off: [] }),
+    'GET /api/calendar/resources': () => ({ resources: [] }),
+    'GET /api/tasks': () => ({ tasks: [] }),
+  });
+  wide(1400);
+  const { user, settled } = open('/calendar/week');
+  await settled();
+  const today = screen.getByRole('button', { name: 'Danas' });
+  expect(today).toHaveProperty('disabled', true);
+  await user.click(screen.getByRole('button', { name: 'Sljedeće' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Danas' })).toHaveProperty('disabled', false),
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Postavke kalendara' }));
+  fireEvent.contextMenu(screen.getByText('Moj'));
+  await user.click(await screen.findByRole('menuitem', { name: 'Uredi kalendar' }));
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.click(within(dialog).getAllByRole('radio')[2]);
+  expect(save).toHaveProperty('disabled', false);
 });

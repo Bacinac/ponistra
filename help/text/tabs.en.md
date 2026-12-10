@@ -31,7 +31,7 @@ A document divides into tabs and subtabs, each with content of its own, and unde
 
 Each tab has content of its own, and tables, presentations and text can stand in different tabs of the same document. A tab without a name shows as {t:tab.untitled}. The address in the browser leads to the open tab, so a link opens that very tab.
 
-A tab is deleted together with its subtabs. The document is saved as a version before the deletion, so a deleted tab can be brought back [from a version](help:documents/versions).
+A tab is deleted together with its subtabs. A document keeps at least one tab at its top, so {t:tab.delete} is greyed out on the last one. The document is saved as a version before the deletion, so a deleted tab can be brought back [from a version](help:documents/versions).
 
 ## Limits
 

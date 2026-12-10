@@ -10,7 +10,7 @@ The calendar shows in one place the events of all your calendars, tasks with a d
 
 1. Open the [calendar](/calendar) on the rail on the left.
 2. Above the calendar, in the {t:calendar.view} group, you choose the view: {t:calendar.view.month}, {t:calendar.view.week}, {t:calendar.view.day} or {t:calendar.view.agenda}.
-3. The arrows {t:calendar.previous} and {t:calendar.next} move a whole view back or ahead, and the {t:calendar.today} button returns to today.
+3. The arrows {t:calendar.previous} and {t:calendar.next} move a whole view back or ahead, and the {t:calendar.today} button returns to today; it is greyed out while today is in view.
 4. In the left column the small month leads to any day; its arrows {t:calendar.previousMonth} and {t:calendar.nextMonth} turn the months.
 
 ### What each view shows

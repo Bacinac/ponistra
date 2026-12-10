@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dropPlace, listedHeadings, outlineStore, tabDepths, tabMoves } from './tabs';
+import { dropPlace, lastTab, listedHeadings, outlineStore, tabDepths, tabMoves } from './tabs';
 import type { Tab } from './tree';
 
 function tab(id: string, parent: string | null = null): Tab {
@@ -19,6 +19,15 @@ describe('tabDepths', () => {
   it('indents each subtab one level below its parent', () => {
     const depths = tabDepths([tab('a'), tab('b', 'a'), tab('c', 'b'), tab('d')]);
     expect([...depths.values()]).toEqual([0, 1, 2, 0]);
+  });
+});
+
+describe('lastTab', () => {
+  it('holds only the one tab left at the top, never a subtab', () => {
+    const alone = [tab('a'), tab('a1', 'a')];
+    expect(lastTab(alone, alone[0])).toBe(true);
+    expect(lastTab(alone, alone[1])).toBe(false);
+    expect(lastTab([tab('a'), tab('b')], tab('a'))).toBe(false);
   });
 });
 

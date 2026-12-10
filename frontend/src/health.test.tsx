@@ -80,6 +80,13 @@ test('an administrator sets the off-site copy, is told its bucket allows deletin
     access_key: setting.access_key,
     secret: 'secret-wxyz',
   });
+
+  await user.click(screen.getByRole('button', { name: 'Promijeni…' }));
+  const again = screen.getByRole('dialog', { name: 'Kopija izvan poslužitelja' });
+  expect(within(again).getByRole('button', { name: 'Provjeri i spremi' })).toHaveProperty(
+    'disabled',
+    true,
+  );
 });
 
 test('the primary shows its standby, how far behind it is and why it is late', async () => {

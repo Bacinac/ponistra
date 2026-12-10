@@ -161,6 +161,7 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
   const dialog = await screen.findByRole('dialog');
   const secret = within(dialog).getByLabelText('Tajna tunela');
   expect(secret).toHaveProperty('value', '••••••••');
+  expect(within(dialog).getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.clear(secret);
   await user.type(secret, 'bmV3c2VjcmV0bmV3c2VjcmV0');
   await user.click(within(dialog).getByRole('button', { name: 'Spremi' }));

@@ -204,6 +204,7 @@ test('an administrator copies a folder of the file server into a company folder 
     id: '2c4e6a8b-0d1f-4a3c-9e5b-7d9f1b3d5f70',
     title: 'Arhiva',
     confined: false,
+    empty: true,
     grants: [{ group: { id: 7, name: 'Financije' }, role: 'own' }],
     share: null as object | null,
   };
@@ -243,6 +244,7 @@ test('an administrator copies a folder of the file server into a company folder 
     },
     'POST /api/company/:id/share/move': () => {
       folder.share = null;
+      folder.empty = false;
       return { ...read, state: 'ready', moving: true };
     },
     'GET /api/vault/company': () => ({ collections: [] }),
@@ -280,7 +282,12 @@ test('an administrator copies a folder of the file server into a company folder 
   await choose('Preseli u Ponistru…');
   await user.click(screen.getByRole('button', { name: 'Preseli' }));
   await waitFor(() => expect(row().queryByText(/fs01/)).toBeNull());
-  await choose('Spoji s mapom na poslužitelju…');
+  await user.click(row().getByRole('button', { name: 'Radnje' }));
+  expect((await screen.findByRole('menuitem', { name: 'Obriši mapu' })).ariaDisabled).toBe('true');
+  await user.click(screen.getByRole('menuitem', { name: 'Spoji s mapom na poslužitelju…' }));
+  const again = screen.getByRole('dialog', { name: 'Mapa na poslužitelju: Arhiva' });
+  expect(within(again).getByLabelText(/Kopija dok se ne preseli/)).toHaveProperty('disabled', true);
+  expect(within(again).getByLabelText(/Ulazna mapa/)).toHaveProperty('checked', true);
   await user.keyboard('{Escape}');
 });
 
@@ -326,4 +333,44 @@ test('the shared page switches between what others share with me and what I shar
   );
   await screen.findByRole('row', { name: /Ponude/ });
   expect(screen.queryByRole('row', { name: /Unutra/ })).toBeNull();
+});
+
+test('a source of users is saved only once something of it changes', async () => {
+  serve({
+    'GET /api/users': () => ({ users: [ana], groups: [] }),
+    'GET /api/identity/providers': () => ({
+      providers: [
+        {
+          id: 3,
+          name: 'Entra',
+          kind: 'oidc',
+          enabled: true,
+          creates: false,
+          groups: false,
+          domains: ['example.com'],
+          settings: { issuer: 'https://login.example.com', client_id: 'ponistra' },
+          certificates: 0,
+          has_secret: true,
+          people: 2,
+          here: {},
+          created_at: '2026-11-01T10:00:00Z',
+          synced_at: null,
+          error: '',
+        },
+      ],
+    }),
+    'GET /api/company': () => ({ folders: [] }),
+    'GET /api/vault/company': () => ({ collections: [] }),
+    'GET /api/vault/recovery': () => ({ on: false }),
+    'GET /api/policy': () => ({ passkeys: 'nobody', second_factor: false, outside: 'everyone' }),
+  });
+  const { user } = open('/users', { is_admin: true });
+  const row = within((await screen.findByText('Entra')).closest('li')!);
+  await user.click(row.getByRole('button', { name: 'Radnje' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Uredi izvor korisnika' }));
+  const dialog = await screen.findByRole('dialog');
+  const save = within(dialog).getByRole('button', { name: 'Spremi' });
+  expect(save).toHaveProperty('disabled', true);
+  await user.type(within(dialog).getByLabelText('Naziv'), ' ID');
+  expect(save).toHaveProperty('disabled', false);
 });

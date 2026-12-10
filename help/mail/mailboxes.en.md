@@ -16,7 +16,7 @@ A shared mailbox holds the accounts, mail, calendars and contacts several collea
 1. Under {t:mail.mailboxes} long press or right click the name of a mailbox you own.
 2. Choose {t:mail.mailboxShare}.
 3. Add a colleague, a group or every user and choose the role: {t:access.role.read}, {t:access.role.edit} or {t:access.role.own}.
-4. Change a role in the menu beside the person, and take access away with {t:access.remove}.
+4. Change a role in the menu beside the person, and take access away with {t:access.remove}. The mailbox keeps at least one owner, so for its last owner the other roles and {t:access.remove} are greyed out.
 
 ### Working in the mailbox
 

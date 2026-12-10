@@ -58,6 +58,8 @@ interface Account {
 interface AccountGroup extends GroupRef {
   /** The provider whose group it is, which alone names it and says who is in it. */
   kept_by: string | null;
+  /** What the group alone owns, which keeps it. */
+  sole_owner: 'last_owner' | 'collection_owner' | null;
 }
 
 interface Accounts {
@@ -71,6 +73,7 @@ interface CompanyPlace {
   id: string;
   name: string;
   confined?: boolean;
+  empty: boolean;
   grants: { group: GroupRef | null; role: Role }[];
   share?: FileServer | null;
 }
@@ -209,6 +212,15 @@ function AccountDialog({
     if (!next.delete(group)) next.add(group);
     set({ groups: next });
   };
+  const unchanged = account
+    ? form.first_name === account.first_name &&
+      form.last_name === account.last_name &&
+      form.email === account.email &&
+      !form.password &&
+      form.is_admin === account.is_admin &&
+      form.groups.size === account.groups.length &&
+      account.groups.every((group) => form.groups.has(group))
+    : !form.email.trim();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -279,7 +291,7 @@ function AccountDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
             {t(account ? 'tree.save' : 'tree.create')}
           </button>
         </div>
@@ -529,6 +541,7 @@ function CompanySection({
                 <MenuItem
                   icon={Trash2}
                   label={t(kind.labels.delete)}
+                  disabled={!place.empty}
                   onSelect={() => onDelete(place)}
                 />
               </ActionsMenu>
@@ -792,7 +805,7 @@ function Directory({ accounts }: { accounts: Accounts }) {
                     <MenuItem
                       icon={Trash2}
                       label={t('users.deleteGroup')}
-                      disabled={!!group.kept_by}
+                      disabled={!!group.kept_by || !!group.sole_owner}
                       onSelect={() => setDialog({ type: 'deleteGroup', group })}
                     />
                   </ActionsMenu>
@@ -869,7 +882,7 @@ function Directory({ accounts }: { accounts: Accounts }) {
         <NameDialog
           heading={t(dialog.group ? 'tree.rename' : 'users.newGroup')}
           submitLabel={t(dialog.group ? 'tree.save' : 'tree.create')}
-          initial={dialog.group?.name}
+          held={dialog.group?.name}
           onSubmit={(name) =>
             dialog.group
               ? patchJson(`/api/groups/${dialog.group.id}`, { name })

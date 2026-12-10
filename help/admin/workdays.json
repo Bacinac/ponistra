@@ -11,7 +11,7 @@
   "describes": {
     "frontend/src/workdays.tsx#Country": "debd161e78b2",
     "frontend/src/workdays.tsx#Closures": "9a8b7a183773",
-    "frontend/src/workdays.tsx#ClosureDialog": "fa9615ad0af4",
+    "frontend/src/workdays.tsx#ClosureDialog": "e69d8badaae3",
     "frontend/src/workdays.tsx#ImportDialog": "0015fdabd438",
     "frontend/src/workdays.tsx#WorkdaysPage": "b77d64f148d6",
     "frontend/src/workdays.tsx#Hours": "3296598e486a",

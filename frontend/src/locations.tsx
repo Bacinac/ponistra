@@ -214,6 +214,19 @@ function LocationForm({
     event.preventDefault();
     save.mutate(undefined, { onSuccess: (saved) => onDone(saved as Location) });
   };
+  const unchanged =
+    location !== null &&
+    name === location.name &&
+    username === (location.username ?? '') &&
+    port === String(location.port ?? '') &&
+    !password &&
+    tunnel === was &&
+    (kind === 'smb'
+      ? address === location.address
+      : host === (location.host ?? '') &&
+        path === (location.path ?? '') &&
+        auth === (location.auth ?? 'password') &&
+        jump === (location.jump ?? ''));
   const text = (
     label: string,
     value: string,
@@ -311,7 +324,7 @@ function LocationForm({
             </select>
           </label>
         )}
-        <button type="submit" disabled={save.isPending} className={primaryButton}>
+        <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
           {t('tree.save')}
         </button>
         <button type="button" onClick={onClose} className={button}>

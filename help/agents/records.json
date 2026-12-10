@@ -43,7 +43,7 @@
     "backend/apps/memory/views.py#records": "e4a025874c79",
     "backend/apps/memory/views.py#record": "79f7beea1316",
     "frontend/src/memoryRecords.tsx#Records": "066fa254aebf",
-    "frontend/src/memoryRecords.tsx#RecordDialog": "8cb8c57e2c9d",
+    "frontend/src/memoryRecords.tsx#RecordDialog": "a0808c99f78f",
     "backend/apps/memory/recall.py#switched": "310cf9902090",
     "backend/apps/memory/views.py#publish": "8d1f9601e539",
     "backend/apps/memory/published.py#auto_memory": "677eedc070db",

@@ -33,7 +33,7 @@ U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u 
 1. Otvorite je retkom domaćina ili gumbom {t:docker.host} u Datotekama. Na vrhu su grafovi CPU-a, memorije, diska i mreže za zadnji dan.
 2. {t:docker.kind.containers} ima redak za svaki stog, a kontejneri izvan stogova su pod {t:docker.noStack}. Svaki kontejner ima kvadratić koji vodi na njegovu stranicu. Ispod stoga vide se samo kontejneri u kvaru; za sve pritisnite naziv stoga.
 3. Gumbi u retku stoga su {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} i {t:docker.verb.down}. Prije zaustavljanja prozor kaže: {t:docker.warning.stop} Prije spuštanja: {t:docker.warning.down} {t:docker.verb.up} traži potvrdu samo kad bi uz to uklonio kontejnere, i navodi ih. Gumbi su zasivljeni kao u Datotekama.
-4. Gumbi u retku kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.restart} i {t:docker.stop} ili {t:docker.start}.
+4. Gumbi u retku kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.restart} i {t:docker.stop} ili {t:docker.start}; {t:docker.restart} je zasivljen dok je kontejner zaustavljen.
 5. {t:docker.kind.images}, {t:docker.kind.volumes} i {t:docker.kind.networks} složeni su pod {t:docker.notInUse} i {t:docker.inUse}, s brojem i, za slike, veličinom. Pojedinačnu stavku koja se ne koristi uklanjate s {t:docker.remove}.
 6. Gumbi ispod popisa uklanjaju sve nekorišteno odjednom: {t:docker.prune.containers}, {t:docker.prune.images}, {t:docker.prune.builder}, {t:docker.prune.volumes} i {t:docker.prune.networks}. Svaki je zasivljen dok nema što ukloniti. Nakon potvrde na vrhu stoji koliko je uklonjeno i koliko je mjesta oslobođeno.
 

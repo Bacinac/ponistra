@@ -335,7 +335,11 @@ function AddressDialog({
         <Refusal error={error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={pending || !address.trim()} className={primaryButton}>
+          <button
+            type="submit"
+            disabled={pending || !address.trim() || address.trim() === other.address}
+            className={primaryButton}
+          >
             {t('alarms.save')}
           </button>
         </div>

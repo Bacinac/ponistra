@@ -628,7 +628,7 @@ function Reading({ nodeId, bytes }: { nodeId: string; bytes: FileBytes }) {
         title={t('ocr.retry')}
         disabled={retry.isPending}
         onClick={() => retry.mutate()}
-        className={`${iconButton} disabled:opacity-40`}
+        className={iconButton}
       >
         <RotateCcw size={16} aria-hidden />
       </button>

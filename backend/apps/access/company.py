@@ -26,6 +26,7 @@ def describe(node: Node) -> dict:
         "id": node.pk,
         "title": node.title,
         "confined": node.confined,
+        "empty": not Node.objects.filter(parent=node).exists(),
         "share": describe_share(node.share) if hasattr(node, "share") else None,
         "grants": [
             {

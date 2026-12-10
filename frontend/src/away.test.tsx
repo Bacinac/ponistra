@@ -46,6 +46,7 @@ test('time away is set, kept and turned off in the settings', async () => {
     'value',
     'Odsutan sam do kraja tjedna.',
   );
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await again.user.click(screen.getByRole('button', { name: 'Odustani' }));
   await again.user.click(screen.getByRole('button', { name: 'Isključi odsutnost' }));
   await waitFor(() => expect(screen.queryByText(/^Odsutnost traje /)).toBeNull());

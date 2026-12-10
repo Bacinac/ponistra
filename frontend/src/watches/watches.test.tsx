@@ -181,6 +181,7 @@ test('An opened address shows its outages, and is paused and edited from its men
   await waitFor(() => expect(given).toEqual([{ paused: true }]));
   await user.click(screen.getByRole('button', { name: 'Radnje' }));
   await user.click(screen.getByRole('menuitem', { name: 'Uredi' }));
+  expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   const target = screen.getByLabelText('Adresa');
   await user.clear(target);
   await user.type(target, 'tcp://example.com:22');

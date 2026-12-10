@@ -28,7 +28,7 @@ In the vault's settings you change its password, show or renew the recovery code
 ### Starting from scratch
 
 1. If you have neither the password nor the code, press {t:vault.forgot}.
-2. Press {t:vault.restart} and confirm in the dialog {t:vault.restartTitle}
+2. Press {t:vault.restart} and confirm in the dialog {t:vault.restartTitle} The button is greyed out while you are the only active administrator who holds the recovery key.
 
 ## How it works
 

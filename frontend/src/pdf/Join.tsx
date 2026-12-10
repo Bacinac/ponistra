@@ -92,7 +92,7 @@ export default function JoinDialog({
                     title={t('join.earlier')}
                     disabled={index === 0}
                     onClick={() => swap(index, -1)}
-                    className={`${iconButton} disabled:opacity-40`}
+                    className={iconButton}
                   >
                     <ArrowUp size={16} aria-hidden />
                   </button>
@@ -102,7 +102,7 @@ export default function JoinDialog({
                     title={t('join.later')}
                     disabled={index === order.length - 1}
                     onClick={() => swap(index, 1)}
-                    className={`${iconButton} disabled:opacity-40`}
+                    className={iconButton}
                   >
                     <ArrowDown size={16} aria-hidden />
                   </button>
