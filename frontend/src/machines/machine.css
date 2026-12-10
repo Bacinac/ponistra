@@ -1,7 +1,11 @@
 @import 'tailwindcss' source(none);
 @import '../theme.css';
+@import '../help.css';
 @source '.';
 @source '../styles.ts';
+@source '../helpEmbedded.tsx';
+@source '../helpKey.tsx';
+@source '../helpParts.tsx';
 @source '../headed.tsx';
 @source '../dialogs.tsx';
 @source '../Brand.tsx';

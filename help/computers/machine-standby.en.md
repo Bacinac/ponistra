@@ -1,0 +1,39 @@
+# Standby of a guest
+
+A guest's standby keeps a stopped copy of it on another server, at most one interval old, which comes up when the guest's server falls silent.
+
+## How to use it
+
+### Setting it
+
+1. On a guest's page open {t:machine.backup}. Under {t:machine.standby} press {t:machine.standby.edit}.
+2. Choose the {t:machine.standby.target}, how often it is copied ({t:machine.standby.interval}, `1m` to `59m` or `1h` to `24h`) and how the copy comes up ({t:machine.standby.start}: {t:machine.standby.start.auto} or {t:machine.standby.start.manual}).
+3. Press {t:machine.backup.save}. {t:machine.standby.remove} stops the copies; the copy stays on the other server as its guest.
+
+### Watching it
+
+1. The section shows when the {t:machine.standby.last} was made and where the {t:machine.standby.copy} stands: {t:machine.standby.copy.stopped}, {t:machine.standby.copy.runs}, {t:machine.standby.copy.ran} or {t:machine.standby.copy.none}.
+2. A guest the server keeps stopped because its copy runs or has run is marked as held, with the reason on hover and under {t:machine.standby.heldWhy}.
+3. The server that keeps copies lists them on its {t:machine.page.guests} under {t:machine.standby.copies}: the {t:machine.standby.source}, the {t:machine.standby.age} of the copy and the {t:machine.standby.sourceState}, {t:machine.standby.answers} or {t:machine.standby.silent}.
+
+### Starting a copy by hand
+
+1. On the page of the server that keeps the copy, open {t:machine.page.guests}.
+2. Under {t:machine.standby.copies} press {t:machine.standby.startCopy} beside the copy. It is disabled, with the reason beside it, while the source still answers or the server is fenced.
+
+## How it works
+
+Every interval the guest's server takes a snapshot of the guest and its disks and sends what changed since the last one. The copy keeps the guest's identity, its MAC addresses included, so it takes over the guest's addresses. It is stopped and does not start with its server.
+
+An {t:machine.standby.start.auto} copy starts by itself only on the active side of a router pair, once its source has been silent for 30 seconds. A {t:machine.standby.start.manual} one waits for {t:machine.standby.startCopy}. Once a copy has run, the guest's server keeps the guest stopped when it comes back, so the two never run at once; the copy is the guest from then on.
+
+## Limits
+
+- The other server must be on the list of {t:machine.standby.target}, which holds the servers this one has been joined with for copies.
+- The other server needs the networks the guest uses; a disk from a device of the server cannot be copied.
+- {t:machine.standby.startCopy} is only on the server's own page, never through Ponistra.
+
+## Related
+
+- [A guest's page](help:computers/machine-guest)
+- [Backups](help:computers/machine-backups)

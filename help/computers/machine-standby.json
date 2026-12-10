@@ -1,0 +1,13 @@
+{
+  "order": 35,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [],
+  "describes": {
+    "frontend/src/machines/Standby.tsx#GuestStandby": "",
+    "frontend/src/machines/Standby.tsx#EditStandby": "",
+    "frontend/src/machines/Standby.tsx#StandbyCopies": "",
+    "frontend/src/machines/Standby.tsx#CopyTable": "",
+    "frontend/src/machines/Standby.tsx#Held": ""
+  }
+}

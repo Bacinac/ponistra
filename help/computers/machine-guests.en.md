@@ -1,0 +1,76 @@
+# Guests
+
+{t:machine.page.guests} of a server lists its guests by kind, makes new ones from recipes and brings over containers from Proxmox.
+
+## How to use it
+
+### The list
+
+1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} and {t:machine.recipes.build}; with none the page says {t:machine.guests.none}
+2. Below a guest's name is what runs on it and, for a workspace, whose it is. The column {t:machine.state} shows whether it runs; a guest someone stopped is yellow, and one a restore replaced says {t:machine.guest.replacedAt} with the date.
+3. The column {t:machine.addresses} shows the first two addresses the guest is reached at, without those of Docker's networks; the others show on hover. The column {t:machine.resource.cpu} tells how busy the guest's own cores are, and after the slash how many it has and, when it is pinned, which (`4 cores (0-3)`); {t:machine.resource.memory} what it uses of its cap; {t:machine.chart.network} what it sends and receives now; and in Ponistra {t:docker.kind.containers} how many of its Docker containers run. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
+4. At the end of a guest's row, and on right-clicking it, are {t:machine.guest.start}, or {t:machine.guest.restart} and {t:machine.guest.stop} while it runs. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar.
+5. Press a guest's name to open [its page](help:computers/machine-guest).
+
+### A new guest
+
+1. Press {t:machine.guest.new} and choose a recipe from its group. {t:machine.recipes.back} goes back to the list of recipes.
+2. Enter the {t:machine.guest.name}. If it does not fit, the form says: {t:machine.guest.nameRule}
+3. Choose its {t:machine.guest.class}: {t:machine.class.production}, {t:machine.class.work} or {t:machine.class.build}. The class sets how often the guest is copied.
+4. Change the processor, memory and {t:machine.disk} if the recipe's are not enough.
+5. Fill in what the recipe asks. An image is chosen with {t:machine.iso.choose}, a wired port with {t:machine.port.choose}, a choice with {t:machine.choice.choose}.
+6. For a workspace enter the {t:machine.guest.owner}: {t:machine.guest.ownerRule}
+7. Under {t:machine.network} keep {t:machine.network.recipe}, or {t:machine.network.nat} for a recipe without a network of its own, or choose {t:machine.network.lan} or another network of the server; enter a {t:machine.network.vlan} if the guest belongs to one.
+8. Below the form the recipe says what its firewall lets in ({t:machine.recipe.opens}), or: {t:machine.recipe.opensAll}
+9. Press {t:machine.guest.create}. The guest shows as being made, then starts.
+
+### Moving guests to another server
+
+1. On the server that receives, under {t:machine.transfer} press {t:machine.transfer.receive}: {t:machine.transfer.receiveText} Press {t:machine.transfer.token}, then {t:machine.import.copy} beside it; the token holds until the time beside {t:machine.transfer.until}.
+2. On the server that sends, under {t:machine.transfer} press {t:machine.transfer.send} and paste it into {t:machine.transfer.tokenGiven}.
+3. Tick the guests to send, and under {t:machine.transfer.volumes} name any other volumes to send with them.
+4. Tick {t:machine.transfer.move} to move them: {t:machine.transfer.moveText} Without it: {t:machine.transfer.copyText}
+5. Press {t:machine.transfer.start}.
+
+### Installation images
+
+1. Under {t:machine.isos} press {t:machine.iso.upload} and choose an ISO file. {t:machine.iso.sending} shows how far it is.
+2. The table has the columns {t:machine.iso}, {t:machine.size} and {t:machine.iso.added}; with no images it says {t:machine.isos.none}
+3. Under {t:machine.actions}, {t:machine.iso.delete} asks {t:machine.iso.deleteHeading} and removes it once confirmed.
+
+### Importing from Proxmox
+
+1. Press {t:machine.import}. {t:machine.import.heading} opens.
+2. Press {t:machine.import.copy} beside the key, which then says {t:machine.import.copied}, and follow {t:machine.import.key}.
+3. Enter the {t:machine.import.host}, the container's {t:machine.import.vmid} and the guest's {t:machine.guest.name} and {t:machine.guest.class}.
+4. Under {t:machine.import.bridges} pair each Proxmox bridge the container uses with a network of this server, `vmbr0` with the server's LAN being the first. {t:machine.import.add} adds a pair, {t:machine.import.remove} takes one away.
+5. Under {t:machine.import.binds} pair each mount Proxmox gave the container from outside it with a {t:machine.import.hostPath}.
+6. Tick {t:machine.import.dropFirewall} when the container had Proxmox firewall rules you do not need, and {t:machine.import.start} if it should run at once.
+7. Press {t:machine.import.submit}. The guest shows as importing until it is in place.
+
+## How it works
+
+A guest goes into the group of the recipe that made it, unless another group is chosen in its settings. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and among services otherwise.
+
+A workspace belongs to an account, by default the one that made it. Another account's guest stays on the list, but only its owner opens its console and the files of its snapshots and copies.
+
+{t:machine.network.recipe} is the network the recipe was written for. {t:machine.network.nat} reaches out through the server but cannot be reached from the LAN; {t:machine.network.lan} puts the guest on the LAN as a computer of its own. A VLAN joins the guest to that VLAN of the server's network.
+
+An installation image waits on the server for a recipe of a virtual machine that installs from it.
+
+An import copies the container over SSH as root, with the server's own key, and keeps its MAC addresses, so it keeps its addresses in DHCP. Whatever cannot be carried over ends the import with an error and leaves nothing behind; the container on Proxmox is not changed. Its firewall is made once it is in place, and only then is it started.
+
+## Limits
+
+- {t:machine.guests.closed} {t:machine.guest.new} and {t:machine.import} stay greyed out until then.
+- On a server without a LAN bridge, a recipe for the LAN goes to the server's first network instead, marked {t:machine.network.noLan}.
+- While the server has no installation image, the choice of an image says {t:machine.iso.none}, and while no wired port is set aside for guests, the choice of a port says {t:machine.port.none}.
+- {t:machine.iso.nameRule}
+- Only containers are imported from Proxmox, not virtual machines. A device the container used that this server lacks fails the import.
+- A guest being made cannot be deleted until it is made or has failed.
+
+## Related
+
+- [A guest's page](help:computers/machine-guest)
+- [Backups](help:computers/machine-backups)
+- [A computer's page](help:computers/machine)

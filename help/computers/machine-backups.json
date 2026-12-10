@@ -1,0 +1,20 @@
+{
+  "order": 34,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [
+    "machine.backup.restoring",
+    "machine.backup.deleteCopyText",
+    "machine.backup.deleteCopiesText"
+  ],
+  "describes": {
+    "frontend/src/machines/Backups.tsx#BackupParts": "",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "",
+    "frontend/src/machines/Backups.tsx#CopyList": "",
+    "frontend/src/machines/BackupRule.tsx#RuleForm": "",
+    "frontend/src/machines/Covered.tsx#CoveredList": "",
+    "frontend/src/machines/Backups.tsx#CopyFiles": "",
+    "backend/apps/computers/cloud.py#cloud": "",
+    "backend/apps/computers/cloud.py#returned": ""
+  }
+}

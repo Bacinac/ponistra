@@ -1,0 +1,20 @@
+{
+  "order": 33,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [
+    "machine.snapshot.restoreText",
+    "machine.snapshot.deleteText",
+    "machine.snapshot.deleteMany",
+    "machine.snapshot.copyText",
+    "machine.files.restored",
+    "machine.files.previous",
+    "machine.files.restoreText"
+  ],
+  "describes": {
+    "frontend/src/machines/Snapshots.tsx#Snapshots": "",
+    "frontend/src/machines/Snapshots.tsx#NewSnapshot": "",
+    "frontend/src/machines/Snapshots.tsx#CopySnapshot": "",
+    "frontend/src/machines/SnapshotFiles.tsx#FileBrowser": ""
+  }
+}

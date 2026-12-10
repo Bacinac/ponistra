@@ -1,26 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import {
-  Link,
-  matchPath,
-  Navigate,
-  NavLink,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { getJson } from './api';
 import { Frame, Loading, useWide } from './frame';
+import {
+  HelpContents,
+  HelpOverview,
+  screenArticle,
+  type HelpScreen,
+  type HelpSection,
+} from './helpParts';
 import { useI18n } from './i18n';
 import { shortcutLabel } from './keys';
-import type { HelpResult } from './search';
-import { iconButton, sideRow } from './styles';
+import { iconButton } from './styles';
 import { useDark } from './theme';
 
 interface Contents {
-  sections: { id: string; title: string; articles: HelpResult[] }[];
-  screens: { path: string; article: string }[];
+  sections: HelpSection[];
+  screens: HelpScreen[];
 }
 
 interface Article {
@@ -36,24 +34,6 @@ function useContents() {
     queryKey: ['help', language],
     queryFn: () => getJson<Contents>(`/api/help?lang=${language}`),
   });
-}
-
-function Contents({ contents }: { contents: Contents }) {
-  const { t } = useI18n();
-  return (
-    <nav aria-label={t('help.title')} className="flex flex-col gap-4">
-      {contents.sections.map((section) => (
-        <section key={section.id} className="flex flex-col gap-0.5">
-          <h2 className="px-2 text-xs font-semibold text-muted uppercase">{section.title}</h2>
-          {section.articles.map((article) => (
-            <NavLink key={article.id} to={`/help/${article.id}`} className={sideRow}>
-              <span className="truncate">{article.title}</span>
-            </NavLink>
-          ))}
-        </section>
-      ))}
-    </nav>
-  );
 }
 
 /** An article's HTML comes from the release's own help. What depends on the reader is settled
@@ -89,26 +69,6 @@ function Body({ html }: { html: string }) {
   );
 }
 
-function Overview({ contents }: { contents: Contents }) {
-  return (
-    <div className="ponistra-help">
-      {contents.sections.map((section) => (
-        <section key={section.id}>
-          <h2>{section.title}</h2>
-          <ul className="ponistra-help-articles">
-            {section.articles.map((article) => (
-              <li key={article.id}>
-                <Link to={`/help/${article.id}`}>{article.title}</Link>
-                <p>{article.summary}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
 export function HelpPage() {
   const { t, language } = useI18n();
   const wide = useWide();
@@ -123,10 +83,10 @@ export function HelpPage() {
     enabled: id !== null,
   });
   if (!id && from && contents.data) {
-    const screen = contents.data.screens.find(({ path }) => matchPath(path, from));
-    return <Navigate to={screen ? `/help/${screen.article}` : '/help'} replace />;
+    const found = screenArticle(contents.data.screens, from);
+    return <Navigate to={found ? `/help/${found}` : '/help'} replace />;
   }
-  const list = contents.data && <Contents contents={contents.data} />;
+  const list = contents.data && <HelpContents sections={contents.data.sections} />;
   return (
     <Frame
       title={id ? (page.data?.title ?? t('help.title')) : t('help.title')}
@@ -152,7 +112,7 @@ export function HelpPage() {
       ) : !contents.data ? (
         <Loading />
       ) : wide ? (
-        <Overview contents={contents.data} />
+        <HelpOverview sections={contents.data.sections} />
       ) : (
         list
       )}

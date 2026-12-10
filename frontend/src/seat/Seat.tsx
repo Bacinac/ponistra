@@ -14,6 +14,7 @@ import {
 import { useEffect, type ComponentType } from 'react';
 import { Navigate, NavLink, Outlet, type RouteObject } from 'react-router';
 import { Brand } from '../Brand';
+import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { sideRow } from '../styles';
@@ -87,8 +88,9 @@ export function Seat() {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
-        <div className="px-2">
+        <div className="flex items-center justify-between gap-2 px-2">
           <Brand compact />
+          <HelpButton />
         </div>
         <nav
           aria-label={t('seat.pages')}

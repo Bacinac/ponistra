@@ -4,7 +4,6 @@ import { type UseQueryResult } from '@tanstack/react-query';
 import {
   Building2,
   ChevronRight,
-  CircleHelp,
   Folder,
   FolderInput,
   Folders,
@@ -50,7 +49,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router';
 import { AboutDialog, Signature } from './about';
-import { helpFrom, useHelpKey } from './helpKey';
+import { HelpButton, useHelpKey } from './helpKey';
 import { ApiError, patchJson } from './api';
 import { dayOf, linkOf, nextOf, untilText, useNow, useWindow } from './calendarData';
 import { useLogout, useSession, useVisitor } from './auth';
@@ -637,24 +636,6 @@ function FolderTree({
       </DropLink>
       {failed}
     </nav>
-  );
-}
-
-/** The help about the page the user is on, as F1 opens it. */
-function HelpButton() {
-  const { t } = useI18n();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  return (
-    <button
-      type="button"
-      aria-label={t('help.title')}
-      title={`${t('help.title')} (F1)`}
-      onClick={() => void navigate(helpFrom(pathname))}
-      className={`${iconButton} shrink-0`}
-    >
-      <CircleHelp size={18} />
-    </button>
   );
 }
 

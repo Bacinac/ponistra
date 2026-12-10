@@ -1,0 +1,21 @@
+{
+  "order": 31,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [
+    "machine.iso.deleteText"
+  ],
+  "describes": {
+    "frontend/src/machines/Guests.tsx#Guests": "",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "",
+    "frontend/src/machines/Guests.tsx#GuestRow": "",
+    "frontend/src/machines/Guests.tsx#reachedAt": "",
+    "frontend/src/machines/NewGuest.tsx#NewGuest": "",
+    "frontend/src/machines/NewGuest.tsx#RecipeForm": "",
+    "frontend/src/machines/NewGuest.tsx#Opens": "",
+    "frontend/src/machines/NewGuest.tsx#InputField": "",
+    "frontend/src/machines/Isos.tsx#Isos": "",
+    "frontend/src/machines/ProxmoxImport.tsx#ProxmoxImport": "",
+    "frontend/src/machines/Transfer.tsx": ""
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "order": 32,
+  "audience": "everyone",
+  "covers": [],
+  "quiet": [],
+  "describes": {
+    "frontend/src/machines/Guest.tsx#Guest": "",
+    "frontend/src/machines/Guest.tsx#GuestParts": "",
+    "frontend/src/machines/Guest.tsx#BUSY": "",
+    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "",
+    "frontend/src/machines/GuestSettings.tsx#UpdatesState": "",
+    "frontend/src/machines/Resources.tsx#ResourceFields": "",
+    "frontend/src/machines/Console.tsx#Console": "",
+    "frontend/src/machines/Console.tsx#Text": "",
+    "frontend/src/machines/Console.tsx#Screen": "",
+    "frontend/src/machines/Firewall.tsx#Firewall": "",
+    "frontend/src/machines/Firewall.tsx#FirewallForm": ""
+  }
+}

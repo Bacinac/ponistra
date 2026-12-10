@@ -2,6 +2,7 @@ import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useSearchParams } from 'react-router';
 import { Brand } from '../Brand';
+import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
 import { button, field, primaryButton } from '../styles';
 import {
@@ -263,7 +264,10 @@ function SignIn({
             {t('machine.signIn.local')}
           </button>
         )}
-        <Languages />
+        <div className="flex items-center justify-center gap-2">
+          <Languages />
+          <HelpButton />
+        </div>
       </form>
     </main>
   );
@@ -322,6 +326,7 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
         </nav>
         <div className="flex items-center gap-3">
           <Languages />
+          <HelpButton />
           <span className="text-sm text-muted">
             {account.name} · {t(`machine.via.${account.via}`)}
           </span>
