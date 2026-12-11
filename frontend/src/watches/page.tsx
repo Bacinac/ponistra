@@ -20,15 +20,21 @@ import {
   type Address,
   type Job,
   type Opened,
+  type Tunnel,
 } from './data';
 import { WatchDialog } from './form';
 import { Copied, Outages, RemoveWatches, WatchHead } from './parts';
 
-type Listed = Address | Job;
+type Listed = Address | Tunnel | Job;
 
-const KINDS = ['address', 'job'] as const;
+const KINDS = ['address', 'tunnel', 'job'] as const;
+const GROUPS = {
+  address: 'watches.addresses',
+  tunnel: 'watches.tunnels',
+  job: 'watches.jobs',
+} as const;
 
-/** The addresses Ponistra asks and the jobs that report to it, those down first. */
+/** The addresses and tunnels Ponistra asks and the jobs that report to it, those down first. */
 export function WatchList() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -43,7 +49,7 @@ export function WatchList() {
       .filter((each): each is Listed => each.kind === kind)
       .sort((a, b) => Number(dotOf(b) === 'bad') - Number(dotOf(a) === 'bad')),
   );
-  const groupName = (kind: string) => t(kind === 'job' ? 'watches.jobs' : 'watches.addresses');
+  const groupName = (kind: string) => t(GROUPS[kind as keyof typeof GROUPS]);
   const choice = useChoice(listed.map((each) => each.id));
   const failure = watches.error ?? changed.error ?? removed.error;
   const actionsOf = (on: Listed[]): RowAction[] => {
@@ -105,9 +111,9 @@ export function WatchList() {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{watch.name}</span>
                   <span className="truncate text-xs text-muted">
-                    {watch.kind === 'address'
-                      ? watch.target
-                      : `${t('watches.silent')} ${lasting(watch.silence)}`}
+                    {watch.kind === 'job'
+                      ? `${t('watches.silent')} ${lasting(watch.silence)}`
+                      : watch.target}
                   </span>
                 </span>
                 <span
@@ -173,6 +179,15 @@ function Shown({ watch }: { watch: Opened<Listed> }) {
           )}
           <Fact label="watches.every">{watch.every}</Fact>
           <Fact label="watches.timeout">{watch.timeout}</Fact>
+          <Fact label="watches.retries">{watch.retries}</Fact>
+          {watch.slow > 0 && <Fact label="watches.slow">{watch.slow}</Fact>}
+          {watch.took !== null && <Fact label="watches.took">{watch.took}</Fact>}
+          {watch.usual !== null && <Fact label="watches.usual">{watch.usual}</Fact>}
+        </Facts>
+      ) : watch.kind === 'tunnel' ? (
+        <Facts>
+          <Fact label="watches.tunnel">{watch.target}</Fact>
+          <Fact label="watches.every">{watch.every}</Fact>
           <Fact label="watches.retries">{watch.retries}</Fact>
         </Facts>
       ) : (

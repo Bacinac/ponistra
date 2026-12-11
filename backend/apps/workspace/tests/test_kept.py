@@ -166,18 +166,31 @@ def test_words_that_wait_are_withdrawn_without_the_workspace(owner, workspace):
 
 
 @pytest.mark.parametrize(
-    ("given", "down"),
+    ("given", "down", "error"),
     [
-        ({"kind": "stop", "session": ONE}, GONE),
-        ({"kind": "chat", "from": ONE}, GONE),
-        # It may have been taken there, so it is not sent a second time.
-        ({"kind": "say", "session": ONE, "text": "x"}, httpx2.ReadTimeout("slow")),
+        ({"kind": "stop", "session": ONE}, GONE, "workspace_unreachable"),
+        ({"kind": "chat", "from": ONE}, GONE, "workspace_unreachable"),
+        # It may have been done there, which is said apart from never having reached it.
+        ({"kind": "stop", "session": ONE}, httpx2.ReadTimeout("slow"), "workspace_slow"),
     ],
 )
-def test_what_acts_on_the_moment_or_may_have_begun_does_not_wait(owner, workspace, given, down):
+def test_what_acts_on_the_moment_does_not_wait(owner, workspace, given, down, error):
     workspace.down = down
     answer = owner.post("/api/workspace/commands", given, JSON).json()
-    assert (answer["state"], answer["error"]) == ("failed", "workspace_unreachable")
+    assert (answer["state"], answer["error"]) == ("failed", error)
+    assert not Held.objects.exists()
+
+
+def test_words_the_workspace_gave_no_answer_to_are_asked_again_by_their_number(owner, workspace):
+    workspace.down = httpx2.ReadTimeout("slow")
+    say = {"kind": "say", "session": ONE, "text": "prvo"}
+    answer = owner.post("/api/workspace/commands", say, JSON).json()
+    assert (answer["state"], answer["error"]) == ("waiting", None)
+    workspace.down = None
+    step()
+    # The workspace carries out a number it knows once, so asking again cannot double the words.
+    assert [each["id"] for each in workspace.commands] == [answer["id"]]
+    assert Command.objects.get(pk=answer["id"]).state == "done"
     assert not Held.objects.exists()
 
 

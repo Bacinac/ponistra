@@ -1,5 +1,7 @@
 import asyncio
+import copy
 import datetime
+import json
 
 import httpx2
 import pytest
@@ -46,6 +48,7 @@ PEM = _pem()
 DEVICES = [
     {
         "type": "usw",
+        "_id": "dev1",
         "mac": SWITCH.upper(),
         "name": "USW Lite 8 PoE Down",
         "model": "USL8LP",
@@ -63,6 +66,10 @@ DEVICES = [
                 "poe_enable": True,
                 "poe_power": "4.20",
             },
+            {"port_idx": 9, "name": "Port 9", "up": True, "speed": 2500},
+        ],
+        "port_overrides": [
+            {"port_idx": 1, "native_networkconf_id": "net20", "tagged_vlan_mgmt": "auto"},
         ],
     },
     {"type": "uap", "mac": AP, "name": "U6 LR North", "ip": "192.168.1.7", "state": 0},
@@ -91,7 +98,21 @@ CLIENTS = [
 ]
 
 
-def controller(asked: list[str], refusing: bool = False):
+NETWORKS = [
+    {"_id": "net0", "name": "Default", "purpose": "corporate"},
+    {"_id": "net20", "name": "IoT", "purpose": "corporate", "vlan_enabled": True, "vlan": 20},
+    {"_id": "wan", "name": "Internet", "purpose": "wan"},
+]
+OK = {"meta": {"rc": "ok"}, "data": []}
+
+
+def controller(asked: list[str], refusing: bool = False, state: dict | None = None):
+    """A controller answering as UniFi Network does; what it was told to do lands in
+    `state["sent"]`, and a PUT of a device changes the device it tells of from then on."""
+    state = state if state is not None else {}
+    sent = state.setdefault("sent", [])
+    devices = state.setdefault("devices", copy.deepcopy(DEVICES))
+
     def answered(request: httpx2.Request) -> httpx2.Response:
         asked.append(request.url.path)
         if request.headers.get("x-api-key") != KEY or refusing:
@@ -109,7 +130,20 @@ def controller(asked: list[str], refusing: bool = False):
                 200, json={"data": [{"macAddress": SWITCH, "model": "USW Lite 8 PoE"}]}
             )
         if path.endswith("/s/default/stat/device"):
-            return httpx2.Response(200, json={"meta": {"rc": "ok"}, "data": DEVICES})
+            return httpx2.Response(200, json={"meta": {"rc": "ok"}, "data": devices})
+        if path.endswith("/s/default/rest/networkconf"):
+            return httpx2.Response(200, json={"meta": {"rc": "ok"}, "data": NETWORKS})
+        if request.method in ("POST", "PUT") and state.get("unwilling"):
+            return httpx2.Response(
+                200, json={"meta": {"rc": "error", "msg": "api.err.NoPermission"}, "data": []}
+            )
+        if request.method == "POST" and path.endswith("/s/default/cmd/devmgr"):
+            sent.append(("devmgr", json.loads(request.content)))
+            return httpx2.Response(200, json=OK)
+        if request.method == "PUT" and path.endswith("/s/default/rest/device/dev1"):
+            sent.append(("device", json.loads(request.content)))
+            devices[0].update(json.loads(request.content))
+            return httpx2.Response(200, json=OK)
         if path.endswith("/s/default/stat/sta"):
             return httpx2.Response(200, json={"meta": {"rc": "ok"}, "data": CLIENTS})
         return httpx2.Response(404, json={})
@@ -129,7 +163,7 @@ def unifi_answers(monkeypatch):
         return PEM
 
     def client(base, pem, headers, transport=None):
-        transport = controller(asked, state["refusing"])
+        transport = controller(asked, state["refusing"], state)
         return equipment.client(base, pem, headers, transport)
 
     monkeypatch.setattr(equipment, "certificate", certificate)
@@ -352,3 +386,174 @@ def test_faults_tell_an_unread_connector_and_equipment_offline(unifi_answers, mo
     assert found[0].kind == "connector_secret"
     assert found[0].url == f"/computers/sites/{site.pk}"
     assert found[1] == Held(prefix=f"{connector.pk}/")
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        None,
+        {"action": "wipe", "mac": SWITCH},
+        {"action": "restart", "mac": "switch"},
+        {"action": "cycle", "mac": SWITCH},
+        {"action": "cycle", "mac": SWITCH, "port": True},
+        {"action": "cycle", "mac": SWITCH, "port": 0},
+        {"action": "name", "mac": SWITCH, "name": "  "},
+        {"action": "name", "mac": SWITCH, "name": "n" * 65},
+        {"action": "power", "mac": SWITCH, "port": 2, "on": 1},
+        {"action": "enabled", "mac": SWITCH, "port": 2},
+        {"action": "vlan", "mac": SWITCH, "port": 2, "vlan": 4095},
+    ],
+)
+def test_an_action_asked_for_in_part_is_refused(given):
+    with pytest.raises(equipment.Refused) as refused:
+        equipment.asked(given)
+    assert refused.value.problem == "equipment_invalid"
+
+
+def test_an_action_is_asked_for_whole():
+    act = equipment.asked({"action": "vlan", "mac": SWITCH.upper(), "port": 2, "vlan": 0})
+    assert (act.action, act.mac, act.port, act.vlan) == ("vlan", SWITCH, 2, 0)
+    assert equipment.asked({"action": "name", "mac": SWITCH, "name": " Down "}).name == "Down"
+
+
+def test_a_connector_that_cannot_refuses_before_it_is_asked(monkeypatch):
+    monkeypatch.setattr(unifi, "CAN", frozenset({"restart"}))
+    connector = Connector(vendor="unifi")
+    with pytest.raises(equipment.Refused) as refused:
+        asyncio.run(equipment.acted(connector, equipment.Act("cycle", SWITCH, port=2)))
+    assert refused.value.problem == "equipment_cannot"
+
+
+def test_an_administrator_acts_on_a_switch_and_its_ports_through_the_controller(
+    told,  # noqa: F811
+    unifi_answers,
+):
+    _, state = unifi_answers
+    staff = administrator()
+    prd, dev = machines(staff)
+    told[prd] = {}
+    site = staff.post(SITES, house(prd, dev), content_type=JSON).json()["site"]
+    url = f"{SITES}/{site['id']}/connectors"
+    joined = staff.post(
+        url,
+        {"vendor": "unifi", "address": "192.168.1.110:11443", "secret": KEY},
+        content_type=JSON,
+    ).json()["connector"]
+    assert joined["can"] == ["cycle", "enabled", "name", "power", "restart", "vlan"]
+    act = f"{url}/{joined['id']}/act"
+
+    def switch() -> dict:
+        drawn = staff.get(f"{SITES}/{site['id']}/map").json()
+        return next(each for each in drawn["nodes"] if each["id"] == f"unifi:{SWITCH}")
+
+    def refused(given: dict) -> str:
+        answer = staff.post(act, given, content_type=JSON)
+        assert answer.status_code == 422
+        return answer.json()["error"]
+
+    # The map tells each port's state and which the site's equipment hangs by.
+    shown = switch()
+    assert (shown["connector"], shown["can"]) == (joined["id"], joined["can"])
+    ports = {each["idx"]: each for each in shown["ports"]}
+    assert (ports[1]["power"], ports[1]["vlan"], ports[1]["enabled"]) == (None, 20, True)
+    assert (ports[2]["power"], ports[2]["poe"], ports[2]["vlan"]) == (True, 4.2, None)
+    assert [each["carries"] for each in shown["ports"]] == [False, False, True]
+
+    sent = state["sent"]
+    assert person("ana@example.com").post(act, {}, content_type=JSON).status_code == 403
+    assert refused({"action": "cycle", "mac": SWITCH}) == "equipment_invalid"
+    assert refused({"action": "restart", "mac": "02:00:00:00:00:99"}) == "equipment_gone"
+    assert refused({"action": "cycle", "mac": SWITCH, "port": 7}) == "equipment_port"
+    assert refused({"action": "cycle", "mac": SWITCH, "port": 1}) == "equipment_unpowered"
+    assert refused({"action": "power", "mac": SWITCH, "port": 1, "on": False}) == (
+        "equipment_unpowered"
+    )
+    # The port the switch hangs by is not closed or moved from here.
+    assert refused({"action": "enabled", "mac": SWITCH, "port": 9, "on": False}) == (
+        "equipment_carries"
+    )
+    assert refused({"action": "vlan", "mac": SWITCH, "port": 9, "vlan": 20}) == "equipment_carries"
+    assert refused({"action": "vlan", "mac": SWITCH, "port": 2, "vlan": 30}) == "equipment_vlan"
+    assert sent == []
+
+    def done(given: dict) -> tuple[str, dict]:
+        assert staff.post(act, given, content_type=JSON).status_code == 204
+        return sent[-1]
+
+    assert done({"action": "cycle", "mac": SWITCH, "port": 2}) == (
+        "devmgr",
+        {"cmd": "power-cycle", "mac": SWITCH, "port_idx": 2},
+    )
+    assert done({"action": "restart", "mac": SWITCH}) == (
+        "devmgr",
+        {"cmd": "restart", "mac": SWITCH, "reboot_type": "soft"},
+    )
+    assert done({"action": "name", "mac": SWITCH, "name": "Switch Down"}) == (
+        "device",
+        {"name": "Switch Down"},
+    )
+    assert switch()["name"] == "Switch Down"
+
+    # A port's settings go back whole: the other ports' overrides stay as they were.
+    kept = {"port_idx": 1, "native_networkconf_id": "net20", "tagged_vlan_mgmt": "auto"}
+    assert done({"action": "power", "mac": SWITCH, "port": 2, "on": False}) == (
+        "device",
+        {"port_overrides": [kept, {"port_idx": 2, "poe_mode": "off"}]},
+    )
+    assert done({"action": "vlan", "mac": SWITCH, "port": 2, "vlan": 20})[1] == {
+        "port_overrides": [
+            kept,
+            {
+                "port_idx": 2,
+                "poe_mode": "off",
+                "forward": "customize",
+                "native_networkconf_id": "net20",
+                "tagged_vlan_mgmt": "block_all",
+            },
+        ]
+    }
+    assert done({"action": "vlan", "mac": SWITCH, "port": 1, "vlan": 0})[1]["port_overrides"][
+        0
+    ] == {
+        "port_idx": 1,
+        "forward": "customize",
+        "native_networkconf_id": "net0",
+        "tagged_vlan_mgmt": "block_all",
+    }
+    done({"action": "enabled", "mac": SWITCH, "port": 1, "on": False})
+    ports = {each["idx"]: each for each in switch()["ports"]}
+    assert (ports[1]["enabled"], ports[1]["vlan"], ports[2]["vlan"]) == (False, 0, 20)
+    done({"action": "enabled", "mac": SWITCH, "port": 1, "on": True})
+    assert {each["idx"]: each["enabled"] for each in switch()["ports"]}[1] is True
+    # The port carrying equipment may still be turned on.
+    done({"action": "enabled", "mac": SWITCH, "port": 9, "on": True})
+
+    # A controller that answers 200 and refuses in its envelope is a refusal.
+    state["unwilling"] = True
+    count = len(sent)
+    assert refused({"action": "restart", "mac": SWITCH}) == "equipment_refused"
+    assert len(sent) == count
+
+
+def test_a_port_closed_by_the_controller_itself_opens_with_its_network_back():
+    closed = {
+        "port_idx": 3,
+        "port_security_enabled": True,
+        "native_networkconf_id": "",
+        "tagged_vlan_mgmt": "block_all",
+        "forward": "customize",
+    }
+    act = equipment.Act("enabled", SWITCH, port=3, on=True)
+    assert unifi._overridden({"port_overrides": [closed]}, act, {}) == [
+        {"port_idx": 3, "port_security_enabled": False, "tagged_vlan_mgmt": "auto"}
+    ]
+    listed = {**closed, "port_security_mac_address": ["aa:aa:aa:aa:aa:aa"]}
+    with pytest.raises(equipment.Refused) as refused:
+        unifi._overridden({"port_overrides": [listed]}, act, {})
+    assert refused.value.problem == "equipment_secured"
+    # A port with a profile keeps it in its first override.
+    device = {"port_table": [{"port_idx": 4, "portconf_id": "profile"}]}
+    off = equipment.Act("power", SWITCH, port=4, on=False)
+    assert unifi._overridden(device, off, {}) == [
+        {"port_idx": 4, "portconf_id": "profile", "poe_mode": "off"}
+    ]

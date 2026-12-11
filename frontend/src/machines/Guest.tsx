@@ -1,8 +1,11 @@
+import { Pencil } from 'lucide-react';
 import { useContext, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
 import { button } from '../styles';
 import { GuestBackup, useKeeps } from './Backups';
 import {
@@ -23,8 +26,9 @@ import {
 } from './api';
 import { Firewall } from './Firewall';
 import { GuestSettings, UpdatesState } from './GuestSettings';
-import { statusTone } from './Guests';
+import { GuestRename, statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
+import { shown } from './names';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
 import { Outdated, useProcessors } from './Resources';
@@ -86,6 +90,8 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const [setting, setSetting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const press = useMenuPress();
   const recipe = useRecipes().data?.find((each) => each.id === guest.recipe)?.title ?? guest.recipe;
   // The settings came to the agent together with the updates, which can be asked for unchanged.
   const old = unsupported(useGuestUpdates(guest.name).error);
@@ -104,6 +110,9 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const disks = Object.entries(guest.disk ?? {});
   const details = (
     <Facts>
+      <Fact label="machine.name.technical">
+        <span className="font-mono text-xs">{guest.name}</span>
+      </Fact>
       <Fact label="machine.guest.kind">{guest.kind}</Fact>
       {recipe && <Fact label="machine.guest.template">{recipe}</Fact>}
       {guest.description && guest.description !== recipe && (
@@ -153,12 +162,26 @@ function GuestParts({ guest }: { guest: GuestData }) {
 
   return (
     <>
-      <section className={card} aria-label={guest.name}>
+      {renaming && <GuestRename guest={guest} onClose={() => setRenaming(false)} />}
+      <section className={card} aria-label={shown(guest)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            {guest.name}
-            <Pill tone={statusTone(guest)}>{guest.status}</Pill>
-          </h2>
+          <ContextMenuArea
+            items={
+              <MenuItem
+                icon={Pencil}
+                label={t('computers.rename')}
+                onSelect={() => setRenaming(true)}
+              />
+            }
+          >
+            <h2
+              {...press}
+              className="flex items-center gap-2 text-lg font-semibold select-none [-webkit-touch-callout:none]"
+            >
+              {shown(guest)}
+              <Pill tone={statusTone(guest)}>{guest.status}</Pill>
+            </h2>
+          </ContextMenuArea>
           <div className="flex flex-wrap gap-2">
             {running &&
               !others &&
@@ -266,7 +289,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
       </section>
       {running && <GuestLoad guest={guest} />}
       <Tabs
-        label={guest.name}
+        label={shown(guest)}
         tabs={[
           ...(containers
             ? [{ id: 'containers', label: t('docker.kind.containers'), content: () => containers }]

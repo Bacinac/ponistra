@@ -1349,6 +1349,13 @@ async def memory_prompt(
 # workspace gives each chat it starts, with the owner's key (workspace/hosted.mjs).
 MARK_HEADER = "x-ponistra-chat"
 WORKSPACE_PASSED = {400, 403, 404, 405, 409}
+# What a chat is told of a tool the workspace gave no answer to in time, unlike
+# `workspace_unreachable`, which says nothing was begun there.
+SLOW = (
+    "the workspace did not answer in time and may have done this; open_round, mark_round and "
+    "report_to_round called again as they were are done once, a message sent again may arrive "
+    "twice"
+)
 
 
 async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[str, Any]:
@@ -1359,9 +1366,11 @@ async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[
     if not mark:
         raise ToolError("not_a_chat: only a chat that Projects runs has these tools")
     try:
-        return await remote.asked(
-            "POST", f"agents/{path}", {**given, "caller": mark}, passed=WORKSPACE_PASSED
+        return await remote.commanded(
+            f"agents/{path}", {**given, "caller": mark}, passed=WORKSPACE_PASSED
         )
+    except remote.Slow as slow:
+        raise ToolError(f"{slow.error}: {SLOW}") from None
     except Refused as refused:
         raise ToolError(refused.error) from None
 
@@ -1398,7 +1407,8 @@ async def open_round(
     (`<project>-<YYYYMMDD-HHMM>`), `title` its goal in two to four words (at most 40 characters),
     `chats` each chat's whole task, its first message. The workspace starts each chat once the
     round is started, now with `start` or later by the owner or mark_round; with `auto` the round
-    asks you to consolidate it once all its chats have finished."""
+    asks you to consolidate it once all its chats have finished. Opened again as it was, as after
+    `workspace_slow`, it is the same round, not another: never open it under a new label."""
     given = {"round": round, "title": title, "chats": chats, "start": start, "auto": auto}
     return await _in_workspace(ctx, "rounds", given)
 

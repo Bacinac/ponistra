@@ -68,9 +68,9 @@
     "backend/apps/containers/views.py#everywhere": "c8d622fa5827",
     "backend/apps/containers/engine.py#failed": "0f7578aba0fd",
     "frontend/src/containers/container.tsx#ContainerView": "c83ecb81e27e",
-    "frontend/src/containers/container.tsx#Parts": "cac5a5e47198",
+    "frontend/src/containers/container.tsx#Parts": "497b28a4f2e0",
     "frontend/src/containers/stacks.tsx#Stacks": "f19b1f54eee8",
-    "frontend/src/containers/stacks.tsx#StackLine": "5aaa34ef534d",
+    "frontend/src/containers/stacks.tsx#StackLine": "49256b28d6e1",
     "backend/apps/containers/stacks.py#grouped": "5e32561ef821",
     "backend/apps/containers/stacks.py#composed": "55f49012ab9d",
     "backend/apps/containers/course.py#sampling": "b3b5e99da9b3"

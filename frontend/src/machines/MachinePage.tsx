@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { NavLink, Outlet, useSearchParams } from 'react-router';
 import { Brand } from '../Brand';
 import { HelpButton } from '../helpKey';
+import { Placed } from './Alerts';
 import { LANGUAGES, useI18n } from '../i18n';
 import { primaryButton } from '../styles';
 import {
@@ -325,7 +326,9 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
         <Failure error={machine.error} />
-        <Outlet />
+        <Placed base="">
+          <Outlet />
+        </Placed>
       </main>
     </div>
   );

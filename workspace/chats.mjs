@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { accountsOf, activeAccount, environmentOf, heard as limitsHeard, limitsOf, probed } from './accounts.mjs';
+import { accountsOf, activeAccount, environmentOf, heard as limitsHeard, limitsOf, probed, WINDOWS } from './accounts.mjs';
 import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 
 const AGENT = join(homedir(), '.claude');
@@ -45,7 +45,6 @@ const DENIED = 'The owner declined this.';
 // of its chats, or by a turn of its own once they are older than these.
 const MEASURE = ['--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json', '--no-session-persistence', '--setting-sources='];
 const MEASURED_WITHIN = 30 * 1000;
-const WINDOWS = { five_hour: 'session', seven_day: 'week' };
 const ACTIVE_FRESH = 5 * 60 * 1000;
 const OTHER_FRESH = 30 * 60 * 1000;
 const ALLOW = 'allow';

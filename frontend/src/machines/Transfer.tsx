@@ -3,7 +3,9 @@ import { Cancel, Close, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useGuests, useMachineWrite } from './api';
+import { shown } from './names';
 import { Failure, useFormats } from './parts';
+import { StandbyTargets } from './Standby';
 import { Button, Check, Input } from '../controls';
 
 /** Guests moving between machines by Incus's migration: the receiving machine gives a token,
@@ -13,18 +15,21 @@ export function Transfer() {
   const [receiving, setReceiving] = useState(false);
   const [sending, setSending] = useState(false);
   return (
-    <Headed
-      heading={t('machine.transfer')}
-      action={
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setReceiving(true)}>{t('machine.transfer.receive')}</Button>
-          <Button onClick={() => setSending(true)}>{t('machine.transfer.send')}</Button>
-        </div>
-      }
-    >
-      {receiving && <Receive onClose={() => setReceiving(false)} />}
-      {sending && <Send onClose={() => setSending(false)} />}
-    </Headed>
+    <>
+      <Headed
+        heading={t('machine.transfer')}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setReceiving(true)}>{t('machine.transfer.receive')}</Button>
+            <Button onClick={() => setSending(true)}>{t('machine.transfer.send')}</Button>
+          </div>
+        }
+      >
+        {receiving && <Receive onClose={() => setReceiving(false)} />}
+        {sending && <Send onClose={() => setSending(false)} />}
+      </Headed>
+      <StandbyTargets />
+    </>
   );
 }
 
@@ -123,7 +128,7 @@ function Send({ onClose }: { onClose: () => void }) {
               key={guest.name}
               label={
                 <>
-                  {guest.name} <span className="text-xs text-muted">{guest.status}</span>
+                  {shown(guest)} <span className="text-xs text-muted">{guest.status}</span>
                 </>
               }
               checked={chosen.includes(guest.name)}

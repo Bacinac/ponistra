@@ -14,7 +14,7 @@ from apps.health.models import Problem
 from apps.locations.reach import roles
 from apps.users.models import User
 
-from . import course, live
+from . import course, live, titles
 from .models import Host
 
 SOURCE = "containers"
@@ -90,6 +90,7 @@ def _read() -> list[Fault | Held]:
     named = _guest_hosts([each for each in hosts if "/" in each])
     named |= _locations([each for each in hosts if "/" not in each])
     of_guests = _of_guests()
+    given = titles.of_containers()
     found: list[Fault | Held] = []
     for host, (name, users) in named.items():
         if course.twinned(host):
@@ -122,7 +123,7 @@ def _read() -> list[Fault | Held]:
                 users,
                 name=name,
                 severity=CRITICAL,
-                detail={"container": each.name},
+                detail={"container": given.get((held.daemon[0], each.name), each.name)},
                 url=f"{url}/c/{each.name}",
                 grace=AILS,
             )

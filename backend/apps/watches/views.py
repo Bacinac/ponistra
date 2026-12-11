@@ -1,4 +1,7 @@
-"""The watched addresses, jobs and servers as an administrator sets them up and reads them."""
+"""The watched addresses, tunnels, jobs and servers as an administrator sets them up and reads
+them."""
+
+from statistics import median
 
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
@@ -7,27 +10,41 @@ from django.utils import timezone
 from apps.core.api import Refused, api, body
 from apps.health import faults
 
-from . import checks, heard, report, state
-from .follow import ASKED
+from . import checks, heard, report, state, tunnels
+from .follow import ASKED, POLLED
 from .models import Outage, Watch
 from .wrong import SOURCE
 
-# The least and the most of each number, seconds but for `status` and `retries`.
+# The least and the most of each number, seconds but for `status`, `retries` and the milliseconds
+# of `slow`.
 RANGES = {
     "every": (20, 24 * 3600),
     "timeout": (1, 300),
     "retries": (0, 10),
     "status": (100, 599),
+    "slow": (0, 300_000),
     "silence": (60, 31 * 24 * 3600),
 }
 FIELDS = {
-    Watch.Kind.ADDRESS: {"target", "status", "word", "verified", "every", "timeout", "retries"},
+    Watch.Kind.ADDRESS: {
+        "target",
+        "status",
+        "word",
+        "verified",
+        "every",
+        "timeout",
+        "retries",
+        "slow",
+    },
+    Watch.Kind.TUNNEL: {"target", "every", "retries"},
     Watch.Kind.JOB: {"silence"},
     Watch.Kind.SERVER: set(),
 }
 # A server reports every minute: two reports in a row did not come.
 SILENCE = 150
 OUTAGES = 50
+# A tunnel's keeper tells of it within half a minute.
+TUNNEL_EVERY = 30
 
 
 def _administrator(user) -> None:
@@ -67,6 +84,11 @@ def _set(watch: Watch, given: dict) -> None:
             raise Refused(400, "invalid_target")
         if watch.timeout > watch.every:
             raise Refused(400, "invalid_timeout")
+    if watch.kind == Watch.Kind.TUNNEL:
+        if not watch.target:
+            raise Refused(400, "invalid_target")
+        if "target" in given:
+            tunnels.placed(watch)
 
 
 def _course(watch: Watch) -> dict:
@@ -129,6 +151,11 @@ def _server(watch: Watch) -> dict:
     return {"report": read or None, "faults": [{"key": key, **each} for key, each in wrong.items()]}
 
 
+def _times(watch: Watch) -> dict:
+    """The milliseconds of an address's last answer and what is usual of its last ones."""
+    return {"took": watch.took, "usual": round(median(watch.times)) if watch.times else None}
+
+
 def described(watch: Watch) -> dict:
     return {
         "id": watch.pk,
@@ -141,6 +168,7 @@ def described(watch: Watch) -> dict:
         "detail": watch.detail,
         "heard_at": watch.heard_at,
         **{field: getattr(watch, field) for field in sorted(FIELDS[watch.kind])},
+        **(_times(watch) if watch.kind == Watch.Kind.ADDRESS else {}),
         **(_server(watch) if watch.kind == Watch.Kind.SERVER else {}),
     }
 
@@ -173,8 +201,10 @@ def watches(request):
     if kind not in Watch.Kind.values:
         raise Refused(400, "invalid_kind")
     watch = Watch(kind=kind, created_by=request.user)
+    if kind == Watch.Kind.TUNNEL:
+        watch.provider, watch.every = tunnels.PROVIDER, TUNNEL_EVERY
     _set(watch, given)
-    if kind != Watch.Kind.ADDRESS:
+    if kind not in POLLED:
         heard.given(watch)
     if kind == Watch.Kind.SERVER:
         watch.silence = SILENCE

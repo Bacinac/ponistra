@@ -16,7 +16,7 @@ U tablici {t:computers.watch} svaki poslužitelj ima svoj redak, a stupci su Pon
 
 ### Adrese i poslovi
 
-{t:watches.title} su web adrese i mrežne usluge koje Ponistra provjerava i poslovi koji joj se moraju javiti. {t:watches.new} dodaje novi.
+{t:watches.title} su web adrese i mrežne usluge koje Ponistra provjerava, Cloudflare tuneli čije stanje čita i poslovi koji joj se moraju javiti. {t:watches.new} dodaje novi.
 
 ### Telegram
 

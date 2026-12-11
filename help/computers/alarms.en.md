@@ -16,7 +16,7 @@ In the table {t:computers.watch} each server has its row, and the columns are Po
 
 ### Addresses and jobs
 
-{t:watches.title} are the web addresses and network services Ponistra checks and the jobs that must report to it. {t:watches.new} adds one.
+{t:watches.title} are the web addresses and network services Ponistra checks, the Cloudflare tunnels whose state it reads and the jobs that must report to it. {t:watches.new} adds one.
 
 ### Telegram
 

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { downloads, open, serve } from '../testing';
+import { downloads, open, serve as served } from '../testing';
+
+/** A machine's page asks its agent what is wrong on every page but the overview. */
+const serve = (handlers: Parameters<typeof served>[0]) =>
+  served({ 'GET /api/computers/:id/agent/v1/alerts': () => [], ...handlers });
 
 const ID = '7d4b0f9e-58a3-4d7b-9a8e-3b1f0c2d9e10';
 const OLD = '2c1e8f4a-0b9d-4e7c-8a6f-5d3b2a1c0e9f';
@@ -198,8 +202,31 @@ test("a machine's tabs lead to its pages from any of them", async () => {
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/computers/:id/cloud': () => ({ ready: [], signed: null }),
+    'GET /api/computers/:id/agent/v1/alerts': () => [
+      {
+        id: 'pool:tank',
+        kind: 'pool',
+        subject: 'tank',
+        severity: 'critical',
+        text: 'Pool tank is degraded',
+        raised_at: '2026-11-26T13:00:00Z',
+      },
+      {
+        id: 'update',
+        kind: 'update',
+        subject: '',
+        severity: 'warning',
+        text: 'A restart applies 1.0.5',
+        raised_at: '2026-11-26T13:00:00Z',
+      },
+    ],
   });
   open(`/computers/${ID}/storage`);
+
+  // Of the machine's faults the one settled on this page stands above it.
+  const faults = within(await screen.findByRole('region', { name: 'Upozorenja' }));
+  expect(faults.getAllByRole('listitem')).toHaveLength(1);
+  expect(faults.getByText('Pool tank is degraded').closest('a')).toBeNull();
 
   const tabs = await screen.findByRole('navigation', { name: 'Stranice računala' });
   const href = (name: string) => within(tabs).getByRole('link', { name }).getAttribute('href');
@@ -467,7 +494,32 @@ test('the first page shows what cannot wait, then a line for every computer and 
       computers: [
         named('a', 'arhiva', {}),
         { ...desk, id: 'b', name: 'blagajna', title: 'blagajna', connected: false },
-        named('c', 'cvor', {}),
+        named('c', 'cvor', {
+          alerts: [
+            {
+              id: 'guest-updates:web',
+              kind: 'guest-updates',
+              subject: 'web',
+              severity: 'warning',
+              text: 'Guest web waits for a restart',
+              raised_at: hoursAgo(2),
+            },
+            {
+              id: 'disk:sda',
+              kind: 'disk',
+              subject: 'sda',
+              severity: 'critical',
+              text: 'sda fails SMART',
+              raised_at: hoursAgo(1),
+            },
+            {
+              id: 'older',
+              severity: 'warning',
+              text: 'From an older agent',
+              raised_at: hoursAgo(1),
+            },
+          ],
+        }),
         named('d', 'dvor', { connected: false }),
       ],
       orphaned: [],
@@ -520,15 +572,30 @@ test('the first page shows what cannot wait, then a line for every computer and 
   ]);
   const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
   expect(urgent.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+    'cvorsda fails SMART',
+    'cvorGuest web waits for a restart',
+    'cvorFrom an older agent',
     'cvorSigurnosna kopija: Neuspjelo: 1',
     'cvorPričuvna instalacija nije spojena.',
     'cvorVodi drugo računalo: web → pair-b',
     'cvorVodi kopije: files',
     'cvorZadržan web (the copy has run on pair-b)',
     'dvorNije povezano',
-    'cvor / dokKontejneri koji ne rade: baza',
+    'cvor / dokKontejneri koji ne rade: Baza',
   ]);
-  expect(urgent.getByRole('link', { name: 'baza' }).getAttribute('href')).toBe(
+  // A line opens the page its fault is settled on, the overview where the agent names no kind.
+  expect(
+    urgent
+      .getAllByRole('listitem')
+      .slice(0, 4)
+      .map((each) => within(each).getAllByRole('link')[0].getAttribute('href')),
+  ).toEqual([
+    '/computers/c/storage',
+    '/computers/c/guests/web',
+    '/computers/c',
+    '/computers/c/backups',
+  ]);
+  expect(urgent.getByRole('link', { name: 'Baza' }).getAttribute('href')).toBe(
     '/computers/containers/c/dok/c/baza',
   );
 
@@ -575,6 +642,8 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
     'GET /api/computers/:id/agent/v1/image': () => ({}),
     'GET /api/computers/:id/agent/v1/backup': () => ({ rule: null, guests: [], datasets: [] }),
     'GET /api/computers/:id/agent/v1/transfer/standby': () => [],
+    'GET /api/computers/:id/agent/v1/transfer/targets': () => [],
+    'GET /api/computers/:id/targets': () => [],
     'GET /api/computers/:id/agent/v1/transfer/copies': () => [
       {
         guest: 'mail',
@@ -589,7 +658,7 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
   open(`/computers/${ID}/guests`);
 
   const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
-  expect(within(copies).getByText('mail')).toBeTruthy();
+  expect(within(copies).getByText('Mail')).toBeTruthy();
   expect(within(copies).queryByRole('button', { name: 'Pokreni pričuvu' })).toBeNull();
 });
 
@@ -721,7 +790,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
   await screen.findByRole('region', { name: 'Kritični kvarovi na Telegram' });
   const told = screen.getByRole('region', { name: 'Javljaj kvarove' });
   const alarms = within(told).getByRole('region', { name: 'Recepcija' });
-  await user.click(await within(alarms).findByLabelText('Ne radi gost web'));
+  await user.click(await within(alarms).findByLabelText('Ne radi gost Web'));
   expect(within(alarms).queryByLabelText(/kopija|lab/)).toBeNull();
   await waitFor(() => expect(sent).toEqual([{ quiet_guests: ['web'] }]));
 

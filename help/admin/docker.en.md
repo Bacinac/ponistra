@@ -31,7 +31,7 @@ Failed are the containers that keep restarting, are dead or {t:docker.state.unhe
 ### The host's page
 
 1. Open it by the host's line, or with the {t:docker.host} button in Files. At the top are charts of CPU, memory, disk and network over the last day.
-2. {t:docker.kind.containers} has a line for each stack, those outside any under {t:docker.noStack}. A small square stands for each container and leads to its page. Below a stack only its failed containers show; press the stack's name for all of them.
+2. {t:docker.kind.containers} has a line for each stack, those outside any under {t:docker.noStack}. A small square stands for each container and leads to its page. Below a stack only its failed containers show; press the stack's name for all of them. A right click or a long press on a stack's or a container's line offers {t:computers.rename}: Ponistra keeps the name of your choice, and Docker's own stays as it is and stands in the stack's line below the name.
 3. The buttons in a stack's line are {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} and {t:docker.verb.down}. Before the stack stops a window says: {t:docker.warning.stop} Before it is taken down: {t:docker.warning.down} {t:docker.verb.up} asks only when it would also remove containers, and names them. The buttons stay greyed out as in Files.
 4. The buttons in a container's line are {t:docker.logs}, {t:docker.shell}, {t:docker.restart} and {t:docker.stop} or {t:docker.start}; {t:docker.restart} is greyed out while the container is stopped.
 5. {t:docker.kind.images}, {t:docker.kind.volumes} and {t:docker.kind.networks} are folded into {t:docker.notInUse} and {t:docker.inUse}, with their number and, for images, size. You remove a single unused item with {t:docker.remove}.
@@ -39,7 +39,7 @@ Failed are the containers that keep restarting, are dead or {t:docker.state.unhe
 
 ### A container's page
 
-1. Press the container's name. Beside its name is its state, and the buttons {t:docker.stop} or {t:docker.start}, {t:docker.restart}, {t:docker.pause} or {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed.
+1. Press the container's name. Beside its name is its state, and the buttons {t:docker.stop} or {t:docker.start}, {t:docker.restart}, {t:docker.pause} or {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed. {t:computers.rename} is here too, on a right click or a long press on the name; Docker's own name stands under {t:machine.guest.details} as {t:machine.name.technical}.
 2. The charts show what it took over the last day.
 3. {t:docker.logs} shows the last 500 lines of its log and adds new ones while it is open.
 4. {t:machine.guest.details} tells its {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} and, for one that ended, the {t:docker.exitCode}.

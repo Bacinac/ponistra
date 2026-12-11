@@ -14,14 +14,17 @@ import {
 import type { StandbyProblem } from '../health';
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { MachineError, type MachineApi } from '../machines/api';
+import { MachineError, type MachineApi, type Offered, type Target } from '../machines/api';
 import type { CloudDrives } from '../machines/slots';
 import { errorMessage } from '../tree';
 
 export type Severity = 'info' | 'warning' | 'critical';
 
 export interface Alert {
-  key: string;
+  id: string;
+  /** What the alert is about, by which its page is found; an older agent names neither. */
+  kind?: string;
+  subject?: string;
   severity: Severity;
   text: string;
   raised_at: string;
@@ -571,7 +574,38 @@ export interface SiteMapNode {
   known?: boolean;
   /** The switch or access point it hangs on: its port, or the Wi-Fi and the signal in dBm. */
   via?: { name: string; port?: number | null; ssid?: string; signal?: number | null } | null;
+  /** A switch or access point read through a connector: that connector, what its system can do
+      and the device's ports. */
+  connector?: number;
+  can?: string[];
+  ports?: EquipmentPort[];
 }
+
+export interface EquipmentPort {
+  idx: number;
+  name: string;
+  up: boolean;
+  /** Mb/s. */
+  speed: number;
+  /** Watts drawn where the port powers what is on it. */
+  poe: number | null;
+  errors: number;
+  enabled: boolean;
+  /** Whether the port's power is on, null where it powers nothing. */
+  power: boolean | null;
+  /** The VLAN untagged on it, 0 the site's own, null where the system does not say. */
+  vlan: number | null;
+  /** Whether the site's own equipment hangs by this port, which is then not cut from here. */
+  carries: boolean;
+}
+
+export type EquipmentAct = { mac: string } & (
+  | { action: 'restart' }
+  | { action: 'name'; name: string }
+  | { action: 'cycle'; port: number }
+  | { action: 'power' | 'enabled'; port: number; on: boolean }
+  | { action: 'vlan'; port: number; vlan: number }
+);
 
 export interface SiteMapEdge {
   id: string;
@@ -673,6 +707,19 @@ export function useConnectorSaved(site: number, id: number | undefined) {
   );
 }
 
+/** One action on a switch or access point, or on a port of it, through its system. */
+export function useEquipmentActed(site: number, connector: number) {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (act: EquipmentAct) =>
+        postJson(`/api/network/sites/${site}/connectors/${connector}/act`, act),
+      onSuccess: () => client.invalidateQueries({ queryKey: ['network', 'map'] }),
+    },
+    client,
+  );
+}
+
 export function useConnectorRemoved(site: number) {
   const client = useClient();
   return useMutation(
@@ -741,6 +788,16 @@ export function computerApi(id: string, t: (key: MessageKey) => string): Machine
       } catch (error) {
         return machineError(error, t);
       }
+    },
+    targets: {
+      offered: () =>
+        getFreshJson<Offered[]>(`/api/computers/${id}/targets`).catch((error) =>
+          machineError(error, t),
+        ),
+      join: (computer: string) =>
+        postJson<Target>(`/api/computers/${id}/targets`, { computer }).catch((error) =>
+          machineError(error, t),
+        ),
     },
   };
 }

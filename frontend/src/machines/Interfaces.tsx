@@ -1,5 +1,11 @@
+import { Pencil } from 'lucide-react';
+import { useState } from 'react';
 import { useI18n } from '../i18n';
-import { useResources, type NetworkState, type Resources } from './api';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
+import { linkPath, useRenamed, useResources, type NetworkState, type Resources } from './api';
+import { shown } from './names';
+import { Rename } from './Rename';
 import { Loaded, Pill, table, useFormats } from './parts';
 
 type Interface = Resources['interfaces'][number];
@@ -8,6 +14,9 @@ type Kind = 'port' | 'bridge' | 'vlan' | 'wifi' | 'bond';
 interface Row extends Omit<Interface, 'kind' | 'state'> {
   kind: Kind;
   carrier: boolean;
+  title?: string;
+  /** A link of the machine's network, which takes a name people give it. */
+  link?: boolean;
 }
 
 const KINDS: Record<string, Kind> = { bridge: 'bridge', vlan: 'vlan', wifi: 'wifi', bond: 'bond' };
@@ -20,6 +29,7 @@ export function Interfaces({ network }: { network?: NetworkState }) {
   const rows = (interfaces: Interface[]): Row[] => [
     ...links.map((link) => ({
       ...link,
+      link: true,
       addresses: link.addresses ?? [],
       speed: interfaces.find((each) => each.name === link.name)?.speed,
     })),
@@ -40,7 +50,6 @@ export function Interfaces({ network }: { network?: NetworkState }) {
 
 function InterfaceTable({ rows, network }: { rows: Row[]; network?: NetworkState }) {
   const { t } = useI18n();
-  const format = useFormats();
   if (rows.length === 0) return null;
   return (
     <div className="overflow-x-auto">
@@ -56,33 +65,63 @@ function InterfaceTable({ rows, network }: { rows: Row[]; network?: NetworkState
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.name}>
-              <td className="font-medium">
-                {row.name}
-                {row.kind === 'port' && !!row.mac && row.mac === network?.config.uplink && (
-                  <span className="block text-xs text-muted">{t('machine.network.uplink')}</span>
-                )}
-                {network?.config.guest_ports?.includes(row.mac) && (
-                  <span className="block text-xs text-muted">{t('machine.network.guestPort')}</span>
-                )}
-              </td>
-              <td>{t(`machine.network.kind.${row.kind}`)}</td>
-              <td className="font-mono text-xs">{row.mac || '—'}</td>
-              <td>
-                <Pill tone={row.carrier ? 'ok' : 'quiet'}>
-                  {t(row.carrier ? 'machine.network.carrier' : 'machine.network.noCarrier')}
-                </Pill>
-                {row.speed ? (
-                  <span className="ml-2 text-xs whitespace-nowrap text-muted">
-                    {format.number(row.speed)} Mb/s
-                  </span>
-                ) : null}
-              </td>
-              <td className="font-mono text-xs">{row.addresses.join(', ') || '—'}</td>
-            </tr>
+            <InterfaceRow key={row.name} row={row} network={network} />
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function InterfaceRow({ row, network }: { row: Row; network?: NetworkState }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const [renaming, setRenaming] = useState(false);
+  const renamed = useRenamed(linkPath(row.name));
+  const press = useMenuPress();
+  const shownRow = (
+    <tr {...(row.link ? press : {})}>
+      <td className="font-medium">
+        {shown(row)}
+        {row.title && <span className="block font-mono text-xs text-muted">{row.name}</span>}
+        {renaming && (
+          <Rename
+            title={row.title ?? ''}
+            name={row.name}
+            renamed={renamed}
+            onClose={() => setRenaming(false)}
+          />
+        )}
+        {row.kind === 'port' && !!row.mac && row.mac === network?.config.uplink && (
+          <span className="block text-xs text-muted">{t('machine.network.uplink')}</span>
+        )}
+        {network?.config.guest_ports?.includes(row.mac) && (
+          <span className="block text-xs text-muted">{t('machine.network.guestPort')}</span>
+        )}
+      </td>
+      <td>{t(`machine.network.kind.${row.kind}`)}</td>
+      <td className="font-mono text-xs">{row.mac || '—'}</td>
+      <td>
+        <Pill tone={row.carrier ? 'ok' : 'quiet'}>
+          {t(row.carrier ? 'machine.network.carrier' : 'machine.network.noCarrier')}
+        </Pill>
+        {row.speed ? (
+          <span className="ml-2 text-xs whitespace-nowrap text-muted">
+            {format.number(row.speed)} Mb/s
+          </span>
+        ) : null}
+      </td>
+      <td className="font-mono text-xs">{row.addresses.join(', ') || '—'}</td>
+    </tr>
+  );
+  if (!row.link) return shownRow;
+  return (
+    <ContextMenuArea
+      items={
+        <MenuItem icon={Pencil} label={t('computers.rename')} onSelect={() => setRenaming(true)} />
+      }
+    >
+      {shownRow}
+    </ContextMenuArea>
   );
 }

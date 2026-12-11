@@ -24,13 +24,17 @@ const COMMANDS = join(HOME, '.claude', 'ponistra-commands');
 const HANDOVERS = join(HOME, '.claude', 'ponistra-handovers.json');
 // While this file is there, the API refuses every turn, as at the plan's limit.
 const REFUSING = join(HOME, 'refusing');
+// What a turn on an account's token tells of that account's limits, by token:
+// {session, week, resets}, shares as fractions and the end of both windows in seconds.
+const LIMITS = join(HOME, 'limits.json');
 const TOKEN = 'workspace-token';
 const URL_OF = 'http://127.0.0.1:8081/ponistra';
 for (const folder of [join(FOLDER, '.git'), join(HOME, '.claude', 'projects'), SERVICE, LOG, SESSIONS, dirname(BINARY), join(HOME, '.local/bin')]) mkdirSync(folder, { recursive: true });
 writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistra: { type: 'http', url: 'http://ponistra.invalid/api/mcp', headers: { Authorization: 'Bearer owner' } } } }));
 
 // Claude Code as far as these paths need it: it registers idle, answers each message and keeps
-// what it was told.
+// what it was told; a message beginning `work long` it works on until it is interrupted, and on an
+// account's token each turn tells that account's limits.
 writeFileSync(
   BINARY,
   `#!${process.execPath}
@@ -40,7 +44,16 @@ const args = process.argv.slice(2);
 const named = args.find((each) => each.startsWith('--session-id=') || each.startsWith('--resume='));
 const session = named ? named.split('=')[1] : 'measure';
 const log = join(${JSON.stringify(LOG)}, session + '.jsonl');
-appendFileSync(log, JSON.stringify({ args }) + '\\n');
+const token = process.env.CLAUDE_CODE_OAUTH_TOKEN ?? null;
+appendFileSync(log, JSON.stringify({ args, token }) + '\\n');
+const limits = () => {
+  try {
+    return JSON.parse(readFileSync(${JSON.stringify(LIMITS)}, 'utf8'))[token] ?? null;
+  } catch {
+    return null;
+  }
+};
+let working = false;
 if (named) {
   const stat = readFileSync('/proc/self/stat', 'latin1');
   writeFileSync(join(${JSON.stringify(SESSIONS)}, process.pid + '.json'), JSON.stringify({
@@ -61,6 +74,13 @@ process.stdin.on('data', (part) => {
     const subtype = message.request?.subtype;
     if (message.type === 'user') {
       const refusing = existsSync(${JSON.stringify(REFUSING)});
+      const told = token && limits();
+      if (told) out({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: {
+        five_hour: { utilization: told.session, resetsAt: told.resets }, seven_day: { utilization: told.week, resetsAt: told.resets } } } });
+      if ((message.message.content.find((part) => part.type === 'text')?.text ?? '').startsWith('work long')) {
+        working = true;
+        continue;
+      }
       out({ type: 'assistant', message: { content: [{ type: 'text', text: refusing ? 'limit reached' : 'heard' }] } });
       out({ type: 'result', subtype: 'success', is_error: refusing, result: 'done', session_id: session });
     } else if (subtype === 'get_usage') {
@@ -69,6 +89,10 @@ process.stdin.on('data', (part) => {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { models: [] } } });
     } else if (subtype) {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {} } });
+      if (subtype === 'interrupt' && working) {
+        working = false;
+        out({ type: 'result', subtype: 'success', is_error: false, result: 'stopped', session_id: session });
+      }
     }
   }
 });
@@ -171,6 +195,9 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   assert.equal(opened.status, 200);
   assert.equal(opened.body.round, 'project-1');
   assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Again', chats: ['x'] })).body.error, 'round_exists');
+  // Opened again as it was, its first answer not heard, it is the same round and no other.
+  assert.deepEqual(await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Two tasks', chats: ['Task one', 'Task two'], start: true }), opened);
+  assert.equal(readJson(join(ROUNDS, 'project-1.json')).chats.length, 2);
   assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-2', title: 'None', chats: [] })).body.error, 'invalid_chats');
   const round = await until(() => {
     const kept = readJson(join(ROUNDS, 'project-1.json'));
@@ -185,6 +212,7 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   const reported = await asked('POST', 'agents/report', { caller: markOf(one), state: 'done', text: 'branch one, all green' });
   assert.equal(reported.body.state, 'done');
   await until(() => saidTo(coordinator).some((text) => text.includes(`from="${one}"`) && text.includes('DONE: branch one, all green')));
+  assert.deepEqual((await asked('POST', 'agents/report', { caller: markOf(one), state: 'done', text: 'branch one, all green' })).body, reported.body);
   assert.equal((await asked('POST', 'agents/report', { caller: lead, state: 'done', text: 'x' })).body.error, 'not_in_round');
   assert.equal((await asked('POST', 'agents/report', { caller: markOf(two), state: 'over', text: 'x' })).body.error, 'invalid_state');
 
@@ -216,12 +244,19 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
 
   assert.deepEqual((await asked('POST', 'agents/message', { caller: lead, to: two, text: 'how far?' })).body, { to: two });
   await until(() => saidTo(two).some((text) => text.startsWith(`<cross-session-message from="${coordinator}"`) && text.includes('how far?')));
+  // The report said twice reached the coordinator once, as the later ones have by now.
+  await until(() => saidTo(coordinator).some((text) => text.includes('DONE: branch two')));
+  assert.equal(saidTo(coordinator).filter((text) => text.includes('DONE: branch one, all green')).length, 1);
   assert.equal((await asked('POST', 'agents/message', { caller: lead, to: 'nobody', text: 'x' })).body.error, 'no_chat');
   assert.equal((await asked('POST', 'agents/message', { caller: lead, to: coordinator, text: 'x' })).body.error, 'own_chat');
 
   assert.equal((await asked('POST', 'agents/round', { caller: markOf(one), round: 'project-1', mark: 'close' })).body.error, 'not_coordinator');
-  assert.equal((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'start' })).body.error, 'round_started');
-  assert.ok((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'close' })).body.closed);
+  // A mark given again stands as it was given first.
+  assert.equal((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'start' })).body.started, opened.body.started);
+  const closing = await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'close' });
+  assert.ok(closing.body.closed);
+  assert.deepEqual(await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'close' }), closing);
+  assert.equal((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'start' })).body.error, 'round_closed');
   assert.ok((await asked('POST', 'agents/round', { caller: lead, round: 'project-1', mark: 'done' })).body.done);
   const closed = readJson(join(ROUNDS, 'project-1.json'));
   assert.ok(closed.closed && closed.done);
@@ -377,4 +412,109 @@ test('a chat whose engine refuses its turn is read by the new one from its trans
   const transcript = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'), `${from}.jsonl`);
   assert.ok(first.includes(`Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcript}\``), first);
   assert.ok(!first.includes('limit reached'));
+});
+
+test('a command asked again by its number is carried out once and answered as the first', async () => {
+  const given = { id: 601, kind: 'chat', folder: FOLDER, text: 'only once' };
+  const [first, second] = await Promise.all([asked('POST', 'commands', given), asked('POST', 'commands', given)]);
+  assert.equal(first.status, 200);
+  assert.deepEqual(second, first);
+  await until(() => saidTo(first.body.session).length);
+  assert.deepEqual(await asked('POST', 'commands', given), first);
+  assert.equal(readdirSync(LOG).filter((name) => saidTo(name.slice(0, -'.jsonl'.length)).includes('only once')).length, 1);
+  assert.deepEqual(await asked('POST', 'commands', { id: 601, kind: 'stop', session: first.body.session }), { status: 409, body: { error: 'known_command' } });
+});
+
+test('with two accounts a reset waits on the account it was asked on and the weekly pause follows the one chats run on, and a chat closed while paused stays closed', async (t) => {
+  const store = join(HOME, '.claude', 'ponistra-accounts.json');
+  const tokens = { a: `sk-ant-oat01-${'a'.repeat(40)}`, b: `sk-ant-oat01-${'b'.repeat(40)}` };
+  const inDays = (days) => Math.round(Date.now() / 1000 + days * 24 * 3600);
+  const limited = (a, b) => writeFileSync(LIMITS, JSON.stringify({ [tokens.a]: a, [tokens.b]: b }));
+  const command = (id) => readJson(join(COMMANDS, `${id}.json`));
+  // Anything written among the rounds has the service look at what waits on a condition.
+  const poked = () => writeFileSync(join(ROUNDS, 'poked'), String(Date.now()));
+  const passed = async () => {
+    poked();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  };
+  const done = async (given) => assert.equal((await asked('POST', 'commands', given)).body.state, 'done');
+  t.after(() => {
+    for (const file of [store, LIMITS, join(ROUNDS, 'poked')]) rmSync(file, { force: true });
+    if (errors) console.error(errors);
+  });
+
+  limited({ session: 0.1, week: 0.8, resets: inDays(3) }, { session: 0.1, week: 0.2, resets: inDays(7.5) });
+  writeFileSync(store, JSON.stringify({ active: 'aaaa1111', accounts: [{ id: 'aaaa1111', name: 'Ultra A', token: tokens.a }, { id: 'bbbb2222', name: 'Ultra B', token: tokens.b }] }));
+  const week = (account) => account.usage?.windows.find(({ kind }) => kind === 'week')?.percent;
+  await until(async () => {
+    const { accounts } = (await asked('GET', 'projects?measured')).body;
+    return week(accounts[0]) === 80 && week(accounts[1]) === 20;
+  });
+
+  // The week's reset is that of the account chats ran on when it was asked for: chats moving onto
+  // one whose week began later is none.
+  assert.equal((await asked('POST', 'commands', { id: 801, kind: 'chat', folder: FOLDER, text: 'after the reset', when: { on: 'reset' } })).body.state, 'waiting');
+  assert.equal(command(801).when.account, 'aaaa1111');
+  await done({ id: 802, kind: 'account', text: 'bbbb2222' });
+  const other = (await asked('POST', 'commands', { id: 803, kind: 'chat', folder: FOLDER, text: 'hello' })).body.session;
+  await until(() => saidTo(other).length);
+  assert.equal(told(other)[0].token, tokens.b);
+  await passed();
+  assert.equal(command(801).state, 'waiting');
+  limited({ session: 0.1, week: 0.6, resets: inDays(7.5) }, { session: 0.1, week: 0.2, resets: inDays(7.5) });
+  await done({ id: 804, kind: 'account', text: 'aaaa1111' });
+  await asked('POST', 'commands', { id: 805, kind: 'say', session: other, text: 'again' });
+  await until(() => {
+    poked();
+    return command(801).state === 'done';
+  });
+
+  // Two chats at work on A, whose week is over their pause, are stopped.
+  const paused = [];
+  for (const id of [810, 811]) {
+    await asked('POST', 'commands', { id, kind: 'chat', folder: FOLDER, text: 'work long', when: { on: 'time', at: new Date(Date.now() - 1000).toISOString(), pause: 50 } });
+    const [session] = await until(() => command(id).sessions.length && command(id).sessions);
+    await until(() => saidTo(session).length);
+    paused.push(session);
+  }
+  const [worker, closed] = paused;
+  await until(() => {
+    poked();
+    return command(810).paused.includes(worker) && command(811).paused.includes(closed);
+  });
+  await until(() => told(worker).some((each) => each.request?.subtype === 'interrupt'));
+
+  // One closed meanwhile is held no longer, nor started again were it still listed.
+  await done({ id: 812, kind: 'close', session: closed });
+  assert.deepEqual(command(811).paused, []);
+  writeFileSync(join(COMMANDS, '811.json'), JSON.stringify({ ...command(811), paused: [closed] }));
+
+  // Chats now run on B, whose week is below the pause: the one stopped goes on there.
+  await done({ id: 813, kind: 'account', text: 'bbbb2222' });
+  await until(() => {
+    poked();
+    return saidTo(worker).some((text) => text.startsWith('Tjedni limit je opet ispod praga'));
+  });
+  assert.equal(told(worker).findLast((each) => each.args).token, tokens.b);
+  await passed();
+  assert.deepEqual([command(810).paused, command(811).paused], [[], []]);
+  assert.equal(told(closed).filter((each) => each.args).length, 1);
+  assert.ok(!markOf(closed));
+
+  // A turn begun on B ends there, below its pause, though chats run on A by then, over it.
+  await asked('POST', 'commands', { id: 820, kind: 'chat', folder: FOLDER, text: 'work long', when: { on: 'time', at: new Date(Date.now() - 1000).toISOString(), pause: 50 } });
+  const [staying] = await until(() => command(820).sessions.length && command(820).sessions);
+  await until(() => saidTo(staying).length);
+  await done({ id: 821, kind: 'account', text: 'aaaa1111' });
+  await passed();
+  assert.deepEqual(command(820).paused, []);
+  assert.ok(!told(staying).some((each) => each.request?.subtype === 'interrupt'));
+  // B's week reaching the pause, as a turn of another chat on B tells, stops it.
+  limited({ session: 0.1, week: 0.2, resets: inDays(7.5) }, { session: 0.1, week: 0.9, resets: inDays(7.5) });
+  await done({ id: 822, kind: 'account', text: 'bbbb2222' });
+  await asked('POST', 'commands', { id: 823, kind: 'say', session: other, text: 'on B' });
+  await until(() => {
+    poked();
+    return told(staying).some((each) => each.request?.subtype === 'interrupt');
+  });
 });

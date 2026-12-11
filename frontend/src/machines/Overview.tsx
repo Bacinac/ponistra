@@ -14,6 +14,7 @@ import {
 } from './api';
 import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
+import { shown as shownAs } from './names';
 import { card, Fact, Facts, Failure, HealthPill, Loaded, Pill, useFormats } from './parts';
 import { Sampled } from './Pressure';
 import { Outdated } from './Resources';
@@ -168,7 +169,7 @@ function DownGuests() {
                 to={`guests/${encodeURIComponent(guest.name)}`}
                 className="font-medium text-link hover:underline"
               >
-                {guest.name}
+                {shownAs(guest)}
               </Link>
               <Pill tone={statusTone(guest)}>{guest.status}</Pill>
               {held && <Held reason={held} />}

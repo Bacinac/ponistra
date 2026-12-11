@@ -1,0 +1,89 @@
+// The accounts this service keeps and the limits a turn tells of each, over a home of its own.
+// Run: node --test workspace/
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+
+const HOME = mkdtempSync(join(tmpdir(), 'ponistra-accounts-'));
+process.env.HOME = HOME;
+mkdirSync(join(HOME, '.claude'));
+const STORE = join(HOME, '.claude', 'ponistra-accounts.json');
+const TOKEN = (letter) => `sk-ant-oat01-${letter.repeat(40)}`;
+
+const { accountsOf, heard, limitsOf, removed, windowsFrom } = await import('./accounts.mjs');
+
+after(() => rmSync(HOME, { recursive: true, force: true }));
+
+const RESETS = 1797562800;
+const told = (windows) => ({ status: 'allowed', unifiedWindows: windows });
+
+test("a model's week goes by the model's name, never by the key the API gives it", () => {
+  const { windows, unknown } = windowsFrom(
+    told({
+      five_hour: { utilization: 0.25, resetsAt: RESETS - 7 },
+      seven_day: { utilization: 0.14, resetsAt: RESETS },
+      seven_day_overage_included: { utilization: 0.151, resetsAt: RESETS },
+    }),
+  );
+  assert.deepEqual(
+    windows.map(({ kind, name, percent }) => [kind, name, percent]),
+    [
+      ['session', null, 25],
+      ['week', null, 14],
+      ['model', 'Fable', 15.1],
+    ],
+  );
+  assert.equal(windows[0].resets, new Date(RESETS * 1000).toISOString());
+  assert.deepEqual(unknown, []);
+});
+
+test('a window of a name not known is said, and is no window to show', () => {
+  const info = told({
+    seven_day: { utilization: 0.14, resetsAt: RESETS },
+    seven_day_harbour: { utilization: 0.5, resetsAt: RESETS },
+  });
+  assert.deepEqual(windowsFrom(info).unknown, ['seven_day_harbour']);
+  assert.equal(heard('aaaa0001', info), false);
+  const limits = limitsOf('aaaa0001');
+  assert.deepEqual(limits.windows.map(({ kind, name }) => [kind, name]), [['week', null]]);
+  assert.equal(limits.error, null);
+  assert.equal(limits.unknown, 'seven_day_harbour');
+  heard('aaaa0001', told({ seven_day: { utilization: 0.14, resetsAt: RESETS } }));
+  assert.equal(limitsOf('aaaa0001').unknown, null);
+});
+
+test('limits without the week are not read, and what was heard before stays', () => {
+  heard('aaaa0002', told({ seven_day: { utilization: 0.14, resetsAt: RESETS } }));
+  heard('aaaa0002', told({ five_hour: { utilization: 0.2, resetsAt: RESETS } }));
+  const limits = limitsOf('aaaa0002');
+  assert.equal(limits.error, 'unread: seven_day');
+  assert.deepEqual(limits.windows.map(({ kind }) => kind), ['week']);
+});
+
+test('a turn refused at a window leaves that window full', () => {
+  const info = { ...told({ five_hour: { utilization: 0.98, resetsAt: RESETS }, seven_day: { utilization: 0.3, resetsAt: RESETS } }), status: 'rejected', rateLimitType: 'five_hour' };
+  assert.equal(heard('aaaa0003', info), true);
+  assert.deepEqual(limitsOf('aaaa0003').windows.map(({ percent }) => percent), [100, 30]);
+});
+
+test('one sign-in kept twice is one account', () => {
+  writeFileSync(
+    STORE,
+    JSON.stringify({
+      active: 'bbbb0003',
+      accounts: [
+        { id: 'bbbb0001', name: 'Private', token: TOKEN('A') },
+        { id: 'bbbb0002', name: 'Business', token: TOKEN('B') },
+        { id: 'bbbb0003', name: 'Business', token: TOKEN('B') },
+      ],
+    }),
+  );
+  assert.deepEqual(accountsOf(), [
+    { id: 'bbbb0001', name: 'Private', active: false },
+    { id: 'bbbb0002', name: 'Business', active: true },
+  ]);
+  removed('bbbb0001');
+  assert.deepEqual(accountsOf(), [{ id: 'bbbb0002', name: 'Business', active: true }]);
+});

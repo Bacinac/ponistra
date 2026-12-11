@@ -8,11 +8,13 @@ site again at every link, so one that was away catches up. A machine taken out o
 none, is told to forget it, and its network stays as it was."""
 
 import asyncio
+import base64
 import copy
 import ipaddress
 import json
 import logging
 import re
+import secrets
 import uuid
 
 from anyio import to_thread
@@ -37,6 +39,7 @@ GUESTS = "/v1/guests"
 # A guest's interfaces of its own bridges and containers, whose addresses are not on the site.
 INNER = ("docker", "br-", "veth", "lo", "incusbr", "virbr")
 SEALED = "network site tunnel"
+PAIR = "network site pair"
 # The first agent that knows `routed_elsewhere`: an older one ignores it and takes the site's whole
 # network over.
 ELSEWHERE = (0, 2, 108)
@@ -294,6 +297,19 @@ def unsealed(site: Site | None) -> str:
     return sealed.opened(SEALED, site.tunnel) or ""
 
 
+def paired(site: Site | None) -> str:
+    """The secret of the site's two routers, empty where there is none or the installation's
+    secret key has changed since it was sealed."""
+    if site is None or not site.pair:
+        return ""
+    return sealed.opened(PAIR, site.pair) or ""
+
+
+def routers(model: dict) -> set[str]:
+    """The site's machines with a WAN, as the agent counts its routers."""
+    return {each["computer"] for each in model["ports"] if each["role"] == "wan"}
+
+
 def secret(given) -> str:
     """The tunnel's secret as the document gives it, empty where it keeps the one it has."""
     found = given.get("tunnel") if isinstance(given, dict) else None
@@ -545,7 +561,8 @@ def machine_model(
     site: Site, computer: Computer, names: dict[str, str], published: dict | None = None
 ) -> dict:
     """What `computer` is sent of the site: the agent's `site.Model`, with `published`, the
-    `ingress` block, where the site has services."""
+    `ingress` block, where the site has services, and the secret of its two routers, the same
+    for every machine, once it has one."""
     doc = site.model
     fixed = {each["name"]: each["address"] for each in doc["devices"] if each["address"]}
 
@@ -603,6 +620,8 @@ def machine_model(
     }
     if published:
         model["ingress"] = published
+    if pair_secret := paired(site):
+        model["pair_secret"] = pair_secret
     return model
 
 
@@ -1003,8 +1022,9 @@ def _saved(
     revision: int | None = None,
 ) -> tuple[Site, list[str], bool]:
     """The site saved as given, or as it stands with its devices named after the guests: the
-    site, the machines it held before and whether it changed. The site is read under its lock,
-    so a change of the guests' names never undoes another's save."""
+    site, the machines it held before and whether it changed. A site with a second router and
+    no secret of the pair it can open gets one, which is a change by itself. The site is read
+    under its lock, so a change of the guests' names never undoes another's save."""
     with transaction.atomic():
         found = None
         if pk is not None:
@@ -1024,12 +1044,20 @@ def _saved(
             keyed = b""
         elif given_secret and given_secret != unsealed(found):
             keyed = sealed.seal(SEALED, given_secret)
+        pair = found.pair if found else b""
+        if len(routers(model)) > 1 and not paired(found):
+            pair = sealed.seal(PAIR, base64.b64encode(secrets.token_bytes(32)).decode())
         if found is None:
-            found = Site(name=name, model=model, tunnel=keyed, changed_by=user)
+            found = Site(name=name, model=model, tunnel=keyed, pair=pair, changed_by=user)
         else:
-            if model == found.model and name == found.name and bytes(keyed) == bytes(found.tunnel):
+            if (
+                model == found.model
+                and name == found.name
+                and bytes(keyed) == bytes(found.tunnel)
+                and bytes(pair) == bytes(found.pair)
+            ):
                 return found, before, False
-            found.name, found.model, found.tunnel = name, model, keyed
+            found.name, found.model, found.tunnel, found.pair = name, model, keyed, pair
             found.changed_by = user if user is not None else found.changed_by
             found.revision += 1
         try:

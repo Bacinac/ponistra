@@ -7,11 +7,11 @@
 ### Podaci
 
 1. Na poslužitelju otvorite {t:machine.page.storage}. Pod {t:machine.data} su podaci poslužitelja po imenima koja ima svaki poslužitelj, Apps, Personal, Media, Work i Backup, svaki s popunjenošću prostora, stupcem {t:machine.backup.last} i stupcem {t:machine.data.replica}, zadnjom kopijom na drugi poslužitelj.
-2. Pritisnite ime da vidite skupove podataka montirane na `/mnt/<ime>` i ispod, svaki sa svojim vrijednostima. Skupovi montirani drugdje su pod {t:machine.data.other}.
+2. Pritisnite ime da vidite skupove podataka montirane na `/mnt/<ime>` i ispod, svaki sa svojim vrijednostima. Skupovi montirani drugdje su pod {t:machine.data.other}. Skupu pod {t:machine.data.other} naziv dajete desnim klikom ili dugim pritiskom na njegov redak, stavkom {t:computers.rename}.
 
 ### Diskovi i bazeni
 
-1. Pod {t:machine.disks} su bazeni sa zauzećem, stupcem {t:machine.pool.fragmentation} i brojem grešaka ({t:machine.pool.errors}); pritisnite bazen da vidite diskove koji ga nose i {t:machine.pool.scrub}: {t:machine.scrub.scanning} s datumom, {t:machine.scrub.finished}, {t:machine.scrub.canceled} ili {t:machine.scrub.never}. Greške koje je bazen našao stoje pod {t:machine.pool.errorsHeading}.
+1. Pod {t:machine.disks} su bazeni sa zauzećem, stupcem {t:machine.pool.fragmentation} i brojem grešaka ({t:machine.pool.errors}); pritisnite bazen da vidite diskove koji ga nose i {t:machine.pool.scrub}: {t:machine.scrub.scanning} s datumom, {t:machine.scrub.finished}, {t:machine.scrub.canceled} ili {t:machine.scrub.never}. Greške koje je bazen našao stoje pod {t:machine.pool.errorsHeading}. Desni klik ili dugi pritisak na bazen nudi {t:computers.rename}; njegov {t:machine.name.technical} ostaje isti i vidi se kad ga otvorite. Najprije ažurirajte Ponistra OS ako računalo odgovori: {t:machine.unsupported}
 2. Svaki disk pokazuje {t:machine.state}, rezultat SMART-a ({t:machine.smart.passed}, {t:machine.smart.failed} ili {t:machine.smart.unknown}) i uz njega ono što ga troši: je li {t:machine.disk.hdd}, koliko mu je vijeka {t:machine.disk.used}, {t:machine.disk.mediaErrors}, {t:machine.disk.reallocated} i {t:machine.disk.pending}. Disk koji nije ni u jednom bazenu ima svoj redak, kao i svaki disk na radnoj stanici.
 3. U otvorenom bazenu, pod {t:machine.pool.scrubEvery}, odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} odmah pokreće provjeru.
 4. {t:machine.filesystems} pokazuju svaki montirani datotečni sustav s veličinom ({t:machine.size}), zauzetim i slobodnim prostorom.

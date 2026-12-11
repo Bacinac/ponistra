@@ -83,6 +83,7 @@ async def listed(user, computer: object = None) -> list[dict]:
             shown["guests"] = [
                 {
                     "name": guest["name"],
+                    "title": guest.get("title", ""),
                     "kind": guest.get("kind", ""),
                     "status": guest["status"],
                     "recipe": guest.get("recipe", ""),

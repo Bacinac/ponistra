@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { titled } from '../machines/names';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
@@ -93,6 +94,7 @@ test('A host shows a line for each stack with its failed containers, all of them
       stacks: [
         {
           name: 'app',
+          title: 'Trgovina',
           folder: '/srv/app',
           strays: ['other'],
           verbs: ['up', 'pull', 'restart', 'stop', 'down'],
@@ -106,6 +108,10 @@ test('A host shows a line for each stack with its failed containers, all of them
       done.push(`${id}:${action}`);
       return new Response(null, { status: 204 });
     },
+    'PUT /api/containers/hosts/:host/titles': async (request) => {
+      done.push(JSON.stringify(await request.json()));
+      return new Response(null, { status: 204 });
+    },
     'POST /api/containers/confirm': () => undefined,
     'GET /api/containers/hosts/:host/stacks/:name': () => ({ changed: true }),
     'POST /api/containers/hosts/:host/stacks/:name': async (request, { name }) => {
@@ -114,13 +120,14 @@ test('A host shows a line for each stack with its failed containers, all of them
     },
   });
   const user = show(<Stacks host={NAS} />);
-  const stack = await screen.findByRole('article', { name: 'app' });
+  const stack = await screen.findByRole('article', { name: 'Trgovina' });
   expect(within(stack).getByText('1 / 2')).toBeTruthy();
-  expect(within(screen.getByRole('article', { name: 'web' })).getByText('nezdrav')).toBeTruthy();
-  expect(screen.queryByRole('article', { name: 'other' })).toBeNull();
-  await user.click(within(stack).getByRole('button', { name: 'app' }));
-  const row = screen.getByRole('article', { name: 'other' });
-  expect(within(row).getByRole('link', { name: 'other' }).getAttribute('href')).toBe(
+  expect(within(stack).getByText('app · /srv/app')).toBeTruthy();
+  expect(within(screen.getByRole('article', { name: 'Web' })).getByText('nezdrav')).toBeTruthy();
+  expect(screen.queryByRole('article', { name: 'Other' })).toBeNull();
+  await user.click(within(stack).getByRole('button', { name: 'Trgovina' }));
+  const row = screen.getByRole('article', { name: 'Other' });
+  expect(within(row).getByRole('link', { name: 'Other' }).getAttribute('href')).toBe(
     `/computers/containers/${NAS}/c/other`,
   );
   expect(within(row).getByRole('button', { name: 'Ponovno pokreni' })).toHaveProperty(
@@ -131,11 +138,18 @@ test('A host shows a line for each stack with its failed containers, all of them
   await waitFor(() => expect(done).toEqual(['other:start']));
 
   await user.click(within(stack).getByRole('button', { name: 'Podigni' }));
-  const asked = await screen.findByRole('alertdialog', { name: 'Podigni: app' });
+  const asked = await screen.findByRole('alertdialog', { name: 'Podigni: Trgovina' });
   expect(asked.textContent).toContain('other');
   expect(done).toHaveLength(1);
   await user.click(within(asked).getByRole('button', { name: 'Podigni' }));
   await waitFor(() => expect(done).toEqual(['other:start', 'app:up']));
+
+  fireEvent.contextMenu(row);
+  await user.click(await screen.findByRole('menuitem', { name: 'Preimenuj' }));
+  await user.type(within(screen.getByRole('dialog')).getByLabelText('Naziv'), 'Arhiva{Enter}');
+  await waitFor(() =>
+    expect(done[2]).toBe(JSON.stringify({ kind: 'container', name: 'other', title: 'Arhiva' })),
+  );
 });
 
 test('A stack offers only what would change it: no Podigni while all of it runs as its files say, no Zaustavi while none runs, no Spusti while nothing is left', async () => {
@@ -164,7 +178,7 @@ test('A stack offers only what would change it: no Podigni while all of it runs 
   });
   show(<Stacks host={NAS} />);
   const offered = async (name: string) => {
-    const line = await screen.findByRole('article', { name });
+    const line = await screen.findByRole('article', { name: titled(name) });
     return ['Podigni', 'Preuzmi slike', 'Ponovno pokreni', 'Zaustavi', 'Spusti'].filter(
       (label) => !(within(line).getByRole('button', { name: label }) as HTMLButtonElement).disabled,
     );
@@ -286,7 +300,7 @@ test("A machine's pages count a guest's containers and name those that failed, a
     </>,
   );
   const failed = await screen.findByRole('region', { name: 'Kontejneri koji ne rade' });
-  expect(within(failed).getByRole('link', { name: 'web' }).getAttribute('href')).toBe(
+  expect(within(failed).getByRole('link', { name: 'Web' }).getAttribute('href')).toBe(
     `/computers/containers/${URED}/dok/c/web`,
   );
   expect(screen.getByTestId('dok').textContent).toContain('2 / 3');

@@ -21,6 +21,7 @@ import icu
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
@@ -888,13 +889,16 @@ def _round_of(given: dict) -> str:
 
 
 def settled(pk: int, state: str, error: str = "", session=None) -> None:
-    """What became of a command; a chat that waited on a condition names the session it started."""
+    """What became of a command; a chat that waited on a condition names the session it started.
+    One the workspace gave no answer to in time is whatever the workspace says of it later."""
     moved = {"state": state, "error": error[:60], "changed_at": timezone.now()}
     if isinstance(session, str) and SESSION.fullmatch(session):
         Command.objects.filter(pk=pk, kind=Kind.CHAT).exclude(session=session).update(
             session=session, changed_at=timezone.now()
         )
-    Command.objects.filter(pk=pk, state__in=AFTER[state]).update(**moved)
+    Command.objects.filter(
+        Q(state__in=AFTER[state]) | Q(state=State.FAILED, error=remote.SLOW), pk=pk
+    ).update(**moved)
 
 
 def _let_go(command: Command) -> bool:
@@ -928,16 +932,20 @@ async def sent(command: Command, carried: dict | None = None) -> Command:
             payload[name] = value
     payload.update(carried or {})
     try:
-        answer = await remote.asked("POST", "commands", payload)
+        answer = await remote.commanded("commands", payload)
     except Refused as refused:
-        if isinstance(refused, remote.Away) and kept.holds(command):
+        # Asked again by its number, a command the workspace took is not carried out twice.
+        if isinstance(refused, remote.Away | remote.Slow) and kept.holds(command):
             await database(kept.hold)(command, carried)
         else:
             await database(settled)(command.pk, State.FAILED, refused.error)
     else:
         await database(_begun)(command.pk, answer.get("session"))
         if answer.get("state") in AFTER:
-            await database(settled)(command.pk, answer["state"])
+            error = answer.get("error")
+            await database(settled)(
+                command.pk, answer["state"], error if isinstance(error, str) else ""
+            )
     return await database(Command.objects.get)(pk=command.pk)
 
 

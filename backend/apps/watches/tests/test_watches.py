@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.health import faults
 from apps.health.models import Problem
 from apps.users.models import User
-from apps.watches import checks, follow, report, state, wrong
+from apps.watches import checks, cloudflare, follow, report, state, tunnels, wrong
 from apps.watches.models import Watch
 
 pytestmark = pytest.mark.django_db
@@ -26,6 +26,11 @@ def admin(client):
 @pytest.fixture(autouse=True)
 def long_running(monkeypatch):
     monkeypatch.setattr(state, "STARTED", timezone.now() - timedelta(days=30))
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
 
 
 def sent(client, method, path, **data):
@@ -63,6 +68,8 @@ def test_only_an_administrator_sets_up_watches(client, admin):
         {"status": True},
         {"name": " "},
         {"silence": 600},
+        {"slow": -1},
+        {"slow": 1.5},
         {"kind": "other"},
     ],
 )
@@ -152,16 +159,128 @@ def test_a_pause_ends_the_outage_without_a_word_and_resuming_counts_anew(client,
     assert client.get(path(job)).status_code == 404
 
 
+def test_an_address_that_keeps_answering_slowly_is_an_outage(client, admin):
+    pk = made(client, **ADDRESS, slow=1000)["id"]
+    now = timezone.now()
+    follow.answered(Watch.objects.get(), None, now, 200)
+    follow.answered(Watch.objects.get(), None, now, 400)
+    follow.answered(Watch.objects.get(), None, now, 1500)
+    assert Watch.objects.get().state == "up"
+    # One quick answer between slow ones, and the count begins anew.
+    follow.answered(Watch.objects.get(), None, now, 300)
+    for took, expected in ((1200, "up"), (1300, "up"), (4000, "down")):
+        follow.answered(Watch.objects.get(), None, now, took)
+        assert Watch.objects.get().state == expected
+    told = client.get(f"/api/watches/{pk}").json()
+    assert (told["error"], told["detail"], told["took"], told["usual"]) == (
+        "slow",
+        "4000 ms",
+        4000,
+        1200,
+    )
+    faults.settle(wrong.SOURCE, wrong.found())
+    problem = Problem.objects.get(source=wrong.SOURCE)
+    assert (problem.key, problem.kind, problem.severity) == (f"{pk}/down", "slow", "critical")
+    assert follow.answered(Watch.objects.get(), None, now, 250)
+    assert Watch.objects.get().state == "up"
+    # With no time set nothing is slow, and another address asked has no times of this one.
+    sent(client, "patch", f"/api/watches/{pk}", slow=0)
+    follow.answered(Watch.objects.get(), None, now, 250_000)
+    assert Watch.objects.get().state == "up"
+    told = sent(client, "patch", f"/api/watches/{pk}", target="https://example.org").json()
+    assert (told["took"], told["usual"]) == (None, None)
+
+
+def test_only_the_last_times_are_kept(client, admin):
+    made(client, **ADDRESS)
+    for took in range(state.TIMES + 5):
+        follow.answered(Watch.objects.get(), None, timezone.now(), took)
+    assert Watch.objects.get().times == list(range(5, state.TIMES + 5))
+
+
+TUNNEL = {"kind": "tunnel", "name": "Tunel", "target": "production"}
+
+
+@pytest.fixture
+def keeper(monkeypatch):
+    """Cloudflare as the adapter reads it: one account with the tunnels given here."""
+    kept = {"token": "t", "tunnels": [{"name": "production", "status": "healthy"}], "fails": False}
+
+    async def read(token, path, **query):
+        assert token == kept["token"]
+        if kept["fails"]:
+            raise OSError("Cloudflare 403: no")
+        if path == "/accounts":
+            return kept.get("accounts", [{"id": "a" * 32}])
+        assert path == f"/accounts/{'a' * 32}/cfd_tunnel"
+        return [each for each in kept["tunnels"] if query["name"] in each["name"]]
+
+    monkeypatch.setattr(cloudflare, "token", lambda: kept["token"])
+    monkeypatch.setattr(cloudflare, "_read", read)
+    return kept
+
+
+def test_a_tunnel_is_found_by_its_name_where_its_keeper_has_it(client, admin, keeper):
+    told = made(client, **TUNNEL)
+    assert (told["target"], told["every"], told["retries"]) == ("production", 30, 2)
+    watch = Watch.objects.get()
+    assert (watch.provider, watch.account) == ("cloudflare", "a" * 32)
+    assert [each.pk for each in follow.due()] == [watch.pk]
+    # A name that only begins as another's is not that tunnel.
+    assert sent(client, "post", "/api/watches", **{**TUNNEL, "target": "prod"}).json() == {
+        "error": "tunnel_not_found"
+    }
+    assert sent(client, "post", "/api/watches", **TUNNEL, timeout=5).status_code == 400
+    for refusing in ({"fails": True}, {"fails": False, "accounts": []}):
+        keeper.update(refusing)
+        assert sent(client, "post", "/api/watches", **TUNNEL).json() == {"error": "tunnel_unread"}
+    keeper["token"] = None
+    assert sent(client, "post", "/api/watches", **TUNNEL).json() == {"error": "no_token"}
+    # Its name here changes without its keeper.
+    assert sent(client, "patch", f"/api/watches/{watch.pk}", name="Drugi").status_code == 200
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+async def test_a_tunnel_is_asked_how_it_stands(keeper):
+    watch = Watch(kind="tunnel", provider="cloudflare", account="a" * 32, target="production")
+    tunnel = keeper["tunnels"][0]
+    tunnel["connections"] = [{}, {}]
+    assert await tunnels.asked(watch) is None
+    tunnel["status"] = "degraded"
+    assert await tunnels.asked(watch) == ("tunnel_degraded", "2")
+    for status in ("down", "inactive"):
+        tunnel["status"] = status
+        assert await tunnels.asked(watch) == ("tunnel_down", "")
+    tunnel["status"] = "other"
+    assert await tunnels.asked(watch) == ("tunnel_unread", "Cloudflare: other")
+    tunnel["name"] = "renamed"
+    assert await tunnels.asked(watch) == ("tunnel_missing", "")
+    keeper["fails"] = True
+    assert await tunnels.asked(watch) == ("tunnel_unread", "Cloudflare 403: no")
+    keeper["token"] = None
+    assert await tunnels.asked(watch) == ("tunnel_token", "")
+
+
+def test_a_tunnel_down_is_an_outage_at_once_and_a_weakened_one_after_its_retries(
+    client, admin, keeper
+):
+    made(client, **TUNNEL)
+    now = timezone.now()
+    for expected in ("waiting", "waiting", "down"):
+        follow.answered(Watch.objects.get(), ("tunnel_degraded", "2"), now)
+        assert Watch.objects.get().state == expected
+    assert follow.answered(Watch.objects.get(), None, now)
+    assert follow.answered(Watch.objects.get(), ("tunnel_down", ""), now)
+    watch = Watch.objects.get()
+    assert (watch.state, watch.error, watch.took) == ("down", "tunnel_down", None)
+
+
 def test_every_fault_has_its_words():
     for words in wrong.WORDS.values():
         assert words.keys() == wrong.WORDS["hr"].keys()
         for each in words.values():
             each.format(name="", detail="")
-
-
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.mark.anyio

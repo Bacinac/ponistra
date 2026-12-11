@@ -80,6 +80,7 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
             "guests": [
                 {
                     "name": "baza",
+                    "title": "",
                     "kind": "vm",
                     "status": "Stopped",
                     "recipe": "",
@@ -88,6 +89,7 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
                 },
                 {
                     "name": "ivin",
+                    "title": "",
                     "kind": "lxc",
                     "status": "Running",
                     "recipe": "",
@@ -96,6 +98,7 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
                 },
                 {
                     "name": "web",
+                    "title": "",
                     "kind": "lxc",
                     "status": "Running",
                     "recipe": "docker",

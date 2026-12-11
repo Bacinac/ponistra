@@ -346,6 +346,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
                 "guests": [
                     {
                         "name": "web",
+                        "title": "Trgovina",
                         "kind": "lxc",
                         "status": "Running",
                         "recipe": "",
@@ -362,7 +363,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
         "hosts": [
             {
                 "host": f"{machine.pk}/web",
-                "name": "Ured / web",
+                "name": "Ured / Trgovina",
                 "computer": str(machine.pk),
                 "guest": "web",
                 "error": "guest_offline",
@@ -386,7 +387,7 @@ def test_every_host_is_listed_and_one_that_cannot_be_reached_is_a_line_with_its_
     found = api.get("/api/containers/all").json()["hosts"]
     assert [(each["host"], each["name"]) for each in found] == [
         (str(location.pk), "Docker"),
-        (f"{machine.pk}/web", "Ured / web"),
+        (f"{machine.pk}/web", "Ured / Trgovina"),
     ]
     assert all("counts" not in each and each["error"] for each in found)
     of_one = api.get("/api/containers/all", {"computer": str(machine.pk)}).json()["hosts"]

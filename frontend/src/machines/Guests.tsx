@@ -1,4 +1,4 @@
-import { Play, RotateCw, Square } from 'lucide-react';
+import { Pencil, Play, RotateCw, Square } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
@@ -15,6 +15,7 @@ import {
   useMachineWrite,
   usePressure,
   useRecipes,
+  useRenamed,
   useStandbys,
   type Coverage,
   type Guest,
@@ -24,9 +25,11 @@ import {
 } from './api';
 import { LastCopy } from './Backups';
 import { Isos } from './Isos';
+import { shown as shownAs } from './names';
 import { NewGuest } from './NewGuest';
 import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
+import { Rename } from './Rename';
 import { Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Held, StandbyCopies } from './Standby';
@@ -115,6 +118,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const act = useMachineWrite((api, { on, action }: { on: Guest[]; action: GuestAction }) =>
     Promise.all(on.map((guest) => api.send('POST', `${guestPath(guest.name)}/${action}`, {}))),
   );
+  const [renaming, setRenaming] = useState<Guest | null>(null);
   if (recipes.isPending) return <p className="text-sm text-muted">{t('machine.loading')}</p>;
   const settled = (on: Guest[]) => act.isPending || on.some(underway);
   const running = (guest: Guest) => guest.status === 'Running';
@@ -137,11 +141,18 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
       disabled: settled(on) || !on.every(running),
       onSelect: () => act.mutate({ on, action: 'stop' }),
     },
+    {
+      icon: Pencil,
+      label: t('computers.rename'),
+      disabled: on.length !== 1,
+      onSelect: () => setRenaming(on[0]),
+    },
   ];
   return (
     <div className="flex flex-col gap-2">
       {guests.some((guest) => !guest.resources) && <Outdated />}
       <Failure error={act.error} />
+      {renaming && <GuestRename guest={renaming} onClose={() => setRenaming(null)} />}
       <div className="overflow-x-auto">
         <ChoiceList
           items={shown}
@@ -182,12 +193,26 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               coverage={coverage(guest.name)}
               ruled={ruled}
               held={standbys.data?.find((each) => each.guest === guest.name)?.held}
-              actions={choosing ? [] : actionsOf([guest]).slice(...(running(guest) ? [1] : [0, 1]))}
+              actions={
+                choosing ? [] : actionsOf([guest]).slice(...(running(guest) ? [1, 3] : [0, 1]))
+              }
             />
           )}
         </ChoiceList>
       </div>
     </div>
+  );
+}
+
+/** The guest's name for people, which its machine keeps. */
+export function GuestRename({ guest, onClose }: { guest: Guest; onClose: () => void }) {
+  return (
+    <Rename
+      title={guest.title ?? ''}
+      name={guest.name}
+      renamed={useRenamed(guestPath(guest.name))}
+      onClose={onClose}
+    />
   );
 }
 
@@ -224,7 +249,7 @@ function GuestRow({
           to={encodeURIComponent(guest.name)}
           className="font-medium text-link hover:underline"
         >
-          {guest.name}
+          {shownAs(guest)}
         </Link>
         <span className="block text-xs text-muted">
           {[guest.kind, recipe?.title || guest.recipe, guest.owner].filter(Boolean).join(' · ')}

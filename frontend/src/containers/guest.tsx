@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import type { Dot } from '../machines/Line';
+import { shown } from '../machines/names';
 import {
   containerHref,
   dockerError,
@@ -62,7 +63,7 @@ export function Failing({ host }: { host: HostLine }) {
             title={each.status}
             className="hover:underline"
           >
-            {each.name}
+            {shown(each)}
           </Link>
         </span>
       ))}

@@ -474,6 +474,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                   </div>
                   <SiteMapView
                     site={site.id}
+                    segments={draft.segments}
                     segment={mapSegment}
                     view={site.connectors.length > 0 ? mapView : 'logical'}
                     onDevice={(mac) =>

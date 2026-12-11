@@ -12,7 +12,19 @@ STARTED = timezone.now()
 # once this much has passed, or the watch's own time where that is shorter.
 MISSED = timedelta(minutes=15)
 KEPT = timedelta(days=90)
-WRITTEN = ["state", "since", "error", "detail", "heard_at", "checked_at", "failures"]
+# How many of an address's last answers keep their time, for what is usual of it.
+TIMES = 30
+WRITTEN = [
+    "state",
+    "since",
+    "error",
+    "detail",
+    "heard_at",
+    "checked_at",
+    "failures",
+    "took",
+    "times",
+]
 
 
 def text(value: str) -> str:
@@ -40,7 +52,7 @@ def reset(watch: Watch, now: datetime) -> None:
     watch.outages.filter(ended_at=None).update(ended_at=now)
     watch.state, watch.since = Watch.State.WAITING, now
     watch.error, watch.detail, watch.failures = "", "", 0
-    watch.checked_at = None
+    watch.checked_at, watch.took, watch.times = None, None, []
 
 
 def silent(watch: Watch, now: datetime) -> bool:

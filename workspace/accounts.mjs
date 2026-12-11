@@ -23,8 +23,10 @@ const REFUSED = /OAuth error/;
 const LOGIN_STARTED_WITHIN = 30 * 1000;
 const LOGIN_WITHIN = 15 * 60 * 1000;
 const TOKEN_WITHIN = 60 * 1000;
-// Claude Code's windows as the API names them in a turn's rate limits; any other is a model's own.
-const WINDOWS = { five_hour: 'session', seven_day: 'week' };
+// Claude Code's windows as the API names them in a turn's rate limits and in `get_usage`.
+export const WINDOWS = { five_hour: 'session', seven_day: 'week' };
+// A model's own week, by the name Claude Code gives its limit.
+const MODELS = { seven_day_overage_included: 'Fable' };
 // A turn the plan's limit refused says so in its rate limits.
 const REJECTED = 'rejected';
 
@@ -38,10 +40,16 @@ const readJson = (file) => {
 
 const storeOf = () => {
   const found = readJson(STORE);
+  // One sign-in is one account: a token kept twice is its first keeping.
   const accounts = (Array.isArray(found?.accounts) ? found.accounts : []).filter(
-    (each) => ID.test(each?.id ?? '') && NAME.test(each?.name ?? '') && TOKEN.test(each?.token ?? ''),
+    (each, at, all) =>
+      ID.test(each?.id ?? '') &&
+      NAME.test(each?.name ?? '') &&
+      TOKEN.test(each?.token ?? '') &&
+      all.findIndex((other) => other?.token === each.token) === at,
   );
-  const active = accounts.some(({ id }) => id === found?.active) ? found.active : (accounts[0]?.id ?? null);
+  const chosen = found?.accounts?.find?.((each) => each?.id === found.active)?.token;
+  const active = (accounts.find(({ token }) => token === chosen) ?? accounts[0])?.id ?? null;
   return { active, accounts };
 };
 
@@ -84,6 +92,8 @@ export const removed = (id) => {
 
 const added = (name, token) => {
   const store = storeOf();
+  const had = store.accounts.find((each) => each.token === token);
+  if (had) return had.id;
   const id = randomBytes(4).toString('hex');
   kept({ active: store.active ?? id, accounts: [...store.accounts, { id, name, token, added: new Date().toISOString() }] });
   return id;
@@ -94,27 +104,31 @@ class Unread extends Error {}
 // A window's end comes a little different with every answer, so it is kept to the minute.
 const windowOf = (key, given) => {
   const kind = WINDOWS[key] ?? 'model';
+  const name = kind === 'model' ? MODELS[key] : null;
   const { utilization, resetsAt } = given ?? {};
   if (typeof utilization !== 'number' || !Number.isFinite(utilization)) throw new Unread(`${key} utilization`);
   if (!Number.isFinite(resetsAt)) throw new Unread(`${key} resetsAt`);
   return {
     kind,
-    name: kind === 'model' ? key : null,
+    name,
     percent: Math.round(utilization * 1000) / 10,
     resets: new Date(Math.round(resetsAt / 60) * 60000).toISOString(),
   };
 };
 
-/** The windows a turn's rate limits tell, read strictly: a shape not known is said aloud. */
+/** The windows a turn's rate limits tell, read strictly: a shape not known is said aloud, and so
+    is a window of a name not known, `unknown`, which is no window to show. */
 export const windowsFrom = (info) => {
   const given = info?.unifiedWindows;
   if (!given || typeof given !== 'object') throw new Unread('unifiedWindows');
-  const windows = Object.entries(given).map(([key, each]) => windowOf(key, each));
+  const known = ([key]) => key in WINDOWS || key in MODELS;
+  const windows = Object.entries(given).filter(known).map(([key, each]) => windowOf(key, each));
   if (!windows.some(({ kind }) => kind === 'week')) throw new Unread('seven_day');
-  return windows;
+  return { windows, unknown: Object.keys(given).filter((key) => !known([key])) };
 };
 
-// Each account's limits as last heard, {windows, at, error}, from a chat's turn or a measure.
+// Each account's limits as last heard, {windows, at, error, unknown}, from a chat's turn or a
+// measure; `unknown` names the windows it told that are none this service knows.
 const measured = new Map();
 
 /** What a chat's turn on the account told of its limits; whether the turn was refused at one. A
@@ -124,8 +138,15 @@ export const heard = (id, info) => {
   if (!id) return rejected;
   try {
     const full = rejected ? (WINDOWS[info.rateLimitType] ?? 'week') : null;
-    const windows = windowsFrom(info).map((each) => (each.kind === full ? { ...each, percent: Math.max(each.percent, 100) } : each));
-    measured.set(id, { windows, at: new Date().toISOString(), error: null });
+    const { windows, unknown } = windowsFrom(info);
+    const named = unknown.join(', ').slice(0, 60) || null;
+    if (named && measured.get(id)?.unknown !== named) console.error(`the limits of the account ${id} tell a window not known (${named})`);
+    measured.set(id, {
+      windows: windows.map((each) => (each.kind === full ? { ...each, percent: Math.max(each.percent, 100) } : each)),
+      at: new Date().toISOString(),
+      error: null,
+      unknown: named,
+    });
   } catch (error) {
     if (!(error instanceof Unread)) throw error;
     console.error(`the limits of the account ${id} were not read (unread: ${error.message})`);
@@ -275,6 +296,8 @@ const signingIn = (own, pty, binary, onChange) => {
     onChange();
   };
   child.onData((part) => {
+    // What it still says once the sign-in ended, its token read again among it, is no second one.
+    if (adding !== own) return;
     own.said = (own.said + part).slice(-20000);
     const url = own.url ?? LOGIN.exec(own.said)?.[0];
     if (url && !own.url) {

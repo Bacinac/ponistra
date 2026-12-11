@@ -1,3 +1,4 @@
+import base64
 import copy
 import json
 
@@ -437,6 +438,69 @@ def test_the_machines_are_sent_what_publishing_needs_and_it_is_never_shown_again
     other["tunnel"]["tunnel_id"] = "7f1d2c3e-1111-4222-8333-444455556666"
     other["tunnel"].pop("tunnel_secret")
     assert staff.put(address_, other, content_type=JSON).json()["error"] == "site_tunnel_secret"
+
+
+def second_router(doc: dict, dev: str) -> dict:
+    doc["ports"].append(
+        {"computer": dev, "mac": "bb:00:00:00:00:02", "role": "wan", "mode": "dhcp"}
+    )
+    doc["segments"][1]["addresses"][dev] = "192.168.10.253"
+    return doc
+
+
+def test_a_site_with_a_second_router_makes_the_pair_s_secret_once_and_never_shows_it(agents):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    made = staff.post(SITES, house(prd, dev), content_type=JSON).json()["site"]
+    assert asked and all("pair_secret" not in body for _, _, body in asked)
+    assert not bytes(Site.objects.get().pair)
+
+    address_ = f"{SITES}/{made['id']}"
+    asked.clear()
+    changed = staff.put(address_, second_router(house(prd, dev), dev), content_type=JSON).json()
+    key = sites.paired(Site.objects.get())
+    assert len(base64.b64decode(key, validate=True)) == 32
+    assert {pk for pk, _, _ in asked} == {prd, dev}
+    assert all(body["pair_secret"] == key for _, _, body in asked)
+    assert key not in json.dumps(changed) and key not in json.dumps(staff.get(SITES).json())
+    assert "pair" not in changed["site"]
+
+    again = second_router(house(prd, dev), dev)
+    again["email"] = "other@example.org"
+    asked.clear()
+    assert staff.put(address_, again, content_type=JSON).json()["site"]["revision"] == 3
+    assert asked and all(body["pair_secret"] == key for _, _, body in asked)
+
+    asked.clear()
+    assert staff.put(address_, house(prd, dev), content_type=JSON).status_code == 200
+    assert sites.paired(Site.objects.get()) == key
+
+
+@pytest.mark.anyio
+async def test_a_pair_without_its_secret_gets_one_with_a_new_revision_when_a_router_links(agents):
+    asked, _ = agents
+    staff = await sync_to_async(administrator)()
+    prd, dev = await sync_to_async(machines)(staff)
+    doc = second_router(house(prd, dev), dev)
+    await sync_to_async(lambda: staff.post(SITES, doc, content_type=JSON))()
+    first = await sync_to_async(lambda: sites.paired(Site.objects.get()))()
+    for lost in (b"", sealed.seal(sites.SEALED, "sealed for something else")):
+        await sync_to_async(Site.objects.update)(pair=lost)
+        before = (await Site.objects.aget()).revision
+        asked.clear()
+        await sites.caught_up(dev)
+        found = await Site.objects.aget()
+        key = sites.paired(found)
+        assert key and key != first and found.revision == before + 1
+        assert {pk for pk, _, _ in asked} == {prd, dev}
+        assert all(body["pair_secret"] == key for _, _, body in asked)
+        assert all(body["revision"] == found.revision for _, _, body in asked)
+        first = key
+    asked.clear()
+    await sites.caught_up(dev)
+    assert (await Site.objects.aget()).revision == found.revision
+    assert [(pk, body["pair_secret"]) for pk, _, body in asked] == [(dev, key)]
 
 
 def test_a_name_that_points_elsewhere_is_reported_not_taken(agents, monkeypatch):

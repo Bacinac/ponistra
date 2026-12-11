@@ -25,16 +25,17 @@ import {
 } from '../containers/guest';
 import { hostHref, useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
-import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
+import { ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Frame, PrimaryAction } from '../frame';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { unsupported, useMachine } from '../machines/api';
+import { Placed } from '../machines/Alerts';
+import { useMachine } from '../machines/api';
 import { StateDot } from '../machines/Line';
 import { card } from '../machines/parts';
-import { titled as capitalised } from '../machines/names';
+import { Rename } from '../machines/Rename';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { MachineSlots, type Slots } from '../machines/slots';
 import { ContextMenuArea, MenuItem } from '../menu';
@@ -563,7 +564,9 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
           </NavLink>
         ))}
       </nav>
-      <MachineSlots value={{ ...slots, cloud }}>{pages}</MachineSlots>
+      <MachineSlots value={{ ...slots, cloud }}>
+        <Placed base={`/computers/${detail.id}`}>{pages}</Placed>
+      </MachineSlots>
     </div>
   );
 }
@@ -825,48 +828,13 @@ function SecretValue({ secret, value }: { secret: Secret; value: string }) {
 /** The computer's name for people; left empty, it goes by its hostname again. */
 function TitleDialog({ computer, onClose }: { computer: Computer; onClose: () => void }) {
   const { t } = useI18n();
-  const given = computer.facts.machine?.title ?? '';
-  const [title, setTitle] = useState(given);
-  const titled = useTitled(computer.id, t);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    titled.mutate(title.trim(), { onSuccess: onClose });
-  };
   return (
-    <Modal heading={t('computers.rename')} onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Labelled label={t('tree.name')}>
-          {(id) => (
-            <input
-              id={id}
-              value={title}
-              placeholder={capitalised(computer.name)}
-              maxLength={100}
-              autoFocus
-              autoComplete="off"
-              onChange={(event) => setTitle(event.target.value)}
-              onFocus={(event) => event.currentTarget.select()}
-              className={field}
-            />
-          )}
-        </Labelled>
-        {titled.error && (
-          <p role="alert" className="text-sm text-danger">
-            {unsupported(titled.error) ? t('machine.unsupported') : titled.error.message}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Cancel />
-          <button
-            type="submit"
-            className={primaryButton}
-            disabled={titled.isPending || title.trim() === given}
-          >
-            {t('computers.rename')}
-          </button>
-        </div>
-      </form>
-    </Modal>
+    <Rename
+      title={computer.facts.machine?.title ?? ''}
+      name={computer.name}
+      renamed={useTitled(computer.id, t)}
+      onClose={onClose}
+    />
   );
 }
 

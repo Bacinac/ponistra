@@ -1,22 +1,31 @@
-import { Play } from 'lucide-react';
+import { Play, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import {
+  joined,
   standbyPath,
   STARTS,
+  targetPath,
+  useGuest,
+  useGuests,
   useMachineApi,
   useMachineWrite,
+  useOffered,
   useStandbyCopies,
   useStandbys,
   useTargets,
+  type Keeper,
+  type Offered,
   type Standby,
   type StandbyCopy,
+  type Target,
 } from './api';
-import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { card, Fact, Facts, Failure, Loaded, Pill, Problem, table, useFormats } from './parts';
 import { Button, Input, Select } from '../controls';
+import { shown } from './names';
 
 /** 1m to 59m or 1h to 24h, as the agent takes it. */
 export const STANDBY_INTERVAL = /^(?:[1-9]|[1-5]\d)m$|^(?:[1-9]|1\d|2[0-4])h$/;
@@ -31,11 +40,18 @@ export function Held({ reason }: { reason: string }) {
   );
 }
 
+/** What each guest of the machine goes by, one the list does not hold by its own name. */
+function useGuestNames() {
+  const guests = useGuests();
+  return (name: string) => shown(guests.data?.find((each) => each.name === name) ?? { name });
+}
+
 /** A guest's standby: where its copy is kept, how the last pass went and how the copy comes up. */
 export function GuestStandby({ guest }: { guest: string }) {
   const { t } = useI18n();
   const format = useFormats();
   const standbys = useStandbys();
+  const named = shown(useGuest(guest).data ?? { name: guest });
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const remove = useMachineWrite(
@@ -91,7 +107,12 @@ export function GuestStandby({ guest }: { guest: string }) {
               </Facts>
             )}
             {editing && (
-              <EditStandby guest={guest} standby={standby} onClose={() => setEditing(false)} />
+              <EditStandby
+                guest={guest}
+                named={named}
+                standby={standby}
+                onClose={() => setEditing(false)}
+              />
             )}
             {removing && (
               <ConfirmDialog
@@ -100,7 +121,7 @@ export function GuestStandby({ guest }: { guest: string }) {
                 onClose={() => setRemoving(false)}
                 onConfirm={() => remove.mutate(undefined)}
               >
-                {guest}
+                {named}
                 <Failure error={remove.error} />
               </ConfirmDialog>
             )}
@@ -111,28 +132,68 @@ export function GuestStandby({ guest }: { guest: string }) {
   );
 }
 
+/** The servers Ponistra offers that this machine has not joined yet. */
+function useUnjoined(targets: Target[] | undefined): Offered[] {
+  const offered = useOffered();
+  const names = new Set(targets?.map((each) => each.name));
+  return offered.data?.filter((each) => !names.has(each.name)) ?? [];
+}
+
+function Token({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useI18n();
+  return (
+    <Labelled label={t('machine.transfer.tokenGiven')}>
+      {(id) => (
+        <Input
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
+    </Labelled>
+  );
+}
+
 function EditStandby({
   guest,
+  named,
   standby,
   onClose,
 }: {
   guest: string;
+  named: string;
   standby: Standby | undefined;
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const local = !useMachineApi().targets;
   const targets = useTargets();
+  const unjoined = useUnjoined(targets.data);
   const [target, setTarget] = useState(standby?.target ?? '');
+  const [token, setToken] = useState('');
   const [interval, setInterval] = useState(standby?.interval ?? '1h');
   const [start, setStart] = useState(standby?.start ?? 'manual');
   const save = useMachineWrite(
-    (api, body: object) => api.send('PUT', standbyPath(guest), body),
+    async (api, { keeper, ...body }: { keeper?: Keeper; [field: string]: unknown }) =>
+      api.send('PUT', standbyPath(guest), {
+        ...body,
+        ...(keeper && { target: (await joined(api, keeper)).name }),
+      }),
     onClose,
   );
   const names = targets.data?.map((each) => each.name) ?? [];
   if (standby && !names.includes(standby.target)) names.push(standby.target);
-  const chosen = target || names[0] || '';
-  const valid = chosen !== '' && STANDBY_INTERVAL.test(interval.trim());
+  // On the machine's own page the first keeper is joined here, by its token.
+  const tokened = local && targets.isSuccess && names.length === 0;
+  const chosen = target || names[0] || unjoined[0]?.name || '';
+  const computer = names.includes(chosen)
+    ? undefined
+    : unjoined.find((each) => each.name === chosen)?.id;
+  const keeper = tokened ? { token: token.trim() } : computer ? { computer } : undefined;
+  const valid =
+    (tokened ? token.trim() !== '' : chosen !== '') && STANDBY_INTERVAL.test(interval.trim());
   const unchanged =
     !!standby &&
     chosen === standby.target &&
@@ -142,6 +203,7 @@ function EditStandby({
     event.preventDefault();
     if (!valid) return;
     save.mutate({
+      keeper,
       target: chosen,
       interval: interval.trim(),
       start,
@@ -150,19 +212,23 @@ function EditStandby({
     });
   };
   return (
-    <Modal heading={`${t('machine.standby.edit')} · ${guest}`} onClose={onClose}>
+    <Modal heading={`${t('machine.standby.edit')} · ${named}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <Labelled label={t('machine.standby.target')}>
-          {(id) => (
-            <Select id={id} value={chosen} onChange={(event) => setTarget(event.target.value)}>
-              {names.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Labelled>
+        {tokened ? (
+          <Token value={token} onChange={setToken} />
+        ) : (
+          <Labelled label={t('machine.standby.target')}>
+            {(id) => (
+              <Select id={id} value={chosen} onChange={(event) => setTarget(event.target.value)}>
+                {[...names, ...unjoined.map((each) => each.name)].map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Labelled>
+        )}
         <Labelled label={t('machine.standby.interval')}>
           {(id) => (
             <Input
@@ -204,6 +270,154 @@ function EditStandby({
   );
 }
 
+/** The machines that keep standby copies of this one's guests: joined here, and removed once no
+ * guest's standby is on them. Through Ponistra one is chosen among the servers it offers; on the
+ * machine's own page it is named by the token of its Receive guests. */
+export function StandbyTargets() {
+  const { t } = useI18n();
+  const format = useFormats();
+  const local = !useMachineApi().targets;
+  const targets = useTargets();
+  const standbys = useStandbys();
+  const unjoined = useUnjoined(targets.data);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [left, setLeft] = useState<string | null>(null);
+  const remove = useMachineWrite(
+    (api, name: string) =>
+      api.send<{ trust_left?: string } | undefined>('DELETE', targetPath(name)),
+    (answer) => {
+      setRemoving(null);
+      setLeft(answer?.trust_left ?? null);
+    },
+  );
+  const kept = targets.data ?? [];
+  const choice = useChoice(kept.map((each) => each.name));
+  const guestName = useGuestNames();
+  const guestsOn = (name: string) =>
+    standbys.data?.filter((each) => each.target === name).map((each) => each.guest);
+  const actionsOf = (on: Target[]): RowAction[] => [
+    {
+      icon: Trash2,
+      label: t('machine.standby.removeTarget'),
+      // While a guest's standby is on it the machine refuses (409); its guests stand in the row.
+      disabled: on.length !== 1 || guestsOn(on[0].name)?.length !== 0,
+      onSelect: () => setRemoving(on[0].name),
+    },
+  ];
+  return (
+    <Headed
+      heading={t('machine.standby.targets')}
+      action={
+        <Button disabled={!local && unjoined.length === 0} onClick={() => setAdding(true)}>
+          {t('machine.standby.addTarget')}
+        </Button>
+      }
+    >
+      <Failure error={targets.error} />
+      <Problem message={left && `${t('machine.standby.trustLeft')} ${left}`} />
+      {kept.length > 0 && (
+        <div className="overflow-x-auto">
+          <ChoiceList
+            items={kept}
+            idOf={(each) => each.name}
+            choice={choice}
+            label={t('machine.standby.targets')}
+            shape="table"
+            className={table}
+            head={
+              <>
+                <th>{t('machine.name')}</th>
+                <th>{t('machine.addresses')}</th>
+                <th>{t('machine.standby.joined')}</th>
+                <th>{t('machine.guests')}</th>
+                <th>
+                  <span className="sr-only">{t('machine.actions')}</span>
+                </th>
+              </>
+            }
+            actions={actionsOf}
+          >
+            {(each, { opener, choosing }) => (
+              <>
+                <td>
+                  <span {...opener} tabIndex={0} className="font-medium">
+                    {each.name}
+                  </span>
+                </td>
+                <td>{each.addresses.join(', ')}</td>
+                <td>{format.date(each.joined_at)}</td>
+                <td>{guestsOn(each.name)?.map(guestName).join(', ') || '—'}</td>
+                <td className="pr-0! text-right whitespace-nowrap">
+                  {!choosing && <ActionButtons actions={actionsOf([each])} />}
+                </td>
+              </>
+            )}
+          </ChoiceList>
+        </div>
+      )}
+      {adding && <AddTarget unjoined={unjoined} onClose={() => setAdding(false)} />}
+      {removing && (
+        <ConfirmDialog
+          heading={t('machine.standby.removeTarget')}
+          confirmLabel={t('machine.standby.removeTarget')}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => remove.mutate(removing)}
+        >
+          {removing}
+          <Failure error={remove.error} />
+        </ConfirmDialog>
+      )}
+    </Headed>
+  );
+}
+
+function AddTarget({ unjoined, onClose }: { unjoined: Offered[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const local = !useMachineApi().targets;
+  const [computer, setComputer] = useState(unjoined[0]?.id ?? '');
+  const [token, setToken] = useState('');
+  const add = useMachineWrite((api, keeper: Keeper) => joined(api, keeper), onClose);
+  const keeper = local ? { token: token.trim() } : { computer };
+  const valid = local ? token.trim() !== '' : computer !== '';
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (valid) add.mutate(keeper);
+  };
+  return (
+    <Modal heading={t('machine.standby.addTarget')} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {local ? (
+          <Token value={token} onChange={setToken} />
+        ) : (
+          <Labelled label={t('machine.standby.target')}>
+            {(id) => (
+              <Select
+                id={id}
+                value={computer}
+                onChange={(event) => setComputer(event.target.value)}
+              >
+                {unjoined.map((each) => (
+                  <option key={each.id} value={each.id}>
+                    {each.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Labelled>
+        )}
+        <Failure error={add.error} />
+        <div className="flex justify-end gap-2">
+          <Cancel />
+          <Button tone="primary" type="submit" disabled={!valid || add.isPending}>
+            {t('machine.import.add')}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /** The copies of other machines' guests kept here; none, no section. A copy starts by hand only on
  * the machine's own page, never through Ponistra. */
 export function StandbyCopies() {
@@ -217,6 +431,7 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
   const format = useFormats();
   const api = useMachineApi();
   const choice = useChoice(copies.map((copy) => copy.guest));
+  const guestName = useGuestNames();
   const start = useMachineWrite((api, guest: string) =>
     api.send('POST', `/v1/transfer/copies/${encodeURIComponent(guest)}/start`, {}),
   );
@@ -264,7 +479,7 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
             <>
               <td>
                 <span {...opener} tabIndex={0} className="font-medium">
-                  {copy.guest}
+                  {guestName(copy.guest)}
                 </span>
               </td>
               <td>{copy.source}</td>

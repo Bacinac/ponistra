@@ -628,6 +628,106 @@ test('the map lays the site out from the internet to its devices, a stranger bec
   await waitFor(() => expect(views.at(-1)).toBe('logical'));
 });
 
+test('a managed switch is renamed, restarted and its ports acted on from its card', async () => {
+  const sent: unknown[] = [];
+  const port = {
+    up: true,
+    speed: 1000,
+    poe: null,
+    errors: 0,
+    enabled: true,
+    power: null,
+    vlan: null,
+    carries: false,
+  };
+  const managed = {
+    ...MAP,
+    nodes: MAP.nodes.map((each) =>
+      each.kind === 'switch'
+        ? {
+            ...each,
+            known: false,
+            connector: 1,
+            can: ['cycle', 'enabled', 'power', 'restart', 'vlan'],
+            ports: [
+              { ...port, idx: 1, name: 'Port 1' },
+              { ...port, idx: 2, name: 'Camera', poe: 4.2, power: true, vlan: 0 },
+              { ...port, idx: 9, name: 'Port 9', speed: 2500, carries: true },
+            ],
+          }
+        : each,
+    ),
+  };
+  let refusing = false;
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept(site, []),
+    'GET /api/network/sites/3/map': () => managed,
+    'POST /api/network/sites/3/connectors/1/act': async (request) => {
+      sent.push(await request.json());
+      return refusing
+        ? Response.json({ error: 'equipment_refused' }, { status: 422 })
+        : new Response(null, { status: 204 });
+    },
+  });
+  const told = vi.mocked(console.warn).getMockImplementation();
+  vi.mocked(console.warn).mockImplementation((...args: unknown[]) => {
+    if (!/^\[React Flow\]: (The parent container|It seems that you haven't)/.test(String(args[0])))
+      told?.(...args);
+  });
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      m22 = 1;
+    },
+  );
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: 'Karta' }));
+  const menu = async (name: string) => {
+    fireEvent.contextMenu(await screen.findByText('USW Lite 8 PoE Down'));
+    return screen.findByRole('menuitem', { name, hidden: true });
+  };
+  // What the system cannot do is there, disabled.
+  expect((await menu('Preimenuj')).getAttribute('aria-disabled')).toBe('true');
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  fireEvent.click(await menu('Ponovno pokreni'));
+  const confirm = await screen.findByRole('alertdialog');
+  await user.click(within(confirm).getByRole('button', { name: 'Ponovno pokreni' }));
+  await waitFor(() => expect(sent).toEqual([{ action: 'restart', mac: 'cc:00:00:00:00:01' }]));
+
+  fireEvent.click(await menu('Portovi'));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('1.000 Mb/s · 4,2 W · lan')).toBeTruthy();
+  // A port's menu: one that powers nothing has no power to cycle, one carrying equipment is
+  // not cut.
+  fireEvent.contextMenu(within(dialog).getByText('Port 9'));
+  const cut = await screen.findByRole('menuitem', { name: 'Isključi port', hidden: true });
+  expect(cut.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  fireEvent.contextMenu(within(dialog).getByText('Camera'));
+  fireEvent.click(
+    await screen.findByRole('menuitem', { name: 'Ponovno uključi napajanje', hidden: true }),
+  );
+  await waitFor(() =>
+    expect(sent.at(-1)).toEqual({ action: 'cycle', mac: 'cc:00:00:00:00:01', port: 2 }),
+  );
+  refusing = true;
+  fireEvent.contextMenu(within(dialog).getByText('Camera'));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Isključi port', hidden: true }));
+  expect(await within(dialog).findByRole('alert')).toHaveProperty(
+    'textContent',
+    'Sustav za upravljanje odbio je radnju.',
+  );
+  expect(sent.at(-1)).toEqual({
+    action: 'enabled',
+    mac: 'cc:00:00:00:00:01',
+    port: 2,
+    on: false,
+  });
+});
+
 test('a UniFi controller is added to the site with its key, and a refusal says why', async () => {
   const sent: unknown[] = [];
   let refusing = true;

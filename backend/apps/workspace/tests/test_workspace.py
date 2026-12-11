@@ -354,6 +354,8 @@ def test_a_command_is_asked_only_what_it_knows(owner, workspace, given, error):
         ((409, {"error": "workspace_busy"}), "workspace_busy"),
         ((404, {"error": "no_round"}), "no_round"),
         ((500, {"error": "unread"}), "workspace_unreachable"),
+        # Asked again, a command it knows is answered with what became of it.
+        ((200, {"state": "failed", "error": "chat_busy"}), "chat_busy"),
     ],
 )
 def test_a_command_the_workspace_refuses_is_kept_as_failed(owner, workspace, answer, error):
@@ -416,12 +418,16 @@ def test_nobody_but_the_owner_asks_the_workspace(api, settings, workspace):
 
 def test_the_workspace_reports_how_its_commands_went_and_never_takes_one_back(client, settings):
     settings.WORKSPACE_TOKEN = "token"
-    sent, taken = (Command.objects.create(kind=Command.Kind.SAY) for _ in range(2))
+    sent, taken, slow = (Command.objects.create(kind=Command.Kind.SAY) for _ in range(3))
     taken.state = Command.State.DONE
     taken.save()
+    # One the workspace gave no answer to in time is whatever it says of it afterwards.
+    slow.state, slow.error = Command.State.FAILED, "workspace_slow"
+    slow.save()
     outcomes = [
         {"id": sent.pk, "state": "failed", "error": "chat_busy"},
         {"id": taken.pk, "state": "taken"},
+        {"id": slow.pk, "state": "done"},
         {"id": "x", "state": "done"},
     ]
     response = client.post(
@@ -433,7 +439,9 @@ def test_the_workspace_reports_how_its_commands_went_and_never_takes_one_back(cl
     assert response.status_code == 204
     sent.refresh_from_db()
     taken.refresh_from_db()
+    slow.refresh_from_db()
     assert (sent.state, sent.error, taken.state) == ("failed", "chat_busy", "done")
+    assert (slow.state, slow.error) == ("done", "")
 
 
 def test_a_chat_waiting_on_a_condition_names_each_session_it_starts(client, settings):

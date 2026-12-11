@@ -1,6 +1,7 @@
 import {
   FileText,
   Pause,
+  Pencil,
   Play,
   RotateCw,
   Square,
@@ -19,6 +20,10 @@ import { Loading } from '../frame';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Load } from '../machines/Load';
+import { shown } from '../machines/names';
+import { Rename } from '../machines/Rename';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
 import { Fact, Facts, table, useFormats } from '../machines/parts';
 import { BackLink, Tabs } from '../controls';
 import { button } from '../styles';
@@ -30,6 +35,7 @@ import {
   hostHref,
   isGuestHost,
   removeHeld,
+  rename,
   useContainer,
   useDockerChange,
   type Detail,
@@ -67,6 +73,11 @@ function Parts({ host, container }: { host: string; container: Detail }) {
   const [asking, setAsking] = useState<Asking>(null);
   const acted = useDockerChange((action: string) => act(host, container.id, action));
   const removed = useDockerChange(() => removeHeld(host, 'containers', container.id));
+  const [renaming, setRenaming] = useState(false);
+  const renamed = useDockerChange((title: string) =>
+    rename(host, 'container', container.name, title),
+  );
+  const press = useMenuPress();
   const { state } = container;
   const running = state === 'running';
   const paused = state === 'paused';
@@ -87,10 +98,32 @@ function Parts({ host, container }: { host: string; container: Detail }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-3 text-lg font-semibold">
-            <span className="truncate">{container.name}</span>
-            <StateLabel container={container} />
-          </h2>
+          <ContextMenuArea
+            items={
+              <MenuItem
+                icon={Pencil}
+                label={t('computers.rename')}
+                onSelect={() => setRenaming(true)}
+              />
+            }
+          >
+            <h2
+              {...press}
+              className="flex items-center gap-3 text-lg font-semibold select-none [-webkit-touch-callout:none]"
+            >
+              <span className="truncate">{shown(container)}</span>
+              <StateLabel container={container} />
+            </h2>
+          </ContextMenuArea>
+          {renaming && (
+            <Rename
+              title={container.title ?? ''}
+              name={container.name}
+              renamed={renamed}
+              said={(error) => dockerError(error, t)}
+              onClose={() => setRenaming(false)}
+            />
+          )}
           <p className="truncate text-sm text-muted">
             {[container.project, container.image].filter(Boolean).join(' · ')}
           </p>
@@ -119,7 +152,7 @@ function Parts({ host, container }: { host: string; container: Detail }) {
         </section>
       )}
       <Tabs
-        label={container.name}
+        label={shown(container)}
         tabs={[
           {
             id: 'logs',
@@ -217,6 +250,9 @@ function Details({ container }: { container: Detail }) {
   ].filter(Boolean);
   return (
     <Facts>
+      <Fact label="machine.name.technical">
+        <span className="font-mono text-xs">{container.name}</span>
+      </Fact>
       <Fact label="docker.image">
         {container.image}
         <span className="block font-mono text-xs text-muted">{container.image_id}</span>

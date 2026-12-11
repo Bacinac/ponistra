@@ -35,6 +35,18 @@ const web = {
   every: 60,
   timeout: 48,
   retries: 2,
+  slow: 0,
+  took: 180,
+  usual: 150,
+};
+const tunnel = {
+  ...base,
+  id: 6,
+  kind: 'tunnel',
+  name: 'Produkcija',
+  target: 'production',
+  every: 30,
+  retries: 2,
 };
 const job = { ...base, id: 2, kind: 'job', name: 'Kopija', silence: 108_000 };
 const down = { state: 'down', error: 'status', detail: '503' };
@@ -156,6 +168,36 @@ test('The addresses and jobs are listed with how they stand, and a new job opens
   expect(given).toEqual([{ kind: 'job', name: 'Noćna', silence: 3900 }]);
 });
 
+test('A tunnel is listed in its own group and added by its name', async () => {
+  const given: unknown[] = [];
+  const weak = { state: 'down', error: 'tunnel_degraded', detail: '2' };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [web, { ...tunnel, ...weak }] }),
+    'POST /api/watches': async (request) => {
+      given.push(await request.json());
+      return { ...tunnel, address: null, outages: [] };
+    },
+    'GET /api/watches/:id': () => ({ ...tunnel, address: null, outages: [] }),
+  });
+  const user = show('/computers/watches');
+  expect(await screen.findByText('Tunel je oslabljen, broj veza · 2')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Tuneli' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Novi nadzor' }));
+  const dialog = screen.getByRole('dialog');
+  await user.selectOptions(within(dialog).getByLabelText('Vrsta'), 'tunnel');
+  expect(within(dialog).queryByLabelText('Rok odgovora (s)')).toBeNull();
+  await user.type(within(dialog).getByLabelText('Naziv'), 'Produkcija');
+  await user.type(within(dialog).getByLabelText('Naziv tunela'), 'production');
+  await user.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
+  await waitFor(() =>
+    expect(given).toEqual([
+      { kind: 'tunnel', name: 'Produkcija', target: 'production', every: 30, retries: 2 },
+    ]),
+  );
+  expect(await screen.findByRole('heading', { name: 'Produkcija' })).toBeTruthy();
+});
+
 test('An opened address shows its outages, and is paused and edited from its menu', async () => {
   const given: unknown[] = [];
   const outage = {
@@ -176,6 +218,11 @@ test('An opened address shows its outages, and is paused and edited from its men
   const user = show('/computers/watches/1');
   expect(await screen.findByText('1 h 5 min')).toBeTruthy();
   expect(screen.getByText('Ne odgovara na vrijeme')).toBeTruthy();
+  expect(screen.getByText('Vrijeme odgovora (ms)').parentElement?.textContent).toContain('180');
+  expect(screen.getByText('Uobičajeno vrijeme odgovora (ms)').parentElement?.textContent).toContain(
+    '150',
+  );
+  expect(screen.queryByText('Sporo iznad (ms)')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Radnje' }));
   await user.click(screen.getByRole('menuitem', { name: 'Pauziraj' }));
   await waitFor(() => expect(given).toEqual([{ paused: true }]));
@@ -188,6 +235,13 @@ test('An opened address shows its outages, and is paused and edited from its men
   expect(screen.queryByLabelText('Očekivani status')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(given[1]).toMatchObject({ target: 'tcp://example.com:22' }));
+  await user.click(screen.getByRole('button', { name: 'Radnje' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Uredi' }));
+  const slow = screen.getByLabelText('Sporo iznad (ms)');
+  await user.clear(slow);
+  await user.type(slow, '1000');
+  await user.click(screen.getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(given[2]).toMatchObject({ slow: 1000 }));
 });
 
 test('A server without Ponistra OS is a line like the others, and its page tells what it did not say', async () => {

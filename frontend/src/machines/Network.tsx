@@ -12,6 +12,7 @@ import {
   type NetworkState,
 } from './api';
 import { Interfaces } from './Interfaces';
+import { shown } from './names';
 import { card, Fact, Facts, Failure, Loaded } from './parts';
 import { same } from '../same';
 import { Button, Check, IconButton, Input } from '../controls';
@@ -108,7 +109,10 @@ function Summary({ state }: { state: NetworkState }) {
   const addressText = useAddressText();
   const { config } = state;
   const links = state.links ?? [];
-  const named = (mac: string) => links.find((link) => link.mac === mac)?.name ?? mac;
+  const named = (mac: string) => {
+    const link = links.find((each) => each.mac === mac);
+    return link ? shown(link) : mac;
+  };
   const guestPorts = config.guest_ports ?? [];
   const vlans = config.vlans ?? [];
   return (
@@ -226,7 +230,7 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
   };
 
   const portLabel = (link: NetworkLink) =>
-    `${link.name} (${link.mac})${link.carrier ? '' : ` · ${t('machine.network.noCarrier')}`}`;
+    `${shown(link)} (${link.mac})${link.carrier ? '' : ` · ${t('machine.network.noCarrier')}`}`;
 
   return (
     <Modal wide heading={t('machine.network.change')} onClose={onClose}>

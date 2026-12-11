@@ -149,6 +149,48 @@ test('each account shows its windows with when they reset, the one chats run on 
   expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('unread: seven_day');
 });
 
+test("an account's name heads its windows, each by a name to read and none for a window not known", () => {
+  render(
+    <I18nProvider>
+      <AccountLimits
+        heading="Anthropic"
+        accounts={[
+          account('aaaa0001', 'Private', {
+            active: true,
+            usage: {
+              at: '2026-11-12T12:20:00.000Z',
+              windows: [
+                { kind: 'week', name: null, percent: 14, resets: RESETS },
+                { kind: 'model', name: 'Fable', percent: 15, resets: RESETS },
+              ],
+              error: null,
+              unknown: 'seven_day_harbour',
+            },
+          }),
+          account('aaaa0002', 'Business'),
+        ]}
+        onChoose={() => {}}
+      />
+    </I18nProvider>,
+  );
+  const region = screen.getByRole('region', { name: 'Anthropic' });
+  expect(
+    within(region)
+      .getAllByRole('heading', { level: 4 })
+      .map((heading) => [heading.textContent, heading.getAttribute('aria-current')]),
+  ).toEqual([
+    ['Private', 'true'],
+    ['Business', null],
+  ]);
+  expect(
+    within(region)
+      .getAllByRole('meter')
+      .map((meter) => meter.getAttribute('aria-label')),
+  ).toEqual(['Tjedno', 'Fable', 'Sesija', 'Tjedno']);
+  expect(within(region).queryByText(/seven_day/)).toBeNull();
+  expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('seven_day_harbour');
+});
+
 test('the owner holds the chats to one account, and lets the rule choose again', async () => {
   const chose = vi.fn();
   const { rerender } = render(

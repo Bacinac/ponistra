@@ -23,6 +23,7 @@ import {
   type ServerWatch,
   type Watches,
 } from './data';
+import { shown } from '../machines/names';
 import { machinesOf } from './order';
 import { MachineScope } from './scope';
 
@@ -409,7 +410,8 @@ function Chosen({ detail }: { detail: Detail }) {
               })
             }
           />
-          {t('computers.alarms.guest')} {name}
+          {t('computers.alarms.guest')}{' '}
+          {shown(own.find((guest) => guest.name === name) ?? { name })}
         </label>
       ))}
       <Refusal error={change.error} />

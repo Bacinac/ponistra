@@ -54,7 +54,13 @@ export interface Account {
   id: string;
   name: string;
   active: boolean;
-  usage: { windows: Limit[]; at: string | null; error: string | null } | null;
+  usage: {
+    windows: Limit[];
+    at: string | null;
+    error: string | null;
+    /** The windows the account told that the workspace knows no name for. */
+    unknown?: string | null;
+  } | null;
   standard: boolean;
   pinned: boolean;
 }
@@ -228,41 +234,32 @@ export function AccountLimits({
       <div
         onClick={() => !measuring && onMeasure?.()}
         title={t('workspace.limits.measure')}
-        className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
+        className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
       >
-        {accounts.map((account) => {
-          const name = (
-            <span
-              className={`flex max-w-20 min-w-0 items-center gap-1 leading-4 ${account.active ? 'font-semibold text-ink' : 'text-muted'}`}
-              aria-current={account.active || undefined}
-            >
-              <span
-                aria-hidden
-                className={`size-1.5 shrink-0 rounded-full ${account.active ? 'bg-accent' : 'bg-transparent'}`}
-              />
-              <span className="truncate">{account.name}</span>
-            </span>
-          );
+        {accounts.map((account, index) => {
           const windows = account.usage?.windows ?? [];
-          const error = account.usage?.error ?? null;
+          const error = account.usage?.error ?? account.usage?.unknown ?? null;
           return (
             <Fragment key={account.id}>
-              {windows.map((limit, index) => (
-                <Fragment key={`${limit.kind} ${limit.name ?? ''}`}>
-                  {index === 0 ? name : <span />}
-                  <Window limit={limit} />
-                </Fragment>
+              <h4
+                aria-current={account.active || undefined}
+                className={`col-span-4 flex min-w-0 items-center gap-1 text-[11px] leading-4 font-semibold ${index > 0 ? 'mt-1' : ''} ${account.active ? 'text-ink' : 'text-muted'}`}
+              >
+                {account.active && (
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+                )}
+                <span className="truncate">{account.name}</span>
+              </h4>
+              {windows.map((limit) => (
+                <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} />
               ))}
               {(error || windows.length === 0) && (
-                <>
-                  {windows.length === 0 ? name : <span />}
-                  <span
-                    className={`col-span-4 ${error ? 'text-danger' : 'text-muted'}`}
-                    title={error ?? undefined}
-                  >
-                    {error ? t('workspace.limits.unread') : '–'}
-                  </span>
-                </>
+                <span
+                  className={`col-span-4 ${error ? 'text-danger' : 'text-muted'}`}
+                  title={error ?? undefined}
+                >
+                  {error ? t('workspace.limits.unread') : '–'}
+                </span>
               )}
             </Fragment>
           );

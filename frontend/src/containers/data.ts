@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { ApiError, answered, csrfToken, deleteJson, getJson, postJson } from '../api';
+import { ApiError, answered, csrfToken, deleteJson, getJson, postJson, putJson } from '../api';
 import type { MessageKey } from '../i18n/hr';
 import type { Point } from '../machines/Load';
 import { codeText, errorMessage } from '../tree';
@@ -49,6 +49,8 @@ export interface Counts {
 export interface Container {
   id: string;
   name: string;
+  /** The name people gave it; absent where compose lists a folder's containers. */
+  title?: string;
   image: string;
   state: string;
   status: string;
@@ -65,6 +67,7 @@ export interface Container {
 /** The containers of one compose project, or those outside any under an empty name. */
 export interface Project {
   name: string;
+  title: string;
   /** Where compose makes them again from; null where it would not find the same stack. */
   folder: string | null;
   /** The containers compose removes as it brings the stack up, as its files do not name them. */
@@ -322,6 +325,10 @@ export function useDockerChange<V, R>(mutationFn: (variables: V) => Promise<R>) 
 
 export const act = (host: string, container: string, action: string) =>
   postJson(`${base(host)}/containers/${encodeURIComponent(container)}/${action}`);
+
+/** The name people read of a stack or a container of the host, `''` for its own again. */
+export const rename = (host: string, kind: 'stack' | 'container', name: string, title: string) =>
+  putJson(`${base(host)}/titles`, { kind, name, title });
 
 export const removeHeld = (host: string, kind: Kind, ref: string) =>
   deleteJson(`${base(host)}/${kind}/${encodeURIComponent(ref)}`);

@@ -18,6 +18,7 @@ from apps.computers import install as computer_install
 from apps.computers import machine as computer_machine
 from apps.computers import persons as computer_persons
 from apps.computers import summary as computer_summary
+from apps.computers import targets as computer_targets
 from apps.computers import views as computers
 from apps.computers import watching as computer_watching
 from apps.contacts import carddav
@@ -77,6 +78,7 @@ urlpatterns = [
     path("api/network/sites/<int:pk>/internet", network.site_internet),
     path("api/network/sites/<int:pk>/connectors", network.site_connectors),
     path("api/network/sites/<int:pk>/connectors/<int:connector>", network.site_connector),
+    path("api/network/sites/<int:pk>/connectors/<int:connector>/act", network.site_connector_act),
     path("api/watches", watches.watches),
     path("api/watches/<int:pk>", watches.watch),
     path("api/heard/<str:secret>", watches_heard.heard),
@@ -349,6 +351,7 @@ urlpatterns = [
     path("api/computers/<uuid:pk>/persons", computers.persons),
     path("api/computers/<uuid:pk>/persons/<int:user>", computers.person),
     path("api/computers/<uuid:pk>/secrets/<str:which>", computers.secret),
+    path("api/computers/<uuid:pk>/targets", computer_targets.targets),
     path("api/computers/<uuid:pk>/agent/<path:rest>", computers.agent),
     path("api/computers/<uuid:pk>/cloud", computer_cloud.cloud),
     path("api/computers/<uuid:pk>/cloud/<str:drive>", computer_cloud.asked),

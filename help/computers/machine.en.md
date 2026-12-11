@@ -14,7 +14,7 @@ A computer with Ponistra OS has the same page at its address on the local networ
 
 ### State at a glance
 
-1. Open {t:machine.page.overview}. {t:machine.alerts} and {t:machine.health} show only while there is something in them: each alert as {t:machine.alert.warning} or {t:machine.alert.critical}, each fault with its cause, and under {t:machine.health.failedUnits} the system services that stopped with an error.
+1. Open {t:machine.page.overview}. {t:machine.alerts} and {t:machine.health} show only while there is something in them: each alert as {t:machine.alert.warning} or {t:machine.alert.critical}, each fault with its cause, and under {t:machine.health.failedUnits} the system services that stopped with an error. An alert leads to the page it is put right on and stands at its top there, with the button of its action: {t:machine.guest.start} or {t:machine.guest.restart} for a guest, {t:machine.backup.set} for backups with no rule, {t:machine.restart} for a server that waits for a restart; a disk with errors has its details beside it.
 2. Below them are the processor, memory, disks and network over the last 90 minutes.
 3. On a server, {t:machine.allotted} sets what its guests are given beside what it has: for the {t:machine.resource.cpu} the cores given out of the server's {t:machine.cores} and their {t:machine.guest.guarantee}, for the {t:machine.resource.memory} the memory given out of what guests may have, its guarantee and what the {t:machine.allotted.machine} keeps for itself.
 4. {t:machine.guests.down} lists, with its state and error, every guest that should run and does not.

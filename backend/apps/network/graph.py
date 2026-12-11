@@ -273,6 +273,9 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             state="ok" if each.online else "off",
             via=_via(gear, *each.uplink) if each.uplink else None,
             known=each.mac in known,
+            connector=each.connector,
+            can=each.can,
+            ports=equipment.ports(each, list(gear.values())),
         )
         if not wired:
             on = _within(each.address, segments) if each.address else None

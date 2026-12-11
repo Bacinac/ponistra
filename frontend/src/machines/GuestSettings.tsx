@@ -14,6 +14,7 @@ import {
   type GuestUpdates,
   type RecipeGroup,
 } from './api';
+import { shown } from './names';
 import { Failure } from './parts';
 import { changeOf, draftOf, ResourceFields } from './Resources';
 import { Button, Check, TextArea } from '../controls';
@@ -52,7 +53,7 @@ export function GuestSettings({ guest, onClose }: { guest: Guest; onClose: () =>
     save.mutate(body);
   };
   return (
-    <Modal heading={`${t('machine.guest.settings')}: ${guest.name}`} onClose={onClose}>
+    <Modal heading={`${t('machine.guest.settings')}: ${shown(guest)}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <ResourceFields kind={guest.kind} held={held} draft={draft} set={setDraft} />
         <Picker

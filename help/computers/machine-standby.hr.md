@@ -4,6 +4,13 @@ Pričuva gosta drži njegovu zaustavljenu kopiju na drugom poslužitelju, staru 
 
 ## Kako se koristi
 
+### Spajanje poslužitelja koji čuva kopije
+
+1. U Ponistri se ništa ne spaja unaprijed: {t:machine.standby.edit} pod {t:machine.standby.target} nudi ostale poslužitelje kojima upravljate i koji su povezani s Ponistrom, a izabrani spaja pri spremanju.
+2. Na stranici {t:machine.page.guests} poslužitelja, {t:machine.standby.targets} navodi spojene poslužitelje s njihovim adresama ({t:machine.addresses}), kada je koji spojen ({t:machine.standby.joined}) i goste čija je pričuvna kopija na njemu. {t:machine.standby.addTarget} spaja još jedan.
+3. Na vlastitoj stranici poslužitelja, bez Ponistre, {t:machine.standby.addTarget} traži {t:machine.transfer.tokenGiven}: napravite ga na drugom poslužitelju s {t:machine.transfer.receive}. Dok nijedan poslužitelj nije spojen, token traži i sam {t:machine.standby.edit}.
+4. {t:machine.standby.removeTarget} zaboravlja poslužitelj; onemogućeno je dok je na njemu pričuvna kopija nekog gosta. Ako se uklonjeni poslužitelj nije javio, redak „{t:machine.standby.trustLeft}” navodi povjerenje koje još drži.
+
 ### Postavljanje
 
 1. Na stranici gosta otvorite {t:machine.backup}. Pod {t:machine.standby} pritisnite {t:machine.standby.edit}.
@@ -29,7 +36,8 @@ Kopija s načinom {t:machine.standby.start.auto} sama se pokreće samo na aktivn
 
 ## Ograničenja
 
-- Drugi poslužitelj mora biti na popisu {t:machine.standby.target}, koji drži poslužitelje s kojima je ovaj spojen za kopije.
+- Ponistra nudi samo poslužitelje kojima upravljate i koji su s njom povezani; svaki drugi spaja se na vlastitoj stranici poslužitelja, njegovim tokenom.
+- Poslužitelj mora dosegnuti Incus drugoga na vratima 8443.
 - Drugi poslužitelj treba mreže koje gost koristi; disk s uređaja poslužitelja ne može se kopirati.
 - {t:machine.standby.startCopy} postoji samo na vlastitoj stranici poslužitelja, nikad kroz Ponistru.
 

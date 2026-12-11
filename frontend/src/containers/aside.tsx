@@ -16,6 +16,7 @@ import { ApiError } from '../api';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
+import { shown } from '../machines/names';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { button, primaryButton } from '../styles';
 import {
@@ -48,7 +49,7 @@ export const VERB_ICONS: Record<Verb, LucideIcon> = {
  * asked by, with the containers it removes; or a container's log or shell. */
 export type Open =
   | { type: 'verb'; verb: Verb; at: string; name: string; strays?: string[] }
-  | { type: 'logs' | 'shell'; container: Pick<Container, 'id' | 'name'> }
+  | { type: 'logs' | 'shell'; container: Pick<Container, 'id' | 'name' | 'title'> }
   | null;
 
 /** Asked before it runs: what stops a stack, and what removes containers along the way. */
@@ -158,7 +159,7 @@ export function Opened({ host, open, onClose }: { host: string; open: Open; onCl
     <Dialog
       host={host}
       container={open.container.id}
-      name={open.container.name}
+      name={shown(open.container)}
       onClose={onClose}
     />
   );

@@ -1,11 +1,23 @@
-import { FileText, Play, RotateCw, Square, SquareTerminal, type LucideIcon } from 'lucide-react';
+import {
+  FileText,
+  Pencil,
+  Play,
+  RotateCw,
+  Square,
+  SquareTerminal,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Loading } from '../frame';
 import { Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { Line, Lines, Measure, Tile, type Dot } from '../machines/Line';
+import { shown } from '../machines/names';
 import { useFormats } from '../machines/parts';
+import { Rename } from '../machines/Rename';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
 import { IconButton } from '../controls';
 import { Opened, StateLabel, VERB_ICONS, type Open } from './aside';
 import {
@@ -15,6 +27,7 @@ import {
   idle,
   usePending,
   projectPath,
+  rename,
   useDockerChange,
   useStacks,
   type Container,
@@ -68,6 +81,50 @@ function Taken({ usage }: { usage: Usage | null | undefined }) {
   );
 }
 
+/** What a line of Docker goes by, renamed from its menu: a right click or a long press. */
+function Renamed({
+  host,
+  kind,
+  name,
+  title,
+  children,
+}: {
+  host: string;
+  kind: 'stack' | 'container';
+  name: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const [renaming, setRenaming] = useState(false);
+  const renamed = useDockerChange((given: string) => rename(host, kind, name, given));
+  const press = useMenuPress();
+  return (
+    <>
+      <ContextMenuArea
+        items={
+          <MenuItem
+            icon={Pencil}
+            label={t('computers.rename')}
+            onSelect={() => setRenaming(true)}
+          />
+        }
+      >
+        <div {...press}>{children}</div>
+      </ContextMenuArea>
+      {renaming && (
+        <Rename
+          title={title}
+          name={name}
+          renamed={renamed}
+          said={(error) => dockerError(error, t)}
+          onClose={() => setRenaming(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** A mark for each container, coloured by its state, each the way to its page. */
 function Marks({ host, containers }: { host: string; containers: Container[] }) {
   const { t } = useI18n();
@@ -79,8 +136,8 @@ function Marks({ host, containers }: { host: string; containers: Container[] }) 
           key={each.id}
           to={containerHref(host, each.name)}
           tabIndex={-1}
-          title={`${each.name} · ${each.status}`}
-          aria-label={`${each.name} · ${t(`docker.state.${each.state}` as 'docker.state.running')}`}
+          title={`${shown(each)} · ${each.status}`}
+          aria-label={`${shown(each)} · ${t(`docker.state.${each.state}` as 'docker.state.running')}`}
           className={`size-2 rounded-xs hover:outline-2 hover:outline-ink ${colour[dotOf(each)]}`}
         />
       ))}
@@ -107,60 +164,65 @@ function ContainerLine({
   const run = (action: string) => () => acted.mutate(action, { onError: onFailed });
   const running = container.state === 'running';
   return (
-    <Line
-      label={container.name}
-      state={dotOf(container)}
-      title={
-        <Link to={containerHref(host, container.name)} className="truncate text-sm hover:underline">
-          {container.name}
-        </Link>
-      }
-      detail={<span title={container.image}>{container.image}</span>}
-      actions={
-        <>
-          <Action
-            icon={FileText}
-            label={t('docker.logs')}
-            onClick={() => onOpen({ type: 'logs', container })}
-          />
-          <Action
-            icon={SquareTerminal}
-            label={t('docker.shell')}
-            disabled={!running}
-            onClick={() => onOpen({ type: 'shell', container })}
-          />
-          <Action
-            icon={RotateCw}
-            label={t('docker.restart')}
-            disabled={acted.isPending || !running}
-            onClick={run('restart')}
-          />
-          {running ? (
+    <Renamed host={host} kind="container" name={container.name} title={container.title ?? ''}>
+      <Line
+        label={shown(container)}
+        state={dotOf(container)}
+        title={
+          <Link
+            to={containerHref(host, container.name)}
+            className="truncate text-sm hover:underline"
+          >
+            {shown(container)}
+          </Link>
+        }
+        detail={<span title={container.image}>{container.image}</span>}
+        actions={
+          <>
             <Action
-              icon={Square}
-              label={t('docker.stop')}
-              disabled={acted.isPending}
-              onClick={run('stop')}
+              icon={FileText}
+              label={t('docker.logs')}
+              onClick={() => onOpen({ type: 'logs', container })}
             />
-          ) : (
             <Action
-              icon={Play}
-              label={t('docker.start')}
-              disabled={acted.isPending}
-              onClick={run('start')}
+              icon={SquareTerminal}
+              label={t('docker.shell')}
+              disabled={!running}
+              onClick={() => onOpen({ type: 'shell', container })}
             />
-          )}
-        </>
-      }
-    >
-      <Taken usage={container.usage} />
-      <div className="flex min-w-0 flex-col py-0.5">
-        <StateLabel container={container} />
-        <span className="truncate text-xs text-muted" title={container.status}>
-          {container.status}
-        </span>
-      </div>
-    </Line>
+            <Action
+              icon={RotateCw}
+              label={t('docker.restart')}
+              disabled={acted.isPending || !running}
+              onClick={run('restart')}
+            />
+            {running ? (
+              <Action
+                icon={Square}
+                label={t('docker.stop')}
+                disabled={acted.isPending}
+                onClick={run('stop')}
+              />
+            ) : (
+              <Action
+                icon={Play}
+                label={t('docker.start')}
+                disabled={acted.isPending}
+                onClick={run('start')}
+              />
+            )}
+          </>
+        }
+      >
+        <Taken usage={container.usage} />
+        <div className="flex min-w-0 flex-col py-0.5">
+          <StateLabel container={container} />
+          <span className="truncate text-xs text-muted" title={container.status}>
+            {container.status}
+          </span>
+        </div>
+      </Line>
+    </Renamed>
   );
 }
 
@@ -179,49 +241,58 @@ function StackLine({
   const [whole, setWhole] = useState(false);
   const { counts } = stack;
   const pending = usePending(host, stack.name, stack.verbs.includes('up'));
-  const name = stack.name || t('docker.noStack');
-  const shown = whole ? stack.containers : stack.containers.filter((each) => each.failed);
+  const name = stack.name ? shown(stack) : t('docker.noStack');
+  const listed = whole ? stack.containers : stack.containers.filter((each) => each.failed);
+  const line = (
+    <Line
+      label={name}
+      state={counts.failed ? 'bad' : counts.running ? 'on' : 'off'}
+      title={
+        <Unfold open={whole} onToggle={() => setWhole(!whole)}>
+          {name}
+        </Unfold>
+      }
+      detail={[stack.title && stack.name, stack.folder].filter(Boolean).join(' · ')}
+      actions={stack.verbs.map((verb) => (
+        <Action
+          key={verb}
+          icon={VERB_ICONS[verb]}
+          label={t(`docker.verb.${verb}`)}
+          disabled={idle(verb, counts, pending.data)}
+          onClick={() =>
+            onOpen({
+              type: 'verb',
+              verb,
+              at: projectPath(host, stack.name),
+              name,
+              strays: stack.strays,
+            })
+          }
+        />
+      ))}
+    >
+      <Taken usage={stack.usage} />
+      <Tile
+        label={t('docker.kind.containers')}
+        value={`${formatNumber(counts.running)} / ${formatNumber(counts.total)}`}
+        bad={counts.failed > 0}
+      >
+        <Marks host={host} containers={stack.containers} />
+      </Tile>
+    </Line>
+  );
   return (
     <li className="rounded-lg border border-line bg-raised">
-      <Line
-        label={name}
-        state={counts.failed ? 'bad' : counts.running ? 'on' : 'off'}
-        title={
-          <Unfold open={whole} onToggle={() => setWhole(!whole)}>
-            {name}
-          </Unfold>
-        }
-        detail={stack.folder}
-        actions={stack.verbs.map((verb) => (
-          <Action
-            key={verb}
-            icon={VERB_ICONS[verb]}
-            label={t(`docker.verb.${verb}`)}
-            disabled={idle(verb, counts, pending.data)}
-            onClick={() =>
-              onOpen({
-                type: 'verb',
-                verb,
-                at: projectPath(host, stack.name),
-                name,
-                strays: stack.strays,
-              })
-            }
-          />
-        ))}
-      >
-        <Taken usage={stack.usage} />
-        <Tile
-          label={t('docker.kind.containers')}
-          value={`${formatNumber(counts.running)} / ${formatNumber(counts.total)}`}
-          bad={counts.failed > 0}
-        >
-          <Marks host={host} containers={stack.containers} />
-        </Tile>
-      </Line>
-      {shown.length > 0 && (
+      {stack.name ? (
+        <Renamed host={host} kind="stack" name={stack.name} title={stack.title}>
+          {line}
+        </Renamed>
+      ) : (
+        line
+      )}
+      {listed.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
-          {shown.map((each) => (
+          {listed.map((each) => (
             <li key={each.id}>
               <ContainerLine host={host} container={each} onOpen={onOpen} onFailed={onFailed} />
             </li>

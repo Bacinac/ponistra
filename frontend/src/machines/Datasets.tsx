@@ -1,9 +1,13 @@
+import { Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
-import { useBackup, useDatasets, type BackupStatus } from './api';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
+import { datasetPath, useBackup, useDatasets, useRenamed, type BackupStatus } from './api';
 import { when } from './Backups';
 import { paired, titled, type Named, type Paired } from './names';
+import { Rename } from './Rename';
 import { amount, Loaded, Space, SpaceHead, table, useFormats } from './parts';
 
 /** A dataset's last copy: when it succeeded, or why the last try did not. */
@@ -94,20 +98,50 @@ function NameRows({ named, status }: { named: Named; status: BackupStatus | unde
         </td>
       </tr>
       {open &&
-        entries.map((each) => (
-          <tr key={each.dataset.name}>
-            <td className="pl-4 whitespace-nowrap">{titled(each.path) || '—'}</td>
-            <td className="font-mono text-xs">{each.dataset.name}</td>
-            <Space label={each.dataset.name} used={each.used} free={each.dataset.available} />
-            <td className="whitespace-nowrap">
-              <Copies of={[backedUp(each, status)]} />
-            </td>
-            <td className="whitespace-nowrap" title={each.dataset.replication?.target}>
-              <Copies of={[replicated(each)]} />
-            </td>
-          </tr>
-        ))}
+        entries.map((each) => <DatasetRow key={each.dataset.name} entry={each} status={status} />)}
     </>
+  );
+}
+
+/** One dataset under its name; one that carries none of the five takes a name people give it. */
+function DatasetRow({ entry, status }: { entry: Paired; status: BackupStatus | undefined }) {
+  const { t } = useI18n();
+  const { dataset, path } = entry;
+  const [renaming, setRenaming] = useState(false);
+  const renamed = useRenamed(datasetPath(dataset.name));
+  const press = useMenuPress();
+  const row = (
+    <tr {...(path ? {} : press)}>
+      <td className="pl-4 whitespace-nowrap">
+        {path ? titled(path) : dataset.title || '—'}
+        {renaming && (
+          <Rename
+            title={dataset.title ?? ''}
+            name={dataset.name}
+            renamed={renamed}
+            onClose={() => setRenaming(false)}
+          />
+        )}
+      </td>
+      <td className="font-mono text-xs">{dataset.name}</td>
+      <Space label={dataset.name} used={entry.used} free={dataset.available} />
+      <td className="whitespace-nowrap">
+        <Copies of={[backedUp(entry, status)]} />
+      </td>
+      <td className="whitespace-nowrap" title={dataset.replication?.target}>
+        <Copies of={[replicated(entry)]} />
+      </td>
+    </tr>
+  );
+  if (path) return row;
+  return (
+    <ContextMenuArea
+      items={
+        <MenuItem icon={Pencil} label={t('computers.rename')} onSelect={() => setRenaming(true)} />
+      }
+    >
+      {row}
+    </ContextMenuArea>
   );
 }
 

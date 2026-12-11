@@ -11,6 +11,8 @@ import {
   type AddressSettings,
   type Job,
   type Opened,
+  type Tunnel,
+  type TunnelSettings,
   type Watch,
 } from './data';
 
@@ -22,43 +24,53 @@ const ADDRESS: AddressSettings = {
   every: 60,
   timeout: 48,
   retries: 2,
+  slow: 0,
 };
+const TUNNEL: TunnelSettings = { target: '', every: 30, retries: 2 };
 const DAY = 24 * 60;
 
-function settingsOf({ target, status, word, verified, every, timeout, retries }: Address) {
-  return { target, status, word, verified, every, timeout, retries };
+function settingsOf({ target, status, word, verified, every, timeout, retries, slow }: Address) {
+  return { target, status, word, verified, every, timeout, retries, slow };
 }
 
-/** A new address or job, or the settings of one. */
+function tunnelOf({ target, every, retries }: Tunnel) {
+  return { target, every, retries };
+}
+
+/** A new address, tunnel or job, or the settings of one. */
 export function WatchDialog({
   watch,
   onDone,
   onClose,
 }: {
-  watch?: Address | Job;
+  watch?: Address | Tunnel | Job;
   onDone: (done: Opened) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [kind, setKind] = useState<'address' | 'job'>(watch?.kind ?? 'address');
+  const [kind, setKind] = useState<'address' | 'tunnel' | 'job'>(watch?.kind ?? 'address');
   const [name, setName] = useState(watch?.name ?? '');
   const [asked, setAsked] = useState(watch?.kind === 'address' ? settingsOf(watch) : ADDRESS);
+  const [tunnel, setTunnel] = useState(watch?.kind === 'tunnel' ? tunnelOf(watch) : TUNNEL);
   const [minutes, setMinutes] = useState(watch?.kind === 'job' ? watch.silence / 60 : 10);
   const made = useMade();
   const changed = useChanged();
   const failure = made.error ?? changed.error;
   const set = (given: Partial<AddressSettings>) => setAsked((before) => ({ ...before, ...given }));
   const tcp = asked.target.trim().startsWith('tcp:');
-  const unchanged = watch
-    ? name === watch.name &&
-      (watch.kind === 'address' ? same(asked, settingsOf(watch)) : minutes === watch.silence / 60)
-    : !name.trim();
+  const dig = (given: Partial<TunnelSettings>) => setTunnel((before) => ({ ...before, ...given }));
+  const settings =
+    kind === 'address' ? asked : kind === 'tunnel' ? tunnel : { silence: Math.round(minutes * 60) };
+  const before =
+    watch?.kind === 'address'
+      ? settingsOf(watch)
+      : watch?.kind === 'tunnel'
+        ? tunnelOf(watch)
+        : { silence: watch?.silence };
+  const unchanged = watch ? name === watch.name && same(settings, before) : !name.trim();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const given = {
-      name,
-      ...(kind === 'address' ? asked : { silence: Math.round(minutes * 60) }),
-    };
+    const given = { name, ...settings };
     if (watch) changed.mutate({ id: watch.id, ...given }, { onSuccess: onDone });
     else made.mutate({ kind, ...given }, { onSuccess: onDone });
   };
@@ -71,6 +83,7 @@ export function WatchDialog({
             value={kind}
             options={[
               ['address', t('watches.kind.address')],
+              ['tunnel', t('watches.kind.tunnel')],
               ['job', t('watches.kind.job')],
             ]}
             onChange={setKind}
@@ -86,6 +99,37 @@ export function WatchDialog({
             step={1}
             onChange={setMinutes}
           />
+        ) : kind === 'tunnel' ? (
+          <>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('watches.tunnel')}
+              <input
+                required
+                maxLength={2000}
+                value={tunnel.target}
+                onChange={(event) => dig({ target: event.target.value })}
+                className={field}
+              />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <NumberField
+                label={t('watches.every')}
+                value={tunnel.every}
+                min={20}
+                max={DAY * 60}
+                step={1}
+                onChange={(every) => dig({ every })}
+              />
+              <NumberField
+                label={t('watches.retries')}
+                value={tunnel.retries}
+                min={0}
+                max={10}
+                step={1}
+                onChange={(retries) => dig({ retries })}
+              />
+            </div>
+          </>
         ) : (
           <>
             <label className="flex flex-col gap-1 text-sm">
@@ -146,6 +190,14 @@ export function WatchDialog({
                 onChange={(retries) => set({ retries })}
               />
             </div>
+            <NumberField
+              label={t('watches.slow')}
+              value={asked.slow}
+              min={0}
+              max={300_000}
+              step={1}
+              onChange={(slow) => set({ slow })}
+            />
             {asked.target.trim().startsWith('https:') && (
               <label className="flex items-center gap-2 text-sm">
                 <input

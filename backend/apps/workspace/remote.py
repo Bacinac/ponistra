@@ -23,6 +23,7 @@ UNREACHED = {502, 503}
 PASSED = {404, 409}
 FILES_PASSED = {400, 403, 404, 409, 413}
 FILE_PATH = 4096
+SLOW = "workspace_slow"
 
 
 def kept_here() -> bool:
@@ -41,6 +42,22 @@ class Away(Refused):
 
     def __init__(self):
         super().__init__(502, "workspace_unreachable")
+
+
+class Late(Refused):
+    """The workspace was reached and gave no answer in time, so what it was asked may be done
+    there."""
+
+    def __init__(self):
+        super().__init__(502, "workspace_unreachable")
+
+
+class Slow(Refused):
+    """A command the workspace did not answer in time: it may be carried out there, and asked
+    again as it was it is carried out once."""
+
+    def __init__(self):
+        super().__init__(504, SLOW)
 
 
 def refused(method: str, path: str, answer, passed: set[int]) -> Refused:
@@ -69,6 +86,9 @@ async def asked(
     except (httpx2.ConnectError, httpx2.ConnectTimeout) as error:
         logger.warning("the code workspace was not reached for %s %s: %s", method, path, error)
         raise Away from error
+    except httpx2.TimeoutException as error:
+        logger.warning("the code workspace did not answer %s %s in time: %s", method, path, error)
+        raise Late from error
     except httpx2.HTTPError as error:
         logger.warning("the code workspace did not answer %s %s: %s", method, path, error)
         raise Refused(502, "workspace_unreachable") from error
@@ -78,6 +98,15 @@ async def asked(
     if answer.status_code != 200:
         raise refused(method, path, answer, set() if path == "projects" else passed)
     return answer.json()
+
+
+async def commanded(path: str, payload: dict, passed: set[int] = PASSED) -> dict:
+    """What the workspace answers a command; one it gave no answer to in time is told apart from
+    one that never reached it."""
+    try:
+        return await asked("POST", path, payload, passed=passed)
+    except Late as late:
+        raise Slow from late
 
 
 def placed(given) -> dict:

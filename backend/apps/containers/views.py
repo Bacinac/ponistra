@@ -23,9 +23,9 @@ from apps.locations import reach as locations
 from apps.locations.models import Location
 from apps.locations.remote import Failed, asked
 
-from . import compose, course, live, reach, stacks
+from . import compose, course, live, reach, stacks, titles
 from .engine import Refusal, frames, part, path_of
-from .models import Host
+from .models import Host, Title
 from .stacks import when
 
 CHANGES = ("POST", "DELETE")
@@ -238,7 +238,7 @@ def _reachable(user) -> list[tuple[dict, dict]]:
 def _guest(machine: dict, guest: dict) -> dict:
     return {
         "host": f"{machine['id']}/{guest['name']}",
-        "name": f"{machine['name']} / {guest['name']}",
+        "name": f"{machine['name']} / {guest['title'] or guest['name']}",
         "computer": machine["id"],
         "guest": guest["name"],
     }
@@ -293,7 +293,8 @@ async def _held(
             engine = (await reach.reached(user, where)).engine
             async with engine.session() as read:
                 found, info = await read([path_of("/containers/json", {"all": "true"}), INFO])
-            containers = await stacks.shown(engine, found)
+            given = await titles.given(course.daemon_of(info)[0])
+            containers = titles.named(await stacks.shown(engine, found), given)
     except Refused as refused:
         if hostless(refused.error):
             return None
@@ -363,11 +364,15 @@ async def listed(request, kind, **where):
     engine = (await reach.reached(request.user, where)).engine
     containers = await engine.get("/containers/json", all="true")
     if kind == "containers":
-        shown = await stacks.shown(engine, containers)
+        given = await titles.given(await titles.daemon(engine, _host(where)))
+        shown = titles.named(await stacks.shown(engine, containers), given)
         stopped = sum(each.get("State") not in LIVE for each in containers)
         return JsonResponse(
             {
-                "stacks": stacks.grouped(_host(where), containers, shown),
+                "stacks": [
+                    each | {"title": given.get((Title.Kind.STACK, each["name"]), "")}
+                    for each in stacks.grouped(_host(where), containers, shown)
+                ],
                 "prunable": {"containers": stopped},
             }
         )
@@ -421,9 +426,26 @@ async def one(request, kind, ref, **where):
     if request.method == "GET":
         engine = (await reach.reached(request.user, where)).engine
         found = await engine.get(f"/containers/{part(ref)}/json")
-        return JsonResponse(stacks.detailed(_host(where), found))
+        given = await titles.given(await titles.daemon(engine, _host(where)))
+        [shown] = titles.named([stacks.detailed(_host(where), found)], given)
+        return JsonResponse(shown)
     engine = (await reach.reached(request.user, where, Role.EDIT)).engine
     await engine.delete(f"/{kind}/{part(ref)}")
+    return HttpResponse(status=204)
+
+
+@api("PUT")
+@answered
+async def titled(request, **where):
+    """The name people read of a stack or a container of the host, `""` for its own again."""
+    engine = (await reach.reached(request.user, where, Role.EDIT)).engine
+    said = body(request)
+    await titles.give(
+        await titles.daemon(engine, _host(where)),
+        said.get("kind"),
+        said.get("name"),
+        said.get("title"),
+    )
     return HttpResponse(status=204)
 
 
@@ -579,6 +601,7 @@ async def stack(request, **where):
 ROUTES = {
     "": host,
     "/prune": pruned,
+    "/titles": titled,
     "/stack": stack,
     "/stacks/<str:name>": stacked,
     "/containers/<str:ref>/logs": logs,

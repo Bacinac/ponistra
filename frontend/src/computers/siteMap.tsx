@@ -27,6 +27,13 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { StateDot, type Dot } from '../machines/Line';
 import { ContextMenuArea, MenuItem } from '../menu';
+import {
+  EquipmentDialog,
+  EquipmentItems,
+  equipmentRefusal,
+  managed,
+  type EquipmentAsked,
+} from './equipment';
 import { useMenuPress } from '../press';
 import {
   refusalText,
@@ -34,6 +41,7 @@ import {
   type SiteMap,
   type SiteMapNode,
   type SiteMapView as View,
+  type SiteSegment,
 } from './data';
 
 const WIDTH = 200;
@@ -89,6 +97,8 @@ type Drawn = Node<
     node: SiteMapNode;
     open: boolean;
     act?: () => void;
+    /** What a managed switch or access point is asked from its menu. */
+    ask?: (what: EquipmentAsked) => void;
     held?: Counted;
     /** In its segment's frame, where its segment goes without saying. */
     inSegment?: boolean;
@@ -491,10 +501,15 @@ function Card({
       <Handle type="source" position={Position.Right} className="invisible" />
     </div>
   );
-  if (!data.act) return card;
+  if (!data.act && !data.ask) return card;
   return (
     <ContextMenuArea
-      items={<Leads node={data.node} act={data.act} />}
+      items={
+        <>
+          {data.act && <Leads node={data.node} act={data.act} />}
+          {data.ask && <EquipmentItems node={data.node} ask={data.ask} />}
+        </>
+      }
       onOpen={() => {
         menued.current = true;
       }}
@@ -608,12 +623,15 @@ export function SiteMapView({
   site,
   onDevice,
   onStranger,
+  segments,
   segment = '',
   view = 'physical',
 }: {
   site: number;
   onDevice: (mac: string) => void;
   onStranger: (node: SiteMapNode) => void;
+  /** The site's segments, which a switch's port is put into. */
+  segments: SiteSegment[];
   /** The one segment shown, all of them when empty. */
   segment?: string;
   /** The wiring, or the segments and what stands in each. */
@@ -629,6 +647,9 @@ export function SiteMapView({
     [map.data, open, segment],
   );
   const high = useRest(box, !!drawn);
+  const [asked, setAsked] = useState<{ id: string; what: EquipmentAsked } | null>(null);
+  const [failed, setFailed] = useState<Error | null>(null);
+  const equipment = asked && map.data?.nodes.find((each) => each.id === asked.id);
   const acted = (node: SiteMapNode) => {
     if (node.url) return () => void navigate(node.url!);
     if ((node.kind === 'device' || node.known) && node.mac) return () => onDevice(node.mac!);
@@ -643,42 +664,68 @@ export function SiteMapView({
     );
   if (!drawn) return <p className="text-sm text-muted">{t('computers.loading')}</p>;
   return (
-    <div
-      ref={box}
-      className="w-full rounded-lg border border-line"
-      style={{ height: high }}
-      aria-label={t('sites.tab.map')}
-    >
-      <ReactFlowProvider>
-        <ReactFlow
-          nodes={drawn.nodes.map((each) => ({
-            ...each,
-            data: { ...each.data, act: acted(each.data.node) },
-          }))}
-          edges={drawn.edges}
-          nodeTypes={TYPES}
-          defaultEdgeOptions={{ type: 'smoothstep' }}
-          fitView
-          fitViewOptions={FIT}
-          minZoom={0.1}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          zoomOnScroll={false}
-          preventScrolling={false}
-          onNodeClick={(_, { id, parentId }) =>
-            !parentId &&
-            setOpen((was) => {
-              const now = new Set(was);
-              if (!now.delete(id)) now.add(id);
-              return now;
-            })
-          }
-        >
-          <Controls showInteractive={false} />
-          <Refit width={drawn.width} height={drawn.height} />
-        </ReactFlow>
-      </ReactFlowProvider>
-    </div>
+    <>
+      {failed && (
+        <p role="alert" className="text-sm text-danger">
+          {equipmentRefusal(failed, t)}
+        </p>
+      )}
+      {asked && equipment && managed(equipment) && (
+        <EquipmentDialog
+          site={site}
+          node={equipment}
+          asked={asked.what}
+          segments={segments}
+          onFailed={setFailed}
+          onClose={() => setAsked(null)}
+        />
+      )}
+      <div
+        ref={box}
+        className="w-full rounded-lg border border-line"
+        style={{ height: high }}
+        aria-label={t('sites.tab.map')}
+      >
+        <ReactFlowProvider>
+          <ReactFlow
+            nodes={drawn.nodes.map((each) => ({
+              ...each,
+              data: {
+                ...each.data,
+                act: acted(each.data.node),
+                ask: managed(each.data.node)
+                  ? (what: EquipmentAsked) => {
+                      setFailed(null);
+                      setAsked({ id: each.id, what });
+                    }
+                  : undefined,
+              },
+            }))}
+            edges={drawn.edges}
+            nodeTypes={TYPES}
+            defaultEdgeOptions={{ type: 'smoothstep' }}
+            fitView
+            fitViewOptions={FIT}
+            minZoom={0.1}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            zoomOnScroll={false}
+            preventScrolling={false}
+            onNodeClick={(_, { id, parentId }) =>
+              !parentId &&
+              setOpen((was) => {
+                const now = new Set(was);
+                if (!now.delete(id)) now.add(id);
+                return now;
+              })
+            }
+          >
+            <Controls showInteractive={false} />
+            <Refit width={drawn.width} height={drawn.height} />
+          </ReactFlow>
+        </ReactFlowProvider>
+      </div>
+    </>
   );
 }

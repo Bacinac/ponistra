@@ -581,9 +581,10 @@ const running = () => {
       cwd: entry.cwd,
       startedAt: entry.startedAt,
       hosted: here.has(session),
+      account: here.get(session)?.account ?? null,
     });
   }
-  for (const { session, folder, asked, answering } of here.values()) {
+  for (const { session, folder, asked, answering, account } of here.values()) {
     if (found.has(session)) continue;
     found.set(session, {
       name: null,
@@ -594,6 +595,7 @@ const running = () => {
       cwd: folder,
       startedAt: Date.now(),
       hosted: true,
+      account,
     });
   }
   return found;
@@ -1411,6 +1413,7 @@ const handOver = async (command) => {
     succeeded(from, chat.session, title);
     settle({ ...command, session: chat.session }, 'done');
     console.log(`the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`);
+    unpaused(from);
     if (isHosted(from) || running().has(from))
       await ended(from).catch((error) => console.error(`the chat ${from} handed over was not ended`, error));
   } catch (error) {
@@ -1440,6 +1443,8 @@ const MESSAGE = 64 * 1024;
 const ROUND_CHATS = 12;
 const ROUND_TITLE = 40;
 const REPORTS = new Set(['done', 'working', 'waiting']);
+// A report the same as the chat's last within this is that one asked again.
+const REPEATED = 10 * 60 * 1000;
 const MARKS = new Set(['start', 'close', 'done']);
 
 const callerOf = (given) => {
@@ -1578,11 +1583,18 @@ const roundOpened = (given) => {
   const id = given.round;
   if (typeof id !== 'string' || !new RegExp(`^${ROUND}$`).test(id)) throw new Refusal(400, 'invalid_round');
   const file = join(ROUNDS, `${id}.json`);
-  if (existsSync(file)) throw new Refusal(409, 'round_exists');
   const title = textGiven(given.title, ROUND_TITLE);
   if (title.includes('\n')) throw new Refusal(400, 'invalid_text');
   if (!Array.isArray(given.chats) || !given.chats.length || given.chats.length > ROUND_CHATS) throw new Refusal(400, 'invalid_chats');
   const chats = given.chats.map((prompt) => ({ prompt: textGiven(prompt, MESSAGE), sessionId: null }));
+  const before = readJson(file);
+  if (before) {
+    // Opened again by its coordinator as it was, the round stands: the first answer was not heard.
+    const same = !before.closed && before.coordinator === caller.session && before.title === title && chats.every(({ prompt }, at) => before.chats[at]?.prompt === prompt);
+    if (!same) throw new Refusal(409, 'round_exists');
+    return { round: id, started: before.started ?? null };
+  }
+  if (existsSync(file)) throw new Refusal(409, 'round_exists');
   const now = new Date().toISOString();
   const round = { round: id, title, folder: caller.folder, coordinator: caller.session, created: now, started: given.start === true ? now : null, closed: null, chats };
   if (given.auto === false) round.auto = false;
@@ -1591,14 +1603,18 @@ const roundOpened = (given) => {
   return { round: id, started: round.started };
 };
 
+// A mark given again, its first answer not heard, stands as it was given first.
 const roundMarked = (given) => {
   const caller = callerOf(given);
   if (!MARKS.has(given.mark)) throw new Refusal(400, 'invalid_mark');
-  const { file, round } = given.mark === 'done' ? roundAt(given.round) : openRound(given.round);
+  if (typeof given.round !== 'string' || !new RegExp(`^${ROUND}$`).test(given.round)) throw new Refusal(400, 'invalid_round');
+  const { file, round } = roundAt(given.round);
   if (round.coordinator !== caller.session) throw new Refusal(403, 'not_coordinator');
+  if (given.mark === 'close' && round.closed) return { round: round.round, closed: round.closed };
+  if (given.mark === 'start' && round.closed) throw new Refusal(409, 'round_closed');
+  if (given.mark === 'start' && round.started) return { round: round.round, started: round.started };
   const now = new Date().toISOString();
   if (given.mark === 'start') {
-    if (round.started) throw new Refusal(409, 'round_started');
     round.started = now;
     delete round.when;
   } else if (given.mark === 'close') round.closed = now;
@@ -1616,6 +1632,9 @@ const reportedBy = (given) => {
   const found = roundFiles().find(({ round }) => !round.closed && round.chats.some((chat) => chat?.sessionId === caller.session));
   if (!found) throw new Refusal(409, 'not_in_round');
   const { file, round } = found;
+  const last = round.chats.find((chat) => chat?.sessionId === caller.session).report;
+  // Said again as it was, its first answer not heard, it is told the coordinator once.
+  if (last?.state === given.state && last.text === text && Date.now() - Date.parse(last.at) < REPEATED) return { round: found.id, state: last.state, at: last.at };
   const at = new Date().toISOString();
   writeJson(file, {
     ...round,
@@ -1650,7 +1669,8 @@ const whenGiven = (given, now, repeats) => {
     const every = given.every ?? null;
     if (!Number.isFinite(at) || (every !== null && (!repeats || !Object.hasOwn(REPEATS, every)))) throw new Refusal(400, 'invalid_when');
     Object.assign(when, { at: new Date(at).toISOString(), every });
-  } else if (given.on === 'below') when.percent = percentGiven(given.percent);
+  } else if (given.on === 'reset') when.account = accountsListed().accounts.find(({ active }) => active)?.id ?? null;
+  else if (given.on === 'below') when.percent = percentGiven(given.percent);
   else if (given.on === 'round') {
     if (typeof given.round !== 'string' || !new RegExp(`^${ROUND}$`).test(given.round)) throw new Refusal(400, 'invalid_when');
     roundAt(given.round);
@@ -1659,7 +1679,16 @@ const whenGiven = (given, now, repeats) => {
   return when;
 };
 
-const windowNamed = (kind) => usageOf()?.windows?.find((each) => each.kind === kind) ?? null;
+// The limits a condition and the weekly pause are read against, {windows, error, at}: those of the
+// account named while it is kept, else of the one chats run on, and with no account kept those of
+// Claude Code's own sign-in.
+const limitsHeld = (account = null) => {
+  const { accounts } = accountsListed();
+  if (!accounts.length) return usageOf();
+  return (accounts.find(({ id }) => id === account) ?? accounts.find(({ active }) => active))?.usage ?? null;
+};
+
+const windowIn = (usage, kind) => usage?.windows?.find((each) => each.kind === kind) ?? null;
 
 // Whether the condition holds now for what waits on it in the folder.
 const holds = (when, folder, now) => {
@@ -1673,13 +1702,14 @@ const holds = (when, folder, now) => {
     const night = gateOf(folder)?.night;
     return night?.outcome === 'failed' && Date.parse(night.at) > since;
   }
-  const usage = usageOf();
+  // A week begins anew on the account the condition was given on: another's week began whenever.
+  const usage = limitsHeld(when.on === 'reset' ? when.account : null);
   if (!usage?.at || usage.error || Date.parse(usage.at) <= since) return false;
   if (when.on === 'reset') {
-    const week = windowNamed('week');
+    const week = windowIn(usage, 'week');
     return Boolean(week) && Date.parse(week.resets) - WEEK > since;
   }
-  return (windowNamed('session')?.percent ?? 0) < when.percent;
+  return (windowIn(usage, 'session')?.percent ?? 0) < when.percent;
 };
 
 // The next moment of a repeating start after now, at the same time of day on Zagreb's clock.
@@ -1691,19 +1721,20 @@ const nextOf = (at, every, now) => {
   }
 };
 
-// The chats stopped at the weekly limit: those at work are stopped once the window reaches the
-// pause, and those stopped are told to go on once it is below it.
-const pausedOf = (paused, sessions, over, live, folder) => {
-  if (!over) {
-    for (const id of paused)
+// The chats stopped at the weekly limit. One at work is stopped once the week of the account its
+// turn runs on reaches the pause: a turn begun before chats moved to another account ends on its
+// own. Those stopped, at rest and so on the account chats run on, are told to go on once that
+// one's week is below the pause; one closed meanwhile stays closed.
+const pausedOf = (paused, sessions, pause, live, folder) => {
+  const over = (account) => (windowIn(limitsHeld(account), 'week')?.percent ?? 0) >= pause;
+  if (!over(null))
+    for (const id of paused.filter((each) => live.has(each) || isHosted(each)))
       takenOver(id, keptAt(folder, id))
         .then((chat) => chat && say(chat, RESUMED))
         .catch((error) => console.error(`the chat ${id} was not told to go on`, error));
-    return [];
-  }
-  const now = [...paused];
+  const now = over(null) ? [...paused] : [];
   for (const id of sessions) {
-    if (now.includes(id) || live.get(id)?.state !== 'working' || !isHosted(id)) continue;
+    if (now.includes(id) || paused.includes(id) || live.get(id)?.state !== 'working' || !isHosted(id) || !over(live.get(id).account)) continue;
     try {
       interrupt(id);
       now.push(id);
@@ -1714,14 +1745,21 @@ const pausedOf = (paused, sessions, over, live, folder) => {
   return now;
 };
 
+// A chat closed is none the weekly pause holds any longer.
+const unpaused = (session) => {
+  const without = (paused) => paused.filter((id) => id !== session);
+  for (const { file, round } of roundFiles()) if (round.paused?.includes(session)) writeJson(file, { ...round, paused: without(round.paused) });
+  for (const command of commandFiles())
+    if (command.paused?.includes(session)) writeJson(commandAt(command.id), { ...command, paused: without(command.paused) });
+};
+
 const guarded = () => {
-  const usage = usageOf();
-  const week = windowNamed('week');
-  if (!usage?.at || usage.error || !week) return false;
+  const usage = limitsHeld();
+  if (!usage?.at || usage.error || !windowIn(usage, 'week')) return false;
   const live = running();
   let moved = false;
   const changed = (paused = [], sessions, pause, folder) => {
-    const now = pausedOf(paused, sessions, week.percent >= pause, live, folder);
+    const now = pausedOf(paused, sessions, pause, live, folder);
     return JSON.stringify(now) === JSON.stringify(paused) ? null : now;
   };
   for (const { file, round } of roundFiles()) {
@@ -1789,10 +1827,23 @@ const awaited = () => {
   return guarded() || moved;
 };
 
-// Carries out what the owner asked, at once or, for a chat working in a terminal, once it is idle.
-const ordered = async (given) => {
-  const { id, kind } = given;
+// A command PONISTRA asks again, having heard no answer to its first asking, is carried out once:
+// the second asking waits for the first and hears what became of the command.
+const ordering = new Map();
+
+const ordered = (given) => {
+  const { id, kind } = given ?? {};
   if (!Number.isSafeInteger(id) || id < 1 || !KINDS.has(kind)) throw new Refusal(400, 'invalid_command');
+  if (!ordering.has(id)) ordering.set(id, carriedOut(given).finally(() => ordering.delete(id)));
+  return ordering.get(id);
+};
+
+// Carries out what the owner asked, at once or, for a chat working in a terminal, once it is idle.
+const carriedOut = async (given) => {
+  const { id, kind } = given;
+  const known = readJson(commandAt(id));
+  if (known && known.kind !== kind) throw new Refusal(409, 'known_command');
+  if (known) return { state: known.state, error: known.error ?? null, session: known.session ?? null };
   if (existsSync(commandAt(id))) throw new Refusal(409, 'known_command');
   const now = new Date().toISOString();
   const text = typeof given.text === 'string' ? given.text.trim() : null;
@@ -1893,6 +1944,7 @@ const ordered = async (given) => {
     console.log(`the owner's ${kind} ends the chat ${session}`);
     dismissedBy(session, kind === 'archive');
     if (kind === 'archive') archive([{ id: session, label: command.label }]);
+    unpaused(session);
     await ended(session);
     command.state = 'done';
   } else if (kind !== 'restart') {

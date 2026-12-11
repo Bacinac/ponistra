@@ -1,15 +1,22 @@
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Headed, Unfold } from '../headed';
 import { useI18n } from '../i18n';
+import { ContextMenuArea, MenuItem } from '../menu';
+import { useMenuPress } from '../press';
 import {
+  poolPath,
   SCRUB_EVERY,
   useHardware,
   useMachineWrite,
   usePools,
+  useRenamed,
   type HardwareState,
   type Pool,
   type ScrubEvery,
 } from './api';
+import { shown } from './names';
+import { Rename } from './Rename';
 import { amount, Failure, Loaded, Pill, Space, SpaceHead, table, useFormats } from './parts';
 import { Button, Select } from '../controls';
 
@@ -129,31 +136,52 @@ function PoolRows({
   const { t } = useI18n();
   const format = useFormats();
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const renamed = useRenamed(poolPath(pool.name));
+  const press = useMenuPress();
   const health = state?.state ?? pool.health;
   const errors = state
     ? state.read_errors + state.write_errors + state.checksum_errors + (state.scrub?.errors ?? 0)
     : 0;
   return (
     <>
-      <tr>
-        <td className="whitespace-nowrap">
-          <Unfold open={open} onToggle={() => setOpen(!open)}>
-            {pool.name}
-          </Unfold>
-        </td>
-        <td className={amount}>{format.gigabytes(pool.size)}</td>
-        <Space label={pool.name} used={pool.allocated} free={pool.free} />
-        <td>
-          <span className="flex flex-wrap items-center gap-2">
-            <Pill tone={health === 'ONLINE' ? 'ok' : 'bad'}>{health}</Pill>
-            {errors > 0 && (
-              <span className="text-xs text-danger">
-                {format.number(errors)} {t('machine.pool.errors')}
-              </span>
+      <ContextMenuArea
+        items={
+          <MenuItem
+            icon={Pencil}
+            label={t('computers.rename')}
+            onSelect={() => setRenaming(true)}
+          />
+        }
+      >
+        <tr {...press}>
+          <td className="whitespace-nowrap">
+            <Unfold open={open} onToggle={() => setOpen(!open)}>
+              {shown(pool)}
+            </Unfold>
+            {renaming && (
+              <Rename
+                title={pool.title ?? ''}
+                name={pool.name}
+                renamed={renamed}
+                onClose={() => setRenaming(false)}
+              />
             )}
-          </span>
-        </td>
-      </tr>
+          </td>
+          <td className={amount}>{format.gigabytes(pool.size)}</td>
+          <Space label={shown(pool)} used={pool.allocated} free={pool.free} />
+          <td>
+            <span className="flex flex-wrap items-center gap-2">
+              <Pill tone={health === 'ONLINE' ? 'ok' : 'bad'}>{health}</Pill>
+              {errors > 0 && (
+                <span className="text-xs text-danger">
+                  {format.number(errors)} {t('machine.pool.errors')}
+                </span>
+              )}
+            </span>
+          </td>
+        </tr>
+      </ContextMenuArea>
       {open && disks.map((disk) => <DiskRow key={disk.name} disk={disk} spaced nested />)}
       {open && (
         <tr>
@@ -170,7 +198,7 @@ function PoolRows({
 function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
   const { t } = useI18n();
   const format = useFormats();
-  const path = `/v1/pools/${encodeURIComponent(pool.name)}`;
+  const path = poolPath(pool.name);
   const scrub = useMachineWrite((api) => api.send('POST', `${path}/scrub`));
   const every = useMachineWrite((api, value: ScrubEvery) =>
     api.send('PUT', path, { scrub_every: value }),
@@ -179,6 +207,10 @@ function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+        <span>
+          <span className="text-muted">{t('machine.name.technical')}</span>{' '}
+          <span className="font-mono">{pool.name}</span>
+        </span>
         <span>
           <span className="text-muted">{t('machine.pool.scrub')}</span>{' '}
           {state?.scrub
@@ -234,19 +266,27 @@ function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
   );
 }
 
+/** What a disk is, in the words its row and its fault share. */
+export function useDiskAbout() {
+  const { t } = useI18n();
+  const format = useFormats();
+  return ({ model, transport, rotational, smart }: Disk) =>
+    [
+      model,
+      transport,
+      rotational && t('machine.disk.hdd'),
+      smart.temperature !== undefined && format.celsius(smart.temperature),
+      smart.power_on_hours !== undefined && `${format.number(smart.power_on_hours)} h`,
+      smart.percent_used !== undefined &&
+        `${format.percent(smart.percent_used)} ${t('machine.disk.used')}`,
+    ].filter(Boolean);
+}
+
 function DiskRow({ disk, spaced, nested }: { disk: Disk; spaced?: boolean; nested?: boolean }) {
   const { t } = useI18n();
   const format = useFormats();
   const { smart } = disk;
-  const about = [
-    disk.model,
-    disk.transport,
-    disk.rotational && t('machine.disk.hdd'),
-    smart.temperature !== undefined && format.celsius(smart.temperature),
-    smart.power_on_hours !== undefined && `${format.number(smart.power_on_hours)} h`,
-    smart.percent_used !== undefined &&
-      `${format.percent(smart.percent_used)} ${t('machine.disk.used')}`,
-  ].filter(Boolean);
+  const about = useDiskAbout()(disk);
   const faults = [
     smart.media_errors && `${format.number(smart.media_errors)} ${t('machine.disk.mediaErrors')}`,
     smart.reallocated_sectors &&

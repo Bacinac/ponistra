@@ -442,3 +442,26 @@ async def site_connector(request, pk: int, connector: int):
         change="removed",
     )
     return HttpResponse(status=204)
+
+
+@api("POST", confirmed=("POST",))
+async def site_connector_act(request, pk: int, connector: int):
+    """One action on a switch or access point of the site, or on one of its ports, carried out
+    by the system the connector joins."""
+    site, found = await _connector_of(request.user, pk, connector)
+    try:
+        act = equipment.asked(body(request))
+        await equipment.acted(found, act)
+    except equipment.Refused as refused:
+        return JsonResponse({"error": refused.problem, "detail": refused.detail}, status=422)
+    await database(entries.wrote)(
+        Kind.SETTING_CHANGED,
+        request=request,
+        setting="network_equipment",
+        name=" ".join(
+            [f"{site.name}: {act.mac}", *([f"port {act.port}"] if act.port is not None else [])]
+        ),
+        change="changed",
+        action=act.action,
+    )
+    return HttpResponse(status=204)

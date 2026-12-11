@@ -10,8 +10,8 @@
   "describes": {
     "frontend/src/machines/Network.tsx#Network": "01e2105a7205",
     "frontend/src/machines/Network.tsx#Trial": "ecd0fc2fc0ec",
-    "frontend/src/machines/Network.tsx#Summary": "0f49bb4a06ce",
-    "frontend/src/machines/Network.tsx#NetworkForm": "c2565cfb386b",
-    "frontend/src/machines/Interfaces.tsx#Interfaces": "d292b7f846c7"
+    "frontend/src/machines/Network.tsx#Summary": "a8ce722abf33",
+    "frontend/src/machines/Network.tsx#NetworkForm": "b43bca4546b0",
+    "frontend/src/machines/Interfaces.tsx#Interfaces": "e34aa1977bba"
   }
 }

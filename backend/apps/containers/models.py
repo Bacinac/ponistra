@@ -36,3 +36,25 @@ class Daemon(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} at {self.host}"
+
+
+class Title(models.Model):
+    """The name people read of a stack or a container (`titles`), by the daemon's id and the name
+    compose gave, which a container made anew keeps."""
+
+    class Kind(models.TextChoices):
+        STACK = "stack"
+        CONTAINER = "container"
+
+    daemon = models.TextField()
+    kind = models.TextField(choices=Kind.choices)
+    name = models.TextField()
+    title = models.TextField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["daemon", "kind", "name"], name="containers_title_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} for {self.kind} {self.name}"

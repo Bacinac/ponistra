@@ -1,5 +1,5 @@
-"""The watches' faults as `health.faults` reads them: an address or a job that is down, a server
-that fell silent, and what a server reported wrong on itself."""
+"""The watches' faults as `health.faults` reads them: an address, a tunnel or a job that is down,
+a server that fell silent, and what a server reported wrong on itself."""
 
 from datetime import datetime, timedelta
 
@@ -21,6 +21,12 @@ WORDS = {
         "connection": "Nije dostupno: {detail}",
         "status": "Odgovara statusom {detail}.",
         "word": "U odgovoru nema traženog teksta.",
+        "slow": "Odgovara sporo: {detail}.",
+        "tunnel_down": "Tunel nema nijednu vezu.",
+        "tunnel_degraded": "Tunel je oslabljen, broj veza: {detail}.",
+        "tunnel_missing": "Tunel više ne postoji.",
+        "tunnel_token": "Nema tokena kojim se čita stanje tunela.",
+        "tunnel_unread": "Stanje tunela nije pročitano: {detail}",
         "silent": "Ne javlja se.",
         "reported": "Javlja grešku: {detail}",
         "disk": "Disk {name} popunjen je {detail}.",
@@ -38,6 +44,12 @@ WORDS = {
         "connection": "Cannot be reached: {detail}",
         "status": "Answers with status {detail}.",
         "word": "The answer does not hold the text expected.",
+        "slow": "Answers slowly: {detail}.",
+        "tunnel_down": "The tunnel holds no connection.",
+        "tunnel_degraded": "The tunnel is weakened, connections: {detail}.",
+        "tunnel_missing": "The tunnel is no longer there.",
+        "tunnel_token": "There is no token to read the tunnel's state with.",
+        "tunnel_unread": "The tunnel's state was not read: {detail}",
         "silent": "Does not report.",
         "reported": "Reports an error: {detail}",
         "disk": "Disk {name} is {detail} full.",

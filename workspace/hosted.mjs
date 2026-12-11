@@ -90,6 +90,9 @@ class Chat {
     this.writing = null;
     // When a turn of its own ended at the plan's limit, {at, account}, until it is told to go on.
     this.limited = null;
+    // The account its turn began on, which it stays on until the turn ends whichever chats run on
+    // by then; null for an engine without accounts.
+    this.account = null;
   }
 
   /** From a message written to it until it ends the turn that message began. */
@@ -332,6 +335,7 @@ const sent = (chat, prompt, messageId) => {
     chat.held.push({ prompt, messageId });
     return null;
   }
+  if (chat.prompts === 0) chat.account = chat.engine === STANDARD ? activeAccount() : null;
   chat.prompts++;
   chat.limited = null;
   chat.record?.said(prompt);
@@ -565,10 +569,19 @@ export const askedOf = (session) => hosted.get(session)?.asked ?? null;
 
 export const isHosted = (session) => hosted.has(session);
 
-/** The chats this service runs: what each waits on, and whether it is in the middle of a turn,
-    which the register learns only once the process has registered and read the message. */
+/** The chats this service runs: what each waits on, whether it is in the middle of a turn, which
+    the register learns only once the process has registered and read the message, and the account
+    that turn runs on, null at rest. */
 export const hostedChats = () =>
-  [...hosted.values()].map(({ session, folder, asked, answering, model, engine }) => ({ session, folder, asked, answering, model, engine }));
+  [...hosted.values()].map(({ session, folder, asked, answering, model, engine, account }) => ({
+    session,
+    folder,
+    asked,
+    answering,
+    model,
+    engine,
+    account: answering ? account : null,
+  }));
 
 // What is known of each engine: whether it is in the home and signed in, to which plan, its plan's
 // limits as last measured {windows, credits, error, at}, a sign-in under way {url, finishing} and

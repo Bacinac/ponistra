@@ -14,6 +14,7 @@ import {
   type Guest,
   type Snapshot,
 } from './api';
+import { shown } from './names';
 import { Failure, Loaded, table, useFormats } from './parts';
 import { Button, Input } from '../controls';
 
@@ -145,7 +146,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
           onClose={() => setAsked(null)}
         >
           {t('machine.snapshot.restoreText')
-            .replace('{guest}', guest.name)
+            .replace('{guest}', shown(guest))
             .replace('{snapshot}', asked.snapshot.name)}
         </ConfirmDialog>
       )}

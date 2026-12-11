@@ -55,6 +55,7 @@ function served(handlers: Parameters<typeof serve>[0]) {
     'GET /api/computers/summary': () => ({}),
     'GET /api/computers/:id': () => ({ ...desk, managers: [ivo], persons: [], openings: [] }),
     'GET /api/people': () => ({ users: [ivo], groups: [] }),
+    'GET /api/computers/:id/agent/v1/alerts': () => [],
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     ...handlers,

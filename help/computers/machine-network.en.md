@@ -7,7 +7,7 @@
 ### Reading it
 
 1. Open {t:machine.page.network}. {t:machine.network.machine} shows {t:machine.network.uplink} ({t:machine.network.everyPort} or one port), its {t:machine.network.address}, {t:machine.network.dns}, whether it has a {t:machine.network.bridge}, its {t:machine.network.vlans} and its {t:machine.network.guestPorts}.
-2. Below, each {t:machine.network.link} has its {t:machine.network.kind} ({t:machine.network.kind.port}, {t:machine.network.kind.bridge}, {t:machine.network.kind.vlan}, {t:machine.network.kind.wifi} or {t:machine.network.kind.bond}), its {t:machine.network.mac}, its {t:machine.state}, whether it is {t:machine.network.carrier}, its {t:machine.addresses}, and whether it is a {t:machine.network.guestPort}.
+2. Below, each {t:machine.network.link} has its {t:machine.network.kind} ({t:machine.network.kind.port}, {t:machine.network.kind.bridge}, {t:machine.network.kind.vlan}, {t:machine.network.kind.wifi} or {t:machine.network.kind.bond}), its {t:machine.network.mac}, its {t:machine.state}, whether it is {t:machine.network.carrier}, its {t:machine.addresses}, and whether it is a {t:machine.network.guestPort}. A link of the computer's network takes a name on a right click or a long press on its row, with {t:computers.rename}; its technical name then stands below.
 
 ### Changing it
 

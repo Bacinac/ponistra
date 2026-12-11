@@ -26,9 +26,20 @@ export interface AddressSettings {
   every: number;
   timeout: number;
   retries: number;
+  /** The milliseconds above which an answer is slow, 0 where no time is judged. */
+  slow: number;
 }
 
-export type Address = Base & AddressSettings & { kind: 'address' };
+export interface TunnelSettings {
+  target: string;
+  every: number;
+  retries: number;
+}
+
+/** `took` is the milliseconds of its last answer, `usual` those of its last ones. */
+export type Address = Base &
+  AddressSettings & { kind: 'address'; took: number | null; usual: number | null };
+export type Tunnel = Base & TunnelSettings & { kind: 'tunnel' };
 export type Job = Base & { kind: 'job'; silence: number };
 
 /** What is wrong on a server, by its kind and what it is of. */
@@ -91,7 +102,7 @@ export interface Report {
 
 export type Server = Base & { kind: 'server'; report: Report | null; faults: ServerFault[] };
 
-export type Watch = Address | Job | Server;
+export type Watch = Address | Tunnel | Job | Server;
 
 export interface Outage {
   id: number;
@@ -106,7 +117,7 @@ export type Opened<W extends Watch = Watch> = W & { address: string | null; outa
 
 const KEY = ['watches'];
 
-/** Every watched address, job and server; an administrator's alone. */
+/** Every watched address, tunnel, job and server; an administrator's alone. */
 export function useWatches() {
   const admin = Boolean(useSession().data?.user?.is_admin);
   return useQuery({

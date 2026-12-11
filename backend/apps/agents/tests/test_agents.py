@@ -779,6 +779,8 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
         asked.append((method, path, payload))
         if payload.get("to") == "nobody":
             raise Refused(404, "no_chat")
+        if payload.get("to") == "slow":
+            raise tools.remote.Late
         return {"to": "c02b1430-2b42-456e-a9b0-84da202330c6"}
 
     monkeypatch.setattr(tools.remote, "asked", workspace)
@@ -801,6 +803,9 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
         )
     ]
     assert "no_chat" in await doors.refused("send_message", to="nobody", text="x")
+    # No answer in time is told apart from a workspace not reached: it may have been done there.
+    assert "workspace_slow: " in await doors.refused("send_message", to="slow", text="x")
+    asked.pop()
     await doors.call("open_round", round="ponistra-20261204-0100", title="Krug", chats=["A", "B"])
     assert asked[-1] == (
         "POST",

@@ -14,7 +14,7 @@ Računalo s Ponistra OS-om ima istu stranicu na svojoj adresi u lokalnoj mreži 
 
 ### Stanje na prvi pogled
 
-1. Otvorite {t:machine.page.overview}. {t:machine.alerts} i {t:machine.health} vide se samo dok u njima nešto ima: svako upozorenje kao {t:machine.alert.warning} ili {t:machine.alert.critical}, svaki kvar s uzrokom, a pod {t:machine.health.failedUnits} sistemske usluge koje su stale s greškom.
+1. Otvorite {t:machine.page.overview}. {t:machine.alerts} i {t:machine.health} vide se samo dok u njima nešto ima: svako upozorenje kao {t:machine.alert.warning} ili {t:machine.alert.critical}, svaki kvar s uzrokom, a pod {t:machine.health.failedUnits} sistemske usluge koje su stale s greškom. Upozorenje vodi na stranicu na kojoj se rješava i ondje stoji na vrhu, s gumbom svoje radnje: {t:machine.guest.start} ili {t:machine.guest.restart} za gosta, {t:machine.backup.set} za kopije bez pravila, {t:machine.restart} za poslužitelj koji čeka ponovno pokretanje; uz disk s greškama stoje njegovi podaci.
 2. Ispod su procesor, memorija, diskovi i mreža u zadnjih 90 minuta.
 3. Na poslužitelju {t:machine.allotted} stavlja ono što su dobili gosti uz ono što on ima: za {t:machine.resource.cpu} dodijeljene jezgre od ukupnih {t:machine.cores} poslužitelja i njihovo {t:machine.guest.guarantee}, za memoriju ({t:machine.resource.memory}) dodijeljenu memoriju od one koju gosti smiju imati, njezino jamstvo i koliko {t:machine.allotted.machine} drži za sebe.
 4. {t:machine.guests.down} navodi, sa stanjem i greškom, svakog gosta koji bi trebao raditi, a ne radi.

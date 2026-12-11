@@ -26,9 +26,13 @@ export interface Named {
 /** A technical name as a page shows it, a hostname or the path under `/mnt`: with a capital. */
 export const titled = (path: string) => path.charAt(0).toUpperCase() + path.slice(1);
 
-/** What a dataset goes by under the five names, null for one that carries none. */
+/** What a thing goes by on a page: the name people gave it, else its own with a capital. */
+export const shown = ({ name, title }: { name: string; title?: string }) => title || titled(name);
+
+/** What a dataset goes by: its place under the five names, else the name people gave it, null
+ * for one with neither. */
 export const titleOf = (dataset: Dataset) =>
-  nameOf(dataset) && titled(dataset.mountpoint!.slice('/mnt/'.length));
+  nameOf(dataset) ? titled(dataset.mountpoint!.slice('/mnt/'.length)) : dataset.title || null;
 
 const nameOf = ({ mountpoint = '' }: Dataset): StorageName | null =>
   NAMES.find((name) => `${mountpoint}/`.startsWith(`/mnt/${name}/`)) ?? null;

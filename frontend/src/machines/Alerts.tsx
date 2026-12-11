@@ -1,15 +1,18 @@
+import type { ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { useI18n } from '../i18n';
-import { useAlerts, type Alert } from './api';
-import { UpdatesOn } from './GuestSettings';
-import { card, Failure, Pill, useFormats } from './parts';
+import { useAlerts } from './api';
+import { Fault, Place, placeOf } from './Fault';
+import { card, Failure } from './parts';
 
-/** What needs the machine's manager now; nothing while nothing does. */
-export function Alerts() {
+/** What needs the machine's manager now, or of it what is settled on the page `at`; nothing while
+ * nothing does. */
+export function Alerts({ at }: { at?: string }) {
   const { t } = useI18n();
   const alerts = useAlerts();
   if (!alerts.data) return <Failure error={alerts.error} />;
   const raised = alerts.data
-    .filter((alert) => !alert.cleared_at)
+    .filter((alert) => !alert.cleared_at && (at === undefined || placeOf(alert) === at))
     .sort(
       (a, b) =>
         Number(b.severity === 'critical') - Number(a.severity === 'critical') ||
@@ -18,10 +21,10 @@ export function Alerts() {
   if (raised.length === 0) return null;
   return (
     <section className={card} aria-label={t('machine.alerts')}>
-      <h2 className="text-base font-semibold">{t('machine.alerts')}</h2>
+      {at === undefined && <h2 className="text-base font-semibold">{t('machine.alerts')}</h2>}
       <ul className="flex flex-col gap-2">
         {raised.map((alert) => (
-          <AlertRow key={alert.id} alert={alert} />
+          <Fault key={alert.id} alert={alert} />
         ))}
       </ul>
     </section>
@@ -45,7 +48,7 @@ export function ClearedAlerts() {
         </summary>
         <ul className="mt-2 flex flex-col gap-2">
           {cleared.map((alert) => (
-            <AlertRow key={`${alert.id}-${alert.raised_at}`} alert={alert} />
+            <Fault key={`${alert.id}-${alert.raised_at}`} alert={alert} />
           ))}
         </ul>
       </details>
@@ -53,20 +56,22 @@ export function ClearedAlerts() {
   );
 }
 
-function AlertRow({ alert }: { alert: Alert }) {
-  const { t } = useI18n();
-  const format = useFormats();
+/** Around every page of a machine, whose root is `base`: the faults settled on the open page stand
+ * above it, each with what can be done about it. The overview lists them all itself. */
+export function Placed({ base, children }: { base: string; children: ReactNode }) {
+  const at = useLocation()
+    .pathname.slice(base.length)
+    .replace(/^\/+|\/+$/g, '');
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-      <Pill tone={alert.cleared_at ? 'quiet' : alert.severity === 'critical' ? 'bad' : 'quiet'}>
-        {t(`machine.alert.${alert.severity}`)}
-      </Pill>
-      <span className={alert.cleared_at ? 'text-muted' : ''}>{alert.text}</span>
-      <span className="text-xs text-muted">
-        {format.date(alert.raised_at)}
-        {alert.cleared_at && ` – ${format.date(alert.cleared_at)}`}
-      </span>
-      {alert.kind === 'guest-updates' && !alert.cleared_at && <UpdatesOn guest={alert.subject} />}
-    </li>
+    <Place value={{ base, at }}>
+      {at ? (
+        <div className="flex flex-col gap-4">
+          <Alerts at={at} />
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </Place>
   );
 }

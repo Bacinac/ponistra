@@ -8,9 +8,9 @@
   "quiet": [],
   "describes": {
     "frontend/src/machines/Guest.tsx#Guest": "ac6219d29239",
-    "frontend/src/machines/Guest.tsx#GuestParts": "2e075f162ab3",
+    "frontend/src/machines/Guest.tsx#GuestParts": "efd45131b408",
     "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",
-    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "69290eb5bdd0",
+    "frontend/src/machines/GuestSettings.tsx#GuestSettings": "c9550d8f2f9b",
     "frontend/src/machines/GuestSettings.tsx#UpdatesState": "7947d5625ef4",
     "frontend/src/machines/Resources.tsx#ResourceFields": "6a8ea756940d",
     "frontend/src/machines/Console.tsx#Console": "62c4e5656c74",

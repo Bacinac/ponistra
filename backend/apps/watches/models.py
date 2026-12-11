@@ -1,5 +1,6 @@
-"""What Ponistra watches beside its own computers: addresses it asks, jobs that must report to a
-secret address (AL3), and servers without Ponistra OS that send their state there (AL6). An
+"""What Ponistra watches beside its own computers: addresses it asks, tunnels whose keeper it asks
+(AL9), jobs that must report to a secret address (AL3), and servers without Ponistra OS that send
+their state there (AL6). An
 administrator sets them up, and the administrators hear of what fails."""
 
 from django.conf import settings
@@ -10,6 +11,7 @@ from django.db.models.functions import Lower
 class Watch(models.Model):
     class Kind(models.TextChoices):
         ADDRESS = "address"
+        TUNNEL = "tunnel"
         JOB = "job"
         SERVER = "server"
 
@@ -30,6 +32,12 @@ class Watch(models.Model):
     every = models.PositiveIntegerField(default=60)
     timeout = models.PositiveIntegerField(default=48)
     retries = models.PositiveSmallIntegerField(default=2)
+    # An address that answers, yet takes more than `slow` milliseconds, is slow; 0 judges no time.
+    slow = models.PositiveIntegerField(default=0)
+    # A tunnel: `target` is its name with the `provider` that keeps it (`tunnels.ADAPTERS`), in
+    # the `account` it was found in.
+    provider = models.CharField(max_length=16, blank=True)
+    account = models.CharField(max_length=64, blank=True)
     # A job or a server: the secret of its address, and the seconds it may stay silent.
     digest = models.CharField(max_length=64, blank=True)
     secret = models.BinaryField(null=True)
@@ -41,9 +49,12 @@ class Watch(models.Model):
     detail = models.CharField(max_length=250, blank=True)
     heard_at = models.DateTimeField(null=True)
     # What every ask of an address writes, so a change of these alone tells the pages nothing
-    # (migration 0001).
+    # (migration 0002): `took` is the milliseconds of its last answer, `times` those of its last
+    # `state.TIMES` answers.
     checked_at = models.DateTimeField(null=True)
     failures = models.PositiveIntegerField(default=0)
+    took = models.PositiveIntegerField(null=True)
+    times = models.JSONField(default=list)
     # A server's last report as read, and what is wrong there by its key.
     report = models.JSONField(default=dict)
     faults = models.JSONField(default=dict)

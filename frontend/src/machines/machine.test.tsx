@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
-import { browser } from './api';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { browser, MachineContext, newMachineQueryClient, type MachineApi } from './api';
+import { GuestStandby } from './Standby';
 import { MachinePage } from './MachinePage';
 import { MACHINE_ROUTES } from './routes';
 import { MachineSlots, type Slots } from './slots';
@@ -223,7 +225,7 @@ test('the overview shows what is wrong; the desktop has no guests and its interf
   expect(calls.some((call) => call.path === '/api/v1/guests')).toBe(false);
   await router.navigate('/system');
   expect(await screen.findByText(/Ponistra OS 45\.3 · desktop/)).toBeTruthy();
-  const wifi = within((await screen.findByText('wlp1s0')).closest('tr')!);
+  const wifi = within((await screen.findByText('Wlp1s0')).closest('tr')!);
   expect(wifi.getByText('Wi-Fi')).toBeTruthy();
   expect(wifi.getByText('192.168.1.14/24')).toBeTruthy();
 });
@@ -308,7 +310,7 @@ test("what Ponistra adds stands in a guest's row, on its page, on Overview and a
   await user.click(screen.getByRole('tab', { name: 'Details' }));
   expect(screen.queryByRole('button', { name: 'containers of web' })).toBeNull();
   await router.navigate('/guests');
-  const row = (await screen.findByRole('link', { name: 'db' })).closest('tr')!;
+  const row = (await screen.findByRole('link', { name: 'Db' })).closest('tr')!;
   expect(within(row).getByText('count of db')).toBeTruthy();
 
   cleanup();
@@ -325,7 +327,7 @@ test("what Ponistra adds stands in a guest's row, on its page, on Overview and a
     'GET /api/v1/recipes': { body: [] },
   });
   open('/guests');
-  await screen.findByRole('link', { name: 'web' });
+  await screen.findByRole('link', { name: 'Web' });
   expect(screen.queryByRole('columnheader', { name: 'Containers' })).toBeNull();
 });
 
@@ -868,7 +870,7 @@ test('guests stand by kind with what they run, their owner and their last copy',
   expect((await workspaces.findByText(/Failed/)).getAttribute('title')).toBe(
     'repository unreachable',
   );
-  expect((await group('Build')).getByRole('link', { name: 'imported' })).toBeTruthy();
+  expect((await group('Build')).getByRole('link', { name: 'Imported' })).toBeTruthy();
 });
 
 test('a guest shows the addresses it is reached at, not those of its Docker networks', async () => {
@@ -904,12 +906,12 @@ test('a guest shows the addresses it is reached at, not those of its Docker netw
     [...(await screen.findByRole('link', { name })).closest('tr')!.querySelectorAll('td.font-mono')]
       .map((cell) => [cell.textContent, cell.getAttribute('title')])
       .flat();
-  expect(await shown('web')).toEqual(['192.168.1.104', '192.168.1.104']);
-  expect(await shown('router')).toEqual([
+  expect(await shown('Web')).toEqual(['192.168.1.104', '192.168.1.104']);
+  expect(await shown('Router')).toEqual([
     '192.168.1.1192.168.1.252+1',
     '192.168.1.1\n192.168.1.252\n192.168.10.1',
   ]);
-  expect((await shown('off'))[0]).toBe('—');
+  expect((await shown('Off'))[0]).toBe('—');
 });
 
 test("another account's guest offers no console, and its exception and copies are the guest's", async () => {
@@ -1208,7 +1210,7 @@ test('a pool opens to the disks that carry it and its scrub, a disk in no pool s
     'POST /api/v1/pools/tank/scrub': { status: 202, body: {} },
   });
   open('/storage');
-  const pool = await screen.findByRole('button', { name: 'tank' });
+  const pool = await screen.findByRole('button', { name: 'Tank' });
   expect(screen.getByText('1,000 GB')).toBeTruthy();
   expect(screen.getByText('sdb')).toBeTruthy();
   expect(screen.queryByText('sda')).toBeNull();
@@ -1391,7 +1393,9 @@ test('the copies kept here show their age and source, start by hand and say why 
   const user = userEvent.setup();
   stub({
     ...signedIn('base'),
-    'GET /api/v1/guests': { body: [guest('web'), guest('db')] },
+    'GET /api/v1/guests': {
+      body: [guest('web'), guest('db'), guest('files', { title: 'Archive', status: 'Stopped' })],
+    },
     'GET /api/v1/recipes': { body: [] },
     'GET /api/v1/image': { body: image() },
     'GET /api/v1/backup': { body: backup },
@@ -1434,12 +1438,12 @@ test('the copies kept here show their age and source, start by hand and say why 
   const copies = within(
     await screen.findByRole('region', { name: 'Standby copies on this machine' }),
   );
-  const files = within(copies.getByText('files').closest('tr')!);
+  const files = within(copies.getByText('Archive').closest('tr')!);
   expect(files.getByText('3 hours ago')).toBeTruthy();
   expect(files.getByText('pair-b')).toBeTruthy();
   expect(files.getByText('Automatic')).toBeTruthy();
   expect(files.getByText('Silent')).toBeTruthy();
-  const mail = within(copies.getByText('mail').closest('tr')!);
+  const mail = within(copies.getByText('Mail').closest('tr')!);
   expect(mail.getByRole('button', { name: 'Start standby' })).toHaveProperty('disabled', true);
   expect(mail.getAllByText('the source still answers').length).toBeGreaterThan(0);
   expect((await screen.findByText('Held')).closest('[title]')?.getAttribute('title')).toBe(
@@ -1499,6 +1503,112 @@ test("a guest's standby is set with how its copy starts and keeps the networks i
       start: 'auto',
       networks: { eth0: { network: 'lan' } },
     }),
+  );
+});
+
+test('a machine keeping copies is added by its token and removed once no standby is on it', async () => {
+  const user = userEvent.setup();
+  const kept = [
+    { name: 'pair-b', addresses: ['10.0.0.2'], joined_at: hoursAgo(100) },
+    { name: 'pair-c', addresses: ['10.0.0.3'], joined_at: hoursAgo(100) },
+  ];
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [guest('web', { title: 'Shop' })] },
+    'GET /api/v1/recipes': { body: [] },
+    'GET /api/v1/image': { body: image() },
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/transfer/copies': { body: [] },
+    'GET /api/v1/transfer/standby': {
+      body: [{ guest: 'web', target: 'pair-b', interval: '1h', start: 'manual' }],
+    },
+    'GET /api/v1/transfer/targets': { body: kept },
+    'POST /api/v1/transfer/targets': { body: kept[0] },
+    'DELETE /api/v1/transfer/targets/pair-c': {
+      body: { trust_left: 'ponistra-standby-office-pc' },
+    },
+  });
+  open('/guests');
+  const section = within(
+    await screen.findByRole('region', { name: 'Machines keeping standby copies' }),
+  );
+  const used = within((await section.findByText('pair-b')).closest('tr')!);
+  expect(used.getByText('Shop')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Send guests' }));
+  const sending = within(await screen.findByRole('dialog'));
+  expect(sending.getByRole('checkbox', { name: /^Shop/ })).toBeTruthy();
+  await user.click(sending.getByRole('button', { name: 'Cancel' }));
+  expect(used.getByRole('button', { name: 'Remove machine' })).toHaveProperty('disabled', true);
+
+  await user.click(section.getByRole('button', { name: 'Add machine' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Add' })).toHaveProperty('disabled', true);
+  await user.type(dialog.getByLabelText('Token from the receiving machine'), ' secret ');
+  await user.click(dialog.getByRole('button', { name: 'Add' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ token: 'secret' }),
+  );
+
+  const free = within(section.getByText('pair-c').closest('tr')!);
+  await user.click(free.getByRole('button', { name: 'Remove machine' }));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove machine' }),
+  );
+  expect(
+    await section.findByText('It did not answer and still trusts ponistra-standby-office-pc'),
+  ).toBeTruthy();
+});
+
+test('through Ponistra a standby is set on a server it offers, joined without a token', async () => {
+  const user = userEvent.setup();
+  const sent: unknown[] = [];
+  const api: MachineApi = {
+    base: '/api/computers/1/agent',
+    throughPonistra: true,
+    get: async <T,>(path: string) =>
+      (path === '/v1/transfer/targets'
+        ? [{ name: 'pair-b', addresses: [], joined_at: hoursAgo(1) }]
+        : path === '/v1/guests/web'
+          ? guest('web', { title: 'Shop' })
+          : []) as T,
+    send: async <T,>(method: string, path: string, body?: unknown) => {
+      sent.push([method, path, body]);
+      return {} as T;
+    },
+    upload: () => Promise.reject(new Error('unused')),
+    targets: {
+      offered: async () => [
+        { id: 'b', name: 'pair-b', title: 'Pair B' },
+        { id: 'c', name: 'dev', title: 'Dev' },
+      ],
+      join: async (computer) => {
+        sent.push(['join', computer]);
+        return { name: 'dev', addresses: ['10.0.0.3'], joined_at: hoursAgo(0) };
+      },
+    },
+  };
+  render(
+    <I18nProvider unchosen="en">
+      <QueryClientProvider client={newMachineQueryClient()}>
+        <MachineContext.Provider value={api}>
+          <GuestStandby guest="web" />
+        </MachineContext.Provider>
+      </QueryClientProvider>
+    </I18nProvider>,
+  );
+  await user.click(await screen.findByRole('button', { name: 'Set standby' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Set standby · Shop' }));
+  const select = dialog.getByLabelText('Machine keeping the copy') as HTMLSelectElement;
+  await waitFor(() =>
+    expect([...select.options].map((option) => option.value)).toEqual(['pair-b', 'dev']),
+  );
+  await user.selectOptions(select, 'dev');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(sent).toEqual([
+      ['join', 'c'],
+      ['PUT', '/v1/transfer/standby/web', { target: 'dev', interval: '1h', start: 'manual' }],
+    ]),
   );
 });
 
@@ -1687,7 +1797,7 @@ test("an older agent's guests stay listed, and where their resources would be it
   const user = userEvent.setup();
   const outdated =
     'Update Ponistra OS on this computer to see and set the processors and memory of its guests.';
-  expect(await screen.findByRole('link', { name: 'web' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Web' })).toBeTruthy();
   expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(outdated);
   expect(screen.getByText('2.00 GB')).toBeTruthy();
 
@@ -1730,6 +1840,57 @@ test('an alert of a guest without its own updates turns them on; an older image 
   await user.click(await screen.findByRole('button', { name: 'Turn on' }));
   expect(await screen.findByText('no package archive answers')).toBeTruthy();
   expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
+});
+
+test('a fault leads to the page it is settled on and stands above it with what can be done', async () => {
+  const alert = (kind: string, subject: string, text: string) => ({
+    id: subject ? `${kind}:${subject}` : kind,
+    kind,
+    subject,
+    severity: 'warning',
+    text,
+    raised_at: '2026-12-08T09:00:00Z',
+  });
+  const faults = {
+    ...signedIn('base'),
+    'GET /api/v1/alerts': {
+      body: [
+        alert('guest-updates', 'web', 'Guest web waits for a restart to finish its updates'),
+        alert('backup', '', 'No backup rule: web not copied off the machine'),
+        alert('update', '', 'A restart applies 1.0.5'),
+      ],
+    },
+    'GET /api/v1/tasks': { body: [] },
+    'GET /api/v1/backup': { body: { rule: null, running: false } },
+    'GET /api/v1/guests/web/updates': {
+      body: { unattended: true, restart_since: '2026-12-07T09:00:00Z' },
+    },
+    'POST /api/v1/guests/web/restart': { status: 202, body: {} },
+  };
+  stub(faults);
+  open();
+  const user = userEvent.setup();
+  const all = within(await screen.findByRole('region', { name: 'Alerts' }));
+  const href = (name: RegExp) => all.getByRole('link', { name }).getAttribute('href');
+  expect(href(/^Guest web waits/)).toBe('/guests/web');
+  expect(href(/^No backup rule/)).toBe('/backups');
+  expect(href(/^A restart applies/)).toBe('/system');
+  expect((await all.findByRole('link', { name: 'Set up backups' })).getAttribute('href')).toBe(
+    '/backups?backup=',
+  );
+  await user.click(await all.findByRole('button', { name: 'Restart' }));
+  await waitFor(() =>
+    expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/guests/web/restart', body: {} }),
+  );
+
+  cleanup();
+  stub(faults);
+  open('/system');
+  const placed = within(await screen.findByRole('region', { name: 'Alerts' }));
+  expect(placed.getAllByRole('listitem')).toHaveLength(1);
+  expect(placed.getByText('A restart applies 1.0.5').closest('a')).toBeNull();
+  await user.click(placed.getByRole('button', { name: 'Restart server' }));
+  await screen.findByRole('alertdialog', { name: 'Restart server: office-pc' });
 });
 
 test('temperatures stand by device, the processor first, with their course once the machine keeps one', async () => {
@@ -1780,4 +1941,59 @@ test('temperatures stand by device, the processor first, with their course once 
     true,
     false,
   ]);
+});
+
+test('a guest goes by the name people gave it, its own in Details, and is renamed from its row', async () => {
+  const user = userEvent.setup();
+  let title = 'Web shop';
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': () => ({ body: [guest('web', { title }), guest('db')] }),
+    'GET /api/v1/recipes': { body: [] },
+    'PUT /api/v1/guests/web': (init) => {
+      title = JSON.parse(String(init.body)).title;
+      return { body: guest('web', title ? { title } : {}) };
+    },
+  });
+  open('/guests');
+  expect(await screen.findByRole('link', { name: 'Db' })).toBeTruthy();
+  fireEvent.contextMenu(screen.getByRole('link', { name: 'Web shop' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  const name = within(screen.getByRole('dialog')).getByLabelText('Name') as HTMLInputElement;
+  expect([name.value, name.placeholder]).toEqual(['Web shop', 'Web']);
+  await user.clear(name);
+  await user.type(name, 'Shop{Enter}');
+  expect(await screen.findByRole('link', { name: 'Shop' })).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ title: 'Shop' });
+});
+
+test('a pool renamed on an agent that keeps no titles says to update Ponistra OS', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/hardware': { body: { temperatures: [], disks: [], pools: [], errors: [] } },
+    'GET /api/v1/datasets': { body: [] },
+    'GET /api/v1/pools': {
+      body: [
+        {
+          name: 'tank',
+          health: 'ONLINE',
+          size: 4e12,
+          allocated: 1e12,
+          free: 3e12,
+          capacity: 25,
+          fragmentation: 3,
+        },
+      ],
+    },
+    'PUT /api/v1/pools/tank': { body: { name: 'tank' } },
+  });
+  open('/storage');
+  fireEvent.contextMenu(await screen.findByRole('button', { name: 'Tank' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  await user.type(within(screen.getByRole('dialog')).getByLabelText('Name'), 'Data{Enter}');
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    "The computer's version of Ponistra OS does not support this yet.",
+  );
 });

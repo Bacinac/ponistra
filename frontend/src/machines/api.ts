@@ -18,6 +18,16 @@ export interface MachineApi {
   send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T>;
   /** A file sent as it is, telling `progress` the share sent so far. */
   upload<T>(path: string, file: Blob, progress: (share: number) => void): Promise<T>;
+  /** Through Ponistra only: the other servers it can join to this one as keepers of standby
+   * copies, and the joining of one, its token passed between the two by Ponistra. */
+  targets?: { offered(): Promise<Offered[]>; join(computer: string): Promise<Target> };
+}
+
+/** A server Ponistra can join as a keeper of standby copies, `name` its host name. */
+export interface Offered {
+  id: string;
+  name: string;
+  title: string;
 }
 
 export class MachineError extends Error {
@@ -293,6 +303,8 @@ export interface GuestUsage {
 
 export interface Guest {
   name: string;
+  /** The name people read instead of its own, while one is chosen. */
+  title?: string;
   kind: 'lxc' | 'vm';
   recipe: string;
   status: string;
@@ -452,6 +464,8 @@ export interface Alert {
 
 export interface Pool {
   name: string;
+  /** The name people read instead; absent while none is chosen or the agent is older. */
+  title?: string;
   health: string;
   size: number;
   allocated: number;
@@ -501,6 +515,7 @@ export interface NetworkConfig {
 
 export interface NetworkLink {
   name: string;
+  title?: string;
   kind: 'port' | 'bridge' | 'vlan';
   mac: string;
   carrier: boolean;
@@ -621,6 +636,7 @@ export interface BackupDisk {
 /** A ZFS dataset of the machine's data. */
 export interface Dataset {
   name: string;
+  title?: string;
   type: 'filesystem' | 'volume';
   used: number;
   /** Holds Incus' guests, which the backup rule copies one by one. */
@@ -856,6 +872,27 @@ export const useStandbyCopies = () => useMachineQuery<StandbyCopy[]>('/v1/transf
 
 export const useTargets = () => useMachineQuery<Target[]>('/v1/transfer/targets');
 
+/** The servers Ponistra offers as keepers of copies; none on the machine's own page. */
+export function useOffered() {
+  const api = useMachineApi();
+  return useQuery<Offered[], Error>({
+    queryKey: [...key(api, '/v1/transfer/targets'), 'offered'],
+    queryFn: () => api.targets!.offered(),
+    enabled: !!api.targets,
+  });
+}
+
+/** What names a machine to join as a keeper of copies: one Ponistra offers, or the token of its
+ * Receive guests. */
+export type Keeper = { computer: string } | { token: string };
+
+export const joined = (api: MachineApi, keeper: Keeper) =>
+  'computer' in keeper
+    ? api.targets!.join(keeper.computer)
+    : api.send<Target>('POST', '/v1/transfer/targets', keeper);
+
+export const targetPath = (name: string) => `/v1/transfer/targets/${encodeURIComponent(name)}`;
+
 export const useHardware = () => useMachineQuery<HardwareState>('/v1/hardware');
 
 export const useAlerts = () => useMachineQuery<Alert[]>('/v1/alerts', { refetchInterval: MINUTE });
@@ -894,6 +931,22 @@ export function useMachineWrite<V, R = unknown>(
     onSettled: () => client.invalidateQueries({ queryKey: ['machine', api.base] }),
   });
 }
+
+/** Gives what `path` names the title people read, `""` taking it away. An agent older than the
+ * title has no such route, or answers without the title as it skips the field. */
+export const useRenamed = (path: string, onDone?: () => void) =>
+  useMachineWrite(async (api, title: string) => {
+    const answer = await api.send<{ title?: string } | null>('PUT', path, { title });
+    if ((answer?.title ?? '') !== title) throw new MachineError(405, '');
+  }, onDone);
+
+export const poolPath = (name: string) => `/v1/pools/${encodeURIComponent(name)}`;
+
+/** A dataset's whole name is its path, slashes and all. */
+export const datasetPath = (name: string) =>
+  `/v1/datasets/${name.split('/').map(encodeURIComponent).join('/')}`;
+
+export const linkPath = (name: string) => `/v1/network/links/${encodeURIComponent(name)}`;
 
 export const guestPath = (name: string) => `/v1/guests/${encodeURIComponent(name)}`;
 

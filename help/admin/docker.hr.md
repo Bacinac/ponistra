@@ -31,7 +31,7 @@ U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u 
 ### Stranica domaćina
 
 1. Otvorite je retkom domaćina ili gumbom {t:docker.host} u Datotekama. Na vrhu su grafovi CPU-a, memorije, diska i mreže za zadnji dan.
-2. {t:docker.kind.containers} ima redak za svaki stog, a kontejneri izvan stogova su pod {t:docker.noStack}. Svaki kontejner ima kvadratić koji vodi na njegovu stranicu. Ispod stoga vide se samo kontejneri u kvaru; za sve pritisnite naziv stoga.
+2. {t:docker.kind.containers} ima redak za svaki stog, a kontejneri izvan stogova su pod {t:docker.noStack}. Svaki kontejner ima kvadratić koji vodi na njegovu stranicu. Ispod stoga vide se samo kontejneri u kvaru; za sve pritisnite naziv stoga. Desni klik ili dugi pritisak na redak stoga ili kontejnera nudi {t:computers.rename}: naziv po želji čuva Ponistra, a Dockerov ostaje isti i stoji u retku stoga ispod naziva.
 3. Gumbi u retku stoga su {t:docker.verb.up}, {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} i {t:docker.verb.down}. Prije zaustavljanja prozor kaže: {t:docker.warning.stop} Prije spuštanja: {t:docker.warning.down} {t:docker.verb.up} traži potvrdu samo kad bi uz to uklonio kontejnere, i navodi ih. Gumbi su zasivljeni kao u Datotekama.
 4. Gumbi u retku kontejnera su {t:docker.logs}, {t:docker.shell}, {t:docker.restart} i {t:docker.stop} ili {t:docker.start}; {t:docker.restart} je zasivljen dok je kontejner zaustavljen.
 5. {t:docker.kind.images}, {t:docker.kind.volumes} i {t:docker.kind.networks} složeni su pod {t:docker.notInUse} i {t:docker.inUse}, s brojem i, za slike, veličinom. Pojedinačnu stavku koja se ne koristi uklanjate s {t:docker.remove}.
@@ -39,7 +39,7 @@ U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u 
 
 ### Stranica kontejnera
 
-1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.stop} ili {t:docker.start}, {t:docker.restart}, {t:docker.pause} ili {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner.
+1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.stop} ili {t:docker.start}, {t:docker.restart}, {t:docker.pause} ili {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner. {t:computers.rename} je i ovdje na desnom kliku ili dugom pritisku na naziv; Dockerov naziv stoji pod {t:machine.guest.details} kao {t:machine.name.technical}.
 2. Grafovi pokazuju koliko je trošio zadnji dan.
 3. {t:docker.logs} pokazuje zadnjih 500 redaka zapisa i dopisuje nove dok je otvoren.
 4. {t:machine.guest.details} navodi {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} i, za kontejner koji je završio, {t:docker.exitCode}.

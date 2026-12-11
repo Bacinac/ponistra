@@ -5,6 +5,7 @@ import { Failing, failing } from '../containers/guest';
 import { ContainersTile, DockerLine, ServerLines } from '../containers/line';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
+import { placeOf } from '../machines/Fault';
 import { Line, Measure, Tile } from '../machines/Line';
 import { Pill, useFormats } from '../machines/parts';
 import { ServerLine, useServers, useServerUrgent } from '../watches/servers';
@@ -75,14 +76,15 @@ interface Urgency {
   said: ReactNode;
 }
 
-/** What of a computer cannot wait, each in a line of its own: alerts, a server off, what slows it
- * down, a full disk, failed backups, and guests that do not run where they should. */
+/** What of a computer cannot wait, each in a line of its own that opens where it is settled:
+ * alerts, a server off, what slows it down, a full disk, failed backups, and guests that do not
+ * run where they should. */
 function urgent(computer: Computer, summary: Summary | undefined, t: (key: MessageKey) => string) {
   if (computer.replaced_by || computer.left_at) return [];
   const href = `/computers/${computer.id}`;
   const found: { to: string; said: string }[] = raised(computer)
     .filter((alert) => alert.severity !== 'info')
-    .map((alert) => ({ to: href, said: alert.text }));
+    .map((alert) => ({ to: `${href}/${placeOf(alert)}`.replace(/\/$/, ''), said: alert.text }));
   if (!computer.connected && !resting(computer))
     found.push({ to: href, said: t('computers.offline') });
   for (const cause of summary?.causes ?? [])
@@ -128,11 +130,18 @@ function Urgent({ found }: { found: Urgency[] }) {
     >
       <ul className="flex flex-col gap-1">
         {found.map((each) => (
-          <li key={each.key} className="flex gap-x-3 max-sm:flex-col">
-            <Link to={each.to} className="w-32 shrink-0 truncate font-semibold hover:underline">
+          <li
+            key={each.key}
+            className="relative -mx-2 flex gap-x-3 rounded px-2 hover:bg-hover max-sm:flex-col"
+          >
+            {/* The whole line opens the fault; links within what is said stay above it. */}
+            <Link
+              to={each.to}
+              className="w-32 shrink-0 truncate font-semibold after:absolute after:inset-0"
+            >
               {each.name}
             </Link>
-            <span className="min-w-0">{each.said}</span>
+            <span className="min-w-0 [&_a]:relative">{each.said}</span>
           </li>
         ))}
       </ul>
