@@ -11,7 +11,7 @@
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
     "workspace/chats.mjs": "3732b7797e63",
     "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "f7a30db8ba29",
-    "frontend/src/workspaceLimits.tsx#AccountLimits": "54acc4d229a6",
+    "frontend/src/workspaceLimits.tsx#AccountLimits": "b3df9f634395",
     "backend/apps/workspace/accounts.py": "2dcbeabda5e1",
     "backend/apps/workspace/views.py#account": "6ec56f0bbd99",
     "workspace/accounts.mjs": "cfe38ed12912"

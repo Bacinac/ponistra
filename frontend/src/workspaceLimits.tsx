@@ -37,6 +37,9 @@ const NAMED: Record<'session' | 'week', MessageKey> = {
 // As the owner's push says the weekly limit runs out (`notices.LIMITED`).
 const NEAR = 80;
 
+// A window's name never takes the meter's room, however long the plan calls it.
+const WINDOWS = 'grid-cols-[fit-content(4.5rem)_minmax(0,1fr)_auto_auto]';
+
 export const HEADING = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
 
 function useWhen() {
@@ -78,7 +81,9 @@ function Window({ limit }: { limit: Limit }) {
   const resets = t('workspace.limits.resets').replace('{when}', when(limit.resets));
   return (
     <>
-      <span className="truncate leading-4 text-muted">{label}</span>
+      <span title={label} className="truncate leading-4 text-muted">
+        {label}
+      </span>
       <span
         role="meter"
         aria-label={label}
@@ -156,7 +161,7 @@ export function Limits({
       <div
         onClick={() => !measuring && onMeasure?.()}
         title={t('workspace.limits.measure')}
-        className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
+        className={`grid ${WINDOWS} items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
       >
         {usage.windows.map((limit) => (
           <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} />
@@ -234,7 +239,7 @@ export function AccountLimits({
       <div
         onClick={() => !measuring && onMeasure?.()}
         title={t('workspace.limits.measure')}
-        className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
+        className={`grid ${WINDOWS} items-center gap-x-2 gap-y-1 ${onMeasure ? 'cursor-pointer' : ''}`}
       >
         {accounts.map((account, index) => {
           const windows = account.usage?.windows ?? [];
