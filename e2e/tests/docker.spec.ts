@@ -120,7 +120,9 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
 
   await page.goto(`/computers/containers/${locationId}`);
   await expect(page.getByText(/Docker \d+\.\d+/)).toBeVisible();
-  const line = page.getByRole('article', { name: folder, exact: true });
+  // A stack and a container nobody named go by their own name with a capital.
+  const shown = `S${stamp}`;
+  const line = page.getByRole('article', { name: shown, exact: true });
   await expect(line).toContainText('1 / 1');
   await line.getByRole('button', { name: folder }).click();
   const container = page.getByRole('article', { name: `${folder}-app-1` });
@@ -131,7 +133,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
 
   await page.getByRole('tab', { name: 'Kontejneri' }).click();
   await line.getByRole('button', { name: folder }).click();
-  await container.getByRole('link', { name: `${folder}-app-1`, exact: true }).click();
+  await container.getByRole('link', { name: `${shown}-app-1`, exact: true }).click();
   await expect(page.getByRole('tabpanel', { name: 'Zapisi' })).toContainText('zdravo');
   await page.getByRole('button', { name: 'Ponovno pokreni' }).click();
   await page.getByRole('tab', { name: 'Pojedinosti' }).click();
