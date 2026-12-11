@@ -8,7 +8,7 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 
 1. On {t:machine.page.guests} press the guest's name. Its state stands beside the name; while an action runs, its button says {t:machine.guest.starting} or {t:machine.guest.stopping} or {t:machine.guest.restarting} A right click or a long press on the name offers {t:computers.rename}; a name of your choice leaves the guest's name on the network as it is, which stands under {t:machine.guest.details} as {t:machine.name.technical}.
 2. Under {t:machine.guest.details} are its {t:machine.guest.kind}, the {t:machine.guest.template} it was made from, its {t:machine.guest.description}, processor and memory (what it uses {t:machine.guest.uncached} against its cap while it runs, the same {t:machine.guest.cached}, how far it may grow {t:machine.guest.hotplug} and its {t:machine.guest.peak}), {t:machine.guest.processes} while it runs, whether it {t:machine.guest.updates} ({t:machine.yes} or {t:machine.no}), its {t:machine.guest.snapshotPolicy}, when it was {t:machine.guest.createdAt} and {t:machine.guest.lastUsedAt}.
-3. While it runs, its load is above the tabs, and the tab {t:machine.page.pressure} holds its history as the computer's does. {t:machine.tasks} lists what was done to it and by whom.
+3. While it runs, its load is above the tabs. The memory there is {t:machine.measure.memoryUsed}, drawn against the guest's cap, and its line breaks where it was not measured; on an older Ponistra OS it is the memory with the file cache. The tab {t:machine.page.pressure} holds its history as the computer's does. {t:machine.tasks} lists what was done to it and by whom.
 
 ### Start, stop and console
 

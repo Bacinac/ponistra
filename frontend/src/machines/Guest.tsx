@@ -27,7 +27,7 @@ import {
 import { Firewall } from './Firewall';
 import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestRename, statusTone } from './Guests';
-import { Load, machinePoints } from './Load';
+import { Load, guestPoints } from './Load';
 import { shown } from './names';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
@@ -67,7 +67,7 @@ function GuestLoad({ guest }: { guest: GuestData }) {
         <Sampled query={history}>
           {(points) => (
             <Load
-              points={machinePoints(points, resources.cpu.cores)}
+              points={guestPoints(points, resources.cpu.cores)}
               memory={resources.memory.limit}
             />
           )}

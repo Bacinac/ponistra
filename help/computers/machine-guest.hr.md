@@ -8,7 +8,7 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 
 1. Na stranici {t:machine.page.guests} pritisnite ime gosta. Uz ime stoji njegovo stanje; dok radnja traje, njezin gumb kaže {t:machine.guest.starting} ili {t:machine.guest.stopping} ili {t:machine.guest.restarting} Desni klik ili dugi pritisak na ime nudi {t:computers.rename}; naziv po želji ne mijenja naziv gosta u mreži, koji stoji pod {t:machine.guest.details} kao {t:machine.name.technical}.
 2. Pod {t:machine.guest.details} su redci {t:machine.guest.kind}, {t:machine.guest.template} iz kojeg je nastao, {t:machine.guest.description}, procesor i memorija (koliko je dok radi koristi {t:machine.guest.uncached} prema stropu, isto to {t:machine.guest.cached}, koliko smije narasti, {t:machine.guest.hotplug}, i njezin {t:machine.guest.peak}), {t:machine.guest.processes} dok radi, redak {t:machine.guest.updates} ({t:machine.yes} ili {t:machine.no}), {t:machine.guest.snapshotPolicy}, kad je {t:machine.guest.createdAt} i {t:machine.guest.lastUsedAt}.
-3. Dok radi, njegovo je opterećenje iznad kartica, a kartica {t:machine.page.pressure} drži njegovu povijest kao i za računalo. {t:machine.tasks} navode što mu je učinjeno i tko je to učinio.
+3. Dok radi, njegovo je opterećenje iznad kartica. Memorija je ondje {t:machine.measure.memoryUsed}, nacrtana prema stropu gosta, a crta joj se prekida gdje nije izmjerena; na starijem Ponistra OS-u to je memorija s predmemorijom datoteka. Kartica {t:machine.page.pressure} drži njegovu povijest kao i za računalo. {t:machine.tasks} navode što mu je učinjeno i tko je to učinio.
 
 ### Pokretanje, zaustavljanje i konzola
 

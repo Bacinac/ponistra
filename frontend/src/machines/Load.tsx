@@ -10,6 +10,9 @@ export interface Point {
   at: string;
   cpu: number;
   memory: number;
+  /** The part of `memory` that is no file cache, where the source measures it apart: the one
+   * drawn against the cap, `null` at a time nobody measured it. */
+  memory_used?: number | null;
   read: number;
   write: number;
   receive: number;
@@ -18,7 +21,21 @@ export interface Point {
 
 /** A machine counts its processor in cores. */
 export const machinePoints = (points: History['points'], cpus: number): Point[] =>
-  points.map(({ at, values }) => ({ ...values, at, cpu: (values.cpu / cpus) * 100 }));
+  points.map(({ at, values }) => ({
+    ...values,
+    at,
+    cpu: (values.cpu / cpus) * 100,
+    // A machine's memory is what its programs hold, drawn against all it has.
+    memory_used: undefined,
+  }));
+
+/** A guest's memory is held against its cap without the file cache; an agent that says `0`
+ * did not measure it, and an older one, which says nothing, leaves the memory as it was drawn. */
+export const guestPoints = (points: History['points'], cores: number): Point[] =>
+  machinePoints(points, cores).map((point, at) => {
+    const used = points[at].values.memory_used;
+    return used === undefined ? point : { ...point, memory_used: used || null };
+  });
 
 /** The load of a server, a guest, a Docker host or a container: the same four charts for each,
  * the way to more where there is more. */
@@ -33,7 +50,8 @@ export function Load({
   to?: string;
 }) {
   const format = useFormats();
-  const all = (of: keyof Omit<Point, 'at'>) => points.map((point) => point[of]);
+  const all = (of: keyof Omit<Point, 'at' | 'memory_used'>) => points.map((point) => point[of]);
+  const uncached = points.at(-1)?.memory_used !== undefined;
   return (
     <div className="@container">
       <div className="flex snap-x gap-3 overflow-x-auto @2xl:grid @2xl:grid-cols-2 @6xl:grid-cols-4">
@@ -46,10 +64,17 @@ export function Load({
           whole={100}
         />
         <LoadTile
-          title="machine.resource.memory"
+          title={uncached ? 'machine.measure.memoryUsed' : 'machine.resource.memory'}
           points={points}
           to={to}
-          series={[{ label: 'machine.resource.memory', values: all('memory') }]}
+          series={[
+            uncached
+              ? {
+                  label: 'machine.measure.memoryUsed',
+                  values: points.map((point) => point.memory_used ?? null),
+                }
+              : { label: 'machine.resource.memory', values: all('memory') },
+          ]}
           format={format.space}
           whole={memory}
           least={LEAST.space}
@@ -93,14 +118,17 @@ function LoadTile({
   title: MessageKey;
   points: Point[];
   to?: string;
-  series: { label: MessageKey; values: number[] }[];
+  series: { label: MessageKey; values: (number | null)[] }[];
   format: (value: number) => string;
   whole?: number;
   least?: number;
 }) {
   const { t } = useI18n();
   const named = series.map((each) => ({ ...each, label: t(each.label) }));
-  const last = named.map(({ label, values }) => ({ label, value: format(values.at(-1)!) }));
+  const last = named.map(({ label, values }) => {
+    const value = values.at(-1);
+    return { label, value: value == null ? '—' : format(value) };
+  });
   const single = last.length === 1;
   const shape =
     'flex w-5/6 min-w-0 shrink-0 snap-start flex-col gap-2 rounded-lg border border-line bg-raised p-3 @2xl:w-auto';

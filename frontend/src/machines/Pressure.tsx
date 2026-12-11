@@ -322,7 +322,11 @@ export function PressureHistory({ guest }: { guest?: string }) {
                       .filter((measure) => !old || measure.key !== 'memory_used')
                       .map((measure) => ({
                         label: t(measure.label),
-                        values: points.map((point) => point.values[measure.key] ?? 0),
+                        values: points.map((point) =>
+                          measure.key === 'memory_used'
+                            ? point.values.memory_used || null
+                            : point.values[measure.key],
+                        ),
                       }))}
                     format={units[chart.unit]}
                     least={LEAST[chart.unit as keyof typeof LEAST]}

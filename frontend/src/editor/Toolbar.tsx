@@ -64,6 +64,7 @@ function CommandButton({ command, context }: { command: EditorCommand; context: 
   const label = labelOf(command, t);
   return (
     <IconButton
+      narrow
       label={label}
       title={titled(label, command.keys)}
       aria-pressed={command.active?.(context)}
@@ -212,7 +213,7 @@ function CommandMenu({
             {label}
           </Button>
         ) : (
-          <IconButton label={label} disabled={disabled}>
+          <IconButton narrow label={label} disabled={disabled}>
             <Icon size={16} aria-hidden />
           </IconButton>
         )
@@ -508,7 +509,7 @@ export function Toolbar({ context }: { context: Context }) {
           <Menu
             onCloseFocus={() => refocus(context)}
             trigger={
-              <IconButton label={t('editor.more')}>
+              <IconButton narrow label={t('editor.more')}>
                 <Ellipsis size={16} aria-hidden />
               </IconButton>
             }

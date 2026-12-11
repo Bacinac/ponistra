@@ -2150,3 +2150,67 @@ test('an older agent, which measures no memory without the cache, says to update
   );
   expect(memory.textContent).toContain('with cache 1.80 GB');
 });
+
+const guestLoad = (points: object[]) => {
+  const page = guestPage(points.at(-1)!);
+  return {
+    ...page,
+    'GET /api/v1/pressure/history': {
+      body: {
+        step: 60,
+        points: points.map((values, at) => sample(`2026-11-25T09:0${at}:00Z`, values)),
+      },
+    },
+  };
+};
+
+const lines = (chart: HTMLElement) =>
+  [...chart.querySelectorAll('polyline')].map(
+    (line) => line.getAttribute('points')!.split(' ').length,
+  );
+
+test("a guest's load draws its memory without the cache against its cap, with a gap where it was not measured", async () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+  stub(
+    guestLoad([
+      { memory_used: 0 },
+      { memory_used: 1e9 },
+      { memory_used: 1.1e9 },
+      { memory_used: 0 },
+      { memory_used: 1.2e9 },
+    ]),
+  );
+  open('/guests/web');
+  const chart = await screen.findByRole('img', { name: 'Memory without cache' });
+  // Two points joined, then one alone, drawn as a dot.
+  expect(lines(chart)).toEqual([2, 2]);
+  expect(chart.querySelectorAll('polyline')[1].getAttribute('points')).toMatch(/^(\S+) \1$/);
+  expect(chart.textContent).toContain('2.00 GB');
+  expect(chart.closest('div.rounded-lg')!.textContent).toContain(
+    'Memory without cache1.20 GB/ 2.00 GB',
+  );
+  fireEvent.pointerMove(chart, { clientX: 0 });
+  expect(screen.getByRole('status').textContent).toContain('—');
+  expect(chart.querySelectorAll('circle')).toHaveLength(0);
+  width.mockRestore();
+});
+
+test("a guest's load whose last minute was not measured says so instead of zero", async () => {
+  stub(guestLoad([{ memory_used: 1e9 }, { memory_used: 0 }]));
+  open('/guests/web');
+  const title = await screen.findByText('Memory without cache', { selector: 'span.font-medium' });
+  expect(title.parentElement!.textContent).toBe('Memory without cache—/ 2.00 GB');
+});
+
+test("an older agent's guest keeps its memory with the cache in the load, beside the word to update", async () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+  stub(guestLoad([{}, {}, {}]));
+  open('/guests/web');
+  const chart = await screen.findByRole('img', { name: 'Memory' });
+  expect(lines(chart)).toEqual([3]);
+  expect(chart.closest('div.rounded-lg')!.textContent).toContain('Memory8.00 GB/ 2.00 GB');
+  expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent)).toContain(
+    'Update Ponistra OS on this computer to see the memory without the file cache.',
+  );
+  width.mockRestore();
+});

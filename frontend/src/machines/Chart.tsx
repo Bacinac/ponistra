@@ -4,7 +4,22 @@ import { useI18n } from '../i18n';
 
 export interface Series {
   label: string;
-  values: number[];
+  /** One value per time, `null` where nobody measured it: the line breaks there. */
+  values: (number | null)[];
+}
+
+const measured = (values: (number | null)[]) =>
+  values.filter((value): value is number => value !== null);
+
+/** The stretches of a series that were measured, each with where it starts. */
+function runs(values: (number | null)[]): { from: number; values: number[] }[] {
+  const all: { from: number; values: number[] }[] = [];
+  values.forEach((value, at) => {
+    if (value === null) return;
+    if (at > 0 && values[at - 1] !== null) all.at(-1)!.values.push(value);
+    else all.push({ from: at, values: [value] });
+  });
+  return all;
 }
 
 const PAD = { top: 8, right: 8, bottom: 22, left: 76 };
@@ -40,6 +55,7 @@ export function Plot({
   whole?: number;
   least?: number;
 }) {
+  const said = (value: number | null) => (value === null ? '—' : format(value));
   const { formatTime, formatShortDay } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -54,7 +70,7 @@ export function Plot({
   }, []);
 
   const count = times.length;
-  const top = Math.max(whole ?? least, ...series.flatMap((each) => each.values)) || 1;
+  const top = Math.max(whole ?? least, ...series.flatMap((each) => measured(each.values))) || 1;
   const plotWidth = Math.max(width - PAD.left - PAD.right, 1);
   const plotHeight = height - PAD.top - PAD.bottom;
   const x = (index: number) => PAD.left + (count > 1 ? (index / (count - 1)) * plotWidth : 0);
@@ -115,17 +131,22 @@ export function Plot({
               {when(times[index])}
             </text>
           ))}
-          {series.map((each, index) => (
-            <polyline
-              key={each.label}
-              fill="none"
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              style={{ stroke: onScreen(CHART_COLORS[index]) }}
-              points={each.values.map((value, at) => `${x(at)},${y(value)}`).join(' ')}
-            />
-          ))}
+          {series.map((each, index) =>
+            runs(each.values).map(({ from, values }) => (
+              <polyline
+                key={`${each.label} ${from}`}
+                fill="none"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                style={{ stroke: onScreen(CHART_COLORS[index]) }}
+                // A lone point is drawn twice, so that its round cap shows it.
+                points={(values.length > 1 ? values : [values[0], values[0]])
+                  .map((value, at) => `${x(from + Math.min(at, values.length - 1))},${y(value)}`)
+                  .join(' ')}
+              />
+            )),
+          )}
           {hover !== null && (
             <g>
               <line
@@ -136,17 +157,22 @@ export function Plot({
                 className="stroke-muted"
                 strokeWidth={1}
               />
-              {series.map((each, index) => (
-                <circle
-                  key={each.label}
-                  cx={x(hover)}
-                  cy={y(each.values[hover])}
-                  r={4}
-                  strokeWidth={2}
-                  className="stroke-raised"
-                  style={{ fill: onScreen(CHART_COLORS[index]) }}
-                />
-              ))}
+              {series.map((each, index) => {
+                const value = each.values[hover];
+                return (
+                  value !== null && (
+                    <circle
+                      key={each.label}
+                      cx={x(hover)}
+                      cy={y(value)}
+                      r={4}
+                      strokeWidth={2}
+                      className="stroke-raised"
+                      style={{ fill: onScreen(CHART_COLORS[index]) }}
+                    />
+                  )
+                );
+              })}
             </g>
           )}
         </svg>
@@ -166,7 +192,7 @@ export function Plot({
                 style={{ background: onScreen(CHART_COLORS[index]) }}
               />
               {series.length > 1 && <span className="text-muted">{each.label}</span>}
-              <span>{format(each.values[hover])}</span>
+              <span>{said(each.values[hover])}</span>
             </div>
           ))}
         </div>
@@ -190,7 +216,7 @@ export function Chart({
   least?: number;
 }) {
   const { t } = useI18n();
-  const count = times.length;
+  const said = (value: number | null | undefined) => (value == null ? '—' : format(value));
   return (
     <figure className="flex min-w-0 flex-col gap-1">
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -217,15 +243,23 @@ export function Chart({
             </tr>
           </thead>
           <tbody>
-            {series.map((each) => (
-              <tr key={each.label}>
-                <th scope="row">{each.label}</th>
-                <td>{format(Math.min(...each.values))}</td>
-                <td>{format(each.values.reduce((sum, value) => sum + value, 0) / count)}</td>
-                <td>{format(Math.max(...each.values))}</td>
-                <td>{format(each.values[count - 1])}</td>
-              </tr>
-            ))}
+            {series.map((each) => {
+              const known = measured(each.values);
+              const some = known.length > 0;
+              return (
+                <tr key={each.label}>
+                  <th scope="row">{each.label}</th>
+                  <td>{said(some ? Math.min(...known) : null)}</td>
+                  <td>
+                    {said(
+                      some ? known.reduce((sum, value) => sum + value, 0) / known.length : null,
+                    )}
+                  </td>
+                  <td>{said(some ? Math.max(...known) : null)}</td>
+                  <td>{said(each.values.at(-1))}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </details>

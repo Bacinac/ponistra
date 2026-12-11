@@ -26,6 +26,7 @@ const TONES = {
 /** The least height of a control: 32 px, and 40 px where a finger presses it (below `sm`). */
 export const TOUCH = 'min-h-10 sm:min-h-8';
 const TOUCH_SQUARE = `${TOUCH} min-w-10 sm:min-w-8`;
+const TOUCH_NARROW = `${TOUCH} min-w-10 sm:min-w-7`;
 
 function join(...classes: (string | false | undefined)[]) {
   return classes.filter(Boolean).join(' ');
@@ -49,19 +50,20 @@ export function Button({
 }
 
 /** A button that shows only its icon; `label` is what it is called for a screen reader and on
- * hover. */
+ * hover. `narrow` is for a row of many, where a pointer's button is 28 px wide. */
 export function IconButton({
   label,
+  narrow,
   className,
   type = 'button',
   ...rest
-}: ButtonProps & { label: string }) {
+}: ButtonProps & { label: string; narrow?: boolean }) {
   return (
     <button
       type={type}
       aria-label={label}
       title={label}
-      className={join(ICON, TOUCH_SQUARE, className)}
+      className={join(ICON, narrow ? TOUCH_NARROW : TOUCH_SQUARE, className)}
       {...rest}
     />
   );

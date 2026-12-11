@@ -114,6 +114,7 @@ const MAP = {
     { id: 'f', source: 'lan', target: 'tv' },
   ],
   connectors: [],
+  outdated: [],
 };
 
 test('the site map draws the network left to right and a stranger becomes a device', async ({
