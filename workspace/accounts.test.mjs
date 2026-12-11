@@ -68,6 +68,18 @@ test('a turn refused at a window leaves that window full', () => {
   assert.deepEqual(limitsOf('aaaa0003').windows.map(({ percent }) => percent), [100, 30]);
 });
 
+test("a model's window an answer leaves out stands until its reset", () => {
+  const ahead = Date.now() / 1000 + 3600;
+  const gone = Date.now() / 1000 - 3600;
+  const week = { seven_day: { utilization: 0.35, resetsAt: ahead } };
+  heard('aaaa0005', told({ ...week, seven_day_overage_included: { utilization: 0.53, resetsAt: ahead } }));
+  heard('aaaa0005', told(week));
+  assert.deepEqual(limitsOf('aaaa0005').windows.map(({ kind, name, percent }) => [kind, name, percent]), [['week', null, 35], ['model', 'Fable', 53]]);
+  heard('aaaa0006', told({ ...week, seven_day_overage_included: { utilization: 0.53, resetsAt: gone } }));
+  heard('aaaa0006', told(week));
+  assert.deepEqual(limitsOf('aaaa0006').windows.map(({ kind }) => kind), ['week']);
+});
+
 test('one sign-in kept twice is one account', () => {
   writeFileSync(
     STORE,

@@ -141,8 +141,12 @@ export const heard = (id, info) => {
     const { windows, unknown } = windowsFrom(info);
     const named = unknown.join(', ').slice(0, 60) || null;
     if (named && measured.get(id)?.unknown !== named) console.error(`the limits of the account ${id} tell a window not known (${named})`);
+    // An answer tells a model's window only when it has it at hand, so one told before stands
+    // until its reset.
+    const told = new Set(windows.map(({ kind, name }) => `${kind} ${name}`));
+    const before = (measured.get(id)?.windows ?? []).filter((each) => !told.has(`${each.kind} ${each.name}`) && new Date(each.resets) > new Date());
     measured.set(id, {
-      windows: windows.map((each) => (each.kind === full ? { ...each, percent: Math.max(each.percent, 100) } : each)),
+      windows: [...windows.map((each) => (each.kind === full ? { ...each, percent: Math.max(each.percent, 100) } : each)), ...before],
       at: new Date().toISOString(),
       error: null,
       unknown: named,
