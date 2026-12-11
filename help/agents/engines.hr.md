@@ -24,7 +24,7 @@ Claude Code može raditi na više pretplata, svaka na svom računu, a radni pros
 4. Zalijepite kôd koji stranica pokaže u {t:workspace.engines.address} i pritisnite {t:workspace.engines.finish}. Račun stoji u popisu.
 5. Na izborniku retka ({t:tree.actions}) {t:workspace.accounts.makeStandard} određuje račun na kojemu razgovori rade kad nema razloga za drugi, a {t:workspace.accounts.remove} ga uklanja kad potvrdite pitanje {t:workspace.accounts.removeTitle} Račun tada {t:workspace.accounts.removeWarning} Dok nijedan račun nije dodan, piše {t:workspace.accounts.none} Uz račun stoji {t:workspace.accounts.active} kad razgovori rade na njemu i {t:workspace.accounts.standard} za zadani.
 
-Na kojemu računu razgovori rade, može se odrediti i ručno u bočnoj traci Projekata, na izborniku {t:workspace.accounts.chosen} uz naslov limita: {t:workspace.accounts.automatic} prepušta izbor pravilu, a ime računa drži sve razgovore na njemu.
+Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projekata: ime svakog računa iznad njegovih limita je gumb koji ga isključuje i ponovno uključuje. Dok su uključeni svi, izbor je prepušten pravilu; među nekoliko uključenih pravilo bira samo među njima, a jedini uključeni drži sve razgovore na sebi. Zadnji uključeni račun ne može se isključiti.
 
 ### Potrošnja u bočnoj traci
 
@@ -39,7 +39,7 @@ Račun za Claude prijavljuje se tokenom koji `claude setup-token` izda za godinu
 
 Kad postoji barem jedan račun, Ponistra po svakom mjerenju odlučuje na kojemu razgovori rade, ovim redom:
 
-1. Račun izabran ručno u bočnoj traci, dok god je izabran.
+1. Jedini račun koji je u bočnoj traci ostao uključen, dok god je jedini; isključeni računi ne ulaze u izbor.
 2. Račun koji nije zadani i čiji ostatak tjednog limita do obnove ne bi bio potrošen tempom kojim ga razgovori troše, uz to da petosatni prozor ne dopušta više od jednog prozora potrošnje u pet sati. Takav račun ostaje na redu do obnove svog tjednog limita. Od više takvih ide onaj čiji se tjedni limit prvi obnavlja.
 3. Zadani račun.
 4. Bilo koji drugi račun koji ima mjesta, prvi onaj koji se prvi obnavlja.

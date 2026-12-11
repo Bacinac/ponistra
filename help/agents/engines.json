@@ -11,9 +11,9 @@
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
     "workspace/chats.mjs": "3732b7797e63",
     "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "f7a30db8ba29",
-    "frontend/src/workspaceLimits.tsx#AccountLimits": "b3df9f634395",
-    "backend/apps/workspace/accounts.py": "2dcbeabda5e1",
-    "backend/apps/workspace/views.py#account": "6ec56f0bbd99",
+    "frontend/src/workspaceLimits.tsx#AccountLimits": "be188b307196",
+    "backend/apps/workspace/accounts.py": "b461f586e4a1",
+    "backend/apps/workspace/views.py#account": "2ea7ffb5cc3b",
     "workspace/accounts.mjs": "cfe38ed12912"
   }
 }

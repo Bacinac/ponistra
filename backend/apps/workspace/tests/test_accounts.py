@@ -107,8 +107,8 @@ def test_an_account_that_took_the_work_for_its_week_keeps_it_until_it_resets(bot
     assert accounts.chosen(NOW) == (ULTRA, Switch.Why.STANDARD)
 
 
-def test_an_account_chosen_by_hand_is_the_one_whatever_its_limits(both):
-    Account.objects.filter(key=MAX).update(pinned=True)
+def test_the_only_account_left_on_is_the_one_whatever_its_limits(both):
+    Account.objects.filter(key=ULTRA).update(off=True)
     measured(MAX, NOW, 100, MAX_RESETS)
     assert accounts.chosen(NOW) == (MAX, Switch.Why.PINNED)
 
@@ -173,18 +173,25 @@ def test_accounts_told_in_a_shape_not_known_change_nothing(owner, workspace):
     assert not Limits.objects.exists()
 
 
-def test_the_owner_names_the_standard_and_chooses_an_account_by_hand(owner, workspace, both):
+def test_the_owner_names_the_standard_and_switches_an_account_off_and_on(owner, workspace, both):
     workspace.answer = (200, {"state": "done"})
     paced(MAX, MAX_RESETS + timedelta(days=6), 0, 1, 3)
     assert (
-        owner.post("/api/workspace/account", {"key": MAX, "pinned": True}, JSON).status_code == 204
+        owner.post("/api/workspace/account", {"key": ULTRA, "off": True}, JSON).status_code == 204
     )
-    assert Account.objects.get(key=MAX).pinned
-    assert not Command.objects.exists()
+    assert Account.objects.get(key=ULTRA).off
+    assert accounts.chosen(NOW) == (MAX, Switch.Why.PINNED)
+    refused = owner.post("/api/workspace/account", {"key": MAX, "off": True}, JSON)
+    assert (refused.status_code, refused.json()["error"]) == (409, "last_account")
+    assert not Account.objects.get(key=MAX).off
     assert (
-        owner.post("/api/workspace/account", {"key": MAX, "pinned": False}, JSON).status_code == 204
+        owner.post("/api/workspace/account", {"key": ULTRA, "off": False}, JSON).status_code == 204
     )
-    assert Command.objects.get().text == ULTRA
+    assert not Account.objects.filter(off=True).exists()
+    assert (
+        owner.post("/api/workspace/account", {"key": MAX, "off": 1}, JSON).json()["error"]
+        == "invalid_off"
+    )
     owner.post("/api/workspace/account", {"key": MAX, "standard": True}, JSON)
     assert list(Account.objects.filter(standard=True).values_list("key", flat=True)) == [MAX]
     assert owner.post("/api/workspace/account", {"key": "x"}, JSON).json()["error"] == "no_account"
@@ -195,11 +202,11 @@ def test_the_owner_names_the_standard_and_chooses_an_account_by_hand(owner, work
 
 
 def test_the_page_lists_the_accounts_with_what_the_owner_chose(owner, workspace, both):
-    Account.objects.filter(key=MAX).update(pinned=True)
+    Account.objects.filter(key=MAX).update(off=True)
     listed = [{"id": MAX, "name": "Max", "active": True, "usage": None}]
     workspace.answer = (200, {"projects": [], "accounts": listed, "adding": None})
     answer = owner.get("/api/workspace/projects").json()
-    assert answer["accounts"] == [{**listed[0], "standard": False, "pinned": True}]
+    assert answer["accounts"] == [{**listed[0], "standard": False, "off": True}]
 
 
 def test_an_account_is_added_by_its_sign_in_and_forgotten_by_the_owner(owner, workspace, both):

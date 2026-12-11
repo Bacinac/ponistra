@@ -2846,7 +2846,7 @@ function Pult({
     onSuccess: (data) => queryClient.setQueryData(['workspace', 'projects'], data),
   });
   const pinned = useMutation({
-    mutationFn: (asked: { key: string; pinned: boolean }) =>
+    mutationFn: (asked: { key: string; off: boolean }) =>
       postJson<void>('/api/workspace/account', asked),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['workspace'] }),
   });

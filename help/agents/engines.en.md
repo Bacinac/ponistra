@@ -24,7 +24,7 @@ Claude Code can run on several plans, each on its own account, and the workspace
 4. Paste the code the page shows into {t:workspace.engines.address} and press {t:workspace.engines.finish}. The account stands in the list.
 5. In the row's menu ({t:tree.actions}), {t:workspace.accounts.makeStandard} sets the account the chats run on when there is no reason for another, and {t:workspace.accounts.remove} removes it once you answer the question {t:workspace.accounts.removeTitle} The account then {t:workspace.accounts.removeWarning} While no account has been added, it says {t:workspace.accounts.none} Beside an account stands {t:workspace.accounts.active} while the chats run on it and {t:workspace.accounts.standard} for the default.
 
-Which account the chats run on can also be set by hand in the side bar of Projects, in the menu {t:workspace.accounts.chosen} beside the limits' heading: {t:workspace.accounts.automatic} leaves it to the rule, an account's name holds every chat on it.
+Which accounts the chats may run on is set in the side bar of Projects: each account's name above its limits is a button that switches it off and on again. While all are on, the rule chooses; among several left on it chooses only among them, and the only one on holds every chat on it. The last account on cannot be switched off.
 
 ### Usage in the side bar
 
@@ -39,7 +39,7 @@ A Claude account signs in with the token `claude setup-token` issues for a year.
 
 With at least one account, Ponistra decides after every measure which one the chats run on, in this order:
 
-1. The account chosen by hand in the side bar, while it is chosen.
+1. The only account left on in the side bar, while it is the only one; accounts switched off are left out of the choice.
 2. An account other than the default whose remaining weekly limit would not be spent by its reset at the pace the chats spend it, counting that the five-hour window allows no more than one window's spending in five hours. Such an account stays first until its weekly limit resets. Of several, the one whose weekly limit resets first.
 3. The default account.
 4. Any other account with room, the one resetting first.

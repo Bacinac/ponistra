@@ -1,5 +1,6 @@
 import { ArrowDownUp, Cpu, HardDrive, MemoryStick, type LucideIcon } from 'lucide-react';
 import { Fragment, useId } from 'react';
+import { Button } from './controls';
 import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -65,7 +66,7 @@ export interface Account {
     unknown?: string | null;
   } | null;
   standard: boolean;
-  pinned: boolean;
+  off: boolean;
 }
 
 /** The cells of one window in a grid whose columns end in its meter, share and reset. */
@@ -184,8 +185,8 @@ export function Limits({
   );
 }
 
-/** Each Claude account's limits, the one chats run on marked, and which one the owner holds them
-    to (PJ17). */
+/** Each Claude account's limits under its name, the one chats run on marked; the name switches the
+    account off and on, and the rule chooses among those left on (PJ17). */
 export function AccountLimits({
   accounts,
   heading: named,
@@ -196,14 +197,14 @@ export function AccountLimits({
 }: {
   accounts: Account[];
   heading: string;
-  onChoose: (asked: { key: string; pinned: boolean }) => void;
+  onChoose: (asked: { key: string; off: boolean }) => void;
   choosing?: boolean;
   onMeasure?: () => void;
   measuring?: boolean;
 }) {
   const { t } = useI18n();
   const heading = useId();
-  const pinned = accounts.find((account) => account.pinned) ?? null;
+  const on = accounts.filter((account) => !account.off);
   const at =
     accounts
       .map((account) => account.usage?.at ?? null)
@@ -216,24 +217,6 @@ export function AccountLimits({
         <h3 id={heading} className={HEADING}>
           {named}
         </h3>
-        <select
-          value={pinned?.id ?? ''}
-          aria-label={t('workspace.accounts.chosen')}
-          disabled={choosing}
-          onChange={(event) =>
-            event.target.value
-              ? onChoose({ key: event.target.value, pinned: true })
-              : pinned && onChoose({ key: pinned.id, pinned: false })
-          }
-          className="min-w-0 rounded border border-control bg-surface px-1 text-xs text-ink disabled:opacity-60"
-        >
-          <option value="">{t('workspace.accounts.automatic')}</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.name}
-            </option>
-          ))}
-        </select>
         <Measured at={at} onMeasure={onMeasure} measuring={measuring} />
       </div>
       <div
@@ -250,10 +233,21 @@ export function AccountLimits({
                 aria-current={account.active || undefined}
                 className={`col-span-4 flex min-w-0 items-center gap-1 text-[11px] leading-4 font-semibold ${index > 0 ? 'mt-1' : ''} ${account.active ? 'text-ink' : 'text-muted'}`}
               >
-                {account.active && (
-                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
-                )}
-                <span className="truncate">{account.name}</span>
+                <Button
+                  tone={account.off ? 'plain' : 'primary'}
+                  aria-pressed={!account.off}
+                  disabled={choosing || (!account.off && on.length === 1)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onChoose({ key: account.id, off: !account.off });
+                  }}
+                  className="min-w-0 gap-1 px-2 text-[11px]"
+                >
+                  {account.active && (
+                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
+                  )}
+                  <span className="truncate">{account.name}</span>
+                </Button>
               </h4>
               {windows.map((limit) => (
                 <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} />

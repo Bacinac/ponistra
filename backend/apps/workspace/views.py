@@ -209,15 +209,15 @@ async def projects(request):
 
 
 def _accounts(listed: list) -> list:
-    """The workspace's accounts with what the owner chose of them: the standard, and the one chats
-    run on by hand."""
+    """The workspace's accounts with what the owner chose of them: the standard, and those
+    switched off."""
     chosen = {each.key: each for each in Account.objects.all()}
     standard = accounts.standard_of(list(Account.objects.order_by("pk")))
     return [
         {
             **each,
             "standard": standard is not None and each.get("id") == standard.key,
-            "pinned": bool(chosen.get(each.get("id")) and chosen[each.get("id")].pinned),
+            "off": bool(chosen.get(each.get("id")) and chosen[each.get("id")].off),
         }
         for each in listed
         if isinstance(each, dict)
@@ -234,13 +234,13 @@ def _chose(given: dict) -> None:
         with transaction.atomic():
             Account.objects.exclude(key=key).update(standard=False)
             Account.objects.filter(key=key).update(standard=True)
-    elif "pinned" in given:
-        if not isinstance(given["pinned"], bool):
-            raise Refused(400, "invalid_pinned")
+    elif "off" in given:
+        if not isinstance(given["off"], bool):
+            raise Refused(400, "invalid_off")
         with transaction.atomic():
-            Account.objects.update(pinned=False)
-            if given["pinned"]:
-                Account.objects.filter(key=key).update(pinned=True)
+            if given["off"] and not Account.objects.filter(off=False).exclude(key=key).exists():
+                raise Refused(409, "last_account")
+            Account.objects.filter(key=key).update(off=given["off"])
     else:
         raise Refused(400, "invalid_choice")
     accounts.steer(accounts.active_now())
@@ -249,8 +249,8 @@ def _chose(given: dict) -> None:
 
 @api("POST")
 async def account(request):
-    """The owner choosing of the workspace's Claude accounts the standard one, or the one chats run
-    on whatever the rule says, or none such again (PJ17)."""
+    """The owner choosing of the workspace's Claude accounts the standard one, or switching one
+    off or on again: the rule chooses among those left on (PJ17)."""
     if not owns(request.user):
         return JsonResponse({"error": "not_the_owner"}, status=403)
     await database(_chose)(body(request))

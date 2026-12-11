@@ -140,8 +140,9 @@ def test_no_audit_below_what_one_costs_or_while_the_pace_is_not_known(ready, now
     assert not Command.objects.exists()
 
 
-def test_no_audit_while_chats_run_on_another_account_or_one_chosen_by_hand(ready, now):
-    Account.objects.create(key=OTHER, pinned=True)
+def test_no_audit_while_chats_run_on_another_account_or_its_own_is_switched_off(ready, now):
+    Account.objects.create(key=OTHER)
+    Account.objects.filter(key=ULTRA).update(off=True)
     paced(now, OTHER, now + timedelta(hours=100), 0, 1)
     Limits.objects.filter(account=ULTRA).update(active=False)
     audits.considered()
@@ -215,7 +216,8 @@ def test_an_audit_is_closed_once_it_spent_what_the_week_would_leave(ready, now):
 
 def test_an_audit_is_closed_once_chats_move_to_another_account(ready, now):
     started(ready, now)
-    Account.objects.create(key=OTHER, pinned=True)
+    Account.objects.create(key=OTHER)
+    Account.objects.filter(key=ULTRA).update(off=True)
     audits.considered()
     assert Audit.objects.get().end == Audit.End.ACCOUNT
     assert len(closed(ready)) == 1

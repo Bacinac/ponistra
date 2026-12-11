@@ -6,7 +6,7 @@ week would otherwise go to waste as soon as it would, and whose pace is measured
 runs them. What would still be left of its week at its reset, at that pace, is therefore what
 the regular work will not take: (100 − week %) − pace × hours to the reset, its five-hour window
 holding the pace as there. An audit starts while that is at least what an audit costs, on the
-account the rule keeps chats on and with no other chosen by hand, and is closed once its account
+account the rule keeps chats on, itself not switched off, and is closed once its account
 has spent that remainder, once chats move to another account, or once the week resets, so it
 never takes what the regular work needs of either account.
 

@@ -140,12 +140,13 @@ def standard_of(accounts: list[Account]) -> Account | None:
 def chosen(now: datetime) -> tuple[str | None, str | None]:
     """The account chats should run on now and the part of the rule that says so; none while no
     account has room."""
-    accounts = list(Account.objects.order_by("pk"))
+    kept = list(Account.objects.order_by("pk"))
+    accounts = [each for each in kept if not each.off]
     if not accounts:
         return None, None
-    pinned = next((each for each in accounts if each.pinned), None)
-    if pinned:
-        return pinned.key, Switch.Why.PINNED
+    if len(accounts) == 1 and len(kept) > 1:
+        # The only one left on is the owner's choice by hand, whatever room it has.
+        return accounts[0].key, Switch.Why.PINNED
     read = latest([each.key for each in accounts])
     standard = standard_of(accounts)
     ready = [each for each in accounts if each.key in read and has_room(read[each.key])]

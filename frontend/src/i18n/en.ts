@@ -1170,8 +1170,6 @@ export const en: Record<MessageKey, string> = {
   'workspace.accounts.remove': 'Remove',
   'workspace.accounts.removeTitle': 'Remove the account?',
   'workspace.accounts.removeWarning': 'will no longer run chats.',
-  'workspace.accounts.automatic': 'Automatic',
-  'workspace.accounts.chosen': "Chats' account",
   'workspace.refused.invalid_name': 'The account name is not valid.',
   'workspace.refused.name_taken': 'An account of that name already exists.',
   'workspace.refused.invalid_account': 'The account does not exist.',
@@ -4572,6 +4570,7 @@ export const en: Record<MessageKey, string> = {
   'error.query_too_long': 'The query can have at most 200 characters.',
   'error.workspace_not_linked': 'The code workspace is not linked to Ponistra yet.',
   'error.workspace_unreachable': 'The code workspace does not answer.',
+  'error.last_account': 'At least one subscription has to stay on.',
   'error.workspace_slow':
     'The code workspace did not answer in time; the command may have been carried out.',
   'error.outside': 'The path leads outside the project.',

@@ -121,7 +121,7 @@ test('a Claude account is added by its own sign-in, made the default and removed
   const asked: Asked[] = [];
   const USAGE = { at: null, windows: [], error: null };
   let accounts = [
-    { id: 'aaaa0001', name: 'Max', active: true, usage: USAGE, standard: true, pinned: false },
+    { id: 'aaaa0001', name: 'Max', active: true, usage: USAGE, standard: true, off: false },
   ];
   let adding: { name: string; url: string | null; finishing: boolean; refused: null } | null = null;
   serve({
@@ -152,7 +152,7 @@ test('a Claude account is added by its own sign-in, made the default and removed
             active: false,
             usage: USAGE,
             standard: false,
-            pinned: false,
+            off: false,
           },
         ];
       }

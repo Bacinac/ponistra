@@ -106,7 +106,7 @@ function account(id: string, name: string, given: Partial<Account> = {}): Accoun
     name,
     active: false,
     standard: false,
-    pinned: false,
+    off: false,
     usage: {
       at: '2026-11-12T12:20:00.000Z',
       windows: [
@@ -191,7 +191,7 @@ test("an account's name heads its windows, each by a name to read and none for a
   expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('seven_day_harbour');
 });
 
-test('the owner holds the chats to one account, and lets the rule choose again', async () => {
+test('the owner switches an account off and on by its name, but never the last one left on', async () => {
   const chose = vi.fn();
   const { rerender } = render(
     <I18nProvider>
@@ -202,24 +202,29 @@ test('the owner holds the chats to one account, and lets the rule choose again',
       />
     </I18nProvider>,
   );
-  const chosen = screen.getByRole('combobox', { name: 'Račun razgovora' });
-  expect((chosen as HTMLSelectElement).value).toBe('');
-  await userEvent.selectOptions(chosen, 'Ultra');
-  expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', pinned: true });
+  expect(screen.queryByRole('combobox')).toBeNull();
+  const ultra = screen.getByRole('button', { name: 'Ultra' });
+  expect(ultra.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getAllByRole('meter')).toHaveLength(4);
+  await userEvent.click(ultra);
+  expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', off: true });
   rerender(
     <I18nProvider>
       <AccountLimits
         heading="Anthropic"
         accounts={[
-          account('aaaa0001', 'Ultra', { active: true, pinned: true }),
-          account('aaaa0002', 'Max'),
+          account('aaaa0001', 'Ultra', { off: true }),
+          account('aaaa0002', 'Max', { active: true }),
         ]}
         onChoose={chose}
       />
     </I18nProvider>,
   );
-  await userEvent.selectOptions(chosen, 'Automatski');
-  expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', pinned: false });
+  expect(screen.getByRole('button', { name: 'Ultra' }).getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getAllByRole('meter')).toHaveLength(4);
+  expect((screen.getByRole('button', { name: 'Max' }) as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Ultra' }));
+  expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', off: false });
 });
 
 const GB = 1_000_000_000;

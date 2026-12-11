@@ -58,7 +58,7 @@
     "workspace/projects.mjs": "3a40c8765d9b",
     "frontend/src/WorkspacePage.tsx#RoundOffers": "2714e38fe4f0",
     "frontend/src/WorkspacePage.tsx#RoundHead": "bf3d09067a3e",
-    "frontend/src/WorkspacePage.tsx#Pult": "fb6ee2fb5e45",
+    "frontend/src/WorkspacePage.tsx#Pult": "9c5c3bcee1f0",
     "frontend/src/WorkspacePage.tsx#Conversation": "82b3f0516905",
     "frontend/src/WorkspacePage.tsx#ChatButton": "23d45c1c45cb",
     "frontend/src/WorkspacePage.tsx#Carried": "7333e2f28b6a",
@@ -68,7 +68,7 @@
     "workspace/heard.mjs": "ca0919f6c399",
     "workspace/chats.mjs": "3732b7797e63",
     "backend/apps/workspace/views.py#_pictures": "fcf96c92311e",
-    "frontend/src/workspaceLimits.tsx#Limits": "645fe214b3c2",
+    "frontend/src/workspaceLimits.tsx#Limits": "358a5169834e",
     "backend/apps/workspace/notices.py#limited": "829a5935d580",
     "frontend/src/Terminal.tsx#TerminalPanel": "baaaf4eb8a8d",
     "backend/apps/workspace/terminal.py": "593d43e36f3c",
@@ -101,6 +101,6 @@
     "backend/apps/workspace/views.py#files_put": "277d304c472f",
     "backend/apps/workspace/views.py#files_zip": "d0c0f1347267",
     "frontend/src/workspaceFiles.tsx#workspaceSource": "0679c7dac9ae",
-    "backend/apps/workspace/audits.py": "9b3b7f9f8d9e"
+    "backend/apps/workspace/audits.py": "e736a657e2f4"
   }
 }

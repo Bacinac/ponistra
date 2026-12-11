@@ -11,6 +11,6 @@
     "frontend/src/board.tsx#AgentFolderDialog": "c7441a663bec",
     "backend/apps/documents/boards.py#agent_folder_of": "c61a0c393bc3",
     "frontend/src/workspace.ts#useStartChat": "2cba355a5026",
-    "frontend/src/WorkspacePage.tsx#Pult": "fb6ee2fb5e45"
+    "frontend/src/WorkspacePage.tsx#Pult": "9c5c3bcee1f0"
   }
 }

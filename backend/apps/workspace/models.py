@@ -244,12 +244,12 @@ class Limits(models.Model):
 
 class Account(models.Model):
     """A Claude subscription of the workspace's (PJ17), by the key the workspace names it with:
-    whether chats run on it unless another must (`standard`), and whether its owner chose it by
-    hand. Its name, its token and its limits are the workspace's."""
+    whether chats run on it unless another must (`standard`), and whether its owner switched it
+    off, so that no chat runs on it. Its name, its token and its limits are the workspace's."""
 
     key = models.CharField(max_length=8, unique=True)
     standard = models.BooleanField(default=False)
-    pinned = models.BooleanField(default=False)
+    off = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return self.key
