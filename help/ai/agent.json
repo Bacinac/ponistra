@@ -9,7 +9,7 @@
     "agent.request"
   ],
   "describes": {
-    "frontend/src/editor/AgentPanel.tsx#AgentPanel": "0e270c48ba9a",
+    "frontend/src/editor/AgentPanel.tsx#AgentPanel": "c942a11393da",
     "frontend/src/editor/actions.ts#ACTION_LOOKS": "b35bf6ad9e19",
     "backend/apps/actions/agent.py#ask": "ece954861b18",
     "backend/apps/actions/agent.py#turns_of": "16466254511c",

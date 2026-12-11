@@ -4,9 +4,10 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { runJob } from '../jobs';
-import { field, iconButton, primaryButton } from '../styles';
+import { field, primaryButton } from '../styles';
 import { errorMessage, KindIcon, useTreeChange, type TreeNode } from '../tree';
 import { failure, sealedOf } from './load';
+import { IconButton } from '../controls';
 
 const fileUrl = (id: string) => `/api/nodes/${id}/file`;
 
@@ -86,26 +87,22 @@ export default function JoinDialog({
                       <span className="text-xs text-muted">{t('join.checking')}</span>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    aria-label={`${t('join.earlier')}: ${file.title}`}
+                  <IconButton
+                    label={`${t('join.earlier')}: ${file.title}`}
                     title={t('join.earlier')}
                     disabled={index === 0}
                     onClick={() => swap(index, -1)}
-                    className={iconButton}
                   >
                     <ArrowUp size={16} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${t('join.later')}: ${file.title}`}
+                  </IconButton>
+                  <IconButton
+                    label={`${t('join.later')}: ${file.title}`}
                     title={t('join.later')}
                     disabled={index === order.length - 1}
                     onClick={() => swap(index, 1)}
-                    className={iconButton}
                   >
                     <ArrowDown size={16} aria-hidden />
-                  </button>
+                  </IconButton>
                 </li>
               );
             })}

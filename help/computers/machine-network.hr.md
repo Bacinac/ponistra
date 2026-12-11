@@ -25,6 +25,12 @@
 2. Kad se adresa mijenja, stranica kaže {t:machine.network.reach} s novom adresom. Otvorite je ondje.
 3. Pritisnite {t:machine.network.confirm} da zadržite promjenu ili {t:machine.network.revert} da se odmah vratite.
 
+### Par usmjernika
+
+1. Na usmjerniku koji adrese lokacije dijeli s drugim, ispod mreže stoji {t:machine.pair}: njegova {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} ili {t:machine.pair.role.fenced}), {t:machine.pair.reason} koji poslužitelj za nju navodi, redak {t:machine.pair.holder} dok ih ima drugi usmjernik te {t:machine.addresses} para, sive dok ih ovaj poslužitelj ne drži.
+2. Na strani koja adrese ne drži pritisnite {t:machine.pair.take}. Stranica pita {t:machine.pair.takeHeading} i upozorava: {t:machine.pair.takeText}
+3. Stranica par prati pola minute i pokazuje novu ulogu i njezin razlog. Odbijanje stoji crveno ispod.
+
 ## Kako radi
 
 Promjena vrijedi odmah. Ako je nitko ne potvrdi u 2 minute, poslužitelj se vraća na mrežu koju je imao, pa ga pogreška nikad ne ostavlja nedostupnim. Potvrda s nove adrese dokazuje da poslužitelj ondje odgovara.
@@ -33,7 +39,12 @@ S mostom je adresa poslužitelja na `br0`, a gosti u LAN-u spajaju se na taj mos
 
 Usmjernik lokacije, njezin DHCP, DNS i vatrozid postavljaju se u Ponistrinim mrežama lokacija, ne ovdje.
 
+Adrese para ostaju kod usmjernika koji ih drži dok on ne zakaže; usmjernik koji se vrati nakon ispada ostaje pričuva. Njemu se vraćaju samo nalogom danim ovdje.
+
 ## Ograničenja
+
+- {t:machine.pair.take} nudi se samo dok obje veze poslužitelja, prema LAN-u i prema internetu, odgovaraju; strana koja adrese drži tog gumba nema, a poslužitelj bez para nema ni odjeljak {t:machine.pair}.
+- Na starijem Ponistra OS-u nalog se odbija porukom: {t:machine.pair.outdated}
 
 - Poslužitelj se ne pokreće ponovno dok promjena mreže čeka potvrdu.
 - S {t:machine.network.everyPort} poslužitelj nema ni most ni VLAN-ove; za njih odaberite jedan priključak. Ostali žičani priključci tada ostaju uključeni bez adrese.

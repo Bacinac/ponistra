@@ -12,7 +12,7 @@ import { TEXT_COLORS } from '../editor/colors';
 import { Floating } from '../floating';
 import { useI18n } from '../i18n';
 import type { Pen } from '../pen';
-import { iconButton } from '../styles';
+import { Button } from '../controls';
 import {
   dragged,
   EDITABLE,
@@ -484,17 +484,16 @@ export function ImageView({
       </div>
       {live && anchor && box && marking && (
         <Floating anchor={anchor} within={box} label={t('image.mark')}>
-          <button
-            type="button"
+          <Button
+            tone="quiet"
             onClick={() => {
               marking.onMark(live, null);
               setChosen(null);
             }}
-            className={`${iconButton} flex gap-1.5`}
           >
             <Trash2 size={16} aria-hidden />
             {t('pdf.remove')}
-          </button>
+          </Button>
         </Floating>
       )}
     </div>

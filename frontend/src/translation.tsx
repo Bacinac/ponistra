@@ -6,9 +6,10 @@ import { useVisitor } from './auth';
 import { Cancel, Modal } from './dialogs';
 import { languageName, useI18n } from './i18n';
 import { Headed } from './headed';
-import { button, compactField, iconButton, primaryButton } from './styles';
+import { button, compactField, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { useAi } from './editor/runs';
+import { IconButton } from './controls';
 
 const READING = ['translation'] as const;
 
@@ -89,16 +90,14 @@ export function ReadingLanguages() {
               className="flex min-w-0 items-center gap-1 rounded-full bg-panel py-1 pr-1 pl-3"
             >
               <span className="truncate">{name(code)}</span>
-              <button
-                type="button"
+              <IconButton
+                label={`${t('translation.remove')}: ${name(code)}`}
                 disabled={reads.length === 1 || change.isPending}
                 onClick={() => changed(reads.filter((each) => each !== code))}
                 title={t('translation.remove')}
-                aria-label={`${t('translation.remove')}: ${name(code)}`}
-                className={iconButton}
               >
                 <X size={14} aria-hidden />
-              </button>
+              </IconButton>
             </li>
           ))}
         </ul>

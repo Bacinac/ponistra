@@ -7,8 +7,9 @@ import { useSession } from './auth';
 import { useI18n } from './i18n';
 import { useMeetingWindow } from './meetingWindow';
 import { plainClick } from './press';
-import { button, iconButton, primaryButton } from './styles';
+import { button, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { IconButton } from './controls';
 
 export interface Meeting {
   id: string;
@@ -147,15 +148,9 @@ export function ConferenceField({
           <JoinLink link={link} className={primaryButton} />
           <CopyLink link={link} />
           {editable && (
-            <button
-              type="button"
-              onClick={() => onChange('')}
-              aria-label={t('meeting.remove')}
-              title={t('meeting.remove')}
-              className={iconButton}
-            >
+            <IconButton label={t('meeting.remove')} onClick={() => onChange('')}>
               <X size={16} aria-hidden />
-            </button>
+            </IconButton>
           )}
         </div>
       ) : (

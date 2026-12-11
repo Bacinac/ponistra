@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { iconButton } from './styles';
+import { IconButton } from './controls';
 
 export function RemoveButton({
   label,
@@ -11,15 +11,8 @@ export function RemoveButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={iconButton}
-    >
+    <IconButton label={label} disabled={disabled} onClick={onClick}>
       <X size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
 }

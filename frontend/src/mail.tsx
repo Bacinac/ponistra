@@ -113,7 +113,7 @@ import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } 
 import { steady, useLongPress, useMenuPress } from './press';
 import { mailto } from './recipients';
 import { Splitter, useWidth, type Column } from './split';
-import { button, field, iconButton, primaryButton, sideRow } from './styles';
+import { button, field, primaryButton, sideRow } from './styles';
 import { TaskDialog } from './tasks';
 import { useMessageTranslation } from './translation';
 import { errorMessage, nodeHref, useTreeChange } from './tree';
@@ -149,6 +149,7 @@ import {
   useAccounts,
   useBox,
 } from './mailData';
+import { Button, IconButton, IconLink } from './controls';
 
 /** What a list of messages holds: a folder, or all the user flagged, wherever it lies. */
 type MailList = Omit<MailFolder, 'id'> & { id: number | 'flagged' | 'later' };
@@ -444,15 +445,11 @@ function SortMenu({
     <div className="flex justify-end pb-1">
       <Menu
         trigger={
-          <button
-            type="button"
-            title={t('mail.sort')}
-            className={`${iconButton} flex items-center gap-1.5 text-sm`}
-          >
+          <Button tone="quiet" title={t('mail.sort')}>
             <ArrowDownUp size={16} aria-hidden />
             <span className="sr-only">{t('mail.sort')}: </span>
             {t(named[sort.key][1])}, {t(sort.descending === first ? forward : back)}
-          </button>
+          </Button>
         }
       >
         {MAIL_SORTS.map((key) => (
@@ -1149,15 +1146,9 @@ function Messages({
         bar={() => (
           <Menu
             trigger={
-              <button
-                type="button"
-                aria-label={t('mail.moveTo')}
-                title={t('mail.moveTo')}
-                disabled={halted}
-                className={iconButton}
-              >
+              <IconButton label={t('mail.moveTo')} disabled={halted}>
                 <FolderInput size={16} aria-hidden />
-              </button>
+              </IconButton>
             }
           >
             {targets}
@@ -1660,13 +1651,9 @@ function Reader({
   const trashed = folder.role === 'trash';
 
   const back = (
-    <Link
-      to={href(`/mail/${folder.id}${search}`)}
-      aria-label={t('mail.back')}
-      className={`${iconButton} lg:hidden`}
-    >
+    <IconLink label={t('mail.back')} to={href(`/mail/${folder.id}${search}`)} className="lg:hidden">
       <ArrowLeft size={18} aria-hidden />
-    </Link>
+    </IconLink>
   );
   if (!shown) {
     return opened.isError ? (
@@ -1800,14 +1787,9 @@ function Reader({
               <fieldset disabled={!reachable} className="contents">
                 <Menu
                   trigger={
-                    <button
-                      type="button"
-                      aria-label={t('mail.images')}
-                      title={t('mail.images')}
-                      className={iconButton}
-                    >
+                    <IconButton label={t('mail.images')}>
                       <ImageOff size={18} aria-hidden />
-                    </button>
+                    </IconButton>
                   }
                 >
                   <MenuItem
@@ -1841,126 +1823,87 @@ function Reader({
                 ['forward', Forward, 'mail.forward'],
               ] as const
             ).map(([way, Icon, label]) => (
-              <button
+              <IconButton
+                label={t(label)}
                 key={way}
-                type="button"
-                aria-label={t(label)}
-                title={t(label)}
                 onClick={() => onCompose(way, withUnsealed(queryClient, shown))}
-                className={iconButton}
               >
                 <Icon size={18} aria-hidden />
-              </button>
+              </IconButton>
             ))}
             <fieldset disabled={!reachable} className="contents">
               {shown.reactable && (
                 <Menu
                   trigger={
-                    <button
-                      type="button"
-                      aria-label={t('reactions.react')}
-                      title={t('reactions.react')}
-                      disabled={react.isPending}
-                      className={iconButton}
-                    >
+                    <IconButton label={t('reactions.react')} disabled={react.isPending}>
                       <SmilePlus size={18} aria-hidden />
-                    </button>
+                    </IconButton>
                   }
                 >
                   {reacting.items}
                 </Menu>
               )}
-              <button
-                type="button"
-                aria-label={t('tasks.fromMail')}
-                title={t('tasks.fromMail')}
-                onClick={() => setTasking(true)}
-                className={iconButton}
-              >
+              <IconButton label={t('tasks.fromMail')} onClick={() => setTasking(true)}>
                 <ListTodo size={18} aria-hidden />
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <IconButton
+                label={t(shown.flagged ? 'favourites.remove' : 'favourites.add')}
                 aria-pressed={shown.flagged}
-                aria-label={t(shown.flagged ? 'favourites.remove' : 'favourites.add')}
-                title={t(shown.flagged ? 'favourites.remove' : 'favourites.add')}
                 disabled={flags.isPending}
                 onClick={() => flags.mutate({ flagged: !shown.flagged })}
-                className={iconButton}
               >
                 <Star
                   size={18}
                   aria-hidden
                   className={shown.flagged ? 'fill-current text-accent' : ''}
                 />
-              </button>
+              </IconButton>
               {(held === 'sent' || shown.unanswered) && !shown.awaited_until && (
-                <button
-                  type="button"
-                  aria-label={t('mail.await')}
-                  title={t('mail.await')}
+                <IconButton
+                  label={t('mail.await')}
                   disabled={chosen.isPending}
                   onClick={() => setAwaiting(true)}
-                  className={iconButton}
                 >
                   <Hourglass size={18} aria-hidden />
-                </button>
+                </IconButton>
               )}
               {!UNSNOOZABLE.includes(held) && (
-                <button
-                  type="button"
-                  aria-label={t('mail.snooze')}
-                  title={t('mail.snooze')}
+                <IconButton
+                  label={t('mail.snooze')}
                   disabled={chosen.isPending}
                   onClick={() => setSnoozing(true)}
-                  className={iconButton}
                 >
                   <AlarmClock size={18} aria-hidden />
-                </button>
+                </IconButton>
               )}
               {held === 'snoozed' && (
-                <button
-                  type="button"
-                  aria-label={t('mail.unsnooze')}
-                  title={t('mail.unsnooze')}
+                <IconButton
+                  label={t('mail.unsnooze')}
                   disabled={chosen.isPending}
                   onClick={() => moved('unsnooze')}
-                  className={iconButton}
                 >
                   <Inbox size={18} aria-hidden />
-                </button>
+                </IconButton>
               )}
-              <button
-                type="button"
-                aria-label={t('mail.archive')}
-                title={t('mail.archive')}
+              <IconButton
+                label={t('mail.archive')}
                 disabled={chosen.isPending || folder.role === 'archive'}
                 onClick={() => moved('move', 'archive')}
-                className={iconButton}
               >
                 <Archive size={18} aria-hidden />
-              </button>
+              </IconButton>
               {ruled && shown.bulk && (
-                <button
-                  type="button"
-                  aria-label={t('mail.block')}
-                  title={t('mail.block')}
-                  onClick={() => setRuling('block')}
-                  className={iconButton}
-                >
+                <IconButton label={t('mail.block')} onClick={() => setRuling('block')}>
                   <ShieldBan size={18} aria-hidden />
-                </button>
+                </IconButton>
               )}
-              <button
-                type="button"
-                aria-label={t(trashed ? 'mail.deleteForGood' : 'mail.delete')}
-                title={t(trashed ? 'mail.deleteForGood' : 'mail.delete')}
+              <IconButton
+                label={t(trashed ? 'mail.deleteForGood' : 'mail.delete')}
                 disabled={chosen.isPending || (trashed && shown.kept)}
                 onClick={() => (trashed ? setConfirming(true) : moved('move', 'trash'))}
-                className={iconButton}
               >
                 <Trash2 size={18} aria-hidden />
-              </button>
+              </IconButton>
               <ActionsMenu>
                 <MenuItem
                   icon={shown.seen ? Mail : MailOpen}
@@ -2450,9 +2393,8 @@ function Attachments({ message }: { message: Opened }) {
             <span className="shrink-0 text-xs text-muted">
               {formatSize(attachment.size, formatAmount)}
             </span>
-            <button
-              type="button"
-              aria-label={`${t('mail.toDocuments')}: ${attachment.name}`}
+            <IconButton
+              label={`${t('mail.toDocuments')}: ${attachment.name}`}
               title={t('mail.toDocuments')}
               disabled={keep.isPending || !reachable}
               onClick={() =>
@@ -2462,10 +2404,9 @@ function Attachments({ message }: { message: Opened }) {
                   },
                 })
               }
-              className={iconButton}
             >
               <FilePlus size={16} aria-hidden />
-            </button>
+            </IconButton>
           </li>
         ))}
       </ul>
@@ -2720,14 +2661,9 @@ function MailShown() {
                 <span title={alone.address} className="min-w-0 flex-1 truncate">
                   {accountName(alone)}
                 </span>
-                <Link
-                  to={href(`/mail/${folder.id}`)}
-                  aria-label={t('mail.allAccounts')}
-                  title={t('mail.allAccounts')}
-                  className={iconButton}
-                >
+                <IconLink label={t('mail.allAccounts')} to={href(`/mail/${folder.id}`)}>
                   <X size={16} aria-hidden />
-                </Link>
+                </IconLink>
               </p>
             )}
             {syncing.map((account) => (

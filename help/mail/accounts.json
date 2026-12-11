@@ -22,7 +22,7 @@
     "frontend/src/mailAccounts.tsx#SignInAgain": "a13ec344e870",
     "frontend/src/mailAccounts.tsx#OAuthAccountDialog": "92bf7c6a5d4d",
     "frontend/src/mail.tsx#MailAccounts": "a41a834487ce",
-    "frontend/src/mailParts.tsx#RemoveButton": "36cbe5ca0884",
+    "frontend/src/mailParts.tsx#RemoveButton": "9a9ad2de7f90",
     "backend/apps/mail/views.py#accounts": "1d7737e96e81",
     "backend/apps/mail/views.py#account": "c8df0362302c",
     "backend/apps/mail/views.py#servers": "958e97ce6954",

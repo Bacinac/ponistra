@@ -21,9 +21,9 @@
     "frontend/src/machines/Overview.tsx#DownGuests": "28be3942ad87",
     "frontend/src/machines/Alerts.tsx#Alerts": "b6e6abab64d2",
     "frontend/src/machines/Pressure.tsx#Pressure": "ecb56eb858f1",
-    "frontend/src/machines/Pressure.tsx#Now": "a647f3154a56",
+    "frontend/src/machines/Pressure.tsx#Now": "02702eb23e29",
     "frontend/src/machines/Pressure.tsx#ResourcesPart": "80c0ab820cfe",
-    "frontend/src/machines/Pressure.tsx#PressureHistory": "6a09a2f19cc4",
+    "frontend/src/machines/Pressure.tsx#PressureHistory": "bdad2856bb6a",
     "ponistra-os:agent/API.md#Signing in": "98122bc74bab"
   }
 }

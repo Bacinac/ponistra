@@ -16,7 +16,7 @@
   ],
   "describes": {
     "frontend/src/calendar.tsx#CalendarDialog": "1d5c016e1dc5",
-    "frontend/src/calendar.tsx#Side": "49010c769b24",
+    "frontend/src/calendar.tsx#Side": "8fb6ba46adf3",
     "backend/apps/calendar/views.py#calendars": "e0127d43548f",
     "backend/apps/calendar/views.py#calendar": "1281adedaac4",
     "backend/apps/calendar/views.py#feed": "5d9d9f5ea94d",

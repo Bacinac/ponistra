@@ -39,7 +39,7 @@ import type { PageRect } from '../comments';
 import { Cancel, Modal, NameDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import { runJob } from '../jobs';
-import { field, iconButton, primaryButton, smallField } from '../styles';
+import { field, primaryButton, smallField } from '../styles';
 import type { Heading, OutlineStore } from '../tabs';
 import { errorMessage, LONGEST_TITLE, nodeHref, type TreeNode } from '../tree';
 import { useZoom, type Zoom } from '../views';
@@ -55,6 +55,7 @@ import {
 } from './load';
 import { FileNotes, useFileRoom, type Tool } from './Notes';
 import { Words } from './words';
+import { IconButton } from '../controls';
 
 type Destination = string | unknown[];
 type Item = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number];
@@ -499,98 +500,72 @@ export default function PdfView({
                 {count}
               </span>
               {notes?.editable && room && (
-                <button
-                  type="button"
-                  aria-label={t('pdf.redact.found')}
+                <IconButton
+                  label={t('pdf.redact.found')}
                   title={refusal ?? t('pdf.redact.found')}
                   disabled={!matches?.total || refusal !== null || blackOut.isPending}
                   onClick={() => blackOut.mutate(query)}
-                  className={iconButton}
                 >
                   <EyeOff size={16} aria-hidden />
-                </button>
+                </IconButton>
               )}
-              <button
-                type="button"
-                aria-label={t('pdf.find.previous')}
-                title={t('pdf.find.previous')}
+              <IconButton
+                label={t('pdf.find.previous')}
                 disabled={!matches?.total}
                 onClick={() => seek(true)}
-                className={iconButton}
               >
                 <ChevronUp size={16} aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label={t('pdf.find.next')}
-                title={t('pdf.find.next')}
+              </IconButton>
+              <IconButton
+                label={t('pdf.find.next')}
                 disabled={!matches?.total}
                 onClick={() => seek(false)}
-                className={iconButton}
               >
                 <ChevronDown size={16} aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label={t('pdf.find.close')}
-                title={t('pdf.find.close')}
-                onClick={closeFind}
-                className={iconButton}
-              >
+              </IconButton>
+              <IconButton label={t('pdf.find.close')} onClick={closeFind}>
                 <X size={16} aria-hidden />
-              </button>
+              </IconButton>
             </div>
           ) : (
             <>
               {notes?.editable && (
-                <button
-                  type="button"
-                  aria-label={t('pdf.draw')}
-                  title={t('pdf.draw')}
+                <IconButton
+                  label={t('pdf.draw')}
                   aria-pressed={tool === 'draw'}
                   disabled={!opened}
                   onClick={() => setTool(tool === 'draw' ? 'read' : 'draw')}
-                  className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-ink`}
+                  className="aria-pressed:bg-selected aria-pressed:text-ink"
                 >
                   <PenLine size={16} aria-hidden />
-                </button>
+                </IconButton>
               )}
               {notes?.editable && (
-                <button
-                  type="button"
-                  aria-label={t('pdf.redact')}
+                <IconButton
+                  label={t('pdf.redact')}
                   title={refusal ?? t('pdf.redact')}
                   aria-pressed={tool === 'redact'}
                   disabled={!opened || refusal !== null}
                   onClick={() => setTool(tool === 'redact' ? 'read' : 'redact')}
-                  className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-ink disabled:opacity-40`}
+                  className="aria-pressed:bg-selected aria-pressed:text-ink"
                 >
                   <EyeOff size={16} aria-hidden />
-                </button>
+                </IconButton>
               )}
               {notes && (
-                <button
-                  type="button"
-                  aria-label={t('pdf.pin')}
-                  title={t('pdf.pin')}
+                <IconButton
+                  label={t('pdf.pin')}
                   aria-pressed={tool === 'pin'}
                   disabled={!opened}
                   onClick={() => setTool(tool === 'pin' ? 'read' : 'pin')}
-                  className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-ink`}
+                  className="aria-pressed:bg-selected aria-pressed:text-ink"
                 >
                   <MessageSquarePlus size={16} aria-hidden />
-                </button>
+                </IconButton>
               )}
-              <button
-                type="button"
-                aria-label={t('pdf.find')}
-                title={t('pdf.find')}
-                disabled={!opened}
-                onClick={() => setQuery('')}
-                className={iconButton}
-              >
+              <IconButton label={t('pdf.find')} disabled={!opened} onClick={() => setQuery('')}>
                 <Search size={16} aria-hidden />
-              </button>
+              </IconButton>
             </>
           )}
           <div className={`${query === null ? 'hidden sm:flex' : narrow} items-center`}>
@@ -611,15 +586,9 @@ export default function PdfView({
           className="mb-3 flex items-start gap-2 rounded-2xl bg-panel py-2 pr-1.5 pl-4 text-sm text-ink"
         >
           <p className="min-w-0 flex-1 py-1 break-words">{notice}</p>
-          <button
-            type="button"
-            aria-label={t('form.notice.close')}
-            title={t('form.notice.close')}
-            onClick={() => setNotice(null)}
-            className={iconButton}
-          >
+          <IconButton label={t('form.notice.close')} onClick={() => setNotice(null)}>
             <X size={16} aria-hidden />
-          </button>
+          </IconButton>
         </div>
       )}
       <div ref={field} className="relative -mx-4 -mb-4 min-h-0 flex-1">

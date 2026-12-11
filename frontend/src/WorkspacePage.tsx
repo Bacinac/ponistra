@@ -68,7 +68,7 @@ import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
 import { ChoiceList, type ChoiceRow, type RowAction, useChoice } from './choice';
-import { button, dangerButton, field, iconButton, primaryButton } from './styles';
+import { button, dangerButton, field, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
 import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
@@ -84,6 +84,7 @@ import { useThemeOf } from './theme';
 import { useFollowed } from './followed';
 import { useTitle } from './title';
 import { lazily } from './lazily';
+import { IconButton } from './controls';
 
 /** Above this a chat's next turn costs several times one of a fresh chat. */
 const LARGE_CONTEXT = 300_000;
@@ -609,16 +610,13 @@ function PictureButton({ pictures }: { pictures: Pictured }) {
   return (
     <>
       {picker.element}
-      <button
-        type="button"
-        aria-label={t('workspace.addImage')}
-        title={t('workspace.addImage')}
+      <IconButton
+        label={t('workspace.addImage')}
         disabled={pictures.items.length >= PICTURES}
         onClick={() => picker.open()}
-        className={iconButton}
       >
         <ImagePlus size={18} aria-hidden />
-      </button>
+      </IconButton>
     </>
   );
 }
@@ -2369,16 +2367,14 @@ function Conversation({
               className="relative max-w-[85%] self-end rounded-lg border border-dashed border-accent px-3 py-2 pr-8 text-sm break-words whitespace-pre-wrap"
             >
               {command.state !== 'failed' && (
-                <button
-                  type="button"
-                  className={`${iconButton} absolute top-1 right-1`}
-                  aria-label={t('workspace.withdraw')}
-                  title={t('workspace.withdraw')}
+                <IconButton
+                  label={t('workspace.withdraw')}
+                  className="absolute top-1 right-1"
                   disabled={withdrawing.isPending}
                   onClick={() => withdraw(command)}
                 >
                   <X size={14} aria-hidden />
-                </button>
+                </IconButton>
               )}
               {command.images > 0 && (
                 <span className="flex items-center gap-1 text-xs text-muted">
@@ -3201,15 +3197,9 @@ function Pult({
             <>
               {restart && <RestartButton restart={restart} named={named} onChoose={choose} />}
               {matchMedia('(pointer: fine)').matches && (
-                <button
-                  type="button"
-                  aria-label={t('workspace.beside')}
-                  title={t('workspace.beside')}
-                  onClick={() => setBlocked(!setAside())}
-                  className={iconButton}
-                >
+                <IconButton label={t('workspace.beside')} onClick={() => setBlocked(!setAside())}>
                   <PictureInPicture2 size={16} aria-hidden />
-                </button>
+                </IconButton>
               )}
             </>
           }

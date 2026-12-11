@@ -7,7 +7,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/links.tsx#LinksPage": "97959d602f74",
+    "frontend/src/links.tsx#LinksPage": "d6cf9303edd3",
     "frontend/src/links.tsx#GroupHeading": "e2d643792b67",
     "frontend/src/links.tsx#Tile": "7adb1fd64c63",
     "frontend/src/dialogs.tsx#LinkDialog": "4568fc3fca4c",

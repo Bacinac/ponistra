@@ -19,7 +19,7 @@
   ],
   "describes": {
     "frontend/src/contacts.tsx#ContactsPage": "518e273ad499",
-    "frontend/src/contacts.tsx#Detail": "7afc7e8b06b5",
+    "frontend/src/contacts.tsx#Detail": "55d1b9bc0431",
     "frontend/src/contacts.tsx#PointShown": "0b71c96ab26d",
     "backend/apps/contacts/views.py#contacts": "58170ccead16",
     "backend/apps/contacts/views.py#delete": "5f79b20326d0",

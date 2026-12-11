@@ -2,10 +2,10 @@ import { Check, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { iconButton } from '../styles';
 import { runAction } from './actions';
 import type { Context } from './command';
 import { kindsOf, proposalsAt, type Kind } from './proposals';
+import { IconButton } from '../controls';
 
 function kindOf(kinds: Kind[]): MessageKey {
   if (kinds.includes('insertion') && kinds.includes('deletion')) return 'proposal.replacement';
@@ -50,24 +50,18 @@ export function ProposalPopover({
           </span>
           {editable && (
             <span className="ml-auto flex shrink-0 items-center">
-              <button
-                type="button"
-                title={t('action.proposalAccept')}
-                aria-label={t('action.proposalAccept')}
+              <IconButton
+                label={t('action.proposalAccept')}
                 onClick={() => runAction(context, 'proposal.accept', { ids: [proposal.id] })}
-                className={iconButton}
               >
                 <Check size={16} aria-hidden />
-              </button>
-              <button
-                type="button"
-                title={t('action.proposalReject')}
-                aria-label={t('action.proposalReject')}
+              </IconButton>
+              <IconButton
+                label={t('action.proposalReject')}
                 onClick={() => runAction(context, 'proposal.reject', { ids: [proposal.id] })}
-                className={iconButton}
               >
                 <X size={16} aria-hidden />
-              </button>
+              </IconButton>
             </span>
           )}
         </div>

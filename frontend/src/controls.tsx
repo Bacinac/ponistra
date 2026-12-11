@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import {
   useState,
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -9,22 +10,21 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { Link, type LinkProps } from 'react-router';
-import {
-  button,
-  compactField,
-  dangerButton,
-  field,
-  iconButton,
-  primaryButton,
-  smallField,
-} from './styles';
+import { button, compactField, dangerButton, field, primaryButton, smallField } from './styles';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
 
-const TONES = { plain: button, primary: primaryButton, danger: dangerButton };
+const ICON = 'rounded p-1.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-40';
+
+const TONES = {
+  plain: button,
+  primary: primaryButton,
+  danger: dangerButton,
+  quiet: `inline-flex items-center gap-1.5 text-sm ${ICON}`,
+};
 
 /** The least height of a control: 32 px, and 40 px where a finger presses it (below `sm`). */
-const TOUCH = 'min-h-10 sm:min-h-8';
+export const TOUCH = 'min-h-10 sm:min-h-8';
 const TOUCH_SQUARE = `${TOUCH} min-w-10 sm:min-w-8`;
 
 function join(...classes: (string | false | undefined)[]) {
@@ -61,10 +61,26 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={join(iconButton, TOUCH_SQUARE, className)}
+      className={join(ICON, TOUCH_SQUARE, className)}
       {...rest}
     />
   );
+}
+
+/** A link that shows only its icon: to a route of the app with `to`, elsewhere with `href`. */
+export function IconLink({
+  label,
+  className,
+  ...rest
+}: (LinkProps | (AnchorHTMLAttributes<HTMLAnchorElement> & { href: string })) & {
+  label: string;
+}) {
+  const shown = {
+    'aria-label': label,
+    title: label,
+    className: join('inline-flex items-center justify-center', ICON, TOUCH_SQUARE, className),
+  };
+  return 'to' in rest ? <Link {...shown} {...rest} /> : <a {...shown} {...rest} />;
 }
 
 /** An action that reads as a link in running text. */

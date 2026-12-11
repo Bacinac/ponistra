@@ -119,7 +119,8 @@ const height = (node: SiteMapNode, open: boolean) =>
           (node.addresses?.length ?? 0) +
           (node.floating?.length ?? 0) +
           (node.mac ? 1 : 0) +
-          (node.via ? 1 : 0)
+          (node.via ? 1 : 0) +
+          (node.seen ? 1 : 0)
         : 0));
 
 const SEGMENTED = new Set<SiteMapNode['kind']>(['device', 'stranger', 'guest']);
@@ -520,7 +521,7 @@ function Card({
 }
 
 function Details({ node }: { node: SiteMapNode }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatDate } = useI18n();
   return (
     <>
       {node.wan && (
@@ -551,7 +552,26 @@ function Details({ node }: { node: SiteMapNode }) {
             .join(' · ')}
         </span>
       )}
+      {node.seen && (
+        <span className="truncate text-muted">
+          {t('sites.map.seen')} {formatDate(node.seen)}
+        </span>
+      )}
     </>
+  );
+}
+
+/** In place of the neighbours of the machines whose agent is older than their route. */
+export function NeighboursOutdated({ map }: { map: SiteMap | undefined }) {
+  const { t } = useI18n();
+  if (!map?.outdated.length) return null;
+  const names = map.outdated.map(
+    (id) => map.nodes.find((each) => each.id === `machine:${id}`)?.name ?? id,
+  );
+  return (
+    <p role="alert" className="text-sm text-danger">
+      {t('sites.neighbours.outdated')}: {names.join(', ')}
+    </p>
   );
 }
 
@@ -665,6 +685,7 @@ export function SiteMapView({
   if (!drawn) return <p className="text-sm text-muted">{t('computers.loading')}</p>;
   return (
     <>
+      <NeighboursOutdated map={map.data} />
       {failed && (
         <p role="alert" className="text-sm text-danger">
           {equipmentRefusal(failed, t)}

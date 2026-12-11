@@ -32,11 +32,12 @@ import { BoxContext, inBox, type Mailbox, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { initials } from './people';
 import { useSettled } from './settled';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { errorMessage, codeText } from './tree';
 import { useFilePicker } from './upload';
 import { SearchField } from './searchField';
 import { same } from './same';
+import { IconButton, IconLink } from './controls';
 
 type Kind = 'email' | 'phone' | 'address' | 'url';
 
@@ -333,18 +334,17 @@ function ContactsShown() {
           bar={(chosen) => {
             const writable = chosen.some((each) => each.email);
             return (
-              <Link
+              <IconLink
+                label={t('contacts.write')}
                 to={writeTo(chosen)}
-                aria-label={t('contacts.write')}
-                title={t('contacts.write')}
                 aria-disabled={!writable}
                 onClick={(event) => {
                   if (!writable) event.preventDefault();
                 }}
-                className={`${iconButton} aria-disabled:pointer-events-none aria-disabled:opacity-50`}
+                className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
               >
                 <Mail size={16} aria-hidden />
-              </Link>
+              </IconLink>
             );
           }}
         >
@@ -450,13 +450,13 @@ function ContactsShown() {
         />
       ) : (
         <article className="flex w-full max-w-3xl flex-col gap-2">
-          <Link
+          <IconLink
+            label={t('frame.close')}
             to={here('/contacts')}
-            aria-label={t('frame.close')}
-            className={`${iconButton} self-start md:hidden`}
+            className="self-start md:hidden"
           >
             <X size={16} aria-hidden />
-          </Link>
+          </IconLink>
           {opened.isError ? (
             <p className="text-sm text-danger">{errorMessage(opened.error, t)}</p>
           ) : (
@@ -607,13 +607,9 @@ function Detail({ contact, onEdit }: { contact: Contact; onEdit?: () => void }) 
     <article aria-label={contact.name} className="flex w-full max-w-3xl flex-col gap-1">
       {picker.element}
       <div className="flex items-center gap-3 pb-2">
-        <Link
-          to={inBox('/contacts', box)}
-          aria-label={t('frame.close')}
-          className={`${iconButton} lg:hidden`}
-        >
+        <IconLink label={t('frame.close')} to={inBox('/contacts', box)} className="lg:hidden">
           <X size={16} aria-hidden />
-        </Link>
+        </IconLink>
         <Photo contact={contact} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-semibold">
@@ -621,21 +617,18 @@ function Detail({ contact, onEdit }: { contact: Contact; onEdit?: () => void }) 
           </h2>
           {work && <p className="text-sm break-words text-muted">{work}</p>}
         </div>
-        <button
-          type="button"
+        <IconButton
+          label={t(contact.starred ? 'contacts.unstar' : 'contacts.star')}
           aria-pressed={contact.starred}
-          aria-label={t(contact.starred ? 'contacts.unstar' : 'contacts.star')}
-          title={t(contact.starred ? 'contacts.unstar' : 'contacts.star')}
           disabled={!onEdit || star.isPending}
           onClick={() => star.mutate(!contact.starred)}
-          className={iconButton}
         >
           <Star
             size={18}
             aria-hidden
             className={contact.starred ? 'fill-current text-accent' : ''}
           />
-        </button>
+        </IconButton>
         {onEdit && (
           <button
             type="button"
@@ -859,15 +852,14 @@ function PointsEditor({
                 />
               )}
             </div>
-            <button
-              type="button"
+            <IconButton
+              label={`${kind}: ${t('contacts.removePoint')}`}
               onClick={() => replace(at, null)}
-              aria-label={`${kind}: ${t('contacts.removePoint')}`}
               title={t('contacts.removePoint')}
-              className={`${iconButton} mt-1.5`}
+              className="mt-1.5"
             >
               <X size={16} aria-hidden />
-            </button>
+            </IconButton>
           </div>
         );
       })}

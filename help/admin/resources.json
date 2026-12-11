@@ -10,7 +10,7 @@
   "describes": {
     "frontend/src/resources.tsx#ResourcesPage": "6fa3312fa85f",
     "frontend/src/resources.tsx#ResourceDialog": "821a51c8ff87",
-    "frontend/src/resources.tsx#Inventory": "1250840421c9",
+    "frontend/src/resources.tsx#Inventory": "22413b6a3638",
     "backend/apps/calendar/views.py#resources": "da51b91ed377",
     "backend/apps/calendar/views.py#resource": "c0c6d710c003"
   }

@@ -6,7 +6,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/help.tsx#HelpPage": "7abcd3e574eb",
+    "frontend/src/help.tsx#HelpPage": "8c7f045627d4",
     "frontend/src/helpParts.tsx#HelpOverview": "b71883d5dec9",
     "frontend/src/helpKey.tsx#useHelpKey": "2c9e743ec610",
     "frontend/src/helpKey.tsx#helpFrom": "ba183051e90e",

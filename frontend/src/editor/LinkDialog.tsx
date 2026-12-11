@@ -5,10 +5,11 @@ import { useState, type FormEvent, type RefObject } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { ResultSummary, resultHref, SHORTEST, useSearch } from '../search';
-import { field, iconButton, primaryButton } from '../styles';
+import { field, primaryButton } from '../styles';
 import { selectedImage } from './images';
 import { linkAt, removeLink, setLink } from './links';
 import { safeHref } from './schema';
+import { IconButton } from '../controls';
 
 const FOUND = 5;
 
@@ -140,33 +141,15 @@ export function LinkPopover({
       >
         {found.href}
       </a>
-      <button
-        type="button"
-        title={t('link.open')}
-        aria-label={t('link.open')}
-        onClick={() => onFollow(found.href)}
-        className={iconButton}
-      >
+      <IconButton label={t('link.open')} onClick={() => onFollow(found.href)}>
         <ExternalLink size={16} aria-hidden />
-      </button>
-      <button
-        type="button"
-        title={t('link.edit')}
-        aria-label={t('link.edit')}
-        onClick={onEdit}
-        className={iconButton}
-      >
+      </IconButton>
+      <IconButton label={t('link.edit')} onClick={onEdit}>
         <Pencil size={16} aria-hidden />
-      </button>
-      <button
-        type="button"
-        title={t('link.remove')}
-        aria-label={t('link.remove')}
-        onClick={() => removeLink(view.state, view.dispatch)}
-        className={iconButton}
-      >
+      </IconButton>
+      <IconButton label={t('link.remove')} onClick={() => removeLink(view.state, view.dispatch)}>
         <Unlink size={16} aria-hidden />
-      </button>
+      </IconButton>
     </div>
   );
 }

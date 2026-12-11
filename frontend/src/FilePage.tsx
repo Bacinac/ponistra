@@ -32,7 +32,7 @@ import { FavouriteButton } from './favourites';
 import { MenuItem } from './menu';
 import type { Pen } from './pen';
 import type { Sealed } from './pdf/load';
-import { button, iconButton } from './styles';
+import { button } from './styles';
 import { EditPanel, useUndoKeys } from './image/EditPanel';
 import { EDITABLE, edited, type Edits, type Ratio, type Tool } from './image/edits';
 import { ImageView, useBitmap } from './image/ImageView';
@@ -56,6 +56,7 @@ import {
 } from './tree';
 import { savedName } from './upload';
 import { useAi } from './editor/runs';
+import { IconButton } from './controls';
 
 const PdfView = lazy(() => import('./pdf/PdfView'));
 const PagesView = lazy(() => import('./pdf/PagesView'));
@@ -622,16 +623,9 @@ function Reading({ nodeId, bytes }: { nodeId: string; bytes: FileBytes }) {
       <span className="truncate text-danger">
         {retry.isError ? errorMessage(retry.error, t) : t('ocr.failed')}
       </span>
-      <button
-        type="button"
-        aria-label={t('ocr.retry')}
-        title={t('ocr.retry')}
-        disabled={retry.isPending}
-        onClick={() => retry.mutate()}
-        className={iconButton}
-      >
+      <IconButton label={t('ocr.retry')} disabled={retry.isPending} onClick={() => retry.mutate()}>
         <RotateCcw size={16} aria-hidden />
-      </button>
+      </IconButton>
     </>
   );
 }

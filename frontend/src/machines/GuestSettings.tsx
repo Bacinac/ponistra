@@ -16,7 +16,7 @@ import {
 } from './api';
 import { shown } from './names';
 import { Failure } from './parts';
-import { changeOf, draftOf, ResourceFields } from './Resources';
+import { changeOf, draftOf, MemoryUsed, ResourceFields } from './Resources';
 import { Button, Check, TextArea } from '../controls';
 
 const LONGEST = 2000;
@@ -55,7 +55,17 @@ export function GuestSettings({ guest, onClose }: { guest: Guest; onClose: () =>
   return (
     <Modal heading={`${t('machine.guest.settings')}: ${shown(guest)}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <ResourceFields kind={guest.kind} held={held} draft={draft} set={setDraft} />
+        <ResourceFields
+          kind={guest.kind}
+          held={held}
+          draft={draft}
+          set={setDraft}
+          used={
+            guest.status === 'Running' && (
+              <MemoryUsed guest={guest.name} limit={guest.resources?.memory.limit} />
+            )
+          }
+        />
         <Picker
           label={t('machine.guest.group')}
           value={group}

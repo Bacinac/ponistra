@@ -9,9 +9,9 @@ import { Loading, Panel } from './frame';
 import { useI18n } from './i18n';
 import { sourceHref } from './imported';
 import { heldKind, HeldView } from './kinds';
-import { iconButton } from './styles';
 import { Failure, kindLabel, kindOf, nodeKey, NodeIcon, type ListedNode } from './tree';
 import { savedName } from './upload';
+import { IconButton, IconLink } from './controls';
 
 const TextView = lazy(() => import('./TextView'));
 
@@ -93,24 +93,18 @@ function Glance({ node, kept }: { node: ListedNode; kept: boolean }) {
                 {formatSize(node.origin.size, formatAmount)}
               </span>
               {kept ? (
-                <button
-                  type="button"
+                <IconButton
+                  label={t('import.original')}
                   disabled
                   title={t('confined.hint')}
-                  aria-label={t('import.original')}
-                  className={`${iconButton} -my-1.5 disabled:opacity-60`}
+                  className="-my-1.5 disabled:opacity-60"
                 >
                   <Download size={16} aria-hidden />
-                </button>
+                </IconButton>
               ) : (
-                <a
-                  href={sourceHref(node)}
-                  title={t('import.original')}
-                  aria-label={t('import.original')}
-                  className={`${iconButton} -my-1.5`}
-                >
+                <IconLink label={t('import.original')} href={sourceHref(node)} className="-my-1.5">
                   <Download size={16} aria-hidden />
-                </a>
+                </IconLink>
               )}
             </dd>
           </>

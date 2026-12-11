@@ -1,9 +1,9 @@
 import { LoaderCircle, X } from 'lucide-react';
 import { useState } from 'react';
 import { isMessageKey, useI18n } from '../i18n';
-import { iconButton } from '../styles';
 import { actionLabel } from './actions';
 import type { Missed, Run, Running } from './runs';
+import { IconButton } from '../controls';
 
 /** The runs of actions under way in the tab, whoever started them, a model's with Stop where the
  * user may edit, and the user's last one done or stopped, which they can take back where it
@@ -99,14 +99,9 @@ export function RunBar({
               {t('run.undo')}
             </button>
           )}
-          <button
-            type="button"
-            aria-label={t('frame.close')}
-            onClick={onClose}
-            className={iconButton}
-          >
+          <IconButton label={t('frame.close')} onClick={onClose}>
             <X aria-hidden className="size-4" />
-          </button>
+          </IconButton>
         </p>
       )}
       {done?.items && done.items.missed.length > 0 && (

@@ -7,12 +7,12 @@
     "vault.totpNote"
   ],
   "describes": {
-    "frontend/src/vault/itemDialog.tsx#ItemDialog": "1eaba00f1ed6",
+    "frontend/src/vault/itemDialog.tsx#ItemDialog": "ed4b94b7ae62",
     "frontend/src/vault/itemDialog.tsx#Generator": "147d3c686f3c",
-    "frontend/src/vault/detail.tsx#Detail": "2384b11c3fb0",
+    "frontend/src/vault/detail.tsx#Detail": "2e1a5905a28d",
     "frontend/src/vault/detail.tsx#OneTime": "1110468c3839",
     "frontend/src/vault/detail.tsx#useSeen": "6ff19a8eaa6a",
-    "frontend/src/vault/detail.tsx#Attachments": "70f2db4cbfdc",
+    "frontend/src/vault/detail.tsx#Attachments": "c0232312627d",
     "frontend/src/vault/secret.ts#changed": "8f2b96a6204f",
     "frontend/src/vault/secret.ts#generated": "afaba349be6e",
     "frontend/src/vault/parts.tsx#copied": "a4cfb18a53aa",

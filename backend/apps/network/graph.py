@@ -1,7 +1,8 @@
 """A site's network as a graph (MR1): the internet, the operator's gateway, the site's machines with
 the floating addresses each holds, its segments, and what stands on each, the machines' guests,
-the site's devices and the strangers its DHCP gave an address to. Drawn from the site's model and
-what its machines answer now (ponistra-os `agent/API.md`: Network executor, Pair, guests), each
+the site's devices and the strangers its DHCP gave an address to or its machines hear on the wire
+(MR2). Drawn from the site's model and what its machines answer now (ponistra-os `agent/API.md`:
+Network executor, Pair, guests, Neighbours), each
 node with its state on the network, a machine's other faults left to its own page; the page only
 lays it out."""
 
@@ -13,7 +14,7 @@ from datetime import datetime
 
 from django.utils import timezone
 
-from apps.computers import link
+from apps.computers import link, seat
 from apps.computers.models import Computer
 from apps.containers import course
 from apps.core.asyncdb import database
@@ -21,8 +22,10 @@ from apps.core.asyncdb import database
 from . import equipment, sites
 from .models import Connector, Site
 
-ASKED = ("/v1/netexec", "/v1/pair", sites.GUESTS)
-# A guest's own interfaces that are no address on the site: Docker's and Incus's bridges inside it.
+NEIGHBOURS = "/v1/neighbours"
+ASKED = ("/v1/netexec", "/v1/pair", sites.GUESTS, NEIGHBOURS)
+# What an agent older than a route answers for it.
+OLDER = (404, 405)
 
 
 def _said(answer: tuple[int, str, bytes]):
@@ -39,11 +42,14 @@ async def _asked(computer: Computer, account: str) -> dict:
     answers = await asyncio.gather(
         *(link.requested(computer, "GET", path, account) for path in ASKED)
     )
-    netexec, pair, guests = (_said(each) for each in answers)
+    netexec, pair, guests, neighbours = (_said(each) for each in answers)
     return {
         "netexec": netexec if isinstance(netexec, dict) else None,
         "pair": pair if isinstance(pair, dict) else None,
         "guests": guests if isinstance(guests, list) else None,
+        "neighbours": neighbours if isinstance(neighbours, dict) else None,
+        # A workstation's agent carries no such route, whatever its age.
+        "outdated": answers[-1][0] in OLDER and not seat.workstation(computer),
     }
 
 
@@ -95,6 +101,44 @@ def _expired(lease: dict, now: datetime) -> bool:
         return datetime.fromisoformat(lease["expires"]) <= now
     except KeyError, TypeError, ValueError:
         return True
+
+
+def _when(text) -> datetime | None:
+    try:
+        return datetime.fromisoformat(text)
+    except TypeError, ValueError:
+        return None
+
+
+def _heard(said: dict[str, dict], segments: list[dict]) -> dict[str, dict]:
+    """Each MAC the machines' kernels hold as a neighbour on one of the site's segments: its
+    addresses there, whether a kernel holds it now and when one last confirmed it. Of several
+    links and machines, the one that holds it now, then the one that confirmed it last."""
+    subnets = {each["name"]: each for each in segments}
+    heard: dict[str, dict] = {}
+    for answers in said.values():
+        for each in (answers["neighbours"] or {}).get("neighbours") or []:
+            seen = _when(each.get("seen_at"))
+            segment = subnets.get(each.get("segment"))
+            if seen is None or segment is None:
+                continue
+            addresses = [
+                address
+                for address in each.get("addresses") or []
+                if _within(address, [segment]) is not None
+            ]
+            if not addresses:
+                continue
+            found = {
+                "segment": segment["name"],
+                "addresses": addresses,
+                "live": each.get("state") != "gone",
+                "seen": seen,
+            }
+            held = heard.get(each["mac"])
+            if held is None or (held["live"], held["seen"]) < (found["live"], found["seen"]):
+                heard[each["mac"]] = found
+    return heard
 
 
 def _placed(graph: Graph, key: str, above: str | None, segment: str) -> None:
@@ -333,6 +377,8 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
                 graph.edge(f"segment:{on['name']}" if on else f"machine:{pk}", key)
 
     now = timezone.now()
+    heard = _heard(said, segments)
+    own = {each["mac"] for each in doc.get("ports", []) if each.get("mac")}
     leases: dict[str, dict] = {}
     for answers in said.values():
         for lease in (answers["netexec"] or {}).get("leases") or []:
@@ -348,14 +394,16 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             continue
         lease = leases.pop(device["mac"], None)
         client = clients.pop(device["mac"], None)
+        neighbour = heard.pop(device["mac"], None)
         address = (
             device.get("address")
             or (lease or {}).get("address", "")
             or getattr(client, "address", "")
+            or (neighbour["addresses"][0] if neighbour else "")
         )
         # A lease outlives a guest deleted before it runs out, so where the site's equipment is
-        # read, it alone tells who is there.
-        if client or (lease and reading is None):
+        # read, a lease tells nothing; a neighbour a kernel holds now is there either way.
+        if client or (neighbour and neighbour["live"]) or (lease and reading is None):
             state = "ok"
         else:
             # Where the site's switches and access points are read, one they do not see is away.
@@ -369,7 +417,10 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             state=state,
             via=_via(gear, client.via, client.port, client) if client else None,
         )
+        if neighbour:
+            graph.nodes[key]["seen"] = neighbour["seen"].isoformat()
         _placed(graph, key, _hung(gear, client) if wired else None, device["segment"])
+    named = {mac: lease.get("name") or "" for mac, lease in leases.items()}
     for mac, lease in sorted(leases.items(), key=lambda item: item[1]["address"]):
         if lease["address"] in taken or (reading is not None and mac not in clients):
             continue
@@ -383,12 +434,37 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
             mac=mac,
             segment=lease["network"],
             addresses=[lease["address"]],
-            seen=lease["expires"],
         )
+        neighbour = heard.pop(mac, None)
+        if neighbour:
+            graph.nodes[key]["seen"] = neighbour["seen"].isoformat()
         client = clients.pop(mac, None)
         if client:
             graph.nodes[key]["via"] = _via(gear, client.via, client.port, client)
         _placed(graph, key, _hung(gear, client) if wired else None, lease["network"])
+    # One with an address of its own that never asks DHCP, or whose lease the site's equipment
+    # does not bear out: a kernel holds it now, so it is there.
+    for mac, neighbour in sorted(heard.items(), key=lambda item: item[1]["addresses"]):
+        if (
+            not neighbour["live"]
+            or mac in own
+            or mac in gear
+            or taken.intersection(neighbour["addresses"])
+        ):
+            continue
+        client = clients.pop(mac, None)
+        key = graph.node(
+            f"stranger:{mac}",
+            "stranger",
+            named.get(mac) or getattr(client, "name", ""),
+            mac=mac,
+            segment=neighbour["segment"],
+            addresses=neighbour["addresses"][:1],
+            seen=neighbour["seen"].isoformat(),
+        )
+        if client:
+            graph.nodes[key]["via"] = _via(gear, client.via, client.port, client)
+        _placed(graph, key, _hung(gear, client) if wired else None, neighbour["segment"])
     for mac, client in sorted(clients.items(), key=lambda item: item[1].address):
         on = _within(client.address, segments) if client.address else None
         if on is None or client.address in taken or mac in gear:
@@ -409,6 +485,8 @@ async def drawn(site: Site, user, view: str = "physical") -> dict:
         "view": "physical" if wired else "logical",
         "nodes": list(graph.nodes.values()),
         "edges": graph.edges,
+        # The machines whose Ponistra OS is too old to tell their neighbours.
+        "outdated": [pk for pk, answers in said.items() if answers["outdated"]],
         "connectors": [
             {"id": each.pk, "address": each.address, "error": each.error} for each in connectors
         ],

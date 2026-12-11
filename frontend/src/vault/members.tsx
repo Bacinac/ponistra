@@ -8,7 +8,7 @@ import { Close, Modal } from '../dialogs';
 import { Panel } from '../frame';
 import { useI18n } from '../i18n';
 import { Badge, granteeName, usePeople } from '../people';
-import { button, iconButton, primaryButton } from '../styles';
+import { button, primaryButton } from '../styles';
 import { errorMessage, type Grantee, type Role } from '../tree';
 import { fromBase64, sealTo, toBase64 } from './crypto';
 import {
@@ -18,6 +18,7 @@ import {
   type Collection,
   type Unlocked,
 } from './state';
+import { IconButton } from '../controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];
 
@@ -183,19 +184,17 @@ export function MembersPanel({
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    aria-label={t('access.remove')}
+                  <IconButton
+                    label={t('access.remove')}
                     onClick={() =>
                       change.mutate(async () => {
                         await deleteJson(`/api/vault/members/${member.id}`);
                         return member === mine ? undefined : getJson<Members>(`${path}/members`);
                       })
                     }
-                    className={iconButton}
                   >
                     <X size={16} />
-                  </button>
+                  </IconButton>
                 </>
               ) : (
                 <span className="text-sm text-muted">{t(`access.role.${member.role}`)}</span>

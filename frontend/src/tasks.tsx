@@ -9,8 +9,9 @@ import { dayOf, type Occurrence } from './calendarData';
 import { Cancel, Modal } from './dialogs';
 import { Frame, Loaded, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
-import { dangerButton, field, iconButton, primaryButton } from './styles';
+import { dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { IconButton } from './controls';
 
 export const TASKS = ['tasks'] as const;
 
@@ -388,15 +389,9 @@ export function TasksTile() {
         <h2 id={heading} className="font-semibold">
           {t('tasks.due.title')}
         </h2>
-        <button
-          type="button"
-          onClick={() => setDialog({})}
-          aria-label={t('tasks.new')}
-          title={t('tasks.new')}
-          className={iconButton}
-        >
+        <IconButton label={t('tasks.new')} onClick={() => setDialog({})}>
           <Plus size={16} aria-hidden />
-        </button>
+        </IconButton>
         <Link
           to="/tasks"
           className="ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline"

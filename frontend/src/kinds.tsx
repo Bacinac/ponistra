@@ -22,8 +22,9 @@ import { useI18n } from './i18n';
 import { runJob } from './jobs';
 import { HtmlBody } from './mailBody';
 import { Menu, MenuItem } from './menu';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { errorMessage, Failure } from './tree';
+import { IconButton, IconLink } from './controls';
 
 /** What a file holds, shown by its kind rather than as its bytes (D23): read by the server from
  * the bytes, wherever the file is kept. */
@@ -497,9 +498,9 @@ function Taken({
   const label = `${t('file.download')} ${name}`;
   if (password === null)
     return (
-      <a href={href} title={label} aria-label={label} className={`${iconButton} -my-1`}>
+      <IconLink label={label} href={href} className="-my-1">
         <Download size={14} aria-hidden />
-      </a>
+      </IconLink>
     );
   const save = async () => {
     const response = await answered(href, {
@@ -519,15 +520,13 @@ function Taken({
     URL.revokeObjectURL(address);
   };
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
+    <IconButton
+      label={label}
       onClick={() => save().catch((error: unknown) => onFailed?.(error as Error))}
-      className={`${iconButton} -my-1`}
+      className="-my-1"
     >
       <Download size={14} aria-hidden />
-    </button>
+    </IconButton>
   );
 }
 

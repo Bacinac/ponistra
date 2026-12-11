@@ -146,6 +146,106 @@ def test_the_map_draws_the_site_from_its_model_and_what_its_machines_tell(told):
     ]
 
 
+def test_neighbours_tell_who_is_there_without_a_lease_and_when_each_was_last_seen(told):
+    staff = administrator()
+    prd, dev = machines(staff)
+    told[prd] = {}
+    model = house(prd, dev)
+    model["devices"].append({"name": "tv", "mac": "cc:00:00:00:00:03", "segment": "lan"})
+    created = staff.post(SITES, model, content_type=JSON).json()["site"]
+    seen = later(0)
+
+    def neighbour(mac, addresses, state="reachable", segment="lan", link="br0"):
+        return {
+            "mac": mac,
+            "addresses": addresses,
+            "link": link,
+            "segment": segment,
+            "state": state,
+            "seen_at": seen,
+        }
+
+    told[prd] = {
+        "/v1/netexec": {
+            "leases": [
+                {
+                    "network": "lan",
+                    "mac": "dd:00:00:00:00:01",
+                    "address": "192.168.1.40",
+                    "name": "phone",
+                    "expires": later(6),
+                },
+            ],
+        },
+        "/v1/guests": [
+            {
+                "name": "konoba",
+                "status": "Running",
+                "addresses": [{"interface": "eth0", "address": "192.168.1.105"}],
+            },
+        ],
+        "/v1/neighbours": {
+            "neighbours": [
+                # A device with a fixed address, held now; one the kernel lost.
+                neighbour("cc:00:00:00:00:01", ["192.168.1.106"]),
+                neighbour("cc:00:00:00:00:03", ["192.168.1.60"], state="gone"),
+                # A stranger with an address of its own, on two links: the one held now tells.
+                neighbour("ee:00:00:00:00:09", ["192.168.10.77"], "gone", "cameras", "vlan10"),
+                neighbour("ee:00:00:00:00:09", ["fe80::1", "192.168.1.77"], "stale"),
+                neighbour("dd:00:00:00:00:01", ["192.168.1.40"]),
+                # Not strangers: a guest, the machine's own port, one gone, the WAN's, one off
+                # every segment.
+                neighbour("ee:00:00:00:00:01", ["192.168.1.105"]),
+                neighbour("aa:00:00:00:00:01", ["192.168.1.9"]),
+                neighbour("ee:00:00:00:00:02", ["192.168.1.78"], state="gone"),
+                neighbour("ee:00:00:00:00:03", ["192.168.100.1"], segment="wan"),
+                {
+                    "mac": "ee:00:00:00:00:04",
+                    "addresses": ["10.75.135.141"],
+                    "link": "incusbr0",
+                    "state": "stale",
+                    "seen_at": seen,
+                },
+            ],
+            "lldp": [],
+        },
+    }
+    drawn = staff.get(f"{SITES}/{created['id']}/map").json()
+    nodes = {each["id"]: each for each in drawn["nodes"]}
+    assert drawn["outdated"] == []
+    fixed = nodes["device:cc:00:00:00:00:01"]
+    assert fixed["state"] == "ok" and fixed["seen"] == seen
+    away = nodes["device:cc:00:00:00:00:03"]
+    assert away["state"] == "unseen" and away["seen"] == seen
+    assert away["addresses"] == ["192.168.1.60"]
+    strangers = [each for each in drawn["nodes"] if each["kind"] == "stranger"]
+    assert [
+        (each["mac"], each["name"], each["segment"], each["addresses"], each["seen"])
+        for each in strangers
+    ] == [
+        ("dd:00:00:00:00:01", "phone", "lan", ["192.168.1.40"], seen),
+        ("ee:00:00:00:00:09", "", "lan", ["192.168.1.77"], seen),
+    ]
+
+
+def test_a_machine_older_than_neighbours_is_told_as_outdated(told, monkeypatch):
+    staff = administrator()
+    prd, dev = machines(staff)
+    told[prd] = {}
+    created = staff.post(SITES, house(prd, dev), content_type=JSON).json()["site"]
+    asked = link.requested
+
+    async def requested(computer, method, path, account, body=None):
+        if path == "/v1/neighbours":
+            return 404, "text/plain", b"404 page not found"
+        return await asked(computer, method, path, account, body)
+
+    monkeypatch.setattr(link, "requested", requested)
+    drawn = staff.get(f"{SITES}/{created['id']}/map").json()
+    assert drawn["outdated"] == [prd]
+    assert f"machine:{prd}" in {each["id"] for each in drawn["nodes"]}
+
+
 def test_a_site_routed_elsewhere_reaches_the_internet_through_its_lan_gateway(told):
     staff = administrator()
     prd, dev = machines(staff)

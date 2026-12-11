@@ -8,9 +8,9 @@ import { useI18n } from './i18n';
 import type { Meeting } from './meeting';
 import { useMeetingName } from './meetingWindow';
 import { useThemeOf } from './theme';
-import { iconButton } from './styles';
 import { useTitle } from './title';
 import { errorMessage } from './tree';
+import { IconButton } from './controls';
 
 const Call = lazy(() => import('./call'));
 const HelpCall = lazy(() => import('./helpCall'));
@@ -51,14 +51,9 @@ export function MeetingPage() {
           className="flex items-center gap-2 border-b border-line bg-panel px-4 py-2"
         >
           <p className="flex-1 text-sm">{t('meeting.blocked')}</p>
-          <button
-            type="button"
-            onClick={() => setBlocked(false)}
-            aria-label={t('frame.close')}
-            className={iconButton}
-          >
+          <IconButton label={t('frame.close')} onClick={() => setBlocked(false)}>
             <X size={16} aria-hidden />
-          </button>
+          </IconButton>
         </div>
       )}
       <Joinable key={page} id={id} />

@@ -35,7 +35,7 @@ import { useReachable } from './live';
 import { MenuItem, MenuSeparator } from './menu';
 import { KeepItem } from './offline';
 import { PreviewPanel } from './preview';
-import { button, iconButton } from './styles';
+import { button } from './styles';
 import {
   errorMessage,
   boardGroups,
@@ -51,6 +51,7 @@ import {
   type TreeNode,
 } from './tree';
 import { placed, savedName, useUploads } from './upload';
+import { IconButton } from './controls';
 
 const JoinDialog = lazy(() => import('./pdf/Join'));
 const ScanDialog = lazily(() => import('./scan'), 'ScanDialog');
@@ -355,16 +356,14 @@ function Join({ held, paths }: { held: Held; paths: string[] }) {
   if (nodes.length < 2 || !nodes.every((node) => kindOf(node) === 'file')) return null;
   const inside = folderKept(held, above(paths[0])) || nodes.some((node) => node.kept);
   return (
-    <button
-      type="button"
-      aria-label={t('join.make')}
+    <IconButton
+      label={t('join.make')}
       title={inside ? t('confined.hint') : t('join.make')}
       disabled={inside}
       onClick={() => held.desk.open({ type: 'join', nodes })}
-      className={iconButton}
     >
       <Combine size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
 }
 

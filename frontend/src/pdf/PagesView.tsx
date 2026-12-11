@@ -33,7 +33,7 @@ import type { MessageKey } from '../i18n/hr';
 import { runJob } from '../jobs';
 import { Menu, MenuItem } from '../menu';
 import { watchNear } from '../near';
-import { button, iconButton, primaryButton } from '../styles';
+import { button, primaryButton } from '../styles';
 import { errorMessage, nodeHref, useTreeChange, type TreeNode } from '../tree';
 import { named, useFilePicker } from '../upload';
 import { failure, take, type Sealed } from './load';
@@ -54,6 +54,7 @@ import {
   type History,
   type Sheet,
 } from './pages';
+import { IconButton } from '../controls';
 
 const THUMB = 144;
 const SHEETS = 'application/x-ponistra-sheets';
@@ -380,16 +381,9 @@ export default function PagesView({
   if (!history) return <Loading />;
 
   const tool = (labelKey: MessageKey, Icon: LucideIcon, action: () => void, disabled: boolean) => (
-    <button
-      type="button"
-      aria-label={t(labelKey)}
-      title={t(labelKey)}
-      disabled={disabled}
-      onClick={action}
-      className={iconButton}
-    >
+    <IconButton label={t(labelKey)} disabled={disabled} onClick={action}>
       <Icon size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
   const divider = <span aria-hidden className="mx-1 h-5 w-px bg-line" />;
 
@@ -455,18 +449,15 @@ export default function PagesView({
           className="mb-3 flex items-start gap-2 rounded-2xl bg-panel py-2 pr-1.5 pl-4 text-sm text-ink"
         >
           <p className="min-w-0 flex-1 py-1 break-words">{shownNotice}</p>
-          <button
-            type="button"
-            aria-label={t('form.notice.close')}
-            title={t('form.notice.close')}
+          <IconButton
+            label={t('form.notice.close')}
             onClick={() => {
               setNotice(null);
               brought.reset();
             }}
-            className={iconButton}
           >
             <X size={16} aria-hidden />
-          </button>
+          </IconButton>
         </div>
       )}
       <div className="-mx-4 -mb-4 min-h-0 flex-1 overflow-auto">

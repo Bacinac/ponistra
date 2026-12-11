@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { getJson } from './api';
 import { Frame, Loading, useWide } from './frame';
 import {
@@ -13,8 +13,8 @@ import {
 } from './helpParts';
 import { useI18n } from './i18n';
 import { shortcutLabel } from './keys';
-import { iconButton } from './styles';
 import { useDark } from './theme';
+import { IconLink } from './controls';
 
 interface Contents {
   sections: HelpSection[];
@@ -94,9 +94,9 @@ export function HelpPage() {
       side={wide ? list : undefined}
     >
       {!wide && id && (
-        <Link to="/help" aria-label={t('frame.close')} className={`${iconButton} mb-2 inline-flex`}>
+        <IconLink label={t('frame.close')} to="/help" className="mb-2">
           <X size={16} aria-hidden />
-        </Link>
+        </IconLink>
       )}
       {id ? (
         page.data ? (

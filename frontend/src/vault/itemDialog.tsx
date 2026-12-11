@@ -6,7 +6,7 @@ import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { published } from '../mailKeys';
-import { button, field, iconButton, primaryButton } from '../styles';
+import { button, field, primaryButton } from '../styles';
 import { errorMessage } from '../tree';
 import { MailKeyFields, MailKeyShown } from './mailKey';
 import { KIND_ICONS, RevealButton } from './parts';
@@ -24,6 +24,7 @@ import {
 } from './secret';
 import { collectionKey, COLLECTIONS, OPENED, type Collection, type Unlocked } from './state';
 import { parseTotp } from './totp';
+import { IconButton } from '../controls';
 
 const NEW_KIND: Record<Kind, MessageKey> = {
   login: 'vault.newItem',
@@ -218,16 +219,13 @@ export function ItemDialog({
                   className={`${field} min-w-0 flex-1 font-mono`}
                 />
                 <RevealButton shown={shown} onToggle={() => setShown(!shown)} />
-                <button
-                  type="button"
-                  aria-label={t('vault.generate')}
-                  title={t('vault.generate')}
+                <IconButton
+                  label={t('vault.generate')}
                   aria-expanded={generating}
                   onClick={() => setGenerating(!generating)}
-                  className={iconButton}
                 >
                   <Dices size={16} aria-hidden />
-                </button>
+                </IconButton>
               </div>
               {generating && (
                 <Generator

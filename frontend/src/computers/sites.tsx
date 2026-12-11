@@ -39,7 +39,7 @@ import {
   type Sites,
   type SiteMapView as MapView,
 } from './data';
-import { SiteMapView } from './siteMap';
+import { NeighboursOutdated, SiteMapView } from './siteMap';
 import { same } from '../same';
 
 const NEW: SiteDoc = {
@@ -2226,8 +2226,8 @@ function CellText({
   );
 }
 
-/** The devices the site's computers have handed an address to and the site does not know yet,
-    as its map tells them: where the site's equipment is read, only those it sees. */
+/** The devices the site's computers have handed an address to or hear on the wire and the site
+    does not know yet, as its map tells them, each with when it was last seen. */
 function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) => void }) {
   const { t, formatDate } = useI18n();
   const map = useSiteMap(site, 'physical');
@@ -2236,9 +2236,10 @@ function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) 
     .sort((a, b) =>
       (a.addresses?.[0] ?? '').localeCompare(b.addresses?.[0] ?? '', undefined, { numeric: true }),
     );
-  if (seen.length === 0) return null;
+  if (seen.length === 0) return <NeighboursOutdated map={map.data} />;
   return (
     <Headed heading={t('sites.online')}>
+      <NeighboursOutdated map={map.data} />
       <ul aria-label={t('sites.online')} className="flex flex-col">
         {seen.map((each) => (
           <li key={each.id}>

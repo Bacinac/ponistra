@@ -23,7 +23,7 @@ import { languageName, useI18n } from './i18n';
 import { type Attachment, type Opened } from './mail';
 import { HtmlBody } from './mailBody';
 import { PlainBody } from './plain';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { MailEditor } from './MailEditor';
 import { mailDoc, mailHtml, opening, resign } from './mailText';
 import { ZONE } from './calendarData';
@@ -38,6 +38,7 @@ import { dequeue, queue } from './kept';
 import { reachable, useReachable } from './live';
 import { type Account, accountColor, draftPath, type Person, person } from './mailData';
 import { hold, queueing } from './offline';
+import { IconButton } from './controls';
 
 export type Way = 'reply' | 'all' | 'forward';
 
@@ -719,15 +720,13 @@ function ComposeForm({
                 <span className="shrink-0 text-xs text-muted">
                   {formatSize(each.size, formatAmount)}
                 </span>
-                <button
-                  type="button"
-                  aria-label={`${t('mail.removeFile')}: ${each.name}`}
+                <IconButton
+                  label={`${t('mail.removeFile')}: ${each.name}`}
                   title={t('mail.removeFile')}
                   onClick={each.remove}
-                  className={iconButton}
                 >
                   <X size={14} aria-hidden />
-                </button>
+                </IconButton>
               </li>
             ))}
           </ul>
@@ -764,17 +763,15 @@ function ComposeForm({
                   <span className="sr-only">{`${t('outside.download')}: ${each.title}`}</span>
                   <Download size={14} aria-hidden />
                 </label>
-                <button
-                  type="button"
-                  aria-label={`${t('mail.removeFile')}: ${each.title}`}
+                <IconButton
+                  label={`${t('mail.removeFile')}: ${each.title}`}
                   title={t('mail.removeFile')}
                   onClick={() =>
                     setShared((kept) => kept.filter((other) => other.node !== each.node))
                   }
-                  className={iconButton}
                 >
                   <X size={14} aria-hidden />
-                </button>
+                </IconButton>
               </li>
             ))}
           </ul>
@@ -863,26 +860,14 @@ function ComposeForm({
             <span className="inline-flex items-center gap-1 text-sm text-muted">
               <Hourglass size={14} aria-hidden />
               {t('mail.awaitingUntil').replace('{when}', formatDate(awaited.toISOString()))}
-              <button
-                type="button"
-                aria-label={t('mail.unawait')}
-                title={t('mail.unawait')}
-                onClick={() => setAwaited(null)}
-                className={iconButton}
-              >
+              <IconButton label={t('mail.unawait')} onClick={() => setAwaited(null)}>
                 <X size={14} aria-hidden />
-              </button>
+              </IconButton>
             </span>
           ) : (
-            <button
-              type="button"
-              aria-label={t('mail.await')}
-              title={t('mail.await')}
-              onClick={() => setAskingAwaited(true)}
-              className={iconButton}
-            >
+            <IconButton label={t('mail.await')} onClick={() => setAskingAwaited(true)}>
               <Hourglass size={18} aria-hidden />
-            </button>
+            </IconButton>
           )}
           <button
             type="button"

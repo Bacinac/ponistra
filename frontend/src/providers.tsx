@@ -9,9 +9,10 @@ import { Loaded } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
 import { Headed } from './headed';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { ACCOUNTS, type Provider } from './mailData';
+import { IconButton } from './controls';
 
 /** The installation's client at a provider as the server tells an administrator: never its
     secret, only its last four characters. */
@@ -141,15 +142,12 @@ function ClientForm({ client }: { client: Client }) {
                   onFocus={(event) => event.target.select()}
                   className={field}
                 />
-                <button
-                  type="button"
-                  aria-label={t('providers.copy')}
-                  title={t('providers.copy')}
+                <IconButton
+                  label={t('providers.copy')}
                   onClick={() => void navigator.clipboard.writeText(client.redirect)}
-                  className={iconButton}
                 >
                   <Copy size={16} aria-hidden />
-                </button>
+                </IconButton>
               </div>
             )}
           </Labelled>

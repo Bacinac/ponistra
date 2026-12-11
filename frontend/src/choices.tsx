@@ -1,7 +1,7 @@
 import { MoveHorizontal, RectangleVertical, type LucideIcon } from 'lucide-react';
 import { useI18n } from './i18n';
-import { iconButton } from './styles';
 import { ZOOMS, type Zoom } from './views';
+import { IconButton } from './controls';
 
 /** One of a few ways to show what is open, as toggles on its bar. */
 export function Choices<T extends string>({
@@ -24,17 +24,15 @@ export function Choices<T extends string>({
       {choices.map((each) => {
         const Icon: LucideIcon = icons[each];
         return (
-          <button
+          <IconButton
+            label={labelOf(each)}
             key={each}
-            type="button"
-            aria-label={labelOf(each)}
-            title={labelOf(each)}
             aria-pressed={chosen === each}
             onClick={() => onChoose(each)}
-            className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-accent`}
+            className="aria-pressed:bg-selected aria-pressed:text-accent"
           >
             <Icon size={16} aria-hidden />
-          </button>
+          </IconButton>
         );
       })}
     </div>

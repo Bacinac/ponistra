@@ -23,7 +23,7 @@ import { useI18n } from './i18n';
 import { ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
 import { scrollerOf, steady, useLongPress } from './press';
 import { SearchField } from './searchField';
-import { iconButton } from './styles';
+import { IconButton } from './controls';
 
 /** What the element that opens a row takes: a long press or a Ctrl-click starts the choice, a click
     or Space then adds to it, Shift a range. */
@@ -171,14 +171,9 @@ function SelectAll({
       <Menu
         align="start"
         trigger={
-          <button
-            type="button"
-            aria-label={t('explorer.selectMenu')}
-            title={t('explorer.selectMenu')}
-            className={iconButton}
-          >
+          <IconButton label={t('explorer.selectMenu')}>
             <ChevronDown size={16} aria-hidden />
-          </button>
+          </IconButton>
         }
       >
         <MenuItem
@@ -254,17 +249,9 @@ export interface RowAction {
 
 export function ActionButtons({ actions }: { actions: RowAction[] }) {
   return actions.map(({ icon: Icon, label, disabled, onSelect }) => (
-    <button
-      key={label}
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onSelect}
-      className={iconButton}
-    >
+    <IconButton label={label} key={label} disabled={disabled} onClick={onSelect}>
       <Icon size={16} aria-hidden />
-    </button>
+    </IconButton>
   ));
 }
 

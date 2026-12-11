@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useI18n } from './i18n';
-import { iconButton, menu, menuItem } from './styles';
+import { menu, menuItem } from './styles';
+import { IconButton } from './controls';
 
 /** A chosen item may send the focus elsewhere, such as into a field it opened, but the open menu
  * holds on to it; the element it went for gets it once the menu is gone. */
@@ -106,9 +107,9 @@ export function ContextMenuArea({
 export function ActionsMenu({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const trigger = (
-    <button type="button" aria-label={t('tree.actions')} className={iconButton}>
+    <IconButton label={t('tree.actions')}>
       <Ellipsis size={16} />
-    </button>
+    </IconButton>
   );
   return <Menu trigger={trigger}>{children}</Menu>;
 }

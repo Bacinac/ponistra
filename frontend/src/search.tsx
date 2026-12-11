@@ -48,7 +48,6 @@ import { usePalette, type Choice } from './palette';
 import { usePlaces } from './places';
 import { searchHref, useTranslator } from './sentence';
 import { useSettled } from './settled';
-import { iconButton } from './styles';
 import { cellQuery, tabHref } from './tabs';
 import { fold, matches, useHeld, wordsOf } from './vault/search';
 import { hostOf } from './vault/secret';
@@ -78,6 +77,7 @@ import {
   type Role,
 } from './mailData';
 import { useReachable } from './live';
+import { IconButton } from './controls';
 
 export const KINDS = [
   'document',
@@ -839,15 +839,13 @@ export function FilterChips({
               !filter.error && filter.key !== 'has' && <span className="text-muted">{label}:</span>
             )}
             <span className="truncate">{filterText(filter, t, formatDays)}</span>
-            <button
-              type="button"
-              aria-label={`${t('search.filter.remove')} ${filter.token}`}
+            <IconButton
+              label={`${t('search.filter.remove')} ${filter.token}`}
               title={t('search.filter.remove')}
               onClick={() => onChange(replaced(text, filter, ''))}
-              className={iconButton}
             >
               <X size={14} aria-hidden />
-            </button>
+            </IconButton>
           </li>
         );
       })}

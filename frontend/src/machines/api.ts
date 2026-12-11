@@ -361,6 +361,9 @@ export interface Values {
   io_stall: number;
   cpu: number;
   memory: number;
+  /** The part of `memory` that is no file cache, the one to hold against a cap; `0` where it was
+   * not measured, absent from an older agent. */
+  memory_used?: number;
   read: number;
   write: number;
   receive: number;
@@ -801,6 +804,23 @@ export const useNetwork = (enabled = true) =>
     enabled,
     refetchInterval: (query) => (query.state.data?.pending ? WATCH : false),
   });
+
+/** A router's side of its pair, which holds the house's addresses while it is `active`. */
+export interface PairState {
+  role: 'off' | 'standby' | 'active' | 'fenced';
+  since?: string;
+  reason: string;
+  lan: boolean;
+  wan: boolean;
+  /** Another machine that answers for the pair's token. */
+  token_holder?: string;
+  addresses: { address: string; held: boolean; elsewhere?: string; error?: string }[] | null;
+  errors: string[] | null;
+}
+
+/** Watched closely while an order to take the addresses is still asking the peer. */
+export const usePair = (watching: boolean) =>
+  useMachineQuery<PairState>('/v1/pair', { refetchInterval: watching ? WATCH : MINUTE });
 
 export const useFirewall = (name: string) =>
   useMachineQuery<Firewall>(`${guestPath(name)}/firewall`);

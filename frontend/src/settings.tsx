@@ -26,14 +26,15 @@ import {
   Receipt,
 } from 'lucide-react';
 import { Suspense, useCallback, type ComponentType, type ReactNode } from 'react';
-import { Link, Navigate, NavLink, useParams } from 'react-router';
+import { Navigate, NavLink, useParams } from 'react-router';
 import { useSession } from './auth';
 import { Frame, Loading, useWide } from './frame';
 import { AwaySettings } from './away';
 import { useI18n } from './i18n';
 import { lazily } from './lazily';
 import type { MessageKey } from './i18n/hr';
-import { iconButton, sideRow } from './styles';
+import { sideRow } from './styles';
+import { IconLink } from './controls';
 
 const Agents = lazily(() => import('./agents'), 'Agents');
 const AppPasswords = lazily(() => import('./appPasswords'), 'AppPasswords');
@@ -233,9 +234,9 @@ function PagesFrame({
       more={more}
     >
       {!wide && (
-        <Link to={home} aria-label={t('frame.close')} className={`${iconButton} mb-2 inline-flex`}>
+        <IconLink label={t('frame.close')} to={home} className="mb-2">
           <X size={16} aria-hidden />
-        </Link>
+        </IconLink>
       )}
       {children}
     </Frame>

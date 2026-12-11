@@ -6,9 +6,10 @@ import { actionLabel } from './editor/actions';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { field, iconButton } from './styles';
+import { field } from './styles';
 import { Failure } from './tree';
 import { useClock } from './workspaceHours';
+import { IconButton } from './controls';
 
 interface Tokens {
   turns: number;
@@ -523,15 +524,9 @@ function ProjectSpend({
   const ratio = (value: number) => formatNumber(Math.round(value * 10) / 10);
   const heading = (
     <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={onBack}
-        className={iconButton}
-        aria-label={t('workspace.spend.back')}
-        title={t('workspace.spend.back')}
-      >
+      <IconButton label={t('workspace.spend.back')} onClick={onBack}>
         <ArrowLeft size={16} aria-hidden />
-      </button>
+      </IconButton>
       <h2 className="text-base font-semibold">{named(project)}</h2>
     </div>
   );

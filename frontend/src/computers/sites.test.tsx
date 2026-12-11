@@ -12,6 +12,7 @@ const site = {
   revision: 2,
   changed_at: '2026-12-05T10:00:00Z',
   connectors: [],
+  outdated: [],
   unpointed: [],
   delivered: [{ computer: PRD, revision: 2, error: '' }],
   speed: null,
@@ -86,6 +87,7 @@ test('a device changed in its row is saved at once, what points at it following'
       nodes: [],
       edges: [],
       connectors: [],
+      outdated: [],
     }),
     ...kept(
       {
@@ -329,6 +331,7 @@ test('devices are found by a part of their name, address or MAC and by segment',
       nodes: [],
       edges: [],
       connectors: [],
+      outdated: [],
     }),
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
@@ -360,6 +363,7 @@ test('a device on the network the site does not know becomes one of its devices'
       view: 'logical',
       edges: [],
       connectors: [],
+      outdated: [],
       nodes: sent.length
         ? []
         : [
@@ -408,6 +412,28 @@ test('a device on the network the site does not know becomes one of its devices'
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+test('a machine whose Ponistra OS is older than its neighbours says so on Devices', async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept(site, []),
+    'GET /api/network/sites/3/map': () => ({
+      view: 'logical',
+      nodes: [{ id: `machine:${PRD}`, kind: 'machine', name: 'prd', state: 'ok' }],
+      edges: [],
+      connectors: [],
+      outdated: [PRD],
+    }),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Uređaji/ }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Ažurirajte Ponistra OS da biste vidjeli sve uređaje na mreži: prd',
+  );
+  expect(screen.queryByRole('list', { name: 'Na mreži' })).toBeNull();
+});
+
 test('a fixed address held twice is marked, and another segment offers its own free ones', async () => {
   const sent: Record<string, unknown>[] = [];
   const cameras = { ...site.segments[0], name: 'cameras', vlan: 20, subnet: '192.168.20.0/24' };
@@ -420,6 +446,7 @@ test('a fixed address held twice is marked, and another segment offers its own f
       nodes: [],
       edges: [],
       connectors: [],
+      outdated: [],
     }),
     ...kept(
       {
@@ -521,6 +548,7 @@ const MAP = {
     { id: 'g', source: 'unifi:cc:00:00:00:00:01', target: 'device:cc:00:00:00:00:05' },
   ],
   connectors: [],
+  outdated: [],
 };
 
 test('the map lays the site out from the internet to its devices, a stranger becoming a device', async () => {
@@ -832,6 +860,7 @@ test('the main line runs straight from the gateway through the active router alo
       { id: 'j', source: 'switch3', target: 'north' },
     ],
     connectors: [],
+    outdated: [],
   });
   const at = Object.fromEntries(laid.nodes.map((each) => [each.id, each.position]));
   // The standby above the active one in its column, its lines kept; leaf access points held.
@@ -919,6 +948,7 @@ test('a target shows its address with the guest named there, whose device is not
       nodes: [],
       edges: [],
       connectors: [],
+      outdated: [],
     }),
     ...kept(
       {

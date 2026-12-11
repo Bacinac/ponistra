@@ -18,7 +18,7 @@ import { Loading, Panel } from '../frame';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { ColorChoice, WidthChoice, type Pen } from '../pen';
-import { button, iconButton, smallField } from '../styles';
+import { button, smallField } from '../styles';
 import {
   centred,
   mirroredDown,
@@ -37,6 +37,7 @@ import {
 } from './edits';
 import { shownSize } from './ImageView';
 import type { ImageRoom, Kept } from './room';
+import { IconButton } from '../controls';
 
 const RATIO_LABELS = new Map<Ratio, string>([
   [1, '1:1'],
@@ -138,15 +139,9 @@ export function EditPanel({
   const dimensions = ({ width, height }: Size) =>
     `${formatNumber(width)} × ${formatNumber(height)} px`;
   const iconAction = (label: MessageKey, Icon: LucideIcon, onClick: () => void) => (
-    <button
-      type="button"
-      aria-label={t(label)}
-      title={t(label)}
-      onClick={onClick}
-      className={iconButton}
-    >
+    <IconButton label={t(label)} onClick={onClick}>
       <Icon size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
   const ratioChosen = (ratio: Ratio) => {
     onCropping(ratio);
@@ -161,26 +156,12 @@ export function EditPanel({
   return (
     <Panel title={t('image.editing')} onClose={onClose}>
       <div className="flex gap-1">
-        <button
-          type="button"
-          aria-label={t('command.undo')}
-          title={t('command.undo')}
-          disabled={!kept.undoable}
-          onClick={room.undo}
-          className={iconButton}
-        >
+        <IconButton label={t('command.undo')} disabled={!kept.undoable} onClick={room.undo}>
           <Undo2 size={16} aria-hidden />
-        </button>
-        <button
-          type="button"
-          aria-label={t('command.redo')}
-          title={t('command.redo')}
-          disabled={!kept.redoable}
-          onClick={room.redo}
-          className={iconButton}
-        >
+        </IconButton>
+        <IconButton label={t('command.redo')} disabled={!kept.redoable} onClick={room.redo}>
           <Redo2 size={16} aria-hidden />
-        </button>
+        </IconButton>
         <button
           type="button"
           disabled={!altered}
@@ -294,20 +275,18 @@ export function EditPanel({
           {TOOLS.map((each) => {
             const Icon = TOOL_ICONS[each];
             return (
-              <button
+              <IconButton
+                label={t(`image.mark.${each}`)}
                 key={each}
-                type="button"
-                aria-label={t(`image.mark.${each}`)}
-                title={t(`image.mark.${each}`)}
                 aria-pressed={tool === each}
                 onClick={() => {
                   onCropping(undefined);
                   onTool(tool === each ? null : each);
                 }}
-                className={`${iconButton} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 <Icon size={16} aria-hidden />
-              </button>
+              </IconButton>
             );
           })}
         </div>

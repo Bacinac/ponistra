@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { Labelled } from '../dialogs';
 import { useI18n } from '../i18n';
-import type { Guest, GuestResources, GuestResourcesChange } from './api';
+import { usePressure, type Guest, type GuestResources, type GuestResourcesChange } from './api';
 import { useFormats } from './parts';
 import { Input } from '../controls';
 
@@ -77,11 +78,14 @@ export function ResourceFields({
   held,
   draft,
   set,
+  used,
 }: {
   kind: Guest['kind'];
   held: ResourceDraft | null;
   draft: ResourceDraft | null;
   set: (draft: ResourceDraft) => void;
+  /** What a guest that runs uses now, beside the cap being set. */
+  used?: ReactNode;
 }) {
   const { t } = useI18n();
   if (!held || !draft) return <Outdated />;
@@ -144,6 +148,7 @@ export function ResourceFields({
               max: 100_000,
               step: 0.5,
             })}
+        {used && <div className="col-span-full text-sm">{used}</div>}
       </fieldset>
     </>
   );
@@ -164,12 +169,44 @@ export function useProcessors() {
       .join(' · ');
 }
 
-/** In place of a guest's resources where the machine's agent is older than their model. */
-export function Outdated() {
+/** In place of a guest's resources where the machine's agent is older than their model, or of
+ * its memory without the file cache where the agent is older than that measure. */
+export function Outdated({ memory }: { memory?: boolean }) {
   const { t } = useI18n();
   return (
     <p role="alert" className="text-sm text-danger">
-      {t('machine.resources.outdated')}
+      {t(memory ? 'machine.memoryUsed.outdated' : 'machine.resources.outdated')}
     </p>
+  );
+}
+
+/** What a guest uses of its memory now without the file cache, the part its cap must hold:
+ * `0` where it was not measured, none for a guest the machine does not measure (a stopped one)
+ * or while it gathers, `outdated` on an agent older than the measure. */
+export function useMemoryUsed(guest: string): { used?: number; outdated: boolean } {
+  const now = usePressure().data;
+  const used = now?.guests.find((each) => each.name === guest)?.values.memory_used;
+  return { used, outdated: !!now && now.machine.memory_used === undefined };
+}
+
+/** A guest's memory in use beside its cap, as its page and its settings say it. */
+export function MemoryUsed({ guest, limit }: { guest: string; limit?: number }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const { used, outdated } = useMemoryUsed(guest);
+  const cap = limit !== undefined && ` / ${format.space(limit)}`;
+  if (outdated)
+    return (
+      <>
+        {cap}
+        <Outdated memory />
+      </>
+    );
+  return (
+    <>
+      <span className="text-muted">{t('machine.guest.uncached')}</span>{' '}
+      {used ? format.space(used) : '—'}
+      {cap}
+    </>
   );
 }

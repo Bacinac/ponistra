@@ -11,6 +11,6 @@
   "describes": {
     "backend/apps/mail/snoozing.py": "1bf7c9056735",
     "backend/apps/mail/views.py#_acted_on": "d67d16d66e76",
-    "frontend/src/mail.tsx#Reader": "7b7ff160ca81"
+    "frontend/src/mail.tsx#Reader": "e63c27cc3cba"
   }
 }

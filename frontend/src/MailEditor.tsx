@@ -41,9 +41,10 @@ import {
   MAIL_SPACINGS,
 } from './mailText';
 import { Menu, MenuItem } from './menu';
-import { field, iconButton, primaryButton } from './styles';
+import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { useFilePicker } from './upload';
+import { IconButton } from './controls';
 
 const { strong, em, underline, strike, font, size, color, link } = mailSchema.marks;
 const { paragraph, bullet_list, ordered_list, list_item, image, hard_break, horizontal_rule } =
@@ -222,18 +223,16 @@ function Tool({
   onRun: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={name}
-      title={name}
+    <IconButton
+      label={name}
       aria-pressed={active}
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onRun}
-      className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-accent`}
+      className="aria-pressed:bg-selected aria-pressed:text-accent"
     >
       <Icon size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
 }
 
@@ -443,15 +442,9 @@ export function MailEditor({
           align="start"
           onCloseFocus={() => view.current?.focus()}
           trigger={
-            <button
-              type="button"
-              aria-label={t('command.color')}
-              title={t('command.color')}
-              onMouseDown={(event) => event.preventDefault()}
-              className={iconButton}
-            >
+            <IconButton label={t('command.color')} onMouseDown={(event) => event.preventDefault()}>
               <Baseline size={16} aria-hidden />
-            </button>
+            </IconButton>
           }
         >
           <MenuItem

@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, FolderInput, History, Paperclip, Pencil, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { deleteJson, getBytes, postJson, upload } from '../api';
 import { formatSize } from '../explorer';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
-import { button, iconButton } from '../styles';
+import { button } from '../styles';
 import { covers, errorMessage } from '../tree';
 import { useFilePicker } from '../upload';
 import { open, seal, type Bytes } from './crypto';
@@ -15,6 +15,7 @@ import { CopyButton, KIND_ICONS, RevealButton, saved } from './parts';
 import { sealJson, type Opened } from './secret';
 import { COLLECTIONS, OPENED, type Collection } from './state';
 import { parseTotp, totpCode, totpLeft } from './totp';
+import { IconButton, IconLink } from '../controls';
 
 function useSeen(item: Opened, collection: Collection) {
   return useMutation({
@@ -124,13 +125,9 @@ export function Detail({
       className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto rounded-lg lg:border lg:border-line lg:p-4"
     >
       <div className="flex items-center gap-2">
-        <Link
-          to={`/vault/${collection.id}`}
-          aria-label={t('frame.close')}
-          className={`${iconButton} lg:hidden`}
-        >
+        <IconLink label={t('frame.close')} to={`/vault/${collection.id}`} className="lg:hidden">
           <X size={16} aria-hidden />
-        </Link>
+        </IconLink>
         <Icon size={20} aria-hidden className="shrink-0 text-muted" />
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{secret.name}</h2>
         {editable && (
@@ -192,16 +189,14 @@ export function Detail({
               key={index}
               label={t('vault.url')}
               actions={
-                <a
+                <IconLink
+                  label={t('vault.openUrl')}
                   href={url.includes('://') ? url : `https://${url}`}
                   target="_blank"
                   rel="noreferrer noopener"
-                  aria-label={t('vault.openUrl')}
-                  title={t('vault.openUrl')}
-                  className={iconButton}
                 >
                   <ExternalLink size={16} aria-hidden />
-                </a>
+                </IconLink>
               }
             >
               {url}
@@ -300,15 +295,12 @@ function Attachments({ item, editable }: { item: Opened; editable: boolean }) {
             {formatSize(attachment.size, formatAmount)}
           </span>
           {editable && (
-            <button
-              type="button"
-              aria-label={t('vault.removeAttachment')}
-              title={t('vault.removeAttachment')}
+            <IconButton
+              label={t('vault.removeAttachment')}
               onClick={() => removed.mutate(attachment.id)}
-              className={iconButton}
             >
               <X size={14} aria-hidden />
-            </button>
+            </IconButton>
           )}
         </div>
       ))}

@@ -11,9 +11,9 @@
     "image.mark"
   ],
   "describes": {
-    "frontend/src/image/EditPanel.tsx#EditPanel": "52485176205d",
+    "frontend/src/image/EditPanel.tsx#EditPanel": "c7cf2ee25e9a",
     "frontend/src/image/EditPanel.tsx#useUndoKeys": "f74f8970289b",
-    "frontend/src/image/ImageView.tsx#ImageView": "245adc645672",
+    "frontend/src/image/ImageView.tsx#ImageView": "5a250d8784ac",
     "frontend/src/image/edits.ts#EDITABLE": "6125b00acf07",
     "frontend/src/FilePage.tsx#Kept": "6a9bbbbccdca",
     "backend/apps/documents/views.py#node_edited": "a7bfcbb9c9b3"

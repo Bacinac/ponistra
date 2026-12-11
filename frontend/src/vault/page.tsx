@@ -33,7 +33,7 @@ import { useI18n } from '../i18n';
 import { ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { useMenuPress } from '../press';
 import { Splitter, useWidth, type Column } from '../split';
-import { button, field, iconButton, primaryButton, sideRow } from '../styles';
+import { button, field, primaryButton, sideRow } from '../styles';
 import { covers, errorMessage } from '../tree';
 import { useFilePicker } from '../upload';
 import { random, seal, sealTo, toBase64 } from './crypto';
@@ -68,6 +68,7 @@ import {
 import { exported, imported, Unreadable, type Filed, type Imported } from './transfer';
 import { useAi } from '../editor/runs';
 import { SearchField } from '../searchField';
+import { IconButton } from '../controls';
 
 const BATCH = 1000;
 const ITEMS: Column = { name: 'items', initial: 448, min: 288, max: 768 };
@@ -750,15 +751,9 @@ function Side({
       <section aria-label={t('vault.shared')} className="flex flex-col gap-0.5">
         <div className="flex items-center gap-1">
           <h2 className={`${heading} flex-1`}>{t('vault.shared')}</h2>
-          <button
-            type="button"
-            aria-label={t('vault.newCollection')}
-            title={t('vault.newCollection')}
-            onClick={onNewCollection}
-            className={iconButton}
-          >
+          <IconButton label={t('vault.newCollection')} onClick={onNewCollection}>
             <Plus size={14} aria-hidden />
-          </button>
+          </IconButton>
         </div>
         {of('shared').map(linked)}
       </section>
@@ -1491,16 +1486,13 @@ function SortDialog({
             (!group.none || group.items.length > 0) && (
               <li key={at} className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
+                  <IconButton
+                    label={t('vault.sortItems')}
                     aria-expanded={open === at}
-                    aria-label={t('vault.sortItems')}
-                    title={t('vault.sortItems')}
                     onClick={() => setOpen(open === at ? null : at)}
-                    className={iconButton}
                   >
                     <List size={16} aria-hidden />
-                  </button>
+                  </IconButton>
                   {group.none ? (
                     <span className="min-w-0 flex-1 px-1 text-sm text-muted">
                       {t('vault.sortNone')}

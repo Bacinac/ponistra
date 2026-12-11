@@ -9,7 +9,7 @@
     "vault.sortReview"
   ],
   "describes": {
-    "frontend/src/vault/page.tsx#SortDialog": "04623c3f8c7c",
+    "frontend/src/vault/page.tsx#SortDialog": "64fb2d4ac10f",
     "backend/apps/vault/sorting.py#propose": "4691ce2b06f4",
     "backend/apps/vault/sorting.py#_proposal": "6f7d105b4adc"
   }

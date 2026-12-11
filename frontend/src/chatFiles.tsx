@@ -20,7 +20,7 @@ import { useI18n } from './i18n';
 import { Menu, MenuItem } from './menu';
 import { Shown } from './preview';
 import { useHeldRelease } from './release';
-import { button, iconButton, primaryButton } from './styles';
+import { button, primaryButton } from './styles';
 import {
   errorMessage,
   kindOf,
@@ -31,6 +31,7 @@ import {
   type TreeNode,
 } from './tree';
 import { isHidden, placed, useFilePicker } from './upload';
+import { IconButton } from './controls';
 
 /** A file a message carries: bytes that belong to the conversation (`href`), or a file of the
  * tree (`node`), which is absent for someone without a right to it. */
@@ -118,14 +119,9 @@ export function AttachButton({ attachments }: { attachments: Attachments }) {
       {picker.element}
       <Menu
         trigger={
-          <button
-            type="button"
-            aria-label={t('chat.attach')}
-            title={t('chat.attach')}
-            className={iconButton}
-          >
+          <IconButton label={t('chat.attach')}>
             <Paperclip size={18} aria-hidden />
-          </button>
+          </IconButton>
         }
       >
         <MenuItem

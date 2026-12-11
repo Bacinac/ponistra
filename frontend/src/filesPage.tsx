@@ -25,7 +25,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { filesHref, LOCATION_ICONS } from './locationsData';
 import { rootKey, ROOTS, type Root } from './ponistraFiles';
-import { button, iconButton, primaryButton } from './styles';
+import { button, primaryButton } from './styles';
 import { conflictsOf, startTransfer, Transfers, type Conflict } from './transfers';
 import {
   errorMessage,
@@ -36,6 +36,7 @@ import {
   type TreeNode,
 } from './tree';
 import { idIn } from './address';
+import { IconButton } from './controls';
 
 /** A folder shown in a pane: the source it lies in, by key, and its path there. */
 interface Pane {
@@ -478,30 +479,25 @@ export function FilesPage() {
 
   const looks = (
     <>
-      <button
-        type="button"
+      <IconButton
+        label={t(look.view === 'grid' ? 'files.list' : 'files.grid')}
         aria-pressed={look.view === 'grid'}
-        aria-label={t(look.view === 'grid' ? 'files.list' : 'files.grid')}
-        title={t(look.view === 'grid' ? 'files.list' : 'files.grid')}
         onClick={() => setLook({ ...look, view: look.view === 'grid' ? 'list' : 'grid' })}
-        className={iconButton}
       >
         {look.view === 'grid' ? (
           <List size={16} aria-hidden />
         ) : (
           <LayoutGrid size={16} aria-hidden />
         )}
-      </button>
-      <button
-        type="button"
+      </IconButton>
+      <IconButton
+        label={t('files.hidden')}
         aria-pressed={look.hidden}
-        aria-label={t('files.hidden')}
-        title={t('files.hidden')}
         onClick={() => setLook({ ...look, hidden: !look.hidden })}
-        className={`${iconButton} aria-pressed:bg-selected`}
+        className="aria-pressed:bg-selected"
       >
         {look.hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
-      </button>
+      </IconButton>
     </>
   );
   if (placed.missing) return <Missing />;
@@ -538,16 +534,14 @@ export function FilesPage() {
           actions={
             <>
               {looks}
-              <button
-                type="button"
+              <IconButton
+                label={t('files.twin')}
                 aria-pressed={twin}
-                aria-label={t('files.twin')}
-                title={t('files.twin')}
                 onClick={split}
-                className={`${iconButton} hidden aria-pressed:bg-selected md:inline-flex`}
+                className="hidden aria-pressed:bg-selected md:inline-flex"
               >
                 <Columns2 size={16} aria-hidden />
-              </button>
+              </IconButton>
             </>
           }
           panel={<div ref={setPanelAt} className="contents" />}
@@ -581,27 +575,16 @@ export function FilesPage() {
                         {name ?? pane.source}
                       </button>
                       {tabs.tabs.length > 1 && (
-                        <button
-                          type="button"
-                          aria-label={t('files.closeTab')}
-                          onClick={() => closeTab(index)}
-                          className={iconButton}
-                        >
+                        <IconButton label={t('files.closeTab')} onClick={() => closeTab(index)}>
                           <X size={14} aria-hidden />
-                        </button>
+                        </IconButton>
                       )}
                     </div>
                   );
                 })}
-                <button
-                  type="button"
-                  aria-label={t('files.newTab')}
-                  title={t('files.newTab')}
-                  onClick={openTab}
-                  className={iconButton}
-                >
+                <IconButton label={t('files.newTab')} onClick={openTab}>
                   <Plus size={16} aria-hidden />
-                </button>
+                </IconButton>
               </div>
             ) : null}
             <div className="flex min-h-0 flex-1 gap-3">

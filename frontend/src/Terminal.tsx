@@ -5,10 +5,11 @@ import { postJson, unavailable } from './api';
 import { clipboardHeld } from './clipboard';
 import { useI18n } from './i18n';
 import { useHeldRelease } from './release';
-import { button, iconButton } from './styles';
+import { button } from './styles';
 import { codeText, errorMessage } from './tree';
 import { look, terminalIn } from './terminalLook';
 import { onScheme } from './theme';
+import { IconButton } from './controls';
 
 const PATH = '/api/workspace/terminal';
 // A socket that died on its way never reports closing, so the page asks and waits for the answer.
@@ -209,15 +210,9 @@ export function TerminalPanel({
     <section aria-label={t('workspace.terminal')} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="mb-2 flex items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</h2>
-        <button
-          type="button"
-          aria-label={t('workspace.terminal.close')}
-          title={t('workspace.terminal.close')}
-          onClick={() => ending.current()}
-          className={iconButton}
-        >
+        <IconButton label={t('workspace.terminal.close')} onClick={() => ending.current()}>
           <X size={16} aria-hidden />
-        </button>
+        </IconButton>
       </div>
       <div className="relative min-h-[60dvh] flex-1 overflow-hidden rounded border border-line bg-raised p-1">
         <div ref={host} className="absolute inset-1 font-mono" />

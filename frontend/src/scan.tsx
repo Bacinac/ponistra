@@ -12,9 +12,10 @@ import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { runJob } from './jobs';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { errorMessage, type TreeNode } from './tree';
 import { useFilePicker } from './upload';
+import { IconButton } from './controls';
 
 type Point = [number, number];
 /** Top left first and on clockwise, each across and down the upright photo from 0 to 1. */
@@ -297,25 +298,12 @@ function Outline({
       </div>
       {shot.error && <p className="text-sm text-danger">{errorMessage(shot.error, t)}</p>}
       <div className="flex gap-1">
-        <button
-          type="button"
-          disabled={!corners}
-          aria-label={t('scan.whole')}
-          title={t('scan.whole')}
-          onClick={() => onMove(WHOLE)}
-          className={iconButton}
-        >
+        <IconButton label={t('scan.whole')} disabled={!corners} onClick={() => onMove(WHOLE)}>
           <Maximize size={16} aria-hidden />
-        </button>
-        <button
-          type="button"
-          aria-label={t('scan.remove')}
-          title={t('scan.remove')}
-          onClick={onRemove}
-          className={iconButton}
-        >
+        </IconButton>
+        <IconButton label={t('scan.remove')} onClick={onRemove}>
           <Trash2 size={16} aria-hidden />
-        </button>
+        </IconButton>
       </div>
     </div>
   );

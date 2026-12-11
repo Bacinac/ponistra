@@ -8,7 +8,7 @@
     "log.none"
   ],
   "describes": {
-    "frontend/src/access.tsx#AccessPanel": "79e07a3fee0f",
+    "frontend/src/access.tsx#AccessPanel": "79df66fbde73",
     "frontend/src/access.tsx#AddGrant": "e1e59de18560",
     "frontend/src/access.tsx#LogDialog": "c0af9593d95c",
     "frontend/src/access.tsx#Audience": "96464b2ca9be",

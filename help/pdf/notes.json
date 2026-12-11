@@ -11,7 +11,7 @@
     "pdf.pin.hint"
   ],
   "describes": {
-    "frontend/src/pdf/Notes.tsx#FileNotes": "68ba5afed063",
+    "frontend/src/pdf/Notes.tsx#FileNotes": "52b96a76afae",
     "frontend/src/pdf/Notes.tsx#PageNotes": "8ee27f861f2c",
     "frontend/src/pdf/notes.ts": "0568035ada18",
     "backend/apps/exports/annotated.py#written": "59fb5fe0596d",

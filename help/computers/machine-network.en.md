@@ -25,6 +25,12 @@
 2. When the address changes, the page says {t:machine.network.reach} with the new address. Open it there.
 3. Press {t:machine.network.confirm} to keep the change, or {t:machine.network.revert} to go back at once.
 
+### A pair of routers
+
+1. On a router that shares a site's addresses with a second one, {t:machine.pair} stands below the network: its {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} or {t:machine.pair.role.fenced}), the {t:machine.pair.reason} the server gives for it, {t:machine.pair.holder} while the other router has them, and the {t:machine.addresses} of the pair, grey while this server does not hold them.
+2. On the side that does not hold the addresses, press {t:machine.pair.take}. The page asks {t:machine.pair.takeHeading} and warns: {t:machine.pair.takeText}
+3. The page follows the pair for half a minute and shows the new role and its reason. A refusal stands in red below.
+
 ## How it works
 
 The change applies at once. If nobody confirms it within 2 minutes, the server goes back to the network it had, so a mistake never leaves it unreachable. Confirming from the new address proves the server answers there.
@@ -33,7 +39,12 @@ With the bridge, the server's address sits on `br0` and guests on the LAN join t
 
 The router of a site, its DHCP, DNS and firewall are set in Ponistra's Site networks, not here.
 
+The addresses of a pair stay with the router that holds them until it fails; a router back from an outage stands by. They come back to it only on the order given here.
+
 ## Limits
+
+- {t:machine.pair.take} is offered only while both of the server's links, to the LAN and to the internet, answer; the side that holds the addresses has no such button, and a server without a pair has no {t:machine.pair} at all.
+- On an older Ponistra OS the order is refused with: {t:machine.pair.outdated}
 
 - The server does not restart while a network change waits to be confirmed.
 - With {t:machine.network.everyPort} the server has neither a bridge nor VLANs; choose one port for them. The other wired ports then stay up without an address.

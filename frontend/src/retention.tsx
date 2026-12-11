@@ -9,8 +9,9 @@ import { Loaded, PrimaryAction } from './frame';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { AdminFrame } from './settings';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { errorMessage, useNode } from './tree';
+import { IconButton } from './controls';
 
 const RETENTION = ['retention'];
 const KINDS = ['documents', 'files', 'mail', 'chat'] as const;
@@ -330,22 +331,18 @@ function Retention({
                         {count(rule.remove_days)}
                       </td>
                       <td className={`${cell} text-right`}>
-                        <button
-                          type="button"
+                        <IconButton
+                          label={`${t('retention.editRule')}: ${ruleName(rule)}`}
                           onClick={() => setDialog({ type: 'rule', rule })}
-                          aria-label={`${t('retention.editRule')}: ${ruleName(rule)}`}
-                          className={iconButton}
                         >
                           <Pencil size={16} aria-hidden />
-                        </button>
-                        <button
-                          type="button"
+                        </IconButton>
+                        <IconButton
+                          label={`${t('retention.dropRule')}: ${ruleName(rule)}`}
                           onClick={() => setDialog({ type: 'dropRule', rule })}
-                          aria-label={`${t('retention.dropRule')}: ${ruleName(rule)}`}
-                          className={iconButton}
                         >
                           <Trash2 size={16} aria-hidden />
-                        </button>
+                        </IconButton>
                       </td>
                     </tr>
                   ))}
@@ -383,14 +380,12 @@ function Retention({
                       <td className={cell}>{hold.person?.name ?? hold.folder?.title}</td>
                       <td className={`${cell} text-muted`}>{formatDate(hold.created_at)}</td>
                       <td className={`${cell} text-right`}>
-                        <button
-                          type="button"
+                        <IconButton
+                          label={`${t('retention.release')}: ${hold.name}`}
                           onClick={() => setDialog({ type: 'release', hold })}
-                          aria-label={`${t('retention.release')}: ${hold.name}`}
-                          className={iconButton}
                         >
                           <Unlock size={16} aria-hidden />
-                        </button>
+                        </IconButton>
                       </td>
                     </tr>
                   ))}

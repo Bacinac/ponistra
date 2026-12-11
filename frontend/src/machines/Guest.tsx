@@ -31,7 +31,7 @@ import { Load, machinePoints } from './Load';
 import { shown } from './names';
 import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
-import { Outdated, useProcessors } from './Resources';
+import { MemoryUsed, Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';
@@ -129,9 +129,13 @@ function GuestParts({ guest }: { guest: GuestData }) {
         {resources ? processors(resources.cpu, true) : <Outdated />}
       </Fact>
       <Fact label="machine.memory">
-        {guest.memory ? format.space(guest.memory) : '—'}
-        {memory && ` / ${format.space(memory.limit)}`}
+        {running ? (
+          <MemoryUsed guest={guest.name} limit={memory?.limit} />
+        ) : (
+          `—${memory ? ` / ${format.space(memory.limit)}` : ''}`
+        )}
         <span className="text-xs text-muted">
+          {guest.memory > 0 && ` · ${t('machine.guest.cached')} ${format.space(guest.memory)}`}
           {memory &&
             guest.kind === 'lxc' &&
             ` · ${t('machine.guest.guarantee')} ${format.space(memory.guarantee)}`}

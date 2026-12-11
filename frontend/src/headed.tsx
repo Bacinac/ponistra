@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TOUCH } from './controls';
 
 /** A part of a settings page: its heading with what it does at the right, what it holds below. */
 export function Headed({
@@ -45,7 +46,7 @@ export function Unfold({
       aria-expanded={open}
       disabled={disabled}
       onClick={onToggle}
-      className={`min-w-0 truncate rounded text-left enabled:hover:underline ${className}`}
+      className={`min-w-0 truncate rounded text-left enabled:hover:underline ${TOUCH} ${className}`}
     >
       {children}
     </button>

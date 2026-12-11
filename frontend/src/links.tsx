@@ -26,7 +26,7 @@ import { LINKS, useLinks, type Links, type Listed } from './linksData';
 import { runJob } from './jobs';
 import { ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
 import { useMenuPress } from './press';
-import { iconButton, primaryButton, button } from './styles';
+import { primaryButton, button } from './styles';
 import {
   errorMessage,
   Failure,
@@ -44,6 +44,7 @@ import {
   stepTitle,
 } from './tree';
 import { IMAGE_ACCEPT, useFilePicker } from './upload';
+import { IconButton } from './controls';
 
 /** The links of one folder: one of the user's own groups, or a folder of the organisation's or
  * of what others share, under the path the user finds it along. */
@@ -719,28 +720,20 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
         {choice.many > 0 && (
           <ChoiceBar all={choice.all}>
             {chosen.length === 1 && (
-              <button
-                type="button"
-                aria-label={t('tree.editLink')}
-                title={t('tree.editLink')}
+              <IconButton
+                label={t('tree.editLink')}
                 onClick={() => setDialog({ editing: chosen[0] })}
-                className={iconButton}
               >
                 <Pencil size={16} aria-hidden />
-              </button>
+              </IconButton>
             )}
             {folder && (
               <Menu
                 align="start"
                 trigger={
-                  <button
-                    type="button"
-                    aria-label={t('links.moveTo')}
-                    title={t('links.moveTo')}
-                    className={iconButton}
-                  >
+                  <IconButton label={t('links.moveTo')}>
                     <FolderInput size={16} aria-hidden />
-                  </button>
+                  </IconButton>
                 }
               >
                 {own.map((group) => (
@@ -759,10 +752,8 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
                 ))}
               </Menu>
             )}
-            <button
-              type="button"
-              aria-label={t('tree.toTrash')}
-              title={t('tree.toTrash')}
+            <IconButton
+              label={t('tree.toTrash')}
               disabled={toTrash.isPending}
               onClick={() =>
                 toTrash.mutate(
@@ -770,10 +761,9 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
                   done,
                 )
               }
-              className={iconButton}
             >
               <Trash2 size={16} aria-hidden />
-            </button>
+            </IconButton>
           </ChoiceBar>
         )}
         {failed && <p className="text-sm text-danger">{errorMessage(failed, t)}</p>}

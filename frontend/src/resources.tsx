@@ -9,9 +9,10 @@ import { Cancel, ConfirmDialog, Modal, Picker } from './dialogs';
 import { Loaded, PrimaryAction } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
-import { field, iconButton, primaryButton } from './styles';
+import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { same } from './same';
+import { IconButton } from './controls';
 
 const RESOURCES = [...CALENDAR, 'resources'];
 
@@ -177,22 +178,18 @@ function Inventory({ resources }: { resources: Resource[] }) {
                   </td>
                   <td className={`${cell} hidden md:table-cell`}>{resource.place}</td>
                   <td className={`${cell} text-right`}>
-                    <button
-                      type="button"
+                    <IconButton
+                      label={`${t('resources.edit')}: ${resource.name}`}
                       onClick={() => setDialog({ type: 'edit', resource })}
-                      aria-label={`${t('resources.edit')}: ${resource.name}`}
-                      className={iconButton}
                     >
                       <Pencil size={16} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
+                    </IconButton>
+                    <IconButton
+                      label={`${t('resources.delete')}: ${resource.name}`}
                       onClick={() => setDialog({ type: 'delete', resource })}
-                      aria-label={`${t('resources.delete')}: ${resource.name}`}
-                      className={iconButton}
                     >
                       <Trash2 size={16} aria-hidden />
-                    </button>
+                    </IconButton>
                   </td>
                 </tr>
               ))}

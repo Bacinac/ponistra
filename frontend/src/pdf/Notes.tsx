@@ -26,7 +26,7 @@ import { Floating } from '../floating';
 import { useI18n } from '../i18n';
 import { PenChoice, SwatchButton, type Pen } from '../pen';
 import { joinRoom, useRecheck } from '../room';
-import { iconButton } from '../styles';
+import { Button } from '../controls';
 import {
   chosenIn,
   drawn,
@@ -805,23 +805,22 @@ export function FileNotes({
                 />
               ))}
               {separator}
-              <button
-                type="button"
+              <Button
+                tone="quiet"
                 disabled={redacting.refusal !== null}
                 title={redacting.refusal ?? undefined}
                 onClick={blackOut}
-                className={`${iconButton} flex gap-1.5 disabled:opacity-40`}
               >
                 <EyeOff size={16} aria-hidden />
                 {t('pdf.redact')}
-              </button>
+              </Button>
               {separator}
             </>
           )}
-          <button type="button" onClick={comment} className={`${iconButton} flex gap-1.5`}>
+          <Button tone="quiet" onClick={comment}>
             <MessageSquarePlus size={16} aria-hidden />
             {t('command.comment')}
-          </button>
+          </Button>
         </Floating>
       )}
       {(tool === 'read' || tool === 'redact') && live && (
@@ -830,10 +829,10 @@ export function FileNotes({
           within={field}
           label={hiding ? t('pdf.mark.redaction') : t('pdf.mark')}
         >
-          <button type="button" onClick={remove} className={`${iconButton} flex gap-1.5`}>
+          <Button tone="quiet" onClick={remove}>
             <Trash2 size={16} aria-hidden />
             {t('pdf.remove')}
-          </button>
+          </Button>
         </Floating>
       )}
       {tool !== 'read' && (
@@ -855,20 +854,20 @@ export function FileNotes({
                 <span className="px-2 text-muted">{t('pdf.redact.signed')}</span>
               )}
               {separator}
-              <button
-                type="button"
+              <Button
+                tone="quiet"
                 disabled={!redactions.length}
                 onClick={redacting.onSave}
-                className={`${iconButton} px-2 disabled:opacity-40`}
+                className="px-2"
               >
                 {t('pdf.redact.save')}
-              </button>
+              </Button>
             </>
           )}
           {separator}
-          <button type="button" onClick={() => onTool('read')} className={`${iconButton} px-2`}>
+          <Button tone="quiet" onClick={() => onTool('read')} className="px-2">
             {t('pdf.tool.close')}
-          </button>
+          </Button>
         </div>
       )}
     </>

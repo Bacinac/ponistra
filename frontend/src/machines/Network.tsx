@@ -13,6 +13,7 @@ import {
 } from './api';
 import { Interfaces } from './Interfaces';
 import { shown } from './names';
+import { Pair } from './Pair';
 import { card, Fact, Facts, Failure, Loaded } from './parts';
 import { same } from '../same';
 import { Button, Check, IconButton, Input } from '../controls';
@@ -43,6 +44,7 @@ export function Network() {
       >
         <Loaded query={network}>{(state) => <Summary state={state} />}</Loaded>
       </Headed>
+      <Pair />
       {editing && network.data && (
         <NetworkForm state={network.data} onClose={() => setEditing(false)} />
       )}

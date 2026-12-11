@@ -20,8 +20,8 @@
     "frontend/src/TodayPage.tsx#Waiting": "da57faea5d2a",
     "frontend/src/TodayPage.tsx#Recent": "eb68090300be",
     "frontend/src/TodayPage.tsx#Favourites": "b082e801b435",
-    "frontend/src/tasks.tsx#TasksTile": "12944c8191d4",
-    "frontend/src/calendar.tsx#MiniMonth": "68db9e5b769c",
+    "frontend/src/tasks.tsx#TasksTile": "c68139a3816e",
+    "frontend/src/calendar.tsx#MiniMonth": "42779a57a3cd",
     "backend/apps/mail/views.py#waiting": "4221b1b31d0f",
     "backend/apps/documents/views.py#recent": "7edfe202c697"
   }

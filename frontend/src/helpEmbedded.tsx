@@ -8,7 +8,7 @@ import { HelpContents, HelpOverview, screenArticle, type HelpScreen } from './he
 import { useI18n, type Language } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { shortcutLabel } from './keys';
-import { iconButton } from './styles';
+import { IconLink } from './controls';
 
 /** Where the help is built into a page a machine serves itself: its own page (https://<machine>),
     shown in Computers at /computers/:id, and the desktop's seat screen. */
@@ -116,9 +116,9 @@ export function EmbeddedHelp({ place, files }: { place: HelpPlace; files: HelpFi
           <h1 className="text-lg font-semibold">
             {shown ? plain(parts(shown.texts[language])[0]) : t('help.title')}
           </h1>
-          <Link to={back} aria-label={t('frame.close')} className={`${iconButton} shrink-0`}>
+          <IconLink label={t('frame.close')} to={back} className="shrink-0">
             <X size={16} aria-hidden />
-          </Link>
+          </IconLink>
         </header>
         {shown ? (
           <Article

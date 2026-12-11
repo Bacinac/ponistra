@@ -11,9 +11,10 @@ import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { MenuItem } from './menu';
 import { AdminFrame } from './settings';
-import { compactField, field, iconButton, primaryButton } from './styles';
+import { compactField, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { useFilePicker } from './upload';
+import { IconButton } from './controls';
 
 const WORKDAYS = [...CALENDAR, 'workdays'];
 
@@ -375,22 +376,18 @@ function Closures({ workdays }: { workdays: Workdays }) {
                     <td className={cell}>{closure.name}</td>
                     <td className={cell}>{formatDays(closure.first, closure.last)}</td>
                     <td className={`${cell} text-right`}>
-                      <button
-                        type="button"
+                      <IconButton
+                        label={`${t('workdays.edit')}: ${closure.name}`}
                         onClick={() => setDialog({ type: 'edit', closure })}
-                        aria-label={`${t('workdays.edit')}: ${closure.name}`}
-                        className={iconButton}
                       >
                         <Pencil size={16} aria-hidden />
-                      </button>
-                      <button
-                        type="button"
+                      </IconButton>
+                      <IconButton
+                        label={`${t('workdays.delete')}: ${closure.name}`}
                         onClick={() => setDialog({ type: 'delete', closure })}
-                        aria-label={`${t('workdays.delete')}: ${closure.name}`}
-                        className={iconButton}
                       >
                         <Trash2 size={16} aria-hidden />
-                      </button>
+                      </IconButton>
                     </td>
                   </tr>
                 ))}

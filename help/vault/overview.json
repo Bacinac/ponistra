@@ -14,13 +14,13 @@
     "frontend/src/vault/page.tsx#Setup": "796007ed4f66",
     "frontend/src/vault/page.tsx#Locked": "93b416e9f79b",
     "frontend/src/vault/unlock.tsx#UnlockForm": "310343f26d1d",
-    "frontend/src/vault/page.tsx#Side": "268719256969",
+    "frontend/src/vault/page.tsx#Side": "2c3e97cdaa1d",
     "frontend/src/vault/page.tsx#Items": "0ed1eb05a2ed",
     "frontend/src/vault/parts.tsx#NewPassword": "2194e1adca57",
     "frontend/src/vault/parts.tsx#CodeShown": "43b436f4eaef",
     "frontend/src/vault/state.tsx#VaultProvider": "01eedc7cba98",
     "frontend/src/vault/crypto.ts": "6a8febdfccc0",
-    "frontend/src/vault/settings.tsx#SettingsDialog": "03020f0b35ef",
+    "frontend/src/vault/settings.tsx#SettingsDialog": "c616b1eff984",
     "backend/apps/vault/views.py#vault": "f57dbf410199"
   }
 }

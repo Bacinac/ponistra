@@ -57,10 +57,11 @@ import { useReachable } from './live';
 import { filesHref } from './locationsData';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
-import { button, iconButton, primaryButton } from './styles';
+import { button, primaryButton } from './styles';
 import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
 import { SearchField } from './searchField';
+import { IconButton } from './controls';
 
 export interface FileEntry {
   name: string;
@@ -1347,15 +1348,12 @@ export function FileBrowser({
     title,
     actions: (
       <>
-        <button
-          type="button"
-          aria-label={t('files.refresh')}
-          title={t('files.refresh')}
+        <IconButton
+          label={t('files.refresh')}
           onClick={() => void queryClient.invalidateQueries({ queryKey: ['files', source.key] })}
-          className={iconButton}
         >
           <RefreshCw size={16} aria-hidden className={listed.isFetching ? 'animate-spin' : ''} />
-        </button>
+        </IconButton>
         {source.actions?.(path)}
         {wide && (
           <button
@@ -1495,26 +1493,20 @@ export function FileBrowser({
                 {chosen.length > 0 && (
                   <ChoiceBar all={choice.all} over>
                     {source.chosenActions?.(pathsOf(choice.chosen))}
-                    <button
-                      type="button"
-                      aria-label={t('tree.move')}
-                      title={t('tree.move')}
+                    <IconButton
+                      label={t('tree.move')}
                       disabled={!changeable(choice.chosen)}
                       onClick={() => setDialog({ type: 'move', names: choice.chosen })}
-                      className={iconButton}
                     >
                       <FolderInput size={16} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t(source.trash ? 'tree.toTrash' : 'files.delete')}
-                      title={t(source.trash ? 'tree.toTrash' : 'files.delete')}
+                    </IconButton>
+                    <IconButton
+                      label={t(source.trash ? 'tree.toTrash' : 'files.delete')}
                       disabled={!changeable(choice.chosen)}
                       onClick={() => remove(choice.chosen)}
-                      className={iconButton}
                     >
                       <Trash2 size={16} aria-hidden />
-                    </button>
+                    </IconButton>
                     <ActionsMenu>{itemsFor(chosen)}</ActionsMenu>
                   </ChoiceBar>
                 )}

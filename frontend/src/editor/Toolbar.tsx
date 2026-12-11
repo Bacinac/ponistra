@@ -27,7 +27,6 @@ import {
 import { useI18n } from '../i18n';
 import { shortcutLabel } from '../keys';
 import { Menu, MenuItem, MenuSeparator, MenuSub } from '../menu';
-import { iconButton } from '../styles';
 import type { Context, EditorCommand, Group, Where } from './command';
 import {
   available,
@@ -45,6 +44,7 @@ import type { Undo } from './history';
 import { inList } from './lists';
 import { NameBox } from './NameBox';
 import { hasProposals } from './proposals';
+import { Button, IconButton } from '../controls';
 
 function useHistory(history: Undo): void {
   const [, setVersion] = useState(0);
@@ -63,18 +63,17 @@ function CommandButton({ command, context }: { command: EditorCommand; context: 
   const { t } = useI18n();
   const label = labelOf(command, t);
   return (
-    <button
-      type="button"
-      aria-label={label}
+    <IconButton
+      label={label}
       title={titled(label, command.keys)}
       aria-pressed={command.active?.(context)}
       disabled={!available(command, context)}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => run(command, context)}
-      className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-accent disabled:opacity-40`}
+      className="aria-pressed:bg-selected aria-pressed:text-accent"
     >
       <command.icon size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
 }
 
@@ -202,20 +201,21 @@ function CommandMenu({
   const { t } = useI18n();
   const groups = (typeof group === 'string' ? [group] : group).map(inGroup);
   const commands = groups.flat();
+  const disabled = !commands.some((command) => available(command, context));
   return (
     <Menu
       onCloseFocus={() => refocus(context)}
       trigger={
-        <button
-          type="button"
-          aria-label={labelled ? undefined : label}
-          title={label}
-          disabled={!commands.some((command) => available(command, context))}
-          className={`${iconButton} inline-flex items-center gap-1 text-sm disabled:opacity-40`}
-        >
-          <Icon size={16} aria-hidden />
-          {labelled && label}
-        </button>
+        labelled ? (
+          <Button tone="quiet" title={label} disabled={disabled}>
+            <Icon size={16} aria-hidden />
+            {label}
+          </Button>
+        ) : (
+          <IconButton label={label} disabled={disabled}>
+            <Icon size={16} aria-hidden />
+          </IconButton>
+        )
       }
     >
       {groups.map((commands, at) => (
@@ -508,14 +508,9 @@ export function Toolbar({ context }: { context: Context }) {
           <Menu
             onCloseFocus={() => refocus(context)}
             trigger={
-              <button
-                type="button"
-                aria-label={t('editor.more')}
-                title={t('editor.more')}
-                className={iconButton}
-              >
+              <IconButton label={t('editor.more')}>
                 <Ellipsis size={16} aria-hidden />
-              </button>
+              </IconButton>
             }
           >
             {hidden.map((segment, index) => (

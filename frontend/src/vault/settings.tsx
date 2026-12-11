@@ -5,7 +5,7 @@ import { deleteJson } from '../api';
 import { Close, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { passkeyMessage, passkeysWork } from '../passkeys';
-import { button, field, iconButton } from '../styles';
+import { button, field } from '../styles';
 import { errorMessage } from '../tree';
 import { CodeShown, NewPassword } from './parts';
 import {
@@ -22,6 +22,7 @@ import {
   type Unlocked,
   type VaultData,
 } from './state';
+import { IconButton } from '../controls';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -125,15 +126,12 @@ export function SettingsDialog({
               <li key={unlock.passkey} className="flex items-center gap-2 text-sm">
                 <KeyRound size={16} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 truncate">{unlock.name}</span>
-                <button
-                  type="button"
-                  aria-label={t('vault.passkeyRemove')}
-                  title={t('vault.passkeyRemove')}
+                <IconButton
+                  label={t('vault.passkeyRemove')}
                   onClick={() => unhooked.mutate(unlock.passkey)}
-                  className={iconButton}
                 >
                   <X size={16} aria-hidden />
-                </button>
+                </IconButton>
               </li>
             ))}
           </ul>

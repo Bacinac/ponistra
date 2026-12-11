@@ -51,10 +51,11 @@ import { Badge } from './people';
 import { useMenuPress } from './press';
 import { EmojiDialog, ReactionItems, Reactions, type Reaction } from './reactions';
 import { Recipients } from './recipients';
-import { button, field, iconButton, primaryButton, sideRow } from './styles';
+import { button, field, primaryButton, sideRow } from './styles';
 import { errorMessage, type ListedNode } from './tree';
 import type { Person } from './mailData';
 import { SearchField } from './searchField';
+import { IconButton, IconLink } from './controls';
 
 interface Message {
   id: number;
@@ -395,14 +396,9 @@ function Thread({
     >
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-sm font-semibold">{t('thread.thread')}</h2>
-        <button
-          type="button"
-          aria-label={t('frame.close')}
-          onClick={onClose}
-          className={iconButton}
-        >
+        <IconButton label={t('frame.close')} onClick={onClose}>
           <X size={16} aria-hidden />
-        </button>
+        </IconButton>
       </div>
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-1 py-2">
         <Messages
@@ -648,28 +644,24 @@ function Messages({
               </button>
             )}
             {onThread && !readOnly && (
-              <button
-                type="button"
-                aria-label={t('thread.reply')}
-                title={t('thread.reply')}
+              <IconButton
+                label={t('thread.reply')}
                 onClick={() => onThread(message.id)}
-                className={`${iconButton} absolute top-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:hidden ${message.mine ? '-left-24' : '-right-16'}`}
+                className={`absolute top-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:hidden ${message.mine ? '-left-24' : '-right-16'}`}
               >
                 <MessagesSquare size={16} aria-hidden />
-              </button>
+              </IconButton>
             )}
             {!readOnly && (
               <Menu
                 align={message.mine ? 'end' : 'start'}
                 trigger={
-                  <button
-                    type="button"
-                    aria-label={t('reactions.react')}
-                    title={t('reactions.react')}
-                    className={`${iconButton} absolute top-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:hidden ${message.mine ? '-left-16' : '-right-8'}`}
+                  <IconButton
+                    label={t('reactions.react')}
+                    className={`absolute top-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:hidden ${message.mine ? '-left-16' : '-right-8'}`}
                   >
                     <SmilePlus size={16} aria-hidden />
-                  </button>
+                  </IconButton>
                 }
               >
                 <ReactionItems onPick={give(message)} onMore={() => setChoosing(message)} />
@@ -679,13 +671,12 @@ function Messages({
               <Menu
                 align="end"
                 trigger={
-                  <button
-                    type="button"
-                    aria-label={t('chat.actions')}
-                    className={`${iconButton} absolute top-0 -left-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:opacity-100`}
+                  <IconButton
+                    label={t('chat.actions')}
+                    className="absolute top-0 -left-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:opacity-100"
                   >
                     <Ellipsis size={16} aria-hidden />
-                  </button>
+                  </IconButton>
                 }
               >
                 <OwnItems message={message} onEdit={onEdit} onTakeBack={setTaking} />
@@ -968,15 +959,13 @@ function Composer({
           }}
           className={`${field} max-h-40 min-w-0 flex-1 resize-none text-sm field-sizing-content`}
         />
-        <button
+        <IconButton
+          label={editing ? t('tree.save') : t('chat.send')}
           type="submit"
           disabled={!sendable}
-          aria-label={editing ? t('tree.save') : t('chat.send')}
-          title={editing ? t('tree.save') : t('chat.send')}
-          className={iconButton}
         >
           <SendHorizontal size={18} aria-hidden />
-        </button>
+        </IconButton>
       </div>
     </form>
   );
@@ -1325,9 +1314,9 @@ export function ConversationPage({ id }: { id: string }) {
       className={`flex h-full w-full flex-col gap-2 ${thread !== null && wide ? 'max-w-6xl' : 'max-w-3xl'}`}
     >
       <div className="flex items-center gap-2">
-        <Link to="/chat" aria-label={t('frame.close')} className={`${iconButton} md:hidden`}>
+        <IconLink label={t('frame.close')} to="/chat" className="md:hidden">
           <X size={16} aria-hidden />
-        </Link>
+        </IconLink>
         <p className="min-w-0 flex-1 truncate text-sm text-muted">
           {channel
             ? t('channel.members').replace('{count}', formatNumber(people.length))

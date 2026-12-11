@@ -10,7 +10,7 @@
     "frontend/src/invite.tsx#useInvite": "897d6d46bff4",
     "frontend/src/invite.tsx#AddPeople": "1016111994ff",
     "frontend/src/invite.tsx#InviteDialog": "0da8ce0bd72d",
-    "frontend/src/invite.tsx#Rings": "46622909b06e",
+    "frontend/src/invite.tsx#Rings": "662f085dda38",
     "frontend/src/ringing.tsx#Ringing": "1e983ec357aa",
     "frontend/src/ringing.tsx#useRingTone": "d94f5b3fbb7f",
     "backend/apps/meetings/views.py#invite": "657a9dea60a3",

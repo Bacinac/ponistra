@@ -92,6 +92,9 @@ function Now({ now }: { now: PressureNow }) {
             [
               ['machine.measure.cpu', `${format.number(machine.cpu)} ${t('machine.cores')}`],
               ['machine.measure.memory', format.space(machine.memory)],
+              ...(machine.memory_used
+                ? ([['machine.measure.memoryUsed', format.space(machine.memory_used)]] as const)
+                : []),
               ['machine.measure.read', format.rate(machine.read)],
               ['machine.measure.write', format.rate(machine.write)],
               ['machine.measure.receive', format.rate(machine.receive)],
@@ -108,6 +111,7 @@ function Now({ now }: { now: PressureNow }) {
       {now.guests.length > 0 && (
         <Headed heading={t('machine.pressure.guests')}>
           {now.guests.some((guest) => guest.cores === undefined) && <Outdated />}
+          {machine.memory_used === undefined && <Outdated memory />}
           <div className="overflow-x-auto">
             <table className={table}>
               <thead>
@@ -137,6 +141,8 @@ function Now({ now }: { now: PressureNow }) {
                       {format.percent(guest.share.memory)}
                       <span className="block text-xs text-muted">
                         {format.space(guest.values.memory)}
+                        {!!guest.values.memory_used &&
+                          ` · ${t('machine.guest.uncached')} ${format.space(guest.values.memory_used)}`}
                       </span>
                     </td>
                     <td className="tabular-nums">{format.percent(guest.share.disk)}</td>
@@ -251,7 +257,10 @@ const CHARTS: {
   },
   {
     title: 'machine.measure.memory',
-    measures: [{ key: 'memory', label: 'machine.measure.memory' }],
+    measures: [
+      { key: 'memory', label: 'machine.measure.memory' },
+      { key: 'memory_used', label: 'machine.measure.memoryUsed' },
+    ],
     unit: 'space',
   },
   {
@@ -297,23 +306,32 @@ export function PressureHistory({ guest }: { guest?: string }) {
       }
     >
       <Sampled query={history}>
-        {(points) => (
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            {CHARTS.map((chart) => (
-              <Chart
-                key={chart.title}
-                title={t(chart.title)}
-                times={points.map((point) => new Date(point.at))}
-                series={chart.measures.map((measure) => ({
-                  label: t(measure.label),
-                  values: points.map((point) => point.values[measure.key]),
-                }))}
-                format={units[chart.unit]}
-                least={LEAST[chart.unit as keyof typeof LEAST]}
-              />
-            ))}
-          </div>
-        )}
+        {(points) => {
+          // An older agent's points carry no memory without the cache: its line is left out.
+          const old = points.at(-1)?.values.memory_used === undefined;
+          return (
+            <>
+              {old && <Outdated memory />}
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                {CHARTS.map((chart) => (
+                  <Chart
+                    key={chart.title}
+                    title={t(chart.title)}
+                    times={points.map((point) => new Date(point.at))}
+                    series={chart.measures
+                      .filter((measure) => !old || measure.key !== 'memory_used')
+                      .map((measure) => ({
+                        label: t(measure.label),
+                        values: points.map((point) => point.values[measure.key] ?? 0),
+                      }))}
+                    format={units[chart.unit]}
+                    least={LEAST[chart.unit as keyof typeof LEAST]}
+                  />
+                ))}
+              </div>
+            </>
+          );
+        }}
       </Sampled>
     </Headed>
   );

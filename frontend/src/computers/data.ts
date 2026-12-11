@@ -565,6 +565,7 @@ export interface SiteMapNode {
   containers?: number | null;
   mac?: string;
   segment?: string;
+  /** A device or stranger: when a machine's kernel last confirmed it as a neighbour. */
   seen?: string;
   /** A switch's or access point's model. */
   model?: string;
@@ -621,9 +622,12 @@ export interface SiteMap {
   nodes: SiteMapNode[];
   edges: SiteMapEdge[];
   connectors: { id: number; address: string; error: string }[];
+  /** The machines whose Ponistra OS is too old to tell their neighbours. */
+  outdated: string[];
 }
 
-/** The site's network as the backend draws it; leases change unannounced, so it is read again. */
+/** The site's network as the backend draws it; leases and neighbours change unannounced, so it is
+    read again. */
 export function useSiteMap(id: number, view: SiteMapView) {
   return useQuery(
     {

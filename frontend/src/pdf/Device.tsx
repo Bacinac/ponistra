@@ -2,10 +2,10 @@ import { X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n';
-import { iconButton } from '../styles';
 import { Headings, outlineStore } from '../tabs';
 import { useTitle } from '../title';
 import PdfView from './PdfView';
+import { IconButton } from '../controls';
 
 const ignored = () => {};
 
@@ -56,18 +56,15 @@ export function DevicePdfs({ files, onClose }: { files: File[]; onClose: () => v
           ) : (
             <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium">{file.name}</h1>
           )}
-          <button
-            type="button"
-            aria-label={t('device.close')}
-            title={t('device.close')}
+          <IconButton
+            label={t('device.close')}
             onClick={() => {
               setParams({});
               onClose();
             }}
-            className={iconButton}
           >
             <X size={16} aria-hidden />
-          </button>
+          </IconButton>
         </header>
         <div ref={setBar} className="px-1" />
         {bookmarked && (

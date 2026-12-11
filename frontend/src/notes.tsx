@@ -9,7 +9,7 @@ import { FavouriteButton, FavouriteItem, useFavouriteMarks } from './favourites'
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem } from './menu';
-import { iconButton, primaryButton } from './styles';
+import { primaryButton } from './styles';
 import {
   errorMessage,
   Failure,
@@ -19,6 +19,7 @@ import {
   type Role,
   type TreeNode,
 } from './tree';
+import { IconButton } from './controls';
 
 export interface Note extends TreeNode {
   role: Role;
@@ -194,19 +195,11 @@ export function NotesPage() {
             }
             bar={(chosen) => (
               <>
-                <button
-                  type="button"
-                  aria-label={t('tree.move')}
-                  title={t('tree.move')}
-                  onClick={() => setMoving(chosen)}
-                  className={iconButton}
-                >
+                <IconButton label={t('tree.move')} onClick={() => setMoving(chosen)}>
                   <FolderInput size={16} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('tree.toTrash')}
-                  title={t('tree.toTrash')}
+                </IconButton>
+                <IconButton
+                  label={t('tree.toTrash')}
                   disabled={toTrash.isPending}
                   onClick={() =>
                     toTrash.mutate(
@@ -214,10 +207,9 @@ export function NotesPage() {
                       done,
                     )
                   }
-                  className={iconButton}
                 >
                   <Trash2 size={16} aria-hidden />
-                </button>
+                </IconButton>
               </>
             )}
           >

@@ -3,10 +3,11 @@ import { LoaderCircle, MessageSquarePlus, SendHorizontal, Square, Undo2 } from '
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Panel } from '../frame';
 import { useI18n } from '../i18n';
-import { button, field, iconButton } from '../styles';
+import { button, field } from '../styles';
 import { codeText, errorMessage } from '../tree';
 import { conversationOf, useAgent, type Turn } from './agent';
 import { stopRun, undoRun, UNDER_WAY } from './runs';
+import { IconButton } from '../controls';
 
 const UNDOABLE: ReadonlySet<Turn['state']> = new Set(['done', 'stopped', 'interrupted']);
 const WATCH_EVERY = 2000;
@@ -119,14 +120,13 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
           }}
           className={`${field} min-h-16 flex-1 resize-none`}
         />
-        <button
+        <IconButton
+          label={t('agent.send')}
           type="submit"
-          aria-label={t('agent.send')}
           disabled={!request.trim() || busy || !agent?.asker.current}
-          className={iconButton}
         >
           <SendHorizontal size={18} />
-        </button>
+        </IconButton>
       </form>
     </Panel>
   );

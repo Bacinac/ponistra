@@ -2,11 +2,12 @@ import { CaseSensitive, ChevronDown, ChevronUp, Replace, Search, WholeWord, X } 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { getJson } from '../api';
 import { useI18n } from '../i18n';
-import { button, iconButton, primaryButton, smallField } from '../styles';
+import { button, primaryButton, smallField } from '../styles';
 import type { Context } from './command';
 import { firstFrom, goToHit, hitPlace, markHits, type Found } from './finding';
 import { outerOf } from './tableBase';
 import { tablesOf } from './tablesPlugin';
+import { IconButton } from '../controls';
 
 const NONE: Found = { hits: [], more: false };
 const WAIT_MS = 250;
@@ -145,15 +146,13 @@ export function FindBar({
       className="mt-2 flex flex-wrap items-center gap-1 rounded-2xl bg-panel px-3 py-1"
     >
       {write && (
-        <button
-          type="button"
-          aria-label={t('find.showReplace')}
+        <IconButton
+          label={t('find.showReplace')}
           aria-expanded={replace}
           onClick={() => setReplace(!replace)}
-          className={iconButton}
         >
           <Replace size={16} />
-        </button>
+        </IconButton>
       )}
       <Search size={16} aria-hidden className="text-muted" />
       <input
@@ -176,44 +175,28 @@ export function FindBar({
       <span aria-live="polite" className="min-w-16 text-center text-sm text-muted">
         {count}
       </span>
-      <button
-        type="button"
-        aria-label={t('find.previous')}
-        disabled={!total}
-        onClick={() => go(-1)}
-        className={iconButton}
-      >
+      <IconButton label={t('find.previous')} disabled={!total} onClick={() => go(-1)}>
         <ChevronUp size={16} />
-      </button>
-      <button
-        type="button"
-        aria-label={t('find.next')}
-        disabled={!total}
-        onClick={() => go(1)}
-        className={iconButton}
-      >
+      </IconButton>
+      <IconButton label={t('find.next')} disabled={!total} onClick={() => go(1)}>
         <ChevronDown size={16} />
-      </button>
-      <button
-        type="button"
-        aria-label={t('find.case')}
-        title={t('find.case')}
+      </IconButton>
+      <IconButton
+        label={t('find.case')}
         aria-pressed={cased}
         onClick={() => setCased(!cased)}
-        className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-accent`}
+        className="aria-pressed:bg-selected aria-pressed:text-accent"
       >
         <CaseSensitive size={16} />
-      </button>
-      <button
-        type="button"
-        aria-label={t('find.words')}
-        title={t('find.words')}
+      </IconButton>
+      <IconButton
+        label={t('find.words')}
         aria-pressed={words}
         onClick={() => setWords(!words)}
-        className={`${iconButton} aria-pressed:bg-selected aria-pressed:text-accent`}
+        className="aria-pressed:bg-selected aria-pressed:text-accent"
       >
         <WholeWord size={16} />
-      </button>
+      </IconButton>
       {replace && (
         <>
           <span aria-hidden className="mx-1 h-5 w-px bg-line" />
@@ -250,14 +233,9 @@ export function FindBar({
           </button>
         </>
       )}
-      <button
-        type="button"
-        aria-label={t('find.close')}
-        onClick={close}
-        className={`${iconButton} ml-auto`}
-      >
+      <IconButton label={t('find.close')} onClick={close} className="ml-auto">
         <X size={16} />
-      </button>
+      </IconButton>
     </div>
   );
 }

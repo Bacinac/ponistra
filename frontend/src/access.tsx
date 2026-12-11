@@ -10,7 +10,7 @@ import { useI18n } from './i18n';
 import type { Person } from './mailData';
 import { Badge, granteeName, reaches, usePeople } from './people';
 import { Recipients } from './recipients';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import {
   errorMessage,
   nodeHref,
@@ -21,6 +21,7 @@ import {
   type Role,
   type TreeNode,
 } from './tree';
+import { IconButton } from './controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];
 
@@ -370,22 +371,15 @@ function Outside({ node }: { node: TreeNode }) {
                 <p className="truncate text-sm">{link.url}</p>
                 <p className="truncate text-xs text-muted">{linkDetails(link, t, formatDate)}</p>
               </div>
-              <button
-                type="button"
-                aria-label={t('outside.copy')}
-                onClick={() => copy(link)}
-                className={iconButton}
-              >
+              <IconButton label={t('outside.copy')} onClick={() => copy(link)}>
                 {copied === link.id ? <Check size={16} /> : <Copy size={16} />}
-              </button>
-              <button
-                type="button"
-                aria-label={t('outside.end')}
+              </IconButton>
+              <IconButton
+                label={t('outside.end')}
                 onClick={() => change.mutate(() => deleteJson(`/api/outside-links/${link.id}`))}
-                className={iconButton}
               >
                 <X size={16} />
-              </button>
+              </IconButton>
             </li>
           ))}
         </ul>
@@ -608,15 +602,13 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    aria-label={t('access.remove')}
+                  <IconButton
+                    label={t('access.remove')}
                     disabled={grant.last_owner}
                     onClick={() => change.mutate(() => deleteJson(`/api/grants/${grant.id}`))}
-                    className={iconButton}
                   >
                     <X size={16} />
-                  </button>
+                  </IconButton>
                 </>
               ) : (
                 <span className="text-sm text-muted">{t(`access.role.${grant.role}`)}</span>

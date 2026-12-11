@@ -6,8 +6,8 @@ import { useVisitor } from './auth';
 import { formatSize } from './explorer';
 import type { FileSource } from './files';
 import { useI18n } from './i18n';
-import { iconButton } from './styles';
 import { codeText } from './tree';
+import { IconButton } from './controls';
 
 /** What a name the target already holds becomes, one answer for the whole transfer. */
 export type Conflict = 'skip' | 'replace' | 'keep';
@@ -186,15 +186,9 @@ function Shown({ transfer, onDismiss }: { transfer: Transfer; onDismiss: () => v
           </button>
         )}
         {!going && (
-          <button
-            type="button"
-            aria-label={t('transfers.dismiss')}
-            title={t('transfers.dismiss')}
-            onClick={onDismiss}
-            className={iconButton}
-          >
+          <IconButton label={t('transfers.dismiss')} onClick={onDismiss}>
             <X size={14} aria-hidden />
-          </button>
+          </IconButton>
         )}
       </div>
       {going && (

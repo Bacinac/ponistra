@@ -16,9 +16,9 @@
     "search.value.vault"
   ],
   "describes": {
-    "frontend/src/SearchPage.tsx#SearchPage": "eaacdf0c3acf",
+    "frontend/src/SearchPage.tsx#SearchPage": "a5d8d5169a74",
     "frontend/src/SearchPage.tsx#AddFilter": "a23a46deb3ae",
-    "frontend/src/search.tsx#FilterChips": "a258be1cb5a6",
+    "frontend/src/search.tsx#FilterChips": "9d2603b62321",
     "frontend/src/search.tsx#FilterErrors": "afa923a6e4cd",
     "frontend/src/search.tsx#filterText": "7ad3fc024cc1",
     "backend/apps/search/query.py#asked": "e0ab056c60f1",

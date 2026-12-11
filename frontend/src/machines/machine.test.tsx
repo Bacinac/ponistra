@@ -1997,3 +1997,156 @@ test('a pool renamed on an agent that keeps no titles says to update Ponistra OS
     "The computer's version of Ponistra OS does not support this yet.",
   );
 });
+
+test("a pair's standby side takes the addresses on an order; the active side offers none", async () => {
+  const user = userEvent.setup();
+  const pair = (extra: object = {}) => ({
+    role: 'standby',
+    reason: 'the peer holds the token',
+    lan: true,
+    wan: true,
+    token_holder: '3c:ec:ef:00:00:01',
+    addresses: [{ address: '192.168.1.1', held: false, elsewhere: '3c:ec:ef:00:00:01' }],
+    errors: [],
+    ...extra,
+  });
+  const taken = pair({
+    role: 'active',
+    reason: 'the peer handed the token over',
+    token_holder: undefined,
+    addresses: [{ address: '192.168.1.1', held: true }],
+  });
+  let state = pair();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/network': {
+      body: { config: { uplink: '', bridge: false, address: { mode: 'dhcp' } }, links: [] },
+    },
+    'GET /api/v1/pair': () => ({ body: state }),
+    'POST /api/v1/pair/take': () => {
+      state = taken;
+      return { status: 202, body: taken };
+    },
+  });
+  open('/network');
+  const part = within(await screen.findByRole('region', { name: 'Router pair' }));
+  expect(part.getByText('standby')).toBeTruthy();
+  expect(part.getByText('the peer holds the token')).toBeTruthy();
+  expect(part.getByText('192.168.1.1 → 3c:ec:ef:00:00:01')).toBeTruthy();
+  await user.click(part.getByRole('button', { name: 'Take the addresses' }));
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Take the addresses' }),
+  );
+  expect(await part.findByText('holds the addresses')).toBeTruthy();
+  expect(part.getByText('the peer handed the token over')).toBeTruthy();
+  expect(part.queryByRole('button', { name: 'Take the addresses' })).toBeNull();
+  expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/pair/take', body: undefined });
+});
+
+const plainNetwork = {
+  body: { config: { uplink: '', bridge: false, address: { mode: 'dhcp' } }, links: [] },
+};
+const legless = {
+  role: 'standby',
+  reason: 'no WAN witness answers',
+  lan: true,
+  wan: false,
+  addresses: [],
+  errors: ['the pair has no key'],
+};
+
+test('a pair without both legs offers no order, and a machine without a pair no part', async () => {
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/network': plainNetwork,
+    'GET /api/v1/pair': { body: legless },
+  });
+  open('/network');
+  const part = within(await screen.findByRole('region', { name: 'Router pair' }));
+  expect(part.queryByRole('button')).toBeNull();
+  expect(part.getByRole('alert').textContent).toBe('the pair has no key');
+  cleanup();
+
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/network': plainNetwork,
+    'GET /api/v1/pair': { body: { ...legless, role: 'off' } },
+  });
+  open('/network');
+  await screen.findByText('DHCP');
+  await waitFor(() => expect(calls.some((call) => call.path === '/api/v1/pair')).toBe(true));
+  expect(screen.queryByRole('region', { name: 'Router pair' })).toBeNull();
+});
+
+test('an older agent, without the order to take the addresses, says to update', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/network': plainNetwork,
+    'GET /api/v1/pair': { body: { ...legless, wan: true, errors: [] } },
+  });
+  open('/network');
+  await user.click(await screen.findByRole('button', { name: 'Take the addresses' }));
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Take the addresses' }),
+  );
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    "Update Ponistra OS on this computer to take the pair's addresses by hand.",
+  );
+});
+
+const measured = (values: object) => ({
+  at: '2026-11-25T09:01:00Z',
+  machine: sample('', values).values,
+  guests: [
+    {
+      name: 'web',
+      kind: 'lxc',
+      cores: 2,
+      memory_limit: 2e9,
+      values: sample('', values).values,
+      share: { cpu: 10, memory: 20, disk: 0, network: 0 },
+    },
+  ],
+  causes: [],
+});
+
+const guestPage = (values: object) => ({
+  ...signedIn('base'),
+  'GET /api/v1/guests/web': { body: guest('web', { memory: 1.8e9 }) },
+  'GET /api/v1/recipes': { body: [] },
+  'GET /api/v1/tasks': { body: [] },
+  'GET /api/v1/guests/web/updates': { body: { unattended: true } },
+  'GET /api/v1/pressure': { body: measured(values) },
+  'GET /api/v1/pressure/history': {
+    body: { step: 60, points: [sample('2026-11-25T09:01:00Z', values)] },
+  },
+});
+
+test("a guest's memory without the cache stands beside its cap, on its page and in its settings", async () => {
+  const user = userEvent.setup();
+  stub(guestPage({ memory_used: 1e9 }));
+  open('/guests/web');
+  const memory = (await screen.findByText('Memory', { selector: 'dt' })).nextElementSibling!;
+  await waitFor(() =>
+    expect(memory.textContent).toBe(
+      'without cache 1.00 GB / 2.00 GB · with cache 1.80 GB · guarantee 0.00 GB',
+    ),
+  );
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByText(/1\.00 GB \/ 2\.00 GB/)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('an older agent, which measures no memory without the cache, says to update where it would stand', async () => {
+  stub(guestPage({}));
+  open('/guests/web');
+  const memory = (await screen.findByText('Memory', { selector: 'dt' })).nextElementSibling!;
+  await waitFor(() =>
+    expect(within(memory as HTMLElement).getByRole('alert').textContent).toBe(
+      'Update Ponistra OS on this computer to see the memory without the file cache.',
+    ),
+  );
+  expect(memory.textContent).toContain('with cache 1.80 GB');
+});

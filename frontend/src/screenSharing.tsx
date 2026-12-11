@@ -30,9 +30,10 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import type { PreparedTab, Shown } from './MeetingPage';
 import { Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { button, dangerButton, field, iconButton, primaryButton } from './styles';
+import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage, nodeHref, useBoards, useFavourites, useRecent } from './tree';
 import { useLinks } from './linksData';
+import { IconButton } from './controls';
 
 export type Surface = 'browser' | 'window' | 'monitor';
 
@@ -362,15 +363,9 @@ export function SharedTabs({
             {t('meeting.openTabs')}
           </button>
         )}
-        <button
-          type="button"
-          aria-label={t('frame.close')}
-          title={t('frame.close')}
-          onClick={onClose}
-          className={iconButton}
-        >
+        <IconButton label={t('frame.close')} onClick={onClose}>
           <X size={16} aria-hidden />
-        </button>
+        </IconButton>
       </div>
       {blocked && (
         <p role="alert" className="text-sm text-danger">
@@ -397,16 +392,13 @@ export function SharedTabs({
                 <Check size={14} aria-hidden className="shrink-0 text-accent" />
               )}
             </button>
-            <button
-              type="button"
-              aria-label={t('meeting.removeTab')}
-              title={t('meeting.removeTab')}
+            <IconButton
+              label={t('meeting.removeTab')}
               disabled={saved.isPending}
               onClick={() => saved.mutate({ remove: address })}
-              className={iconButton}
             >
               <X size={14} aria-hidden />
-            </button>
+            </IconButton>
           </li>
         ))}
       </ul>

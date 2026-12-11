@@ -11,7 +11,7 @@
     "vault.unrecoverable"
   ],
   "describes": {
-    "frontend/src/vault/settings.tsx#SettingsDialog": "03020f0b35ef",
+    "frontend/src/vault/settings.tsx#SettingsDialog": "c616b1eff984",
     "frontend/src/vault/page.tsx#Locked": "93b416e9f79b",
     "frontend/src/vault/unlock.tsx#UnlockForm": "310343f26d1d",
     "frontend/src/vault/page.tsx#VaultOpen": "6fb27014c4bb",

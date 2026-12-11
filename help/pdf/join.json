@@ -6,7 +6,7 @@
     "join.of"
   ],
   "describes": {
-    "frontend/src/pdf/Join.tsx#JoinDialog": "cacca183f198",
+    "frontend/src/pdf/Join.tsx#JoinDialog": "1d9aacb7f5fd",
     "frontend/src/ponistraFiles.tsx#More": "73ba290b1155",
     "backend/apps/imports/composed.py#compose": "a55d7c381b55"
   }

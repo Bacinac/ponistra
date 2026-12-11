@@ -1,7 +1,8 @@
 import { Check, Copy, Download, Eye, EyeOff, FileKey2, KeyRound, StickyNote } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
-import { button, field, iconButton, primaryButton } from '../styles';
+import { button, field, primaryButton } from '../styles';
+import { IconButton } from '../controls';
 
 const CLEARED = 30_000;
 export const KIND_ICONS = { login: KeyRound, note: StickyNote, mailkey: FileKey2 };
@@ -46,9 +47,8 @@ export function CopyButton({
     return () => clearTimeout(timer);
   }, [done]);
   return (
-    <button
-      type="button"
-      aria-label={label}
+    <IconButton
+      label={label}
       title={failed ? t('clipboard.denied') : label}
       onClick={() =>
         copied(text).then(
@@ -60,10 +60,10 @@ export function CopyButton({
           () => setFailed(true),
         )
       }
-      className={`${iconButton} ${failed ? 'text-danger' : ''}`}
+      className={failed ? 'text-danger' : undefined}
     >
       {done ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-    </button>
+    </IconButton>
   );
 }
 
@@ -84,16 +84,13 @@ export function PublicKey({ value }: { value: string }) {
 export function RevealButton({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
-      aria-label={t(shown ? 'vault.hide' : 'vault.show')}
+    <IconButton
+      label={t(shown ? 'vault.hide' : 'vault.show')}
       aria-pressed={shown}
-      title={t(shown ? 'vault.hide' : 'vault.show')}
       onClick={onToggle}
-      className={iconButton}
     >
       {shown ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
-    </button>
+    </IconButton>
   );
 }
 

@@ -45,8 +45,9 @@ import {
 } from './search';
 import { useTaskActions } from './tasks';
 import { useTranslator } from './sentence';
-import { button, field, iconButton, primaryButton } from './styles';
+import { button, field, primaryButton } from './styles';
 import { errorMessage, PlaceLink, useNode } from './tree';
+import { IconButton } from './controls';
 
 const MOST = 50;
 
@@ -241,15 +242,9 @@ export function SearchPage() {
                 <span className="truncate">
                   {t('search.in')} „{folder.data?.node.title ?? '…'}”
                 </span>
-                <button
-                  type="button"
-                  aria-label={t('search.everywhere')}
-                  title={t('search.everywhere')}
-                  onClick={() => update({ in: null })}
-                  className={iconButton}
-                >
+                <IconButton label={t('search.everywhere')} onClick={() => update({ in: null })}>
                   <X size={14} aria-hidden />
-                </button>
+                </IconButton>
               </span>
             )}
             <AddFilter text={text} filters={filters} onChange={refine} />

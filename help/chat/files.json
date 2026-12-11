@@ -8,7 +8,7 @@
   "describes": {
     "frontend/src/chatFiles.tsx#useAttachments": "683258115992",
     "frontend/src/chatFiles.tsx#dropTarget": "3b039211dd65",
-    "frontend/src/chatFiles.tsx#AttachButton": "993801792125",
+    "frontend/src/chatFiles.tsx#AttachButton": "ca01d403765d",
     "frontend/src/chatFiles.tsx#Card": "9036d1daed30",
     "frontend/src/chatFiles.tsx#FileView": "ef49e4ebbc99",
     "frontend/src/dialogs.tsx#FilePickDialog": "4afa432d5aac",

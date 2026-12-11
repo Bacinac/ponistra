@@ -11,7 +11,7 @@
     "vault.pendingNote"
   ],
   "describes": {
-    "frontend/src/vault/members.tsx#MembersPanel": "5c410d6a8e78",
+    "frontend/src/vault/members.tsx#MembersPanel": "95aa4f7b84e7",
     "frontend/src/vault/members.tsx#LogDialog": "a666107e5e30",
     "frontend/src/vault/page.tsx#Pending": "1bdfd40431b7",
     "frontend/src/vault/page.tsx#CollectionLink": "4a88d4a6ce31",

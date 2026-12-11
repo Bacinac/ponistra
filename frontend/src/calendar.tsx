@@ -71,13 +71,14 @@ import {
   type DayOff,
   type Repeat,
 } from './recurrence';
-import { button, dangerButton, field, iconButton, primaryButton } from './styles';
+import { button, dangerButton, field, primaryButton } from './styles';
 import { TaskDialog, taskShown, useTasks, type Task } from './tasks';
 import { useDark } from './theme';
 import { codeText, errorMessage } from './tree';
 import { BoxContext, inBox, type Person, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { same } from './same';
+import { IconButton } from './controls';
 
 export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
 export type View = (typeof VIEWS)[number];
@@ -299,22 +300,12 @@ function CalendarShown() {
     >
       <div className="flex h-full min-h-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label={t('calendar.previous')}
-            className={iconButton}
-          >
+          <IconButton label={t('calendar.previous')} onClick={() => step(-1)}>
             <ChevronLeft size={18} aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label={t('calendar.next')}
-            className={iconButton}
-          >
+          </IconButton>
+          <IconButton label={t('calendar.next')} onClick={() => step(1)}>
             <ChevronRight size={18} aria-hidden />
-          </button>
+          </IconButton>
           <button
             type="button"
             disabled={spanOf(view, today)[0] === first}
@@ -481,17 +472,15 @@ function Side({
           >
             {t('calendar.calendars')}
           </h2>
-          <button
-            type="button"
+          <IconButton
+            label={t('calendar.settings')}
             onClick={() => setOpen((now) => !now)}
             aria-expanded={open}
             aria-controls={list}
-            aria-label={t('calendar.settings')}
-            title={t('calendar.settings')}
-            className={`${iconButton} aria-expanded:bg-selected aria-expanded:text-ink`}
+            className="aria-expanded:bg-selected aria-expanded:text-ink"
           >
             <Settings size={16} aria-hidden />
-          </button>
+          </IconButton>
         </div>
         {open && (
           <div id={list} className="flex flex-col gap-1">
@@ -655,25 +644,21 @@ export function MiniMonth({ day, view }: { day: string; view: View }) {
   return (
     <div className="flex flex-col gap-1 px-1">
       <div className="flex items-center gap-1">
-        <button
-          type="button"
+        <IconButton
+          label={t('calendar.previousMonth')}
           onClick={() => setMonth(monthOf(shiftedMonths(`${month}-01`, -1)))}
-          aria-label={t('calendar.previousMonth')}
-          className={iconButton}
         >
           <ChevronLeft size={14} aria-hidden />
-        </button>
+        </IconButton>
         <span className="flex-1 text-center text-sm font-semibold first-letter:uppercase">
           {formatMonth(month)}
         </span>
-        <button
-          type="button"
+        <IconButton
+          label={t('calendar.nextMonth')}
           onClick={() => setMonth(monthOf(shiftedMonths(`${month}-01`, 1)))}
-          aria-label={t('calendar.nextMonth')}
-          className={iconButton}
         >
           <ChevronRight size={14} aria-hidden />
-        </button>
+        </IconButton>
       </div>
       <div className="grid grid-cols-7 text-center text-[0.65rem] text-muted">
         {weekdays.map((each, index) => (

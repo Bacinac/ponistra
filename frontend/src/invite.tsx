@@ -7,9 +7,10 @@ import { useI18n } from './i18n';
 import { useLive, type Rung } from './live';
 import { CopyLink, type Meeting } from './meeting';
 import { Recipients } from './recipients';
-import { button, iconButton, primaryButton } from './styles';
+import { button, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import type { Person } from './mailData';
+import { IconButton } from './controls';
 
 interface Invited {
   rung: string[];
@@ -159,16 +160,14 @@ export function Rings({ meeting }: { meeting: string }) {
             {sounding(each) ? (
               <span className="w-1" />
             ) : (
-              <button
-                type="button"
+              <IconButton
+                label={`${t('invite.again')}: ${each.name}`}
                 onClick={() => again.mutate([{ name: each.name, address: each.address }])}
                 disabled={again.isPending}
                 title={t('invite.again')}
-                aria-label={`${t('invite.again')}: ${each.name}`}
-                className={iconButton}
               >
                 <RotateCw size={14} aria-hidden />
-              </button>
+              </IconButton>
             )}
           </li>
         ))}
