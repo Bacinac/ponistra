@@ -369,3 +369,33 @@ class Held(models.Model):
 
     def __str__(self) -> str:
         return str(self.command_id)
+
+
+class Audit(models.Model):
+    """An audit a week's remainder started by itself (PJ18): the account whose remainder it spends,
+    the project and model, the chat that runs it, the weekly percent of that account at which it
+    is stopped and the week it belongs to, and when and why it ended."""
+
+    class End(models.TextChoices):
+        FINISHED = "finished"
+        CUT = "cut"
+        LIMIT = "limit"
+        ACCOUNT = "account"
+        RESET = "reset"
+        FAILED = "failed"
+
+    account = models.CharField(max_length=8)
+    project = models.CharField(max_length=255)
+    model = models.CharField(max_length=40)
+    command = models.OneToOneField(Command, on_delete=models.CASCADE, related_name="audit")
+    stop = models.FloatField()
+    resets = models.DateTimeField()
+    began = models.DateTimeField(auto_now_add=True)
+    ended = models.DateTimeField(null=True)
+    end = models.CharField(max_length=8, choices=End.choices, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["-began"], name="workspace_audit_recent")]
+
+    def __str__(self) -> str:
+        return f"{self.project} {self.began:%Y-%m-%d}"

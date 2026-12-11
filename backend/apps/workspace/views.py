@@ -44,7 +44,7 @@ from apps.reader import client as reading
 from apps.users.sessions import CONFIRMED as CONFIRMED_AT
 from apps.users.sessions import fresh
 
-from . import accounts, kept, plans, remote, sheets
+from . import accounts, audits, kept, plans, remote, sheets
 from . import spend as spending
 from . import worked as measured
 from .models import Account, Aside, Command, Hidden, Limits, Removal, Sheet
@@ -243,6 +243,7 @@ def _chose(given: dict) -> None:
     else:
         raise Refused(400, "invalid_choice")
     accounts.steer(accounts.active_now())
+    audits.considered()
 
 
 @api("POST")
@@ -1076,6 +1077,7 @@ def changed(request):
         limits_kept(said.get("limits"))
         if "accounts" in said and (active := accounts.kept(said["accounts"])) is not None:
             accounts.steer(active or None)
+            audits.considered()
     # live reaches this module through the users' session, which says where the workspace is.
     from apps.collab.live import CHANGES
 

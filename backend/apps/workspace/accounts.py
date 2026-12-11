@@ -104,7 +104,7 @@ def pace(key: str, now: datetime) -> float | None:
     return rate
 
 
-def _latest(keys: list[str]) -> dict[str, Reading]:
+def latest(keys: list[str]) -> dict[str, Reading]:
     found = {}
     for key in keys:
         row = Limits.objects.filter(account=key).order_by("-at").first()
@@ -146,7 +146,7 @@ def chosen(now: datetime) -> tuple[str | None, str | None]:
     pinned = next((each for each in accounts if each.pinned), None)
     if pinned:
         return pinned.key, Switch.Why.PINNED
-    read = _latest([each.key for each in accounts])
+    read = latest([each.key for each in accounts])
     standard = standard_of(accounts)
     ready = [each for each in accounts if each.key in read and has_room(read[each.key])]
     pressing = [
