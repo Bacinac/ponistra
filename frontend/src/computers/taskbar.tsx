@@ -7,7 +7,8 @@ import { inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MODULES } from '../modules';
-import { button, field, iconButton, primaryButton } from '../styles';
+import { IconButton } from '../controls';
+import { button, field, primaryButton } from '../styles';
 import { refusalText, type App, type AppKind, type Computer } from './data';
 
 /** What the machine's taskbar holds at most (ponistra-os `agent/API.md`, Taskbar). */
@@ -74,36 +75,30 @@ export function TaskbarApps({
             <span className="min-w-0 flex-1 truncate">
               {app.name} <span className="text-muted">{app.target}</span>
             </span>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label={`${t('computers.app.up')}: ${app.name}`}
+            <IconButton
+              label={`${t('computers.app.up')}: ${app.name}`}
               title={t('computers.app.up')}
               disabled={pending || index === 0}
               onClick={() => moved(index, index - 1)}
             >
               <ArrowUp size={14} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label={`${t('computers.app.down')}: ${app.name}`}
+            </IconButton>
+            <IconButton
+              label={`${t('computers.app.down')}: ${app.name}`}
               title={t('computers.app.down')}
               disabled={pending || index === apps.length - 1}
               onClick={() => moved(index, index + 1)}
             >
               <ArrowDown size={14} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label={`${t('computers.app.remove')}: ${app.name}`}
+            </IconButton>
+            <IconButton
+              label={`${t('computers.app.remove')}: ${app.name}`}
               title={t('computers.app.remove')}
               disabled={pending}
               onClick={() => change(apps.filter((each) => each !== app))}
             >
               <Trash2 size={14} aria-hidden />
-            </button>
+            </IconButton>
           </li>
         ))}
       </ol>

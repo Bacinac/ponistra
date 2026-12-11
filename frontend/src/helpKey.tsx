@@ -2,7 +2,7 @@ import { CircleHelp } from 'lucide-react';
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useI18n } from './i18n';
-import { iconButton } from './styles';
+import { IconButton } from './controls';
 
 /** The address of the help as seen from a page: the article about that screen, where there is one. */
 export function helpFrom(pathname: string): string {
@@ -30,15 +30,14 @@ export function HelpButton() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   return (
-    <button
-      type="button"
-      aria-label={t('help.title')}
+    <IconButton
+      label={t('help.title')}
       title={`${t('help.title')} (F1)`}
       onClick={() => void navigate(helpFrom(pathname))}
-      className={`${iconButton} shrink-0`}
+      className="shrink-0"
     >
       <CircleHelp size={18} />
-    </button>
+    </IconButton>
   );
 }
 

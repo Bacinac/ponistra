@@ -6,7 +6,7 @@ import { Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { Line, Lines, Measure, Tile, type Dot } from '../machines/Line';
 import { useFormats } from '../machines/parts';
-import { iconButton } from '../styles';
+import { IconButton } from '../controls';
 import { Opened, StateLabel, VERB_ICONS, type Open } from './aside';
 import {
   act,
@@ -37,16 +37,9 @@ function Action({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={iconButton}
-    >
+    <IconButton label={label} disabled={disabled} onClick={onClick}>
       <Icon size={16} aria-hidden />
-    </button>
+    </IconButton>
   );
 }
 

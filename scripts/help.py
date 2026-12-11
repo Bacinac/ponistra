@@ -153,12 +153,18 @@ def go_units(lines: list[str]) -> list[tuple[int, int, str]]:
 
 
 def markdown_units(lines: list[str]) -> list[tuple[int, int, str]]:
-    """A Markdown file's `## ` sections, each to the next."""
+    """A Markdown file's `## ` sections, each to the next, without the blank lines that part it
+    from the next: a section added after the last one would else change the last one's print."""
     marks = [
         (number, line[3:].strip()) for number, line in enumerate(lines, 1) if line.startswith("## ")
     ]
     ends = [number - 1 for number, _ in marks[1:]] + [len(lines)] * bool(marks)
-    return [(first, last, name) for (first, name), last in zip(marks, ends, strict=True)]
+    found = []
+    for (first, name), last in zip(marks, ends, strict=True):
+        while last > first and not lines[last - 1].strip():
+            last -= 1
+        found.append((first, last, name))
+    return found
 
 
 def fingerprint(described: str) -> str | None:

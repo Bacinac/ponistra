@@ -40,7 +40,8 @@ import { MachineSlots, type Slots } from '../machines/slots';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { usePeople } from '../people';
 import { useMenuPress } from '../press';
-import { button, dangerButton, field, iconButton, primaryButton, sideRow } from '../styles';
+import { IconButton } from '../controls';
+import { button, dangerButton, field, primaryButton, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
 import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
 import { RenameDialog } from '../watches/form';
@@ -374,15 +375,12 @@ function Side({ listed }: { listed: Listed }) {
             <div key={code.id} className="flex items-center gap-2 px-2 py-1 text-sm">
               <span className="flex-1 truncate font-mono">…{code.hint}</span>
               <span className="text-xs text-muted">{formatDate(code.expires_at)}</span>
-              <button
-                type="button"
-                className={iconButton}
-                aria-label={t('computers.code.delete')}
-                title={t('computers.code.delete')}
+              <IconButton
+                label={t('computers.code.delete')}
                 onClick={() => deleted.mutate(code.id)}
               >
                 <Trash2 size={14} aria-hidden />
-              </button>
+              </IconButton>
             </div>
           ))}
         </section>
@@ -648,16 +646,14 @@ function PeopleList({ detail, people }: { detail: Detail; people: People }) {
             <span className="flex-1 truncate">
               {person.name} <span className="text-muted">{person.email}</span>
             </span>
-            <button
-              type="button"
-              className={iconButton}
-              aria-label={`${t(words.remove)}: ${person.name}`}
+            <IconButton
+              label={`${t(words.remove)}: ${person.name}`}
               title={t(words.remove)}
               disabled={(words.keepsOne && listed.length === 1) || removed.isPending}
               onClick={() => removed.mutate(person.id)}
             >
               <Trash2 size={14} aria-hidden />
-            </button>
+            </IconButton>
           </li>
         ))}
       </ul>

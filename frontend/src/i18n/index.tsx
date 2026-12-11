@@ -1,12 +1,18 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { en } from './en';
-import { hr, type MessageKey } from './hr';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { load, loaded } from './dictionaries';
+import type { MessageKey } from './hr';
 
 export const LANGUAGES = ['hr', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const LANGUAGE_NAMES: Record<Language, string> = { hr: 'Hrvatski', en: 'English' };
-
-const dictionaries: Record<Language, Record<MessageKey, string>> = { hr, en };
 
 /** The name of a language, written in the interface's language and starting with a capital. */
 export function languageName(tag: string, language: Language): string {
@@ -52,7 +58,7 @@ interface I18n {
 }
 
 export function isMessageKey(key: string): key is MessageKey {
-  return key in hr;
+  return Object.values(loaded).some((dictionary) => key in dictionary);
 }
 
 const I18nContext = createContext<I18n | null>(null);
@@ -64,8 +70,56 @@ export function I18nProvider({
   children: ReactNode;
   unchosen?: Language;
 }) {
-  const [language, setLanguageState] = useState<Language>(() => storedLanguage(unchosen));
+  const [chosen, setChosen] = useState<Language>(() => storedLanguage(unchosen));
+  const [arrived, setArrived] = useState<Language | null>(null);
 
+  useEffect(() => {
+    if (loaded[chosen]) return;
+    let asked = true;
+    load(chosen).then(
+      () => {
+        if (asked) setArrived(chosen);
+      },
+      (error: unknown) => {
+        // Thrown within a render, so a language that cannot load takes the page down in sight.
+        setArrived(() => {
+          throw error;
+        });
+      },
+    );
+    return () => {
+      asked = false;
+    };
+  }, [chosen]);
+
+  const setLanguage = useCallback((next: Language) => {
+    setChosen(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Blocked storage only costs remembering the choice across visits.
+    }
+  }, []);
+
+  // A language still on its way leaves the one before it on the screen.
+  const language = loaded[chosen] ? chosen : arrived;
+  if (!language) return null;
+  return (
+    <Translated language={language} setLanguage={setLanguage}>
+      {children}
+    </Translated>
+  );
+}
+
+function Translated({
+  children,
+  language,
+  setLanguage,
+}: {
+  children: ReactNode;
+  language: Language;
+  setLanguage: (language: Language) => void;
+}) {
   useEffect(() => {
     document.documentElement.lang = language;
     const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
@@ -104,15 +158,8 @@ export function I18nProvider({
     };
     return {
       language,
-      setLanguage: (next) => {
-        setLanguageState(next);
-        try {
-          localStorage.setItem(STORAGE_KEY, next);
-        } catch {
-          // Blocked storage only costs remembering the choice across visits.
-        }
-      },
-      t: (key) => dictionaries[language][key],
+      setLanguage,
+      t: (key) => loaded[language]![key],
       formatDate: (iso) => dateTime.format(new Date(iso)),
       formatNumber: (value) => number.format(value),
       formatAmount: (value) => amount.format(value),
@@ -133,7 +180,7 @@ export function I18nProvider({
         ].join(':');
       },
     };
-  }, [language]);
+  }, [language, setLanguage]);
 
   return <I18nContext value={value}>{children}</I18nContext>;
 }

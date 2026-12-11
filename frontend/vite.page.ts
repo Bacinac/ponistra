@@ -20,6 +20,36 @@ export function nativeLightDark(): Plugin {
   };
 }
 
+/** A page a machine serves loads the chosen language alone: `src/i18n` reads its dictionaries
+ * from `dictionaries.page.ts`, and a build whose entry reaches one without asking fails. */
+export function oneLanguage(): Plugin {
+  const dictionary = /\/src\/i18n\/(?:hr|en)\.ts$/;
+  return {
+    name: 'one-language',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === './dictionaries' && importer?.endsWith('/src/i18n/index.tsx')) {
+        return fileURLToPath(new URL('./src/i18n/dictionaries.page.ts', import.meta.url));
+      }
+    },
+    generateBundle(_, bundle) {
+      const reached = new Set<string>();
+      const reach = (fileName: string) => {
+        const chunk = bundle[fileName];
+        if (chunk?.type !== 'chunk' || reached.has(fileName)) return;
+        reached.add(fileName);
+        if (chunk.moduleIds.some((id) => dictionary.test(id))) {
+          this.error(`${fileName} carries a language the page loads before one is chosen`);
+        }
+        chunk.imports.forEach(reach);
+      };
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type === 'chunk' && chunk.isEntry) reach(chunk.fileName);
+      }
+    },
+  };
+}
+
 /** React with its router stays one chunk of about 530 kB, which every page loads. */
 export const CHUNK_LIMIT = 700;
 
@@ -34,7 +64,7 @@ export function staticPage(name: 'machine' | 'seat'): UserConfig {
     publicDir: false,
     // Tailwind's own pass targets browsers without light-dark(), so Vite's minifier alone takes
     // the CSS to cssTarget, the browsers that have it.
-    plugins: [react(), tailwindcss({ optimize: false }), nativeLightDark()],
+    plugins: [react(), tailwindcss({ optimize: false }), nativeLightDark(), oneLanguage()],
     build: {
       outDir: here(`./dist-${name}`),
       emptyOutDir: true,
@@ -49,8 +79,6 @@ export function staticPage(name: 'machine' | 'seat'): UserConfig {
                 name: 'react',
                 test: /\/node_modules\/(?:react|react-dom|react-router|scheduler)\//,
               },
-              { name: 'hr', test: /\/src\/i18n\/hr\.ts$/ },
-              { name: 'en', test: /\/src\/i18n\/en\.ts$/ },
             ],
           },
         },

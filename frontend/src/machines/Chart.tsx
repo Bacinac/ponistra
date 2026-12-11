@@ -98,7 +98,7 @@ export function Plot({
                 y={y(top * share)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-muted text-[11px] tabular-nums"
+                className="fill-muted text-xs tabular-nums"
               >
                 {format(top * share)}
               </text>
@@ -110,7 +110,7 @@ export function Plot({
               x={x(index)}
               y={height - 6}
               textAnchor={at === 0 ? 'start' : at === ticks.length - 1 ? 'end' : 'middle'}
-              className="fill-muted text-[11px] tabular-nums"
+              className="fill-muted text-xs tabular-nums"
             >
               {when(times[index])}
             </text>

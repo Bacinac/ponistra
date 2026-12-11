@@ -86,7 +86,8 @@ import {
   THEMES,
   useTheme,
 } from './theme';
-import { button, iconButton, menu, menuItem, overlay, primaryButton, sideRow } from './styles';
+import { IconButton } from './controls';
+import { button, menu, menuItem, overlay, primaryButton, sideRow } from './styles';
 import {
   Breadcrumbs,
   covers,
@@ -856,14 +857,9 @@ export function Panel({
       >
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
           <h2 className="flex-1 font-semibold">{title}</h2>
-          <button
-            type="button"
-            aria-label={t('frame.close')}
-            onClick={onClose}
-            className={iconButton}
-          >
+          <IconButton label={t('frame.close')} onClick={onClose}>
             <X size={16} />
-          </button>
+          </IconButton>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">{children}</div>
       </aside>
@@ -1242,14 +1238,13 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-2 md:h-12 md:flex-nowrap md:border-b-0">
                   {visitor ? <BrandIcon /> : <ModulesMenu />}
                   {chrome.drawn && (
-                    <button
-                      type="button"
-                      aria-label={t('frame.folders')}
+                    <IconButton
+                      label={t('frame.folders')}
                       onClick={() => setDrawerAt(key)}
-                      className={`${iconButton} md:hidden`}
+                      className="md:hidden"
                     >
                       <MenuIcon size={18} />
-                    </button>
+                    </IconButton>
                   )}
                   <div className="h-12 flex-1 md:hidden" />
                   <div
@@ -1259,15 +1254,13 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                   <div ref={setActions} className="flex shrink-0 items-center gap-2 empty:hidden" />
                   <HelpButton />
                   <UserMenu />
-                  <button
-                    type="button"
-                    aria-label={t('device.close')}
-                    title={t('device.close')}
+                  <IconButton
+                    label={t('device.close')}
                     onClick={visitor ? () => void closeOpened() : () => window.close()}
-                    className={`${iconButton} shrink-0`}
+                    className="shrink-0"
                   >
                     <X size={18} aria-hidden />
-                  </button>
+                  </IconButton>
                 </header>
                 <div className="flex min-h-0 flex-1">
                   <div
@@ -1338,14 +1331,13 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                     <BrandIcon />
                   </NavLink>
                   {chrome.drawn && (
-                    <button
-                      type="button"
-                      aria-label={t('frame.folders')}
+                    <IconButton
+                      label={t('frame.folders')}
                       onClick={() => setDrawerAt(key)}
-                      className={`${iconButton} ${chrome.sided ? '' : 'md:hidden'}`}
+                      className={chrome.sided ? undefined : 'md:hidden'}
                     >
                       <MenuIcon size={18} />
-                    </button>
+                    </IconButton>
                   )}
                   <div className="h-12 flex-1 md:hidden" />
                   <div

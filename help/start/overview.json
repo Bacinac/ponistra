@@ -8,7 +8,7 @@
     "chat.unread"
   ],
   "describes": {
-    "frontend/src/frame.tsx#Shell": "d2fc1e8fa4e7",
+    "frontend/src/frame.tsx#Shell": "87f0c042b404",
     "frontend/src/frame.tsx#Rail": "dbcea5a441db",
     "frontend/src/frame.tsx#NextUp": "8651bfd3ccee",
     "frontend/src/frame.tsx#UserMenu": "2bd641352eab",

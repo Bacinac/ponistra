@@ -23,6 +23,10 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLBut
 
 const TONES = { plain: button, primary: primaryButton, danger: dangerButton };
 
+/** The least height of a control: 32 px, and 40 px where a finger presses it (below `sm`). */
+const TOUCH = 'min-h-10 sm:min-h-8';
+const TOUCH_SQUARE = `${TOUCH} min-w-10 sm:min-w-8`;
+
 function join(...classes: (string | false | undefined)[]) {
   return classes.filter(Boolean).join(' ');
 }
@@ -37,7 +41,7 @@ export function Button({
   ...rest
 }: ButtonProps & { tone?: keyof typeof TONES; busy?: string | false }) {
   return (
-    <button type={type} className={join(TONES[tone], className)} {...rest}>
+    <button type={type} className={join(TONES[tone], TOUCH, className)} {...rest}>
       {busy && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
       {busy || children}
     </button>
@@ -57,7 +61,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      className={join(iconButton, className)}
+      className={join(iconButton, TOUCH_SQUARE, className)}
       {...rest}
     />
   );
@@ -68,7 +72,11 @@ export function LinkButton({ className, type = 'button', ...rest }: ButtonProps)
   return (
     <button
       type={type}
-      className={join('min-w-0 rounded text-left text-link enabled:hover:underline', className)}
+      className={join(
+        'min-w-0 rounded text-left text-link enabled:hover:underline',
+        TOUCH,
+        className,
+      )}
       {...rest}
     />
   );
@@ -81,6 +89,7 @@ export function Tile({ className, type = 'button', ...rest }: ButtonProps) {
       type={type}
       className={join(
         'flex flex-col items-start gap-1 rounded border border-line p-3 text-left hover:bg-hover',
+        TOUCH,
         className,
       )}
       {...rest}
@@ -101,6 +110,7 @@ export function RowButton({
       aria-expanded={open}
       className={join(
         'flex w-full min-w-0 items-center gap-3 rounded px-3 py-2.5 text-left hover:bg-hover',
+        TOUCH,
         className,
       )}
       {...rest}
@@ -130,7 +140,10 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === option}
           onClick={() => onChange(option)}
-          className="rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-accent"
+          className={join(
+            'rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-accent',
+            TOUCH,
+          )}
         >
           {text}
         </button>
@@ -163,7 +176,10 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             role="tab"
             aria-selected={each === open}
             onClick={() => setChosen(each.id)}
-            className="shrink-0 rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-selected:bg-selected aria-selected:font-semibold aria-selected:text-accent"
+            className={join(
+              'shrink-0 rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-selected:bg-selected aria-selected:font-semibold aria-selected:text-accent',
+              TOUCH,
+            )}
           >
             {each.label}
           </button>
@@ -189,14 +205,14 @@ export function Input({
   density?: Density;
   ref?: Ref<HTMLInputElement>;
 }) {
-  return <input className={join(DENSITIES[density], className)} {...rest} />;
+  return <input className={join(DENSITIES[density], TOUCH, className)} {...rest} />;
 }
 
 export function TextArea({
   className,
   ...rest
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
-  return <textarea className={join(field, className)} {...rest} />;
+  return <textarea className={join(field, TOUCH, className)} {...rest} />;
 }
 
 export function Select({
@@ -204,7 +220,7 @@ export function Select({
   className,
   ...rest
 }: SelectHTMLAttributes<HTMLSelectElement> & { density?: Density; ref?: Ref<HTMLSelectElement> }) {
-  return <select className={join(DENSITIES[density], className)} {...rest} />;
+  return <select className={join(DENSITIES[density], TOUCH, className)} {...rest} />;
 }
 
 type Box = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & {
