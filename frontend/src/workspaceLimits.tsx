@@ -1,6 +1,5 @@
 import { ArrowDownUp, Cpu, HardDrive, MemoryStick, type LucideIcon } from 'lucide-react';
 import { Fragment, useId } from 'react';
-import { Button } from './controls';
 import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -233,21 +232,22 @@ export function AccountLimits({
                 aria-current={account.active || undefined}
                 className={`col-span-4 flex min-w-0 items-center gap-1 text-[11px] leading-4 font-semibold ${index > 0 ? 'mt-1' : ''} ${account.active ? 'text-ink' : 'text-muted'}`}
               >
-                <Button
-                  tone={account.off ? 'plain' : 'primary'}
+                <button
+                  type="button"
                   aria-pressed={!account.off}
                   disabled={choosing || (!account.off && on.length === 1)}
                   onClick={(event) => {
                     event.stopPropagation();
                     onChoose({ key: account.id, off: !account.off });
                   }}
-                  className="min-w-0 gap-1 px-2 text-[11px]"
+                  className="flex min-w-0 items-center gap-1 rounded font-semibold hover:text-accent disabled:hover:text-inherit"
                 >
-                  {account.active && (
-                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
-                  )}
+                  <span
+                    aria-hidden
+                    className={`size-1.5 shrink-0 rounded-full ${account.off ? 'border border-control' : 'bg-accent'}`}
+                  />
                   <span className="truncate">{account.name}</span>
-                </Button>
+                </button>
               </h4>
               {windows.map((limit) => (
                 <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} />
