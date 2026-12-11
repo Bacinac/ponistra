@@ -29,8 +29,9 @@ from .models import Account, Audit, Command, Limits, Spend
 
 logger = logging.getLogger(__name__)
 
-# What one audit takes of a week, in percent, as the first one measured.
-COST = 10.0
+# What one audit takes of a week, in percent: the first one measured took 0.4, and the week is
+# read in whole percent, so less than one could never be told apart from nothing.
+COST = 1.0
 WEEK = timedelta(days=7)
 # A listing of the workspace older than this says it is away.
 LISTED_WITHIN = timedelta(minutes=10)

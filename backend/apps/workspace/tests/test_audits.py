@@ -131,8 +131,8 @@ def test_no_audit_where_the_regular_work_would_spend_the_week(ready, now):
 
 def test_no_audit_below_what_one_costs_or_while_the_pace_is_not_known(ready, now):
     Limits.objects.all().delete()
-    # 80 points left and 75 taken by the regular work: less than an audit costs.
-    paced(now, ULTRA, now + timedelta(hours=75), 16, 1)
+    # 80 points left and 79.5 taken by the regular work: less than an audit costs.
+    paced(now, ULTRA, now + timedelta(hours=79.5), 16, 1)
     audits.considered()
     Limits.objects.all().delete()
     paced(now, ULTRA, now + timedelta(hours=24), 19, 0.1)

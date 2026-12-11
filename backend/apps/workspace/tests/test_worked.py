@@ -223,7 +223,7 @@ def test_the_spend_is_worth_the_apis_prices_and_names_the_models_without_one():
         Found(
             spent=[
                 Spent(at("2026-11-12T08:00:00"), "claude-opus-5-5", 3, 1_000_000, 0, 0, 0),
-                spent("2026-11-12T09:00:00", "claude-fable-5-2"),
+                spent("2026-11-12T09:00:00", "claude-mythos-5-2"),
             ]
         ),
     )
@@ -231,8 +231,8 @@ def test_the_spend_is_worth_the_apis_prices_and_names_the_models_without_one():
     ActionRun.objects.filter(pk=run.pk).update(started_at=at("2026-11-12T10:00:00"))
     shown = summed()
     [month] = [each for each in shown["months"] if each["month"] == "2026-11"]
-    assert (month["worth"], month["unpriced"], month["turns"]) == (4.0, ["claude-fable-5-2"], 4)
-    assert [each["name"] for each in shown["models"]] == ["claude-opus-5-5", "claude-fable-5-2"]
+    assert (month["worth"], month["unpriced"], month["turns"]) == (4.0, ["claude-mythos-5-2"], 4)
+    assert [each["name"] for each in shown["models"]] == ["claude-opus-5-5", "claude-mythos-5-2"]
     assert day(shown, "2026-11-12")["worth"] == 4.0
 
 
