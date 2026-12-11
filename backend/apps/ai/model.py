@@ -75,6 +75,7 @@ class Price:
 LONG = 100_000
 CACHE_WRITE = Decimal("1.25")
 PRICES = {
+    "claude-fable-5-2": Price(Decimal(8), Decimal(40), Decimal("0.20")),
     "claude-opus-5-5": Price(Decimal(4), Decimal(20), Decimal("0.20")),
     "claude-sonnet-5-5": Price(Decimal(2), Decimal(10), Decimal("0.20")),
     "claude-haiku-5-5": Price(

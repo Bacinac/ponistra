@@ -45,7 +45,7 @@
     "frontend/src/WorkspacePage.tsx#WorkspacePage": "8585ace9b638",
     "frontend/src/workspace.ts#useStartChat": "2cba355a5026",
     "backend/apps/workspace/views.py#projects": "b9795a011303",
-    "backend/apps/workspace/views.py#changed": "269d836cc62a",
+    "backend/apps/workspace/views.py#changed": "4635c1cfce65",
     "frontend/src/WorkspacePage.tsx#ProjectSection": "e5a3dfc9fb39",
     "frontend/src/WorkspacePage.tsx#NewChat": "bc2755460f45",
     "frontend/src/WorkspacePage.tsx#usePictures": "385c04afeab5",
@@ -100,6 +100,7 @@
     "backend/apps/workspace/views.py#files_remove": "e69a82db55c9",
     "backend/apps/workspace/views.py#files_put": "277d304c472f",
     "backend/apps/workspace/views.py#files_zip": "d0c0f1347267",
-    "frontend/src/workspaceFiles.tsx#workspaceSource": "0679c7dac9ae"
+    "frontend/src/workspaceFiles.tsx#workspaceSource": "0679c7dac9ae",
+    "backend/apps/workspace/audits.py": "9b3b7f9f8d9e"
   }
 }
