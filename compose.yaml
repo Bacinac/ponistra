@@ -448,6 +448,9 @@ services:
       - /tmp
     mem_limit: 4g
     pids_limit: 2048
+    # A crash would otherwise leave a core dump, which may hold secrets, in the tree it ran in.
+    ulimits:
+      core: 0
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/').then(() => process.exit(0), () => process.exit(1))"]
       interval: 30s

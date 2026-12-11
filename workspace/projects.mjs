@@ -46,7 +46,7 @@
 // scripts) and each chat how much context it holds and what it has changed in the tree; the
 // workspace says whether it can be restarted without cutting work short, and restarts itself. It
 // also says how much of the plan's limits the owner's chats have used (KR21).
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   appendFileSync,
@@ -67,6 +67,7 @@ import {
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
+import { promisify } from 'node:util';
 import { culled, registered } from './chats.mjs';
 import {
   accountAdded,
@@ -427,20 +428,52 @@ const editsOf = (file) => {
 const git = (path, ...args) =>
   execFileSync('git', ['-C', path, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 
-// What is changed in a project's tree and not committed, by file, read once for each request.
-const treeOf = (path) => {
+// What is changed in a project's tree and not committed, by file. Git is asked beside the
+// requests, one tree at a time, never within one: it took most of a listing's time and held every
+// chat's stream meanwhile. A request shows a tree as last read and has it read again once that is
+// TREE_KEPT old; a tree read differently is a change PONISTRA is told of.
+const TREE_KEPT = 15 * 1000;
+const TREE_ASKED = 10 * 60 * 1000;
+const trees = new Map();
+let treesRead = 0;
+let reading = Promise.resolve();
+const gitAsked = promisify(execFile);
+
+const treeRead = async (path) => {
+  const asked = (...args) => gitAsked('git', ['-C', path, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const changed = new Map();
   try {
-    for (const line of git(path, 'diff', '--numstat', 'HEAD').split('\n')) {
+    for (const line of (await asked('diff', '--numstat', 'HEAD')).stdout.split('\n')) {
       const [added, removed, file] = line.split('\t');
       if (file) changed.set(file, { added: Number(added) || 0, removed: Number(removed) || 0 });
     }
-    for (const file of git(path, 'ls-files', '--others', '--exclude-standard', '-z').split('\0'))
+    for (const file of (await asked('ls-files', '--others', '--exclude-standard', '-z')).stdout.split('\0'))
       if (file) changed.set(file, { added: null, removed: 0 });
   } catch {
     return null;
   }
   return changed;
+};
+
+const treeOf = (path) => {
+  const kept = trees.get(path) ?? { tree: null, mark: null, at: 0, asked: 0, reading: false };
+  trees.set(path, kept);
+  kept.asked = Date.now();
+  if (!kept.reading && Date.now() - kept.at > TREE_KEPT) {
+    kept.reading = true;
+    reading = reading.then(async () => {
+      const tree = await treeRead(path);
+      const mark = JSON.stringify(tree && [...tree]);
+      kept.reading = false;
+      kept.at = Date.now();
+      if (Date.now() - kept.asked > TREE_ASKED) trees.delete(path);
+      if (mark === kept.mark) return;
+      Object.assign(kept, { tree, mark });
+      treesRead += 1;
+      waiting ??= setTimeout(tell, QUIET);
+    });
+  }
+  return kept.tree;
 };
 
 const linesIn = (file) => {
@@ -453,9 +486,8 @@ const linesIn = (file) => {
 };
 
 // The share of the tree's uncommitted change that is in the files this session wrote.
-const changesOf = (path, transcript, trees) => {
-  if (!trees.has(path)) trees.set(path, treeOf(path));
-  const tree = trees.get(path);
+const changesOf = (path, transcript) => {
+  const tree = treeOf(path);
   if (!tree) return null;
   const changes = { files: 0, added: 0, removed: 0 };
   for (const file of editsOf(transcript)) {
@@ -653,7 +685,7 @@ const linksOf = (folder, id) => {
 };
 
 // Only an open chat's changes are read: its transcript is read whole, once and then as it grows.
-const chatOf = (path, id, live, trees, led, kept = new Set()) => {
+const chatOf = (path, id, live, led, kept = new Set()) => {
   const transcript = transcriptOf(path, id);
   if (!existsSync(transcript)) return null;
   const stat = statSync(transcript);
@@ -675,7 +707,7 @@ const chatOf = (path, id, live, trees, led, kept = new Set()) => {
     questions: session?.questions ?? null,
     context: contextOf(lines),
     model: modelOf(id, lines),
-    changes: session ? changesOf(path, transcript, trees) : null,
+    changes: session ? changesOf(path, transcript) : null,
     coordinator: led.get(id) ?? null,
     done: session ? (doneBy().get(id) ?? null) : null,
     kept: kept.has(id),
@@ -694,7 +726,7 @@ const doneBy = () => {
 // The latest chats that run, each with the rest of its round's group, so that a coordinator is shown
 // with its chats. A chat that stopped is archived, so that a window bringing back its tab does not
 // bring it back to the page.
-const chatsOf = (path, live, trees, held) => {
+const chatsOf = (path, live, held) => {
   const kept = [keptIn(path), ...recordedIn(path).map((each) => each.kept)].filter((each) => existsSync(each));
   if (!kept.length) return [];
   const gone = archivedIn(path, live);
@@ -728,7 +760,7 @@ const chatsOf = (path, live, trees, held) => {
   const chats = new Map();
   for (const id of ids) {
     if (chats.size === CHATS && !leading.has(id)) continue;
-    const chat = chatOf(path, id, live, trees, led, leading);
+    const chat = chatOf(path, id, live, led, leading);
     if (chat) chats.set(id, chat);
   }
   for (const chat of [...chats.values()]) {
@@ -736,7 +768,7 @@ const chatsOf = (path, live, trees, held) => {
     const group = [lead, ...[...led].filter(([, coordinator]) => coordinator === lead).map(([id]) => id)];
     for (const id of group) {
       if (chats.has(id) || !shown(id)) continue;
-      const found = chatOf(keptAt(path, id), id, live, trees, led, leading);
+      const found = chatOf(keptAt(path, id), id, live, led, leading);
       if (found) chats.set(id, found);
     }
   }
@@ -754,7 +786,7 @@ const firstLine = (text) => (typeof text === 'string' ? text.trim().split('\n')[
 
 // A chat of a round has no session until its first message is sent; till then the page shows its
 // task, which is how the round was divided.
-const memberOf = (given, live, trees, id, prompt) => {
+const memberOf = (given, live, id, prompt) => {
   const task = typeof prompt === 'string' ? prompt.trim() : null;
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
@@ -771,7 +803,7 @@ const memberOf = (given, live, trees, id, prompt) => {
     engine: engineFound(folder, id),
     context: contextOf(lines),
     model: modelOf(id, lines),
-    changes: changesOf(folder, transcript, trees),
+    changes: changesOf(folder, transcript),
     heard: heardOf(id, lines),
   };
   const session = live.get(id);
@@ -824,13 +856,13 @@ const reportedOn = (member, given) => {
   return { ...member, report, shown };
 };
 
-const membersOf = (round, live, trees) =>
-  round.chats.map((chat) => reportedOn(memberOf(round.folder, live, trees, chat?.sessionId, chat?.prompt), chat?.report));
+const membersOf = (round, live) =>
+  round.chats.map((chat) => reportedOn(memberOf(round.folder, live, chat?.sessionId, chat?.prompt), chat?.report));
 
-const roundsOf = (live, trees, pending) =>
+const roundsOf = (live, pending) =>
   roundFiles()
     .filter(({ round }) => !round.closed)
-    .map(({ id, round }) => ({ id, round, chats: membersOf(round, live, trees) }))
+    .map(({ id, round }) => ({ id, round, chats: membersOf(round, live) }))
     .map(({ id, round, chats }) => ({
       id,
       folder: round.folder,
@@ -842,7 +874,7 @@ const roundsOf = (live, trees, pending) =>
       auto: round.auto !== false,
       asked: wordOf(id, pending),
       finished: Boolean(round.started) && chats.length > 0 && chats.every((chat) => chat.report?.state === 'done'),
-      coordinator: memberOf(round.folder, live, trees, round.coordinator, null),
+      coordinator: memberOf(round.folder, live, round.coordinator, null),
       chats,
     }))
     .sort((one, other) => String(other.created).localeCompare(String(one.created)));
@@ -964,15 +996,14 @@ const projectAt = (folder, known = folders()) =>
 
 const projects = () => {
   const live = running();
-  const trees = new Map();
-  const rounds = roundsOf(live, trees, deferred());
+  const rounds = roundsOf(live, deferred());
   const scripts = scriptsOf(processes());
   // A chat of a round is shown with its round alone.
   const known = folders();
   const entry = (name, path) => {
     const own = rounds.filter((round) => projectAt(round.folder, known) === path).map(({ folder, ...round }) => round);
     const held = new Set(own.flatMap((round) => [round.coordinator, ...round.chats]).map((member) => member.id));
-    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, trees, held), rounds: own };
+    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, held), rounds: own };
   };
   const found = known.map(({ name, path }) => entry(name, path));
   return {
@@ -2147,6 +2178,7 @@ const shown = (live) =>
     enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
     hostedChats().map(({ session, model }) => [session, model]),
     accountsListed(),
+    treesRead,
   ]);
 
 let last = null;

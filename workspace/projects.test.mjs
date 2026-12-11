@@ -2,7 +2,7 @@
 // it, over a stand-in for Claude Code, and asked over HTTP as Ponistra asks it. It runs from a copy
 // beside the image's node_modules, as the image runs it. Run: node --test workspace/
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -242,6 +242,33 @@ test('an archived chat another chat writes to is on the page again', async () =>
   assert.deepEqual((await asked('POST', 'agents/message', { caller, to, text: 'go on' })).body, { to });
   await until(() => saidTo(to).some((text) => text.includes('go on')));
   assert.ok(!isArchived());
+});
+
+test('what a chat changed in its tree is read beside the listing and shown once read', async () => {
+  const tree = join(FOLDER, '.worktrees', 'read');
+  const kept = join(HOME, '.claude', 'projects', tree.replace(/[^a-zA-Z0-9]/g, '-'));
+  for (const each of [tree, kept]) mkdirSync(each, { recursive: true });
+  const git = (...args) => execFileSync('git', ['-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', ...args]);
+  git('init', '-q');
+  git('commit', '-q', '--allow-empty', '-m', 'first');
+  const written = join(tree, 'new.txt');
+  writeFileSync(written, 'one\ntwo\n');
+  const chat = '33333333-3333-4333-8333-333333333333';
+  const lines = [
+    { type: 'custom-title', customTitle: 'Writes', sessionId: chat },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: written } }] } },
+  ];
+  writeFileSync(join(kept, `${chat}.jsonl`), lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  const file = join(ROUNDS, 'project-5.json');
+  const now = new Date().toISOString();
+  writeFileSync(file, JSON.stringify({ round: 'project-5', folder: tree, coordinator: null, created: now, started: now, chats: [{ prompt: 'Task', sessionId: chat }] }));
+  const changes = async () => {
+    const { projects } = (await asked('GET', 'projects')).body;
+    return projects.flatMap((each) => each.rounds).find(({ id }) => id === 'project-5').chats[0].changes;
+  };
+  assert.equal(await changes(), null);
+  assert.deepEqual(await until(changes), { files: 1, added: 2, removed: 0 });
+  rmSync(file);
 });
 
 test('a round in a worktree stands under its project alone, with its coordinator and chats by name', async () => {
