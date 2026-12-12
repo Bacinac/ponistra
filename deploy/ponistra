@@ -711,11 +711,13 @@ witnessed() {
 # While this command takes Postgres down on purpose, for $1 seconds at most, the standby does not
 # take over: a session on it, reached as $2 says or as the backend does, holds the lock its address
 # service looks for (standby.held), and ends within half a minute of this server going down.
+# The session holds the lock idle: a statement that ran on would keep a snapshot, and the standby's
+# replay waits for a snapshot, so nothing handed over would arrive.
 held() {
 	[ -n "$(setting PONISTRA_PEER)" ] && [ "$(setting PONISTRA_STANDBY)" != yes ] || return 0
 	docker rm -f ponistra_held >/dev/null 2>&1 || true
 	docker compose run -d --rm --no-deps --name ponistra_held -e CONN="${2:-$(standing conninfo)}" --entrypoint sh postgres \
-		-c 'timeout "$1" psql "$CONN" -XAtqc "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3; SET client_connection_check_interval = 5000; SELECT pg_advisory_lock_shared(7646, 1), pg_sleep($1)"' - "$1" >/dev/null ||
+		-c '{ echo "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3; SELECT pg_advisory_lock_shared(7646, 1);"; sleep "$1"; } | timeout "$1" psql "$CONN" -XAtq' - "$1" >/dev/null ||
 		echo "ponistra: $(setting PONISTRA_PEER) could not be told to wait, and takes over if this takes longer than half a minute" >&2
 }
 
