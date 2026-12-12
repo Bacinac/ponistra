@@ -26,7 +26,7 @@
 # the installation). Times are of Europe/Zagreb. The measurement is kept in a file named at the end.
 set -eu
 
-PAIR=${PONISTRA_PROBE_PAIR:-"prd:ponistra dev:ponistra-standby"}
+PAIR=${PONISTRA_PROBE_PAIR:-"prd:ponistra dev:ponistra"}
 PLACE=/mnt/docker/ponistra
 KEPT=volumes/keeper
 ZONE=Europe/Zagreb
