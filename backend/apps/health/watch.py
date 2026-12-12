@@ -18,7 +18,7 @@ from apps.search import extraction, ocr
 from apps.search.models import BlobText, PdfOcr
 
 from . import beacon, faults, views
-from .faults import CRITICAL, WARNING, Fault
+from .faults import CRITICAL, WARNING, Fault, Held
 
 EVERY = timedelta(minutes=5)
 # A queue stalls when it has work waiting and none of it finished for this long.
@@ -33,6 +33,8 @@ GRACE = {
     "standby": timedelta(minutes=10),
     "replaced": timedelta(minutes=10),
     "address": timedelta(minutes=2),
+    # A standby being updated is on another release, and its report is SILENT only after 3 min.
+    "takeover": timedelta(minutes=10),
     "source": timedelta(hours=2),
     "telegram": timedelta(minutes=10),
 }
@@ -47,6 +49,7 @@ WORDS = {
         "standby": "Pričuvna instalacija zaostaje",
         "replaced": "Stara glavna instalacija čeka da postane pričuvna",
         "address": "Adresa instalacije nije na glavnoj",
+        "takeover": "Pričuvna instalacija ne bi preuzela sama",
         "source": "Izvor korisnika se ne može pročitati: {name}",
         "telegram": "Telegram ne prima poruke: {error}",
         "service:converter": "Ne odgovara: pretvarač dokumenata",
@@ -69,6 +72,7 @@ WORDS = {
         "standby": "The standby installation is behind",
         "replaced": "The old primary waits to become the standby",
         "address": "The installation's address is not on the primary",
+        "takeover": "The standby installation would not take over by itself",
         "source": "The user source cannot be read: {name}",
         "telegram": "Telegram does not take messages: {error}",
         "service:converter": "Not answering: document converter",
@@ -131,6 +135,10 @@ def found() -> dict[str, dict]:
         problems["standby"] = {"error": following["problem"]}
     if following is not None and following["address"] and following["address"]["problem"]:
         problems["address"] = {"error": following["address"]["problem"]}
+    unready = following.get("takeover") if following is not None else None
+    # Without witnesses the standby is promoted by hand, as the pair was set up to be.
+    if unready is not None and unready["problem"] not in ("", "closed", "no_witnesses"):
+        problems["takeover"] = {"error": unready["problem"]}
     for disk in views.disks():
         if disk["free"] < disk["total"] * FREE:
             problems[f"disk:{'+'.join(disk['holds'])}"] = {
@@ -165,7 +173,11 @@ def _fault(key: str, detail: dict, told: list[int]) -> Fault:
     )
 
 
-def read() -> list[Fault]:
+def read() -> list[Fault | Held]:
+    # A primary that sees neither its witnesses nor its standby takes no writes, a fault's among
+    # them: what is known stays as it is until Postgres is open again.
+    if standby.peer() is not None and standby.shut():
+        return [Held()]
     told = faults.administrators()
     return [_fault(key, detail, told) for key, detail in found().items()]
 

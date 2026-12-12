@@ -23,6 +23,12 @@ A guest's standby keeps a stopped copy of it on another server, at most one inte
 2. A guest the server keeps stopped because its copy runs or has run is marked as held, with the reason on hover and under {t:machine.standby.heldWhy}.
 3. The server that keeps copies lists them on its {t:machine.page.guests} under {t:machine.standby.copies}: the {t:machine.standby.source}, the {t:machine.standby.age} of the copy and the {t:machine.standby.sourceState}, {t:machine.standby.answers} or {t:machine.standby.silent}.
 
+### Bringing a guest back from its copy
+
+1. On the page of the server the guest came from, open the guest and its standby. While the copy runs or has run, {t:machine.standby.return} stands beside {t:machine.standby.remove}.
+2. Press it. The confirmation names the guest and warns: {t:machine.standby.returnText}
+3. Confirm with {t:machine.standby.return}. The server's tasks show how it goes; a refusal stands in red in the section.
+
 ### Starting a copy by hand
 
 1. On the page of the server that keeps the copy, open {t:machine.page.guests}.
@@ -34,12 +40,16 @@ Every interval the guest's server takes a snapshot of the guest and its disks an
 
 An {t:machine.standby.start.auto} copy starts by itself only on the active side of a router pair, once its source has been silent for 30 seconds. A {t:machine.standby.start.manual} one waits for {t:machine.standby.startCopy}. Once a copy has run, the guest's server keeps the guest stopped when it comes back, so the two never run at once; the copy is the guest from then on.
 
+A return copies the copy back over the guest on its own server: a copy that runs is copied once as it runs, stopped, and copied once more, and the guest starts here if the copy ran. Nothing of the two is brought together, so what the guest here wrote after the copy started is gone. The copy is then a stopped copy again, and the passes go on.
+
 ## Limits
 
 - Ponistra offers only servers you manage that are connected to it; any other is joined on the server's own page by its token.
 - The server must reach the other one's Incus on port 8443.
 - The other server needs the networks the guest uses; a disk from a device of the server cannot be copied.
 - {t:machine.standby.startCopy} is only on the server's own page, never through Ponistra.
+- A guest does not come back while it runs on its own server, from a copy that never ran, or when the other server no longer has the copy. A workspace comes back only on its owner's order.
+- On an older Ponistra OS the return is refused with: {t:machine.standby.returnOutdated}
 
 ## Related
 

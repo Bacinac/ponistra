@@ -2,9 +2,52 @@ import { useState } from 'react';
 import { Button } from '../controls';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
-import { MachineError, useMachineWrite, type Machine } from './api';
-import { Failure } from './parts';
+import {
+  MachineError,
+  useMachineWrite,
+  useRestartReasons,
+  type Machine,
+  type RestartReason,
+} from './api';
+import { Failure, Problem } from './parts';
 import { useSlots } from './slots';
+
+/** What the agent holds against a restart, said beside the control before it is pressed; on an
+ * agent that does not say, that it must be updated. */
+export function RestartReasons({
+  reasons,
+  outdated,
+}: {
+  reasons: RestartReason[];
+  outdated: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
+      {outdated && <Problem message={t('machine.pair.peer.outdated')} />}
+      {reasons.map((each) => (
+        <Problem key={each.text} message={each.text} />
+      ))}
+    </>
+  );
+}
+
+/** The same in the question a forced restart or update asks, each with what follows from it. */
+export function RestartForced({ reasons }: { reasons: RestartReason[] }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {reasons.map(
+        (each) =>
+          each.kind !== 'busy' && (
+            <span key={each.text} className="mt-2 block text-danger">
+              {each.text}. {t(`machine.restart.forced.${each.kind}`)}
+            </span>
+          ),
+      )}
+    </>
+  );
+}
 
 /** The restart of the server in two parts, so that each stands where its place has room: the
  * button with the question it asks, and what came of it. */
@@ -12,8 +55,13 @@ export function useRestart(machine: Machine) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
   const { restart: slot } = useSlots();
+  const base = machine.os.variant === 'base';
+  const { reasons, outdated } = useRestartReasons(base);
+  const busy = reasons.some((each) => each.kind === 'busy');
+  // What is left once nothing runs gives way to a person the dialog warned.
+  const force = reasons.length > 0;
   const restart = useMachineWrite((api, _booted: string) =>
-    api.send('POST', '/v1/machine/restart'),
+    api.send('POST', '/v1/machine/restart', force ? { force } : undefined),
   );
   // Over once the machine says it started at another time than it was asked at.
   const restarting = restart.isSuccess && restart.variables === machine.booted_at;
@@ -22,9 +70,9 @@ export function useRestart(machine: Machine) {
       ? new Error(t('machine.restart.unsupported'))
       : restart.error;
   return {
-    button: machine.os.variant === 'base' && (
+    button: base && (
       <>
-        <Button disabled={restart.isPending || restarting} onClick={() => setAsking(true)}>
+        <Button disabled={restart.isPending || restarting || busy} onClick={() => setAsking(true)}>
           {t('machine.restart')}
         </Button>
         {asking && (
@@ -36,6 +84,7 @@ export function useRestart(machine: Machine) {
           >
             {t('machine.restart.text')}
             {slot}
+            <RestartForced reasons={reasons} />
           </ConfirmDialog>
         )}
       </>
@@ -47,6 +96,7 @@ export function useRestart(machine: Machine) {
             {t('machine.restart.started')}
           </p>
         )}
+        <RestartReasons reasons={reasons} outdated={outdated} />
         <Failure error={refused} />
       </>
     ),

@@ -1,18 +1,21 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Cancel, Labelled, Modal } from '../dialogs';
+import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import {
   useAgent,
   useImage,
   useMachineWrite,
+  useRestartReasons,
   type Channel,
   type Deployment,
   type ImageAction,
   type ImageStatus,
   type Machine,
+  type RestartReason,
   type Role,
 } from './api';
+import { RestartForced, RestartReasons } from './Restart';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { Button, Input } from '../controls';
 
@@ -24,7 +27,9 @@ export function Image({ os }: { os: Machine['os'] }) {
   return (
     <section className={card} aria-label={t('machine.image')}>
       <h2 className="text-base font-semibold">{t('machine.image')}</h2>
-      <Loaded query={image}>{(data) => <ImageParts image={data} />}</Loaded>
+      <Loaded query={image}>
+        {(data) => <ImageParts image={data} base={os.variant === 'base'} />}
+      </Loaded>
       <Facts>
         <Fact label="machine.os">
           {os.name} {os.version} · {t(`machine.variant.${os.variant}`)}
@@ -45,20 +50,29 @@ const ACTIONS: { action: Exclude<ImageAction, 'role' | 'channel'>; label: Messag
   { action: 'rollback', label: 'machine.image.rollback' },
 ];
 
-function ImageParts({ image }: { image: ImageStatus }) {
+function ImageParts({ image, base }: { image: ImageStatus; base: boolean }) {
   const { t } = useI18n();
   const format = useFormats();
+  // The agent stages nothing while the pair's other side would not take over, as any restart
+  // applies what is staged, unless it is told to: each such action asks first.
+  const { reasons, outdated } = useRestartReasons(base);
+  const held = reasons.filter((each) => each.kind === 'pair');
+  const force = held.length > 0;
   const start = useMachineWrite((api, action: ImageAction) =>
-    api.send('POST', `/v1/image/${action}`),
+    api.send('POST', `/v1/image/${action}`, force && action !== 'check' ? { force } : undefined),
   );
   const switchChannel = useMachineWrite((api, channel: Channel) =>
-    api.send('POST', '/v1/image/channel', { channel }),
+    api.send('POST', '/v1/image/channel', { channel, ...(force && { force }) }),
   );
   const [switching, setSwitching] = useState(false);
+  const [asking, setAsking] = useState<{ label: string; run: () => void } | null>(null);
+  const asked = (label: string, run: () => void) => (force ? setAsking({ label, run }) : run());
   const { job } = image;
   const running = !!job && !job.finished_at;
   const newer =
     !!image.available && image.available.digest !== (image.staged ?? image.booted)?.digest;
+  const toChannel =
+    image.channel === 'test' ? 'machine.channel.toStable' : 'machine.channel.toTest';
   const versions: [MessageKey, Deployment | null][] = [
     ['machine.image.booted', image.booted],
     ['machine.image.staged', image.staged],
@@ -78,12 +92,17 @@ function ImageParts({ image }: { image: ImageStatus }) {
               (action === 'rollback' && !image.rollback) ||
               (action === 'update' && !newer)
             }
-            onClick={() => start.mutate(action)}
+            onClick={() =>
+              action === 'check'
+                ? start.mutate(action)
+                : asked(t(label), () => start.mutate(action))
+            }
           >
             {t(label)}
           </Button>
         ))}
       </div>
+      <RestartReasons reasons={held} outdated={outdated} />
       <Failure error={start.error} />
       {job && (
         <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
@@ -133,9 +152,13 @@ function ImageParts({ image }: { image: ImageStatus }) {
           image.channel && (
             <Button
               disabled={running || switchChannel.isPending}
-              onClick={() => switchChannel.mutate(image.channel === 'test' ? 'stable' : 'test')}
+              onClick={() =>
+                asked(t(toChannel), () =>
+                  switchChannel.mutate(image.channel === 'test' ? 'stable' : 'test'),
+                )
+              }
             >
-              {t(image.channel === 'test' ? 'machine.channel.toStable' : 'machine.channel.toTest')}
+              {t(toChannel)}
             </Button>
           )
         }
@@ -163,8 +186,19 @@ function ImageParts({ image }: { image: ImageStatus }) {
       {switching && (
         <RoleSwitch
           role={image.role === 'server' ? 'workstation' : 'server'}
+          held={held}
           onClose={() => setSwitching(false)}
         />
+      )}
+      {asking && (
+        <ConfirmDialog
+          heading={asking.label}
+          confirmLabel={asking.label}
+          onConfirm={asking.run}
+          onClose={() => setAsking(null)}
+        >
+          <RestartForced reasons={held} />
+        </ConfirmDialog>
       )}
     </>
   );
@@ -195,7 +229,15 @@ function Choice({
 }
 
 /** The other role's image staged: the hypervisor and the desktop are one machine's two roles. */
-function RoleSwitch({ role, onClose }: { role: Role; onClose: () => void }) {
+function RoleSwitch({
+  role,
+  held,
+  onClose,
+}: {
+  role: Role;
+  held: RestartReason[];
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const [url, setUrl] = useState('');
   const change = useMachineWrite(
@@ -204,7 +246,11 @@ function RoleSwitch({ role, onClose }: { role: Role; onClose: () => void }) {
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    change.mutate({ role, ...(url.trim() && { ponistra_url: url.trim() }) });
+    change.mutate({
+      role,
+      ...(url.trim() && { ponistra_url: url.trim() }),
+      ...(held.length > 0 && { force: true }),
+    });
   };
   return (
     <Modal
@@ -214,6 +260,7 @@ function RoleSwitch({ role, onClose }: { role: Role; onClose: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <p className="text-sm">
           {t(role === 'workstation' ? 'machine.role.workstationText' : 'machine.role.serverText')}
+          <RestartForced reasons={held} />
         </p>
         {role === 'workstation' && (
           <Labelled label={t('machine.role.ponistraUrl')}>

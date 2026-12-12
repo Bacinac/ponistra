@@ -57,6 +57,7 @@
     "machine.task.snapshot.restore",
     "machine.task.transfer.receive",
     "machine.task.transfer.send",
+    "machine.task.transfer.standby.return",
     "machine.task.via.page",
     "machine.task.via.ponistra",
     "machine.task.via.schedule",

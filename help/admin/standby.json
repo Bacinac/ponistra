@@ -4,19 +4,21 @@
   "covers": [],
   "quiet": [
     "health.standby.addressHere.yes",
-    "health.standby.addressHere.no"
+    "health.standby.addressHere.no",
+    "health.standby.takeover.yes",
+    "health.standby.takeover.no"
   ],
   "describes": {
-    "frontend/src/health.tsx#StandbySection": "5b28396ac344",
-    "backend/apps/backups/standby.py#state": "300f18692729",
+    "frontend/src/health.tsx#StandbySection": "e92b215e6698",
+    "backend/apps/backups/standby.py#state": "4ff04705e99b",
     "backend/apps/backups/standby.py#problem": "1435fd724d7e",
     "backend/apps/backups/standby.py#checked": "54fe4ef4febd",
     "backend/apps/backups/standby.py#Follower": "823f487850ff",
-    "backend/apps/backups/standby.py#promoted": "fb2c9fd34a23",
+    "backend/apps/backups/standby.py#promoted": "15ad6e61c139",
     "backend/apps/backups/offsite.py#adopted": "7144b6a44918",
     "backend/apps/network/address.py#taken": "bd725a5cb867",
     "backend/apps/network/address.py#follow": "e76ec915c4b5",
-    "backend/apps/backups/lan.py#Holding": "ed444c520a4a",
+    "backend/apps/backups/lan.py#Holding": "3509f31a28c7",
     "backend/apps/backups/lan.py#state": "43cbb670cf42"
   }
 }

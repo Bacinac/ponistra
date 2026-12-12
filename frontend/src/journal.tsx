@@ -10,7 +10,9 @@ import { AdminFrame } from './settings';
 import { button, field } from './styles';
 import { errorMessage } from './tree';
 
-const GROUPS = ['sign_ins', 'accounts', 'settings', 'health'] as const;
+// What Ponistra wrote of itself, with no person behind it.
+const OWN = ['problem', 'resolved', 'primary_changed'];
+const GROUPS = ['sign_ins', 'accounts', 'settings', 'health', 'machines'] as const;
 type Group = (typeof GROUPS)[number];
 
 interface Person {
@@ -32,6 +34,11 @@ interface Detail {
   change?: 'added' | 'changed' | 'removed';
   enabled?: boolean;
   problem?: string;
+  computer?: string;
+  order?: string;
+  guest?: string;
+  peer?: string;
+  cause?: string;
 }
 
 interface Entry {
@@ -91,6 +98,17 @@ function told(entry: Entry, t: Translate): string {
     case 'problem':
     case 'resolved':
       return problemText(detail.problem!, t);
+    case 'machine_ordered':
+      return [detail.computer, t(`journal.order.${detail.order}` as MessageKey), detail.guest]
+        .filter(Boolean)
+        .join(', ');
+    case 'primary_changed':
+      return [
+        detail.cause && t(`journal.cause.${detail.cause}` as MessageKey),
+        detail.peer && `${t('journal.was')} ${detail.peer}`,
+      ]
+        .filter(Boolean)
+        .join(', ');
     default:
       return [whom, detail.name].filter(Boolean).join(': ');
   }
@@ -137,8 +155,7 @@ function Entries({ group, person }: { group: Group | ''; person: number | null }
                 <tr key={entry.id} className="border-b border-line align-top text-sm">
                   <td className={`${cell} whitespace-nowrap text-muted`}>{formatDate(entry.at)}</td>
                   <td className={`${cell} whitespace-nowrap`}>
-                    {entry.actor?.name ??
-                      (entry.kind === 'problem' || entry.kind === 'resolved' ? 'Ponistra' : '–')}
+                    {entry.actor?.name ?? (OWN.includes(entry.kind) ? 'Ponistra' : '–')}
                   </td>
                   <td className={`${cell} max-w-0`} title={entry.detail.agent}>
                     <p className={`truncate ${warns ? 'text-danger' : ''}`}>

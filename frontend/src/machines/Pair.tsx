@@ -36,6 +36,7 @@ export function Pair() {
   if (state.role === 'off') return null;
   const asking = take.isPending || (asked && state.role !== 'active');
   const ready = state.role !== 'active' && state.lan && state.wan;
+  const paired = state.role === 'active' && !!state.config?.peer?.length;
   return (
     <Headed
       heading={t('machine.pair')}
@@ -57,6 +58,16 @@ export function Pair() {
             <span className="font-mono text-xs">{state.token_holder}</span>
           </Fact>
         )}
+        {paired && state.peer_ready !== undefined && (
+          <Fact label="machine.pair.peer">
+            <Pill tone={state.peer_ready ? 'ok' : 'bad'}>
+              {t(state.peer_ready ? 'machine.pair.peer.ready' : 'machine.pair.peer.notReady')}
+            </Pill>
+            {!state.peer_ready && state.peer_reason && (
+              <span className="block text-xs text-muted">{state.peer_reason}</span>
+            )}
+          </Fact>
+        )}
         <Fact label="machine.addresses">
           <span className="flex flex-wrap gap-x-3 font-mono text-xs">
             {state.addresses?.map((each) => (
@@ -70,6 +81,9 @@ export function Pair() {
       </Facts>
       {[...(state.addresses ?? []).map((each) => each.error), ...(state.errors ?? [])].map(
         (error) => error && <Problem key={error} message={error} />,
+      )}
+      {paired && state.peer_ready === undefined && (
+        <Problem message={t('machine.pair.peer.outdated')} />
       )}
       <Problem
         message={

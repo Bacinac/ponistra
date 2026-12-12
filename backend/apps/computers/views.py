@@ -20,6 +20,7 @@ from apps.blobs.models import Upload
 from apps.core.api import Refused, api, body, optional_id
 from apps.core.asyncdb import database
 from apps.core.sealed import opened
+from apps.journal import entries
 from apps.locations.guests import named
 from apps.users.models import User
 from apps.users.sessions import client_ip
@@ -46,6 +47,15 @@ OWNED = [
     ("GET", re.compile(GUEST + r"/snapshots")),
     ("GET", re.compile(GUEST + r"/snapshots/[^/?]+/files(\?.*)?")),
     ("POST", re.compile(GUEST + r"/snapshots/[^/?]+/files/restore")),
+]
+# The orders to a machine the journal keeps with who gave them, named as the machine's own tasks
+# are where it has one.
+ORDERS = [
+    (re.compile(r"/v1/machine/restart"), "machine.restart"),
+    (re.compile(r"/v1/image/(?P<what>update|rollback|channel|role)"), "image.{what}"),
+    (re.compile(r"/v1/pair/take"), "pair.take"),
+    (re.compile(r"/v1/transfer/copies/(?P<guest>[^/]+)/start"), "copy.start"),
+    (re.compile(r"/v1/transfer/standby/(?P<guest>[^/]+)/return"), "copy.return"),
 ]
 # What firmware leaves in the serial when the maker set none: no two machines told apart by it.
 NO_SERIAL = {
@@ -445,6 +455,21 @@ async def _owns(found: Computer, account: str, path: str, method: str) -> bool:
     return False
 
 
+@database
+def _ordered(request, found: Computer, path: str) -> None:
+    for pattern, order in ORDERS:
+        if matched := pattern.fullmatch(path):
+            given = matched.groupdict()
+            entries.wrote(
+                entries.Kind.MACHINE_ORDERED,
+                request=request,
+                computer=found.title,
+                order=order.format(**given),
+                **{key: value for key, value in given.items() if key == "guest"},
+            )
+            return
+
+
 @api("GET", "POST", "PUT", "DELETE")
 async def agent(request, pk, rest: str):
     """The machine's API at `/v1/…`, run on the machine as the person."""
@@ -458,8 +483,9 @@ async def agent(request, pk, rest: str):
     status, content_type, answer = await link.requested(
         found, request.method, path, account, _given(request)
     )
-    if status < 300:
+    if status < 300 and request.method == "POST":
         await faults.asked(found, request.method, "/" + rest)
+        await _ordered(request, found, "/" + rest)
     response = HttpResponse(answer, status=status, content_type=content_type or None)
     if not answer:
         del response["Content-Type"]

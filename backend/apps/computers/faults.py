@@ -40,7 +40,7 @@ RESTART = timedelta(minutes=15)
 STAGED = timedelta(hours=24)
 # The agents dial again within a minute and a half of Ponistra's own start.
 SETTLING = timedelta(minutes=3)
-# A server just back still starts its guests.
+# A server just started still starts its guests.
 STARTING = timedelta(minutes=5)
 DOWN = timedelta(minutes=2)
 WAIT = 20
@@ -128,6 +128,28 @@ async def _said(computer: Computer, path: str, account: str) -> list | None:
     return [] if said is None else said if isinstance(said, list) else None
 
 
+def _booted(computer: Computer) -> datetime | None:
+    """When the machine started, by its own clock; none from an agent that does not say."""
+    machine = computer.facts.get("machine")
+    try:
+        booted = datetime.fromisoformat(machine["booted_at"])
+    except KeyError, TypeError, ValueError:
+        return None
+    return booted if booted.tzinfo else None
+
+
+def _settled(computer: Computer) -> bool:
+    """Whether the machine has had the time to start its guests. A link dialled again, as after
+    Ponistra's own handover, is no start: the guests ran on meanwhile, and one that fell is told of
+    without that wait. A start the machine's clock puts after its dialling counts from the
+    dialling, so a clock ahead holds nothing back for longer."""
+    if computer.connected_at is None:
+        return False
+    booted = _booted(computer)
+    since = min(booted, computer.connected_at) if booted else computer.connected_at
+    return timezone.now() - since >= STARTING
+
+
 def _ran(guest: dict) -> bool:
     return guest.get("status") == "Running"
 
@@ -168,8 +190,7 @@ async def _guests(computer: Computer, account: str, users: list[int]) -> list[Fa
     if not account:
         return []
     listed = await _said(computer, GUESTS, account)
-    settled = computer.connected_at and timezone.now() - computer.connected_at >= STARTING
-    if listed is None or not settled:
+    if listed is None or not _settled(computer):
         return [Held(prefix)]
     meant = {each["name"]: each for each in listed if _meant(each)}
     running = {name for name, each in meant.items() if _ran(each)}

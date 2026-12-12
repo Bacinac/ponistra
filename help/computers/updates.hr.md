@@ -41,6 +41,7 @@ Ažuriranje mijenja samo sustav. Gosti, podaci, računi i postavke ostaju kakvi 
 
 - Istovremeno radi samo jedna radnja sa slikom; gumbi čekaju dok jedna traje.
 - {t:machine.image.update} ostaje siv dok provjera ne nađe noviju sliku.
+- Na usmjerniku koji drži adrese svog para, dok ih drugi usmjernik ne bi preuzeo, razlog stoji crveno ispod gumba, jer svako ponovno pokretanje primjenjuje ono što je pripremljeno. Ažuriranje, povratak, kanal i uloga tada najprije pitaju, s razlogom i posljedicom, a sliku pripremaju tek nakon potvrde. {t:machine.image.check} ne pita ništa.
 - Računalo s prikovanom slikom ({t:machine.channel.pinned}) prati jednu inačicu i nema kanal za promjenu.
 - Stroj koji još drži goste ili volumene ne može postati radna stanica.
 

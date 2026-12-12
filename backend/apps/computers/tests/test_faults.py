@@ -12,6 +12,7 @@ from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import DESKTOP, confirmed
 from apps.health.faults import CRITICAL, Fault, Held, settle
 from apps.health.models import Problem
+from apps.journal.models import Entry
 from apps.push import telegram
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -173,6 +174,40 @@ def test_a_guest_that_went_down_by_itself_is_a_fault_until_it_runs_or_is_stopped
 
 
 @pytest.mark.parametrize(
+    ("booted", "connected", "held"),
+    [
+        # The link dialled again, as after Ponistra's handover: the machine ran on all the while.
+        ({"hours": 1}, {"seconds": 5}, False),
+        ({"minutes": 1}, {"seconds": 5}, True),
+        ({"minutes": 6}, {"minutes": 4}, False),
+        # A clock ahead of Ponistra's holds nothing back for longer than the dialling does.
+        ({"hours": -3}, {"minutes": 6}, False),
+        ({"hours": -3}, {"minutes": 1}, True),
+        # An agent that does not say when the machine started.
+        (None, {"minutes": 6}, False),
+        (None, {"minutes": 1}, True),
+    ],
+)
+def test_guests_are_not_judged_while_the_machine_starts_but_are_once_its_link_is_dialled_again(
+    machines, staff, booted, connected, held
+):
+    found = server(staff.user, running=["web"])
+    machines.linked[found.pk] = object()
+    facts = {"machine": {"boot_id": "b", "booted_at": ago(**booted)}} if booted else {}
+    Computer.objects.update(connected_at=NOW() - timedelta(**connected), facts=facts)
+    machines.answers = {
+        "/v1/guests": [guest("web", "Stopped")],
+        "/v1/transfer/standby": [],
+        "/v1/tasks": [],
+    }
+    (answer,) = read()
+    if held:
+        assert answer == Held(f"{found.pk}/guest/")
+    else:
+        assert isinstance(answer, Fault) and answer.key == f"{found.pk}/guest/web/"
+
+
+@pytest.mark.parametrize(
     ("tasks", "standby", "expected"),
     [
         ([{"action": "guest.stop", "status": "ok", "started_at": ago(hours=2)}], [], Fault),
@@ -295,3 +330,40 @@ def test_only_an_administrator_says_what_a_server_watches(machines, staff):
     assert staff.get(f"/api/computers/{found.pk}/watch").status_code == 404
     desk = server(staff.user, "desk", facts=DESKTOP)
     assert staff.get(f"/api/computers/{desk.pk}/watch").json() == {"error": "not_server"}
+
+
+def test_an_order_to_a_machine_is_journalled_with_who_gave_it(machines, staff):
+    found = server(staff.user)
+    linked(machines, found)
+    machines.answers = {
+        "POST /v1/machine/restart": {},
+        "POST /v1/image/update": {},
+        "POST /v1/pair/take": {},
+        "POST /v1/transfer/copies/web 1/start": {},
+        "POST /v1/transfer/standby/web/return": {},
+        "POST /v1/guests/web/stop": {},
+        "POST /v1/image/check": 409,
+        "/v1/pair": {},
+    }
+    agent = f"/api/computers/{found.pk}/agent/v1"
+    for path in (
+        "/machine/restart",
+        "/image/update",
+        "/pair/take",
+        "/transfer/copies/web 1/start",
+        "/transfer/standby/web/return",
+        "/guests/web/stop",
+        "/image/check",
+    ):
+        staff.post(agent + path, {}, content_type=JSON)
+    assert staff.get(agent + "/pair").status_code == 200
+    written = Entry.objects.filter(kind=Entry.Kind.MACHINE_ORDERED).order_by("pk")
+    assert [(each.actor, each.detail) for each in written] == [
+        (staff.user, {"computer": "Srv", "order": "machine.restart"}),
+        (staff.user, {"computer": "Srv", "order": "image.update"}),
+        (staff.user, {"computer": "Srv", "order": "pair.take"}),
+        (staff.user, {"computer": "Srv", "order": "copy.start", "guest": "web 1"}),
+        (staff.user, {"computer": "Srv", "order": "copy.return", "guest": "web"}),
+    ]
+    found.refresh_from_db()
+    assert found.restart_at is not None

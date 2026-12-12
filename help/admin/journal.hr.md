@@ -1,12 +1,12 @@
 # Dnevnik
 
-Dnevnik bilježi što se događalo s instalacijom u cjelini: prijave i neuspjele prijave, promjene korisnika, grupa i ključeva, administratorske postavke i probleme koje je Ponistra sama našla.
+Dnevnik bilježi što se događalo s instalacijom u cjelini: prijave i neuspjele prijave, promjene korisnika, grupa i ključeva, administratorske postavke, probleme koje je Ponistra sama našla, naloge računalima i promjenu glavne instalacije.
 
 ## Kako se koristi
 
 1. Otvorite {t:admin.title} i odaberite {t:journal.title}.
 2. Upisi stoje od najnovijeg prema starijima. Uz svaki piše {t:log.when}, {t:log.who}, {t:log.what} i {t:journal.address} s koje je došao zahtjev.
-3. Pod {t:journal.group} odaberite {t:journal.group.all}, {t:journal.group.sign_ins}, {t:journal.group.accounts}, {t:journal.group.settings} ili {t:journal.group.health}.
+3. Pod {t:journal.group} odaberite {t:journal.group.all}, {t:journal.group.sign_ins}, {t:journal.group.accounts}, {t:journal.group.settings}, {t:journal.group.health} ili {t:journal.group.machines}.
 4. Pod {t:journal.person} odaberite korisnika da vidite samo ono što je on napravio ili što je napravljeno njemu, ili {t:journal.everyone}.
 5. Za upise starije od prikazanih pritisnite {t:journal.more} na dnu popisa.
 
@@ -24,6 +24,8 @@ Pod {t:journal.group.settings}: {t:journal.kind.policy_changed}, {t:journal.kind
 
 Pod {t:journal.group.health}: {t:journal.kind.problem} i {t:journal.kind.resolved}, koje upisuje sama Ponistra, pa je ona navedena kao korisnik.
 
+Pod {t:journal.group.machines}: {t:journal.kind.machine_ordered}, s osobom koja ga je dala, imenom računala i nalogom ({t:journal.order.machine.restart}, {t:journal.order.image.update}, {t:journal.order.image.rollback}, {t:journal.order.image.channel}, {t:journal.order.image.role}, {t:journal.order.pair.take}, {t:journal.order.copy.start} ili {t:journal.order.copy.return}, uz ime gosta kada se nalog odnosi na njegovu kopiju), i {t:journal.kind.primary_changed}, s načinom na koji je pričuvna instalacija postala glavna ({t:journal.cause.handover}, {t:journal.cause.promote} ili {t:journal.cause.takeover}) i adresom dotadašnje glavne. Promjenu glavne instalacije upisuje sama Ponistra.
+
 ### Čuvanje i privatnost
 
 Dnevnik se čuva godinu dana, starije upise briše prva sljedeća prijava. Lozinke, ključevi i tajne nikad se ne upisuju. Kada se korisnik izbriše, s njim se brišu njegove prijave, odjave, ključevi i neuspjele prijave pod njegovom adresom, a ono što je kao administrator napravio drugima ostaje bez njegova imena. Izvoz podataka osobe nosi i njezine upise iz dnevnika.
@@ -33,11 +35,12 @@ Dnevnik se osvježava sam čim se dogodi nešto novo. Što je tko otvarao, preuz
 ## Ograničenja
 
 - Dnevnik otvara samo administrator.
-- Promjene koje se rade naredbama na poslužitelju, ne kroz Ponistru, ne upisuju se.
+- Promjene koje se rade naredbama na poslužitelju, ne kroz Ponistru, ne upisuju se, osim promjene glavne instalacije.
 - Adresa je ona koju Ponistri predaje posrednik ispred nje; iza posrednika koji je ne predaje, upisuje se adresa samog posrednika.
 
 ## Povezano
 
 - [Stanje sustava](help:admin/health)
+- [Pričuvna instalacija](help:admin/standby)
 - [Korisnici](help:admin/users)
 - [Pravila prijave i dijeljenja](help:admin/policy)

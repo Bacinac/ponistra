@@ -16,8 +16,9 @@ class Command(BaseCommand):
         "promoted past or a standby, allow lets the peer in, forget lets it out again, conninfo "
         "prints how the peer is reached, upstream names the release the primary runs, follow "
         "runs the standby's follower, address holds the pair's address while this installation "
-        "is the primary and promoted settles a promoted standby, printing the names left to "
-        "point."
+        "is the primary and takes over when the primary is lost, witnesses writes down the "
+        "addresses by which a side tells that it sees the network, and promoted settles a "
+        "promoted standby, printing the names left to point."
     )
     requires_system_checks = []
 
@@ -33,10 +34,12 @@ class Command(BaseCommand):
                 "follow",
                 "address",
                 "promoted",
+                "witnesses",
             ],
         )
+        parser.add_argument("given", nargs="*")
 
-    def handle(self, *args, action, **options):
+    def handle(self, *args, action, given, **options):
         if action == "fence":
             self.fence()
         elif action == "allow":
@@ -54,8 +57,13 @@ class Command(BaseCommand):
             standby.follow()
         elif action == "address":
             lan.hold()
+        elif action == "witnesses":
+            try:
+                self.stdout.write(" ".join(lan.witnessed(given)))
+            except ValueError as refused:
+                raise CommandError(str(refused)) from None
         else:
-            for name in standby.promoted():
+            for name in standby.promoted(*given[:1]):
                 self.stdout.write(name)
 
     def fence(self) -> None:

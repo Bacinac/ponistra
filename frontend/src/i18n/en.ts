@@ -63,6 +63,11 @@ export const en: Record<MessageKey, string> = {
   'machine.standby.answers': 'Answers',
   'machine.standby.silent': 'Silent',
   'machine.standby.startCopy': 'Start standby',
+  'machine.standby.return': 'Return from the copy',
+  'machine.standby.returnText':
+    'The copy is stopped and brought back over the guest on this computer. Everything running in it is interrupted, and what the guest here wrote since the copy started is lost.',
+  'machine.standby.returnOutdated':
+    'Update Ponistra OS on this computer to return the guest from its copy.',
   'machine.standby.targets': 'Machines keeping standby copies',
   'machine.standby.addTarget': 'Add machine',
   'machine.standby.removeTarget': 'Remove machine',
@@ -73,6 +78,7 @@ export const en: Record<MessageKey, string> = {
   'machine.task.iso.delete': 'Delete ISO',
   'machine.task.transfer.receive': 'Receive guests',
   'machine.task.transfer.send': 'Send guests',
+  'machine.task.transfer.standby.return': 'Return of a guest from its copy',
   'machine.pages': 'Machine pages',
   'machine.page.overview': 'Overview',
   'machine.page.pressure': 'Load',
@@ -507,6 +513,15 @@ export const en: Record<MessageKey, string> = {
     'Every connection through the router is cut while the addresses move to this computer.',
   'machine.pair.outdated':
     "Update Ponistra OS on this computer to take the pair's addresses by hand.",
+  'machine.pair.peer': 'Other router',
+  'machine.pair.peer.ready': 'ready to take over',
+  'machine.pair.peer.notReady': 'not ready',
+  'machine.restart.forced.copy':
+    'If you go on and the server does not come back, the guest goes on from that copy.',
+  'machine.restart.forced.pair':
+    'If you go on, nobody takes the addresses over: once this computer restarts, the site is without its network until it is back.',
+  'machine.pair.peer.outdated':
+    "Update Ponistra OS on this computer: this version does not say whether the pair's other router is ready to take the addresses, so a restart and an update do not warn of it.",
   'machine.network.link': 'Interface',
   'machine.network.kind': 'Kind',
   'machine.network.mac': 'MAC',
@@ -4069,6 +4084,7 @@ export const en: Record<MessageKey, string> = {
   'health.problem.replaced': 'The old primary is waiting to become the standby',
   'health.problem.telegram': 'Telegram does not take messages',
   'health.problem.address': "The installation's address is not on the primary",
+  'health.problem.takeover': 'The standby installation would not take over by itself',
   'health.problem.source': 'The user source cannot be read',
   'journal.title': 'Journal',
   'journal.group': 'Kind',
@@ -4079,6 +4095,7 @@ export const en: Record<MessageKey, string> = {
   'journal.group.accounts': 'Users and keys',
   'journal.group.settings': 'Settings',
   'journal.group.health': 'System health',
+  'journal.group.machines': 'Computers and the pair',
   'journal.address': 'Address',
   'journal.more': 'Older',
   'journal.none': 'Nothing written.',
@@ -4114,6 +4131,8 @@ export const en: Record<MessageKey, string> = {
   'journal.kind.setting_changed': 'Setting changed',
   'journal.kind.problem': 'Problem',
   'journal.kind.resolved': 'Resolved',
+  'journal.kind.machine_ordered': 'Order to a computer',
+  'journal.kind.primary_changed': 'Primary installation changed',
   'journal.way.password': 'with a password',
   'journal.way.passkey': 'with a passkey',
   'journal.way.oidc': 'through OpenID Connect',
@@ -4152,6 +4171,18 @@ export const en: Record<MessageKey, string> = {
   'journal.change.removed': 'removed',
   'journal.on': 'on',
   'journal.off': 'off',
+  'journal.order.machine.restart': 'restart',
+  'journal.order.image.update': 'system update',
+  'journal.order.image.rollback': 'return to the previous system',
+  'journal.order.image.channel': 'update channel',
+  'journal.order.image.role': 'change of role',
+  'journal.order.pair.take': "taking the pair's addresses",
+  'journal.order.copy.start': 'start of the standby copy',
+  'journal.order.copy.return': 'return from the standby copy',
+  'journal.cause.handover': 'orderly handover',
+  'journal.cause.promote': 'promoted by hand',
+  'journal.cause.takeover': 'took over by itself after the primary fell',
+  'journal.was': 'before',
   'health.queue.jobs': 'Imports, exports and files being made',
   'health.queue.ocr': 'Text recognition',
   'health.queue.text': 'Reading the text of files',
@@ -4223,6 +4254,22 @@ export const en: Record<MessageKey, string> = {
   'health.standby.problem.address_elsewhere':
     "Another device holds the pair's address, and the standby does not confirm this installation is the primary:",
   'health.standby.problem.address_free': "The pair's address is not on this installation.",
+  'health.standby.takeover': 'Takes over by itself',
+  'health.standby.takeover.yes': 'Yes',
+  'health.standby.takeover.no': 'No',
+  'health.standby.witnesses': 'Witnesses',
+  'health.standby.takeover.closed':
+    'This installation takes no writes, as it sees neither the witnesses nor its standby.',
+  'health.standby.takeover.takeover_silent':
+    'The standby does not tell whether it would take over when this installation is lost.',
+  'health.standby.takeover.old_pair':
+    'The standby cannot ask the witnesses, so it does not take over by itself.',
+  'health.standby.takeover.blind':
+    'The standby does not see most of the witnesses, so it would not take over when this installation is lost.',
+  'health.standby.takeover.no_keeper':
+    "The pair's keeper does not run on the standby's server, so the standby does not take over by itself.",
+  'health.standby.takeover.other_release':
+    'The standby is not on the same release, so it does not take over by itself.',
   'health.kit.title': 'Recovery kit',
   'health.kit.note':
     'The emergency key is shown only now. Keep the kit away from this server, say in a password manager or printed in a safe: with it, ponistra recover brings the installation back on a new server even once this one is gone.',

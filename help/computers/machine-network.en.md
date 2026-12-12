@@ -30,6 +30,7 @@
 1. On a router that shares a site's addresses with a second one, {t:machine.pair} stands below the network: its {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} or {t:machine.pair.role.fenced}), the {t:machine.pair.reason} the server gives for it, {t:machine.pair.holder} while the other router has them, and the {t:machine.addresses} of the pair, grey while this server does not hold them.
 2. On the side that does not hold the addresses, press {t:machine.pair.take}. The page asks {t:machine.pair.takeHeading} and warns: {t:machine.pair.takeText}
 3. The page follows the pair for half a minute and shows the new role and its reason. A refusal stands in red below.
+4. On the side that holds the addresses, {t:machine.pair.peer} says whether the other one is {t:machine.pair.peer.ready} or {t:machine.pair.peer.notReady}, with the server's reason below.
 
 ## How it works
 
@@ -45,6 +46,8 @@ The addresses of a pair stay with the router that holds them until it fails; a r
 
 - {t:machine.pair.take} is offered only while both of the server's links, to the LAN and to the internet, answer; the side that holds the addresses has no such button, and a server without a pair has no {t:machine.pair} at all.
 - On an older Ponistra OS the order is refused with: {t:machine.pair.outdated}
+- While the other router is not ready, the side that holds the addresses warns before it restarts or updates from its {t:machine.page.system}. A router that has just started is ready ten minutes later.
+- An older Ponistra OS does not say whether the other router is ready; in place of {t:machine.pair.peer} the page says: {t:machine.pair.peer.outdated}
 
 - The server does not restart while a network change waits to be confirmed.
 - With {t:machine.network.everyPort} the server has neither a bridge nor VLANs; choose one port for them. The other wired ports then stay up without an address.

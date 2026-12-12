@@ -70,6 +70,12 @@ class Standby(models.Model):
     address_held = models.BooleanField(default=False)
     address_elsewhere = models.CharField(max_length=17, blank=True)
     address_error = models.TextField(blank=True)
+    # The addresses of the pair's network by which a side tells that it sees it (lan.py), none
+    # where a standby is promoted only by hand, and why the standby would not take over by itself,
+    # empty when it would, as its address service last told.
+    witnesses = models.JSONField(default=list)
+    takeover = models.CharField(max_length=32, blank=True)
+    takeover_at = models.DateTimeField(null=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_standby")]

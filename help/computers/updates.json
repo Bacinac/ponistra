@@ -4,9 +4,9 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Image.tsx#Image": "e46cf67f8705",
-    "frontend/src/machines/Image.tsx#ImageParts": "2944c3600fc5",
-    "frontend/src/machines/Image.tsx#RoleSwitch": "2b01ca02ab07",
+    "frontend/src/machines/Image.tsx#Image": "8e9e00841ca9",
+    "frontend/src/machines/Image.tsx#ImageParts": "370371de1619",
+    "frontend/src/machines/Image.tsx#RoleSwitch": "4f38f0a5a098",
     "ponistra-os:agent/API.md#Channel": "160f2085dcf3",
     "ponistra-os:image/base/files/usr/libexec/ponistra-os/update": "f9c322780911",
     "ponistra-os:image/base/files/usr/libexec/ponistra-os/trial": "d91e5c383d8d"

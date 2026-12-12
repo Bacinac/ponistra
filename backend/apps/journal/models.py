@@ -39,6 +39,8 @@ class Entry(models.Model):
         SETTING_CHANGED = "setting_changed"
         PROBLEM = "problem"
         RESOLVED = "resolved"
+        MACHINE_ORDERED = "machine_ordered"
+        PRIMARY_CHANGED = "primary_changed"
 
     at = models.DateTimeField(auto_now_add=True, db_index=True)
     kind = models.CharField(max_length=24, choices=Kind)

@@ -18,19 +18,20 @@
     "journal.no",
     "journal.off",
     "journal.on",
+    "journal.was",
     "journal.way.passkey",
     "journal.way.password",
     "journal.yes"
   ],
   "describes": {
     "frontend/src/journal.tsx#Journal": "f526d499d579",
-    "frontend/src/journal.tsx#Entries": "718ecd7e1752",
-    "frontend/src/journal.tsx#told": "6ae378c0cdc5",
+    "frontend/src/journal.tsx#Entries": "0b1ddc75f59d",
+    "frontend/src/journal.tsx#told": "d596c27bd343",
     "backend/apps/journal/views.py#journal": "e527e8d872ba",
     "backend/apps/journal/entries.py#signed_in": "7ca92e806157",
     "backend/apps/journal/entries.py#forgotten": "f90abcb5491b",
     "backend/apps/journal/entries.py#failed": "543243622fbe",
-    "backend/apps/journal/entries.py#GROUPS": "ca59a271364d",
+    "backend/apps/journal/entries.py#GROUPS": "01d152d3d69f",
     "backend/apps/users/accounts.py#user": "30f38b6a9d37"
   }
 }

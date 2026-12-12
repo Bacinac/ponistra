@@ -2214,3 +2214,218 @@ test("an older agent's guest keeps its memory with the cache in the load, beside
   );
   width.mockRestore();
 });
+
+const holding = (extra: object = {}) => ({
+  config: { peer: ['3c:ec:ef:00:00:02'] },
+  role: 'active',
+  reason: 'nobody answers for the token',
+  lan: true,
+  wan: true,
+  addresses: [{ address: '192.168.1.1', held: true }],
+  errors: [],
+  ...extra,
+});
+const newer = image({
+  available: { version: '2.0', digest: 'sha256:new', timestamp: '2026-12-01T00:00:00Z' },
+});
+const system = (reasons: object[] | null, pair: object = holding({ peer_ready: !reasons })) => ({
+  ...signedIn('base'),
+  'GET /api/v1/image': { body: newer },
+  'GET /api/v1/pair': { body: pair },
+  ...(reasons && {
+    'GET /api/v1/machine/restart': { body: { ready: reasons.length === 0, reasons } },
+  }),
+});
+const peerAway = {
+  kind: 'pair',
+  text: "this machine holds the pair's addresses and the peer does not answer",
+};
+const oldCopy = { kind: 'copy', text: 'the standby copy of dida on dev is from 11.12. 22:10' };
+const alerts = () => screen.queryAllByRole('alert').map((alert) => alert.textContent);
+const posted = (path: string, body?: object) =>
+  waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: `/api/v1${path}`, body }));
+
+test('a machine says beside its restart and its update why it should stay, and goes on only once warned', async () => {
+  const user = userEvent.setup();
+  stub(system([peerAway, oldCopy]));
+  open('/system');
+  // The pair's reason holds an image back as well, a guest's old copy only the restart.
+  await waitFor(() =>
+    expect(alerts().filter((text) => text === peerAway.text || text === oldCopy.text)).toEqual([
+      peerAway.text,
+      oldCopy.text,
+      peerAway.text,
+    ]),
+  );
+  const network = `${peerAway.text}. If you go on, nobody takes the addresses over: once this computer restarts, the site is without its network until it is back.`;
+  await user.click(screen.getByRole('button', { name: 'Update' }));
+  const update = within(await screen.findByRole('alertdialog', { name: 'Update' }));
+  expect(update.getByText(network)).toBeTruthy();
+  expect(update.queryByText(new RegExp(oldCopy.text))).toBeNull();
+  await user.click(update.getByRole('button', { name: 'Update' }));
+  await posted('/image/update', { force: true });
+  await user.click(screen.getByRole('button', { name: 'Switch to test' }));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Switch to test' }),
+  );
+  await posted('/image/channel', { channel: 'test', force: true });
+  await user.click(screen.getByRole('button', { name: 'Check for updates' }));
+  await posted('/image/check');
+  await user.click(screen.getByRole('button', { name: 'Restart server' }));
+  const restart = within(await screen.findByRole('alertdialog', { name: /^Restart server/ }));
+  expect(restart.getByText(network)).toBeTruthy();
+  expect(
+    restart.getByText(
+      `${oldCopy.text}. If you go on and the server does not come back, the guest goes on from that copy.`,
+    ),
+  ).toBeTruthy();
+  await user.click(restart.getByRole('button', { name: 'Restart' }));
+  await posted('/machine/restart', { force: true });
+  cleanup();
+
+  stub(system([]));
+  open('/system');
+  await waitFor(() =>
+    expect(calls.some((call) => call.path === '/api/v1/machine/restart')).toBe(true),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Update' }));
+  await posted('/image/update');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Restart server' })).toHaveProperty('disabled', false);
+});
+
+test('a machine on which something runs has no restart until it is over, and says what runs', async () => {
+  const user = userEvent.setup();
+  stub(system([{ kind: 'busy', text: 'a backup is running' }, oldCopy]));
+  open('/system');
+  await waitFor(() => expect(alerts()).toContain('a backup is running'));
+  expect(screen.getByRole('button', { name: 'Restart server' })).toHaveProperty('disabled', true);
+  // An image is held back by the pair alone.
+  await user.click(screen.getByRole('button', { name: 'Update' }));
+  await posted('/image/update');
+});
+
+test('an older agent, which does not say why it would not restart, restarts and updates as before and says to update', async () => {
+  const user = userEvent.setup();
+  const outdated =
+    "Update Ponistra OS on this computer: this version does not say whether the pair's other router is ready to take the addresses, so a restart and an update do not warn of it.";
+  stub(system(null, holding()));
+  open('/system');
+  await waitFor(() =>
+    expect(alerts().filter((text) => text === outdated)).toEqual([outdated, outdated]),
+  );
+  await user.click(screen.getByRole('button', { name: 'Update' }));
+  await posted('/image/update');
+  expect(screen.getByRole('button', { name: 'Restart server' })).toHaveProperty('disabled', false);
+  cleanup();
+
+  // Alone or without a pair there is no other side it could say anything of.
+  stub(system(null, holding({ config: { peer: [] } })));
+  open('/system');
+  await waitFor(() =>
+    expect(calls.some((call) => call.path === '/api/v1/machine/restart')).toBe(true),
+  );
+  await screen.findByRole('button', { name: 'Update' });
+  expect(alerts()).not.toContain(outdated);
+  cleanup();
+
+  stub({ ...system(null, holding()), 'GET /api/v1/network': plainNetwork });
+  open('/network');
+  const part = within(await screen.findByRole('region', { name: 'Router pair' }));
+  expect(part.getByRole('alert').textContent).toBe(outdated);
+  expect(part.queryByText('Other router')).toBeNull();
+});
+
+test("the pair's part says whether the other router stands ready, and why not", async () => {
+  stub({
+    ...system(
+      [],
+      holding({ peer_ready: false, peer_reason: "the peer's witnesses do not answer" }),
+    ),
+    'GET /api/v1/network': plainNetwork,
+  });
+  open('/network');
+  const part = within(await screen.findByRole('region', { name: 'Router pair' }));
+  expect(part.getByText('not ready')).toBeTruthy();
+  expect(part.getByText("the peer's witnesses do not answer")).toBeTruthy();
+  expect(part.queryByRole('alert')).toBeNull();
+});
+
+const away = (extra: object) => ({
+  ...signedIn('base'),
+  'GET /api/v1/guests/web': { body: guest('web', { status: 'Stopped' }) },
+  'GET /api/v1/guests/web/snapshots': { body: [] },
+  'GET /api/v1/backup': { body: backup },
+  'GET /api/v1/transfer/standby': {
+    body: [
+      {
+        guest: 'web',
+        target: 'pair-b',
+        interval: '1h',
+        start: 'manual',
+        copy: 'ran',
+        held: 'the copy has run on pair-b',
+      },
+    ],
+  },
+  ...extra,
+});
+
+test('a guest whose copy ran comes back from it once asked; an older agent says to update', async () => {
+  const user = userEvent.setup();
+  const back = async (extra: object) => {
+    cleanup();
+    stub(away(extra));
+    open('/guests/web');
+    await user.click(await screen.findByRole('tab', { name: 'Backups' }));
+    const section = within(await screen.findByRole('region', { name: 'Standby' }));
+    await user.click(await section.findByRole('button', { name: 'Return from the copy' }));
+    const dialog = within(
+      await screen.findByRole('alertdialog', { name: /^Return from the copy: / }),
+    );
+    expect(dialog.getByText(/Everything running in it is interrupted/)).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Return from the copy' }));
+    return section;
+  };
+  await back({
+    'POST /api/v1/transfer/standby/web/return': {
+      status: 202,
+      body: { action: 'transfer.standby.return', target: 'web' },
+    },
+  });
+  await waitFor(() =>
+    expect(calls).toContainEqual({
+      method: 'POST',
+      path: '/api/v1/transfer/standby/web/return',
+      body: {},
+    }),
+  );
+  const refused = await back({
+    'POST /api/v1/transfer/standby/web/return': {
+      status: 409,
+      body: { error: 'the guest runs here' },
+    },
+  });
+  expect(await refused.findByText('the guest runs here')).toBeTruthy();
+  const older = await back({});
+  expect(
+    await older.findByText(
+      'Update Ponistra OS on this computer to return the guest from its copy.',
+    ),
+  ).toBeTruthy();
+});
+
+test('a guest whose copy never ran has nothing to come back from', async () => {
+  const stopped = away({});
+  stub({
+    ...stopped,
+    'GET /api/v1/transfer/standby': {
+      body: [{ guest: 'web', target: 'pair-b', interval: '1h', start: 'manual', copy: 'stopped' }],
+    },
+  });
+  open('/guests/web');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Backups' }));
+  const section = within(await screen.findByRole('region', { name: 'Standby' }));
+  await section.findByText('pair-b');
+  expect(section.queryByRole('button', { name: 'Return from the copy' })).toBeNull();
+});

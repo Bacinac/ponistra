@@ -807,6 +807,8 @@ export const useNetwork = (enabled = true) =>
 
 /** A router's side of its pair, which holds the house's addresses while it is `active`. */
 export interface PairState {
+  /** `peer` empty: the machine is alone, the one router of its site. */
+  config?: { peer?: string[] | null };
   role: 'off' | 'standby' | 'active' | 'fenced';
   since?: string;
   reason: string;
@@ -814,6 +816,11 @@ export interface PairState {
   wan: boolean;
   /** Another machine that answers for the pair's token. */
   token_holder?: string;
+  /** On the active side of two: the peer just said it stands ready to take over. An agent older
+   * than the word leaves it out. */
+  peer_ready?: boolean;
+  /** Why it is not, in the agent's English. */
+  peer_reason?: string;
   addresses: { address: string; held: boolean; elsewhere?: string; error?: string }[] | null;
   errors: string[] | null;
 }
@@ -821,6 +828,32 @@ export interface PairState {
 /** Watched closely while an order to take the addresses is still asking the peer. */
 export const usePair = (watching: boolean) =>
   useMachineQuery<PairState>('/v1/pair', { refetchInterval: watching ? WATCH : MINUTE });
+
+/** Why the agent would not restart the machine now: `busy` is never passed, `pair` and `copy`
+ * only by force. `text` is the agent's own sentence. */
+export interface RestartReason {
+  kind: 'busy' | 'pair' | 'copy';
+  text: string;
+}
+
+/** Every reason the machine's agent has against a restart now, the ones it holds against
+ * staging an image among them (`pair`); none on a workstation. `outdated` is an agent that
+ * does not say, on a machine that holds its pair's addresses. */
+export function useRestartReasons(base: boolean): { reasons: RestartReason[]; outdated: boolean } {
+  const ready = useMachineQuery<{ ready: boolean; reasons: RestartReason[] | null }>(
+    '/v1/machine/restart',
+    {
+      enabled: base,
+      refetchInterval: (query) =>
+        query.state.data?.reasons?.some((each) => each.kind === 'busy') ? WATCH : MINUTE,
+    },
+  );
+  const pair = usePair(false).data;
+  return {
+    reasons: ready.data?.reasons ?? [],
+    outdated: unsupported(ready.error) && pair?.role === 'active' && !!pair.config?.peer?.length,
+  };
+}
 
 export const useFirewall = (name: string) =>
   useMachineQuery<Firewall>(`${guestPath(name)}/firewall`);

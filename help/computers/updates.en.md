@@ -41,6 +41,7 @@ An update changes only the system. Guests, data, accounts and settings stay as t
 
 - Only one image action runs at a time; the buttons wait while one runs.
 - {t:machine.image.update} stays greyed out until a check finds a newer image.
+- On a router that holds its pair's addresses, while the other router would not take them over, the reason stands in red below the buttons, as any restart applies what is prepared. The update, the way back, the channel and the role then ask first, with the reason and what follows, and prepare the image only once confirmed. {t:machine.image.check} asks nothing.
 - A computer on {t:machine.channel.pinned} follows one version and has no channel to switch.
 - A machine that still holds guests or volumes cannot become a workstation.
 

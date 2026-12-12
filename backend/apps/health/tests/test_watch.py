@@ -212,3 +212,70 @@ def test_a_pair_address_the_primary_does_not_hold_is_a_problem_of_its_own(
     address["problem"] = ""
     assert watch.found() == {}
     assert worded("address", "hr") == "Adresa instalacije nije na glavnoj"
+
+
+@pytest.mark.parametrize(
+    ("problem", "expected"),
+    [
+        ("blind", {"takeover": {"error": "blind"}}),
+        ("takeover_silent", {"takeover": {"error": "takeover_silent"}}),
+        ("old_pair", {"takeover": {"error": "old_pair"}}),
+        ("no_keeper", {"takeover": {"error": "no_keeper"}}),
+        ("other_release", {"takeover": {"error": "other_release"}}),
+        # A pair set up to be promoted by hand.
+        ("no_witnesses", {}),
+        ("", {}),
+    ],
+)
+def test_a_standby_that_would_not_take_over_by_itself_is_a_problem_but_for_a_pair_without_witnesses(
+    installation, monkeypatch, problem, expected
+):
+    takeover = {"witnesses": ["10.0.0.2"], "problem": problem}
+    following = {"peer": "standby.example.org:5432", "problem": "", "address": None}
+    monkeypatch.setattr(watch.standby, "state", lambda: following | {"takeover": takeover})
+    assert watch.found() == expected
+
+
+def test_a_standby_that_would_not_take_over_is_told_as_a_warning_once_it_has_held(
+    installation, monkeypatch
+):
+    admin = User.objects.create_superuser("ivo@example.com", "x")
+    takeover = {"witnesses": ["10.0.0.2"], "problem": "blind"}
+    following = {"peer": "s:5432", "problem": "", "address": None, "takeover": takeover}
+    monkeypatch.setattr(watch.standby, "state", lambda: following)
+    monkeypatch.setattr(watch.standby, "peer", lambda: ("s", 5432))
+    monkeypatch.setattr(watch.standby, "shut", lambda: False)
+    checked()
+    assert not installation["told"]
+    aged("takeover", watch.GRACE["takeover"])
+    checked()
+    assert installation["told"] == [([admin.pk], "raised", "takeover")]
+    assert Problem.objects.get().severity == faults.WARNING
+    assert worded("takeover", "hr") == "Pričuvna instalacija ne bi preuzela sama"
+    assert worded("takeover", "en") == "The standby installation would not take over by itself"
+    takeover["problem"] = ""
+    checked()
+    assert list(Entry.objects.order_by("pk").values_list("kind", "detail")) == [
+        (Entry.Kind.PROBLEM, {"problem": "takeover", "error": "blind"}),
+        (Entry.Kind.RESOLVED, {"problem": "takeover"}),
+    ]
+
+
+def test_a_primary_closed_to_writes_keeps_its_problems_as_they_are(installation, monkeypatch):
+    User.objects.create_superuser("ivo@example.com", "x")
+    installation["services"]["converter"] = False
+    checked()
+    aged("service:converter", watch.GRACE["service"])
+    checked()
+    installation["services"]["converter"] = True
+    monkeypatch.setattr(watch.standby, "state", lambda: None)
+    monkeypatch.setattr(watch.standby, "peer", lambda: ("s", 5432))
+    monkeypatch.setattr(watch.standby, "shut", lambda: True)
+    assert watch.read() == [faults.Held()]
+    checked()
+    assert Problem.objects.get().key == "service:converter"
+    assert [event for _, event, _ in installation["told"]] == ["raised"]
+    monkeypatch.setattr(watch.standby, "shut", lambda: False)
+    checked()
+    assert not Problem.objects.exists()
+    assert [event for _, event, _ in installation["told"]] == ["raised", "over"]

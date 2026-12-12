@@ -138,6 +138,7 @@ test('the primary shows whether it holds the pair’s address and who does inste
           error: '',
           problem: 'address_elsewhere',
         },
+        takeover: { witnesses: ['10.0.0.2', '10.0.0.3', '10.0.0.4'], problem: 'blind' },
       },
     }),
   });
@@ -151,6 +152,13 @@ test('the primary shows whether it holds the pair’s address and who does inste
   expect(row.textContent).toContain('10.0.0.10');
   expect(within(section).getByText('Na ovoj instalaciji').closest('tr')!.textContent).toContain(
     'Ne',
+  );
+  expect(section.textContent).toContain(
+    'Pričuvna instalacija ne vidi većinu svjedoka, pa ne bi preuzela kad ova nestane.',
+  );
+  expect(within(section).getByText('Preuzima sama').closest('tr')!.textContent).toContain('Ne');
+  expect(within(section).getByText('Svjedoci').closest('tr')!.textContent).toContain(
+    '10.0.0.2, 10.0.0.3, 10.0.0.4',
   );
 });
 

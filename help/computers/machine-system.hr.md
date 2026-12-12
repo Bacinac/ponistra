@@ -43,7 +43,9 @@ Ponovno pokretanje najprije zaustavlja sve goste, zatim poslužitelj, a gosti ko
 
 ## Ograničenja
 
-- Poslužitelj se ne pokreće ponovno dok traje ažuriranje, prijenos, kopiranje ili vraćanje, dok se gost izrađuje ili uvozi i dok promjena mreže čeka potvrdu; umjesto toga piše razlog. Starija inačica odgovara: {t:machine.restart.unsupported}
+- {t:machine.restart} je onemogućen dok traje ažuriranje, prijenos, kopiranje ili vraćanje, dok se gost izrađuje ili uvozi i dok promjena mreže čeka potvrdu; razlog koji navodi poslužitelj stoji crveno ispod. Starija inačica odgovara: {t:machine.restart.unsupported}
+- Usmjernik koji drži adrese svog para dok ih drugi usmjernik ne bi preuzeo i poslužitelj čiji gost ima pričuvnu kopiju koja još nije napravljena ili je starija od tri svoja intervala to crveno kažu uz {t:machine.restart}, riječima poslužitelja. Potvrda ponavlja svaki razlog s onim što slijedi, {t:machine.restart.forced.pair} ili {t:machine.restart.forced.copy} Nakon potvrde poslužitelj se ipak ponovno pokreće.
+- Stariji Ponistra OS takve razloge ne daje prije pritiska; na usmjerniku koji drži adrese svog para stranica tada kaže: {t:machine.pair.peer.outdated}
 - Računalo se u Ponistru upisuje samo sa svoje stranice, ne kroz Ponistru.
 - {t:machine.ponistra.enroll} pod {t:machine.ponistra.here} odbija se dok netko ne upiše prikazani kod i ne postane administrator. Gost koji je postavila starija inačica poslužitelja ovdje ne pokazuje adresu; upišite ga kodom iz Infre.
 - Radna stanica na ovoj stranici nema ponovno pokretanje.

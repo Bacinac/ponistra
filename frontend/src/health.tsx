@@ -75,8 +75,18 @@ export type StandbyProblem =
 
 type AddressProblem = 'address_silent' | 'address_failed' | 'address_elsewhere' | 'address_free';
 
+type TakeoverProblem =
+  | 'closed'
+  | 'no_witnesses'
+  | 'takeover_silent'
+  | 'old_pair'
+  | 'blind'
+  | 'no_keeper'
+  | 'other_release';
+
 /** The standby as the primary sees it: lags in seconds, `at` the last moment the standby holds;
-    `address` the pair's own in the local network, where it has one. */
+    `address` the pair's own in the local network, where it has one, and `takeover` whether the
+    standby takes over by itself when this installation is lost. */
 interface Standby {
   peer: string;
   database: { at: string | null; lag: number; behind: number } | null;
@@ -90,6 +100,7 @@ interface Standby {
     error: string;
     problem: AddressProblem | '';
   } | null;
+  takeover: { witnesses: string[]; problem: TakeoverProblem | '' } | null;
 }
 
 /** Everything a new server needs to bring the installation back from the bucket, shown once. */
@@ -465,7 +476,7 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
 
 function StandbySection({ standby }: { standby: Standby }) {
   const { t, formatDate, formatDuration, formatNumber } = useI18n();
-  const { database, files, problem, address } = standby;
+  const { database, files, problem, address, takeover } = standby;
   return (
     <Section heading={t('health.standby')}>
       {problem && (
@@ -480,6 +491,9 @@ function StandbySection({ standby }: { standby: Standby }) {
           {address.problem === 'address_failed' ? ` ${address.error}` : ''}
           {address.problem === 'address_elsewhere' ? ` ${address.elsewhere}` : ''}
         </p>
+      )}
+      {takeover?.problem && takeover.problem !== 'no_witnesses' && (
+        <p className="text-sm text-danger">{t(`health.standby.takeover.${takeover.problem}`)}</p>
       )}
       <Rows
         rows={[
@@ -500,6 +514,17 @@ function StandbySection({ standby }: { standby: Standby }) {
                       : 'health.standby.addressHere.no',
                   ),
                 ],
+              ] as [string, string][])
+            : []),
+          ...(takeover
+            ? ([
+                [
+                  t('health.standby.takeover'),
+                  t(
+                    takeover.problem ? 'health.standby.takeover.no' : 'health.standby.takeover.yes',
+                  ),
+                ],
+                [t('health.standby.witnesses'), takeover.witnesses.join(', ') || '–'],
               ] as [string, string][])
             : []),
         ]}

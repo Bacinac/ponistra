@@ -5,7 +5,7 @@
   "quiet": [],
   "describes": {
     "frontend/src/computers/page.tsx#SecretPart": "c6ecb85da5a7",
-    "frontend/src/machines/Image.tsx#ImageParts": "2944c3600fc5",
+    "frontend/src/machines/Image.tsx#ImageParts": "370371de1619",
     "ponistra-os:image/base/files/usr/libexec/ponistra-os/status": "53d698a26a5d",
     "ponistra-os:image/base/files/usr/lib/dracut/modules.d/90ponistra-unlock/sshd_config": "9126af70c1ed",
     "ponistra-os:agent/main.go#account": "a79e57ac125d",

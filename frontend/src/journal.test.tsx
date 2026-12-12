@@ -85,3 +85,69 @@ test('an administrator reads the journal newest first, older pages on asking, na
   await user.selectOptions(screen.getByLabelText('Osoba'), 'Ana Horvat');
   await waitFor(() => expect(asked).toContain('group=sign_ins&user=2'));
 });
+
+test('an order to a computer names who gave it, the computer and the order, and a change of the primary its cause', async () => {
+  const asked: string[] = [];
+  serve({
+    'GET /api/users': () => ({ users: [ivo, ana], groups: [] }),
+    'GET /api/journal': (request) => {
+      asked.push(new URL(request.url).searchParams.toString());
+      return {
+        entries: [
+          entry(9, 'machine_ordered', {
+            actor: ivo,
+            address: '198.51.100.7',
+            detail: { computer: 'prd', order: 'machine.restart' },
+          }),
+          entry(8, 'machine_ordered', {
+            actor: ana,
+            detail: { computer: 'dev', order: 'image.update' },
+          }),
+          entry(7, 'machine_ordered', {
+            actor: ivo,
+            detail: { computer: 'prd', order: 'pair.take' },
+          }),
+          entry(6, 'machine_ordered', {
+            actor: ivo,
+            detail: { computer: 'dev', order: 'copy.start', guest: 'web 1' },
+          }),
+          entry(5, 'machine_ordered', {
+            actor: ivo,
+            detail: { computer: 'prd', order: 'copy.return', guest: 'web' },
+          }),
+          entry(4, 'primary_changed', { detail: { cause: 'handover', peer: '10.0.0.5:5432' } }),
+          entry(3, 'primary_changed', { detail: { cause: 'promote', peer: '10.0.0.5:5432' } }),
+          entry(2, 'primary_changed', { detail: { cause: 'takeover', peer: '' } }),
+          entry(1, 'problem', { detail: { problem: 'takeover', error: 'blind' } }),
+        ],
+        next: null,
+      };
+    },
+  });
+  const { user } = open('/journal', { is_admin: true });
+
+  await screen.findByText('198.51.100.7');
+  const rows = within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .slice(1)
+        .map((cell) => cell.textContent),
+    );
+  expect(rows).toEqual([
+    ['Ivo Bošković', 'Nalog računalu: prd, ponovno pokretanje', '198.51.100.7'],
+    ['Ana Horvat', 'Nalog računalu: dev, ažuriranje sustava', ''],
+    ['Ivo Bošković', 'Nalog računalu: prd, preuzimanje adresa para', ''],
+    ['Ivo Bošković', 'Nalog računalu: dev, pokretanje pričuvne kopije, web 1', ''],
+    ['Ivo Bošković', 'Nalog računalu: prd, povratak s pričuvne kopije, web', ''],
+    ['Ponistra', 'Glavna instalacija promijenjena: uredna primopredaja, prije 10.0.0.5:5432', ''],
+    ['Ponistra', 'Glavna instalacija promijenjena: ručno promicanje, prije 10.0.0.5:5432', ''],
+    ['Ponistra', 'Glavna instalacija promijenjena: samostalno preuzimanje nakon pada glavne', ''],
+    ['Ponistra', 'Problem: Pričuvna instalacija ne bi preuzela sama', ''],
+  ]);
+
+  await user.selectOptions(screen.getByLabelText('Vrsta'), 'Računala i par');
+  await waitFor(() => expect(asked).toContain('group=machines'));
+});

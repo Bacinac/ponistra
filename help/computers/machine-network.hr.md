@@ -30,6 +30,7 @@
 1. Na usmjerniku koji adrese lokacije dijeli s drugim, ispod mreže stoji {t:machine.pair}: njegova {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} ili {t:machine.pair.role.fenced}), {t:machine.pair.reason} koji poslužitelj za nju navodi, redak {t:machine.pair.holder} dok ih ima drugi usmjernik te {t:machine.addresses} para, sive dok ih ovaj poslužitelj ne drži.
 2. Na strani koja adrese ne drži pritisnite {t:machine.pair.take}. Stranica pita {t:machine.pair.takeHeading} i upozorava: {t:machine.pair.takeText}
 3. Stranica par prati pola minute i pokazuje novu ulogu i njezin razlog. Odbijanje stoji crveno ispod.
+4. Na strani koja adrese drži {t:machine.pair.peer} kaže je li drugi {t:machine.pair.peer.ready} ili {t:machine.pair.peer.notReady}, s razlogom koji navodi poslužitelj ispod.
 
 ## Kako radi
 
@@ -45,6 +46,8 @@ Adrese para ostaju kod usmjernika koji ih drži dok on ne zakaže; usmjernik koj
 
 - {t:machine.pair.take} nudi se samo dok obje veze poslužitelja, prema LAN-u i prema internetu, odgovaraju; strana koja adrese drži tog gumba nema, a poslužitelj bez para nema ni odjeljak {t:machine.pair}.
 - Na starijem Ponistra OS-u nalog se odbija porukom: {t:machine.pair.outdated}
+- Dok drugi usmjernik nije spreman, strana koja adrese drži upozorava prije ponovnog pokretanja i ažuriranja sa svoje stranice {t:machine.page.system}. Usmjernik koji se tek pokrenuo spreman je deset minuta kasnije.
+- Stariji Ponistra OS ne javlja je li drugi usmjernik spreman; umjesto retka {t:machine.pair.peer} stranica kaže: {t:machine.pair.peer.outdated}
 
 - Poslužitelj se ne pokreće ponovno dok promjena mreže čeka potvrdu.
 - S {t:machine.network.everyPort} poslužitelj nema ni most ni VLAN-ove; za njih odaberite jedan priključak. Ostali žičani priključci tada ostaju uključeni bez adrese.

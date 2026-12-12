@@ -1,12 +1,12 @@
 # Journal
 
-The journal records what happened to the installation as a whole: sign-ins and failed sign-ins, changes to users, groups and keys, the administrator's settings and the problems Ponistra found by itself.
+The journal records what happened to the installation as a whole: sign-ins and failed sign-ins, changes to users, groups and keys, the administrator's settings, the problems Ponistra found by itself, orders to computers and a change of the primary installation.
 
 ## How to use it
 
 1. Open {t:admin.title} and choose {t:journal.title}.
 2. Entries stand newest first. Each shows {t:log.when}, {t:log.who}, {t:log.what} and the {t:journal.address} the request came from.
-3. Under {t:journal.group}, choose {t:journal.group.all}, {t:journal.group.sign_ins}, {t:journal.group.accounts}, {t:journal.group.settings} or {t:journal.group.health}.
+3. Under {t:journal.group}, choose {t:journal.group.all}, {t:journal.group.sign_ins}, {t:journal.group.accounts}, {t:journal.group.settings}, {t:journal.group.health} or {t:journal.group.machines}.
 4. Under {t:journal.person}, choose a user to see only what they did or what was done to them, or {t:journal.everyone}.
 5. For entries older than those shown, press {t:journal.more} at the bottom of the list.
 
@@ -24,6 +24,8 @@ Under {t:journal.group.settings}: {t:journal.kind.policy_changed}, {t:journal.ki
 
 Under {t:journal.group.health}: {t:journal.kind.problem} and {t:journal.kind.resolved}, which Ponistra writes itself, so it is named as the user.
 
+Under {t:journal.group.machines}: {t:journal.kind.machine_ordered}, with the person who gave it, the computer's name and the order ({t:journal.order.machine.restart}, {t:journal.order.image.update}, {t:journal.order.image.rollback}, {t:journal.order.image.channel}, {t:journal.order.image.role}, {t:journal.order.pair.take}, {t:journal.order.copy.start} or {t:journal.order.copy.return}, with the guest's name when the order is about its copy), and {t:journal.kind.primary_changed}, with the way the standby installation became the primary ({t:journal.cause.handover}, {t:journal.cause.promote} or {t:journal.cause.takeover}) and the address of the primary before it. Ponistra writes a change of the primary installation itself.
+
 ### Keeping and privacy
 
 The journal is kept for a year; the next sign-in deletes older entries. Passwords, keys and secrets are never written. When a user is erased, their sign-ins, sign-outs, keys and the failed sign-ins under their address go with them, and what they did to others as an administrator stays without their name. A person's data export carries their journal entries too.
@@ -33,11 +35,12 @@ The journal refreshes itself as soon as something new happens. Who opened, downl
 ## Limits
 
 - Only an administrator opens the journal.
-- Changes made by commands on the server, not through Ponistra, are not written.
+- Changes made by commands on the server, not through Ponistra, are not written, except a change of the primary installation.
 - The address is the one the proxy in front of Ponistra hands it; behind a proxy that does not, the proxy's own address is written.
 
 ## Related
 
 - [System health](help:admin/health)
+- [Standby installation](help:admin/standby)
 - [Users](help:admin/users)
 - [Sign-in and sharing rules](help:admin/policy)

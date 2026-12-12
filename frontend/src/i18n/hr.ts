@@ -61,6 +61,11 @@ export const hr = {
   'machine.standby.answers': 'Javlja se',
   'machine.standby.silent': 'Ne javlja se',
   'machine.standby.startCopy': 'Pokreni pričuvu',
+  'machine.standby.return': 'Vrati s kopije',
+  'machine.standby.returnText':
+    'Kopija se zaustavlja i prenosi natrag preko gosta na ovom računalu. Prekida se sve što u njoj radi, a ono što je gost ovdje zapisao otkako je kopija pokrenuta gubi se.',
+  'machine.standby.returnOutdated':
+    'Ažurirajte Ponistra OS na ovom računalu da biste gosta mogli vratiti s kopije.',
   'machine.standby.targets': 'Računala koja čuvaju pričuvne kopije',
   'machine.standby.addTarget': 'Dodaj računalo',
   'machine.standby.removeTarget': 'Ukloni računalo',
@@ -71,6 +76,7 @@ export const hr = {
   'machine.task.iso.delete': 'Brisanje ISO-a',
   'machine.task.transfer.receive': 'Primanje gostiju',
   'machine.task.transfer.send': 'Slanje gostiju',
+  'machine.task.transfer.standby.return': 'Povratak gosta s kopije',
   'machine.pages': 'Stranice računala',
   'machine.page.overview': 'Pregled',
   'machine.page.pressure': 'Opterećenje',
@@ -504,6 +510,15 @@ export const hr = {
     'Svaka veza kroz usmjernik prekida se dok adrese prelaze na ovo računalo.',
   'machine.pair.outdated':
     'Ažurirajte Ponistra OS na ovom računalu da biste adrese para mogli preuzeti ručno.',
+  'machine.pair.peer': 'Drugi usmjernik',
+  'machine.pair.peer.ready': 'spreman preuzeti',
+  'machine.pair.peer.notReady': 'nije spreman',
+  'machine.restart.forced.copy':
+    'Nastavite li, a poslužitelj se ne vrati, gost nastavlja s te kopije.',
+  'machine.restart.forced.pair':
+    'Nastavite li, adrese nitko ne preuzima: kad se ovo računalo ponovno pokrene, lokacija je bez mreže dok se ono ne vrati.',
+  'machine.pair.peer.outdated':
+    'Ažurirajte Ponistra OS na ovom računalu: ova inačica ne javlja je li drugi usmjernik para spreman preuzeti adrese, pa ponovno pokretanje i ažuriranje na to ne upozoravaju.',
   'machine.network.link': 'Sučelje',
   'machine.network.kind': 'Vrsta',
   'machine.network.mac': 'MAC',
@@ -4057,6 +4072,7 @@ export const hr = {
   'health.problem.replaced': 'Stara glavna instalacija čeka da postane pričuvna',
   'health.problem.telegram': 'Telegram ne prima poruke',
   'health.problem.address': 'Adresa instalacije nije na glavnoj',
+  'health.problem.takeover': 'Pričuvna instalacija ne bi preuzela sama',
   'health.problem.source': 'Izvor korisnika se ne može pročitati',
   'journal.title': 'Dnevnik',
   'journal.group': 'Vrsta',
@@ -4067,6 +4083,7 @@ export const hr = {
   'journal.group.accounts': 'Korisnici i ključevi',
   'journal.group.settings': 'Postavke',
   'journal.group.health': 'Stanje sustava',
+  'journal.group.machines': 'Računala i par',
   'journal.address': 'Adresa',
   'journal.more': 'Starije',
   'journal.none': 'Nema upisa.',
@@ -4102,6 +4119,8 @@ export const hr = {
   'journal.kind.setting_changed': 'Promijenjena postavka',
   'journal.kind.problem': 'Problem',
   'journal.kind.resolved': 'Riješeno',
+  'journal.kind.machine_ordered': 'Nalog računalu',
+  'journal.kind.primary_changed': 'Glavna instalacija promijenjena',
   'journal.way.password': 'lozinkom',
   'journal.way.passkey': 'pristupnim ključem',
   'journal.way.oidc': 'putem OpenID Connecta',
@@ -4140,6 +4159,18 @@ export const hr = {
   'journal.change.removed': 'uklonjeno',
   'journal.on': 'uključeno',
   'journal.off': 'isključeno',
+  'journal.order.machine.restart': 'ponovno pokretanje',
+  'journal.order.image.update': 'ažuriranje sustava',
+  'journal.order.image.rollback': 'povratak na prethodni sustav',
+  'journal.order.image.channel': 'kanal ažuriranja',
+  'journal.order.image.role': 'promjena uloge',
+  'journal.order.pair.take': 'preuzimanje adresa para',
+  'journal.order.copy.start': 'pokretanje pričuvne kopije',
+  'journal.order.copy.return': 'povratak s pričuvne kopije',
+  'journal.cause.handover': 'uredna primopredaja',
+  'journal.cause.promote': 'ručno promicanje',
+  'journal.cause.takeover': 'samostalno preuzimanje nakon pada glavne',
+  'journal.was': 'prije',
   'health.queue.jobs': 'Uvoz, izvoz i izrada datoteka',
   'health.queue.ocr': 'Prepoznavanje teksta',
   'health.queue.text': 'Čitanje teksta datoteka',
@@ -4212,6 +4243,22 @@ export const hr = {
   'health.standby.problem.address_elsewhere':
     'Adresu para drži drugi uređaj, a pričuvna instalacija ne potvrđuje da je ova glavna:',
   'health.standby.problem.address_free': 'Adresa para nije na ovoj instalaciji.',
+  'health.standby.takeover': 'Preuzima sama',
+  'health.standby.takeover.yes': 'Da',
+  'health.standby.takeover.no': 'Ne',
+  'health.standby.witnesses': 'Svjedoci',
+  'health.standby.takeover.closed':
+    'Ova instalacija ne prima upise jer ne vidi ni svjedoke ni pričuvnu instalaciju.',
+  'health.standby.takeover.takeover_silent':
+    'Pričuvna instalacija ne javlja bi li preuzela kad ova nestane.',
+  'health.standby.takeover.old_pair':
+    'Pričuvna instalacija ne može pitati svjedoke, pa ne preuzima sama.',
+  'health.standby.takeover.blind':
+    'Pričuvna instalacija ne vidi većinu svjedoka, pa ne bi preuzela kad ova nestane.',
+  'health.standby.takeover.no_keeper':
+    'Na pričuvnom poslužitelju ne radi čuvar para, pa pričuvna instalacija ne preuzima sama.',
+  'health.standby.takeover.other_release':
+    'Pričuvna instalacija nije na istom izdanju, pa ne preuzima sama.',
   'health.kit.title': 'Paket za oporavak',
   'health.kit.note':
     'Ključ za nuždu prikazuje se samo sada. Spremite paket izvan ovog poslužitelja, primjerice u upravitelj lozinki ili ispisan u sef: s njim se instalacija naredbom ponistra recover vraća na novom poslužitelju i kad ovoga više nema.',

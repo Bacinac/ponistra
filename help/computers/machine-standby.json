@@ -4,7 +4,7 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/machines/Standby.tsx#GuestStandby": "6b64913420a8",
+    "frontend/src/machines/Standby.tsx#GuestStandby": "fde89777df9b",
     "frontend/src/machines/Standby.tsx#EditStandby": "07cb467248cc",
     "frontend/src/machines/Standby.tsx#StandbyCopies": "75a689e30b9d",
     "frontend/src/machines/Standby.tsx#CopyTable": "3ba4aa6ed325",

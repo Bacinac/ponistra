@@ -8,6 +8,7 @@ import {
   joined,
   standbyPath,
   STARTS,
+  unsupported,
   targetPath,
   useGuest,
   useGuests,
@@ -58,10 +59,17 @@ export function GuestStandby({ guest }: { guest: string }) {
     (api) => api.send('DELETE', standbyPath(guest)),
     () => setRemoving(false),
   );
+  const [returning, setReturning] = useState(false);
+  const back = useMachineWrite(
+    (api) => api.send('POST', `${standbyPath(guest)}/return`, {}),
+    () => setReturning(false),
+  );
   return (
     <Loaded query={standbys}>
       {(all) => {
         const standby = all.find((each) => each.guest === guest);
+        // The copy is the guest by now, and only a return makes the one here the guest again.
+        const away = standby?.copy === 'runs' || standby?.copy === 'ran';
         return (
           <section className={card} aria-label={t('machine.standby')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -70,6 +78,11 @@ export function GuestStandby({ guest }: { guest: string }) {
                 {standby?.held && <Held reason={standby.held} />}
               </h2>
               <div className="flex flex-wrap gap-2">
+                {away && (
+                  <Button disabled={back.isPending} onClick={() => setReturning(true)}>
+                    {t('machine.standby.return')}
+                  </Button>
+                )}
                 {standby && (
                   <Button onClick={() => setRemoving(true)}>{t('machine.standby.remove')}</Button>
                 )}
@@ -113,6 +126,21 @@ export function GuestStandby({ guest }: { guest: string }) {
                 standby={standby}
                 onClose={() => setEditing(false)}
               />
+            )}
+            {unsupported(back.error) ? (
+              <Problem message={t('machine.standby.returnOutdated')} />
+            ) : (
+              <Failure error={back.error} />
+            )}
+            {returning && (
+              <ConfirmDialog
+                heading={`${t('machine.standby.return')}: ${named}`}
+                confirmLabel={t('machine.standby.return')}
+                onClose={() => setReturning(false)}
+                onConfirm={() => back.mutate(undefined)}
+              >
+                {t('machine.standby.returnText')}
+              </ConfirmDialog>
             )}
             {removing && (
               <ConfirmDialog

@@ -11,8 +11,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /usr/local/bin/uv
 COPY --from=restic/restic:0.20.0 /usr/bin/restic /usr/local/bin/restic
 # The pair's address (apps/backups/lan.py): the same ponistra-pair that holds a site's floating
 # addresses in Ponistra OS, a static binary with the licences of what it links.
-COPY --from=ghcr.io/bacinac/ponistra-pair:0.2.68 /ponistra-pair /usr/local/bin/ponistra-pair
-COPY --from=ghcr.io/bacinac/ponistra-pair:0.2.68 /licenses /usr/share/licenses/ponistra-pair
+COPY --from=ghcr.io/bacinac/ponistra-pair:0.2.142 /ponistra-pair /usr/local/bin/ponistra-pair
+COPY --from=ghcr.io/bacinac/ponistra-pair:0.2.142 /licenses /usr/share/licenses/ponistra-pair
 RUN apt-get update \
     && apt-get install -y --no-install-recommends locales postgresql-common openssh-client libnss-wrapper \
     && localedef -i en_US -c -f UTF-8 -A /usr/share/locale/locale.alias en_US.UTF-8 \

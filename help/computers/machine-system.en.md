@@ -43,7 +43,9 @@ A restart stops every guest first, then the server, and the guests that start wi
 
 ## Limits
 
-- The server does not restart while an update, a transfer, a backup or a restore runs, a guest is being made or imported, or a network change waits to be confirmed; the page gives the reason instead. An older version answers: {t:machine.restart.unsupported}
+- {t:machine.restart} is disabled while an update, a transfer, a backup or a restore runs, a guest is being made or imported, or a network change waits to be confirmed; the server's reason stands in red below. An older version answers: {t:machine.restart.unsupported}
+- A router that holds its pair's addresses while the other router would not take them over, and a server whose guest has a standby copy not made yet or older than three of its intervals, say so in red beside {t:machine.restart}, in the server's own words. The confirmation repeats each reason with what follows, {t:machine.restart.forced.pair} or {t:machine.restart.forced.copy} Confirmed, the server restarts all the same.
+- An older Ponistra OS gives no such reasons before the restart is pressed; on a router that holds its pair's addresses the page then says: {t:machine.pair.peer.outdated}
 - A computer enrolls in Ponistra only from its own page, not through Ponistra.
 - {t:machine.ponistra.enroll} under {t:machine.ponistra.here} is refused until someone has entered the code shown and become the administrator. A guest set up by an older version of the server shows no address here; enroll it with a code from Infra.
 - A workstation has no restart on this page.

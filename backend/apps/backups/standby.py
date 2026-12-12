@@ -1,6 +1,7 @@
 """The installation's standby (PR): a second installation of the same release on another machine
-that follows this one, to be promoted by hand when this one is lost, and by this one when its
-server goes down in order (ponistra handover). Its Postgres is a hot standby
+that follows this one, promoted by this one when its server goes down in order (ponistra
+handover), by itself when this one is lost while the pair has witnesses (lan.py), and else by
+hand. Its Postgres is a hot standby
 streaming the WAL through the replication slot SLOT, and its follower fetches the files the
 replicated database names. Both reach this installation's Postgres at the peer's address as the
 role ROLE, over TLS with the password bound to the channel, the password derived from the
@@ -34,6 +35,8 @@ from apps.blobs import store
 from apps.blobs.models import Blob
 from apps.core.asyncdb import database
 from apps.core.views import shipped
+from apps.journal import entries
+from apps.journal.entries import Kind
 
 from .models import Standby
 
@@ -65,6 +68,11 @@ CHANNEL = "standby"
 # every few seconds (compose.yaml).
 KEEPER = Path("/keeper/ready")
 KEEPER_SILENT = timedelta(seconds=15)
+# The advisory lock a primary's command holds on its standby while it takes Postgres down on
+# purpose, as its two keys.
+HOLD = (7646, 1)
+# What a standby that took over by itself leaves in Standby.takeover for promoted to find.
+TAKEN = "taken"
 
 
 @dataclass(frozen=True)
@@ -98,7 +106,7 @@ def password() -> str:
     return hmac.new(settings.SECRET_KEY.encode(), PURPOSE, hashlib.sha256).hexdigest()
 
 
-def conninfo(host: str, port: int) -> str:
+def conninfo(host: str, port: int, timeout: int = TIMEOUT) -> str:
     """How the peer is reached as ROLE: TLS, and SCRAM bound to the TLS channel, so a server
     in between that does not know the password cannot pose as the peer though its certificate
     is its own."""
@@ -110,7 +118,7 @@ def conninfo(host: str, port: int) -> str:
         password=password(),
         sslmode="require",
         channel_binding="require",
-        connect_timeout=TIMEOUT,
+        connect_timeout=timeout,
         keepalives_idle=10,
         keepalives_interval=5,
         keepalives_count=3,
@@ -142,14 +150,14 @@ def replaced(own: Side, other: Side) -> bool:
     return other.system == own.system and not other.recovering and other.timeline > own.timeline
 
 
-def asked(quiet: bool = False) -> Side | None:
+def asked(quiet: bool = False, timeout: int = TIMEOUT) -> Side | None:
     """The peer's side, none while it cannot be reached; quiet for a caller asking often, which
     tells of the peer only as it comes and goes."""
     found = peer()
     if found is None:
         return None
     try:
-        with psycopg.connect(conninfo(*found)) as other, other.cursor() as cursor:
+        with psycopg.connect(conninfo(*found, timeout)) as other, other.cursor() as cursor:
             return side(cursor)
     except psycopg.Error as failed:
         if not quiet:
@@ -202,6 +210,99 @@ def fenced(own: Side, other: Side) -> Standby | None:
     return found
 
 
+# What the address service (lan.py) does to the database as it guards the pair.
+
+
+def writing(cursor) -> None:
+    """The session's own writes let through a closed Postgres: the service's notes and reports."""
+    cursor.execute("SET default_transaction_read_only = off")
+
+
+def closed(shut: bool) -> None:
+    """Postgres closed to writes, or opened again. Closed, every session starts its transactions
+    read-only from the reload on, and the open connections end, so that what was being written
+    is not committed after it; the standby's stream is no client's and stays."""
+    with connection.cursor() as cursor:
+        if shut:
+            cursor.execute("ALTER SYSTEM SET default_transaction_read_only = on")
+        else:
+            cursor.execute("ALTER SYSTEM RESET default_transaction_read_only")
+        cursor.execute("SELECT pg_reload_conf()")
+        if shut:
+            cursor.execute(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                "WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()"
+            )
+
+
+def shut() -> bool:
+    """Whether Postgres is closed to writes, as a session that set nothing finds it."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT reset_val = 'on' FROM pg_settings WHERE name = 'default_transaction_read_only'"
+        )
+        return cursor.fetchone()[0]
+
+
+def streaming() -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT status = 'streaming' FROM pg_stat_wal_receiver")
+        found = cursor.fetchone()
+    return bool(found and found[0])
+
+
+def held() -> bool:
+    """Whether the primary asked this standby not to take over while it is down on purpose
+    (deploy/ponistra's `held`): a session of its holds HOLD here for as long."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND classid = %s "
+            "AND objid = %s AND granted)",
+            HOLD,
+        )
+        return cursor.fetchone()[0]
+
+
+def migrated() -> str:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT version FROM backups_migrated")
+        found = cursor.fetchone()
+    return found[0] if found else ""
+
+
+def taken_over() -> None:
+    """The standby's database promoted by its own address service, the primary lost: with the
+    slot the old primary follows from once it is back, made first as in a handover. The keeper
+    beside it sees the promotion and starts the rest (ponistra promote)."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots "
+            "WHERE slot_name = %s AND NOT active",
+            [SLOT],
+        )
+        cursor.execute("SELECT pg_create_physical_replication_slot(%s, true)", [SLOT])
+        cursor.execute("SELECT pg_promote(true, 30)")
+        if not cursor.fetchone()[0]:
+            raise RuntimeError("Postgres was not promoted within 30 s")
+        writing(cursor)
+    Standby.objects.update_or_create(pk=1, defaults={"takeover": TAKEN})
+
+
+def told(unready: str) -> bool:
+    """Written on the primary: why this standby would not take over by itself, empty when it
+    would; false while the primary does not take it."""
+    found = peer()
+    try:
+        with psycopg.connect(conninfo(*found, 2), autocommit=True) as primary:
+            primary.execute(
+                "UPDATE backups_standby SET takeover = %s, takeover_at = now() WHERE id = 1",
+                [unready],
+            )
+        return True
+    except psycopg.Error:
+        return False
+
+
 async def watch() -> None:
     """Asks the peer every LOOK while the server runs, and ends the server once it was replaced:
     the container starts again and waits at the entrypoint's fence."""
@@ -248,7 +349,7 @@ def allowed() -> None:
         cursor.execute(f"GRANT SELECT (id) ON backups_standby TO {ROLE}")
         cursor.execute(
             "GRANT UPDATE (files_at, files_missing, files_behind, files_error, files_through, "
-            f"release) ON backups_standby TO {ROLE}"
+            f"release, takeover, takeover_at) ON backups_standby TO {ROLE}"
         )
         cursor.execute("SELECT wal_status FROM pg_replication_slots WHERE slot_name = %s", [SLOT])
         slot = cursor.fetchone()
@@ -282,13 +383,17 @@ def forgotten() -> None:
     Standby.objects.filter(pk=1, replaced_at__isnull=True).delete()
 
 
-def promoted() -> list[str]:
+def promoted(cause: str = "promote") -> list[str]:
     """Settles a promoted standby: drops the reports its follower and the primary's address
-    service wrote on its primary's side, which are no longer of anything, and points the
-    installation's names at it; returns those left to point by hand. Its peer is now the primary
-    it replaced, for which watch keeps a slot here against when it comes back as this one's
-    standby."""
+    service wrote on its primary's side, which are no longer of anything, writes the change into
+    the journal and points the installation's names at it; returns those left to point by hand.
+    Its peer is now the primary it replaced, for which watch keeps a slot here against when it
+    comes back as this one's standby. The cause is as ponistra promote found it, `handover` or
+    `promote`, but for a database its own address service promoted, which left TAKEN."""
     from apps.network import address
+
+    if Standby.objects.filter(pk=1, takeover=TAKEN).exists():
+        cause = "takeover"
 
     Standby.objects.filter(pk=1).update(
         files_at=None,
@@ -297,11 +402,14 @@ def promoted() -> list[str]:
         files_error="",
         files_through="",
         release="",
+        takeover="",
+        takeover_at=None,
         address_at=None,
         address_held=False,
         address_elsewhere="",
         address_error="",
     )
+    entries.wrote(Kind.PRIMARY_CHANGED, peer=shown(found) if (found := peer()) else "", cause=cause)
     return address.taken()
 
 
@@ -372,6 +480,7 @@ def state() -> dict | None:
         "files": files,
         "problem": reason,
         "address": lan.state(row),
+        "takeover": lan.readiness(row),
     }
 
 

@@ -23,6 +23,12 @@ Pričuva gosta drži njegovu zaustavljenu kopiju na drugom poslužitelju, staru 
 2. Gost kojeg poslužitelj drži zaustavljenim jer mu kopija radi ili je radila označen je kao zadržan, s razlogom kad pokazivač stane iznad i pod {t:machine.standby.heldWhy}.
 3. Poslužitelj koji drži kopije navodi ih na stranici {t:machine.page.guests} pod {t:machine.standby.copies}: {t:machine.standby.source}, {t:machine.standby.age} kopije i {t:machine.standby.sourceState}, {t:machine.standby.answers} ili {t:machine.standby.silent}.
 
+### Povratak gosta s kopije
+
+1. Na stranici poslužitelja s kojeg je gost došao otvorite gosta i njegovu pričuvu. Dok kopija radi ili je radila, uz {t:machine.standby.remove} stoji {t:machine.standby.return}.
+2. Pritisnite ga. Potvrda nosi naziv gosta i upozorava: {t:machine.standby.returnText}
+3. Potvrdite s {t:machine.standby.return}. Zadaci poslužitelja pokazuju kako teče; odbijanje stoji crveno u odjeljku.
+
 ### Ručno pokretanje kopije
 
 1. Na stranici poslužitelja koji drži kopiju otvorite {t:machine.page.guests}.
@@ -34,12 +40,16 @@ Svaki interval gostov poslužitelj snima gosta i njegove diskove i šalje ono š
 
 Kopija s načinom {t:machine.standby.start.auto} sama se pokreće samo na aktivnoj strani para usmjernika, kad joj izvor šuti 30 sekundi. Kopija s načinom {t:machine.standby.start.manual} čeka {t:machine.standby.startCopy}. Kad je kopija jednom radila, gostov poslužitelj po povratku drži gosta zaustavljenim, pa nikad ne rade oba odjednom; kopija je od tada gost.
 
+Povratak prenosi kopiju natrag preko gosta na njegovu poslužitelju: kopija koja radi prenosi se jednom dok radi, zaustavlja se i prenosi još jednom, a gost se ovdje pokreće ako je kopija radila. Ništa se od dvoga ne spaja, pa nestaje ono što je gost ovdje zapisao nakon pokretanja kopije. Kopija je zatim opet zaustavljena kopija, a kopiranje se nastavlja.
+
 ## Ograničenja
 
 - Ponistra nudi samo poslužitelje kojima upravljate i koji su s njom povezani; svaki drugi spaja se na vlastitoj stranici poslužitelja, njegovim tokenom.
 - Poslužitelj mora dosegnuti Incus drugoga na vratima 8443.
 - Drugi poslužitelj treba mreže koje gost koristi; disk s uređaja poslužitelja ne može se kopirati.
 - {t:machine.standby.startCopy} postoji samo na vlastitoj stranici poslužitelja, nikad kroz Ponistru.
+- Gost se ne vraća dok radi na svom poslužitelju, s kopije koja nikad nije radila ni kad drugi poslužitelj kopiju više nema. Radni prostor vraća se samo nalogom svog vlasnika.
+- Na starijem Ponistra OS-u povratak se odbija porukom: {t:machine.standby.returnOutdated}
 
 ## Povezano
 

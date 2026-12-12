@@ -36,8 +36,12 @@
 # answer them ahead.
 #
 # A standby is a second installation on another machine whose database streams the primary's
-# changes and whose files follow them, ready for a person to promote when the primary is lost:
-# with two machines there is no third to judge, so nothing promotes it by itself. A primary back
+# changes and whose files follow them, ready to be promoted when the primary is lost. With two
+# machines there is no third to judge, so it promotes itself only where ponistra pair was given
+# witnesses, addresses of the network both stand in that answer while it works (PONISTRA_WITNESSES
+# answers ahead): the standby takes over once the primary and the pair's address have been silent
+# for 30 seconds while it sees most of the witnesses, and a primary that sees neither them nor its
+# standby for 10 seconds takes no more writes. Without witnesses a person promotes it. A primary back
 # after its standby was promoted serves nothing until ponistra standby makes it the new one's.
 # A primary that goes down in order is no such loss: it hands over first, by the systemd unit
 # ponistra-keeper that pair and standby put on both servers, and follows once it is back.
@@ -422,7 +426,7 @@ update() {
 		copy_out "$version" ponistra ponistra.next
 		exec sh ponistra.next update "$version"
 	fi
-	trap 'rm -f ponistra.next compose.next.yaml' EXIT
+	trap 'rm -f ponistra.next compose.next.yaml; unheld' EXIT
 	if [ -z "$(setting PONISTRA_LIVEKIT_SECRET)" ]; then
 		printf 'PONISTRA_LIVEKIT_SECRET=%s\n' "$(secret 32)" >> .env
 		echo "Meetings from outside the local network need UDP 7882 and TCP 7881 forwarded to this host"
@@ -438,6 +442,8 @@ update() {
 		docker compose start frontend
 		fail "the snapshot before the update failed, so $old stays"
 	}
+	# Postgres and the address service start anew, or the cluster is upgraded: no loss to take over for.
+	held 3600
 	was=$(docker compose config --images postgres)
 	next=$(PONISTRA_VERSION=$version docker compose -f compose.next.yaml config --images postgres)
 	from=$(major "$was")
@@ -547,6 +553,8 @@ restore() {
 		settle "$version"
 		exec sh ponistra restore "${1:-latest}"
 	fi
+	trap unheld EXIT
+	held 3600
 	docker compose stop frontend backend
 	rebuilt "${1:-latest}"
 	if [ "$ran" != "$(setting PONISTRA_VERSION)" ]; then
@@ -687,6 +695,34 @@ holding() {
 	return 1
 }
 
+# The witnesses asked for and written into the database, where both sides read them.
+witnessed() {
+	[ -n "$(setting PONISTRA_ADDRESS)" ] || return 0
+	if [ -z "${PONISTRA_WITNESSES+set}" ]; then
+		current=$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT string_agg(w, ' ') FROM backups_standby, jsonb_array_elements_text(witnesses) AS w")
+		printf 'The witnesses by which the standby takes over by itself when this server is lost: addresses of this network that answer while it works (its switches, its router), an odd number of them, or empty for a standby promoted only by hand [%s]: ' "$current"
+		read -r PONISTRA_WITNESSES
+		PONISTRA_WITNESSES=${PONISTRA_WITNESSES:-$current}
+	fi
+	# shellcheck disable=SC2046
+	docker compose exec -T backend python manage.py standby witnesses $(echo "$PONISTRA_WITNESSES" | tr ',' ' ') >/dev/null || fail "the witnesses are IPv4 addresses, not $PONISTRA_WITNESSES"
+}
+
+# While this command takes Postgres down on purpose, for $1 seconds at most, the standby does not
+# take over: a session on it, reached as $2 says or as the backend does, holds the lock its address
+# service looks for (standby.held), and ends within half a minute of this server going down.
+held() {
+	[ -n "$(setting PONISTRA_PEER)" ] && [ "$(setting PONISTRA_STANDBY)" != yes ] || return 0
+	docker rm -f ponistra_held >/dev/null 2>&1 || true
+	docker compose run -d --rm --no-deps --name ponistra_held -e CONN="${2:-$(standing conninfo)}" --entrypoint sh postgres \
+		-c 'timeout "$1" psql "$CONN" -XAtqc "SET tcp_keepalives_idle = 10; SET tcp_keepalives_interval = 5; SET tcp_keepalives_count = 3; SET client_connection_check_interval = 5000; SELECT pg_advisory_lock_shared(7646, 1), pg_sleep($1)"' - "$1" >/dev/null ||
+		echo "ponistra: $(setting PONISTRA_PEER) could not be told to wait, and takes over if this takes longer than half a minute" >&2
+}
+
+unheld() {
+	docker rm -f ponistra_held >/dev/null 2>&1 || true
+}
+
 # The backend's command on this side of the pair, in a container of its own beside Postgres.
 standing() {
 	docker compose run --rm --no-deps -T --entrypoint python backend manage.py standby "$@"
@@ -707,6 +743,7 @@ pair() {
 	if [ "$1" = none ]; then
 		[ -n "$(setting PONISTRA_PEER)" ] || fail "no standby follows this installation"
 		docker compose exec -T backend python manage.py standby forget || fail "the standby's slot and role could not be dropped"
+		docker compose exec -T backend python manage.py standby witnesses >/dev/null || true
 		unkept
 		paired ""
 		addressed ""
@@ -732,6 +769,7 @@ pair() {
 	volumes
 	started || fail "Ponistra did not start with Postgres published for its standby; docker compose logs postgres backend"
 	allowed
+	witnessed
 	holding || fail "Ponistra runs and its standby may follow, but this installation does not hold the pair's address"
 	echo "Postgres is published on port $(setting PONISTRA_POSTGRES_PORT | grep . || echo 5432); on $1, in a directory holding a copy"
 	echo "of this .env and the ponistra command: sh ponistra standby <the address this server is reached at from there>"
@@ -918,6 +956,9 @@ promote() {
 		exec sh ponistra.next promote
 	fi
 	trap 'rm -f ponistra.next' EXIT
+	# Promoted already, it was handed over or took over by itself, which the database tells apart.
+	cause=handover
+	[ "$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT pg_is_in_recovery()")" != t ] || cause=promote
 	[ "$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT CASE WHEN pg_is_in_recovery() THEN pg_promote(true, 300) ELSE true END")" = t ] ||
 		fail "Postgres was not promoted; docker compose logs postgres"
 	# In place, for the waiting backend, which takes it into the snapshots, has this very file.
@@ -938,7 +979,7 @@ promote() {
 	# this one replaces looks for it.
 	docker compose exec -T postgres psql -U ponistra -qc CHECKPOINT
 	started || fail "the promoted database is the primary's now, but Ponistra $version did not start on it; docker compose logs backend"
-	left=$(docker compose exec -T backend python manage.py standby promoted) || left=$(setting PONISTRA_ALLOWED_HOSTS)
+	left=$(docker compose exec -T backend python manage.py standby promoted "$cause") || left=$(setting PONISTRA_ALLOWED_HOSTS)
 	echo "Ponistra $version runs here as the primary in place of $(setting PONISTRA_PEER). One that handed over follows"
 	echo "by itself; a lost one serves nothing once it is back, until ponistra standby <this server's address> there"
 	[ -z "$left" ] || echo "Point these at this server yourself: $left"
@@ -986,12 +1027,13 @@ handover() {
 	grep -q '^PONISTRA_FRONT=' .env || fail "ponistra pair $peer first asks what the domain is pointed at when this server takes over again"
 	conninfo=$(standing conninfo)
 	docker rm -f ponistra_handover >/dev/null 2>&1 || true
-	trap 'docker rm -f ponistra_handover >/dev/null 2>&1' EXIT
+	trap 'docker rm -f ponistra_handover ponistra_held >/dev/null 2>&1' EXIT
 	docker compose run -d --rm --no-deps --name ponistra_handover -e CONN="$conninfo" --entrypoint sleep postgres 600 >/dev/null
 	if [ -z "$stage" ]; then
 		offered
 		mkdir -p "$KEPT"
 		echo stopping > "$KEPT/handed"
+		held "$LEAVING" "$conninfo"
 		left
 		# On the disk before the peer is told: a power cut now must not forget it.
 		echo told > "$KEPT/handed"
@@ -1077,7 +1119,7 @@ taken_back() {
 	done
 	started || fail "Ponistra did not start; docker compose logs postgres backend"
 	rm -f "$KEPT/handed"
-	docker compose exec -T backend python manage.py standby promoted || true
+	docker compose exec -T backend python manage.py standby promoted promote || true
 	holding || echo "ponistra: this installation runs as the primary without the pair's address; System health tells why" >&2
 	echo "Ponistra runs here again as the primary; what $(setting PONISTRA_PEER) took in since the handover is not in it"
 }
@@ -1165,17 +1207,28 @@ leaving() {
 	PONISTRA_LEAVING=yes sh ponistra handover </dev/null
 }
 
+# Whether the standby takes over by itself, as the witnesses in the database say.
+taking() {
+	[ -n "$(setting PONISTRA_ADDRESS)" ] || return 0
+	found=$(docker compose exec -T postgres psql -U ponistra -Atc "SELECT string_agg(w, ' ') FROM backups_standby, jsonb_array_elements_text(witnesses) AS w" 2>/dev/null) || found=
+	if [ -n "$found" ]; then
+		echo ", which takes over by itself while it sees most of $found"
+	else
+		echo ", promoted only by hand: ponistra pair names witnesses"
+	fi
+}
+
 status() {
 	docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 	echo "installed $(setting PONISTRA_VERSION)"
 	if [ "$(setting PONISTRA_STANDBY)" = yes ]; then
-		echo "the standby of $(setting PONISTRA_PEER)"
+		echo "the standby of $(setting PONISTRA_PEER)$(taking)"
 	elif [ -f "$KEPT/handed" ]; then
 		echo "handed over to $(setting PONISTRA_PEER), and follows it once it answers"
 	elif overtaken; then
 		echo "replaced by $(setting PONISTRA_PEER), so it serves nothing; ponistra standby $(setting PONISTRA_PEER) makes it that installation's standby"
 	elif [ -n "$(setting PONISTRA_PEER)" ]; then
-		echo "followed by the standby at $(setting PONISTRA_PEER)"
+		echo "followed by the standby at $(setting PONISTRA_PEER)$(taking)"
 	fi
 	[ -z "$(setting PONISTRA_ADDRESS)" ] || echo "the pair's address $(setting PONISTRA_ADDRESS)"
 
