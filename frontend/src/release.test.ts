@@ -111,6 +111,19 @@ describe('release', () => {
       expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('a page in sight takes it after a minute untouched, never while the user is at it', async () => {
+      vi.useFakeTimers();
+      const { heardRelease } = await following();
+      heardRelease('2');
+      await vi.advanceTimersByTimeAsync(45_000);
+      document.dispatchEvent(new KeyboardEvent('keydown'));
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(reload).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
     it('waits while something plays', async () => {
       const { heardRelease, takeNewRelease } = await following();
       const video = document.body.appendChild(document.createElement('video'));

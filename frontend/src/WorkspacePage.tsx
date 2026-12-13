@@ -2113,7 +2113,7 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
 
 /** The latest question held atop the chat as one line, opened in full by a click. */
 function PinnedBubble({ said }: { said: Exclude<Said, { role: 'harness' }> }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatTime } = useI18n();
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const text = useRef<HTMLDivElement>(null);
@@ -2131,6 +2131,11 @@ function PinnedBubble({ said }: { said: Exclude<Said, { role: 'harness' }> }) {
       data-pinned
       className={`sticky top-0 z-10 flex max-w-[85%] shrink-0 items-start gap-1 self-end rounded-lg bg-accent py-1 pr-1 pl-3 text-sm text-on-accent shadow-md ${open ? 'max-h-[30%] overflow-y-auto' : ''}`}
     >
+      {said.at && (
+        <time dateTime={said.at} className="shrink-0 py-0.5 text-xs leading-5 opacity-80">
+          {formatTime(new Date(said.at))}
+        </time>
+      )}
       <div
         ref={text}
         onClick={long && !open ? () => setOpen(true) : undefined}
@@ -2836,6 +2841,33 @@ interface Starting {
 
 const LINKED = ['memory', 'hours', 'spend'] as const;
 
+interface Opened {
+  folder: string;
+  name: string;
+}
+
+interface KeptPage {
+  view: View;
+  picked: string | null;
+  terminal: Opened | null;
+}
+
+// The page takes a new release by reloading itself while the owner is away (release.ts), so it
+// keeps what was open in this tab to come back to it.
+const KEPT_PAGE = 'ponistra.projects';
+
+function keptPage(): KeptPage {
+  const kept = JSON.parse(sessionStorage.getItem(KEPT_PAGE) ?? 'null') as KeptPage | null;
+  if (!kept) return { view: 'overview', picked: null, terminal: null };
+  const view =
+    kept.view === 'start' || (kept.view === 'terminal' && !kept.terminal) ? 'overview' : kept.view;
+  return { ...kept, view };
+}
+
+function keepPage(kept: KeptPage): void {
+  sessionStorage.setItem(KEPT_PAGE, JSON.stringify(kept));
+}
+
 /** The views a phone keeps in a menu beside the overview and the conversation. */
 const TUCKED = new Set<Tab>(['terminal', 'memory', 'hours', 'spend']);
 
@@ -2921,18 +2953,20 @@ function Pult({
   const commands = useCommands();
   const [asked, setAsked] = useSearchParams();
   const askedView = LINKED.find((each) => each === asked.get('view')) ?? null;
-  const [view, setView] = useState<View>(askedView ?? 'overview');
+  const [kept] = useState(keptPage);
+  const [view, setView] = useState<View>(askedView ?? kept.view);
   useEffect(() => {
     if (askedView) setView(askedView);
   }, [askedView]);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(kept.picked);
   useEffect(() => {
     const askedChat = asked.get('chat');
     if (!askedChat) return;
     setPicked(askedChat);
     setView('chat');
   }, [asked]);
-  const [terminal, setTerminal] = useState<{ folder: string; name: string } | null>(null);
+  const [terminal, setTerminal] = useState<Opened | null>(kept.terminal);
+  useEffect(() => keepPage({ view, picked, terminal }), [view, picked, terminal]);
   const [starting, setStarting] = useState<Starting | null>(null);
   // The board's agent asks for a new chat with its task written in (useStartChat); the ask is
   // taken off the address, or every reload would ask again.
@@ -2959,6 +2993,7 @@ function Pult({
   }, [asked, named, projects, setAsked]);
   // Wide, the list stands beside the page, which shows the chat in its place.
   const shown = wide && view === 'overview' ? 'chat' : view;
+  useHeldRelease(shown === 'terminal');
   const known = knownOf(projects);
   const [past, setPast] = useState<Link | null>(null);
   const offered = useMemo(() => ({ models, engines }), [models, engines]);

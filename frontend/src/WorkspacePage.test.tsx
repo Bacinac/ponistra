@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { open, serve } from './testing';
 
 const MEMBER = {
@@ -115,6 +115,8 @@ const PROJECTS = {
 const OWNER = { workspace: true };
 
 const AT = '2026-11-11T13:31:00Z';
+
+beforeEach(() => sessionStorage.clear());
 
 const SAID = [
   { role: 'user', text: 'nastavi: tablice', at: AT },
@@ -1290,6 +1292,7 @@ test("a chat's earlier turns are read on from where its page begins, its latest 
   const latest = await within(chat).findByText('nastavi: tablice');
   expect(latest.closest('li')?.className).toContain('sticky');
   expect(latest.className).toContain('line-clamp-1');
+  expect(latest.closest('li')?.querySelector('time')?.getAttribute('dateTime')).toBe(AT);
   await user.click(latest);
   expect(latest.className).not.toContain('line-clamp-1');
   await user.click(within(chat).getByRole('button', { name: 'Sažmi' }));

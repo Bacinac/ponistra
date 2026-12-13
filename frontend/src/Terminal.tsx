@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { postJson, unavailable } from './api';
 import { clipboardHeld } from './clipboard';
 import { useI18n } from './i18n';
-import { useHeldRelease } from './release';
 import { button } from './styles';
 import { codeText, errorMessage } from './tree';
 import { look, terminalIn } from './terminalLook';
@@ -48,7 +47,6 @@ export function TerminalPanel({
   const [state, setState] = useState<'open' | 'lost' | 'taken' | 'unopened'>('open');
   const [refused, setRefused] = useState<'copy' | 'paste' | null>(null);
   const ending = useRef<() => void>(onClose);
-  useHeldRelease(true);
   const told = JSON.stringify(opensWith ?? { folder });
 
   useEffect(() => {

@@ -5,6 +5,9 @@ const RELOADED = 'ponistra.reloaded';
 const AGAIN_AFTER = 10_000;
 const TRIES = 30;
 const RETRY = 2_000;
+const IDLE = 60_000;
+const LOOK = 15_000;
+const STIRS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'] as const;
 
 let came: string | undefined;
 let outdated = false;
@@ -69,18 +72,29 @@ export function takeNewRelease(): void {
   if (takeable()) reloadOnce();
 }
 
-/** Notes the fields the user writes in, and takes a new release as the page goes out of sight. */
+/** Notes the fields the user writes in, and takes a new release as the page goes out of sight
+ * or after a minute in sight untouched: a page left open on a screen never goes to another. */
 export function followPage(): () => void {
+  let stirred = Date.now();
   const wrote = (event: Event) => {
     if (written(event.target)) typed.add(event.target);
+  };
+  const stir = () => {
+    stirred = Date.now();
   };
   const seen = () => {
     if (document.hidden) takeNewRelease();
   };
+  const looked = setInterval(() => {
+    if (Date.now() - stirred >= IDLE) takeNewRelease();
+  }, LOOK);
   document.addEventListener('input', wrote, true);
+  for (const each of STIRS) document.addEventListener(each, stir, { capture: true, passive: true });
   document.addEventListener('visibilitychange', seen);
   return () => {
+    clearInterval(looked);
     document.removeEventListener('input', wrote, true);
+    for (const each of STIRS) document.removeEventListener(each, stir, { capture: true });
     document.removeEventListener('visibilitychange', seen);
   };
 }
