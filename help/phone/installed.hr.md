@@ -1,6 +1,6 @@
 # Instalirana aplikacija
 
-Ponistru instalirate iz preglednika na računalo ili telefon, pa se otvara u vlastitom prozoru, s ikonom koja broji ono što vas čeka.
+Ponistru instalirate iz preglednika na računalo ili telefon, pa se otvara u vlastitom prozoru, s ikonom koja broji nepročitano.
 
 ## Kako se koristi
 
@@ -10,7 +10,7 @@ Ponistru instalirate iz preglednika na računalo ili telefon, pa se otvara u vla
 
 ## Kako radi
 
-Ikona aplikacije pokazuje broj nepročitanih poruka u ulaznim sandučićima vaših računa e-pošte, skica koje su agenti pripremili i nepročitanih poruka u razgovorima (u kanalima samo spominjanja i odgovora u nitima koje pratite); dok je aplikacija zatvorena, broj se mijenja iz obavijesti koje stižu. Naslov prozora je naziv otvorene stranice, bez imena Ponistre, koje preglednik sam piše na početku.
+Ikona aplikacije pokazuje broj nepročitanih poruka u ulaznim sandučićima vaših računa e-pošte i nepročitanih poruka u razgovorima (u kanalima samo spominjanja i odgovora u nitima koje pratite); dok je aplikacija zatvorena, broj se mijenja iz obavijesti koje stižu. Naslov prozora je naziv otvorene stranice, bez imena Ponistre, koje preglednik sam piše na početku.
 
 Aplikacija se drži jednog glavnog prozora: ponovno pokretanje dovodi otvoreni prozor naprijed, a poveznica otvorena izvana otvara se u njemu. Sastanak, prezentacija i datoteka u zasebnom prozoru predaju takvo otvaranje glavnom prozoru; ako on nije otvoren, pokazuju poruku i gumb {t:launch.open}.
 

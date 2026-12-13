@@ -14,7 +14,7 @@
     "frontend/src/frame.tsx#UserMenu": "2bd641352eab",
     "frontend/src/frame.tsx#FolderTree": "cebe4955f062",
     "frontend/src/frame.tsx#Frame": "0758ff07cb11",
-    "frontend/src/frame.tsx#useWaiting": "5a900cfa6c16",
+    "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
     "frontend/src/split.tsx#Splitter": "4e0f68188d22",
     "frontend/src/split.tsx#useWidth": "fce6f8d49e32",
     "frontend/src/about.tsx#Signature": "5efd0d16b20f"

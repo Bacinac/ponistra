@@ -12,7 +12,7 @@ A draft reply is a reply prepared by an outside agent, waiting for you to review
 
 ## How it works
 
-The number beside the {t:mail.role.drafts} folder and on the {t:rail.mail} icon includes all that agents prepared, replies and new messages, until you send or drop it; a new message stops counting as soon as you edit it yourself.
+The number beside the {t:mail.role.drafts} folder includes all that agents prepared, replies and new messages, until you send or drop it; a new message stops counting as soon as you edit it yourself.
 
 An agent you let into your account can prepare a reply but cannot send it. The message goes nowhere until you send it. The files the agent attached are listed in the draft's box. On opening, the draft's text and those files enter the form, and from there everything goes as with any reply.
 

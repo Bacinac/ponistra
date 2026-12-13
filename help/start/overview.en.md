@@ -45,7 +45,7 @@ The question mark in the header ({t:help.title}), like {k:F1}, opens the article
 
 The frame stays in place while pages change, so what you typed into the search box stays while the new page loads. A page refreshes by itself as soon as its data changes, whether you changed it on another device or on the phone or a sync brought it, so it never needs reloading.
 
-The number beside {t:rail.mail} shows the unread messages in the inboxes of your accounts and the [drafts](help:mail/drafts) agents prepared, and the number beside {t:rail.chat} the others' messages in conversations you have not read yet; in channels only mentions and replies in threads you follow are counted.
+The number beside {t:rail.mail} shows the unread messages in the inboxes of your accounts, and the number beside {t:rail.chat} the others' messages in conversations you have not read yet; in channels only mentions and replies in threads you follow are counted.
 
 At the foot of the bar of modules the next event of today shows: {t:today.next}, its start time and how long until it, or {t:today.now} once it has begun. Pressing it opens that day in the calendar, and if the event has an online meeting, a {t:meeting.join} button is below it.
 

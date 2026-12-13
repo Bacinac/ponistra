@@ -1,6 +1,6 @@
 # The installed app
 
-You install Ponistra from the browser on a computer or a phone, and it opens in a window of its own, with an icon that counts what waits for you.
+You install Ponistra from the browser on a computer or a phone, and it opens in a window of its own, with an icon that counts what is unread.
 
 ## How to use it
 
@@ -10,7 +10,7 @@ You install Ponistra from the browser on a computer or a phone, and it opens in 
 
 ## How it works
 
-The app's icon shows the number of unread messages in your mail accounts' inboxes, of drafts agents prepared and of unread messages in conversations (in channels only mentions and replies in threads you follow); while the app is closed, the number changes by the notifications that arrive. The window's title is the name of the open page, without Ponistra's name, which the browser itself writes at its start.
+The app's icon shows the number of unread messages in your mail accounts' inboxes and of unread messages in conversations (in channels only mentions and replies in threads you follow); while the app is closed, the number changes by the notifications that arrive. The window's title is the name of the open page, without Ponistra's name, which the browser itself writes at its start.
 
 The app keeps to one main window: launching it again brings the open window to the front, and a link opened from outside opens in it. A meeting, a presentation or a file in a window of its own hands such an opening to the main window; where none is open, they show a message and the button {t:launch.open}.
 

@@ -1078,15 +1078,13 @@ function RailItem({
   );
 }
 
-/** What waits: new mail in the accounts' inboxes, the agents' drafts not yet sent and the others'
-    messages in the conversations, known once both have come. */
+/** What waits: new mail in the accounts' inboxes and the others' messages in the conversations,
+    known once both have come. */
 function useWaiting() {
   const accounts = useAccounts();
   const live = useLive();
   return {
-    mail:
-      (accounts.data?.accounts.reduce((sum, account) => sum + account.unseen, 0) ?? 0) +
-      (accounts.data?.drafted ?? 0),
+    mail: accounts.data?.accounts.reduce((sum, account) => sum + account.unseen, 0) ?? 0,
     chat: live.conversations.reduce((sum, each) => sum + waitingIn(each), 0),
     known: Boolean(accounts.data) && live.at > 0,
   };
