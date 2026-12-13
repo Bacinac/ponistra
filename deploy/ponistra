@@ -575,6 +575,8 @@ restore() {
 	# shellcheck disable=SC2016
 	in_postgres 'rm -rf "$PGDATA.before"'
 	echo "Ponistra $ran is running with the database of snapshot $snapshot as it was at ${1:-the newest moment the WAL reaches}"
+	[ -z "$(setting PONISTRA_PEER)" ] ||
+		echo "ponistra: the standby at $(setting PONISTRA_PEER) follows this database again once ponistra update runs there" >&2
 }
 
 # A shell in Postgres's image, as root, with its data and volumes/restoring.
@@ -977,7 +979,13 @@ standby_update() {
 		follows "$(setting PONISTRA_PEER)"
 		return 0
 	fi
-	following || fail "the standby of $(setting PONISTRA_PEER) did not start again on $upstream"
+	if ! following; then
+		# A primary whose update failed puts its snapshot back on a new timeline, forked behind
+		# what this standby replayed of the release that failed: the database is rewound onto it.
+		echo "ponistra: the standby is copied from $(setting PONISTRA_PEER) again" >&2
+		follows "$(setting PONISTRA_PEER)"
+		return 0
+	fi
 	echo "The standby follows on Ponistra $upstream"
 }
 
