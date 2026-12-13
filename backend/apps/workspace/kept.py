@@ -229,22 +229,25 @@ def _said(entry: dict) -> tuple:
 
 
 def _behind(before: dict, now: dict) -> list[dict]:
-    """What was said in a chat as it was kept and is not in it as the workspace answers now: every
-    turn as late as the earliest it answers with that it does not have, though it may have gone on
-    since. The question a chat waits on stands in its form instead of as its last turn, so that
-    turn is not lost thereby."""
+    """What was said in a chat as it was kept and is not in it as the workspace answers now: the
+    kept turns after the last it still has, as an older copy lacks the end of a chat, though it may
+    have gone on since. Where the two share no turn, every kept turn as late as the earliest it
+    answers with that it does not have. The question a chat waits on stands in its form instead of
+    as its last turn, so that turn is not lost thereby."""
     said = [each for each in now.get("said") or [] if isinstance(each.get("at"), str)]
     if not said:
         return []
-    oldest, has = min(each["at"] for each in said), {_said(each) for each in said}
-    kept = list(before.get("said") or [])
+    has = {_said(each) for each in said}
+    kept = [each for each in before.get("said") or [] if isinstance(each.get("at"), str)]
     if now.get("questions") and kept and kept[-1].get("role") == "assistant":
         kept.pop()
-    return [
-        each
-        for each in kept
-        if isinstance(each.get("at"), str) and each["at"] >= oldest and _said(each) not in has
-    ]
+    # The earliest time answered is no edge of what was read: words sent while the agent worked
+    # bear the time they were sent and stand where it took them in, past turns the read leaves out.
+    shared = [index for index, each in enumerate(kept) if _said(each) in has]
+    if shared:
+        return kept[shared[-1] + 1 :]
+    oldest = min(each["at"] for each in said)
+    return [each for each in kept if each["at"] >= oldest]
 
 
 def _lose(session: str, said: list[dict], at: datetime, chat: dict | None = None) -> None:

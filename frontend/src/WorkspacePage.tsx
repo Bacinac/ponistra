@@ -2202,11 +2202,13 @@ const SKEW = 60_000;
     the words were sent before the part of it read here begins. */
 const readIn = (command: Command, said: Said[]) => {
   const sent = Date.parse(command.created_at);
-  const first = said.find((each) => each.at !== null)?.at;
+  // A lost turn stands among those read by its time, however long before them.
+  const first = said.find((each) => each.at !== null && !each.lost)?.at;
   if (first && sent < Date.parse(first)) return true;
   const text = command.text?.trim();
   return said.some(
     (each) =>
+      !each.lost &&
       each.role === 'user' &&
       each.text === text &&
       each.at !== null &&

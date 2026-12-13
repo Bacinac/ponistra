@@ -1585,6 +1585,38 @@ test('words sent to a working chat stay in the conversation until it reads them'
   expect(within(chat).getAllByText('Čeka da je agent pročita')).toHaveLength(1);
 });
 
+test('a lost turn from before the page read leaves words sent since it as read', async () => {
+  served({
+    'GET /api/workspace/chats/:session': (_request, { session }) => ({
+      id: session,
+      title: null,
+      state: 'idle',
+      waitingFor: null,
+      said:
+        session === 'lead'
+          ? [{ role: 'tool', text: 'Bash tests', at: '2026-11-11T12:00:00Z', lost: true }, ...SAID]
+          : [],
+    }),
+    'GET /api/workspace/commands': () => ({
+      commands: [
+        {
+          ...COMMAND,
+          id: 4,
+          kind: 'say',
+          session: 'lead',
+          text: 'što sad radiš',
+          state: 'done',
+          created_at: '2026-11-11T12:30:00Z',
+        },
+      ],
+    }),
+  });
+  open('/workspace', OWNER);
+  const chat = await screen.findByRole('region', { name: 'Razgovor' });
+  await within(chat).findByText('Krug je otvoren.');
+  expect(within(chat).queryByText(/što sad radiš/)).toBeNull();
+});
+
 test('words the chat has not read are withdrawn into the field, or say it read them', async () => {
   const asked: Asked[] = [];
   let commands: Asked[] = [

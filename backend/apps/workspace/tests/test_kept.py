@@ -351,3 +351,12 @@ def test_the_memory_is_read_and_its_files_wait_for_the_workspace(owner, workspac
 )
 def test_the_token_goes_only_over_tls_or_a_private_network(url, held):
     assert protected(url) is held
+
+
+def test_a_read_further_on_loses_nothing_though_words_sent_meanwhile_bear_an_earlier_time():
+    queued = turn("user", "sto radis", 2)
+    tail = [turn("harness", "", 3), turn("tool", "Bash", 4), queued]
+    # A later read begins after the harness's line, but the words the owner sent while the agent
+    # worked stand where it took them in, with the time they were sent.
+    assert kept._behind({"said": [*BEFORE, *tail]}, {"said": [*tail[1:], *SINCE]}) == []
+    assert kept._behind({"said": [*BEFORE, *tail]}, {"said": BEFORE}) == tail
