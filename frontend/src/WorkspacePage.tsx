@@ -896,6 +896,8 @@ const OpenRounds = createContext<OtherRound[]>([]);
 const Offered = createContext<{ models: Model[]; engines: Engine[] }>({ models: [], engines: [] });
 /** When the workspace last answered, while it does not. */
 const Away = createContext<string | null>(null);
+/** The project whose chats are being chosen, so that a choice begun in one ends the other's. */
+const Choosing = createContext<[string | null, (folder: string) => void]>([null, () => {}]);
 
 /** The chat being dragged, which a round's drop target reads before the drop shows it. */
 let carried: { session: string; folder: string } | null = null;
@@ -1465,7 +1467,21 @@ function ProjectSection({
       })),
     ),
   ];
-  const choice = useChoice(entries.filter((entry) => entry.session).map((entry) => entry.key));
+  // A chat of an open round is closed and archived only with its coordinator until the round is
+  // merged, or the work the coordinator still counts on could go with it.
+  const held = (entry: Entry) => entry.round !== null && entry.under;
+  const choice = useChoice(
+    entries.filter((entry) => entry.session && !held(entry)).map((entry) => entry.key),
+  );
+  const [choosingIn, setChoosingIn] = useContext(Choosing);
+  const choosingHere = choice.many > 0;
+  useEffect(() => {
+    if (choosingHere) setChoosingIn(project.path);
+  }, [choosingHere, project.path, setChoosingIn]);
+  const { choose } = choice;
+  useEffect(() => {
+    if (choosingIn !== project.path) choose([]);
+  }, [choosingIn, project.path]);
   const byRound = new Map(project.rounds.map((round) => [round.id, round]));
   const failures = [
     ...new Set(
@@ -1682,6 +1698,7 @@ function ProjectSection({
             label={name}
             rowClass="rounded"
             choosable={(entry) => entry.session !== null}
+            held={held}
             groupOf={(entry) => entry.round?.id ?? ''}
             groupLabel={(group) => {
               const round = byRound.get(group);
@@ -2977,6 +2994,11 @@ function Pult({
     if (beside) window.open(href, '_blank', 'noopener');
     else void navigate(href);
   };
+  const [choosingIn, setChoosingIn] = useState<string | null>(null);
+  const choosing = useMemo(
+    () => [choosingIn, setChoosingIn] as [string | null, (folder: string) => void],
+    [choosingIn],
+  );
   const openRounds = projects.flatMap((project) =>
     project.rounds.map((round) => ({
       id: round.id,
@@ -2984,63 +3006,65 @@ function Pult({
     })),
   );
   const list = (
-    <OpenRounds value={openRounds}>
-      <Offered value={offered}>
-        <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex flex-col gap-4">
-            <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
-            {shownLimits(engines, hidden).map((engine) =>
-              engine.name === STANDARD && accounts.length > 0 ? (
-                <AccountLimits
-                  key={engine.name}
-                  accounts={accounts}
-                  heading={engine.vendor}
-                  onChoose={(asked) => pinned.mutate(asked)}
-                  choosing={pinned.isPending}
-                  onMeasure={() => measured.mutate()}
-                  measuring={measured.isPending}
+    <Choosing value={choosing}>
+      <OpenRounds value={openRounds}>
+        <Offered value={offered}>
+          <div className="flex min-w-0 flex-col gap-6">
+            <div className="flex flex-col gap-4">
+              <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
+              {shownLimits(engines, hidden).map((engine) =>
+                engine.name === STANDARD && accounts.length > 0 ? (
+                  <AccountLimits
+                    key={engine.name}
+                    accounts={accounts}
+                    heading={engine.vendor}
+                    onChoose={(asked) => pinned.mutate(asked)}
+                    choosing={pinned.isPending}
+                    onMeasure={() => measured.mutate()}
+                    measuring={measured.isPending}
+                  />
+                ) : (
+                  <Limits
+                    key={engine.name}
+                    usage={engine.usage}
+                    heading={engine.vendor}
+                    onMeasure={() => measured.mutate()}
+                    measuring={measured.isPending}
+                  />
+                ),
+              )}
+              {pinned.isError && (
+                <p className="text-xs text-danger">{errorMessage(pinned.error, t)}</p>
+              )}
+            </div>
+            <Waiting known={known} onChoose={choose} />
+            {projects
+              .filter((project) => !project.aside)
+              .map((project) => (
+                <ProjectSection
+                  key={project.path}
+                  project={project}
+                  chosen={chosen?.id ?? null}
+                  onChoose={choose}
+                  onTerminal={openTerminal}
+                  onFiles={openFiles}
+                  starting={begun}
+                  onStart={start}
                 />
-              ) : (
-                <Limits
-                  key={engine.name}
-                  usage={engine.usage}
-                  heading={engine.vendor}
-                  onMeasure={() => measured.mutate()}
-                  measuring={measured.isPending}
-                />
-              ),
-            )}
-            {pinned.isError && (
-              <p className="text-xs text-danger">{errorMessage(pinned.error, t)}</p>
-            )}
+              ))}
+            <Others
+              projects={projects.filter((project) => project.aside)}
+              chosen={chosen?.id ?? null}
+              onChoose={choose}
+              onTerminal={openTerminal}
+              onFiles={openFiles}
+              starting={begun}
+              onStart={start}
+            />
           </div>
-          <Waiting known={known} onChoose={choose} />
-          {projects
-            .filter((project) => !project.aside)
-            .map((project) => (
-              <ProjectSection
-                key={project.path}
-                project={project}
-                chosen={chosen?.id ?? null}
-                onChoose={choose}
-                onTerminal={openTerminal}
-                onFiles={openFiles}
-                starting={begun}
-                onStart={start}
-              />
-            ))}
-          <Others
-            projects={projects.filter((project) => project.aside)}
-            chosen={chosen?.id ?? null}
-            onChoose={choose}
-            onTerminal={openTerminal}
-            onFiles={openFiles}
-            starting={begun}
-            onStart={start}
-          />
-        </div>
-      </Offered>
-    </OpenRounds>
+        </Offered>
+      </OpenRounds>
+    </Choosing>
   );
   const views = (Object.keys(VIEWS) as Tab[]).filter(
     (each) => (!wide || each !== 'overview') && (terminal || each !== 'terminal'),

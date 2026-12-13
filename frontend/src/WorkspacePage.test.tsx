@@ -1611,7 +1611,7 @@ test('a chat in use is archived from its menu', async () => {
   await waitFor(() => expect(asked).toEqual([{ kind: 'archive', session: 'busy' }]));
 });
 
-test("a project's chats are chosen as every list's rows, and those chosen archived from the bar", async () => {
+test("a project's chats are chosen as every list's rows, an open round's only by its coordinator, and those chosen archived from the bar", async () => {
   const asked: Asked[] = [];
   served(commanded(asked));
   const { user } = open('/workspace', OWNER);
@@ -1621,16 +1621,47 @@ test("a project's chats are chosen as every list's rows, and those chosen archiv
   await user.keyboard('{/Control}');
   await within(alpha).findByText('Odabrano: 1');
   await user.click(within(alpha).getByRole('button', { name: /Kod → Krugovi/ }));
+  await within(alpha).findByText('Odabrano: 1');
+  const round = within(alpha).getByRole('region', { name: 'Krug Plan kruga' });
+  const boxes = within(round).getAllByRole('checkbox');
+  expect(boxes.map((box) => (box as HTMLInputElement).disabled)).toEqual([false, true, true]);
+  await user.click(boxes[0]);
   await within(alpha).findByText('Odabrano: 2');
-  expect(within(alpha).queryByRole('checkbox', { name: /Pomoćnici e2e/ })).toBeNull();
   await user.click(within(alpha).getByRole('button', { name: 'Arhiviraj' }));
   await waitFor(() =>
     expect(asked).toEqual([
-      { kind: 'archive', session: 'one' },
+      { kind: 'archive', session: 'lead' },
       { kind: 'archive', session: 'busy' },
     ]),
   );
   expect(within(alpha).queryByText(/^Odabrano/)).toBeNull();
+});
+
+test('a choice begun in one project ends the one under way in another', async () => {
+  const beta = {
+    ...PROJECTS.projects[1],
+    name: 'beta',
+    path: '/work/beta',
+    plan: null,
+    chats: [{ ...CHAT, id: 'far', title: 'Drugi projekt', at: '2026-11-08T09:00:00Z', open: true }],
+    rounds: [],
+  };
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [...PROJECTS.projects, beta],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  const other = await screen.findByRole('region', { name: 'Beta' });
+  await user.keyboard('{Control>}');
+  await user.click(within(alpha).getByRole('button', { name: /Nova tablica/ }));
+  await within(alpha).findByText('Odabrano: 1');
+  await user.click(within(other).getByRole('button', { name: /Drugi projekt/ }));
+  await user.keyboard('{/Control}');
+  await within(other).findByText('Odabrano: 1');
+  await waitFor(() => expect(within(alpha).queryByText(/^Odabrano/)).toBeNull());
 });
 
 test('a closed chat is archived from its menu too', async () => {

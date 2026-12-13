@@ -60,6 +60,8 @@ Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgo
 1. Dugo pritisnite razgovor u popisu projekta ili ga pritisnite uz {k:Mod}; nakon toga dodir ili klik dodaje razgovor u odabir ili ga iz njega uklanja, a {k:Shift} odabire sve do njega. Traka odabira pokazuje {t:explorer.selected} s brojem odabranih. {k:Escape} poništava odabir, a {k:Mod-a} odabire sve razgovore projekta.
 2. Na traci odabira {t:workspace.close} zaustavlja odabrane koji su u radu, a {t:workspace.archive} ih uklanja s popisa projekta; {k:Delete} ih isto tako arhivira. Desni klik na odabrani razgovor nudi iste radnje.
 3. Razgovori kruga koji još nisu pokrenuti ne odabiru se.
+4. Razgovori otvorenog kruga ne odabiru se ni pojedinačno, a kvačica uz njih je onemogućena: krug se odabire, zatvara i arhivira preko retka svog koordinatora, a arhiviranje koordinatora završava sve njegove krugove, i u drugim projektima. Dok krug nije objedinjen, rad njegovih razgovora čeka u njihovim granama, pa bi ručno zatvoren razgovor mogao ostati izvan objedinjavanja. U samom razgovoru i dalje stoje {t:workspace.stop} i polje za poruku, a u njegovom izborniku preimenovanje, nastavak i premještanje u drugi krug.
+5. Odabir je otvoren u jednom projektu: odabir započet u drugom projektu poništava prethodni.
 
 ### Novi krug
 

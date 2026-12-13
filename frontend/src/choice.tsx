@@ -262,10 +262,12 @@ export function ActionItems({ actions }: { actions: RowAction[] }) {
 export function ChoiceBox({
   checked,
   onToggle,
+  disabled = false,
   className = '',
 }: {
   checked: boolean;
   onToggle: (range: boolean) => void;
+  disabled?: boolean;
   className?: string;
 }) {
   const { t } = useI18n();
@@ -273,6 +275,7 @@ export function ChoiceBox({
     <input
       type="checkbox"
       checked={checked}
+      disabled={disabled}
       onChange={(event) => {
         const range = (event.nativeEvent as globalThis.MouseEvent).shiftKey;
         steady(event.currentTarget.closest('li, tr') ?? event.currentTarget, () => onToggle(range));
@@ -389,6 +392,17 @@ function useOrder<Id extends string | number>(
   };
 }
 
+/** What opens a row held out of the choice: a click opens it while nothing is chosen, and does
+    nothing while rows are. */
+function heldOpener(choosing: boolean): ChoiceRow['opener'] {
+  return {
+    ...STILL,
+    onClick: (event: MouseEvent) => {
+      if (choosing || event.ctrlKey || event.metaKey) event.preventDefault();
+    },
+  };
+}
+
 const STILL: ChoiceRow['opener'] = {
   draggable: false,
   onClick: () => {},
@@ -427,6 +441,7 @@ export function ChoiceList<T, Id extends string | number>({
   heading,
   boxClass,
   choosable,
+  held,
   actions,
   menu,
   bar,
@@ -463,6 +478,9 @@ export function ChoiceList<T, Id extends string | number>({
   boxClass?: string;
   /** Whether a row can be chosen; one that cannot, as a holiday among the events, only shows. */
   choosable?: (item: T) => boolean;
+  /** Whether a row that opens and has its menu is held out of the choice, its box disabled, as
+      what another row acts for. */
+  held?: (item: T) => boolean;
   /** What can be done to the rows chosen, or to the row whose menu is opened. */
   actions?: (on: T[]) => RowAction[];
   /** The row menu's items before its actions. */
@@ -489,9 +507,10 @@ export function ChoiceList<T, Id extends string | number>({
     search && sought
       ? every.filter((item) => search.of(item).some((each) => each.toLowerCase().includes(sought)))
       : every;
-  const own = useChoice(items.filter((item) => choosable?.(item) ?? true).map(idOf));
+  const free = (item: T) => (choosable?.(item) ?? true) && !held?.(item);
+  const own = useChoice(items.filter(free).map(idOf));
   const choice = given ?? own;
-  const chosen = items.filter((item) => (choosable?.(item) ?? true) && choice.has(idOf(item)));
+  const chosen = items.filter((item) => free(item) && choice.has(idOf(item)));
   const chosenIds = chosen.map(idOf);
   const choosing = choice.many > 0;
   const segments: { group: string | null; items: T[] }[] = [];
@@ -520,18 +539,20 @@ export function ChoiceList<T, Id extends string | number>({
           {children(item, { picked: false, choosing, opener: STILL })}
         </Row>
       );
-    const picked = choice.has(id);
-    const opener = choice.opener(id);
+    const kept = held?.(item) ?? false;
+    const picked = !kept && choice.has(id);
+    const opener = kept ? heldOpener(choosing) : choice.opener(id);
     const on = picked ? chosen : [item];
     const entries = (
       <>
         {menu?.(on, item)}
-        <ActionItems actions={actionsOf(on)} />
+        {!kept && <ActionItems actions={actionsOf(on)} />}
       </>
     );
     const box = choosing && (
       <ChoiceBox
         checked={picked}
+        disabled={kept}
         onToggle={(range) => choice.toggle(id, range)}
         className={boxClass ?? look.box}
       />

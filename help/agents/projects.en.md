@@ -60,6 +60,8 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
 1. Long-press a chat in a project's list, or click it with {k:Mod}; after that a tap or click adds a chat to the choice or removes it, and {k:Shift} chooses all up to it. The choice bar shows {t:explorer.selected} with the number chosen. {k:Escape} clears the choice and {k:Mod-a} chooses all the project's chats.
 2. On the choice bar {t:workspace.close} stops those chosen that are in use and {t:workspace.archive} takes them off the project's list; {k:Delete} archives them too. A right click on a chosen chat offers the same.
 3. The chats of a round not yet started are not chosen.
+4. The chats of an open round are not chosen one by one either, and the box beside them is disabled: a round is chosen, closed and archived through its coordinator's row, and archiving the coordinator ends all its rounds, in other projects too. Until a round is merged, its chats' work waits in their branches, so a chat closed by hand could stay out of the merge. In the chat itself {t:workspace.stop} and the message field remain, and its menu still offers renaming, handing over and moving into another round.
+5. Choosing is open in one project: a choice begun in another project clears the one before.
 
 ### A new round
 
