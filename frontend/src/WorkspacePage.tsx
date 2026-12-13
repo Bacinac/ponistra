@@ -1952,6 +1952,12 @@ function Answers({ session }: { session: string }) {
 
 type Shown = { tools: false; said: Said } | { tools: true; said: Said[] };
 
+/** When a shown entry was said, for the line naming its day; a tool's run goes by its first. */
+function dayOf(shown: Shown): Date | null {
+  const at = shown.tools ? shown.said[0].at : shown.said.at;
+  return at ? new Date(at) : null;
+}
+
 /** The transcript with each run of tool calls folded into one line. */
 function grouped(said: Said[]): Shown[] {
   const shown: Shown[] = [];
@@ -2049,7 +2055,12 @@ const MARKDOWN: Components = {
 const INLINE: Components = { a: MARKDOWN.a, p: ({ node: _, ...props }) => <span {...props} /> };
 
 function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatTime } = useI18n();
+  const time = said.at && (
+    <time dateTime={said.at} className="block text-xs">
+      {formatTime(new Date(said.at))}
+    </time>
+  );
   if (said.role === 'harness')
     return (
       <li className="self-center text-center text-xs text-muted">
@@ -2060,6 +2071,7 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
   if (said.role === 'user')
     return (
       <li className="max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 text-sm break-words whitespace-pre-wrap text-on-accent">
+        {time && <span className="opacity-80">{time}</span>}
         {said.images ? (
           <span className="flex items-center gap-1 text-xs opacity-80">
             <ImagePlus size={12} aria-hidden />
@@ -2071,6 +2083,7 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
     );
   return (
     <li className="max-w-[85%] min-w-0 self-start rounded-lg bg-raised px-3 py-2 text-sm break-words">
+      {time && <span className="text-muted">{time}</span>}
       <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>
         {said.text}
       </Markdown>
@@ -2174,7 +2187,7 @@ function Conversation({
   models: Model[];
   onLink: (link: Link) => void;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatDay } = useI18n();
   const [text, setText] = useState('');
   const pictures = usePictures();
   const sent = useSentOnce();
@@ -2248,6 +2261,15 @@ function Conversation({
     shown.scrollTop += Math.max(0, Math.min(below, block.top - view.top - held));
   };
   const shownSaid = grouped(said);
+  // The day named above an entry whose day differs from the last dated one before it.
+  let lastDay: string | null = null;
+  const dayLines = shownSaid.map((shown) => {
+    const at = dayOf(shown);
+    const named = at && formatDay(at);
+    if (!named || named === lastDay) return null;
+    lastDay = named;
+    return named;
+  });
   const pinned = shownSaid.findLastIndex((shown) => !shown.tools && shown.said.role === 'user');
   if (!chat) return <p className="text-sm text-muted">{t('workspace.noChat')}</p>;
   const say = (words: string, images: string[] = []) => {
@@ -2338,28 +2360,39 @@ function Conversation({
             </button>
           </li>
         )}
-        {shownSaid.map((shown, index) =>
-          shown.tools ? (
-            <li key={index} className="self-start text-xs text-muted">
-              <details
-                onToggle={(event) => event.currentTarget.open && reveal(event.currentTarget)}
-              >
-                <summary>
-                  {t('workspace.tools').replace('{count}', formatNumber(shown.said.length))}
-                </summary>
-                <ul className="mt-1 flex flex-col gap-0.5 font-mono">
-                  {shown.said.map((tool, at) => (
-                    <li key={at} className="break-all">
-                      {tool.text}
-                    </li>
-                  ))}
-                </ul>
-              </details>
+        {shownSaid.map((shown, index) => {
+          const day = dayLines[index] && (
+            <li
+              key={`day-${index}`}
+              className="my-2 self-center text-xs text-muted first-letter:uppercase"
+            >
+              {dayLines[index]}
             </li>
-          ) : (
-            <Bubble key={index} said={shown.said} pinned={index === pinned} />
-          ),
-        )}
+          );
+          return [
+            day,
+            shown.tools ? (
+              <li key={index} className="self-start text-xs text-muted">
+                <details
+                  onToggle={(event) => event.currentTarget.open && reveal(event.currentTarget)}
+                >
+                  <summary>
+                    {t('workspace.tools').replace('{count}', formatNumber(shown.said.length))}
+                  </summary>
+                  <ul className="mt-1 flex flex-col gap-0.5 font-mono">
+                    {shown.said.map((tool, at) => (
+                      <li key={at} className="break-all">
+                        {tool.text}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ) : (
+              <Bubble key={index} said={shown.said} pinned={index === pinned} />
+            ),
+          ];
+        })}
         {pending.map((command) =>
           command.kind === 'say' ? (
             <li
