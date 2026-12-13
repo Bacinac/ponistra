@@ -44,7 +44,7 @@ With at least one account, Ponistra decides after every measure which one the ch
 3. The default account.
 4. Any other account with room, the one resetting first.
 
-An account has room while its weekly limit is below 100 % and its five-hour window below 95 %. So the chats move to another account when the default is full or another account's five-hour window nears its end, and come back once the window resets. An idle chat moves at once, a working one after its turn, going on in the same chat. A chat a limit stopped mid-task goes on by itself once the account it runs on has room, another account included. When no account has room, the chats wait for a reset.
+An account has room while its weekly limit is below 100 % and its five-hour window below 95 %. So the chats move to another account when the default is full or another account's five-hour window nears its end, and come back once the window resets. An idle chat moves at once, a working one after its turn, going on in the same chat. A chat a limit stopped mid-task goes on by itself once the account it runs on has room, another account included. When no account has room, the chats wait for a reset. One model's full weekly limit, Fable's for instance, does not fill the account's: chats on other models go on on the same account.
 
 The workspace reads each account's limits from the chats' own answers; an account whose measure is old, the active one after five minutes and the others after half an hour, it measures with one short question to the smallest model.
 

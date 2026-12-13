@@ -137,7 +137,10 @@ export const heard = (id, info) => {
   const rejected = info?.status === REJECTED;
   if (!id) return rejected;
   try {
-    const full = rejected ? (WINDOWS[info.rateLimitType] ?? 'week') : null;
+    // A refusal at a model's own limit fills that model's window, never the week the other
+    // models still have room in.
+    const type = info?.rateLimitType;
+    const full = !rejected ? null : type in MODELS ? { kind: 'model', name: MODELS[type] } : { kind: WINDOWS[type] ?? 'week', name: null };
     const { windows, unknown } = windowsFrom(info);
     const named = unknown.join(', ').slice(0, 60) || null;
     if (named && measured.get(id)?.unknown !== named) console.error(`the limits of the account ${id} tell a window not known (${named})`);
@@ -146,7 +149,7 @@ export const heard = (id, info) => {
     const told = new Set(windows.map(({ kind, name }) => `${kind} ${name}`));
     const before = (measured.get(id)?.windows ?? []).filter((each) => !told.has(`${each.kind} ${each.name}`) && new Date(each.resets) > new Date());
     measured.set(id, {
-      windows: [...windows.map((each) => (each.kind === full ? { ...each, percent: Math.max(each.percent, 100) } : each)), ...before],
+      windows: [...windows.map((each) => (full && each.kind === full.kind && each.name === full.name ? { ...each, percent: Math.max(each.percent, 100) } : each)), ...before],
       at: new Date().toISOString(),
       error: null,
       unknown: named,

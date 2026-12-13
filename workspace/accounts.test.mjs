@@ -68,6 +68,16 @@ test('a turn refused at a window leaves that window full', () => {
   assert.deepEqual(limitsOf('aaaa0003').windows.map(({ percent }) => percent), [100, 30]);
 });
 
+test("a turn refused at a model's limit fills that model's window, not the week", () => {
+  const info = {
+    ...told({ seven_day: { utilization: 0.65, resetsAt: RESETS }, seven_day_overage_included: { utilization: 0.99, resetsAt: RESETS } }),
+    status: 'rejected',
+    rateLimitType: 'seven_day_overage_included',
+  };
+  assert.equal(heard('aaaa0004', info), true);
+  assert.deepEqual(limitsOf('aaaa0004').windows.map(({ kind, name, percent }) => [kind, name, percent]), [['week', null, 65], ['model', 'Fable', 100]]);
+});
+
 test("a model's window an answer leaves out stands until its reset", () => {
   const ahead = Date.now() / 1000 + 3600;
   const gone = Date.now() / 1000 - 3600;

@@ -44,7 +44,7 @@ Kad postoji barem jedan račun, Ponistra po svakom mjerenju odlučuje na kojemu 
 3. Zadani račun.
 4. Bilo koji drugi račun koji ima mjesta, prvi onaj koji se prvi obnavlja.
 
-Račun ima mjesta dok mu je tjedni limit ispod 100 % i petosatni prozor ispod 95 %. Zato razgovori prelaze na drugi račun kad je zadani pun ili se petosatni prozor drugog računa približi kraju, a vraćaju se kad se prozor obnovi. Razgovor koji ne radi prelazi odmah, a onaj koji radi nakon svog koraka, nastavljajući isti razgovor. Razgovor koji je limit zaustavio usred posla nastavlja sam čim račun na kojemu radi ima mjesta, i kad je to drugi račun. Kad nijedan račun nema mjesta, razgovori čekaju obnovu.
+Račun ima mjesta dok mu je tjedni limit ispod 100 % i petosatni prozor ispod 95 %. Zato razgovori prelaze na drugi račun kad je zadani pun ili se petosatni prozor drugog računa približi kraju, a vraćaju se kad se prozor obnovi. Razgovor koji ne radi prelazi odmah, a onaj koji radi nakon svog koraka, nastavljajući isti razgovor. Razgovor koji je limit zaustavio usred posla nastavlja sam čim račun na kojemu radi ima mjesta, i kad je to drugi račun. Kad nijedan račun nema mjesta, razgovori čekaju obnovu. Pun tjedni limit jednog modela, primjerice Fablea, ne puni tjedni limit računa: razgovori na drugim modelima rade dalje na istom računu.
 
 Limite svakog računa radni prostor čita iz odgovora samih razgovora; račun čije je mjerenje staro, aktivni nakon pet minuta, a ostali nakon pola sata, izmjeri jednim kratkim upitom najmanjem modelu.
 
