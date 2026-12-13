@@ -155,6 +155,7 @@ def health(request):
             "services": services(),
             "snapshots": local,
             "archive": archive(),
+            "check": backups.checked(),
             "offsite": {
                 "locked": offsite.LOCKED,
                 "setting": offsite.describe(offsite.offsite(), local.get("newest")),

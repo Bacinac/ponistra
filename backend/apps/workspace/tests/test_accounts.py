@@ -127,7 +127,11 @@ def told(given):
     )
 
 
-def test_the_workspace_tells_its_accounts_and_is_told_where_chats_run(owner, workspace, settings):
+def test_the_workspace_tells_its_accounts_and_is_told_where_chats_run(
+    owner, workspace, settings, monkeypatch
+):
+    # The rule weighs each week's time left, so the clock must stand at the measures' NOW.
+    monkeypatch.setattr(accounts.timezone, "now", lambda: NOW)
     workspace.answer = (200, {"state": "done", "projects": []})
     measures = [
         {

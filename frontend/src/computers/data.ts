@@ -15,7 +15,7 @@ import type { StandbyProblem } from '../health';
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MachineError, type MachineApi, type Offered, type Target } from '../machines/api';
-import type { CloudDrives } from '../machines/slots';
+import type { Carrier, CloudDrives } from '../machines/slots';
 import { errorMessage } from '../tree';
 
 export type Severity = 'info' | 'warning' | 'critical';
@@ -216,6 +216,20 @@ export function useComputers(enabled = true) {
 export function useComputer(id: string) {
   return useQuery(
     { queryKey: [...LIST, id], queryFn: () => getFreshJson<Detail>(`/api/computers/${id}`) },
+    useClient(),
+  );
+}
+
+/** The computer's guests that carry the pair, with their roles. Under `health`, whose changes the
+ * pair's role moves with, so a handover shows without a reload. */
+export function useCarriers(id: string, enabled: boolean) {
+  return useQuery(
+    {
+      queryKey: ['health', 'installations', id],
+      queryFn: () => getFreshJson<Carrier[]>(`/api/computers/${id}/installations`),
+      enabled,
+      retry: false,
+    },
     useClient(),
   );
 }
@@ -783,7 +797,7 @@ export function computerApi(id: string, t: (key: MessageKey) => string): Machine
       getFreshJson<T>(`${base}${path}`).catch((error) => machineError(error, t)),
     send: <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
       (method === 'DELETE'
-        ? (deleteJson(`${base}${path}`) as Promise<T>)
+        ? (deleteJson(`${base}${path}`, body) as Promise<T>)
         : methods[method]<T>(`${base}${path}`, body ?? {})
       ).catch((error) => machineError(error, t)),
     upload: async <T>(path: string, file: Blob, progress: (share: number) => void) => {

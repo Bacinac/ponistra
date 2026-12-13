@@ -6,6 +6,7 @@ from functools import partial
 import httpx2
 import pytest
 from asgiref.sync import async_to_sync
+from django.utils import timezone
 
 from apps.memory.entry import written_again
 from apps.memory.models import General, Unwritten
@@ -60,6 +61,10 @@ class Workspace:
         self.listed = listing()
         self.asked = []
         self.commands = []
+        # What a chat says, by its session; a chat set to None is one the workspace has not.
+        self.said = {}
+        # The chats that wait on a question.
+        self.asking = set()
 
     def answered(self, request):
         if isinstance(self.down, Exception):
@@ -75,10 +80,15 @@ class Workspace:
             return httpx2.Response(200, json={"state": "done"})
         if path == "memory":
             return httpx2.Response(200, json={"root": "/work", "stores": [], "proposals": []})
-        assert dict(request.url.params) == {"turns": "30"}
+        # Kept, the last turns of a chat; the page asks for its own.
+        assert dict(request.url.params) in ({"turns": "30"}, {}, {"before": "700"})
         session = path.removeprefix("chats/")
-        said = {"said": [{"role": "user", "text": "bok", "at": None}], "earlier": 700}
-        return httpx2.Response(200, json={**member(session, "working"), **said})
+        said = self.said.get(session, [{"role": "user", "text": "bok", "at": None}])
+        if said is None:
+            return httpx2.Response(404, json={"error": "no_chat"})
+        answer = {**member(session, "working"), "said": said, "earlier": 700}
+        answer["questions"] = [{"question": "Pushati?"}] if session in self.asking else None
+        return httpx2.Response(200, json=answer)
 
 
 @pytest.fixture
@@ -133,6 +143,125 @@ def test_a_chat_is_read_again_once_it_moved_on_and_let_go_once_unlisted(owner, w
     kept.keep(kept.PROJECTS, {"projects": []})
     step()
     assert {each.key for each in Kept.objects.all()} == {"projects", "memory"}
+
+
+def turn(role, text, minute):
+    return {"role": role, "text": text, "at": f"2026-12-13T12:{minute:02d}:00.000Z"}
+
+
+def listed_anew():
+    """The listing kept is too old to stand for the workspace's, which is asked again."""
+    Kept.objects.filter(key=kept.PROJECTS).update(at=timezone.now() - kept.FRESH)
+
+
+BEFORE = [turn("user", "napravi", 0), turn("assistant", "gotovo", 1)]
+SINCE = [turn("user", "pushaj", 6), turn("assistant", "pushano", 7)]
+
+
+def test_turns_a_copy_of_the_workspace_lacks_stay_among_the_chats_turns(owner, workspace):
+    workspace.listed = listing(state="idle")
+    workspace.said[ONE] = [*BEFORE, *SINCE]
+    listed_anew()
+    step()
+    # The workspace answers from a copy taken before the last turns, and goes on from it.
+    workspace.listed = listing(state="idle", at="2026-12-13T12:20:00Z")
+    workspace.said[ONE] = [*BEFORE, turn("user", "nastavi", 20)]
+    listed_anew()
+    step()
+    said = owner.get(f"/api/workspace/chats/{ONE}").json()
+    shown = [(each["text"], each.get("lost", False)) for each in said["said"]]
+    assert shown == [
+        ("napravi", False),
+        ("gotovo", False),
+        ("pushaj", True),
+        ("pushano", True),
+        ("nastavi", False),
+    ]
+    assert said["lost"]
+    # Read again and lost again, what was lost is kept once; an earlier page goes without it.
+    workspace.listed = listing(state="idle", at="2026-12-13T12:21:00Z")
+    listed_anew()
+    step()
+    assert len(owner.get(f"/api/workspace/chats/{ONE}").json()["said"]) == 5
+    assert "lost" not in owner.get(f"/api/workspace/chats/{ONE}?before=700").json()
+    # While the workspace does not answer, the kept chat still shows what was lost.
+    workspace.down = GONE
+    said = owner.get(f"/api/workspace/chats/{ONE}").json()
+    assert said["away"] and [each["text"] for each in said["said"]][2:4] == ["pushaj", "pushano"]
+
+
+def test_turns_lacking_in_a_chat_the_copy_no_longer_lists_are_kept_as_lost(owner, workspace):
+    workspace.listed = listing(state="idle")
+    workspace.said[ONE] = [*BEFORE, *SINCE]
+    listed_anew()
+    step()
+    # The copy has the chat as it was, and archived it as one that stopped long ago.
+    workspace.listed = {**listing(), "projects": [{**listing()["projects"][0], "chats": []}]}
+    workspace.said[ONE] = BEFORE
+    listed_anew()
+    step()
+    assert not Kept.objects.filter(key=ONE).exists()
+    said = owner.get(f"/api/workspace/chats/{ONE}").json()
+    assert [(each["text"], each.get("lost", False)) for each in said["said"]] == [
+        ("napravi", False),
+        ("gotovo", False),
+        ("pushaj", True),
+        ("pushano", True),
+    ]
+
+
+def test_a_chat_moving_on_or_waiting_on_a_question_loses_nothing(owner, workspace):
+    workspace.listed = listing(state="idle")
+    workspace.said[ONE] = [*BEFORE, turn("assistant", "Pushati?", 2)]
+    listed_anew()
+    step()
+    workspace.listed = listing(state="waiting", at="2026-12-13T12:02:30Z", questions=[{}])
+    workspace.said[ONE] = BEFORE
+    workspace.asking.add(ONE)
+    listed_anew()
+    step()
+    workspace.asking.clear()
+    workspace.listed = listing(state="idle", at="2026-12-13T12:09:00Z")
+    workspace.said[ONE] = [*BEFORE, *SINCE]
+    listed_anew()
+    step()
+    assert not Kept.objects.filter(key__startswith=kept.LOST).exists()
+    assert "lost" not in owner.get(f"/api/workspace/chats/{ONE}").json()
+
+
+def test_a_chat_the_copy_has_not_stays_listed_and_readable_but_lost(owner, workspace):
+    workspace.listed = listing(state="idle")
+    workspace.said[ONE] = SINCE
+    listed_anew()
+    step()
+    workspace.listed = {**listing(), "projects": [{**listing()["projects"][0], "chats": []}]}
+    workspace.said[ONE] = None
+    listed_anew()
+    step()
+    assert not Kept.objects.filter(key=ONE).exists()
+    [project] = owner.get("/api/workspace/projects").json()["projects"]
+    [chat] = project["chats"]
+    assert (chat["id"], chat["state"], chat["title"]) == (ONE, "lost", "Pult")
+    assert chat["lost"]
+    said = owner.get(f"/api/workspace/chats/{ONE}").json()
+    assert said["state"] == "lost"
+    assert [(each["text"], each["lost"]) for each in said["said"]] == [
+        ("pushaj", True),
+        ("pushano", True),
+    ]
+    # A chat merely no longer listed is let go.
+    workspace.said[TWO] = BEFORE
+    workspace.listed = {"projects": [{**listing()["projects"][0], "chats": [], "rounds": []}]}
+    kept.keep(kept.PROJECTS, workspace.listed)
+    listed_anew()
+    step()
+    assert {each.key for each in Kept.objects.all()} == {"projects", "memory", kept.LOST + ONE}
+    # What was lost is let go after a week.
+    Kept.objects.filter(key=kept.LOST + ONE).update(at=timezone.now() - kept.LOST_KEPT)
+    kept.keep(kept.PROJECTS, workspace.listed)
+    listed_anew()
+    step()
+    assert not Kept.objects.filter(key__startswith=kept.LOST).exists()
 
 
 def test_words_written_meanwhile_go_on_in_their_order_once_it_answers(owner, workspace):

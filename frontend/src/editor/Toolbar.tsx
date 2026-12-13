@@ -42,7 +42,7 @@ import {
 } from './commands';
 import type { Undo } from './history';
 import { inList } from './lists';
-import { NameBox } from './NameBox';
+import { NAME_BOX, NameBox } from './NameBox';
 import { hasProposals } from './proposals';
 import { Button, IconButton } from '../controls';
 
@@ -249,13 +249,25 @@ const PLACED: Record<Exclude<Where, 'text'>, LucideIcon> = {
 
 interface Segment {
   key: string;
-  node: ReactNode;
+  /** A function where the segment narrows on a row that runs short. */
+  node: ReactNode | ((narrow: boolean) => ReactNode);
   commands: EditorCommand[];
   /** Of the place the user is in, so it stays in the row while the others go under ⋯. */
   kept?: boolean;
+  /** When it goes under ⋯ on a row that runs short, the lowest first. */
+  leaves?: number;
+  /** The pixels it gives up narrowed, before any segment goes under ⋯. */
+  narrows?: number;
 }
 
-const MORE_WIDTH = 40;
+interface Fit {
+  /** The segments in the row, null where all are. */
+  shown: Set<number> | null;
+  narrow: boolean;
+}
+
+/** The ⋯ segment: its separator and a narrow IconButton. */
+const MORE_WIDTH = 37;
 const WIDE = '(min-width: 48rem)';
 
 function useWide(): boolean {
@@ -269,43 +281,56 @@ function useWide(): boolean {
   );
 }
 
-/** Which segments fit in the row, null where all do: those kept, then the others in order until
- * one does not; the rest go under ⋯. */
-function useFit(row: RefObject<HTMLDivElement | null>, segments: Segment[]): Set<number> | null {
+const sum = (widths: number[]) => widths.reduce((total, width) => total + width, 0);
+
+/** Which segments fit in the row: all if they do; else all with those that narrow narrowed; else
+ * the others go under ⋯ by `leaves`, those kept last, and any that fits again comes back. */
+function useFit(row: RefObject<HTMLDivElement | null>, segments: Segment[]): Fit {
   const layout = segments.map((segment) => `${segment.key}${segment.kept ? '!' : ''}`).join();
-  const [shown, setShown] = useState<string | null>(null);
+  const latest = useRef(segments);
+  latest.current = segments;
+  const [fit, setFit] = useState('');
   useLayoutEffect(() => {
     const element = row.current!;
-    const kept = layout.split(',').map((key) => key.endsWith('!'));
-    const fit = () => {
-      const widths = [...element.querySelectorAll<HTMLElement>(':scope > [data-segment]')].map(
-        (segment) => segment.offsetWidth,
+    const measure = () => {
+      const all = latest.current;
+      const gives = all.map((segment) => segment.narrows ?? 0);
+      const least = [...element.querySelectorAll<HTMLElement>(':scope > [data-segment]')].map(
+        (segment, at) => segment.offsetWidth - ('narrow' in segment.dataset ? 0 : gives[at]),
       );
       const room = element.clientWidth;
-      if (widths.reduce((sum, width) => sum + width, 0) <= room) return setShown(null);
-      let used = MORE_WIDTH;
-      const fits = new Set<number>();
-      const take = (at: number) => {
-        used += widths[at];
-        fits.add(at);
-      };
-      for (const [at, width] of widths.entries()) if (kept[at] && used + width <= room) take(at);
-      for (const [at, width] of widths.entries()) {
-        if (kept[at]) continue;
-        if (used + width > room) break;
-        take(at);
+      if (sum(least) + sum(gives) <= room) return setFit('');
+      if (sum(least) <= room) return setFit('narrow');
+      const rank = (at: number) => (all[at].kept ? Infinity : (all[at].leaves ?? 0));
+      const order = [...least.keys()].sort((a, b) => rank(a) - rank(b) || b - a);
+      const shown = new Set(least.keys());
+      const left: number[] = [];
+      let used = MORE_WIDTH + sum(least);
+      for (const at of order) {
+        if (used <= room) break;
+        shown.delete(at);
+        left.unshift(at);
+        used -= least[at];
       }
-      setShown([...fits].sort((a, b) => a - b).join());
+      for (const at of left) {
+        if (used + least[at] > room) continue;
+        shown.add(at);
+        used += least[at];
+      }
+      setFit(`narrow ${[...shown].sort((a, b) => a - b).join()}`);
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, [row, layout]);
-  return useMemo(
-    () => (shown === null ? null : new Set(shown ? shown.split(',').map(Number) : [])),
-    [shown],
-  );
+  return useMemo(() => {
+    const [narrow, shown] = fit.split(' ');
+    return {
+      narrow: narrow === 'narrow',
+      shown: shown === undefined ? null : new Set(shown ? shown.split(',').map(Number) : []),
+    };
+  }, [fit]);
 }
 
 export function Toolbar({ context }: { context: Context }) {
@@ -332,13 +357,14 @@ export function Toolbar({ context }: { context: Context }) {
       ? [
           {
             key: 'nameBox',
-            node: <NameBox context={context} />,
+            node: (narrow: boolean) => <NameBox context={context} narrow={narrow} />,
             commands: [commandOf('table.goTo')!],
             kept: true,
+            narrows: NAME_BOX.full - NAME_BOX.least,
           },
         ]
       : []),
-    { key: 'history', node: buttons('history'), commands: inGroup('history') },
+    { key: 'history', node: buttons('history'), commands: inGroup('history'), leaves: 1 },
     ...(context.slides
       ? [
           {
@@ -372,6 +398,7 @@ export function Toolbar({ context }: { context: Context }) {
               </>
             ),
             commands: [...layouts, ...inGroup('slide'), ...inGroup('slideSize')],
+            leaves: 8,
           },
         ]
       : []),
@@ -397,8 +424,9 @@ export function Toolbar({ context }: { context: Context }) {
         </select>
       ),
       commands: styles,
+      leaves: 8,
     },
-    { key: 'format', node: buttons('format'), commands: inGroup('format') },
+    { key: 'format', node: buttons('format'), commands: inGroup('format'), leaves: 5 },
     {
       key: 'color',
       node: (['color', 'highlight'] as const).map((group) => (
@@ -411,6 +439,7 @@ export function Toolbar({ context }: { context: Context }) {
         />
       )),
       commands: [...inGroup('color'), ...inGroup('highlight')],
+      leaves: 4,
     },
     {
       key: 'paragraph',
@@ -439,6 +468,7 @@ export function Toolbar({ context }: { context: Context }) {
         ...alignments,
         ...inGroup('indent'),
       ],
+      leaves: 6,
     },
     {
       key: 'insert',
@@ -452,8 +482,9 @@ export function Toolbar({ context }: { context: Context }) {
         />
       ),
       commands: inGroup('insert'),
+      leaves: 7,
     },
-    { key: 'comment', node: buttons('comment'), commands: inGroup('comment') },
+    { key: 'comment', node: buttons('comment'), commands: inGroup('comment'), leaves: 3 },
     ...(review.some((command) => available(command, context))
       ? [
           {
@@ -462,6 +493,7 @@ export function Toolbar({ context }: { context: Context }) {
               <CommandButton key={command.id} command={command} context={context} />
             )),
             commands: review,
+            leaves: 2,
           },
         ]
       : []),
@@ -484,8 +516,9 @@ export function Toolbar({ context }: { context: Context }) {
           },
         ]),
   ];
-  const shown = useFit(row, segments);
+  const { shown, narrow } = useFit(row, segments);
   const hidden = segments.filter((_, index) => shown && !shown.has(index));
+  const lead = segments.findIndex((_, index) => !shown || shown.has(index));
   return (
     <div
       ref={row}
@@ -497,10 +530,17 @@ export function Toolbar({ context }: { context: Context }) {
         <div
           key={segment.key}
           data-segment
+          data-narrow={(narrow && segment.narrows) || undefined}
           className={`flex shrink-0 items-center gap-0.5 ${!shown || shown.has(index) ? '' : 'invisible absolute'}`}
         >
-          {index > 0 && separator}
-          {segment.node}
+          {index > 0 && (
+            // Kept, not left out, at the row's start, so the segment's width stays what was measured.
+            <span
+              aria-hidden
+              className={`mx-1 h-5 w-px bg-line ${index === lead ? 'invisible' : ''}`}
+            />
+          )}
+          {typeof segment.node === 'function' ? segment.node(narrow) : segment.node}
         </div>
       ))}
       {hidden.length > 0 && (

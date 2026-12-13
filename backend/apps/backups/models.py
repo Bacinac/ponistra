@@ -34,6 +34,25 @@ class Offsite(models.Model):
         return f"{self.endpoint}/{self.bucket}"
 
 
+class Repository(models.Model):
+    """How the local repository fares, in one row: the nightly snapshot and the take between
+    snapshots that last failed and why, and how restic's last check of the repository went."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    snapshot_failed_at = models.DateTimeField(null=True)
+    snapshot_error = models.TextField(blank=True)
+    between_failed_at = models.DateTimeField(null=True)
+    between_error = models.TextField(blank=True)
+    checked_at = models.DateTimeField(null=True)
+    check_error = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_repository")]
+
+    def __str__(self) -> str:
+        return "repository"
+
+
 class Migrated(models.Model):
     """The version that last migrated this database, in one row: a database restored to a moment
     names by it the version to run it with."""

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { newDocument } from './helpers/nodes';
+import { fromToolbar } from './helpers/editor';
 import {
   cellAt,
   cellTexts,
@@ -98,18 +99,18 @@ test('a table is undone with its data and the paragraph after it, its lines adde
   await insertTable(page, '2 × 2');
   const table = page.locator('.ponistra-table');
   const grid = table.getByRole('grid');
-  const undo = page.getByRole('button', { name: 'Poništi' });
-  const redo = page.getByRole('button', { name: 'Ponovi' });
+  const undo = () => fromToolbar(page, 'Poništi');
+  const redo = () => fromToolbar(page, 'Ponovi');
   await expect(writing(table, 'A1')).toBeFocused();
   await page.keyboard.type('staro');
   await page.keyboard.press('Tab');
-  await undo.click();
+  await undo();
   await expect(cellAt(table, 'A1')).toHaveText('');
-  await undo.click();
+  await undo();
   await expect(table).toHaveCount(0);
   await expect(editor.locator(':scope > *')).toHaveText(['Uvod']);
-  await redo.click();
-  await redo.click();
+  await redo();
+  await redo();
   await expect(cellAt(table, 'A1')).toHaveText('staro');
 
   await cellAt(table, 'B1').click();
@@ -155,7 +156,7 @@ test('a table is undone with its data and the paragraph after it, its lines adde
   await design('Bez crta');
   await expect(page.getByRole('menuitemcheckbox', { name: 'Redak zaglavlja' })).toBeDisabled();
   await page.keyboard.press('Escape');
-  await undo.click();
+  await undo();
   await page.getByRole('button', { name: 'Tablica' }).click();
   await design('Mreža');
   await page.keyboard.press('Escape');
@@ -1345,4 +1346,27 @@ test('a comment on a cell marks the cell, leads back to it from the panel and is
   await cellAt(table, 'B1').click();
   await expect(thread).toHaveAttribute('aria-current', 'true');
   await expect(mark).toHaveClass(/ponistra-cell-comment-active/);
+});
+
+test('a table in the pages view keeps the paragraph and Insert in the toolbar at 1500 px: the name box narrows first, then Undo and Redo go under More', async ({
+  page,
+}) => {
+  expect(page.viewportSize()?.width).toBe(1500);
+  await page.goto(await newDocument(page, 'Uska traka'));
+  await page.locator('.ProseMirror').first().click();
+  await insertTable(page, '3 × 3');
+  await expect(page.getByRole('button', { name: 'Stranice', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const bar = page.getByRole('toolbar').first();
+  await expect(bar.getByRole('textbox', { name: 'Polje imena' })).toHaveCSS('width', '80px');
+  for (const name of ['Numerirani popis', 'Poravnanje', 'Smanji uvlaku', 'Umetni', 'Tablica']) {
+    await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await expect(bar.getByRole('combobox', { name: 'Stil odlomka' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Poništi', exact: true })).toBeHidden();
+  await bar.getByRole('button', { name: 'Više', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Poništi' })).toBeVisible();
+  await page.keyboard.press('Escape');
 });

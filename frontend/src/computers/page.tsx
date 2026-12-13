@@ -53,6 +53,7 @@ import { AlarmsView } from './alarms';
 import { Cards, Congestion, described, raised, replacedBy } from './cards';
 import {
   refusalText,
+  useCarriers,
   useCloud,
   useCodeDeleted,
   useComputer,
@@ -487,6 +488,8 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const [search] = useSearchParams();
   const backups = useMatch('/computers/:id/backups') !== null;
   const cloud = useCloud(detail.id, backups, search.get('refused'), t);
+  const guests = useMatch('/computers/:id/guests') !== null;
+  const carriers = useCarriers(detail.id, guests).data;
   const slots = useMemo<Slots>(
     () => ({
       guestCount: (guest) => (
@@ -509,6 +512,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
           <FailedContainers computer={detail.id} />
         </QueryClientProvider>
       ),
+      carriers,
       restart: <Alone id={detail.id} />,
       access: <Access detail={detail} listed={listed} />,
       removal: (
@@ -517,7 +521,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
         </div>
       ),
     }),
-    [app, detail, listed, docker],
+    [app, detail, listed, docker, carriers],
   );
   return (
     <div className="flex flex-col gap-4">

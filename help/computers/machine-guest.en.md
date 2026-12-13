@@ -37,6 +37,8 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 
 1. Press {t:machine.guest.delete}. The confirmation asks {t:machine.guest.deleteHeading} and says {t:machine.guest.deleteText}
 2. For a guest whose making failed it says instead {t:machine.guest.deleteFailed} For the guest as it was before a restore it says: {t:machine.guest.deleteReplaced}
+3. A standby copy of another server's guest that ran here is not deleted on the first confirmation: {t:machine.guest.deleteRanHeading} opens instead, with the reason the server gives and the sentence {t:machine.guest.deleteRanText} Only {t:machine.guest.deleteRan} deletes it. Bring it back to its source first (see [standby copies](help:computers/machine-standby)).
+4. Where the server's Ponistra OS does not tell whether the copy ran, the confirmation to delete a standby copy warns: {t:machine.guest.deleteOutdated}
 
 ## How it works
 

@@ -408,6 +408,52 @@ test('a project in the main list is put under Others from its menu, the general 
   expect(screen.queryByRole('menuitem', { name: 'Premjesti u Ostale' })).toBeNull();
 });
 
+test('what an older copy of the workspace lacks is shown read-only among the turns, a lost chat locked', async () => {
+  const lost = { ...CHAT, id: 'lost', title: 'Izvoz slika', at: AT, open: true, state: 'lost' };
+  const [, alpha] = PROJECTS.projects;
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [PROJECTS.projects[0], { ...alpha, chats: [lost, ...alpha.chats] }],
+    }),
+    'GET /api/workspace/chats/:session': (_request, { session }) => ({
+      id: session,
+      title: session === 'lost' ? 'Izvoz slika' : null,
+      state: session === 'lost' ? 'lost' : 'idle',
+      waitingFor: null,
+      said:
+        session === 'lost'
+          ? [{ role: 'user', text: 'izvezi slike', at: AT, lost: true }]
+          : [
+              { role: 'user', text: 'napravi', at: AT },
+              { role: 'user', text: 'pushaj', at: AT, lost: true },
+              { role: 'user', text: 'nastavi', at: AT },
+            ],
+      lost: AT,
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const project = await screen.findByRole('region', { name: 'Alpha' });
+  const row = within(project).getByRole('button', { name: /Izvoz slika/ });
+  within(row).getByText('Nije u radnom prostoru');
+  await user.click(row);
+  const chat = screen.getByRole('region', { name: 'Razgovor' });
+  const said = (await within(chat).findByText('izvezi slike')).closest('li')!;
+  expect(said.textContent).toContain('Nije u radnom prostoru');
+  expect(within(chat).getByRole('textbox', { name: 'Poruka chatu' }).matches(':disabled')).toBe(
+    true,
+  );
+  await user.click(within(project).getByRole('button', { name: /Nova tablica/ }));
+  const pushaj = (await within(chat).findByText('pushaj')).closest('li')!;
+  expect(pushaj.textContent).toContain('Nije u radnom prostoru');
+  expect(within(chat).getByText('nastavi').closest('li')!.textContent).not.toContain(
+    'Nije u radnom prostoru',
+  );
+  expect(within(chat).getByRole('textbox', { name: 'Poruka chatu' }).matches(':disabled')).toBe(
+    false,
+  );
+});
+
 test('an earlier chat is read here, and so is one at work', async () => {
   served();
   const { user } = open('/workspace', OWNER);

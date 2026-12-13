@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { settled } from './helpers/editor';
+import { fromToolbar, settled } from './helpers/editor';
 import { newDocument } from './helpers/nodes';
 import { cellAt, insertTable, writes, writing } from './helpers/tables';
 
@@ -54,9 +54,9 @@ test('two windows edit one document', async ({ page, context }) => {
   await expect(cellAt(table, 'C2')).toHaveText('');
   await expect(cellAt(theirs, 'C2')).toHaveText('');
 
-  await page.getByRole('button', { name: 'Poništi' }).click();
+  await fromToolbar(page, 'Poništi');
   await expect(rows).toHaveAttribute('aria-rowcount', '4');
-  await page.getByRole('button', { name: 'Ponovi' }).click();
+  await fromToolbar(page, 'Ponovi');
   await expect(rows).toHaveAttribute('aria-rowcount', '5');
 });
 

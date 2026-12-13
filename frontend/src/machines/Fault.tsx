@@ -35,6 +35,7 @@ export function placeOf({ kind, subject }: { kind?: string; subject?: string }):
     case 'pool':
     case 'pool-space':
     case 'pool-export':
+    case 'pool-sync':
     case 'scrub':
     case 'filesystem':
     case 'replication':

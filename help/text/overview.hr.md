@@ -9,7 +9,7 @@ Dokument pišete i oblikujete u jednom prozoru: kartice su lijevo, traka alata n
 ### Pisanje
 
 1. Otvorite dokument iz popisa i pišite izravno u njega. Prazan dokument podsjeća da „/” otvara umetanje.
-2. Na traci alata nalaze se {t:command.undo} ({k:Mod-z}) i {t:command.redo} ({k:Mod-y}), stil odlomka, oblikovanje, boje, popisi, poravnanje, {t:editor.insert} i komentari. Što ne stane u traku, nalazi se pod {t:editor.more}.
+2. Na traci alata nalaze se {t:command.undo} ({k:Mod-z}) i {t:command.redo} ({k:Mod-y}), stil odlomka, oblikovanje, boje, popisi, poravnanje, {t:editor.insert} i komentari. Kad traka nije dovoljno široka, prvo se suzi {t:nameBox.label}, zatim pod {t:editor.more} odlaze {t:command.undo} i {t:command.redo}, pa ostale naredbe; stil odlomka, popisi i poravnanje te {t:editor.insert} ostaju na traci najdulje.
 3. Desnom tipkom miša u tekstu otvarate izbornik s naredbama za mjesto na kojem ste.
 4. Upišite „/” na početku retka ili nakon razmaka za popis onoga što nudi {t:editor.insert}. Daljnja slova sužavaju popis, a {k:Enter} umeće odabrano.
 5. {k:Mod-f} otvara [traženje i zamjenu](help:text/find) u kartici.

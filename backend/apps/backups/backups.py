@@ -30,6 +30,8 @@ from apps.blobs import store
 from apps.core.asyncdb import database
 from apps.workspace.remote import kept_here
 
+from .models import Repository
+
 log = getLogger(__name__)
 
 # restic records a snapshot under the host that took it, and each container has a name of its own.
@@ -51,6 +53,8 @@ LOOK = timedelta(minutes=10)
 AGAIN = timedelta(hours=1)
 TAKEN = timedelta(minutes=15)
 WINDOW = store.KEPT
+# The nightly check reads the data of one CHECKED-th of the packs, each pack once a week.
+CHECKED = 7
 UNREACHED = "recovery ended before configured recovery target was reached"
 
 
@@ -528,9 +532,43 @@ def archive() -> dict:
         error = f"Postgres cannot archive {failed} since {since:%d.%m.%Y. %H:%M}"
     taken = found(BETWEEN)
     at = when(taken[-1]) if taken else None
+    noted = Repository.objects.filter(pk=1).first()
+    if (
+        not error
+        and noted
+        and noted.between_failed_at
+        and (at is None or noted.between_failed_at > at)
+    ):
+        error = f"restic: {noted.between_error}"
     waiting = reach([SPOOL])
     late = bool(error) or (waiting is not None and (at is None or waiting - at > 2 * TAKEN))
     return {"at": at, "error": error, "late": late}
+
+
+def troubles(newest: datetime | None) -> dict:
+    """What failed in the repository and holds still, by the fault it is: the nightly snapshot
+    while no snapshot was taken after it, and a check that found the repository damaged."""
+    noted = Repository.objects.filter(pk=1).first()
+    if noted is None:
+        return {}
+    found = {}
+    if noted.snapshot_failed_at and (newest is None or newest < noted.snapshot_failed_at):
+        found["snapshot"] = {"error": noted.snapshot_error, "since": noted.snapshot_failed_at}
+    if noted.check_error:
+        found["repository"] = {
+            "error": noted.check_error.splitlines()[0],
+            "since": noted.checked_at,
+        }
+    return found
+
+
+def checked() -> dict:
+    """The last check of the repository, for the health page."""
+    noted = Repository.objects.filter(pk=1).first()
+    return {
+        "at": noted.checked_at if noted else None,
+        "error": noted.check_error if noted else "",
+    }
 
 
 def due(found: list[dict]) -> datetime:
@@ -551,23 +589,91 @@ def late(found: list[dict]) -> bool:
     return not any(snapshot["starts"] for snapshot in found) or due(found) < timezone.now() - AGAIN
 
 
+def failed(kind: str, error: str) -> None:
+    """Records the nightly snapshot or the take between that failed, `kind` being either."""
+    Repository.objects.update_or_create(
+        pk=1, defaults={f"{kind}_failed_at": timezone.now(), f"{kind}_error": error}
+    )
+
+
+def succeeded(kind: str) -> None:
+    Repository.objects.filter(pk=1).update(**{f"{kind}_failed_at": None, f"{kind}_error": ""})
+
+
+def check() -> None:
+    """restic's check of the repository, the data of one CHECKED-th of its packs in turn, and how
+    it went: a damaged repository's error is restic's, its first line naming the damage."""
+    part = timezone.localdate().toordinal() % CHECKED + 1
+    with alone():
+        repository()
+        done = subprocess.run(
+            ["restic", "check", f"--read-data-subset={part}/{CHECKED}"],
+            capture_output=True,
+            text=True,
+        )
+    error = "" if done.returncode == 0 else done.stderr.strip() or f"exit {done.returncode}"
+    Repository.objects.update_or_create(
+        pk=1, defaults={"checked_at": timezone.now(), "check_error": error}
+    )
+
+
+def unchecked() -> bool:
+    """Whether the repository was not checked yet today."""
+    found = Repository.objects.filter(pk=1).first()
+    return (
+        found is None
+        or found.checked_at is None
+        or timezone.localdate(found.checked_at) < timezone.localdate()
+    )
+
+
+def attempted(kind: str, *arguments: str) -> None:
+    """Runs the nightly snapshot or the take between and records how it went; a failure is
+    raised on once recorded."""
+    try:
+        (backup if kind == "snapshot" else between)(*arguments)
+    except Exception as error:
+        failed(kind, str(error) or type(error).__name__)
+        raise
+    succeeded(kind)
+
+
+def examined() -> None:
+    """restic's check, once a day."""
+    if unchecked():
+        check()
+
+
 async def nightly() -> None:
     """Takes a snapshot each night while the server runs, at start the one a night it was down
-    for missed, and between them the WAL and the files every TAKEN."""
+    for missed, and between them the WAL and the files every TAKEN; once a day, after the
+    snapshot or its failure, restic checks the repository."""
     taken = None
     while True:
+        wait = AGAIN
         try:
             wait = due(await database(snapshots, own_thread=True)()) - timezone.now()
-            if wait <= timedelta(0):
-                await database(backup, own_thread=True)("nightly")
+        except Exception:
+            # The health page says so, and the watch tells it as late snapshots.
+            log.exception("backups: the snapshots could not be listed")
+        if wait <= timedelta(0):
+            done = False
+            try:
+                await database(attempted, own_thread=True)("snapshot", "nightly")
+                done = True
+            except Exception:
+                log.exception("backups: the nightly snapshot failed")
+            try:
+                await database(examined, own_thread=True)()
+            except Exception:
+                log.exception("backups: checking the repository failed")
+            if done:
                 taken = timezone.now()
                 continue
-        except Exception:
-            log.exception("backups: the nightly snapshot failed")
             wait = AGAIN
         if taken is None or timezone.now() - taken >= TAKEN:
             try:
-                await database(between, own_thread=True)()
+                await database(attempted, own_thread=True)("between")
             except Exception:
                 log.exception("backups: taking the WAL and the files failed")
             taken = timezone.now()

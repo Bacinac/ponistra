@@ -14,9 +14,17 @@ export interface CloudDrives {
   save: <T>(rule: object) => Promise<T>;
 }
 
+/** A guest that carries Ponistra's standby pair, with its role in the pair now. */
+export interface Carrier {
+  guest: string;
+  role: 'primary' | 'standby';
+}
+
 /** What only Ponistra knows of a machine, drawn in places its pages leave for it; the machine's
  * own page, whose bundle holds none of the application, leaves them empty. */
 export interface Slots {
+  /** The guests that carry Ponistra itself, set apart at the head of Guests. */
+  carriers?: Carrier[];
   /** In a guest's row: how many containers it has. */
   guestCount?: (guest: Guest) => ReactNode;
   /** The first tab of a guest's page; nothing for a guest without containers. */

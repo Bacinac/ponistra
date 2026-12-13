@@ -8,7 +8,7 @@ from apps.documents.address import compact
 from apps.documents.models import BoardEntry, Node
 from apps.documents.tests.test_boards import PAGE
 from apps.documents.tests.test_views import create, to_trash
-from apps.meetings import livekit
+from apps.meetings import livekit, stage
 from apps.meetings.models import Guest, Meeting
 from apps.users.models import User
 
@@ -107,6 +107,46 @@ def test_a_board_trashed_or_a_guest_turned_away_leaves_the_stage_empty(
     assert Meeting.objects.get().board_id is not None
     gone = signed(owner).get(f"/api/meetings/{meeting.id}/stage")
     assert (gone.status_code, gone.json()) == (404, {"error": "no_board"})
+
+
+def test_a_board_taken_down_while_its_change_is_told_leaves_the_stage_empty(
+    owner, meeting, present, staged, monkeypatch
+):
+    board = made_board(owner)
+    present[:] = [f"{owner.pk}.a1"]
+    at = f"/api/meetings/{meeting.id}/board"
+    assert sent(signed(owner), "post", at, board=board).status_code == 204
+
+    def overtaken(room, state):
+        if state["board"] and len(staged) == 1:
+            Meeting.objects.filter(pk=meeting.pk).update(board=None, board_by=None)
+            staged.append({"recording": False, "board": None})
+        staged.append(state)
+
+    monkeypatch.setattr(livekit, "staged", overtaken)
+    assert signed(owner).post(f"{at}/changed").status_code == 204
+    assert [bool(each["board"]) for each in staged] == [True, False, True, False]
+
+
+def test_a_stage_that_keeps_changing_as_it_is_told_is_logged(
+    owner, meeting, present, staged, monkeypatch, caplog
+):
+    board = made_board(owner)
+    present[:] = [f"{owner.pk}.a1"]
+    at = f"/api/meetings/{meeting.id}/board"
+    assert sent(signed(owner), "post", at, board=board).status_code == 204
+
+    def flipped(room, state):
+        staged.append(state)
+        shown = Meeting.objects.get(pk=meeting.pk).board_id
+        Meeting.objects.filter(pk=meeting.pk).update(
+            board=None if shown else board, board_by=None if shown else owner
+        )
+
+    monkeypatch.setattr(livekit, "staged", flipped)
+    assert signed(owner).post(f"{at}/changed").status_code == 204
+    assert len(staged) == 1 + stage.TELLINGS
+    assert "kept changing" in caplog.text
 
 
 def test_only_a_board_goes_on_the_stage(owner, meeting, present, staged):

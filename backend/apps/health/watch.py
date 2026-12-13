@@ -10,7 +10,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.actions.models import ActionRun, RunItem
-from apps.backups import offsite, standby
+from apps.backups import backups, offsite, standby
 from apps.identity.models import Provider
 from apps.jobs.models import Job
 from apps.push import telegram
@@ -39,11 +39,13 @@ GRACE = {
     "telegram": timedelta(minutes=10),
 }
 # Data without its copy, or the installation out of reach.
-GRAVE = {"disk", "snapshots", "archive", "offsite", "standby", "address"}
+GRAVE = {"disk", "snapshots", "snapshot", "repository", "archive", "offsite", "standby", "address"}
 WORDS = {
     "hr": {
         "disk": "Disk je gotovo pun",
         "snapshots": "Snimke kasne",
+        "snapshot": "Sigurnosna kopija nije uspjela: {error}",
+        "repository": "Spremište sigurnosnih kopija je oštećeno: {error}",
         "archive": "Arhiviranje izmjena baze kasni",
         "offsite": "Kopija izvan poslužitelja kasni",
         "standby": "Pričuvna instalacija zaostaje",
@@ -67,6 +69,8 @@ WORDS = {
     "en": {
         "disk": "A disk is almost full",
         "snapshots": "Snapshots are late",
+        "snapshot": "The snapshot failed: {error}",
+        "repository": "The snapshots repository is damaged: {error}",
         "archive": "Archiving the database's changes is late",
         "offsite": "The off-site copy is late",
         "standby": "The standby installation is behind",
@@ -122,6 +126,7 @@ def found() -> dict[str, dict]:
     local = views.snapshots()
     if local["late"]:
         problems["snapshots"] = {"error": local.get("error", "")}
+    problems.update(backups.troubles(local.get("newest")))
     archived = views.archive()
     if archived["late"]:
         problems["archive"] = {"error": archived["error"]}
@@ -162,6 +167,7 @@ def grace(key: str) -> timedelta:
 
 def _fault(key: str, detail: dict, told: list[int]) -> Fault:
     part, _, name = key.partition(":")
+    since = detail.pop("since", None)
     return Fault(
         key,
         kind=key if key in WORDS["hr"] else part,
@@ -169,6 +175,7 @@ def _fault(key: str, detail: dict, told: list[int]) -> Fault:
         severity=CRITICAL if part in GRAVE else WARNING,
         detail={"name": name, **detail} if part == "source" else detail,
         url="/computers/alarms" if part == "telegram" else "/health",
+        since=since,
         grace=grace(key),
     )
 

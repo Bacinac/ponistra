@@ -20,7 +20,7 @@ Tablica u dokumentu radi kao list proračunske tablice: ćelije drže tekst, bro
 
 ### Polje imena
 
-1. Kad je kursor u tablici, na traci alata je {t:nameBox.label} s adresom odabranih ćelija.
+1. Kad je kursor u tablici, na traci alata je {t:nameBox.label} s adresom odabranih ćelija; kad traka nije dovoljno široka, polje se suzi prije nego što ijedna naredba ode pod {t:editor.more}.
 2. Upišite adresu (`B4` ili `B4:D9`), naziv tablice s adresom ili definirani naziv i pritisnite {k:Enter}.
 3. Na uskom zaslonu {t:command.goTo} ({k:Mod-g}) otvara dijalog {t:nameBox.title} s istim poljem i gumbom {t:nameBox.go}.
 

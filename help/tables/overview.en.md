@@ -20,7 +20,7 @@ A table in a document works as a spreadsheet sheet: cells hold text, numbers and
 
 ### Name box
 
-1. When the cursor is in a table, the toolbar holds the {t:nameBox.label} with the address of the selected cells.
+1. When the cursor is in a table, the toolbar holds the {t:nameBox.label} with the address of the selected cells; when the bar is too narrow, the box narrows before any command goes under {t:editor.more}.
 2. Type an address (`B4` or `B4:D9`), a table's name with an address or a defined name and press {k:Enter}.
 3. On a narrow screen {t:command.goTo} ({k:Mod-g}) opens the {t:nameBox.title} dialog with the same field and the {t:nameBox.go} button.
 

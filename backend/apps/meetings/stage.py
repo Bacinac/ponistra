@@ -1,6 +1,8 @@
 """What everyone in a meeting sees beside the people, guests too: whether it is being recorded,
 and a board one of its members shows, drawn in each browser from the board itself."""
 
+from logging import getLogger
+
 from django.db.models import Count, Max
 
 from apps.core.api import Refused
@@ -11,6 +13,10 @@ from apps.documents.views import live
 
 from . import livekit
 from .models import Meeting, Recording
+
+log = getLogger(__name__)
+
+TELLINGS = 3
 
 
 def _live(meeting: Meeting) -> Node | None:
@@ -41,11 +47,27 @@ def state(meeting: Meeting) -> dict:
     }
 
 
+def _shape(told: dict) -> tuple:
+    board = told["board"]
+    return told["recording"], board and (board["id"], board["user"], board["page"])
+
+
 def told(meeting: Meeting) -> None:
-    """Raises livekit.Unavailable where LiveKit did not take it."""
+    """Raises livekit.Unavailable where LiveKit did not take it.
+
+    LiveKit keeps whichever metadata reached it last, and another request may change the stage
+    between this one reading it and telling it, as taking a board down does while its change is
+    being retold; so the stage is read again once told and told again until it holds."""
     now = state(meeting)
-    released()
-    livekit.staged(str(meeting.pk), now)
+    for _ in range(TELLINGS):
+        released()
+        livekit.staged(str(meeting.pk), now)
+        meeting.refresh_from_db(fields=["board", "board_by"])
+        again = state(meeting)
+        if _shape(again) == _shape(now):
+            return
+        now = again
+    log.error("meetings: the stage of %s kept changing while it was told", meeting.pk)
 
 
 def shown(meeting: Meeting) -> Node:

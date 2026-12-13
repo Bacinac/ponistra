@@ -10,6 +10,7 @@ const health = {
   disks: [{ holds: ['files', 'snapshots'], free: 2e10, total: 5e10 }],
   stored: { database: 1e7, files: 2e7, dead: 3e6 },
   archive: { at: '2026-11-10T16:00:00Z', error: '', late: false },
+  check: { at: '2026-11-10T02:00:00Z', error: '' },
   queues: { jobs: 0, ocr: 0, text: 0, unread: 0, batches: 0 },
 };
 
@@ -224,4 +225,25 @@ test('an installation without a peer shows no standby', async () => {
   open('/health', { is_admin: true });
   await screen.findByRole('heading', { name: 'Kopija izvan poslužitelja' });
   expect(screen.queryByRole('heading', { name: 'Pričuvna instalacija' })).toBeNull();
+});
+
+test('a check that found the repository damaged is shown with the damage it named', async () => {
+  serve({
+    'GET /api/health': () => ({
+      ...health,
+      check: {
+        at: '2026-12-13T02:00:00Z',
+        error: 'pack 084d696e: does not exist\n\nThe repository contains damaged pack files.',
+      },
+      offsite: { locked: 30, setting },
+      standby: null,
+    }),
+  });
+  open('/health', { is_admin: true });
+  expect(
+    await screen.findByText(
+      'Spremište sigurnosnih kopija je oštećeno: pack 084d696e: does not exist',
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('Provjera spremišta')).toBeTruthy();
 });

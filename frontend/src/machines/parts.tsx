@@ -40,10 +40,11 @@ export function Failure({ error }: { error: Error | null }) {
 }
 
 export function Problem({ message }: { message: string | null }) {
+  // A span, since a confirmation's text, where it also stands, is a paragraph itself.
   return message ? (
-    <p role="alert" className="text-sm text-danger">
+    <span role="alert" className="block text-sm text-danger">
       {message}
-    </p>
+    </span>
   ) : null;
 }
 

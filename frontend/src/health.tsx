@@ -28,6 +28,8 @@ interface Health {
     | { error: string; late: true };
   disks: { holds: ('files' | 'snapshots')[]; free: number; total: number }[];
   archive: { at: string | null; error: string; late: boolean };
+  /** restic's last check of the repository, its error empty when it found nothing wrong. */
+  check: { at: string | null; error: string };
   /** Deleted files kept seven days before they go. */
   stored: { database: number; files: number; dead: number };
   queues: Record<Queue, number>;
@@ -655,6 +657,10 @@ function Report({ health }: { health: Health }) {
                     t('health.snapshots.archived'),
                     health.archive.at ? formatDate(health.archive.at) : '–',
                   ],
+                  [
+                    t('health.snapshots.checked'),
+                    health.check.at ? formatDate(health.check.at) : '–',
+                  ],
                 ]}
               />
             </>
@@ -667,6 +673,11 @@ function Report({ health }: { health: Health }) {
             health.archive.late && (
               <p className="text-sm text-danger">{t('health.snapshots.archiveLate')}</p>
             )
+          )}
+          {health.check.error && (
+            <p className="text-sm text-danger">
+              {t('health.snapshots.checkError')} {health.check.error.split('\n')[0]}
+            </p>
           )}
         </Section>
         <OffsiteSection offsite={health.offsite} />

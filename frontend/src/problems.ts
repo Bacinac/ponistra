@@ -16,6 +16,10 @@ export function problemText(key: string, t: Translate): string {
       return `${t(name.includes('+') ? 'health.disk.both' : (`health.disk.${name}` as MessageKey))}: ${t('health.problem.disk')}`;
     case 'snapshots':
       return t('health.problem.snapshots');
+    case 'snapshot':
+      return t('health.problem.snapshot');
+    case 'repository':
+      return t('health.problem.repository');
     case 'archive':
       return t('health.problem.archive');
     case 'offsite':

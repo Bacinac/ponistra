@@ -892,7 +892,13 @@ A6 (D19) comes in after S3's step *the mail is ours*, before the rest of S3.
     Insert │ comment, then one menu named after what the selection is in
     (Table: rows and columns, merge and split, borders, delete, with sort and
     number format in F3; Image: size, alt text, replace; Note: its numbering;
-    header: page number, page count). On a narrow screen the rest goes under ⋯.
+    header: page number, page count). A row that runs short first narrows the
+    name box, then puts segments under ⋯ in a fixed order: undo and redo first
+    (they have Ctrl+Z and Ctrl+Y), then proposing, comments, colours and
+    formatting; lists and alignment, Insert and the paragraph style (the slide
+    layout with it) leave last, and the menu of the place the user is in never
+    before them. At 1500 px a table in the pages view keeps lists, alignment
+    and Insert in the row.
   - *Menus.* The document's menu (the title's ▾), by intent: New document,
     Make a copy, Rename, Move │ Import into this document… │ Save as › Word,
     PDF, PONISTRA (.ponx); Excel for a table, PowerPoint for the slides │

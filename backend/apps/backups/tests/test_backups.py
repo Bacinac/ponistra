@@ -7,6 +7,7 @@ import signal
 import subprocess
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -15,6 +16,7 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.backups import backups
+from apps.backups.models import Repository
 from apps.blobs import store
 from apps.blobs.models import Blob
 from apps.users.models import User
@@ -316,3 +318,78 @@ def test_a_night_missed_is_late():
     assert backups.late([{"time": yesterday, "starts": "x"}])
     assert not backups.late([{"time": timezone.localtime(), "starts": "x"}])
     assert backups.late([{"time": timezone.localtime(), "starts": None}])
+
+
+def test_the_check_finds_a_pack_gone_and_the_damage_is_told_by_its_first_line():
+    backups.between()
+    backups.check()
+    noted = Repository.objects.get()
+    assert noted.checked_at is not None and noted.check_error == ""
+    assert not backups.unchecked()
+    assert backups.troubles(None) == {}
+    pack = next(
+        path
+        for path in (Path(os.environ["RESTIC_REPOSITORY"]) / "data").rglob("*")
+        if path.is_file()
+    )
+    pack.unlink()
+    backups.check()
+    noted.refresh_from_db()
+    assert noted.check_error.startswith(f"pack {pack.name}: does not exist")
+    assert backups.troubles(None) == {
+        "repository": {
+            "error": f"pack {pack.name}: does not exist",
+            "since": noted.checked_at,
+        }
+    }
+    assert backups.checked() == {"at": noted.checked_at, "error": noted.check_error}
+
+
+def test_a_check_of_yesterday_leaves_the_repository_unchecked_today():
+    assert backups.unchecked()
+    Repository.objects.create(checked_at=timezone.now() - timedelta(days=1))
+    assert backups.unchecked()
+
+
+def test_a_failed_nightly_snapshot_holds_until_a_snapshot_is_taken_after_it():
+    backups.failed("snapshot", "restic backup: LoadRaw(<index/9406d701f8>): invalid data returned")
+    at = Repository.objects.get().snapshot_failed_at
+    assert backups.troubles(None) == {
+        "snapshot": {
+            "error": "restic backup: LoadRaw(<index/9406d701f8>): invalid data returned",
+            "since": at,
+        }
+    }
+    assert "snapshot" in backups.troubles(at - timedelta(minutes=1))
+    assert backups.troubles(at + timedelta(minutes=1)) == {}
+    backups.succeeded("snapshot")
+    assert backups.troubles(None) == {}
+
+
+def test_a_take_between_that_failed_after_the_last_is_the_archives_error(repository):
+    backups.between()
+    backups.failed("between", "restic backup: repository is damaged")
+    assert backups.archive() == {
+        "at": backups.when(backups.found(backups.BETWEEN)[-1]),
+        "error": "restic: restic backup: repository is damaged",
+        "late": True,
+    }
+    backups.between()
+    backups.succeeded("between")
+    assert backups.archive()["error"] == ""
+
+
+def test_the_nightly_snapshot_records_a_failure_and_clears_it_once_it_goes_through(monkeypatch):
+    def broken(*tags):
+        raise backups.Failed("restic backup: Fatal: unable to open repository")
+
+    monkeypatch.setattr(backups, "backup", broken)
+    with pytest.raises(backups.Failed):
+        backups.attempted("snapshot", "nightly")
+    assert Repository.objects.get().snapshot_error == (
+        "restic backup: Fatal: unable to open repository"
+    )
+    monkeypatch.setattr(backups, "backup", lambda *tags: "abcd1234")
+    backups.attempted("snapshot", "nightly")
+    noted = Repository.objects.get()
+    assert (noted.snapshot_failed_at, noted.snapshot_error) == (None, "")

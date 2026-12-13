@@ -3,7 +3,7 @@ import { useI18n } from './i18n';
 import { ZOOMS, type Zoom } from './views';
 import { IconButton } from './controls';
 
-/** One of a few ways to show what is open, as toggles on its bar. */
+/** One of a few ways to show what is open, as toggles on its bar; `narrow` on a bar of many. */
 export function Choices<T extends string>({
   label,
   choices,
@@ -11,6 +11,7 @@ export function Choices<T extends string>({
   icons,
   labelOf,
   onChoose,
+  narrow,
 }: {
   label: string;
   choices: readonly T[];
@@ -18,6 +19,7 @@ export function Choices<T extends string>({
   icons: Record<T, LucideIcon>;
   labelOf: (choice: T) => string;
   onChoose: (choice: T) => void;
+  narrow?: boolean;
 }) {
   return (
     <div role="group" aria-label={label} className="flex items-center gap-0.5">
@@ -25,6 +27,7 @@ export function Choices<T extends string>({
         const Icon: LucideIcon = icons[each];
         return (
           <IconButton
+            narrow={narrow}
             label={labelOf(each)}
             key={each}
             aria-pressed={chosen === each}
@@ -42,10 +45,19 @@ export function Choices<T extends string>({
 const ZOOM_ICONS: Record<Zoom, LucideIcon> = { page: RectangleVertical, width: MoveHorizontal };
 
 /** How large pages show, the same for a document's pages and slides and a PDF file's. */
-export function ZoomChoices({ zoom, onChoose }: { zoom: Zoom; onChoose: (zoom: Zoom) => void }) {
+export function ZoomChoices({
+  zoom,
+  onChoose,
+  narrow,
+}: {
+  zoom: Zoom;
+  onChoose: (zoom: Zoom) => void;
+  narrow?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <Choices
+      narrow={narrow}
       label={t('zoom.label')}
       choices={ZOOMS}
       chosen={zoom}

@@ -4,6 +4,8 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.backups import backups
+from apps.backups.models import Repository
 from apps.health import faults, watch
 from apps.health.models import Problem
 from apps.identity.models import Provider
@@ -279,3 +281,25 @@ def test_a_primary_closed_to_writes_keeps_its_problems_as_they_are(installation,
     checked()
     assert not Problem.objects.exists()
     assert [event for _, event, _ in installation["told"]] == ["raised", "over"]
+
+
+def test_a_failed_snapshot_and_a_damaged_repository_are_told_at_once_as_critical(installation):
+    admin = User.objects.create_superuser("ivo@example.com", "x")
+    backups.failed("snapshot", "restic backup: LoadRaw(<index/9406d701f8>): invalid data returned")
+    Repository.objects.filter(pk=1).update(
+        checked_at=timezone.now(),
+        check_error="pack 084d696e: does not exist\n\nThe repository contains damaged pack files.",
+    )
+    checked()
+    raised = {problem.key: problem for problem in Problem.objects.exclude(raised_at=None)}
+    assert raised.keys() == {"snapshot", "repository"}
+    assert {problem.severity for problem in raised.values()} == {faults.CRITICAL}
+    assert raised["repository"].detail == {"error": "pack 084d696e: does not exist"}
+    assert sorted(installation["told"]) == [
+        ([admin.pk], "raised", "repository"),
+        ([admin.pk], "raised", "snapshot"),
+    ]
+    assert (
+        worded("repository", "hr", raised["repository"].detail)
+        == "Spremište sigurnosnih kopija je oštećeno: pack 084d696e: does not exist"
+    )

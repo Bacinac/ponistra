@@ -21,6 +21,7 @@ import {
   useHistory,
   useMachineWrite,
   useRecipes,
+  useStandbyCopies,
   type Guest as GuestData,
   type GuestAction,
 } from './api';
@@ -29,7 +30,7 @@ import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestRename, statusTone } from './Guests';
 import { Load, guestPoints } from './Load';
 import { shown } from './names';
-import { card, Fact, Facts, Failure, Loaded, Pill, useFormats } from './parts';
+import { card, Fact, Facts, Failure, Loaded, Pill, Problem, useFormats } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
 import { MemoryUsed, Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
@@ -99,9 +100,16 @@ function GuestParts({ guest }: { guest: GuestData }) {
     api.send('POST', `${guestPath(guest.name)}/${action}`, force ? { force } : {}),
   );
   const remove = useMachineWrite(
-    (api) => api.send('DELETE', guestPath(guest.name)),
+    (api, force: boolean) =>
+      api.send('DELETE', guestPath(guest.name), force ? { force } : undefined),
     () => navigate('..', { relative: 'path' }),
   );
+  // A standby copy that has run holds what its source lacks, and the agent says so with 409.
+  const kept =
+    remove.error instanceof MachineError && remove.error.status === 409 && !remove.variables;
+  const copy = useStandbyCopies().data?.find((each) => each.guest === guest.name);
+  // An agent without `ran` deletes a copy that ran without asking.
+  const unguarded = !!guest.standby_copy && !!copy && copy.ran === undefined;
   const running = guest.status === 'Running';
   const busy = act.isPending || remove.isPending || underway(guest);
   const failed = act.error instanceof MachineError && act.variables?.action !== 'start';
@@ -262,7 +270,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
             </Button>
           </div>
         )}
-        <Failure error={remove.error} />
+        <Failure error={kept ? null : remove.error} />
         {guest.previous && (
           <p className="text-sm">
             {t('machine.guest.restoredFrom')}{' '}
@@ -340,7 +348,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
         <ConfirmDialog
           heading={t('machine.guest.deleteHeading')}
           confirmLabel={t('machine.guest.delete')}
-          onConfirm={() => remove.mutate(undefined)}
+          onConfirm={() => remove.mutate(false)}
           onClose={() => setDeleting(false)}
         >
           {t(
@@ -350,6 +358,17 @@ function GuestParts({ guest }: { guest: GuestData }) {
                 ? 'machine.guest.deleteReplaced'
                 : 'machine.guest.deleteText',
           )}
+          {unguarded && <Problem message={t('machine.guest.deleteOutdated')} />}
+        </ConfirmDialog>
+      )}
+      {kept && (
+        <ConfirmDialog
+          heading={t('machine.guest.deleteRanHeading')}
+          confirmLabel={t('machine.guest.deleteRan')}
+          onConfirm={() => remove.mutate(true)}
+          onClose={() => remove.reset()}
+        >
+          {remove.error?.message} {t('machine.guest.deleteRanText')}
         </ConfirmDialog>
       )}
     </>

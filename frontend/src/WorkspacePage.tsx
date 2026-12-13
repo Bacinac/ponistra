@@ -96,7 +96,8 @@ interface Changes {
   removed: number;
 }
 
-type State = 'new' | 'working' | 'background' | 'waiting' | 'idle' | 'closed';
+/** `lost`: a chat the workspace answering from an older copy of itself has not (V3.P3). */
+type State = 'new' | 'working' | 'background' | 'waiting' | 'idle' | 'closed' | 'lost';
 
 /** A state as shown: a chat at rest whose last turn was cut short before it answered is no longer
  * done, and a chat of a round at rest is as it reported, or has not reported. */
@@ -311,9 +312,11 @@ interface Asked {
   from?: string;
 }
 
-type Said =
+/** `lost`: said before the workspace answered from an older copy of itself, which lacks it. */
+type Said = (
   | { role: 'user' | 'assistant' | 'tool'; text: string; at: string | null; images?: number }
-  | { role: 'harness'; kind: Harness; text: string; at: string | null };
+  | { role: 'harness'; kind: Harness; text: string; at: string | null }
+) & { lost?: boolean };
 
 /** What the harness told the agent in the owner's place: a background task's notice, another
     session's message, the conversation compacted. */
@@ -390,6 +393,7 @@ const STATES: Record<Look, { label: MessageKey; look: string }> = {
   waiting: { label: 'workspace.state.waiting', look: 'font-semibold text-danger' },
   idle: { label: 'workspace.state.idle', look: 'text-ink' },
   closed: { label: 'workspace.state.closed', look: 'text-muted' },
+  lost: { label: 'workspace.state.lost', look: 'text-danger' },
   cut: { label: 'workspace.state.cut', look: 'text-danger' },
   done: { label: 'workspace.state.done', look: 'text-ink' },
   unreported: { label: 'workspace.state.unreported', look: 'text-danger' },
@@ -1514,7 +1518,9 @@ function ProjectSection({
   const accepts = (round: Round) =>
     carried !== null && carried.folder === project.path && joins(round, carried.session);
   const actions = (on: Entry[]): RowAction[] => {
-    const sessions = on.flatMap((entry) => (entry.session ? [entry] : []));
+    const sessions = on.flatMap((entry) =>
+      entry.session && entry.state !== 'lost' ? [entry] : [],
+    );
     const open = sessions.filter((entry) => entry.state !== 'closed');
     return [
       ...(open.length > 0
@@ -1981,7 +1987,7 @@ function grouped(said: Said[]): Shown[] {
   for (const each of said) {
     const last = shown.at(-1);
     if (each.role !== 'tool') shown.push({ tools: false, said: each });
-    else if (last?.tools) last.said.push(each);
+    else if (last?.tools && Boolean(last.said[0].lost) === Boolean(each.lost)) last.said.push(each);
     else shown.push({ tools: true, said: [each] });
   }
   return shown;
@@ -2078,16 +2084,24 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
       {formatTime(new Date(said.at))}
     </time>
   );
+  const lost = said.lost && (
+    <span className="block text-xs font-semibold">{t('workspace.state.lost')}</span>
+  );
+  const faded = said.lost ? 'opacity-60' : '';
   if (said.role === 'harness')
     return (
-      <li className="self-center text-center text-xs text-muted">
+      <li className={`self-center text-center text-xs text-muted ${faded}`}>
+        {lost}
         {t(HARNESS[said.kind]).replace('{text}', said.text)}
       </li>
     );
   if (said.role === 'user' && pinned) return <PinnedBubble said={said} />;
   if (said.role === 'user')
     return (
-      <li className="max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 text-sm break-words whitespace-pre-wrap text-on-accent">
+      <li
+        className={`max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 text-sm break-words whitespace-pre-wrap text-on-accent ${faded}`}
+      >
+        {lost}
         {time && <span className="opacity-80">{time}</span>}
         {said.images ? (
           <span className="flex items-center gap-1 text-xs opacity-80">
@@ -2099,7 +2113,10 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
       </li>
     );
   return (
-    <li className="max-w-[85%] min-w-0 self-start rounded-lg bg-raised px-3 py-2 text-sm break-words">
+    <li
+      className={`max-w-[85%] min-w-0 self-start rounded-lg bg-raised px-3 py-2 text-sm break-words ${faded}`}
+    >
+      {lost}
       {time && <span className="text-muted">{time}</span>}
       <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>
         {said.text}
@@ -2292,7 +2309,9 @@ function Conversation({
     lastDay = named;
     return named;
   });
-  const pinned = shownSaid.findLastIndex((shown) => !shown.tools && shown.said.role === 'user');
+  const pinned = shownSaid.findLastIndex(
+    (shown) => !shown.tools && shown.said.role === 'user' && !shown.said.lost,
+  );
   if (!chat) return <p className="text-sm text-muted">{t('workspace.noChat')}</p>;
   const say = (words: string, images: string[] = []) => {
     const saying = words.trim();
@@ -2394,7 +2413,13 @@ function Conversation({
           return [
             day,
             shown.tools ? (
-              <li key={index} className="self-start text-xs text-muted">
+              <li
+                key={index}
+                className={`self-start text-xs text-muted ${shown.said[0].lost ? 'opacity-60' : ''}`}
+              >
+                {shown.said[0].lost && (
+                  <span className="block font-semibold">{t('workspace.state.lost')}</span>
+                )}
                 <details
                   onToggle={(event) => event.currentTarget.open && reveal(event.currentTarget)}
                 >
@@ -2496,65 +2521,69 @@ function Conversation({
           say(text, pictures.given());
         }}
       >
-        <textarea
-          aria-label={t('workspace.say')}
-          placeholder={t('workspace.say')}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (sends(event)) {
-              event.preventDefault();
-              say(text, pictures.given());
-            }
-          }}
-          {...picturing(pictures)}
-          rows={3}
-          className={`${field} w-full`}
-        />
-        <Pictures pictures={pictures} />
-        <div className="flex flex-wrap items-center gap-2">
-          <DictateButton
-            onText={(words) => setText((now) => (now.trim() ? `${now.trimEnd()} ${words}` : words))}
+        <fieldset disabled={chat.state === 'lost'} className="flex min-w-0 flex-col gap-2">
+          <textarea
+            aria-label={t('workspace.say')}
+            placeholder={t('workspace.say')}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (sends(event)) {
+                event.preventDefault();
+                say(text, pictures.given());
+              }
+            }}
+            {...picturing(pictures)}
+            rows={3}
+            className={`${field} w-full`}
           />
-          <PictureButton pictures={pictures} />
-          {QUICK.map((quick) => (
-            <button
-              key={quick.text}
-              type="button"
-              disabled={sent.isPending}
-              onClick={() => say(quick.text)}
-              className={button}
-            >
-              {t(quick.label)}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-2">
-            <ModelChoice chat={chat} models={models} />
-            {AT_WORK.has(chat.state) && (
+          <Pictures pictures={pictures} />
+          <div className="flex flex-wrap items-center gap-2">
+            <DictateButton
+              onText={(words) =>
+                setText((now) => (now.trim() ? `${now.trimEnd()} ${words}` : words))
+              }
+            />
+            <PictureButton pictures={pictures} />
+            {QUICK.map((quick) => (
               <button
+                key={quick.text}
                 type="button"
-                disabled={!chat.hosted || sent.isPending}
-                onClick={() => sent.mutate({ kind: 'stop', session: chat.id })}
+                disabled={sent.isPending}
+                onClick={() => say(quick.text)}
                 className={button}
               >
-                <Square size={16} aria-hidden />
-                {t('workspace.stop')}
+                {t(quick.label)}
               </button>
-            )}
-            <button
-              type="submit"
-              disabled={sent.isPending || !text.trim() || !pictures.ready}
-              className={primaryButton}
-            >
-              {sent.isPending ? (
-                <LoaderCircle size={16} aria-hidden className="animate-spin" />
-              ) : (
-                <Send size={16} aria-hidden />
+            ))}
+            <div className="ml-auto flex items-center gap-2">
+              <ModelChoice chat={chat} models={models} />
+              {AT_WORK.has(chat.state) && (
+                <button
+                  type="button"
+                  disabled={!chat.hosted || sent.isPending}
+                  onClick={() => sent.mutate({ kind: 'stop', session: chat.id })}
+                  className={button}
+                >
+                  <Square size={16} aria-hidden />
+                  {t('workspace.stop')}
+                </button>
               )}
-              {t('workspace.send')}
-            </button>
+              <button
+                type="submit"
+                disabled={sent.isPending || !text.trim() || !pictures.ready}
+                className={primaryButton}
+              >
+                {sent.isPending ? (
+                  <LoaderCircle size={16} aria-hidden className="animate-spin" />
+                ) : (
+                  <Send size={16} aria-hidden />
+                )}
+                {t('workspace.send')}
+              </button>
+            </div>
           </div>
-        </div>
+        </fieldset>
         {sent.isError && <p className="text-sm text-danger">{errorMessage(sent.error, t)}</p>}
       </form>
     </div>

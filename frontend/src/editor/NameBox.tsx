@@ -102,7 +102,10 @@ export function focusNameBox(): boolean {
   return true;
 }
 
-export function NameBox({ context }: { context: Context }) {
+/** The name box's width in pixels, and the least it narrows to on a bar that runs short. */
+export const NAME_BOX = { full: 144, least: 80 };
+
+export function NameBox({ context, narrow }: { context: Context; narrow?: boolean }) {
   const { t } = useI18n();
   const shown = shownOf(context);
   const [text, setText] = useState<string | null>(null);
@@ -155,7 +158,8 @@ export function NameBox({ context }: { context: Context }) {
         onKeyDown={key}
         aria-invalid={problem !== null}
         aria-describedby={problem ? 'name-box-problem' : undefined}
-        className={`${smallField} w-36`}
+        style={{ width: narrow ? NAME_BOX.least : NAME_BOX.full }}
+        className={smallField}
       />
       {problem && (
         <p

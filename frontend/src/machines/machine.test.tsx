@@ -689,6 +689,81 @@ test("a guest's firewall shows its rules and replaces them", async () => {
   });
 });
 
+const copyOf = (name: string) => ({
+  name,
+  kind: 'lxc',
+  recipe: '',
+  status: 'Stopped',
+  description: '',
+  profiles: [],
+  autostart: false,
+  created_at: '2026-11-25T08:00:00Z',
+  last_used_at: '2026-11-25T08:00:00Z',
+  resources: { cpu: { cores: 2, guarantee: 1 }, memory: { guarantee: 0, limit: 2e9 } },
+  memory: 0,
+  memory_peak: 0,
+  cpu_time: 0,
+  disk: null,
+  addresses: null,
+  processes: 0,
+  snapshots: 0,
+  snapshot_policy: '',
+  standby_copy: { source: 'pair-a' },
+});
+
+const standbyCopy = (ran?: boolean) => ({
+  guest: 'dida',
+  source: 'pair-a',
+  at: '2026-12-13T00:00:00Z',
+  start: 'auto',
+  running: false,
+  ...(ran === undefined ? {} : { ran }),
+});
+
+test('a copy that ran is deleted only on a second, explicit confirmation sent with force', async () => {
+  const user = userEvent.setup();
+  const refusal =
+    "dida is the copy of pair-a's guest and has run here since 00:54, so it holds what the guest on pair-a does not";
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/dida': { body: copyOf('dida') },
+    'GET /api/v1/guests/dida/snapshots': { body: [] },
+    'GET /api/v1/transfer/copies': { body: [standbyCopy(true)] },
+    'GET /api/v1/tasks': { body: [] },
+    'DELETE /api/v1/guests/dida': (init) =>
+      init.body ? { body: {} } : { status: 409, body: { error: refusal } },
+  });
+  open('/guests/dida');
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
+  );
+  const forced = await screen.findByRole('alertdialog', { name: 'Delete a copy that ran?' });
+  expect(forced.textContent).toContain(refusal);
+  await user.click(within(forced).getByRole('button', { name: 'Delete and lose that data' }));
+  await waitFor(() =>
+    expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.body)).toEqual([
+      undefined,
+      { force: true },
+    ]),
+  );
+});
+
+test('an agent that does not tell whether a copy ran is named outdated before deleting it', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/dida': { body: copyOf('dida') },
+    'GET /api/v1/guests/dida/snapshots': { body: [] },
+    'GET /api/v1/transfer/copies': { body: [standbyCopy()] },
+    'GET /api/v1/tasks': { body: [] },
+  });
+  open('/guests/dida');
+  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getByRole('alert').textContent).toContain('Update it before deleting.');
+});
+
 test('the machine enrolls in a Ponistra with its code, warns of a key left behind and switches channel', async () => {
   const user = userEvent.setup();
   stub({

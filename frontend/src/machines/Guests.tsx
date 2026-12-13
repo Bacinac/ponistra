@@ -31,7 +31,7 @@ import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
 import { Rename } from './Rename';
 import { Outdated, useProcessors } from './Resources';
-import { useSlots } from './slots';
+import { useSlots, type Carrier } from './slots';
 import { Held, StandbyCopies } from './Standby';
 import { Transfer } from './Transfer';
 import { Button } from '../controls';
@@ -43,6 +43,10 @@ export function statusTone({ status, replaced_at, standby_copy }: Guest): Tone {
   if (status === 'Stopped' && !replaced_at && !standby_copy) return 'stopped';
   return 'quiet';
 }
+
+const PONISTRA = 'ponistra';
+const ROLES: Carrier['role'][] = ['primary', 'standby'];
+const ROLE_TONES: Record<Carrier['role'], Tone> = { primary: 'ok', standby: 'quiet' };
 
 const DOCKERS = /^(docker|veth|br-[0-9a-f]{12}$)/;
 
@@ -105,15 +109,22 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const recipes = useRecipes();
   const backup = useBackup();
   const standbys = useStandbys();
-  const { guestCount } = useSlots();
+  const { guestCount, carriers } = useSlots();
   const pressure = usePressure();
   const loads = pressure.data?.guests;
   const list = recipes.data ?? [];
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
   const ruled = !!backup.data?.rule;
-  const shown = GROUPS.flatMap((group) =>
-    guests.filter((guest) => guestGroup(guest, list) === group),
-  );
+  const roleOf = (guest: Guest) => carriers?.find((each) => each.guest === guest.name)?.role;
+  const groupOf = (guest: Guest) => (roleOf(guest) ? PONISTRA : guestGroup(guest, list));
+  const groupLabel = (group: string) =>
+    group === PONISTRA
+      ? t('machine.guests.ponistra')
+      : t(`machine.recipes.${group as (typeof GROUPS)[number]}`);
+  const shown = [
+    ...ROLES.flatMap((role) => guests.filter((guest) => roleOf(guest) === role)),
+    ...GROUPS.flatMap((group) => guests.filter((guest) => groupOf(guest) === group)),
+  ];
   const choice = useChoice(shown.map((guest) => guest.name));
   const act = useMachineWrite((api, { on, action }: { on: Guest[]; action: GuestAction }) =>
     Promise.all(on.map((guest) => api.send('POST', `${guestPath(guest.name)}/${action}`, {}))),
@@ -161,12 +172,10 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
           label={t('machine.guests')}
           shape="table"
           className={table}
-          groupOf={(guest) => guestGroup(guest, list)}
-          groupLabel={(group) => t(`machine.recipes.${group as (typeof GROUPS)[number]}`)}
+          groupOf={groupOf}
+          groupLabel={groupLabel}
           heading={(group) => (
-            <h3 className="text-sm font-semibold text-muted">
-              {t(`machine.recipes.${group as (typeof GROUPS)[number]}`)}
-            </h3>
+            <h3 className="text-sm font-semibold text-muted">{groupLabel(group)}</h3>
           )}
           head={
             <>
@@ -188,6 +197,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               guest={guest}
               opener={opener}
               recipe={list.find((each) => each.id === guest.recipe)}
+              role={roleOf(guest)}
               load={loads?.find((each) => each.name === guest.name)}
               containers={guestCount && <td>{guestCount(guest)}</td>}
               coverage={coverage(guest.name)}
@@ -220,6 +230,7 @@ function GuestRow({
   guest,
   opener,
   recipe,
+  role,
   load,
   containers,
   coverage,
@@ -230,6 +241,7 @@ function GuestRow({
   guest: Guest;
   opener: ChoiceRow['opener'];
   recipe: Recipe | undefined;
+  role: Carrier['role'] | undefined;
   load: PressureNow['guests'][number] | undefined;
   containers: ReactNode;
   coverage: Coverage | undefined;
@@ -266,6 +278,12 @@ function GuestRow({
       </td>
       <td>
         <Pill tone={statusTone(guest)}>{guest.status}</Pill>
+        {role && (
+          <>
+            {' '}
+            <Pill tone={ROLE_TONES[role]}>{t(`machine.guest.role.${role}`)}</Pill>
+          </>
+        )}
         {held && <Held reason={held} />}
         {guest.error && <span className="block text-xs text-danger">{guest.error}</span>}
         {guest.replaced_at && (

@@ -37,6 +37,8 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 
 1. Pritisnite {t:machine.guest.delete}. Potvrda pita {t:machine.guest.deleteHeading} i kaže {t:machine.guest.deleteText}
 2. Za gosta čija izrada nije uspjela kaže umjesto toga {t:machine.guest.deleteFailed} Za gosta kakav je bio prije vraćanja kaže: {t:machine.guest.deleteReplaced}
+3. Pričuvnu kopiju drugog poslužitelja koja je ovdje radila poslužitelj ne briše na prvu potvrdu: tada se otvara {t:machine.guest.deleteRanHeading} s razlogom koji navodi poslužitelj i rečenicom {t:machine.guest.deleteRanText} Tek {t:machine.guest.deleteRan} je briše. Prije toga vratite je na izvor (vidi [pričuvne kopije](help:computers/machine-standby)).
+4. Ako Ponistra OS poslužitelja ne kaže je li kopija radila, potvrda brisanja pričuvne kopije upozorava: {t:machine.guest.deleteOutdated}
 
 ## Kako radi
 

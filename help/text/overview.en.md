@@ -9,7 +9,7 @@ You write and format a document in one window: the tabs are on the left, the too
 ### Writing
 
 1. Open a document from the list and write straight into it. An empty document reminds you that “/” opens inserting.
-2. The toolbar holds {t:command.undo} ({k:Mod-z}) and {t:command.redo} ({k:Mod-y}), the paragraph style, formatting, colours, lists, alignment, {t:editor.insert} and comments. What does not fit in the bar is under {t:editor.more}.
+2. The toolbar holds {t:command.undo} ({k:Mod-z}) and {t:command.redo} ({k:Mod-y}), the paragraph style, formatting, colours, lists, alignment, {t:editor.insert} and comments. When the bar is too narrow, the {t:nameBox.label} narrows first, then {t:command.undo} and {t:command.redo} go under {t:editor.more}, then the other commands; the paragraph style, lists and alignment and {t:editor.insert} stay in the bar longest.
 3. A right click in the text opens a menu with the commands for the place you are at.
 4. Type “/” at the start of a line or after a space for a list of what {t:editor.insert} offers. Further letters narrow the list, and {k:Enter} inserts the chosen item.
 5. {k:Mod-f} opens [find and replace](help:text/find) in the tab.

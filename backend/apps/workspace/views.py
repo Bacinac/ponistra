@@ -196,6 +196,7 @@ async def projects(request):
         )
     except Refused as refused:
         listed = await kept.projects(refused)
+    await database(kept.lost_into)(listed)
     found = listed.get("projects", [])
     named = [project["name"] for project in found if project.get("name")]
     plans = await database(_plans)(request.user, named)
@@ -297,11 +298,12 @@ async def chat(request, session):
             raise Refused(400, f"invalid_{name}")
         place[name] = value
     try:
-        return JsonResponse(await remote.asked("GET", f"chats/{session}", params=place or None))
+        answer = await remote.asked("GET", f"chats/{session}", params=place or None)
     except Refused as refused:
         if "before" in place:
             raise
         return JsonResponse(await kept.chat(session, refused))
+    return JsonResponse(answer if "before" in place else await kept.joined(session, answer))
 
 
 @api("GET")

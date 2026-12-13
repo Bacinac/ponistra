@@ -2,7 +2,7 @@ import { history } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { EditorState, Selection, type Transaction } from 'prosemirror-state';
 import { DecorationSet, type DecorationSource, EditorView } from 'prosemirror-view';
-import { selectOnFocus } from './focus';
+import { pressedOn, selectOnFocus } from './focus';
 import {
   addressOf,
   formulaText,
@@ -173,6 +173,10 @@ export class CellView {
           return true;
         },
         handleDOMEvents: {
+          pointerdown: (view) => {
+            pressedOn(view);
+            return false;
+          },
           focus: (view) => {
             selectOnFocus(view);
             this.reveal();

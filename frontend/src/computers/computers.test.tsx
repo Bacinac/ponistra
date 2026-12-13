@@ -644,6 +644,7 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
     'GET /api/computers/:id/agent/v1/transfer/standby': () => [],
     'GET /api/computers/:id/agent/v1/transfer/targets': () => [],
     'GET /api/computers/:id/targets': () => [],
+    'GET /api/computers/:id/installations': () => [],
     'GET /api/computers/:id/agent/v1/transfer/copies': () => [
       {
         guest: 'mail',
@@ -660,6 +661,67 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
   const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
   expect(within(copies).getByText('Mail')).toBeTruthy();
   expect(within(copies).queryByRole('button', { name: 'Pokreni pričuvu' })).toBeNull();
+});
+
+test('the guests that carry Ponistra stand first, in a group of their own, with their roles', async () => {
+  const guest = (name: string, address: string) => ({
+    name,
+    kind: 'container',
+    status: 'Running',
+    recipe: 'app',
+    addresses: [{ address, interface: 'eth0' }],
+  });
+  serve({
+    'GET /api/computers': () => ({
+      computers: [base],
+      orphaned: [],
+      codes: [],
+      can_add: false,
+      order: [],
+      taskbar: office,
+    }),
+    'GET /api/computers/summary': () => ({ [ID]: quiet }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/computers/:id': () => ({ ...base, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id/agent/v1/machine': () => ({
+      hostname: 'pair-a',
+      machine_id: 'm',
+      boot_id: 'b',
+      booted_at: '2026-11-25T08:00:00Z',
+      os: { name: 'Ponistra OS', image: 'base', version: '0.2.68', variant: 'base', kernel: '6' },
+      hardware: {},
+      security: {},
+    }),
+    'GET /api/computers/:id/agent/v1/guests': () => [
+      guest('wiki', '10.0.0.5/24'),
+      guest('pricuva', '10.0.0.20/24'),
+      guest('ponistra', '10.0.0.10/24'),
+    ],
+    'GET /api/computers/:id/agent/v1/recipes': () => [{ id: 'app', title: 'App', group: 'apps' }],
+    'GET /api/computers/:id/agent/v1/isos': () => [],
+    'GET /api/computers/:id/agent/v1/image': () => ({}),
+    'GET /api/computers/:id/agent/v1/pressure': () => ({ guests: [] }),
+    'GET /api/computers/:id/agent/v1/backup': () => ({ rule: null, guests: [], datasets: [] }),
+    'GET /api/computers/:id/agent/v1/transfer/standby': () => [],
+    'GET /api/computers/:id/agent/v1/transfer/targets': () => [],
+    'GET /api/computers/:id/targets': () => [],
+    'GET /api/computers/:id/installations': () => [
+      { guest: 'pricuva', role: 'standby' },
+      { guest: 'ponistra', role: 'primary' },
+    ],
+    'GET /api/computers/:id/agent/v1/transfer/copies': () => [],
+  });
+  open(`/computers/${ID}/guests`);
+
+  await screen.findByText('Glavna');
+  const headings = screen.getAllByRole('heading', { level: 3 }).map((each) => each.textContent);
+  expect(headings.slice(0, 2)).toEqual(['Ponistra', 'Aplikacije']);
+  const rows = screen
+    .getAllByRole('link')
+    .map((each) => each.textContent)
+    .filter((text) => ['Ponistra', 'Pricuva', 'Wiki'].includes(text ?? ''));
+  expect(rows).toEqual(['Ponistra', 'Pricuva', 'Wiki']);
+  expect(screen.getByText('Pričuvna')).toBeTruthy();
 });
 
 test("a drive signed in to comes back to the rule's form and is set with the rule", async () => {

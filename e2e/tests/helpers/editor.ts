@@ -25,3 +25,13 @@ export async function selectBack(page: Page, text: string): Promise<void> {
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)));
 }
+
+/** A command of the editor's toolbar run from where it stands: its button in the row, or under
+ * More once a row that runs short has put it there, as Undo and Redo go first. */
+export async function fromToolbar(page: Page, name: string): Promise<void> {
+  const bar = page.getByRole('toolbar').first();
+  const button = bar.getByRole('button', { name, exact: true });
+  if (await button.isVisible()) return button.click();
+  await bar.getByRole('button', { name: 'Više', exact: true }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click();
+}

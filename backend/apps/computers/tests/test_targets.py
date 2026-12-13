@@ -105,3 +105,71 @@ async def test_ponistra_joins_a_server_it_offers_as_the_keeper_of_copies_and_car
         assert (refused.status_code, refused.json()) == (409, {"error": "a transfer runs"})
         assert len(_transfers(sent)) == 1
         tg.cancel_scope.cancel()
+
+
+def _guest(name: str, *addresses: str) -> dict:
+    return {
+        "name": name,
+        "status": "Running",
+        "addresses": [{"address": each, "interface": "eth0"} for each in addresses],
+    }
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+async def test_the_guests_that_carry_the_pair_are_named_with_their_roles(monkeypatch):
+    monkeypatch.setenv("PONISTRA_ADDRESS", "10.0.0.9")
+    monkeypatch.setenv("PONISTRA_PEER", "10.0.0.20:5433")
+    staff = await sync_to_async(administrator)()
+    server = await sync_to_async(enrolled)(staff, "prd")
+    ana = await sync_to_async(person)("ana@example.com")
+    browser = AsyncClient()
+    await browser.aforce_login(staff.user)
+    path = f"/api/computers/{server['id']}/installations"
+    guests = [
+        _guest("app", "10.0.0.5/24"),
+        _guest("standby", "10.0.0.20/24", "fd00::20/64"),
+        _guest("ponistra", "10.0.0.10/24", "10.0.0.9/32"),
+        _guest("stopped"),
+    ]
+    said = {("GET", "/v1/guests"): (200, guests)}
+    async with create_task_group() as tg:
+        server["id"] = uuid.UUID(server["id"])
+        await _linked(server, tg, said)
+
+        answer = await browser.get(path)
+        assert (answer.status_code, answer.json()) == (
+            200,
+            [{"guest": "standby", "role": "standby"}, {"guest": "ponistra", "role": "primary"}],
+        )
+
+        stranger = AsyncClient()
+        await stranger.aforce_login(ana.user)
+        assert (await stranger.get(path)).status_code == 404
+
+        said[("GET", "/v1/guests")] = (500, {"error": "incus is down"})
+        assert (await browser.get(path)).status_code == 500
+
+        monkeypatch.delenv("PONISTRA_ADDRESS")
+        monkeypatch.delenv("PONISTRA_PEER")
+        alone = await browser.get(path)
+        assert (alone.status_code, alone.json()) == (200, [])
+        tg.cancel_scope.cancel()
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+async def test_a_guest_deleted_with_force_reaches_the_machine_with_its_body():
+    staff = await sync_to_async(administrator)()
+    server = await sync_to_async(enrolled)(staff, "dev")
+    browser = AsyncClient()
+    await browser.aforce_login(staff.user)
+    path = f"/api/computers/{server['id']}/agent/v1/guests/dida"
+    async with create_task_group() as tg:
+        server["id"] = uuid.UUID(server["id"])
+        asked = await _linked(server, tg, {})
+        answer = await browser.delete(path, {"force": True}, content_type=JSON)
+        assert answer.status_code == 200
+        (sent,) = [each for each in asked if each["path"] == "/v1/guests/dida"]
+        assert (sent["method"], sent["body"]) == ("DELETE", {"force": True})
+        tg.cancel_scope.cancel()

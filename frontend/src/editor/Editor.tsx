@@ -75,7 +75,7 @@ import {
 } from './contents';
 import { writtenAtEnd } from './ends';
 import { writtenDate } from './formats';
-import { selectOnFocus } from './focus';
+import { pressedOn, selectOnFocus } from './focus';
 import { formatsOf, listStore, savedLists, type ListStore } from './forms';
 import { addressOf, pointedAt } from './formulas';
 import { FindBar } from './FindBar';
@@ -465,6 +465,10 @@ function partView(
       options.onState(this);
     },
     handleDOMEvents: {
+      pointerdown: (view) => {
+        pressedOn(view);
+        return false;
+      },
       focus: (view) => {
         selectOnFocus(view);
         options.onState(view);
@@ -670,6 +674,10 @@ export function liveView(
     clipboardTextSerializer: clipboardText(options.actions.lists, numberOf),
     transformPastedHTML: pastedHTML,
     handleDOMEvents: {
+      pointerdown: (view) => {
+        pressedOn(view);
+        return false;
+      },
       focus: (view) => {
         selectOnFocus(view);
         options.onFocus(true);
@@ -1431,6 +1439,7 @@ export function LiveEditor({
           {context && state && !readOnly && <Toolbar context={context} />}
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <Choices
+              narrow
               label={t('view.label')}
               choices={VIEWS}
               chosen={view}
@@ -1444,7 +1453,7 @@ export function LiveEditor({
             {extent && (
               <>
                 <span aria-hidden className="mx-1 h-5 w-px bg-line" />
-                <ZoomChoices zoom={zoom} onChoose={setZoom} />
+                <ZoomChoices narrow zoom={zoom} onChoose={setZoom} />
               </>
             )}
             <span

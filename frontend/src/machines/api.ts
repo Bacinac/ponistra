@@ -753,6 +753,9 @@ export interface StandbyCopy {
   start: Start;
   return?: Return;
   running: boolean;
+  /** It ran here since it last came from its source, so deleting it loses what it wrote; an
+   * agent older than the field leaves it out and deletes such a copy without asking. */
+  ran?: boolean;
   started_at?: string;
   start_error?: string;
   source_answers?: boolean;

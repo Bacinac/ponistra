@@ -15,6 +15,7 @@ from apps.comments import views as comments
 from apps.computers import cloud as computer_cloud
 from apps.computers import help as computer_help
 from apps.computers import install as computer_install
+from apps.computers import installations as computer_installations
 from apps.computers import machine as computer_machine
 from apps.computers import persons as computer_persons
 from apps.computers import summary as computer_summary
@@ -352,6 +353,7 @@ urlpatterns = [
     path("api/computers/<uuid:pk>/persons/<int:user>", computers.person),
     path("api/computers/<uuid:pk>/secrets/<str:which>", computers.secret),
     path("api/computers/<uuid:pk>/targets", computer_targets.targets),
+    path("api/computers/<uuid:pk>/installations", computer_installations.installations),
     path("api/computers/<uuid:pk>/agent/<path:rest>", computers.agent),
     path("api/computers/<uuid:pk>/cloud", computer_cloud.cloud),
     path("api/computers/<uuid:pk>/cloud/<str:drive>", computer_cloud.asked),
