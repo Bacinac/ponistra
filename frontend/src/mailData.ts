@@ -77,6 +77,8 @@ export interface Accounts {
   /** The signature every account takes where it has none of its own. */
   signature: string;
   folders: MailFolder[];
+  /** The replies and new messages agents drafted that wait to be sent. */
+  drafted: number;
   /** The domains whose senders' images are shown, or kept out, without asking. */
   images: { domain: string; shown: boolean }[];
   /** The folder each sender's mail goes to, by their address or a domain they write from. */

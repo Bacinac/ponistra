@@ -266,6 +266,29 @@ def test_a_rewritten_board_keeps_each_page_and_takes_one_back(api, upload):
     assert FileVersion.objects.filter(node=node).count() == 3
 
 
+def test_a_board_an_agent_wrote_waits_until_its_owner_opens_it(api, upload):
+    def waiting():
+        found = api.get("/api/nodes/boards").json()
+        return found["written"], {node["id"]: node["written"] for node in found["children"]}
+
+    written, kept = (Node.objects.get(pk=board(api, upload)) for _ in range(2))
+    for node in (written, kept):
+        assert filed(api, str(node.pk), "Baba").status_code == 200
+    boards.rewritten(kept, LATER, api.user, "")
+    assert waiting() == (0, {str(written.pk): False, str(kept.pk): False})
+
+    boards.rewritten(written, LATER, api.user, "Claude")
+    assert waiting() == (1, {str(written.pk): True, str(kept.pk): False})
+    version = FileVersion.objects.filter(node=written).order_by("number").first()
+    api.get(f"/api/nodes/{written.pk}/board?version={version.pk}")
+    assert waiting()[0] == 1
+
+    api.get(f"/api/nodes/{written.pk}/board")
+    assert waiting() == (0, {str(written.pk): False, str(kept.pk): False})
+    boards.rewritten(written, PAGE, api.user, "Claude")
+    assert waiting()[0] == 1
+
+
 def test_a_version_of_another_board_or_none_at_all_is_not_found(api, upload):
     node = Node.objects.get(pk=board(api, upload))
     other = Node.objects.get(pk=board(api, upload, LATER))

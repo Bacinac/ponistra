@@ -274,6 +274,15 @@ def unseen(user: int) -> int:
     )
 
 
+def agents_drafts(user: int) -> int:
+    """The replies and new messages agents drafted that wait for the user to send them."""
+    replies = Draft.objects.filter(owner_id=user, message__owner_id=user).count()
+    return (
+        replies
+        + Unsent.objects.filter(owner_id=user, written__has_key="agent", send_at=None).count()
+    )
+
+
 def _apart() -> Q:
     """The messages in the shared folders that only accounts kept apart from them brought."""
     shared = Arrival.objects.filter(message=OuterRef("pk"), source__account__together=True)
@@ -359,6 +368,7 @@ def _listed(user, person) -> dict:
         "accounts": [describe(account) for account in user.mail_accounts.order_by("address")],
         "signature": shared_signature(user),
         "folders": [describe_folder(each) for each in _folders(user)],
+        "drafted": agents_drafts(user.pk),
         "images": _decided(user),
         "rules": _rules(user),
         "plain": sorted(settings.MAIL_PLAIN_HOSTS),

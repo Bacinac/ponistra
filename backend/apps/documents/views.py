@@ -32,7 +32,7 @@ from apps.versions import history
 from apps.versions.models import FileVersion
 
 from . import board_data, boards, links
-from .models import Favourite, Node, Tab
+from .models import BoardRead, Favourite, Node, Tab
 from .tabs import close, renumbered, tabs_changed
 
 log = logging.getLogger(__name__)
@@ -777,6 +777,10 @@ def node_board(request, pk):
     """The page a board is shown in, as PONISTRA frames it and as it opens on its own; a version
     of it, and whoever may not edit the board, only reads what the board keeps."""
     node, version, reach = live_board(request, pk)
+    if version is None and not request.user.visitor:
+        BoardRead.objects.update_or_create(
+            user=request.user, node=node, defaults={"at": timezone.now()}
+        )
     page = f"{request.path}/page"
     return board_frame(
         request,

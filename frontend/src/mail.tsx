@@ -587,6 +587,9 @@ function FolderLink({
   const { t, formatNumber } = useI18n();
   const Icon = folder.role ? ROLES[folder.role] : Folder;
   const press = useMenuPress();
+  const drafted = useAccounts().data?.drafted ?? 0;
+  const counted =
+    folder.role === 'drafts' ? drafted : QUIET.includes(folder.role) ? 0 : folder.unseen;
   return (
     <ContextMenuArea
       items={<FolderActions unseen={folder.unseen} onAllSeen={() => onAllSeen(folder)} />}
@@ -600,9 +603,7 @@ function FolderLink({
       >
         <Icon size={16} aria-hidden className="shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate">{folderName(folder, t)}</span>
-        {folder.unseen > 0 && !QUIET.includes(folder.role) && (
-          <span className="text-xs tabular-nums">{formatNumber(folder.unseen)}</span>
-        )}
+        {counted > 0 && <span className="text-xs tabular-nums">{formatNumber(counted)}</span>}
       </Link>
     </ContextMenuArea>
   );

@@ -45,7 +45,7 @@ Upitnik u zaglavlju ({t:help.title}), kao i {k:F1}, otvara članak o stranici na
 
 Okvir ostaje na mjestu dok se stranice mijenjaju, pa ono što ste upisali u kutiju za pretragu ostaje i dok se nova stranica učitava. Stranica se osvježava sama čim se njezini podaci promijene, bilo da ste ih promijenili na drugom uređaju ili na mobitelu ili ih je donijela sinkronizacija, pa je ne treba ponovno učitavati.
 
-Broj uz {t:rail.mail} pokazuje nepročitane poruke u pristiglim mapama vaših računa, a broj uz {t:rail.chat} poruke drugih koje u razgovorima još niste pročitali; u kanalima se broje samo spominjanja i odgovori u nitima koje pratite.
+Broj uz {t:rail.mail} pokazuje nepročitane poruke u pristiglim mapama vaših računa i [skice](help:mail/drafts) koje su agenti pripremili, a broj uz {t:rail.chat} poruke drugih koje u razgovorima još niste pročitali; u kanalima se broje samo spominjanja i odgovori u nitima koje pratite.
 
 Na dnu trake modula prikazuje se sljedeći današnji događaj: {t:today.next}, vrijeme početka i koliko je još do njega, odnosno {t:today.now} kad je već počeo. Pritisak na njega otvara taj dan u kalendaru, a ako događaj ima sastanak na mreži, ispod je gumb {t:meeting.join}.
 

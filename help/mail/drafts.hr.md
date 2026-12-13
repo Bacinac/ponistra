@@ -12,6 +12,8 @@ Skica odgovora je odgovor koji je pripremio vanjski agent, a čeka da ga pregled
 
 ## Kako radi
 
+Broj uz mapu {t:mail.role.drafts} i na ikoni {t:rail.mail} uključuje sve što su agenti pripremili, odgovore i nove poruke, dok to ne pošaljete ili odbacite; nova poruka prestaje se brojati i čim je sami uredite.
+
 Agent koji ste pustili u svoj račun može pripremiti odgovor, ali ga ne može poslati. Poruka ne odlazi nikamo dok je vi ne pošaljete. Datoteke koje je agent priložio navedene su u okviru skice. Prilikom otvaranja tekst skice i te datoteke ulaze u obrazac, a odatle se sve odvija kao kod svakog odgovora.
 
 ## Ograničenja

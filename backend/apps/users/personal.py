@@ -46,6 +46,7 @@ PARTS: dict[tuple[str, str], tuple[str, ...]] = {
     ("identity.Identity", "user"): (),
     ("documents.Node", "created_by"): (),
     ("documents.Favourite", "user"): (),
+    ("documents.BoardRead", "user"): (),
     ("documents.BoardEntry", "updated_by"): (),
     ("access.Grant", "user"): (),
     ("access.Grant", "created_by"): (),

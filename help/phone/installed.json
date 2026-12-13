@@ -15,7 +15,7 @@
     "frontend/src/launch.tsx#LaunchesElsewhere": "c74d93966031",
     "frontend/src/launch.tsx#ledTo": "af9a1d80d044",
     "frontend/src/frame.tsx#useAppBadge": "bf6009492c30",
-    "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
+    "frontend/src/frame.tsx#useWaiting": "5a900cfa6c16",
     "frontend/src/title.ts#useTitle": "cdc79221ca05",
     "frontend/vite.config.ts#rooted": "d01fe2a9e43e",
     "frontend/src/launch.tsx#OpenedPage": "c065f7d4e4f2",

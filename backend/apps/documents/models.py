@@ -368,6 +368,25 @@ class Favourite(models.Model):
         return f"{self.user_id}: {self.node_id}"
 
 
+class BoardRead(models.Model):
+    """When one user last opened a board, so that a page an agent wrote for them since is
+    counted as waiting until they open it."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="boards_read"
+    )
+    node = models.ForeignKey(Node, on_delete=models.DB_CASCADE, related_name="reads")
+    at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "node"], name="one_board_read_per_user"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}: {self.node_id}"
+
+
 class BoardEntry(models.Model):
     """A document of JSON a board keeps (D36-2), by collection and key."""
 

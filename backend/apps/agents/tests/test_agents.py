@@ -32,6 +32,7 @@ from apps.mail.models import Account, Attachment, Draft, Folder, Message, Unsent
 from apps.mail.models import Grant as MailGrant
 from apps.mail.tests.mox import letter
 from apps.mail.tests.test_views import kept
+from apps.mail.views import agents_drafts
 from apps.memory.models import Proposal, Reader, Record, Scope
 from apps.search.models import BlobText, PdfOcr
 from apps.search.tests.test_search import extract_all, pdf_bytes
@@ -352,6 +353,7 @@ async def test_an_agent_registers_the_user_lets_it_in_and_it_acts_as_them(doors,
     assert (drafted["way"], drafted["by"]) == ("reply", "Claude")
     draft = await Draft.objects.select_related("grant").aget(pk=drafted["id"])
     assert draft.grant_id == grant.pk and draft.owner_id == user.pk
+    assert await sync_to_async(agents_drafts)(user.pk) == 1
     wrong_way = await doors.refused("draft_reply", message=message.pk, text="x", way="bcc")
     assert "way must be" in wrong_way
     read = await doors.call("read_message", message=message.pk)
@@ -383,7 +385,9 @@ async def test_an_agent_registers_the_user_lets_it_in_and_it_acts_as_them(doors,
         "draft_mail", to=["ana@example.com"], subject="Ponuda", text="lp,", replaces=new["id"]
     )
     assert fixed["id"] == new["id"] and fixed["html"].startswith("<p>lp,</p>")
+    assert await sync_to_async(agents_drafts)(user.pk) == 2
     await Unsent.objects.filter(pk=new["id"]).aupdate(written={"subject": "Moje"})
+    assert await sync_to_async(agents_drafts)(user.pk) == 1
     assert "not_found" in await doors.refused(
         "draft_mail", to=["ana@example.com"], subject="x", text="y", replaces=new["id"]
     )

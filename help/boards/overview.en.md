@@ -8,7 +8,8 @@ A board is a page of HTML you open in Ponistra, such as a plan, a tracker or an 
 
 1. In the side column open [boards](/boards).
 2. Boards stand by groups: first your groups by name, then your boards without a group under {t:links.ungrouped}, then the boards others share with you, by the place they come from.
-3. The board you press shows beside the list, and the first one while you choose none. A double press opens the board; on a phone one tap is enough.
+3. The number beside {t:boards.title} in the left column says how many boards an agent wrote since you last opened them.
+4. The board you press shows beside the list, and the first one while you choose none. A double press opens the board; on a phone one tap is enough.
 
 ### Grouping
 
@@ -33,7 +34,7 @@ A board is a page of HTML you open in Ponistra, such as a plan, a tracker or an 
 
 A board is written by an agent you connected to Ponistra, as the article [What an agent can do](help:agents/tools) describes. The Boards page holds the boards in your folder of boards, whose folders are its groups, and those in folders of boards others share with you.
 
-A board shows as soon as an agent writes a new page. A board may keep data of its own, such as a list's ticks: anyone who may read the board reads them, and whoever may edit it changes them. When that data changes, an open board reads it again.
+A board shows as soon as an agent writes a new page. Such a board is counted until you open it; viewing one of its versions does not count as opening it, and data an agent writes into the board does not count it again. A board may keep data of its own, such as a list's ticks: anyone who may read the board reads them, and whoever may edit it changes them. When that data changes, an open board reads it again.
 
 A board is closed in a frame of its own: it sees nothing else of Ponistra, leads nowhere and loads only libraries from a few public servers.
 

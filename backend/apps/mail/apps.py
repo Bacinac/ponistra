@@ -10,5 +10,5 @@ class MailConfig(AppConfig):
 
         from . import sharing, views
 
-        notices.UNREAD.append(views.unseen)
+        notices.UNREAD.extend([views.unseen, views.agents_drafts])
         live.audience("m", sharing.concerned)

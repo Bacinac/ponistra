@@ -106,6 +106,7 @@ import {
   ROOT_LABELS,
   type Root,
   type TreeNode,
+  useBoards,
 } from './tree';
 import { useTitle } from './title';
 import { UploadProvider, useUploads, type Picked } from './upload';
@@ -253,11 +254,15 @@ export function TreeRow<T>({
   source,
   row,
   depth,
+  count = 0,
 }: {
   source: TreeSource<T>;
   row: T;
   depth: number;
+  /** What waits in the row, counted at its end. */
+  count?: number;
 }) {
+  const { formatNumber } = useI18n();
   const [open, setOpen] = useContext(ExpansionContext)!;
   const key = source.key(row);
   const expanded = open[key] ?? source.along.has(key);
@@ -289,7 +294,8 @@ export function TreeRow<T>({
         className="flex-1"
       >
         <Icon size={16} aria-hidden className="shrink-0 text-muted" />
-        <span className="truncate">{source.label(row)}</span>
+        <span className="min-w-0 flex-1 truncate">{source.label(row)}</span>
+        {count > 0 && <span className="text-xs tabular-nums">{formatNumber(count)}</span>}
       </DropLink>
     </div>
   );
@@ -431,19 +437,21 @@ function boardSource(
 }
 
 function BoardsBranch({ source }: { source: TreeSource<ListedNode> }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const listing = useFolder(null);
+  const written = useBoards().data?.written ?? 0;
   const place = listing.data?.children.find((node) => node.boards);
   const boardsShown = useLocation().pathname === '/boards';
   if (listing.isPending) return null;
   if (place) {
     const along = boardsShown ? new Set([...source.along, place.id]) : source.along;
-    return <TreeRow source={{ ...source, along }} row={place} depth={0} />;
+    return <TreeRow source={{ ...source, along }} row={place} depth={0} count={written} />;
   }
   return (
     <NavLink to="/boards" end className={sideRow}>
       <LayoutDashboard size={16} aria-hidden className="shrink-0 text-muted" />
-      {t('boards.title')}
+      <span className="min-w-0 flex-1 truncate">{t('boards.title')}</span>
+      {written > 0 && <span className="text-xs tabular-nums">{formatNumber(written)}</span>}
     </NavLink>
   );
 }
@@ -644,13 +652,17 @@ function FolderTree({
 export function PhonePlaces() {
   const { t } = useI18n();
   const company = Boolean(useCompany().data?.children.length);
+  const written = useBoards().data?.written ?? 0;
   const [shared, ...rest] = PHONE_PLACES;
   const places = [FAVOURITES, ...(company ? [COMPANY] : []), shared, ...rest];
   return (
     <nav aria-label={t('frame.places')} className="grid grid-cols-3 gap-2 md:hidden">
       {places.map(({ to, icon: Icon, label }) => (
         <Link key={to} to={to} className={`${button} min-w-0 flex-col justify-center`}>
-          <Icon size={20} aria-hidden className="shrink-0 text-muted" />
+          <span className="relative">
+            <Icon size={20} aria-hidden className="shrink-0 text-muted" />
+            {to === '/boards' && <CountBadge count={written} label="boards.written" />}
+          </span>
           <span className="max-w-full truncate">{t(label)}</span>
         </Link>
       ))}
@@ -1019,6 +1031,20 @@ function upOf(pathname: string): Module | null {
 const railItem =
   'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] tracking-tight text-muted md:w-[92px] md:flex-none md:px-0.5 md:text-xs md:tracking-normal';
 
+/** What waits, counted at the corner of an icon. */
+function CountBadge({ count, label }: { count: number; label: MessageKey }) {
+  const { t, formatNumber } = useI18n();
+  if (count <= 0) return null;
+  return (
+    <span
+      aria-label={t(label)}
+      className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] font-semibold leading-4 text-on-accent tabular-nums"
+    >
+      {formatNumber(count)}
+    </span>
+  );
+}
+
 function RailItem({
   to,
   icon: Icon,
@@ -1036,7 +1062,6 @@ function RailItem({
   className: string;
   onClick?: (event: MouseEvent) => void;
 }) {
-  const { t, formatNumber } = useI18n();
   return (
     <Link
       to={to}
@@ -1046,27 +1071,22 @@ function RailItem({
     >
       <span className="relative">
         <Icon size={20} aria-hidden />
-        {count && count[0] > 0 && (
-          <span
-            aria-label={t(count[1])}
-            className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] font-semibold leading-4 text-on-accent tabular-nums"
-          >
-            {formatNumber(count[0])}
-          </span>
-        )}
+        {count && <CountBadge count={count[0]} label={count[1]} />}
       </span>
       <span className="max-w-full truncate">{label}</span>
     </Link>
   );
 }
 
-/** What waits unread: new mail in the accounts' inboxes and the others' messages in the
-    conversations, known once both have come. */
+/** What waits: new mail in the accounts' inboxes, the agents' drafts not yet sent and the others'
+    messages in the conversations, known once both have come. */
 function useWaiting() {
   const accounts = useAccounts();
   const live = useLive();
   return {
-    mail: accounts.data?.accounts.reduce((sum, account) => sum + account.unseen, 0) ?? 0,
+    mail:
+      (accounts.data?.accounts.reduce((sum, account) => sum + account.unseen, 0) ?? 0) +
+      (accounts.data?.drafted ?? 0),
     chat: live.conversations.reduce((sum, each) => sum + waitingIn(each), 0),
     known: Boolean(accounts.data) && live.at > 0,
   };
@@ -1094,7 +1114,7 @@ function Rail({ className }: { className: string }) {
   const goToProjects = useGoToProjects();
   const computers = useHasComputers();
   const counts: Partial<Record<Module, [number, MessageKey]>> = {
-    mail: [mail, 'mail.unseen'],
+    mail: [mail, 'mail.waiting'],
     chat: [chat, 'chat.unread'],
   };
   return (

@@ -244,7 +244,12 @@ export function useCompany({ enabled = true } = {}) {
 export function useBoards() {
   return useQuery({
     queryKey: [...TREE, 'boards'],
-    queryFn: () => getJson<{ children: (ListedNode & FoundNode)[] }>('/api/nodes/boards'),
+    queryFn: () =>
+      getJson<{
+        children: (ListedNode & FoundNode & { written: boolean })[];
+        /** How many boards an agent wrote since the user last opened them. */
+        written: number;
+      }>('/api/nodes/boards'),
   });
 }
 

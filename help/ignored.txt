@@ -4,5 +4,7 @@ label:help.*            # the help's own frame
 label:error.*           # an error message says what happened; one that needs more goes under the Limits of its function
 label:demo.*            # only the public demo build's strip (frontend/demo/); never in an installation
 label:chips.remove      # the X on a chip, read only by a screen reader with the chip's value
+label:mail.waiting      # the Mail icon's count, read only by a screen reader with its number
+label:boards.written    # the Boards tile's count on a phone, read only by a screen reader with its number
 label:sites.dhcp.hours  # a lease time's unit in its choice
 label:sites.dhcp.days   # a lease time's unit in its choice
