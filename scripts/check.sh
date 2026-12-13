@@ -43,6 +43,8 @@ common=$(git rev-parse --path-format=absolute --git-common-dir)
 # common dir every worktree there shares.
 store=${PONISTRA_CHECK_STORE:-$common/ponistra-check}
 mkdir -p "$store"
+# Where the caller keeps the record, logs and results, which its messages name.
+record=${PONISTRA_CHECK_RECORD:-$store}
 # The stack is named after the tree: two checks of one tree would take each other's containers.
 exec 9>"$store/tree-$(basename "$PWD").lock"
 flock -n 9 || {
@@ -107,7 +109,7 @@ push)
     case $last in
     *" failed "*)
       [ "$kind" = full ] && grep -q '"stages": \[\]' "$store/failed.json" 2>/dev/null ||
-        echo "check: the last $kind run failed ($last): $store/$kind.log" >&2
+        echo "check: the last $kind run failed ($last): $record/$kind.log, $record/$kind-results" >&2
       ;;
     esac
   done
@@ -234,7 +236,7 @@ stamp = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z ")
 for line in sys.stdin:
     sys.stdout.write(stamp.sub(lambda found: datetime.fromisoformat(found[1] + "+00:00").astimezone(zone).strftime("%Y-%m-%d %H:%M:%S "), line, count=1))
 ' >"$store/$mode-servers.log"
-  echo "check: what the servers wrote is in $store/$mode-servers.log" >&2
+  echo "check: what the servers wrote is in $record/$mode-servers.log" >&2
 }
 
 # The accounts help_seed fills, photographed in each language and scheme; what comes out replaces
@@ -291,7 +293,7 @@ full)
   mv "$run/map.json" "$store/map.json"
   mv "$run/failed.json" "$store/failed.json"
   if [ -n "$failed" ]; then
-    echo "check: failed:$failed ($store/failed.json)" >&2
+    echo "check: failed:$failed ($record/failed.json)" >&2
     exit 1
   fi
   ;;

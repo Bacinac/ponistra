@@ -155,7 +155,7 @@ docker compose --profile check config --networks | sort |
   awk 'BEGIN { print "networks:" } { printf "  %s:\n    ipam: { config: [{ subnet: 172.16.%d.%d/26 }] }\n", \$0, $block + int((NR - 1) / 4), (NR - 1) % 4 * 64 }' >>\$slice
 COMPOSE_FILE=\$COMPOSE_FILE:\$slice docker compose --profile check build -q
 unset PONISTRA_RUN
-exec env PONISTRA_APP_UID=\$(id -u) PONISTRA_APP_GID=\$(id -g) PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_SHOTS=\$HOME/$shots \\
+exec env PONISTRA_APP_UID=\$(id -u) PONISTRA_APP_GID=\$(id -g) PONISTRA_CHECK_REMOTE=1 PONISTRA_CHECK_STORE=\$HOME/$state PONISTRA_CHECK_RECORD=$store PONISTRA_CHECK_SHOTS=\$HOME/$shots \\
   PONISTRA_CHECK_PYTEST=8 \\
   COMPOSE_FILE=compose.yaml:compose.override.yaml:\$slice sh scripts/check.sh$arguments
 EOF
