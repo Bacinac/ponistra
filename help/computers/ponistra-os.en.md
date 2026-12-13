@@ -31,7 +31,7 @@ The disk is encrypted and opened by the computer's security chip at the start; S
 
 ### Data copied away
 
-A server keeps snapshots of its data and copies its guests and data to a backup repository of your choice, and a guest can keep a warm copy on another server that takes over when the first falls silent.
+A server keeps snapshots of its data and copies its guests and data to a backup repository of your choice, and a guest can keep a warm copy on another server that takes over when the first falls silent and gives the guest back by itself once that server has settled, never while a meeting runs.
 
 ### Run from Ponistra
 

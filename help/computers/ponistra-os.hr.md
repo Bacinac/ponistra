@@ -31,7 +31,7 @@ Disk je šifriran, a pri pokretanju ga otvara sigurnosni čip računala; Secure 
 
 ### Podaci kopirani na drugo mjesto
 
-Poslužitelj drži snimke svojih podataka i kopira goste i podatke u spremište za sigurnosne kopije po vašem izboru, a gost može imati toplu kopiju na drugom poslužitelju koja preuzima kad prvi utihne.
+Poslužitelj drži snimke svojih podataka i kopira goste i podatke u spremište za sigurnosne kopije po vašem izboru, a gost može imati toplu kopiju na drugom poslužitelju koja preuzima kad prvi utihne i sama mu vraća gosta kad se taj poslužitelj ustabili, nikad dok traje sastanak.
 
 ### Vodi se iz Ponistre
 
