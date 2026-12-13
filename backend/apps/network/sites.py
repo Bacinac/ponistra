@@ -61,6 +61,8 @@ PORTS = re.compile(r"\d{1,5}(-\d{1,5})?")
 ACCOUNT = re.compile(r"[0-9a-f]{32}")
 SECRET = re.compile(r"[A-Za-z0-9+/=_-]{16,200}")
 EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]{1,189}")
+# The agent's own check of a health path: a path and a query, nothing read as a host or fragment.
+HEALTH = re.compile(r"/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*(\?[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?")
 
 
 class Invalid(Exception):
@@ -278,6 +280,18 @@ def _target(given, devices: dict[str, dict], problem: str, at: str) -> str:
     return next((key for key, each in devices.items() if each["address"] == address), address)
 
 
+def _standby(each: dict, kind: str, devices: dict[str, dict], at: str) -> dict:
+    """A web service's second target on the same port, taken only while the first fails the
+    health path and it passes it."""
+    if kind != "web" or not (each.get("standby") or each.get("health")):
+        return {"standby": "", "health": ""}
+    standby = _target(each.get("standby"), devices, "service_standby", at)
+    health = _text(each.get("health"), "service_health", at, 200)
+    if not HEALTH.fullmatch(health):
+        raise Invalid("service_health", at)
+    return {"standby": standby, "health": health}
+
+
 def _on_segment(each: dict, segments: dict[str, dict], problem: str) -> dict:
     address = _address(each.get("address"), problem)
     segment = each.get("segment") or ""
@@ -488,8 +502,11 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
                 ),
                 "reach": reach,
                 "no_chunk": kind == "web" and each.get("no_chunk") is True,
+                **_standby(each, kind, devices, service_name),
             }
         )
+        if services[-1]["standby"] == services[-1]["target"]:
+            raise Invalid("service_standby", service_name)
     forwards = []
     for each in _items(given.get("forwards"), "forward_port", 200):
         port = _text(each.get("port"), "forward_port", "", 11)
@@ -611,6 +628,14 @@ def machine_model(
                 "scheme": each["scheme"],
                 "reach": each["reach"],
                 "no_chunk": each["no_chunk"],
+                **(
+                    {
+                        "standby": f"{address(each['standby'])}:{each['port']}",
+                        "health": each["health"],
+                    }
+                    if each.get("standby")
+                    else {}
+                ),
             }
             for each in doc["services"]
         ],

@@ -166,6 +166,8 @@ PUBLICATION = {
                 "scheme": {"enum": ["", "http", "https"]},
                 "reach": {"enum": ["home", "outside", "both"]},
                 "no_chunk": {"type": "boolean"},
+                "standby": TEXT,
+                "health": TEXT,
             },
             "required": ["name", "target", "port"],
             "additionalProperties": False,

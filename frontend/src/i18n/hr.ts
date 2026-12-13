@@ -905,6 +905,9 @@ export const hr = {
     'Cilj objave mora biti IP adresa ili uređaj sa stalnom adresom.',
   'computers.error.site_service_port': 'Port objave nije valjan.',
   'computers.error.site_service_scheme': 'Protokol cilja nije valjan.',
+  'computers.error.site_service_standby': 'Pričuvni cilj nije valjan ili je isti kao cilj.',
+  'computers.error.site_service_health':
+    'Put provjere nije valjan (počinje s /, npr. /api/healthz).',
   'computers.error.site_service_reach': 'Doseg objave nije valjan.',
   'computers.error.site_forward_port': 'Port prosljeđivanja nije valjan.',
   'computers.error.site_forward_protocol': 'Protokol prosljeđivanja nije valjan.',
@@ -1025,6 +1028,8 @@ export const hr = {
   'sites.scheme': 'Protokol cilja',
   'sites.scheme.found': 'Prepoznaje se',
   'sites.noChunk': 'Bez prijenosa u dijelovima',
+  'sites.standby': 'Pričuvni cilj',
+  'sites.health': 'Put provjere',
   'sites.forwards': 'Prosljeđivanja',
   'sites.forward.add': 'Dodaj prosljeđivanje',
   'sites.protocol': 'Protokol',

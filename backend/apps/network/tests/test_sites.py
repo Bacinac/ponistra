@@ -277,6 +277,12 @@ def test_what_does_not_hold_is_refused_by_name(agents):
         "floating_address": lambda g: g["floating"][0].update(address=g["devices"][0]["address"]),
         "service_target": lambda g: g["services"][0].update(target="nvr"),
         "service_reach": lambda g: g["services"][0].update(reach="inside"),
+        "service_standby": lambda g: g["services"][0].update(
+            standby="ponistra", health="/api/healthz"
+        ),
+        "service_health": lambda g: g["services"][0].update(
+            standby="192.168.1.108", health="api/healthz"
+        ),
         "forward_port": lambda g: g["forwards"][0].update(port="7000-7100", target_port=7000),
         "floating_role": lambda g: g["floating"][0].update(role="gateway"),
         "segment_ref": lambda g: g["witnesses"][0].update(segment="dmz"),
@@ -838,3 +844,22 @@ def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agent
     answers[(prd, "/v1/wan/test")] = (409, b'{"error": "no_wan"}')
     assert staff.post(internet).json()["error"] == "no_wan"
     assert person("ana@example.com").get(internet).status_code == 403
+
+
+def test_a_web_service_s_standby_follows_its_device_and_goes_out_with_the_health_path(agents):
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    given = house(prd, dev)
+    given["services"][0].update(standby="192.168.1.108", health="/api/healthz")
+    site = staff.post(SITES, given, content_type=JSON).json()["site"]
+    assert site["services"][0]["standby"] == "192.168.1.108"
+    sent = next(body for pk, method, body in asked if pk == prd)
+    assert sent["services"][0]["standby"] == "192.168.1.108:443"
+    assert sent["services"][0]["health"] == "/api/healthz"
+
+    asked.clear()
+    plain = house(prd, dev)
+    staff.put(f"{SITES}/{site['id']}", plain, content_type=JSON)
+    sent = next(body for pk, method, body in asked if pk == prd)
+    assert "standby" not in sent["services"][0] and "health" not in sent["services"][0]

@@ -430,6 +430,9 @@ export interface SiteService {
   scheme: '' | 'http' | 'https';
   reach: 'home' | 'outside' | 'both';
   no_chunk: boolean;
+  /** A second target on the same port, taken only while `target` fails `health`; absent on older publications. */
+  standby?: string;
+  health?: string;
 }
 
 export interface SiteForward {

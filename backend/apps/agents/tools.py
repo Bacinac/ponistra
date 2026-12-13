@@ -725,7 +725,9 @@ SITE_DOES = {
         " named so: `name` the public name in the site's zone, `target` a device's name or an"
         " address, `port` the target's port, `kind` web (the default), ssh or tcp, `reach` home,"
         " outside or both (the default), `scheme` of a web one found by asking the target when"
-        " left out, and `no_chunk`."
+        " left out, `no_chunk`, and for a web one `standby`, a second device or address on the"
+        " same port that takes the name only while `target` fails `health`, a path such as"
+        " /api/healthz, and it passes it."
     ),
     "site.publication.remove": "Takes the publication of that `name` off the site.",
     "site.name": (

@@ -26,7 +26,10 @@ WORDS = {
         "alert": "{text}",
         "watch": "Poslužitelj ne prima što treba nadzirati: {error}",
         "hold": "Poslužitelj ne odgađa svoje promjene dok traje sastanak: {error}",
-        "unheld": "Ponistra OS poslužitelja treba ažurirati: ne odgađa promjene dok traje sastanak",
+        "unheld": (
+            "Ponistra OS poslužitelja treba ažurirati: ne odgađa promjene dok traje sastanak"
+            " i ne objavljuje pričuvni cilj"
+        ),
     },
     "en": {
         "link": "The server cannot be reached",
@@ -34,7 +37,10 @@ WORDS = {
         "alert": "{text}",
         "watch": "The server does not take what it is to watch: {error}",
         "hold": "The server does not hold back its changes while a meeting runs: {error}",
-        "unheld": "Update the server's Ponistra OS: it cannot hold back changes during a meeting",
+        "unheld": (
+            "Update the server's Ponistra OS: it cannot hold back changes during a meeting"
+            " nor publish a standby target"
+        ),
     },
 }
 AWAY = timedelta(minutes=2)

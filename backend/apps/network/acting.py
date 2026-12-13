@@ -44,6 +44,8 @@ def publication(doc: dict, parameters: dict) -> None:
         "scheme": given.get("scheme", ""),
         "reach": given.get("reach", "both"),
         "no_chunk": given.get("no_chunk", False),
+        "standby": given.get("standby", ""),
+        "health": given.get("health", ""),
     }
     _put(doc, "services", "name", item, parameters.get("was"), "service_missing")
 

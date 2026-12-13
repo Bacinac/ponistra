@@ -2316,6 +2316,15 @@ function Services({ draft, set }: Part) {
               ],
             } as const,
             { key: 'no_chunk', label: t('sites.noChunk'), kind: 'check' } as const,
+            {
+              key: 'standby',
+              label: t('sites.standby'),
+              kind: 'text',
+              options: targets(draft),
+            } as const,
+            ...(text(values, 'standby')
+              ? [{ key: 'health', label: t('sites.health'), kind: 'text' } as const]
+              : []),
           ]
         : []),
     ],
@@ -2327,8 +2336,15 @@ function Services({ draft, set }: Part) {
       reach: 'both',
       scheme: '',
       no_chunk: false,
+      standby: '',
+      health: '',
     }),
-    open: (item) => ({ ...item, port: String(item.port) }),
+    open: (item) => ({
+      ...item,
+      port: String(item.port),
+      standby: item.standby ?? '',
+      health: item.health ?? '',
+    }),
     close: (values) => {
       const web = values.kind === 'web';
       return {
@@ -2339,6 +2355,8 @@ function Services({ draft, set }: Part) {
         scheme: (web ? text(values, 'scheme') : '') as SiteService['scheme'],
         reach: text(values, 'reach') as SiteService['reach'],
         no_chunk: web && values.no_chunk === true,
+        standby: web ? text(values, 'standby') : '',
+        health: web && text(values, 'standby') ? text(values, 'health') : '',
       };
     },
     columns: ['sites.publicName', 'sites.target', 'sites.port', 'sites.reach'],

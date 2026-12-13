@@ -908,6 +908,10 @@ export const en: Record<MessageKey, string> = {
     'The target must be an IP address or a device with a fixed address.',
   'computers.error.site_service_port': "The publication's port is not valid.",
   'computers.error.site_service_scheme': "The target's protocol is not valid.",
+  'computers.error.site_service_standby':
+    'The standby target is not valid or is the target itself.',
+  'computers.error.site_service_health':
+    'The health path is not valid (it starts with /, as /api/healthz).',
   'computers.error.site_service_reach': "The publication's reach is not valid.",
   'computers.error.site_forward_port': 'The forwarded port is not valid.',
   'computers.error.site_forward_protocol': 'The forwarding protocol is not valid.',
@@ -1030,6 +1034,8 @@ export const en: Record<MessageKey, string> = {
   'sites.scheme': 'Target protocol',
   'sites.scheme.found': 'Detected',
   'sites.noChunk': 'No chunked transfer',
+  'sites.standby': 'Standby target',
+  'sites.health': 'Health path',
   'sites.forwards': 'Port forwards',
   'sites.forward.add': 'Add port forward',
   'sites.protocol': 'Protocol',
