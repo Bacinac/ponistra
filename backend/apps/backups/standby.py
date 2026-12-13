@@ -15,6 +15,7 @@ writes it down (Standby.replaced_at) and serves nothing again, its peer reachabl
 
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
 import signal
@@ -96,19 +97,34 @@ def peer() -> tuple[str, int] | None:
     return parsed(os.environ.get("PONISTRA_PEER", ""))
 
 
+# A host name of dot-separated labels, each of letters, digits and inner hyphens.
+HOSTNAME = re.compile(
+    r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*"
+)
+
+
 def parsed(given: str) -> tuple[str, int] | None:
     """A Postgres as an address names it: a host, an IPv4 address or an IPv6 one in brackets, with
-    a port after a colon or PORT."""
+    a port after a colon or PORT. Anything else, a word like `--help` among them, is refused."""
     given = given.strip()
     if not given:
         return None
     if given.startswith("["):
         host, _, rest = given[1:].partition("]")
-        return host, int(rest.removeprefix(":") or PORT)
-    if given.count(":") == 1:
-        host, _, port = given.partition(":")
-        return host, int(port)
-    return given, PORT
+        port = int(rest.removeprefix(":") or PORT)
+    elif given.count(":") == 1:
+        host, _, text = given.partition(":")
+        port = int(text)
+    else:
+        host, port = given, PORT
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        if not HOSTNAME.fullmatch(host):
+            raise ValueError(f"{given} names no host") from None
+    if not 0 < port < 65536:
+        raise ValueError(f"{given} names no port")
+    return host, port
 
 
 def shown(found: tuple[str, int]) -> str:

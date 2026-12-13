@@ -726,7 +726,7 @@ homed() {
 		read -r PONISTRA_HOME || PONISTRA_HOME=
 		PONISTRA_HOME=${PONISTRA_HOME:-${current:-none}}
 	fi
-	docker compose exec -T backend python manage.py standby home "$PONISTRA_HOME" >/dev/null ||
+	docker compose exec -T backend python manage.py standby home -- "$PONISTRA_HOME" >/dev/null ||
 		fail "the pair's home is the Postgres of one of the two as the other reaches it, or none, not $PONISTRA_HOME"
 }
 

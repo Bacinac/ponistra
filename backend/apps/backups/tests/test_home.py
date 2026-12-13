@@ -150,8 +150,10 @@ def test_the_home_is_written_down_and_named_by_the_peer(paired):
     assert not standby.away(Standby.objects.get(pk=1))
     call_command("standby", "home", "none")
     assert Standby.objects.get(pk=1).home == ""
-    with pytest.raises(CommandError):
-        call_command("standby", "home", "[2001:db8::7]:x")
+    for wrong in ("[2001:db8::7]:x", "--help", "-x", "a b", "host:0", "[no:v6]:5432"):
+        with pytest.raises(CommandError):
+            call_command("standby", "home", "--", wrong)
+    assert Standby.objects.get(pk=1).home == ""
 
 
 @pytest.fixture
