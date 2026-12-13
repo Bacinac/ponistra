@@ -54,7 +54,7 @@ Popis vidi samo upravitelj. Prvi upravitelj je administrator koji je izradio kod
 
 Upozorenje koje nastane, promijeni razinu ili prođe javlja se svim aktivnim upraviteljima [obaviješću](help:account/notifications) koja otvara računalo. Upozorenje razine {t:computers.severity.critical} šalje se s najvećom hitnošću. Dok traje, obavijest se ponavlja svakih 12 sati. E-poštom se upozorenja ne šalju.
 
-Upravitelji dobivaju obavijest i kad poslužitelj 2 minute nije povezan. Nakon ponovnog pokretanja iz Ponistre, ili kad je iz nje u zadnja 24 sata pripremljena nova inačica, alarm čeka 15 minuta. Ponistrino vlastito ponovno pokretanje ne javlja se kao kvar poslužitelja. Ugašena radna stanica nije kvar.
+Upravitelji dobivaju obavijest i kad poslužitelj 2 minute nije povezan. Nakon ponovnog pokretanja iz Ponistre, ili kad je iz nje u zadnja 24 sata pripremljena nova inačica, alarm čeka 15 minuta. Ponistrino vlastito ponovno pokretanje ne javlja se kao kvar poslužitelja. Ugašena radna stanica nije kvar. Dok traje sastanak, Ponistra svake minute zadržava svaki poslužitelj na 3 minute, pa ništa što poslužitelj pokreće sam, ni povratak mreže na željenu stranu ni povratak gosta s kopije, ne prekida razgovor; kraj sastanka ih pušta.
 
 Gost je u kvaru kad je radio, a 2 minute ne radi i nitko ga nije zaustavio na stranici poslužitelja. Gost koji ima vlasnika i ne pokreće se s poslužiteljem ne javlja se. Kontejner je u kvaru kad ga Docker označi neispravnim, kad se stalno ponovno pokreće ili kad se ne može pokrenuti, a trebao bi raditi; zaustavljen rukom nije kvar. Docker koji ne odgovara javlja se nakon 10 minuta. O kontejnerima gosta koji ima vlasnika obavijest dobiva samo vlasnik, ako je i upravitelj. Dok poslužitelj nije povezan, njegovi gosti i kontejneri ne javljaju se zasebno.
 
@@ -93,6 +93,7 @@ Popis i stanje osvježavaju se čim se promijene, bez ponovnog učitavanja stran
 - {t:computers.error.invalid_taskbar} Aplikaciji nedostaje naziv do 40 znakova ili adresa s https://, ili popis ima više od 12 aplikacija ili dva OPUS Playera.
 - {t:computers.watch.unsupported} Ažurirajte Ponistra OS; do tada poslužitelj ne nadzire ništa.
 - {t:computers.watch.failed} Poslužitelj nije prihvatio ciljeve; Ponistra pokušava ponovno svake minute.
+- Poslužitelj čiji Ponistra OS ne poznaje zadršku javlja se porukom „Ponistra OS poslužitelja treba ažurirati: ne odgađa promjene dok traje sastanak”, a onaj koji je odbije s razlogom.
 - Poslužitelj može nadzirati samo dok je administrator uključio {t:alarms.telegram}.
 - {t:computers.error.watch_address} {t:computers.error.watch_no_address}
 - {t:computers.error.not_server} Nadzire samo poslužitelj.

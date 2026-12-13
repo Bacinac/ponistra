@@ -1491,6 +1491,13 @@ test("a guest's standby is set with how its copy starts and keeps the networks i
   expect(section.getByText('Manual')).toBeTruthy();
   await user.click(section.getByRole('button', { name: 'Set standby' }));
   const dialog = within(await screen.findByRole('dialog'));
+  // An agent before the return's setting gives none and is told to update.
+  expect(dialog.getByLabelText('Return')).toHaveProperty('disabled', true);
+  expect(
+    dialog.getByText(
+      'Update Ponistra OS on this computer to choose how the guest returns from its copy.',
+    ),
+  ).toBeTruthy();
   await user.selectOptions(dialog.getByLabelText('Start'), 'auto');
   await user.selectOptions(dialog.getByLabelText('Start'), 'manual');
   expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
@@ -1502,6 +1509,41 @@ test("a guest's standby is set with how its copy starts and keeps the networks i
       interval: '1h',
       start: 'auto',
       networks: { eth0: { network: 'lan' } },
+    }),
+  );
+});
+
+test("a guest's return from its copy is set beside its start, empty being automatic", async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/web': { body: guest('web') },
+    'GET /api/v1/guests/web/snapshots': { body: [] },
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/transfer/standby': {
+      body: [{ guest: 'web', target: 'pair-b', interval: '1h', start: 'auto', return: '' }],
+    },
+    'GET /api/v1/transfer/targets': {
+      body: [{ name: 'pair-b', addresses: ['10.0.0.2'], joined_at: hoursAgo(100) }],
+    },
+    'PUT /api/v1/transfer/standby/web': { body: {} },
+  });
+  open('/guests/web');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Backups' }));
+  const section = within(await screen.findByRole('region', { name: 'Standby' }));
+  expect(await section.findAllByText('Automatic')).toHaveLength(2);
+  await user.click(section.getByRole('button', { name: 'Set standby' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByLabelText('Return')).toHaveProperty('value', 'auto');
+  expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+  await user.selectOptions(dialog.getByLabelText('Return'), 'manual');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      target: 'pair-b',
+      interval: '1h',
+      start: 'auto',
+      return: 'manual',
     }),
   );
 });
@@ -1607,7 +1649,11 @@ test('through Ponistra a standby is set on a server it offers, joined without a 
   await waitFor(() =>
     expect(sent).toEqual([
       ['join', 'c'],
-      ['PUT', '/v1/transfer/standby/web', { target: 'dev', interval: '1h', start: 'manual' }],
+      [
+        'PUT',
+        '/v1/transfer/standby/web',
+        { target: 'dev', interval: '1h', start: 'manual', return: 'auto' },
+      ],
     ]),
   );
 });

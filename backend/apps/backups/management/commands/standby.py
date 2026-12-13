@@ -1,3 +1,5 @@
+import json
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db.utils import ProgrammingError
 from django.utils import timezone
@@ -8,6 +10,9 @@ from apps.backups import lan, standby
 # failed.
 REPLACED = 3
 FOLLOWING = 4
+# The exit by which ponistra rejoin tells a peer that does not answer as the primary that replaced
+# this installation.
+SILENT = 5
 
 
 class Command(BaseCommand):
@@ -17,8 +22,10 @@ class Command(BaseCommand):
         "prints how the peer is reached, upstream names the release the primary runs, follow "
         "runs the standby's follower, address holds the pair's address while this installation "
         "is the primary and takes over when the primary is lost, witnesses writes down the "
-        "addresses by which a side tells that it sees the network, and promoted settles a "
-        "promoted standby, printing the names left to point."
+        "addresses by which a side tells that it sees the network, promoted settles a "
+        "promoted standby, printing the names left to point, diverged prints what a rewind of "
+        "a replaced installation drops, rejoined tells it on the primary, and home writes down "
+        "the pair's home, where the primary goes back to by itself."
     )
     requires_system_checks = []
 
@@ -35,6 +42,9 @@ class Command(BaseCommand):
                 "address",
                 "promoted",
                 "witnesses",
+                "diverged",
+                "rejoined",
+                "home",
             ],
         )
         parser.add_argument("given", nargs="*")
@@ -62,9 +72,31 @@ class Command(BaseCommand):
                 self.stdout.write(" ".join(lan.witnessed(given)))
             except ValueError as refused:
                 raise CommandError(str(refused)) from None
+        elif action == "diverged":
+            self.diverged()
+        elif action == "rejoined":
+            if len(given) != 3:
+                raise CommandError("rejoined <held|rejoined> <where its WAL is kept> <summary>")
+            standby.rejoined(given[0], given[1], json.loads(given[2]))
+        elif action == "home":
+            try:
+                self.stdout.write(standby.homed(" ".join(given)) or "none")
+            except ValueError as refused:
+                raise CommandError(str(refused)) from None
         else:
             for name in standby.promoted(*given[:1]):
                 self.stdout.write(name)
+
+    def diverged(self) -> None:
+        """Three lines for ponistra rejoin: the verdict, the WAL files that hold what a rewind
+        drops, and the summary as JSON."""
+        try:
+            found = standby.diverged()
+        except standby.Silent as silent:
+            raise CommandError(str(silent), returncode=SILENT) from None
+        self.stdout.write(found["verdict"])
+        self.stdout.write(" ".join(found["segments"]))
+        self.stdout.write(json.dumps(found, separators=(",", ":")))
 
     def fence(self) -> None:
         if standby.peer() is None:

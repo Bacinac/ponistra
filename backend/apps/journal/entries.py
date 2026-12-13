@@ -49,7 +49,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         Kind.PROVIDER_SECRET,
     ),
     "health": (Kind.PROBLEM, Kind.RESOLVED),
-    "machines": (Kind.MACHINE_ORDERED, Kind.PRIMARY_CHANGED),
+    "machines": (Kind.MACHINE_ORDERED, Kind.PRIMARY_CHANGED, Kind.STANDBY_REJOINED),
 }
 
 # A person's own trail, which goes with them when they are erased; what an administrator did

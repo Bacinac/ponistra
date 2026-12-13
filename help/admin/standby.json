@@ -9,16 +9,19 @@
     "health.standby.takeover.no"
   ],
   "describes": {
-    "frontend/src/health.tsx#StandbySection": "e92b215e6698",
-    "backend/apps/backups/standby.py#state": "4ff04705e99b",
+    "frontend/src/health.tsx#StandbySection": "871af7edbaae",
+    "backend/apps/backups/standby.py#state": "58356f7445c1",
     "backend/apps/backups/standby.py#problem": "1435fd724d7e",
     "backend/apps/backups/standby.py#checked": "54fe4ef4febd",
     "backend/apps/backups/standby.py#Follower": "823f487850ff",
-    "backend/apps/backups/standby.py#promoted": "15ad6e61c139",
+    "backend/apps/backups/standby.py#promoted": "6d3a83e54161",
     "backend/apps/backups/offsite.py#adopted": "7144b6a44918",
     "backend/apps/network/address.py#taken": "bd725a5cb867",
     "backend/apps/network/address.py#follow": "e76ec915c4b5",
     "backend/apps/backups/lan.py#Holding": "3509f31a28c7",
-    "backend/apps/backups/lan.py#state": "43cbb670cf42"
+    "backend/apps/backups/lan.py#state": "43cbb670cf42",
+    "backend/apps/backups/standby.py#diverged": "958e15d09dfa",
+    "backend/apps/backups/standby.py#staying": "6f6276789913",
+    "backend/apps/backups/standby.py#settling": "6b961ca00b2c"
   }
 }

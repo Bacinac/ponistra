@@ -24,7 +24,7 @@ Under {t:journal.group.settings}: {t:journal.kind.policy_changed}, {t:journal.ki
 
 Under {t:journal.group.health}: {t:journal.kind.problem} and {t:journal.kind.resolved}, which Ponistra writes itself, so it is named as the user.
 
-Under {t:journal.group.machines}: {t:journal.kind.machine_ordered}, with the person who gave it, the computer's name and the order ({t:journal.order.machine.restart}, {t:journal.order.image.update}, {t:journal.order.image.rollback}, {t:journal.order.image.channel}, {t:journal.order.image.role}, {t:journal.order.pair.take}, {t:journal.order.copy.start} or {t:journal.order.copy.return}, with the guest's name when the order is about its copy), and {t:journal.kind.primary_changed}, with the way the standby installation became the primary ({t:journal.cause.handover}, {t:journal.cause.promote} or {t:journal.cause.takeover}) and the address of the primary before it. Ponistra writes a change of the primary installation itself.
+Under {t:journal.group.machines}: {t:journal.kind.machine_ordered}, with the person who gave it, the computer's name and the order ({t:journal.order.machine.restart}, {t:journal.order.image.update}, {t:journal.order.image.rollback}, {t:journal.order.image.channel}, {t:journal.order.image.role}, {t:journal.order.pair.take}, {t:journal.order.copy.start} or {t:journal.order.copy.return}, with the guest's name when the order is about its copy), and {t:journal.kind.primary_changed}, with the way the standby installation became the primary ({t:journal.cause.handover}, {t:journal.cause.promote}, {t:journal.cause.takeover} or {t:journal.cause.home}) and the address of the primary before it, and {t:journal.kind.standby_rejoined}, with whether it {t:journal.rejoin.rejoined} or {t:journal.rejoin.held}, its address, the {t:journal.rejoin.records}, the {t:journal.rejoin.commits}, their tables and where its server keeps them. Ponistra writes both itself.
 
 ### Keeping and privacy
 
@@ -35,7 +35,7 @@ The journal refreshes itself as soon as something new happens. Who opened, downl
 ## Limits
 
 - Only an administrator opens the journal.
-- Changes made by commands on the server, not through Ponistra, are not written, except a change of the primary installation.
+- Changes made by commands on the server, not through Ponistra, are not written, except a change of the primary installation and an old primary's return.
 - The address is the one the proxy in front of Ponistra hands it; behind a proxy that does not, the proxy's own address is written.
 
 ## Related

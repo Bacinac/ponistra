@@ -21,6 +21,7 @@ import {
   type Keeper,
   type Offered,
   type Standby,
+  type Start,
   type StandbyCopy,
   type Target,
 } from './api';
@@ -96,6 +97,11 @@ export function GuestStandby({ guest }: { guest: string }) {
                 <Fact label="machine.standby.start">
                   {t(`machine.standby.start.${standby.start}`)}
                 </Fact>
+                {standby.return !== undefined && (
+                  <Fact label="machine.standby.comeback">
+                    {t(`machine.standby.start.${standby.return || 'auto'}`)}
+                  </Fact>
+                )}
                 <Fact label="machine.standby.last">
                   {standby.last_ok ? (
                     <>
@@ -203,6 +209,9 @@ function EditStandby({
   const [token, setToken] = useState('');
   const [interval, setInterval] = useState(standby?.interval ?? '1h');
   const [start, setStart] = useState(standby?.start ?? 'manual');
+  // An agent before the setting gives no `return` and takes none.
+  const returns = !standby || standby.return !== undefined;
+  const [comeback, setComeback] = useState<Start>(standby?.return || 'auto');
   const save = useMachineWrite(
     async (api, { keeper, ...body }: { keeper?: Keeper; [field: string]: unknown }) =>
       api.send('PUT', standbyPath(guest), {
@@ -226,7 +235,8 @@ function EditStandby({
     !!standby &&
     chosen === standby.target &&
     interval.trim() === standby.interval &&
-    start === standby.start;
+    start === standby.start &&
+    (!returns || comeback === (standby.return || 'auto'));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
@@ -235,6 +245,7 @@ function EditStandby({
       target: chosen,
       interval: interval.trim(),
       start,
+      ...(returns && { return: comeback }),
       ...(standby?.networks && { networks: standby.networks }),
       ...(standby?.on_start && { on_start: standby.on_start }),
     });
@@ -275,7 +286,7 @@ function EditStandby({
             <Select
               id={id}
               value={start}
-              onChange={(event) => setStart(event.target.value as (typeof STARTS)[number])}
+              onChange={(event) => setStart(event.target.value as Start)}
             >
               {STARTS.map((each) => (
                 <option key={each} value={each}>
@@ -285,6 +296,23 @@ function EditStandby({
             </Select>
           )}
         </Labelled>
+        <Labelled label={t('machine.standby.comeback')}>
+          {(id) => (
+            <Select
+              id={id}
+              value={comeback}
+              disabled={!returns}
+              onChange={(event) => setComeback(event.target.value as Start)}
+            >
+              {STARTS.map((each) => (
+                <option key={each} value={each}>
+                  {t(`machine.standby.start.${each}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Labelled>
+        {!returns && <Problem message={t('machine.standby.comebackOutdated')} />}
         <Failure error={targets.error} />
         <Failure error={save.error} />
         <div className="flex justify-end gap-2">
@@ -493,6 +521,7 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
               <th>{t('machine.standby.age')}</th>
               <th>{t('machine.standby.sourceState')}</th>
               <th>{t('machine.standby.start')}</th>
+              <th>{t('machine.standby.comeback')}</th>
               <th>{t('machine.state')}</th>
               {startable && (
                 <th>
@@ -528,6 +557,11 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
                 )}
               </td>
               <td>{t(`machine.standby.start.${copy.start}`)}</td>
+              <td>
+                {copy.return === undefined
+                  ? '—'
+                  : t(`machine.standby.start.${copy.return || 'auto'}`)}
+              </td>
               <td>
                 {copy.running ? (
                   <Pill tone="ok">{t('machine.standby.copy.runs')}</Pill>

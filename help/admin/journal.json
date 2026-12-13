@@ -25,13 +25,13 @@
   ],
   "describes": {
     "frontend/src/journal.tsx#Journal": "f526d499d579",
-    "frontend/src/journal.tsx#Entries": "0b1ddc75f59d",
-    "frontend/src/journal.tsx#told": "d596c27bd343",
+    "frontend/src/journal.tsx#Entries": "a670046aeb93",
+    "frontend/src/journal.tsx#told": "5c880d14e31c",
     "backend/apps/journal/views.py#journal": "e527e8d872ba",
     "backend/apps/journal/entries.py#signed_in": "7ca92e806157",
     "backend/apps/journal/entries.py#forgotten": "f90abcb5491b",
     "backend/apps/journal/entries.py#failed": "543243622fbe",
-    "backend/apps/journal/entries.py#GROUPS": "01d152d3d69f",
+    "backend/apps/journal/entries.py#GROUPS": "9c7c75f90021",
     "backend/apps/users/accounts.py#user": "30f38b6a9d37"
   }
 }

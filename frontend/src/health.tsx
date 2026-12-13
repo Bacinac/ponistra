@@ -84,9 +84,13 @@ type TakeoverProblem =
   | 'no_keeper'
   | 'other_release';
 
+type HomeWait = 'standby' | 'settling' | 'meeting' | 'failed' | 'held';
+
 /** The standby as the primary sees it: lags in seconds, `at` the last moment the standby holds;
-    `address` the pair's own in the local network, where it has one, and `takeover` whether the
-    standby takes over by itself when this installation is lost. */
+    `address` the pair's own in the local network, where it has one, `takeover` whether the
+    standby takes over by itself when this installation is lost, `home` where the primary goes
+    back to by itself, and `rejoin` what the last primary the standby replaced dropped as it came
+    back as the standby, or holds as it waits for a person. */
 interface Standby {
   peer: string;
   database: { at: string | null; lag: number; behind: number } | null;
@@ -101,6 +105,25 @@ interface Standby {
     problem: AddressProblem | '';
   } | null;
   takeover: { witnesses: string[]; problem: TakeoverProblem | '' } | null;
+  home: {
+    home: string;
+    here: boolean;
+    waiting: HomeWait | '';
+    ready_at: string | null;
+    tried_at: string | null;
+    error: string;
+  } | null;
+  rejoin: {
+    state: 'held' | 'rejoined';
+    told_at: string;
+    reason: '' | 'unrelated' | 'unreadable';
+    records: number;
+    commits: number;
+    tables: string[];
+    first: string;
+    last: string;
+    kept: string;
+  } | null;
 }
 
 /** Everything a new server needs to bring the installation back from the bucket, shown once. */
@@ -476,7 +499,8 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
 
 function StandbySection({ standby }: { standby: Standby }) {
   const { t, formatDate, formatDuration, formatNumber } = useI18n();
-  const { database, files, problem, address, takeover } = standby;
+  const { database, files, problem, address, takeover, home, rejoin } = standby;
+  const held = rejoin?.state === 'held';
   return (
     <Section heading={t('health.standby')}>
       {problem && (
@@ -494,6 +518,21 @@ function StandbySection({ standby }: { standby: Standby }) {
       )}
       {takeover?.problem && takeover.problem !== 'no_witnesses' && (
         <p className="text-sm text-danger">{t(`health.standby.takeover.${takeover.problem}`)}</p>
+      )}
+      {held && (
+        <p className="text-sm text-danger">
+          {t(
+            rejoin.reason
+              ? `health.standby.rejoin.held.${rejoin.reason}`
+              : 'health.standby.rejoin.held',
+          )}{' '}
+          {rejoin.kept}
+        </p>
+      )}
+      {home?.waiting === 'failed' && (
+        <p className="text-sm text-danger">
+          {t('health.standby.home.failed')} {home.error}
+        </p>
       )}
       <Rows
         rows={[
@@ -525,6 +564,38 @@ function StandbySection({ standby }: { standby: Standby }) {
                   ),
                 ],
                 [t('health.standby.witnesses'), takeover.witnesses.join(', ') || '–'],
+              ] as [string, string][])
+            : []),
+          ...(home
+            ? ([
+                [t('health.standby.home'), home.home],
+                [
+                  t('health.standby.homeHere'),
+                  t(home.here ? 'health.standby.addressHere.yes' : 'health.standby.addressHere.no'),
+                ],
+                ...(home.waiting
+                  ? [
+                      [
+                        t('health.standby.homeWaiting'),
+                        home.waiting === 'settling' && home.ready_at
+                          ? `${t('health.standby.home.waiting.settling')} ${formatDate(home.ready_at)}`
+                          : t(`health.standby.home.waiting.${home.waiting}`),
+                      ],
+                    ]
+                  : []),
+              ] as [string, string][])
+            : []),
+          ...(rejoin
+            ? ([
+                [
+                  t(held ? 'health.standby.rejoinHeld' : 'health.standby.rejoined'),
+                  formatDate(rejoin.told_at),
+                ],
+                [t('health.standby.dropped'), formatNumber(rejoin.records)],
+                [t('health.standby.droppedWrites'), formatNumber(rejoin.commits)],
+                ...(rejoin.tables.length
+                  ? [[t('health.standby.droppedTables'), rejoin.tables.join(', ')]]
+                  : []),
               ] as [string, string][])
             : []),
         ]}

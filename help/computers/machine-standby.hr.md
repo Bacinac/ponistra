@@ -14,7 +14,7 @@ Pričuva gosta drži njegovu zaustavljenu kopiju na drugom poslužitelju, staru 
 ### Postavljanje
 
 1. Na stranici gosta otvorite {t:machine.backup}. Pod {t:machine.standby} pritisnite {t:machine.standby.edit}.
-2. Odaberite {t:machine.standby.target}, koliko se često kopira ({t:machine.standby.interval}, od `1m` do `59m` ili od `1h` do `24h`) i kako se kopija diže ({t:machine.standby.start}: {t:machine.standby.start.auto} ili {t:machine.standby.start.manual}).
+2. Odaberite {t:machine.standby.target}, koliko se često kopira ({t:machine.standby.interval}, od `1m` do `59m` ili od `1h` do `24h`) i kako se kopija diže ({t:machine.standby.start}: {t:machine.standby.start.auto} ili {t:machine.standby.start.manual}) te kako se gost vraća s kopije koja je radila ({t:machine.standby.comeback}: {t:machine.standby.start.auto} ili {t:machine.standby.start.manual}).
 3. Pritisnite {t:machine.backup.save}. {t:machine.standby.remove} zaustavlja kopiranje; kopija ostaje na drugom poslužitelju kao njegov gost.
 
 ### Praćenje
@@ -42,6 +42,8 @@ Kopija s načinom {t:machine.standby.start.auto} sama se pokreće samo na aktivn
 
 Povratak prenosi kopiju natrag preko gosta na njegovu poslužitelju: kopija koja radi prenosi se jednom dok radi, zaustavlja se i prenosi još jednom, a gost se ovdje pokreće ako je kopija radila. Ništa se od dvoga ne spaja, pa nestaje ono što je gost ovdje zapisao nakon pokretanja kopije. Kopija je zatim opet zaustavljena kopija, a kopiranje se nastavlja.
 
+Uz {t:machine.standby.comeback} {t:machine.standby.start.auto} gost se vraća sam, istim povratkom, kad njegov poslužitelj 10 minuta neprekidno vidi da kopija radi i nije zadržan. Dok u Ponistri traje sastanak, ona zadržava svaki poslužitelj povezan s njom, pa se tijekom razgovora ni gost ni mreža ne vraćaju. Neuspjeli samostalni povratak ponovno pokreće kopiju i pokušava se opet za sat vremena. Uz {t:machine.standby.start.manual} gost čeka {t:machine.standby.return}.
+
 ## Ograničenja
 
 - Ponistra nudi samo poslužitelje kojima upravljate i koji su s njom povezani; svaki drugi spaja se na vlastitoj stranici poslužitelja, njegovim tokenom.
@@ -50,6 +52,8 @@ Povratak prenosi kopiju natrag preko gosta na njegovu poslužitelju: kopija koja
 - {t:machine.standby.startCopy} postoji samo na vlastitoj stranici poslužitelja, nikad kroz Ponistru.
 - Gost se ne vraća dok radi na svom poslužitelju, s kopije koja nikad nije radila ni kad drugi poslužitelj kopiju više nema. Radni prostor vraća se samo nalogom svog vlasnika.
 - Na starijem Ponistra OS-u povratak se odbija porukom: {t:machine.standby.returnOutdated}
+- Na starijem Ponistra OS-u {t:machine.standby.comeback} se ne može mijenjati: {t:machine.standby.comebackOutdated}
+- Zaustavljena kopija ne vraća se sama.
 
 ## Povezano
 

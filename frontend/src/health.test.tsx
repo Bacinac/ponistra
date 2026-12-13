@@ -162,6 +162,61 @@ test('the primary shows whether it holds the pair’s address and who does inste
   );
 });
 
+test('the primary away from home tells what its return waits for and what the old primary kept', async () => {
+  serve({
+    'GET /api/health': () => ({
+      ...health,
+      offsite: { locked: 30, setting },
+      standby: {
+        peer: '10.0.0.7:5432',
+        database: { at: '2026-12-04T09:59:58Z', lag: 2, behind: 0 },
+        files: null,
+        problem: '',
+        address: null,
+        home: {
+          home: '10.0.0.7:5432',
+          here: false,
+          waiting: 'meeting',
+          ready_at: '2026-12-04T09:40:00Z',
+          tried_at: null,
+          error: '',
+        },
+        rejoin: {
+          state: 'held',
+          told_at: '2026-12-04T09:30:00Z',
+          reason: '',
+          records: 1200,
+          commits: 3,
+          tables: ['documents_document'],
+          first: '2026-12-04T09:01:00Z',
+          last: '2026-12-04T09:02:00Z',
+          kept: '/srv/ponistra/volumes/keeper/dropped/20261204T093000Z',
+        },
+      },
+    }),
+  });
+  open('/health', { is_admin: true });
+
+  const section = await screen.findByRole('region', { name: 'Pričuvna instalacija' });
+  expect(section.textContent).toContain(
+    'Stara glavna ima upise kojih ova instalacija nema i čeka naredbu ponistra standby. Spremljeni su u /srv/ponistra/volumes/keeper/dropped/20261204T093000Z',
+  );
+  expect(within(section).getByText('Dom para').closest('tr')!.textContent).toContain(
+    '10.0.0.7:5432',
+  );
+  expect(within(section).getByText('Glavna je doma').closest('tr')!.textContent).toContain('Ne');
+  expect(within(section).getByText('Povratak doma čeka').closest('tr')!.textContent).toContain(
+    'kraj sastanka',
+  );
+  expect(
+    within(section).getByText('Zapisi nakon preuzimanja').closest('tr')!.textContent,
+  ).toContain('1.200');
+  expect(within(section).getByText('Upisi korisnika').closest('tr')!.textContent).toContain('3');
+  expect(within(section).getByText('Tablice').closest('tr')!.textContent).toContain(
+    'documents_document',
+  );
+});
+
 test('an installation without a peer shows no standby', async () => {
   serve({
     'GET /api/health': () => ({ ...health, offsite: { locked: 30, setting }, standby: null }),

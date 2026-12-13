@@ -76,6 +76,17 @@ class Standby(models.Model):
     witnesses = models.JSONField(default=list)
     takeover = models.CharField(max_length=32, blank=True)
     takeover_at = models.DateTimeField(null=True)
+    # The pair's home, where the primary runs while both servers are well: the address its
+    # Postgres is reached at from the other, as PONISTRA_PEER names it there, empty for none. A
+    # primary away from it notes since when the pair has been well, when it last tried to go home
+    # and why that failed (standby.homeward).
+    home = models.CharField(max_length=255, blank=True)
+    home_ready_at = models.DateTimeField(null=True)
+    home_tried_at = models.DateTimeField(null=True)
+    home_error = models.TextField(blank=True)
+    # What the last primary its standby was promoted past wrote that the new primary lacks, as it
+    # told on its way back as the standby, or as it waits for a person (standby.diverged).
+    rejoin = models.JSONField(null=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="one_standby")]

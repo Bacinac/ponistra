@@ -246,7 +246,11 @@ leads to the installation, the router's forwarded ports and a local proxy's
 origin, at this address rather than at either server's own.
 
 It also asks what the domain points at when this server takes over again, as
-the standby is asked below.
+the standby is asked below, and for the pair's home: the server the primary is
+to run on while both are well, as the Postgres of one of the two the other
+reaches (`10.0.0.6` here for this server, `10.0.0.7` for the standby's), or
+`none` (`PONISTRA_HOME=` ahead answers it; `./ponistra home <address>|none` on
+the primary changes it later).
 
 On the standby, in an empty directory holding a copy of the primary's `.env`
 and its `ponistra` command, with the address the primary is reached at from
@@ -302,8 +306,7 @@ standby streams, has its files, runs the same release and has its own keeper;
 it stops the services and Postgres, waits until the standby has replayed the log
 to its last record, and only then promotes it. The standby's keeper starts the
 rest. Ponistra is away for about ten seconds and nothing is lost. Once the old
-primary's server is back, its keeper makes it the new primary's standby; there
-is no preferred side. Restart the second server only once the first one follows:
+primary's server is back, its keeper makes it the new primary's standby. Restart the second server only once the first one follows:
 until then the first page of **Infrastructure** and the question before a
 restart of the server say that Ponistra would go down with it.
 
@@ -320,6 +323,19 @@ primary stays down until it answers, since both must not serve;
 A handover may take up to 180 seconds as the server goes down. Where the
 installation runs in a container or a virtual machine, let its host wait longer
 than that for it to stop: 240 seconds (`boot.host_shutdown_timeout` in Incus).
+
+### The pair's home
+
+A primary away from the pair's home goes back by the same handover once its
+standby at home has been well for ten minutes without a break, no meeting runs,
+nothing holds the pair (an update, a handover or a restore on either side) and
+no try failed in the last hour. The primary's backend decides and its keeper
+hands over; the journal names the change's cause *return to the pair's home*,
+and **System health** shows the home, whether the primary is there and what its
+return waits for. While a meeting runs, Ponistra also holds every server it links
+(`PUT /v1/machine/hold` of the Ponistra OS agent, renewed each minute for three),
+so neither the network nor a guest moves back by itself during the call; an
+agent without the hold is reported as needing an update.
 
 ### Promotion
 
@@ -345,7 +361,19 @@ where you can, since what is written to it then is lost at failback.
 
 ### Failback
 
-On the old primary, with the address of the new one:
+Once the old primary is back and reaches the new one, its keeper makes it the
+standby by itself. First it reads, with `pg_walinspect`, what its database wrote
+after the fork the new primary's timeline history names, and keeps that stretch
+of its log with a summary in `volumes/keeper/dropped/<UTC time>/`. Writes of
+Ponistra's own bookkeeping (catalogs, the pair's state in `backups_standby`,
+other databases of the cluster) do not count; any other commit after the fork
+holds it back for a person, as does a cluster on an unrelated timeline or a log
+that does not read. A commit the old primary made in its last moment before a
+hard failure, which never reached the standby, is such a commit even if its
+client never got the answer. The new primary writes the outcome into the journal
+and shows it on **System health**.
+
+On an old primary held back, or by hand, with the address of the new one:
 
 ```bash
 ./ponistra standby 10.0.0.7
@@ -389,6 +417,7 @@ old release runs again on the old cluster.
 ./ponistra pair <address>      # let a standby follow this installation (Standby)
 ./ponistra promote             # on a standby: take over as the primary
 ./ponistra handover            # on a primary: its standby takes over, and this one follows it
+./ponistra home <address>      # on a primary: the pair's home, where the primary goes back to by itself
 docker compose logs -f backend
 docker compose down            # stops the stack; the data stays
 ```

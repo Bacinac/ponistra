@@ -24,7 +24,7 @@ Pod {t:journal.group.settings}: {t:journal.kind.policy_changed}, {t:journal.kind
 
 Pod {t:journal.group.health}: {t:journal.kind.problem} i {t:journal.kind.resolved}, koje upisuje sama Ponistra, pa je ona navedena kao korisnik.
 
-Pod {t:journal.group.machines}: {t:journal.kind.machine_ordered}, s osobom koja ga je dala, imenom računala i nalogom ({t:journal.order.machine.restart}, {t:journal.order.image.update}, {t:journal.order.image.rollback}, {t:journal.order.image.channel}, {t:journal.order.image.role}, {t:journal.order.pair.take}, {t:journal.order.copy.start} ili {t:journal.order.copy.return}, uz ime gosta kada se nalog odnosi na njegovu kopiju), i {t:journal.kind.primary_changed}, s načinom na koji je pričuvna instalacija postala glavna ({t:journal.cause.handover}, {t:journal.cause.promote} ili {t:journal.cause.takeover}) i adresom dotadašnje glavne. Promjenu glavne instalacije upisuje sama Ponistra.
+Pod {t:journal.group.machines}: {t:journal.kind.machine_ordered}, s osobom koja ga je dala, imenom računala i nalogom ({t:journal.order.machine.restart}, {t:journal.order.image.update}, {t:journal.order.image.rollback}, {t:journal.order.image.channel}, {t:journal.order.image.role}, {t:journal.order.pair.take}, {t:journal.order.copy.start} ili {t:journal.order.copy.return}, uz ime gosta kada se nalog odnosi na njegovu kopiju), i {t:journal.kind.primary_changed}, s načinom na koji je pričuvna instalacija postala glavna ({t:journal.cause.handover}, {t:journal.cause.promote}, {t:journal.cause.takeover} ili {t:journal.cause.home}) i adresom dotadašnje glavne, te {t:journal.kind.standby_rejoined}, s time je li {t:journal.rejoin.rejoined} ili {t:journal.rejoin.held}, njezinom adresom, brojem {t:journal.rejoin.records} i {t:journal.rejoin.commits}, njihovim tablicama i mjestom gdje ih njezin poslužitelj čuva. Oboje upisuje sama Ponistra.
 
 ### Čuvanje i privatnost
 
@@ -35,7 +35,7 @@ Dnevnik se osvježava sam čim se dogodi nešto novo. Što je tko otvarao, preuz
 ## Ograničenja
 
 - Dnevnik otvara samo administrator.
-- Promjene koje se rade naredbama na poslužitelju, ne kroz Ponistru, ne upisuju se, osim promjene glavne instalacije.
+- Promjene koje se rade naredbama na poslužitelju, ne kroz Ponistru, ne upisuju se, osim promjene glavne instalacije i povratka stare glavne.
 - Adresa je ona koju Ponistri predaje posrednik ispred nje; iza posrednika koji je ne predaje, upisuje se adresa samog posrednika.
 
 ## Povezano

@@ -41,6 +41,7 @@ class Entry(models.Model):
         RESOLVED = "resolved"
         MACHINE_ORDERED = "machine_ordered"
         PRIMARY_CHANGED = "primary_changed"
+        STANDBY_REJOINED = "standby_rejoined"
 
     at = models.DateTimeField(auto_now_add=True, db_index=True)
     kind = models.CharField(max_length=24, choices=Kind)

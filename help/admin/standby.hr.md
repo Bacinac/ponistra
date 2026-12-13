@@ -9,16 +9,18 @@ Druga instalacija na drugom poslužitelju neprestano prati bazu i datoteke glavn
 1. Na glavnom poslužitelju, u direktoriju instalacije, pokrenite `./ponistra pair <adresa pričuve>` s adresom na kojoj glavni poslužitelj doseže pričuvni.
 2. Na pitanje o adresi para upišite slobodnu IPv4 adresu lokalne mreže u kojoj stoje oba poslužitelja ili ostavite prazno ako paru ne treba. Portove proslijeđene na usmjerivaču i lokalni proxy usmjerite na tu adresu umjesto na vlastitu adresu glavnog poslužitelja.
 3. Na pitanje o svjedocima upišite IPv4 adrese uređaja te mreže koji odgovaraju kad god ona radi, primjerice njezinih preklopnika i usmjerivača, jedan ili tri, ili ostavite prazno ako pričuva smije preuzeti samo na naredbu čovjeka.
-4. Na pričuvnom poslužitelju otvorite prazan direktorij i u njega kopirajte datoteku `.env` i naredbu `ponistra` glavne instalacije.
-5. Pokrenite `sh ponistra standby <adresa glavne>` s adresom na kojoj pričuvni poslužitelj doseže glavni.
-6. Na pitanje kamo domena pokazuje nakon preuzimanja upišite adresu `<id>.cfargotunnel.com` Cloudflareova tunela pričuvnog poslužitelja ili ostavite prazno ako TLS završava na pričuvi ili imena preusmjeravate sami.
-7. Na stranici {t:health.title} glavne instalacije, pod {t:health.standby}, provjerite da se pričuva javlja i da uz {t:health.standby.takeover} piše {t:health.standby.takeover.yes}.
+4. Na pitanje o domu para upišite adresu poslužitelja na kojem glavna treba raditi dok su oba u redu, kako ga drugi poslužitelj doseže, ili `none`.
+5. Na pričuvnom poslužitelju otvorite prazan direktorij i u njega kopirajte datoteku `.env` i naredbu `ponistra` glavne instalacije.
+6. Pokrenite `sh ponistra standby <adresa glavne>` s adresom na kojoj pričuvni poslužitelj doseže glavni.
+7. Na pitanje kamo domena pokazuje nakon preuzimanja upišite adresu `<id>.cfargotunnel.com` Cloudflareova tunela pričuvnog poslužitelja ili ostavite prazno ako TLS završava na pričuvi ili imena preusmjeravate sami.
+8. Na stranici {t:health.title} glavne instalacije, pod {t:health.standby}, provjerite da se pričuva javlja i da uz {t:health.standby.takeover} piše {t:health.standby.takeover.yes}.
 
 ### Ponovno pokretanje poslužitelja
 
 1. Ponovno pokrenite ili ugasite poslužitelj glavne kao i inače. Ponistra prije toga prelazi na drugi poslužitelj i nema je desetak sekundi.
 2. Drugi poslužitelj ponovno pokrenite tek kad prvi opet prati. Dok ne prati, na prvoj stranici [Infre](help:computers/computers) piše zašto, a na pitanje prije ponovnog pokretanja stoji {t:computers.restart.alone}
 3. Želite li prijeći na drugi poslužitelj bez gašenja, na glavnom pokrenite `./ponistra handover`.
+4. Dom para mijenjate naredbom `./ponistra home <adresa>` na glavnoj, a `./ponistra home none` ga uklanja.
 
 ### Preuzimanje nakon kvara
 
@@ -30,9 +32,10 @@ Kad par ima svjedoke, pričuva preuzima sama i opet prima upise oko 40 sekundi n
 
 ### Povratak
 
-1. Kad je stari glavni poslužitelj ponovno dostupan, na njemu pokrenite `./ponistra standby <adresa nove glavne>`.
-2. Ako pita kamo domena pokazuje nakon preuzimanja, odgovorite za ovaj poslužitelj, kao pri postavljanju pričuve.
-3. Želite li izvorne uloge natrag, na njemu pokrenite `./ponistra promote`, a na drugom poslužitelju `./ponistra standby` s njegovom adresom.
+1. Kad se stari glavni poslužitelj vrati i doseže novu glavnu, sam postaje njezina pričuva. Pod {t:health.standby} na novoj glavnoj {t:health.standby.rejoined} daje trenutak.
+2. Ima li upise korisnika kojih nova glavna nema, umjesto toga čeka, a pod {t:health.standby} stoji {t:health.standby.rejoin.held} s mapom. Pogledajte što je sačuvala, pa na njemu pokrenite `./ponistra standby <adresa nove glavne>`.
+3. Ako pita kamo domena pokazuje nakon preuzimanja, odgovorite za ovaj poslužitelj, kao pri postavljanju pričuve.
+4. Kad par ima dom, glavna se u njega vraća sama. Inače, želite li izvorne uloge natrag, na novoj glavnoj pokrenite `./ponistra handover`.
 
 ## Kako radi
 
@@ -80,13 +83,17 @@ Pri preuzimanju pričuva postaje glavna i u nekoliko sekundi drži adresu para, 
 
 Stara glavna kad se vrati pita pričuvu je li preuzela i, ako jest, prestaje raditi. To pamti i nakon ponovnih pokretanja, bez obzira na to može li doći do nove glavne. Dok čeka, `ponistra status` na njoj kaže da je zamijenjena, a `ponistra update` i `ponistra backup` ondje ne rade. Naredba `ponistra standby` na njoj dovodi njezinu bazu na stanje nove glavne, a kopira je cijelu kad promjene od razilaska više nisu sačuvane ni na jednom poslužitelju, i čini je njezinom pričuvom.
 
+Servis `ponistra-keeper` na staroj glavnoj tu naredbu pokreće sam čim dosegne novu glavnu. Najprije pročita što je njezina baza upisala nakon razilaska i taj dio dnevnika baze, uz sažetak, čuva u `volumes/keeper/dropped/<vrijeme>` instalacije. Ponistrino vlastito knjigovodstvo, poput stanja para, ne broji se; svaki drugi upis nakon razilaska zadržava staru glavnu za čovjeka, kao i stara glavna koja nije radila na vremenskoj liniji nove ({t:health.standby.rejoin.held.unrelated}) ili čiji se dnevnik ne može pročitati ({t:health.standby.rejoin.held.unreadable}). Nova glavna ishod upisuje u [dnevnik](help:admin/journal) i prikazuje ga pod {t:health.standby}: {t:health.standby.rejoined} ili {t:health.standby.rejoinHeld}, {t:health.standby.dropped}, {t:health.standby.droppedWrites} i njihove {t:health.standby.droppedTables}.
+
+Dom para je poslužitelj na kojem glavna radi dok su oba u redu. Glavna izvan doma vraća se u njega urednom primopredajom kad je pričuva u domu 10 minuta neprekidno u redu, ne traje sastanak, par ne drži ažuriranje, primopredaja ni povrat, a u zadnjem satu nije propao nijedan pokušaj povratka. {t:health.standby.home} ga imenuje, a {t:health.standby.homeHere} kaže je li glavna ondje. Dok se ne vrati, {t:health.standby.homeWaiting} kaže što: {t:health.standby.home.waiting.standby}, {t:health.standby.home.waiting.settling} s vremenom, {t:health.standby.home.waiting.meeting}, {t:health.standby.home.waiting.failed} ili {t:health.standby.home.waiting.held}; a neuspjeli povratak stoji pod {t:health.standby} kao {t:health.standby.home.failed} s greškom. Dnevnik promjeni glavne daje uzrok {t:journal.cause.home}.
+
 ## Ograničenja
 
 - Bez svjedoka ili bez adrese para preuzimanje nakon kvara glavne uvijek je odluka čovjeka; pričuva tada sama preuzima samo kad se poslužitelj glavne uredno gasi.
 - Ono što je glavna potvrdila u zadnjem trenutku prije iznenadnog kvara možda nije stiglo do pričuve i tada ga nema na novoj glavnoj.
 - Glavna čiji je poslužitelj stajao zamrznut dulje od pola minute može nekoliko sekundi nakon nastavka potvrđivati upise, prije nego što otkrije da je zamijenjena; ti se upisi gube.
 - Ako pričuva preuzme pa i sama nestane, stara glavna koja se vrati sama ne može znati da je zamijenjena i radi dalje; ono što je pričuva u međuvremenu primila gubi se ako se pričuva ne vrati.
-- Stara glavna nakon kvara ne postaje pričuva sama: na njoj pokrenite `./ponistra standby <adresa nove glavne>`, što odbacuje ono što je imala samo ona.
+- Stara glavna s upisima korisnika kojih nova glavna nema, ili ona koja nije radila na vremenskoj liniji nove glavne, ne postaje pričuva sama: `./ponistra standby <adresa nove glavne>` na njoj odbacuje ono što je imala samo ona, a od toga ostaje samo dnevnik baze sačuvan u `volumes/keeper/dropped`.
 - Servis `ponistra-keeper` traži systemd i administratorska prava na poslužitelju. Predaja može trajati do 3 minute, pa domaćin kontejnera ili virtualnog stroja u kojem je Ponistra mora toliko čekati da se on ugasi.
 - Bez svjedoka stara glavna koja se vrati dok ne može doći do nove ne zna da je zamijenjena i radi dalje. Ono što se u to vrijeme upiše u nju gubi se pri povratku, zato je zaustavite prije ručnog preuzimanja kad god možete.
 - Pričuva radi istu inačicu Ponistre kao glavna: naredba `./ponistra update` na pričuvi uzima onu na koju je ažurirana baza glavne, pa najprije ažurirajte glavnu.

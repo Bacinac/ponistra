@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.core.asyncdb import database
 from apps.health.faults import CRITICAL, Fault, Held, administrators, dropped, woken
 
-from . import alerts, link, seat, watching
+from . import alerts, holding, link, seat, watching
 from .models import Computer, Manager
 
 log = getLogger(__name__)
@@ -25,12 +25,16 @@ WORDS = {
         "guest": "Gost ne radi: {guest}",
         "alert": "{text}",
         "watch": "Poslužitelj ne prima što treba nadzirati: {error}",
+        "hold": "Poslužitelj ne odgađa svoje promjene dok traje sastanak: {error}",
+        "unheld": "Ponistra OS poslužitelja treba ažurirati: ne odgađa promjene dok traje sastanak",
     },
     "en": {
         "link": "The server cannot be reached",
         "guest": "A guest is down: {guest}",
         "alert": "{text}",
         "watch": "The server does not take what it is to watch: {error}",
+        "hold": "The server does not hold back its changes while a meeting runs: {error}",
+        "unheld": "Update the server's Ponistra OS: it cannot hold back changes during a meeting",
     },
 }
 AWAY = timedelta(minutes=2)
@@ -225,11 +229,13 @@ async def _guests(computer: Computer, account: str, users: list[int]) -> list[Fa
     return found
 
 
-async def _of(computer: Computer, account: str, users: list[int]) -> list[Fault | Held]:
+async def _of(
+    computer: Computer, account: str, users: list[int], meeting: bool = False
+) -> list[Fault | Held]:
     server = not seat.workstation(computer)
     if not link.connected(computer):
         found: list[Fault | Held] = [
-            Held(f"{computer.pk}/{part}") for part in ("alert/", "guest/", "watch")
+            Held(f"{computer.pk}/{part}") for part in ("alert/", "guest/", "watch", "hold")
         ]
         since = _fell(computer)
         if server and not computer.quiet:
@@ -272,6 +278,19 @@ async def _of(computer: Computer, account: str, users: list[int]) -> list[Fault 
                 grace=timedelta(minutes=10),
             )
         )
+    if error := await holding.kept(computer, account, meeting):
+        outdated = error == holding.UNSUPPORTED
+        found.append(
+            Fault(
+                f"{computer.pk}/hold",
+                "unheld" if outdated else "hold",
+                users,
+                name=computer.title,
+                detail={} if outdated else {"error": error},
+                url=f"/computers/{computer.pk}/system",
+                grace=timedelta(minutes=10),
+            )
+        )
     # An answer of another shape, an older agent's, costs that machine its guests, not all theirs.
     try:
         return found + await _guests(computer, account, users)
@@ -282,5 +301,6 @@ async def _of(computer: Computer, account: str, users: list[int]) -> list[Fault 
 
 async def read() -> list[Fault | Held]:
     known = await database(_known)()
-    found = await asyncio.gather(*(_of(*each) for each in known))
+    meeting = await database(holding.meeting)()
+    found = await asyncio.gather(*(_of(*each, meeting) for each in known))
     return [fault for each in found for fault in each]

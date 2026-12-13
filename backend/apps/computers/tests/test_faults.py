@@ -7,12 +7,13 @@ from asgiref.sync import async_to_sync
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
-from apps.computers import faults, link, watching
+from apps.computers import faults, holding, link, watching
 from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import DESKTOP, confirmed
 from apps.health.faults import CRITICAL, Fault, Held, settle
 from apps.health.models import Problem
 from apps.journal.models import Entry
+from apps.meetings.models import Meeting
 from apps.push import telegram
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -39,6 +40,9 @@ class Machines:
                 if isinstance(answer, int):
                     return answer, JSON, b'{"error": "refused"}'
                 return 200, JSON, json.dumps(answer).encode()
+        # Every agent these tests stand for knows the hold unless one says otherwise.
+        if path == holding.PATH:
+            return 200, JSON, b"{}" if method != "GET" else b"null"
         return 404, JSON, b'{"error": "not_found"}'
 
 
@@ -50,6 +54,8 @@ def machines(monkeypatch):
     monkeypatch.setattr(link, "current", lambda each: found.linked.get(each.pk))
     monkeypatch.setattr(faults, "_started", NOW() - timedelta(days=2))
     watching._handed.clear()
+    holding._held.clear()
+    holding._known.clear()
     return found
 
 
@@ -367,3 +373,45 @@ def test_an_order_to_a_machine_is_journalled_with_who_gave_it(machines, staff):
     ]
     found.refresh_from_db()
     assert found.restart_at is not None
+
+
+HOLD = ("PUT", holding.PATH, {"seconds": holding.HOLD, "reason": holding.REASON})
+
+
+def asked_hold(machines) -> list[tuple]:
+    return [each[1:] for each in machines.asked if each[2] == holding.PATH]
+
+
+def test_a_meeting_holds_each_server_every_reading_and_its_end_lets_them_go_once(machines, staff):
+    found = server(staff.user)
+    linked(machines, found)
+    linked(machines, server(staff.user, "desk", facts=DESKTOP))
+    machines.answers = {"/v1/guests": []}
+    meeting = Meeting.objects.made("Tjedni", staff.user)
+    Meeting.objects.filter(pk=meeting.pk).update(live=True)
+    assert read() == []
+    assert read() == []
+    assert asked_hold(machines) == [HOLD, HOLD]
+    Meeting.objects.filter(pk=meeting.pk).update(live=False)
+    machines.asked.clear()
+    assert read() == []
+    assert asked_hold(machines) == [("DELETE", holding.PATH, None)]
+    machines.asked.clear()
+    assert read() == []
+    assert asked_hold(machines) == []
+
+
+def test_a_server_without_the_hold_is_told_to_update_and_a_refusal_is_a_fault(machines, staff):
+    found = server(staff.user)
+    linked(machines, found)
+    machines.answers = {"/v1/guests": [], holding.PATH: 404}
+    assert [each.kind for each in read()] == ["unheld"]
+    assert [each.kind for each in read()] == ["unheld"]
+    assert asked_hold(machines) == [("GET", holding.PATH, None)]
+    Meeting.objects.filter(pk=Meeting.objects.made("Tjedni", staff.user).pk).update(live=True)
+    machines.answers[f"PUT {holding.PATH}"] = 400
+    [fault] = read()
+    assert (fault.kind, fault.detail) == ("hold", {"error": "refused"})
+    machines.linked[found.pk] = object()
+    machines.answers[f"PUT {holding.PATH}"] = {}
+    assert read() == []

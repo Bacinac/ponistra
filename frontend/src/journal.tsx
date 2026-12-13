@@ -11,7 +11,7 @@ import { button, field } from './styles';
 import { errorMessage } from './tree';
 
 // What Ponistra wrote of itself, with no person behind it.
-const OWN = ['problem', 'resolved', 'primary_changed'];
+const OWN = ['problem', 'resolved', 'primary_changed', 'standby_rejoined'];
 const GROUPS = ['sign_ins', 'accounts', 'settings', 'health', 'machines'] as const;
 type Group = (typeof GROUPS)[number];
 
@@ -39,6 +39,11 @@ interface Detail {
   guest?: string;
   peer?: string;
   cause?: string;
+  state?: 'held' | 'rejoined';
+  records?: number;
+  commits?: number;
+  tables?: string[];
+  kept?: string;
 }
 
 interface Entry {
@@ -78,7 +83,7 @@ function setting(detail: Detail, t: Translate): string {
 }
 
 /** What the entry says beside its kind. */
-function told(entry: Entry, t: Translate): string {
+function told(entry: Entry, t: Translate, count: (value: number) => string): string {
   const { detail, subject } = entry;
   const whom = subject && subject.id !== entry.actor?.id ? subject.name : '';
   switch (entry.kind) {
@@ -109,13 +114,24 @@ function told(entry: Entry, t: Translate): string {
       ]
         .filter(Boolean)
         .join(', ');
+    case 'standby_rejoined':
+      return [
+        detail.state && t(`journal.rejoin.${detail.state}`),
+        detail.peer,
+        `${t('journal.rejoin.records')} ${count(detail.records ?? 0)}`,
+        `${t('journal.rejoin.commits')} ${count(detail.commits ?? 0)}`,
+        detail.tables?.length && detail.tables.join(' '),
+        detail.kept,
+      ]
+        .filter(Boolean)
+        .join(', ');
     default:
       return [whom, detail.name].filter(Boolean).join(': ');
   }
 }
 
 function Entries({ group, person }: { group: Group | ''; person: number | null }) {
-  const { t, formatDate } = useI18n();
+  const { t, formatDate, formatNumber } = useI18n();
   const journal = useInfiniteQuery({
     queryKey: ['journal', group, person],
     queryFn: ({ pageParam }) => {
@@ -148,7 +164,7 @@ function Entries({ group, person }: { group: Group | ''; person: number | null }
           </thead>
           <tbody>
             {entries.map((entry) => {
-              const shown = told(entry, t);
+              const shown = told(entry, t, formatNumber);
               const kind = t(`journal.kind.${entry.kind}` as MessageKey);
               const warns = ['sign_in_failed', 'locked_out', 'problem'].includes(entry.kind);
               return (

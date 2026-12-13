@@ -119,6 +119,17 @@ test('an order to a computer names who gave it, the computer and the order, and 
           entry(3, 'primary_changed', { detail: { cause: 'promote', peer: '10.0.0.5:5432' } }),
           entry(2, 'primary_changed', { detail: { cause: 'takeover', peer: '' } }),
           entry(1, 'problem', { detail: { problem: 'takeover', error: 'blind' } }),
+          entry(0, 'primary_changed', { detail: { cause: 'home', peer: '10.0.0.7:5432' } }),
+          entry(-1, 'standby_rejoined', {
+            detail: {
+              state: 'rejoined',
+              peer: '10.0.0.7:5432',
+              records: 1200,
+              commits: 0,
+              tables: [],
+              kept: '/keeper/dropped/1',
+            },
+          }),
         ],
         next: null,
       };
@@ -146,6 +157,12 @@ test('an order to a computer names who gave it, the computer and the order, and 
     ['Ponistra', 'Glavna instalacija promijenjena: ručno promicanje, prije 10.0.0.5:5432', ''],
     ['Ponistra', 'Glavna instalacija promijenjena: samostalno preuzimanje nakon pada glavne', ''],
     ['Ponistra', 'Problem: Pričuvna instalacija ne bi preuzela sama', ''],
+    ['Ponistra', 'Glavna instalacija promijenjena: povratak u dom para, prije 10.0.0.7:5432', ''],
+    [
+      'Ponistra',
+      'Stara glavna se vratila: postala pričuva, 10.0.0.7:5432, zapisa nakon preuzimanja 1.200, upisa korisnika 0, /keeper/dropped/1',
+      '',
+    ],
   ]);
 
   await user.selectOptions(screen.getByLabelText('Vrsta'), 'Računala i par');

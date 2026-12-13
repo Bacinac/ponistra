@@ -10,7 +10,7 @@ from django.test import AsyncClient, Client
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
-from apps.computers import faults, link, seat, streams, summary
+from apps.computers import faults, holding, link, seat, streams, summary
 from apps.computers.models import Code, Computer, Opening, Taskbar
 from apps.health.faults import settle
 from apps.identity import tokens
@@ -510,7 +510,11 @@ async def test_a_request_goes_over_the_link_as_the_person_and_its_answer_comes_b
                 await sleep(0.01)
 
         async def left_alone():
-            for path, body in (("/v1/watch", {"targets": []}), ("/v1/guests", [])):
+            for path, body in (
+                ("/v1/watch", {"targets": []}),
+                (holding.PATH, None),
+                ("/v1/guests", []),
+            ):
                 frame = await agent.frame()
                 assert (frame["method"], frame["path"]) == ("GET", path)
                 agent.say({"type": "response", "id": frame["id"], "status": 200, "body": body})

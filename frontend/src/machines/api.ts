@@ -716,6 +716,9 @@ export const BACKUP_EVERY = /^(?:never|(?:[1-9]|1\d|2[0-3])h|(?:[1-9]|[1-5]\d|60
 
 export const STARTS = ['auto', 'manual'] as const;
 export type Start = (typeof STARTS)[number];
+/** Whether the guest comes back from a copy that ran by itself once its machine is settled; an
+ * agent before the setting gives no `return`, and an empty one is `auto`. */
+export type Return = Start | '';
 
 export interface StandbyNic {
   network?: string;
@@ -732,6 +735,7 @@ export interface Standby {
   networks?: Record<string, StandbyNic>;
   on_start?: string;
   start: Start;
+  return?: Return;
   last_ok?: string;
   last_try?: string;
   took?: string;
@@ -747,6 +751,7 @@ export interface StandbyCopy {
   source: string;
   at: string;
   start: Start;
+  return?: Return;
   running: boolean;
   started_at?: string;
   start_error?: string;

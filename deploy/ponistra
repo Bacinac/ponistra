@@ -17,6 +17,8 @@
 #   ponistra relay <name>|none       meetings' relay for networks that let out only HTTPS, under a name
 #                                    pointing straight at this host, or none
 #   ponistra pair <address>|none     lets a standby at that address follow this installation, or none
+#   ponistra home <address>|none     the pair's home, where the primary goes back to by itself: the
+#                                    Postgres of one of the two as the other reaches it, or none
 #   ponistra standby <address>       this installation as the standby of the primary at that address, in
 #                                    a directory holding a copy of the primary's .env, or the one it was
 #   ponistra promote                 the standby as the primary, in place of one that is lost
@@ -42,7 +44,12 @@
 # answers ahead): the standby takes over once the primary and the pair's address have been silent
 # for 30 seconds while it sees most of the witnesses, and a primary that sees neither them nor its
 # standby for 10 seconds takes no more writes. Without witnesses a person promotes it. A primary back
-# after its standby was promoted serves nothing until ponistra standby makes it the new one's.
+# after its standby was promoted serves nothing, and its keeper makes it the new one's standby once
+# that answers, with what the rewind drops of its database kept aside in volumes/keeper/dropped; one
+# that holds a person's write the new primary lacks waits for ponistra standby, which a person runs
+# once they have looked at it. A pair with a home (ponistra pair asks, PONISTRA_HOME answers ahead)
+# goes back there by itself: a primary away from it hands over once the pair has been well for 10
+# minutes and no meeting runs, and after a try that failed waits an hour.
 # A primary that goes down in order is no such loss: it hands over first, by the systemd unit
 # ponistra-keeper that pair and standby put on both servers, and follows once it is back.
 # PONISTRA_FRONT is what the domain is pointed at when an installation behind a proxy or tunnel
@@ -54,7 +61,9 @@ set -eu
 RELEASE=@RELEASE@
 REGISTRY=ghcr.io/bacinac
 # The keeper's notes: following, on a standby whose database follows; ready, the release it starts
-# once promoted, while it watches; handed, on a primary from the stop for a handover on.
+# once promoted, while it watches; handed, on a primary from the stop for a handover on; rejoining
+# and diverged, on a replaced installation on its way to be the standby and one that waits for a
+# person, each naming where what the rewind drops is kept; homeward, the try home last taken up.
 KEPT=volumes/keeper
 # The longest a handover may take as the server goes down, in seconds.
 LEAVING=180
@@ -708,6 +717,30 @@ witnessed() {
 	docker compose exec -T backend python manage.py standby witnesses $(echo "$PONISTRA_WITNESSES" | tr ',' ' ') >/dev/null || fail "the witnesses are IPv4 addresses, not $PONISTRA_WITNESSES"
 }
 
+# The pair's home asked, $1 the standby's address from here, and written into the database, where
+# both sides read it.
+homed() {
+	if [ -z "${PONISTRA_HOME+set}" ]; then
+		current=$(here "SELECT home FROM backups_standby") || current=
+		printf "The pair's home, where the primary runs while both servers are well and goes back to by itself: %s for the standby's server, this server's address as the standby reaches it, or none [%s]: " "$1" "${current:-none}"
+		read -r PONISTRA_HOME || PONISTRA_HOME=
+		PONISTRA_HOME=${PONISTRA_HOME:-${current:-none}}
+	fi
+	docker compose exec -T backend python manage.py standby home "$PONISTRA_HOME" >/dev/null ||
+		fail "the pair's home is the Postgres of one of the two as the other reaches it, or none, not $PONISTRA_HOME"
+}
+
+home() {
+	[ -n "$1" ] || fail "ponistra home <address>|none: the pair's home, as the other server reaches its Postgres, or none"
+	primary_only home
+	ready
+	alone
+	current_only home
+	[ -n "$(setting PONISTRA_PEER)" ] || fail "no standby follows this installation"
+	PONISTRA_HOME=$1 homed "$(setting PONISTRA_PEER)"
+	echo "The pair's home: $1"
+}
+
 # While this command takes Postgres down on purpose, for $1 seconds at most, the standby does not
 # take over: a session on it, reached as $2 says or as the backend does, holds the lock its address
 # service looks for (standby.held), and ends within half a minute of this server going down.
@@ -772,6 +805,7 @@ pair() {
 	started || fail "Ponistra did not start with Postgres published for its standby; docker compose logs postgres backend"
 	allowed
 	witnessed
+	homed "$1"
 	holding || fail "Ponistra runs and its standby may follow, but this installation does not hold the pair's address"
 	echo "Postgres is published on port $(setting PONISTRA_POSTGRES_PORT | grep . || echo 5432); on $1, in a directory holding a copy"
 	echo "of this .env and the ponistra command: sh ponistra standby <the address this server is reached at from there>"
@@ -915,7 +949,13 @@ follows() {
 	docker compose run --rm --no-deps -T -e CONN="$conninfo" --entrypoint sh postgres -c "$SEED" ||
 		fail "the database could not be copied from the primary at $1; docker compose logs postgres"
 	following || exit 1
-	rm -f "$KEPT/handed"
+	held=$(cat "$KEPT/diverged" 2>/dev/null) || held=
+	rm -f "$KEPT/handed" "$KEPT/diverged"
+	# The primary still shows this one as waiting for a person, who has now made it the standby.
+	if [ -n "$held" ]; then
+		standing rejoined rejoined "$PWD/$held" "$(cat "$held/summary.json")" >/dev/null ||
+			echo "ponistra: $1 could not be told that this installation dropped what it held, kept in $held" >&2
+	fi
 	echo "Ponistra $upstream is the standby of $1: its database and its files follow, and ponistra promote makes it the primary"
 }
 
@@ -1170,18 +1210,75 @@ unkept() {
 	systemctl daemon-reload
 }
 
+# The keeper's: an installation its standby was promoted past made that one's standby once the peer
+# answers as the primary. What the rewind drops of its database is kept aside first, its WAL and
+# what it held, and told on the primary; one that holds a person's write the new primary lacks
+# stays as it is, told there too, until a person runs ponistra standby.
+rejoin() {
+	alone 1
+	peer=$(setting PONISTRA_PEER)
+	if [ ! -f "$KEPT/rejoining" ]; then
+		[ ! -f "$KEPT/diverged" ] && overtaken || return 0
+		# Exit 5: the peer does not answer as the primary that replaced this one, which is waited for.
+		found=$(standing diverged) || { [ $? = 5 ] && return 0; fail "what a rewind drops here cannot be told; docker compose logs postgres"; }
+		kept="$KEPT/dropped/$(date -u +%Y%m%dT%H%M%SZ)"
+		mkdir -p "$kept"
+		for segment in $(printf '%s\n' "$found" | sed -n 2p); do
+			# shellcheck disable=SC2016
+			{ docker compose exec -T postgres sh -c 'cat "$PGDATA/pg_wal/$1"' - "$segment" > "$kept/$segment" && gzip "$kept/$segment"; } ||
+				fail "the WAL $segment, which the rewind drops, could not be kept aside"
+		done
+		printf '%s\n' "$found" | sed -n 3p > "$kept/summary.json"
+		sync "$kept"/* "$kept"
+		if [ "$(printf '%s\n' "$found" | sed -n 1p)" != rejoin ]; then
+			standing rejoined held "$PWD/$kept" "$(cat "$kept/summary.json")" >/dev/null || true
+			echo "$kept" > "$KEPT/diverged"
+			echo "ponistra: this installation holds what a person wrote that $peer lacks, kept in $kept; ponistra standby $peer makes it the standby without it" >&2
+			return 0
+		fi
+		echo "$kept" > "$KEPT/rejoining"
+		sync "$KEPT/rejoining"
+	fi
+	kept=$(cat "$KEPT/rejoining")
+	sh ponistra standby "$peer" </dev/null || fail "this installation did not become the standby of $peer, and tries again"
+	standing rejoined rejoined "$PWD/$kept" "$(cat "$kept/summary.json")" >/dev/null ||
+		echo "ponistra: $peer could not be told what this installation dropped, kept in $kept" >&2
+	rm -f "$KEPT/rejoining"
+}
+
+# The keeper's: a primary away from the pair's home hands over to the standby there once its backend
+# took the try (standby.settling: the pair well for 10 minutes, no meeting, nothing holding the
+# standby, no try that failed within the hour); a failed one is told on System health.
+homeward() {
+	tried=$(here "SELECT home_tried_at FROM backups_standby WHERE home_tried_at > now() - interval '2 minutes' AND home_error = ''" 2>/dev/null) || return 0
+	[ -n "$tried" ] && [ "$tried" != "$(cat "$KEPT/homeward" 2>/dev/null)" ] || return 0
+	alone 1
+	current_only homeward
+	echo "$tried" > "$KEPT/homeward"
+	echo "Ponistra goes back to the pair's home at $(setting PONISTRA_PEER)"
+	sh ponistra handover </dev/null 2> "$KEPT/homeward.err" && return 0
+	cat "$KEPT/homeward.err" >&2
+	error=$(sed -n '$s/^ponistra: //p' "$KEPT/homeward.err")
+	printf "UPDATE backups_standby SET home_error = :'error'\n" |
+		docker compose exec -T postgres psql -U ponistra -Xq -v error="${error:-the handover failed}" >/dev/null || true
+	return 1
+}
+
 going_down() {
 	[ "$(systemctl is-system-running 2>/dev/null)" = stopping ]
 }
 
-# The unit's loop: on a standby it waits for the database to be promoted and starts the rest, and
-# on a primary that handed over it makes it the other's standby once that answers. Each turn is a
-# new process, of whatever release the last one left.
+# The unit's loop: on a standby it waits for the database to be promoted and starts the rest, on a
+# primary that handed over it makes it the other's standby once that answers, on one that was
+# replaced it does so too, and on a primary away from the pair's home it goes back there. Each turn
+# is a new process, of whatever release the last one left.
 keeper() {
 	if going_down; then
 		sleep 5
 	elif [ -f "$KEPT/handed" ]; then
 		sh ponistra finish </dev/null || sleep 5
+	elif [ -f "$KEPT/rejoining" ]; then
+		sh ponistra rejoin </dev/null || sleep 600
 	elif [ "$(setting PONISTRA_STANDBY)" = yes ] && [ -f "$KEPT/following" ]; then
 		while :; do
 			setting PONISTRA_VERSION > "$KEPT/ready"
@@ -1197,6 +1294,13 @@ keeper() {
 		else
 			sleep 2
 		fi
+	elif [ -n "$(setting PONISTRA_PEER)" ] && [ "$(setting PONISTRA_STANDBY)" != yes ]; then
+		if [ ! -f "$KEPT/diverged" ] && overtaken; then
+			sh ponistra rejoin </dev/null || sleep 600
+		else
+			sh ponistra homeward </dev/null || true
+		fi
+		sleep 30
 	else
 		sleep 5
 	fi
@@ -1227,12 +1331,16 @@ status() {
 		echo "the standby of $(setting PONISTRA_PEER)$(taking)"
 	elif [ -f "$KEPT/handed" ]; then
 		echo "handed over to $(setting PONISTRA_PEER), and follows it once it answers"
+	elif [ -f "$KEPT/diverged" ]; then
+		echo "replaced by $(setting PONISTRA_PEER), and holds what a person wrote that it lacks, kept in $(cat "$KEPT/diverged"); ponistra standby $(setting PONISTRA_PEER) makes it that installation's standby without it"
 	elif overtaken; then
-		echo "replaced by $(setting PONISTRA_PEER), so it serves nothing; ponistra standby $(setting PONISTRA_PEER) makes it that installation's standby"
+		echo "replaced by $(setting PONISTRA_PEER), so it serves nothing, and becomes its standby by itself once it answers"
 	elif [ -n "$(setting PONISTRA_PEER)" ]; then
 		echo "followed by the standby at $(setting PONISTRA_PEER)$(taking)"
 	fi
 	[ -z "$(setting PONISTRA_ADDRESS)" ] || echo "the pair's address $(setting PONISTRA_ADDRESS)"
+	home=$( [ -z "$(setting PONISTRA_PEER)" ] || here "SELECT home FROM backups_standby" 2>/dev/null) || home=
+	[ -z "$home" ] || echo "the pair's home $home"
 
 }
 
@@ -1248,11 +1356,14 @@ case "${1:-}" in
 	workspace) add_workspace ;;
 	relay) relay "${2:-}" ;;
 	pair) pair "${2:-}" ;;
+	home) home "${2:-}" ;;
 	standby) standby "${2:-}" ;;
 	promote) promote ;;
 	handover) handover ;;
 	keeper) keeper ;;
 	finish) finish ;;
+	rejoin) rejoin ;;
+	homeward) homeward ;;
 	leaving) leaving ;;
 	*) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$(basename "$0")"; exit 2 ;;
 esac

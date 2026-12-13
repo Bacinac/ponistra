@@ -14,7 +14,7 @@ A guest's standby keeps a stopped copy of it on another server, at most one inte
 ### Setting it
 
 1. On a guest's page open {t:machine.backup}. Under {t:machine.standby} press {t:machine.standby.edit}.
-2. Choose the {t:machine.standby.target}, how often it is copied ({t:machine.standby.interval}, `1m` to `59m` or `1h` to `24h`) and how the copy comes up ({t:machine.standby.start}: {t:machine.standby.start.auto} or {t:machine.standby.start.manual}).
+2. Choose the {t:machine.standby.target}, how often it is copied ({t:machine.standby.interval}, `1m` to `59m` or `1h` to `24h`) and how the copy comes up ({t:machine.standby.start}: {t:machine.standby.start.auto} or {t:machine.standby.start.manual}) and how the guest comes back from a copy that ran ({t:machine.standby.comeback}: {t:machine.standby.start.auto} or {t:machine.standby.start.manual}).
 3. Press {t:machine.backup.save}. {t:machine.standby.remove} stops the copies; the copy stays on the other server as its guest.
 
 ### Watching it
@@ -42,6 +42,8 @@ An {t:machine.standby.start.auto} copy starts by itself only on the active side 
 
 A return copies the copy back over the guest on its own server: a copy that runs is copied once as it runs, stopped, and copied once more, and the guest starts here if the copy ran. Nothing of the two is brought together, so what the guest here wrote after the copy started is gone. The copy is then a stopped copy again, and the passes go on.
 
+With {t:machine.standby.comeback} {t:machine.standby.start.auto} the guest comes back by itself, by the same return, once its server has seen the copy run for 10 minutes without a break and is not held. While a meeting runs in Ponistra, it holds every server it is connected to, so neither a guest nor the network moves back during the call. A return by itself that fails starts the copy again and is tried again an hour later. With {t:machine.standby.start.manual} the guest waits for {t:machine.standby.return}.
+
 ## Limits
 
 - Ponistra offers only servers you manage that are connected to it; any other is joined on the server's own page by its token.
@@ -50,6 +52,8 @@ A return copies the copy back over the guest on its own server: a copy that runs
 - {t:machine.standby.startCopy} is only on the server's own page, never through Ponistra.
 - A guest does not come back while it runs on its own server, from a copy that never ran, or when the other server no longer has the copy. A workspace comes back only on its owner's order.
 - On an older Ponistra OS the return is refused with: {t:machine.standby.returnOutdated}
+- On an older Ponistra OS {t:machine.standby.comeback} cannot be changed: {t:machine.standby.comebackOutdated}
+- A copy that was stopped does not come back by itself.
 
 ## Related
 

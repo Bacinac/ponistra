@@ -54,7 +54,7 @@ Only a manager sees a computer. An administrator sees {t:rail.computers} even wi
 
 An alert that arises, changes its level or clears is sent to every active manager as a [notification](help:account/notifications) that opens the computer. An alert of level {t:computers.severity.critical} is sent with the highest urgency. While it lasts, the notification comes again every 12 hours. Alerts are not sent by email.
 
-The managers are also notified when a server has been off its link for 2 minutes. After a restart from Ponistra, or when a new version was staged from it within the last 24 hours, the alarm waits 15 minutes. Ponistra's own restart is not told as a server's fault. A workstation that is off is no fault.
+The managers are also notified when a server has been off its link for 2 minutes. After a restart from Ponistra, or when a new version was staged from it within the last 24 hours, the alarm waits 15 minutes. Ponistra's own restart is not told as a server's fault. A workstation that is off is no fault. While a meeting runs, Ponistra holds every server every minute for 3 minutes, so nothing a server starts by itself, the network going back to its preferred side or a guest back from its copy, cuts the call; the meeting's end lets them go.
 
 A guest is faulty when it ran, has not for 2 minutes and nobody stopped it on the server's page. A guest that has an owner and does not start with the server is not told of. A container is faulty when Docker marks it unhealthy, when it restarts over and over, or when it should run and cannot start; one stopped by hand is no fault. A Docker that does not answer is told of after 10 minutes. Of the containers of a guest with an owner only the owner is notified, if a manager too. While a server is off its link, its guests and containers are not told of separately.
 
@@ -93,6 +93,7 @@ The list and the state are read again as soon as they change, without reloading 
 - {t:computers.error.invalid_taskbar} An app lacks a name of up to 40 characters or an https:// address, or the list has more than 12 apps or two OPUS Players.
 - {t:computers.watch.unsupported} Update Ponistra OS; until then the server watches nothing.
 - {t:computers.watch.failed} The server did not take its targets; Ponistra tries again every minute.
+- A server whose Ponistra OS does not know the hold is told of with "Update the server's Ponistra OS: it cannot hold back changes during a meeting", and one that refuses it with the reason.
 - A server can watch only while an administrator has {t:alarms.telegram} turned on.
 - {t:computers.error.watch_address} {t:computers.error.watch_no_address}
 - {t:computers.error.not_server} Only a server watches.
