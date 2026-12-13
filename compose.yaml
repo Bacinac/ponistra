@@ -233,8 +233,10 @@ services:
     container_name: ponistra_livekit
     mem_limit: 1g
     # LiveKit reads the public address and the host's addresses only as it starts: once STUN names
-    # another public one, or the host takes or drops an address (the pair's, PONISTRA_ADDRESS), it
-    # stops and Docker starts it again. Its relay is bound to each address of the host in turn, not
+    # another public one, or the host takes or drops an address (the pair's, PONISTRA_ADDRESS) for
+    # 45 s, it stops and Docker starts it again: an update makes the address service anew, which
+    # leaves the pair's address for some 20 s, and LiveKit restarting then failed the update's
+    # wait. Its relay is bound to each address of the host in turn, not
     # to 0.0.0.0: a datagram that came in on a secondary address of an interface is otherwise
     # answered from the primary one, which the browser throws away. The bridges of Compose's
     # networks (br-*) stay out, so that a new project's network does not restart a meeting; docker0
@@ -272,13 +274,23 @@ services:
         /livekit-server & server=$$!
         trap 'kill $$server; wait $$server; exit' TERM INT
         tick=0
+        moved=
+        held=0
         while kill -0 $$server 2>/dev/null; do
           sleep 5 & wait $$!
           now=$$(bound)
-          if [ -n "$$now" ] && [ "$$now" != "$$bind" ]; then
-            echo "livekit: the host's addresses moved from $$bind to $$now"
-            kill $$server
-            break
+          if [ -z "$$now" ] || [ "$$now" = "$$bind" ]; then
+            moved=
+          elif [ "$$now" != "$$moved" ]; then
+            moved=$$now
+            held=0
+          else
+            held=$$((held + 1))
+            if [ $$held -ge 9 ]; then
+              echo "livekit: the host's addresses moved from $$bind to $$now"
+              kill $$server
+              break
+            fi
           fi
           tick=$$((tick + 1))
           [ $$((tick % 12)) -eq 0 ] || continue
