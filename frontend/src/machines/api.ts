@@ -716,12 +716,12 @@ export function guestClass(guest: Guest): GuestClass | undefined {
 
 /** The group chosen for the guest, else its recipe's, or for a guest no recipe of the catalogue made (an import, a restore) the
  * group its owner or class points to. */
-export function guestGroup(guest: Guest, recipes: Recipe[]): RecipeGroup {
+export function guestGroup(guest: Guest, recipes: Recipe[]): RecipeGroup | 'other' {
   if (guest.group) return guest.group;
   const recipe = recipes.find((each) => each.id === guest.recipe);
   if (recipe) return recipe.group;
   if (guest.owner) return OWNED;
-  return guestClass(guest) === 'build' ? 'build' : 'services';
+  return guestClass(guest) === 'build' ? 'build' : 'other';
 }
 
 /** A guest whose console and files open only for its owner, who is someone else. */

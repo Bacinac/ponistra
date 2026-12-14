@@ -6,8 +6,8 @@
 
 ### Popis
 
-1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} i {t:machine.recipes.build}; bez njih stranica kaže {t:machine.guests.none}
-   U Ponistri koja radi kao par glavne i pričuvne instalacije, gosti koji je nose stoje prvi, u skupini {t:machine.guests.ponistra}, a uz stanje svaki nosi svoju ulogu: {t:machine.guest.role.primary} je gost koji drži adresu para, {t:machine.guest.role.standby} gost na adresi pričuvne instalacije. Uloga se mijenja sama kad pričuva preuzme ili se glavna vrati, bez osvježavanja stranice. Na vlastitoj stranici poslužitelja, bez Ponistre, te skupine nema.
+1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services}, {t:machine.recipes.build} i {t:machine.guests.other}; bez njih stranica kaže {t:machine.guests.none}
+   U Ponistri koja radi kao par glavne i pričuvne instalacije, gosti koji je nose stoje prvi, u skupini {t:machine.guests.system}, a uz stanje svaki nosi svoju ulogu: {t:machine.guest.role.primary} je gost koji drži adresu para, {t:machine.guest.role.standby} gost na adresi pričuvne instalacije. Uloga se mijenja sama kad pričuva preuzme ili se glavna vrati, bez osvježavanja stranice. Na vlastitoj stranici poslužitelja, bez Ponistre, te skupine nema.
 2. Ispod imena gosta piše što na njemu radi i, za radno okruženje, čije je. Stupac {t:machine.state} pokazuje radi li; gost kojeg je netko zaustavio žut je, a gost kojeg je zamijenilo vraćanje kaže {t:machine.guest.replacedAt} s datumom.
 3. Stupac {t:machine.addresses} pokazuje prve dvije adrese na kojima se gost dohvaća, bez adresa Dockerovih mreža; ostale se vide kad pokazivač stane iznad. Stupac {t:machine.resource.cpu} kaže u postocima koliko su zauzete gostove jezgre, a koliko ih ima stoji pod {t:machine.guest.details}; {t:machine.resource.memory} koliko troši od svog stropa, oboje u GB; {t:machine.chart.network} što upravo šalje i prima, u MB/s; a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
 4. Na kraju retka gosta, i na desni klik, su {t:machine.guest.start}, odnosno {t:machine.guest.restart} i {t:machine.guest.stop} dok radi. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i odaberite radnju na traci izbora. Desni klik ili dugi pritisak na jednog gosta nudi i {t:computers.rename}: gost tada nosi naziv po želji, a s praznim poljem opet svoj tehnički naziv, s velikim početnim slovom.
@@ -51,7 +51,7 @@
 
 ## Kako radi
 
-Gost ulazi u skupinu recepta iz kojeg je nastao, osim ako se u njegovim postavkama ne odabere druga skupina. Gost uvezen iz Proxmoxa ili vraćen iz kopije ide među radna okruženja kad ima vlasnika, među gradnju kad mu je razred {t:machine.class.build}, a inače među servise.
+Gost ulazi u skupinu recepta iz kojeg je nastao, osim ako se u njegovim postavkama ne odabere druga skupina. Gost uvezen iz Proxmoxa ili vraćen iz kopije ide među radna okruženja kad ima vlasnika, među gradnju kad mu je razred {t:machine.class.build}, a inače pod {t:machine.guests.other}.
 
 Radno okruženje pripada računu, prema zadanom onom koji ga je izradio. Gost drugog računa ostaje na popisu, ali samo njegov vlasnik otvara njegovu konzolu i datoteke njegovih snimki i kopija.
 

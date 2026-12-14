@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { browser, MachineContext, newMachineQueryClient, type MachineApi } from './api';
-import { GuestStandby } from './Standby';
+import { GuestStandby, StandbyTargets } from './Standby';
 import { MachinePage } from './MachinePage';
 import { MACHINE_ROUTES } from './routes';
 import { MachineSlots, type Slots } from './slots';
@@ -2002,6 +2002,49 @@ test('through Ponistra a standby is set on a server it offers, joined without a 
   );
 });
 
+test('a machine keeping copies stands by the title of the server Ponistra links, without its addresses', async () => {
+  const api: MachineApi = {
+    base: '/api/computers/1/agent',
+    throughPonistra: true,
+    get: async <T,>(path: string) =>
+      (path === '/v1/transfer/targets'
+        ? [
+            { name: 'pair-b', addresses: ['10.0.0.2', '192.168.30.1'], joined_at: hoursAgo(1) },
+            { name: 'lone', addresses: ['10.0.0.9'], joined_at: hoursAgo(1) },
+          ]
+        : []) as T,
+    send: async <T,>() => ({}) as T,
+    upload: () => Promise.reject(new Error('unused')),
+    targets: {
+      offered: async () => [{ id: 'b', name: 'pair-b', title: 'Pair B' }],
+      join: () => Promise.reject(new Error('unused')),
+    },
+  };
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: (
+          <I18nProvider unchosen="en">
+            <QueryClientProvider client={newMachineQueryClient()}>
+              <MachineContext.Provider value={api}>
+                <StandbyTargets />
+              </MachineContext.Provider>
+            </QueryClientProvider>
+          </I18nProvider>
+        ),
+      },
+    ],
+    { initialEntries: ['/'] },
+  );
+  render(<RouterProvider router={router} />);
+  const link = await screen.findByRole('link', { name: 'Pair B' });
+  expect(link.getAttribute('href')).toBe('/computers/b');
+  expect(screen.getByText('lone')).toBeTruthy();
+  expect(screen.queryByText(/10\.0\.0\./)).toBeNull();
+  expect(screen.queryByRole('columnheader', { name: 'Addresses' })).toBeNull();
+});
+
 test("a server's data stands under its standard names, each opened to the datasets that carry it", async () => {
   const user = userEvent.setup();
   const dataset = (name: string, mountpoint: string, replication: object | null = null) => ({
@@ -2109,9 +2152,9 @@ test("a guest's settings send only what changed, and a running VM's restart wher
   expect(screen.queryByText(/Imported notes/)).toBeNull();
   expect(apps.queryByRole('button', { name: 'Start' })).toBeNull();
   expect(apps.getByRole('button', { name: 'Stop' })).toBeTruthy();
-  const services = within(screen.getByRole('rowgroup', { name: 'Services' }));
-  expect(services.queryByRole('button', { name: 'Stop' })).toBeNull();
-  await user.click(services.getByRole('button', { name: 'Start' }));
+  const other = within(screen.getByRole('rowgroup', { name: 'Other' }));
+  expect(other.queryByRole('button', { name: 'Stop' })).toBeNull();
+  await user.click(other.getByRole('button', { name: 'Start' }));
   expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/guests/db/start', body: {} });
 
   await router.navigate('/guests/mail');

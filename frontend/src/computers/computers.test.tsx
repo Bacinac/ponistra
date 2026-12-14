@@ -815,7 +815,7 @@ test('the guests that carry Ponistra stand first, in a group of their own, with 
 
   await screen.findByText('Glavna');
   const headings = screen.getAllByRole('heading', { level: 3 }).map((each) => each.textContent);
-  expect(headings.slice(0, 2)).toEqual(['Ponistra', 'Aplikacije']);
+  expect(headings.slice(0, 2)).toEqual(['Sustav', 'Aplikacije']);
   const rows = screen
     .getAllByRole('link')
     .map((each) => each.textContent)

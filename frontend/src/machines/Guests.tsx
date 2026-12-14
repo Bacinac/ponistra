@@ -55,7 +55,8 @@ export function statusTone({ status, replaced_at, standby_copy }: Guest): Tone {
   return 'quiet';
 }
 
-const PONISTRA = 'ponistra';
+const SYSTEM = 'system';
+const OTHER = 'other';
 const ROLES: Carrier['role'][] = ['primary', 'standby'];
 const ROLE_TONES: Record<Carrier['role'], Tone> = { primary: 'ok', standby: 'quiet' };
 
@@ -145,14 +146,14 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const coverage = (name: string) => backup.data?.guests?.find((each) => each.guest === name);
   const ruled = !!backup.data?.rule;
   const roleOf = (guest: Guest) => carriers?.find((each) => each.guest === guest.name)?.role;
-  const groupOf = (guest: Guest) => (roleOf(guest) ? PONISTRA : guestGroup(guest, list));
+  const groupOf = (guest: Guest) => (roleOf(guest) ? SYSTEM : guestGroup(guest, list));
   const groupLabel = (group: string) =>
-    group === PONISTRA
-      ? t('machine.guests.ponistra')
+    group === SYSTEM || group === OTHER
+      ? t(`machine.guests.${group}`)
       : t(`machine.recipes.${group as (typeof GROUPS)[number]}`);
   const shown = [
     ...ROLES.flatMap((role) => guests.filter((guest) => roleOf(guest) === role)),
-    ...GROUPS.flatMap((group) => guests.filter((guest) => groupOf(guest) === group)),
+    ...[...GROUPS, OTHER].flatMap((group) => guests.filter((guest) => groupOf(guest) === group)),
   ];
   const choice = useChoice(shown.map((guest) => guest.name));
   const act = useMachineWrite((api, { on, action }: { on: Guest[]; action: GuestAction }) =>

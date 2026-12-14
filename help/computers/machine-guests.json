@@ -21,7 +21,7 @@
   ],
   "describes": {
     "frontend/src/machines/Guests.tsx#Guests": "2b522ddff728",
-    "frontend/src/machines/Guests.tsx#GuestGroups": "08abb5196be1",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "da4afb204a84",
     "frontend/src/machines/Guests.tsx#GuestRow": "a804451c743f",
     "frontend/src/machines/Guests.tsx#reachedAt": "2b0af22ac5f5",
     "frontend/src/machines/NewGuest.tsx#NewGuest": "b16b43160835",

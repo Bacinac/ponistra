@@ -7,7 +7,7 @@ A guest's standby keeps a stopped copy of it on another server, at most one inte
 ### Joining the server that keeps the copies
 
 1. In Ponistra nothing is joined beforehand: {t:machine.standby.edit} offers, under {t:machine.standby.target}, the other servers you manage that are connected to Ponistra, and joins the one you choose when you save.
-2. On the server's {t:machine.page.guests}, {t:machine.standby.targets} lists the joined servers with their {t:machine.addresses}, when each was {t:machine.standby.joined} and the guests whose standby is on it. {t:machine.standby.addTarget} joins another.
+2. On the server's {t:machine.page.guests}, {t:machine.standby.targets} lists the joined servers, in Ponistra by their name with a link to their page, when each was {t:machine.standby.joined} and the guests whose standby is on it. {t:machine.standby.addTarget} joins another.
 3. On the server's own page, without Ponistra, {t:machine.standby.addTarget} asks for the {t:machine.transfer.tokenGiven}: make it on the other server with {t:machine.transfer.receive}. With no server joined yet, {t:machine.standby.edit} asks for the token itself.
 4. {t:machine.standby.removeTarget} forgets a server; it is disabled while a guest's standby is on it. Where the removed server did not answer, the line "{t:machine.standby.trustLeft}" names the trust it still holds.
 

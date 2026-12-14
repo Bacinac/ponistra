@@ -6,8 +6,8 @@
 
 ### The list
 
-1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} and {t:machine.recipes.build}; with none the page says {t:machine.guests.none}
-   In a Ponistra that runs as a pair of a primary and a standby installation, the guests that carry it stand first, in the group {t:machine.guests.ponistra}, and each has its role beside its state: {t:machine.guest.role.primary} is the guest that holds the pair's address, {t:machine.guest.role.standby} the guest at the standby installation's address. The role changes by itself when the standby takes over or the primary comes back, without reloading the page. On the server's own page, without Ponistra, there is no such group.
+1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services}, {t:machine.recipes.build} and {t:machine.guests.other}; with none the page says {t:machine.guests.none}
+   In a Ponistra that runs as a pair of a primary and a standby installation, the guests that carry it stand first, in the group {t:machine.guests.system}, and each has its role beside its state: {t:machine.guest.role.primary} is the guest that holds the pair's address, {t:machine.guest.role.standby} the guest at the standby installation's address. The role changes by itself when the standby takes over or the primary comes back, without reloading the page. On the server's own page, without Ponistra, there is no such group.
 2. Below a guest's name is what runs on it and, for a workspace, whose it is. The column {t:machine.state} shows whether it runs; a guest someone stopped is yellow, and one a restore replaced says {t:machine.guest.replacedAt} with the date.
 3. The column {t:machine.addresses} shows the first two addresses the guest is reached at, without those of Docker's networks; the others show on hover. The column {t:machine.resource.cpu} tells in percent how busy the guest's own cores are, and how many it has stands under {t:machine.guest.details}; {t:machine.resource.memory} what it uses of its cap, both in GB; {t:machine.chart.network} what it sends and receives now, in MB/s; and in Ponistra {t:docker.kind.containers} how many of its Docker containers run. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
 4. At the end of a guest's row, and on right-clicking it, are {t:machine.guest.start}, or {t:machine.guest.restart} and {t:machine.guest.stop} while it runs. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar. A right click or a long press on one guest also offers {t:computers.rename}: the guest then goes by a name of your choice and, with the field left empty, by its technical name again, with a capital.
@@ -51,7 +51,7 @@
 
 ## How it works
 
-A guest goes into the group of the recipe that made it, unless another group is chosen in its settings. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and among services otherwise.
+A guest goes into the group of the recipe that made it, unless another group is chosen in its settings. A guest imported from Proxmox or restored from a copy goes among workspaces when it has an owner, among build when its class is {t:machine.class.build}, and under {t:machine.guests.other} otherwise.
 
 A workspace belongs to an account, by default the one that made it. Another account's guest stays on the list, but only its owner opens its console and the files of its snapshots and copies.
 

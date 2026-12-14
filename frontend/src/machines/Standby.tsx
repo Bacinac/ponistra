@@ -1,6 +1,7 @@
 import { Play, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
+import { Link } from 'react-router';
+import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -326,6 +327,34 @@ function EditStandby({
   );
 }
 
+/** A machine keeping copies, by the title of the server Ponistra links it to, or by its host name
+ * where Ponistra does not offer it (the machine's own page). */
+function TargetName({
+  name,
+  server,
+  opener,
+}: {
+  name: string;
+  server: Offered | undefined;
+  opener: ChoiceRow['opener'];
+}) {
+  if (!server)
+    return (
+      <span {...opener} tabIndex={0} className="font-medium">
+        {name}
+      </span>
+    );
+  return (
+    <Link
+      {...opener}
+      to={`/computers/${server.id}`}
+      className="font-medium text-link hover:underline"
+    >
+      {server.title || server.name}
+    </Link>
+  );
+}
+
 /** The machines that keep standby copies of this one's guests: joined here, and removed once no
  * guest's standby is on them. Through Ponistra one is chosen among the servers it offers; on the
  * machine's own page it is named by the token of its Receive guests. */
@@ -335,6 +364,7 @@ export function StandbyTargets() {
   const local = !useMachineApi().targets;
   const targets = useTargets();
   const standbys = useStandbys();
+  const offered = useOffered();
   const unjoined = useUnjoined(targets.data);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -383,8 +413,7 @@ export function StandbyTargets() {
             className={table}
             head={
               <>
-                <th>{t('machine.name')}</th>
-                <th>{t('machine.addresses')}</th>
+                <th>{t('machine.machine')}</th>
                 <th>{t('machine.standby.joined')}</th>
                 <th>{t('machine.guests')}</th>
                 <th>
@@ -397,12 +426,13 @@ export function StandbyTargets() {
             {(each, { opener, choosing }) => (
               <>
                 <td>
-                  <span {...opener} tabIndex={0} className="font-medium">
-                    {each.name}
-                  </span>
+                  <TargetName
+                    name={each.name}
+                    server={offered.data?.find((one) => one.name === each.name)}
+                    opener={opener}
+                  />
                 </td>
-                <td>{each.addresses.join(', ')}</td>
-                <td>{format.date(each.joined_at)}</td>
+                <td className="whitespace-nowrap">{format.date(each.joined_at)}</td>
                 <td>{guestsOn(each.name)?.map(guestName).join(', ') || '—'}</td>
                 <td className="pr-0! text-right whitespace-nowrap">
                   {!choosing && <ActionButtons actions={actionsOf([each])} />}
