@@ -3188,7 +3188,6 @@ export const hr = {
     'Odabrane stavke brišu se s poslužitelja, mape sa svim što sadrže, i ne mogu se vratiti.',
   'files.workspace': 'Radni prostor',
   'files.bookmarks': 'Oznake',
-  'files.computers': 'Računala',
   'files.thisComputer': 'Ovo računalo',
   'files.seat.home': 'Kućna mapa',
   'files.seat.downloads': 'Preuzimanja',

@@ -107,21 +107,6 @@ async def kept(computer: Computer, account: str) -> str:
     return "" if error == UNSUPPORTED else error
 
 
-async def _networks(computer: Computer, account: str) -> list[ipaddress.IPv4Interface]:
-    """The server's own IPv4 addresses with their networks."""
-    status, _, answer = await link.requested(computer, "GET", "/v1/resources", account)
-    found = []
-    for interface in (_read(answer).get("interfaces") or []) if status == 200 else []:
-        for given in interface.get("addresses") or []:
-            try:
-                address = ipaddress.ip_interface(given)
-            except ValueError:
-                continue
-            if address.version == 4 and address.network.prefixlen < 32 and not address.is_loopback:
-                found.append(address)
-    return found
-
-
 def _addressed(mine: list[ipaddress.IPv4Interface], other: list[ipaddress.IPv4Interface]) -> str:
     """The other server's address in a network both are in. Guests' bridges, which each server
     has under the same network, hold the same address on both, or none of the other's."""
@@ -154,12 +139,12 @@ def _server(user, pk) -> tuple[Computer, list[Computer]]:
 async def _described(user, found: Computer, others: list[Computer]) -> dict:
     account = link.account(user)
     chosen = found.watches.get("computers", {})
-    mine = await _networks(found, account) if link.connected(found) else []
+    mine = await link.networks(found, account) if link.connected(found) else []
     computers = []
     for each in others:
         address = chosen.get(str(each.pk), "")
         if not address and link.connected(each):
-            address = _addressed(mine, await _networks(each, account))
+            address = _addressed(mine, await link.networks(each, account))
         computers.append(
             {
                 "id": str(each.pk),

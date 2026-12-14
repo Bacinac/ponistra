@@ -5,8 +5,8 @@ The containers and virtual machines on Ponistra OS computers you manage open in 
 ## How to use it
 
 1. On the module bar, press {t:rail.files}.
-2. In the left column, open {t:files.computers}; below it are the computers you manage.
-3. Open a computer's branch; below it are its guests, containers and virtual machines. The same guests stand on the {t:rail.files} page while no folder is open, named by computer and guest.
+2. In the left column, each computer you manage stands by its name.
+3. Open a computer's branch; below it are the network locations at its own address, then its guests, containers and virtual machines. Below a guest stand the locations at its address and, for the workspace's owner, the workspace's projects where the workspace runs in it, then its folders. The same places stand on the {t:rail.files} page while no folder is open, under the computer's name.
 4. Press a guest. It opens at the top of its file system, and a folder opens by pressing its row.
 
 Opening, editing, new folders, uploading, downloading, renaming, moving, deleting and copying work as on a [network location](help:files/network). An item's properties also offer its owner and permissions (Unix).
@@ -39,7 +39,8 @@ Deleting in a guest is permanent: Ponistra's trash does not keep it. The first c
 
 ## Limits
 
-- Only someone who manages at least one computer sees {t:files.computers}.
+- Only someone who manages a computer sees it in {t:rail.files}.
+- A location is placed under a computer only when it is reached without a tunnel and no other computer or guest you manage has its address.
 - A Windows virtual machine has no Incus agent, so its files do not open.
 - {t:error.guest_offline} The computer is off or has no network; try again once it is connected.
 - {t:error.guest_not_running} Start it in Infra or wait until its agent is up.

@@ -57,7 +57,7 @@ test('Network in the column of Files: locations below it, their folders read as 
   await settled();
   const tree = () => screen.getByRole('navigation', { name: 'Mape' });
   const link = (name: string) => within(tree()).getByRole('link', { name });
-  await user.click(link('Mreža'));
+  await user.click(await within(tree()).findByRole('link', { name: 'Mreža' }));
   await within(tree()).findByRole('link', { name: 'Arhiva' });
   expect(within(tree()).getByRole('link', { name: 'Poslužitelj' })).toBeTruthy();
   expect(asked).toEqual([]);
@@ -94,7 +94,7 @@ test('Network in the column of Files: locations below it, their folders read as 
 const URED = '0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d';
 const KUCA = '1c2b3a49-5867-4f0e-9d1c-2b3a49586710';
 
-test('Computers in the column of Files: the guests of each machine managed, their files over its link', async () => {
+test('Each machine managed stands in the column of Files with its guests, their files over its link', async () => {
   const asked: string[] = [];
   serve({
     'GET /api/guests': () => ({
@@ -103,11 +103,12 @@ test('Computers in the column of Files: the guests of each machine managed, thei
           id: URED,
           name: 'ured',
           guests: [
-            { name: 'baza', kind: 'vm', status: 'Running' },
-            { name: 'web', kind: 'lxc', status: 'Stopped' },
+            { name: 'baza', kind: 'vm', status: 'Running', locations: [] },
+            { name: 'web', kind: 'lxc', status: 'Stopped', locations: [] },
           ],
+          locations: [],
         },
-        { id: KUCA, name: 'kuca', guests: [], error: 'guest_offline' },
+        { id: KUCA, name: 'kuca', guests: [], locations: [], error: 'guest_offline' },
       ],
     }),
     'GET /api/guests/:computer/:guest/files': (request, { computer, guest }) => {
@@ -123,9 +124,8 @@ test('Computers in the column of Files: the guests of each machine managed, thei
   await settled();
   let tree = screen.getByRole('navigation', { name: 'Mape' });
   const link = (name: string) => within(tree).getByRole('link', { name });
-  await user.click(link('Računala'));
-  await within(tree).findByRole('link', { name: 'ured' });
-  await user.click(link('kuca'));
+  expect(within(tree).queryByRole('link', { name: 'Računala' })).toBeNull();
+  await user.click(await within(tree).findByRole('link', { name: 'kuca' }));
   expect(await within(tree).findByText('Računalo gosta nije na vezi.')).toBeTruthy();
   await user.click(link('ured'));
   await user.click(await within(tree).findByRole('link', { name: 'web' }));
@@ -140,6 +140,63 @@ test('Computers in the column of Files: the guests of each machine managed, thei
   expect(asked).toContain('ured/web:');
 });
 
+test('A location and the workspace stand under the guest they lie on, the rest under Network, in the column and with no folder open', async () => {
+  serve({
+    'GET /api/locations': () => ({
+      locations: [
+        location(NAS, 'Arhiva', 'smb', '\\\\nas\\arhiva'),
+        location(FAR, 'Projekti', 'sftp', 'projects:/mnt/docker'),
+      ],
+      adds: true,
+      tunnels: [],
+    }),
+    'GET /api/guests': () => ({
+      computers: [
+        {
+          id: URED,
+          name: 'ured',
+          guests: [
+            { name: 'projects', kind: 'lxc', status: 'Running', locations: [FAR], workspace: true },
+          ],
+          locations: [],
+        },
+      ],
+    }),
+    'GET /api/workspace/projects': () => ({ projects: [{ name: 'Ponistra', path: 'ponistra' }] }),
+    'GET /api/guests/:computer/:guest/files': () => ({
+      path: '',
+      entries: [{ name: 'etc', kind: 'folder', size: null, modified: null }],
+    }),
+    'GET /api/containers/guests/:computer/:guest/stack': () =>
+      Response.json({ error: 'docker_missing' }, { status: 404 }),
+  });
+  const { user, settled } = open('/files', { workspace: true });
+  await settled();
+  const overview = await screen.findByRole('heading', { name: 'ured' });
+  const listed = within(overview.closest('section')!)
+    .getAllByRole('link')
+    .map((each) => each.textContent);
+  expect(listed).toEqual(['projects', 'Projekti', 'Ponistra']);
+  let tree = screen.getByRole('navigation', { name: 'Mape' });
+  expect(within(tree).queryByRole('link', { name: 'Radni prostor' })).toBeNull();
+  await user.click(await within(tree).findByRole('link', { name: 'ured' }));
+  await user.click(await within(tree).findByRole('link', { name: 'projects' }));
+  await settled();
+  tree = screen.getByRole('navigation', { name: 'Mape' });
+  await within(tree).findByRole('link', { name: 'etc' });
+  const under = within(tree)
+    .getAllByRole('link')
+    .map((each) => each.textContent);
+  expect(under.slice(under.indexOf('projects'), under.indexOf('projects') + 4)).toEqual([
+    'projects',
+    'Projekti',
+    'Ponistra',
+    'etc',
+  ]);
+  await user.click(within(tree).getByRole('link', { name: 'Mreža' }));
+  expect(await within(tree).findByRole('link', { name: 'Arhiva' })).toBeTruthy();
+});
+
 test('A Docker guest in Files: its folder shows the stack and leads to its host, with no key', async () => {
   const asked: string[] = [];
   serve({
@@ -148,7 +205,8 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
         {
           id: URED,
           name: 'ured',
-          guests: [{ name: 'dok', kind: 'lxc', status: 'Running' }],
+          guests: [{ name: 'dok', kind: 'lxc', status: 'Running', locations: [] }],
+          locations: [],
         },
       ],
     }),
@@ -201,7 +259,12 @@ test('A guest without Docker in Files: its folder with a compose file shows no s
   serve({
     'GET /api/guests': () => ({
       computers: [
-        { id: URED, name: 'ured', guests: [{ name: 'web', kind: 'lxc', status: 'Running' }] },
+        {
+          id: URED,
+          name: 'ured',
+          guests: [{ name: 'web', kind: 'lxc', status: 'Running', locations: [] }],
+          locations: [],
+        },
       ],
     }),
     'GET /api/guests/:computer/:guest/files': () => ({

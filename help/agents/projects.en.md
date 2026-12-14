@@ -127,7 +127,7 @@ When the connection is lost, say while Ponistra updates, the network stalls or t
 ### Files
 
 1. On the {t:rail.projects} page press the {t:workspace.files.open} icon to the right of the project's name.
-2. The project's folder opens on the [{t:rail.files}](help:files/manager) page, where it also stands in the tree under {t:files.workspace}. When {t:rail.projects} are open in a window of their own beside the app, the folder opens in a new browser tab.
+2. The project's folder opens on the [{t:rail.files}](help:files/manager) page, where it also stands in the tree under the guest the workspace runs in, or under {t:files.workspace} while it runs on no computer you manage. When {t:rail.projects} are open in a window of their own beside the app, the folder opens in a new browser tab.
 3. Press a file. Text opens in an editor with line numbers and colours by the kind of file; {k:Mod-f} searches it, {k:Mod-z} undoes a change. A PDF, a picture, sound and video open in a new browser tab. An archive, an email message (EML, MSG), contacts (VCF), a calendar (ICS) and a picture the browser does not show (BMP, ICO, TIFF, PSD) open in place of the list with what they hold; other files offer only {t:file.download}.
 4. Edit the text. Beside the name it says {t:workspace.files.unsaved}.
 5. Press {t:workspace.files.save} or {k:Mod-s}. Once the file is written, it says {t:workspace.files.saved}.

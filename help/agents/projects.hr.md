@@ -127,7 +127,7 @@ Kad se veza prekine, na primjer dok se Ponistra ažurira, mreža zastane ili tel
 ### Datoteke
 
 1. Na stranici {t:rail.projects} pritisnite ikonu {t:workspace.files.open} desno od imena projekta.
-2. Mapa projekta otvara se na stranici [{t:rail.files}](help:files/manager), gdje stoji i u stablu pod {t:files.workspace}. Kad su {t:rail.projects} otvoreni u vlastitom prozoru uz aplikaciju, mapa se otvara u novoj kartici preglednika.
+2. Mapa projekta otvara se na stranici [{t:rail.files}](help:files/manager), gdje stoji i u stablu ispod gosta u kojem radni prostor radi, ili pod {t:files.workspace} dok ne radi ni na jednom računalu kojim upravljate. Kad su {t:rail.projects} otvoreni u vlastitom prozoru uz aplikaciju, mapa se otvara u novoj kartici preglednika.
 3. Pritisnite datoteku. Tekst se otvara u uređivaču s brojevima redaka i bojama po vrsti datoteke; {k:Mod-f} traži u njoj, {k:Mod-z} poništava izmjenu. PDF, slika, zvuk i videozapis otvaraju se u novoj kartici preglednika. Arhiva, poruka e-pošte (EML, MSG), kontakti (VCF), kalendar (ICS) i slika koju preglednik ne prikazuje (BMP, ICO, TIFF, PSD) otvaraju se na mjestu popisa sa svojim sadržajem; ostale datoteke nude samo {t:file.download}.
 4. Uredite tekst. Uz naziv piše {t:workspace.files.unsaved}.
 5. Pritisnite {t:workspace.files.save} ili {k:Mod-s}. Kad je datoteka zapisana, piše {t:workspace.files.saved}.

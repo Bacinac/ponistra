@@ -332,8 +332,9 @@ async def _remote(request, where: dict, needs: Role = Role.READ) -> tuple[str, R
 
 @api("GET")
 async def guests_of(request):
-    """The guests of the machines the user manages, as a source of Files each."""
-    return JsonResponse({"computers": await guests.listed(request.user)})
+    """The guests of the machines the user manages, as a source of Files each, with the user's
+    locations and the workspace placed under the machine or guest they lie on."""
+    return JsonResponse({"computers": await guests.placed(request.user)})
 
 
 @api("GET")

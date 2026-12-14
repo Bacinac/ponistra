@@ -6,7 +6,7 @@ Mrežna lokacija je mapa na poslužitelju, zajedno s računom kojim se Ponistra 
 
 ### Dijeljena mapa (SMB)
 
-1. U postavkama otvorite {t:locations.settings} i pritisnite {t:locations.add}.
+1. U postavkama otvorite {t:locations.settings} i pritisnite {t:locations.add}. Dok nema nijedne lokacije, ondje piše {t:locations.none}
 2. Pod {t:explorer.kind} ostavite {t:locations.kind.smb}.
 3. Upišite {t:tree.name} i {t:locations.address} u obliku `\\poslužitelj\mapa`, po želji s podmapom.
 4. Upišite {t:locations.username} (za domenu `DOMENA\korisnik`) i {t:locations.auth.password}. {t:locations.port} upisujete samo ako nije 445.

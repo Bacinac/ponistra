@@ -2,17 +2,24 @@
 machine's link (ponistra-os `agent/API.md`, Guest files) and acts as root in the guest, so it is
 offered only to who manages the machine, and a guest with an owner only to that owner."""
 
+import asyncio
+import ipaddress
 import json
 import logging
 import re
 import uuid
+from urllib.parse import urlsplit
+
+from django.conf import settings
 
 from apps.computers import link, streams
 from apps.computers.models import Computer, by_title
 from apps.core.api import Refused
 from apps.core.asyncdb import database
+from apps.network.sites import addresses_of, statics_of
 
-from . import sftp
+from . import reach, sftp
+from .models import Location
 from .remote import Failed
 
 log = logging.getLogger(__name__)
@@ -89,12 +96,72 @@ async def listed(user, computer: object = None) -> list[dict]:
                     "recipe": guest.get("recipe", ""),
                     "started": guest.get("last_used_at", ""),
                     "aside": bool(guest.get("replaced_at") or guest.get("standby_copy")),
+                    "addresses": _addresses(guest),
                 }
                 for guest in sorted(json.loads(body), key=lambda guest: guest["name"])
                 if _offered(guest, account)
             ]
         found.append(shown)
     return found
+
+
+def _addresses(guest: dict) -> list[str]:
+    """A guest's own addresses on the site's network, and those written into a stopped one."""
+    now = addresses_of(guest)
+    return now + [each["address"] for each in statics_of(guest) if each["address"] not in now]
+
+
+@database
+def _hosts(user) -> dict[str, list[str]]:
+    """The locations the user reaches straight, without a tunnel, by the address they stand at."""
+    found: dict[str, list[str]] = {}
+    for pk, host in Location.objects.filter(pk__in=reach.roles(user), tunnel=None).values_list(
+        "pk", "host"
+    ):
+        found.setdefault(host.strip(), []).append(str(pk))
+    return found
+
+
+def _literal(host: str) -> str:
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        return ""
+
+
+async def placed(user) -> list[dict]:
+    """`listed`, each machine and guest naming the user's locations that stand at its address and,
+    for the workspace's owner, whether the workspace runs on it, so that Files shows every place
+    once, under the machine it lies on (DT14). An address two machines claim places nothing."""
+    from apps.workspace.views import owns
+
+    computers = await listed(user)
+    account = link.account(user)
+    machines = await database(
+        lambda: list(Computer.objects.filter(pk__in=[each["id"] for each in computers]))
+    )()
+    networks = await asyncio.gather(*(link.networks(each, account) for each in machines))
+    own = {
+        str(machine.pk): [str(each.ip) for each in found]
+        for machine, found in zip(machines, networks, strict=True)
+    }
+    claimed: dict[str, list[dict]] = {}
+    for computer in computers:
+        computer["locations"] = []
+        for address in own.get(computer["id"], []):
+            claimed.setdefault(address, []).append(computer)
+        for guest in computer["guests"]:
+            guest["locations"] = []
+            for address in guest.pop("addresses"):
+                claimed.setdefault(address, []).append(guest)
+    for host, locations in (await _hosts(user)).items():
+        at = claimed.get(_literal(host), [])
+        if len(at) == 1:
+            at[0]["locations"] += sorted(locations)
+    workspace = _literal(urlsplit(settings.WORKSPACE_URL).hostname or "")
+    if owns(user) and len(claimed.get(workspace, [])) == 1:
+        claimed[workspace][0]["workspace"] = True
+    return computers
 
 
 async def openable(computer: Computer, accounts: list[str]) -> list[tuple[dict, str]] | None:

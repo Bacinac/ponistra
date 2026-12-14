@@ -11,19 +11,27 @@ from apps.computers import link, streams
 from apps.computers.models import Computer, Manager
 from apps.core.api import Refused
 from apps.files.sources import source
+from apps.locations.models import Location
 
-from .test_locations import on_server, target
+from .test_locations import on_server, target, tunnel
 from .test_streamed import Piped
 
 pytestmark = pytest.mark.django_db
 
 GUESTS = [
-    {"name": "web", "kind": "lxc", "status": "Running", "recipe": "docker"},
+    {
+        "name": "web",
+        "kind": "lxc",
+        "status": "Running",
+        "recipe": "docker",
+        "addresses": [{"interface": "eth0", "address": "10.0.0.5/24"}],
+    },
     {"name": "baza", "kind": "vm", "status": "Stopped"},
     {"name": "novi", "kind": "lxc", "status": "Creating"},
     {"name": "ivin", "kind": "lxc", "status": "Running", "owner": "ivo@example.com"},
     {"name": "anin", "kind": "lxc", "status": "Running", "owner": "ana@example.com"},
 ]
+RESOURCES = {"interfaces": [{"addresses": ["10.0.0.2/24", "127.0.0.1/8"]}]}
 
 
 @pytest.fixture
@@ -51,7 +59,8 @@ def agent(monkeypatch):
 
     async def requested(computer, method, path, account, body=None):
         asked.append((method, path, account))
-        return 200, "application/json", json.dumps(GUESTS).encode()
+        said = RESOURCES if path == "/v1/resources" else GUESTS
+        return 200, "application/json", json.dumps(said).encode()
 
     async def opened(computer, method, path, account):
         asked.append((method, path, account))
@@ -86,6 +95,7 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
                     "recipe": "",
                     "started": "",
                     "aside": False,
+                    "locations": [],
                 },
                 {
                     "name": "ivin",
@@ -95,6 +105,7 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
                     "recipe": "",
                     "started": "",
                     "aside": False,
+                    "locations": [],
                 },
                 {
                     "name": "web",
@@ -104,11 +115,16 @@ def test_the_guests_offered_are_the_managed_machines_but_those_being_made_or_ano
                     "recipe": "docker",
                     "started": "",
                     "aside": False,
+                    "locations": [],
                 },
             ],
+            "locations": [],
         }
     ]
-    assert agent[0] == [("GET", "/v1/guests", "ivo@example.com")]
+    assert agent[0] == [
+        ("GET", "/v1/guests", "ivo@example.com"),
+        ("GET", "/v1/resources", "ivo@example.com"),
+    ]
 
 
 def test_a_machine_off_its_link_is_listed_with_why(api, machine, monkeypatch):
@@ -118,8 +134,49 @@ def test_a_machine_off_its_link_is_listed_with_why(api, machine, monkeypatch):
     monkeypatch.setattr(link, "requested", requested)
     listed = api.get("/api/guests").json()["computers"]
     assert listed == [
-        {"id": str(machine.pk), "name": "Ured", "guests": [], "error": "guest_offline"}
+        {
+            "id": str(machine.pk),
+            "name": "Ured",
+            "guests": [],
+            "error": "guest_offline",
+            "locations": [],
+        }
     ]
+
+
+def located(user, name: str, host: str, **changed) -> str:
+    fields = {"kind": "sftp", "port": 22, "username": "root", "auth": "key", "secret": b""}
+    found = Location.objects.create(owner=user, name=name, host=host, **(fields | changed))
+    return str(found.pk)
+
+
+def test_a_location_stands_under_the_machine_or_guest_at_its_address_and_the_workspace_too(
+    api, machine, agent, settings
+):
+    settings.WORKSPACE = api.user.email
+    settings.WORKSPACE_URL = "http://10.0.0.5:8081"
+    server = located(api.user, "server", "10.0.0.2")
+    guest = located(api.user, "web", "10.0.0.5")
+    alone = located(api.user, "nas", "10.0.0.9")
+    tunnelled = located(api.user, "daleko", "10.0.0.5", tunnel=tunnel())
+    ured = api.get("/api/guests").json()["computers"][0]
+    web = next(each for each in ured["guests"] if each["name"] == "web")
+    assert (ured["locations"], web["locations"], web["workspace"]) == ([server], [guest], True)
+    assert ured["guests"][0]["locations"] == []
+    assert {alone, tunnelled}.isdisjoint(ured["locations"] + web["locations"])
+    # A second machine answers with the same addresses, so no place is told for any of them.
+    other = Computer.objects.create(name="drugi", token="u" * 64)
+    Manager.objects.create(computer=other, user=api.user)
+    for each in api.get("/api/guests").json()["computers"]:
+        assert each["locations"] == []
+        assert all(not guest["locations"] and "workspace" not in guest for guest in each["guests"])
+
+
+def test_only_the_workspaces_owner_is_told_where_it_runs(api, machine, agent, settings):
+    settings.WORKSPACE = "drugi@example.com"
+    settings.WORKSPACE_URL = "http://10.0.0.5:8081"
+    guests = api.get("/api/guests").json()["computers"][0]["guests"]
+    assert not any("workspace" in each for each in guests)
 
 
 def test_a_guests_files_are_listed_written_renamed_and_read_over_its_link(

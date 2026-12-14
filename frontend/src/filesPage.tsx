@@ -18,12 +18,20 @@ import { postJson } from './api';
 import { Cancel, Modal } from './dialogs';
 import { DeskContext, FileBrowser, type Clip, type Desk, type FileSource } from './files';
 import { Addressed, Frame, Loading, Missing } from './frame';
-import { BOOKMARKS, projectName, ROOT_LOOKS, useBookmarks, useSources } from './filesTree';
+import {
+  BOOKMARKS,
+  projectName,
+  ROOT_LOOKS,
+  useBookmarks,
+  useLayout,
+  useSources,
+  type Project,
+} from './filesTree';
 import { guestIcon, guestKey } from './filesGuests';
 import { seatIcon, seatKey, seatName, seatsLabel } from './filesSeats';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { filesHref, LOCATION_ICONS } from './locationsData';
+import { filesHref, LOCATION_ICONS, sourceKey, type Location } from './locationsData';
 import { rootKey, ROOTS, type Root } from './ponistraFiles';
 import { button, primaryButton } from './styles';
 import { conflictsOf, startTransfer, Transfers, type Conflict } from './transfers';
@@ -75,34 +83,56 @@ function store(key: string, value: unknown) {
 }
 
 /** Files with no folder open: every source as a tile, the bookmarks first. */
-function Overview({
-  sources,
-  locations,
-  guests,
-  seats,
-  projects,
-  owner,
-}: ReturnType<typeof useSources>) {
+interface Spot {
+  href: string;
+  icon: LucideIcon;
+  name: string;
+  /** Whether it lies under the line before it, as a guest's location or project does. */
+  under?: boolean;
+}
+
+/** Files with no folder open: the column's places as a list, each machine once with what lies on
+ * it (DT14). */
+function Overview(known: ReturnType<typeof useSources>) {
   const { t } = useI18n();
+  const { sources, locations, seats } = known;
+  const layout = useLayout(known);
   const bookmarks = useBookmarks();
-  const tile = `${button} min-w-0 justify-start`;
-  const section = (title: string, items: { href: string; icon: LucideIcon; name: string }[]) =>
+  const located = (location: Location, under?: boolean): Spot => ({
+    href: filesHref(sourceKey(location.id)),
+    icon: LOCATION_ICONS[location.kind],
+    name: location.name,
+    under,
+  });
+  const project = (each: Project, under?: boolean): Spot => ({
+    href: filesHref(`workspace:${each.path}`),
+    icon: FolderKanban,
+    name: projectName(each),
+    under,
+  });
+  const section = (key: string, title: string, items: Spot[]) =>
     items.length > 0 && (
-      <section className="flex flex-col gap-2">
+      <section key={key} className="flex flex-col gap-1">
         <h2 className="text-sm text-muted">{title}</h2>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
-          {items.map(({ href, icon: Icon, name }) => (
-            <Link key={href} to={href} className={tile}>
-              <Icon size={18} aria-hidden className="shrink-0 text-muted" />
-              <span className="truncate">{name}</span>
-            </Link>
+        <ul className="flex flex-col">
+          {items.map(({ href, icon: Icon, name, under }) => (
+            <li key={href}>
+              <Link
+                to={href}
+                className={`flex h-10 items-center gap-3 border-b border-line pr-3 hover:bg-hover ${under ? 'pl-10' : 'pl-3'}`}
+              >
+                <Icon size={18} aria-hidden className="shrink-0 text-muted" />
+                <span className="truncate">{name}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
     );
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
       {section(
+        'bookmarks',
         t('files.bookmarks'),
         (bookmarks.data?.bookmarks ?? []).map((kept) => ({
           href: filesHref(kept.source, kept.path),
@@ -111,6 +141,7 @@ function Overview({
         })),
       )}
       {section(
+        'documents',
         t('rail.documents'),
         ROOTS.filter((root) => root !== 'sharing').map((root) => ({
           href: filesHref(rootKey(root)),
@@ -118,59 +149,45 @@ function Overview({
           name: sources.get(rootKey(root))!.name,
         })),
       )}
-      {(seats.data ?? []).map((computer) => (
-        <Fragment key={computer.id}>
-          {section(
-            seatsLabel(seats.data!, computer, t),
-            computer.places.map((place) => ({
-              href: filesHref(seatKey(computer.id, place.place)),
-              icon: seatIcon(place),
-              name: seatName(place, t),
-            })),
-          )}
-        </Fragment>
-      ))}
-      {locations.isError ? (
-        <p className="text-sm text-danger">{errorMessage(locations.error, t)}</p>
-      ) : (locations.data?.locations.length ?? 1) === 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm text-muted">{t('locations.title')}</h2>
-          <p className="text-muted">
-            {t('locations.none')}{' '}
-            <Link to="/settings/locations" className="underline">
-              {t('locations.settings')}
-            </Link>
-          </p>
-        </section>
-      ) : (
+      {(seats.data ?? []).map((computer) =>
         section(
-          t('locations.title'),
-          (locations.data?.locations ?? []).map((location) => ({
-            href: filesHref(`location:${location.id}`),
-            icon: LOCATION_ICONS[location.kind],
-            name: location.name,
-          })),
-        )
-      )}
-      {section(
-        t('files.computers'),
-        (guests.data ?? []).flatMap((computer) =>
-          computer.guests.map((guest) => ({
-            href: filesHref(guestKey(computer.id, guest.name)),
-            icon: guestIcon(guest),
-            name: `${computer.name} / ${guest.name}`,
+          `seats:${computer.id}`,
+          seatsLabel(seats.data!, computer, t),
+          computer.places.map((place) => ({
+            href: filesHref(seatKey(computer.id, place.place)),
+            icon: seatIcon(place),
+            name: seatName(place, t),
           })),
         ),
       )}
-      {owner &&
-        section(
-          t('files.workspace'),
-          (projects.data ?? []).map((project) => ({
-            href: filesHref(`workspace:${project.path}`),
-            icon: FolderKanban,
-            name: projectName(project),
-          })),
-        )}
+      {layout.servers.map((server) =>
+        section(`computers:${server.computer.id}`, server.computer.name, [
+          ...server.locations.map((each) => located(each)),
+          ...server.projects.map((each) => project(each)),
+          ...server.guests.flatMap(({ guest, locations: on, projects }) => [
+            {
+              href: filesHref(guestKey(server.computer.id, guest.name)),
+              icon: guestIcon(guest),
+              name: guest.name,
+            },
+            ...on.map((each) => located(each, true)),
+            ...projects.map((each) => project(each, true)),
+          ]),
+        ]),
+      )}
+      {locations.isError && (
+        <p className="text-sm text-danger">{errorMessage(locations.error, t)}</p>
+      )}
+      {section(
+        'network',
+        t('locations.title'),
+        layout.network.map((each) => located(each)),
+      )}
+      {section(
+        'workspace',
+        t('files.workspace'),
+        layout.workspace.map((each) => project(each)),
+      )}
     </div>
   );
 }

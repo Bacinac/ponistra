@@ -7,7 +7,7 @@ Lokacije na mreži u {t:rail.files} otvaraju mape na poslužiteljima organizacij
 ### Otvaranje lokacije
 
 1. Na traci modula pritisnite {t:rail.files}.
-2. U lijevom stupcu otvorite {t:locations.title}; ispod su lokacije koje ste dodali i one koje su s vama podijeljene. Isti popis stoji na stranici {t:rail.files} dok nijedna mapa nije otvorena.
+2. U lijevom stupcu lokacija čija je adresa adresa računala ili gosta kojim upravljate stoji ispod njega (vidi [datoteke gostiju](help:files/guests)); ostale stoje pod {t:locations.title}, koja se pokazuje samo dok takva postoji. Ista mjesta stoje na stranici {t:rail.files} dok nijedna mapa nije otvorena.
 3. Pritisnite lokaciju, a mapu pritiskom na njezin redak; natrag vodi [adresna traka](help:files/manager).
 4. {t:files.refresh} ponovno čita mapu s poslužitelja.
 

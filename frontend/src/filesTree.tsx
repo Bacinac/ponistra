@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
   Building2,
-  Computer,
   Folder,
   FolderKanban,
   FolderOpen,
@@ -10,6 +9,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Network,
+  Server,
   Share2,
   Star,
   Trash2,
@@ -20,7 +20,15 @@ import { useParams, useSearchParams } from 'react-router';
 import { deleteJson, getJson } from './api';
 import { useSession, useVisitor } from './auth';
 import { hiddenName, listKey, type FileSource } from './files';
-import { guestIcon, guestKey, guestsFailure, guestSource, useGuests } from './filesGuests';
+import {
+  guestIcon,
+  guestKey,
+  guestsFailure,
+  guestSource,
+  useGuests,
+  type Guest,
+  type GuestsOf,
+} from './filesGuests';
 import {
   seatFailure,
   seatIcon,
@@ -34,7 +42,7 @@ import { TreeRow, type Rows, type TreeSource } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { locationSource } from './locations';
-import { filesHref, LOCATION_ICONS, useLocations } from './locationsData';
+import { filesHref, LOCATION_ICONS, sourceKey, useLocations, type Location } from './locationsData';
 import { ContextMenuArea, MenuItem } from './menu';
 import { ponistraSource, rootKey, ROOTS, type Root } from './ponistraFiles';
 import { workspaceSource } from './workspaceFiles';
@@ -126,12 +134,82 @@ export function useSources() {
   };
 }
 
+/** Where each place stands in Files (DT14): every machine the user manages once, with the
+ * locations at its address and the workspace's projects under it or under the guest they lie
+ * on; what lies on no machine of theirs stands under Network, or Workspace. */
+export interface Layout {
+  servers: {
+    computer: GuestsOf;
+    locations: Location[];
+    projects: Project[];
+    guests: { guest: Guest; locations: Location[]; projects: Project[] }[];
+  }[];
+  network: Location[];
+  workspace: Project[];
+  /** The tree's branches above each source placed under a machine, by the source's key. */
+  above: Map<string, string[]>;
+}
+
+export function layoutOf(
+  locations: Location[],
+  machines: GuestsOf[],
+  projects: Project[],
+  owner: boolean,
+): Layout {
+  const byId = new Map(locations.map((location) => [location.id, location]));
+  const placed = new Set<string>();
+  const above = new Map<string, string[]>();
+  let workspaceAt = false;
+  const at = (ids: string[], workspace: boolean | undefined, branches: string[]) => {
+    const found = ids.flatMap((id) => byId.get(id) ?? []);
+    for (const location of found) {
+      placed.add(location.id);
+      above.set(sourceKey(location.id), branches);
+    }
+    const shown = owner && workspace ? projects : [];
+    if (shown.length) workspaceAt = true;
+    for (const project of shown) above.set(`workspace:${project.path}`, branches);
+    return { locations: found, projects: shown };
+  };
+  const servers = machines.map((computer) => {
+    const branch = `computers:${computer.id}`;
+    return {
+      computer,
+      ...at(computer.locations, computer.workspace, [branch]),
+      guests: computer.guests.map((guest) => ({
+        guest,
+        ...at(guest.locations, guest.workspace, [branch, guestKey(computer.id, guest.name)]),
+      })),
+    };
+  });
+  return {
+    servers,
+    network: locations.filter((location) => !placed.has(location.id)),
+    workspace: owner && !workspaceAt ? projects : [],
+    above,
+  };
+}
+
+export function useLayout({
+  locations,
+  guests,
+  projects,
+  owner,
+}: ReturnType<typeof useSources>): Layout {
+  return useMemo(
+    () => layoutOf(locations.data?.locations ?? [], guests.data ?? [], projects.data ?? [], owner),
+    [locations.data, guests.data, projects.data, owner],
+  );
+}
+
 /** A row of the column of Files: a group of sources, a machine of the user's, a source's top, or a
  * folder of it. */
 interface Place {
   key: string;
-  group?: 'network' | 'computers' | 'computer' | 'seat' | 'workspace' | 'bookmarks';
+  group?: 'network' | 'computer' | 'seat' | 'workspace' | 'bookmarks';
   computer?: string;
+  /** The guest a source's top is, whose placed locations and projects stand above its folders. */
+  guest?: string;
   source?: string;
   path: string;
   name: string;
@@ -141,6 +219,24 @@ interface Place {
 }
 
 const placeKey = (source: string, path: string) => (path ? `${source}/${path}` : source);
+
+const locationRow = (location: Location): Place => ({
+  key: sourceKey(location.id),
+  source: sourceKey(location.id),
+  path: '',
+  name: location.name,
+  icon: LOCATION_ICONS[location.kind],
+  href: filesHref(sourceKey(location.id)),
+});
+
+const projectRow = (project: Project): Place => ({
+  key: `workspace:${project.path}`,
+  source: `workspace:${project.path}`,
+  path: '',
+  name: projectName(project),
+  icon: FolderKanban,
+  href: filesHref(`workspace:${project.path}`),
+});
 
 /** The user's bookmarks; a visitor holding a link has none. */
 export function useBookmarks() {
@@ -154,6 +250,7 @@ export function useBookmarks() {
 
 function usePlaceRows(
   sources: Map<string, FileSource>,
+  layout: Layout,
   locations: ReturnType<typeof useLocations>,
   guests: ReturnType<typeof useGuests>,
   seats: ReturnType<typeof useSeats>,
@@ -169,44 +266,30 @@ function usePlaceRows(
       enabled: enabled && Boolean(source) && row.bookmark === undefined,
     });
     if (row.group === 'network')
-      return {
-        rows: locations.data?.locations.map((location) => ({
-          key: `location:${location.id}`,
-          source: `location:${location.id}`,
-          path: '',
-          name: location.name,
-          icon: LOCATION_ICONS[location.kind],
-          href: filesHref(`location:${location.id}`),
-        })),
-        error: locations.error,
-      };
-    if (row.group === 'computers')
-      return {
-        rows: guests.data?.map((computer) => ({
-          key: `computers:${computer.id}`,
-          group: 'computer' as const,
-          computer: computer.id,
-          path: '',
-          name: computer.name,
-          icon: Computer,
-          href: '/files',
-        })),
-        error: guests.error,
-      };
+      return { rows: layout.network.map(locationRow), error: locations.error };
     if (row.group === 'computer') {
-      const computer = guests.data?.find((each) => each.id === row.computer);
-      const failure = computer && guestsFailure(computer);
+      const server = layout.servers.find((each) => each.computer.id === row.computer);
+      const failure = server && guestsFailure(server.computer);
+      const placed = server
+        ? [...server.locations.map(locationRow), ...server.projects.map(projectRow)]
+        : [];
       return {
-        rows: failure
-          ? undefined
-          : computer?.guests.map((guest) => ({
-              key: guestKey(computer.id, guest.name),
-              source: guestKey(computer.id, guest.name),
-              path: '',
-              name: guest.name,
-              icon: guestIcon(guest),
-              href: filesHref(guestKey(computer.id, guest.name)),
-            })),
+        rows:
+          server && (!failure || placed.length)
+            ? [
+                ...placed,
+                ...server.guests.map(({ guest }) => ({
+                  key: guestKey(server.computer.id, guest.name),
+                  computer: server.computer.id,
+                  guest: guest.name,
+                  source: guestKey(server.computer.id, guest.name),
+                  path: '',
+                  name: guest.name,
+                  icon: guestIcon(guest),
+                  href: filesHref(guestKey(server.computer.id, guest.name)),
+                })),
+              ]
+            : undefined,
         error: failure ?? guests.error,
       };
     }
@@ -228,17 +311,7 @@ function usePlaceRows(
       };
     }
     if (row.group === 'workspace')
-      return {
-        rows: projects.data?.map((project) => ({
-          key: `workspace:${project.path}`,
-          source: `workspace:${project.path}`,
-          path: '',
-          name: projectName(project),
-          icon: FolderKanban,
-          href: filesHref(`workspace:${project.path}`),
-        })),
-        error: projects.error,
-      };
+      return { rows: layout.workspace.map(projectRow), error: projects.error };
     if (row.group === 'bookmarks')
       return {
         rows: bookmarks.data?.bookmarks.map((kept) => ({
@@ -253,20 +326,29 @@ function usePlaceRows(
         error: bookmarks.error,
       };
     if (row.bookmark !== undefined) return { rows: [], error: null };
+    const lying = row.guest
+      ? layout.servers
+          .find((each) => each.computer.id === row.computer)
+          ?.guests.find((each) => each.guest.name === row.guest)
+      : undefined;
+    const placed = lying
+      ? [...lying.locations.map(locationRow), ...lying.projects.map(projectRow)]
+      : [];
+    const folders = listing.data?.entries
+      .filter((entry) => entry.kind === 'folder' && !hiddenName(entry))
+      .map((entry) => {
+        const path = row.path ? `${row.path}/${entry.name}` : entry.name;
+        return {
+          key: placeKey(row.source!, path),
+          source: row.source,
+          path,
+          name: entry.label ?? entry.name,
+          icon: Folder,
+          href: filesHref(row.source!, path),
+        };
+      });
     return {
-      rows: listing.data?.entries
-        .filter((entry) => entry.kind === 'folder' && !hiddenName(entry))
-        .map((entry) => {
-          const path = row.path ? `${row.path}/${entry.name}` : entry.name;
-          return {
-            key: placeKey(row.source!, path),
-            source: row.source,
-            path,
-            name: entry.label ?? entry.name,
-            icon: Folder,
-            href: filesHref(row.source!, path),
-          };
-        }),
+      rows: folders || placed.length ? [...placed, ...(folders ?? [])] : undefined,
       error: listing.error,
     };
   };
@@ -295,28 +377,31 @@ function BookmarkMenu({ row, children }: { row: Place; along: Set<string>; child
   );
 }
 
-/** What the side column holds beyond Ponistra's own places: the bookmarks, this computer, the
- * network, the machines the user manages and, for its owner, the workspace, each a tree of its
- * folders. */
+/** What the side column holds beyond Ponistra's own places: the bookmarks, the workstations the
+ * user sits at and every machine they manage, each a tree of its folders, then what lies on no
+ * machine of theirs. */
 export function FilesGroups() {
   const { t } = useI18n();
-  const { sources, owner, locations, guests, seats, projects } = useSources();
+  const known = useSources();
+  const { sources, locations, guests, seats, projects } = known;
+  const layout = useLayout(known);
   const { source: at } = useParams();
   const [params] = useSearchParams();
-  const useRows = usePlaceRows(sources, locations, guests, seats, projects);
+  const useRows = usePlaceRows(sources, layout, locations, guests, seats, projects);
   const along = useMemo(() => {
     const open = new Set<string>();
     if (!at) return open;
     open.add(at);
-    if (at.startsWith('location:')) open.add('network');
+    for (const branch of layout.above.get(at) ?? []) open.add(branch);
+    if (at.startsWith('location:') && !layout.above.has(at)) open.add('network');
+    if (at.startsWith('workspace:') && !layout.above.has(at)) open.add('workspace');
     if (at.startsWith('computer:'))
-      open.add('computers').add(`computers:${at.slice('computer:'.length).split('/')[0]}`);
+      open.add(`computers:${at.slice('computer:'.length).split('/')[0]}`);
     if (at.startsWith('seat:')) open.add(`seats:${at.slice('seat:'.length).split('/')[0]}`);
-    if (at.startsWith('workspace:')) open.add('workspace');
     const parts = (params.get('path') ?? '').split('/').filter(Boolean);
     parts.forEach((_, index) => open.add(placeKey(at, parts.slice(0, index + 1).join('/'))));
     return open;
-  }, [at, params]);
+  }, [at, params, layout]);
   const here = at ? placeKey(at, params.get('path') ?? '') : null;
   const tree: TreeSource<Place> = {
     along,
@@ -348,27 +433,28 @@ export function FilesGroups() {
       icon: Laptop,
       href: '/files',
     })),
-    {
-      key: 'network',
-      group: 'network' as const,
+    ...layout.servers.map(({ computer }) => ({
+      key: `computers:${computer.id}`,
+      group: 'computer' as const,
+      computer: computer.id,
       path: '',
-      name: t('locations.title'),
-      icon: Network,
+      name: computer.name,
+      icon: Server,
       href: '/files',
-    },
-    ...(guests.data?.length
+    })),
+    ...(layout.network.length
       ? [
           {
-            key: 'computers',
-            group: 'computers' as const,
+            key: 'network',
+            group: 'network' as const,
             path: '',
-            name: t('files.computers'),
-            icon: Computer,
+            name: t('locations.title'),
+            icon: Network,
             href: '/files',
           },
         ]
       : []),
-    ...(owner
+    ...(layout.workspace.length
       ? [
           {
             key: 'workspace',

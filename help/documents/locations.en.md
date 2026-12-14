@@ -6,7 +6,7 @@ A network location is a folder on a server, together with the account Ponistra s
 
 ### A shared folder (SMB)
 
-1. In the settings open {t:locations.settings} and press {t:locations.add}.
+1. In the settings open {t:locations.settings} and press {t:locations.add}. While there is no location, it reads {t:locations.none}
 2. Under {t:explorer.kind} leave {t:locations.kind.smb}.
 3. Enter {t:tree.name} and {t:locations.address} as `\\server\share`, with a subfolder if you wish.
 4. Enter {t:locations.username} (for a domain `DOMAIN\user`) and {t:locations.auth.password}. Enter {t:locations.port} only if it is not 445.

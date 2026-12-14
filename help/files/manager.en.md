@@ -1,17 +1,15 @@
 # Files
 
-The {t:rail.files} page gathers every source of files you reach in one tree: My documents, Company, Shared, Favourites and Boards in Ponistra, the locations on the network and, for its owner, the projects of the workspace, in one or two panes and in tabs.
+The {t:rail.files} page gathers every source of files you reach in one tree: My documents, Company, Shared, Favourites and Boards in Ponistra, the workstations you sit at, every computer you manage with its guests, the locations on the network and, for its owner, the projects of the workspace, in one or two panes and in tabs. Each computer stands once: a network location whose address is that of a computer or guest you manage stands under it, and so do the workspace's projects under the guest the workspace runs in.
 
 ## How to use it
 
 ### Opening a source
 
 1. On the module bar, press {t:rail.files}.
-2. With no folder open, the page shows every source by group: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([files of this computer](help:files/this-computer)), {t:locations.title}, {t:files.computers} ([guests of computers](help:files/guests)) and {t:files.workspace}. Press a source.
-3. In the left column, pressing a source or a folder opens it in the pane and its subfolders below it; the row of the open folder is marked, and pressing it again hides or shows its subfolders. A group such as {t:locations.title} only opens and closes.
+2. With no folder open, the page lists every source as the tree has them: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([files of this computer](help:files/this-computer)), each computer you manage by its name with its locations, its [guests](help:files/guests) and, below a guest, its locations and the workspace's projects, then {t:locations.title} with the locations that lie on no computer of yours and {t:files.workspace} while the workspace runs on none. Press a source.
+3. In the left column, pressing a source or a folder opens it in the pane and its subfolders below it; the row of the open folder is marked, and pressing it again hides or shows its subfolders. A group such as a computer or {t:locations.title} only opens and closes.
 4. On a phone, the {t:frame.folders} button opens the tree.
-
-While there is no network location, {t:locations.title} reads {t:locations.none} with the link {t:locations.settings}.
 
 ### Address bar
 

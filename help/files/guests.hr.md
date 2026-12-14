@@ -5,8 +5,8 @@ Kontejneri i virtualni strojevi na računalima s Ponistra OS-om kojima upravljat
 ## Kako se koristi
 
 1. Na traci modula pritisnite {t:rail.files}.
-2. U lijevom stupcu otvorite {t:files.computers}; ispod su računala kojima upravljate.
-3. Otvorite granu računala; ispod su njegovi gosti, kontejneri i virtualni strojevi. Isti gosti stoje na stranici {t:rail.files} dok nijedna mapa nije otvorena, kao naziv računala i gosta.
+2. U lijevom stupcu svako računalo kojim upravljate stoji pod svojim imenom.
+3. Otvorite granu računala; ispod su mrežne lokacije na njegovoj adresi, zatim njegovi gosti, kontejneri i virtualni strojevi. Ispod gosta stoje lokacije na njegovoj adresi i, vlasniku radnog prostora, projekti radnog prostora ako radni prostor radi u njemu, zatim njegove mape. Ista mjesta stoje na stranici {t:rail.files} dok nijedna mapa nije otvorena, pod imenom računala.
 4. Pritisnite gosta. Otvara se na vrhu njegova datotečnog sustava, a mapa se otvara pritiskom na njezin redak.
 
 Otvaranje, uređivanje, nove mape, učitavanje, preuzimanje, preimenovanje, premještanje, brisanje i kopiranje rade kao na [lokaciji na mreži](help:files/network). Svojstva stavke nude i vlasnika i prava (Unix).
@@ -39,7 +39,8 @@ Brisanje u gostu je trajno: Ponistrino smeće ga ne čuva. Prva promjena može t
 
 ## Ograničenja
 
-- {t:files.computers} vidi samo onaj tko upravlja barem jednim računalom.
+- Računalo u {t:rail.files} vidi samo onaj tko njime upravlja.
+- Lokacija stoji ispod računala samo kad se do nje ide bez tunela i kad njezinu adresu nema nijedno drugo računalo ili gost kojim upravljate.
 - Windows virtualni stroj nema Incus agenta, pa mu se datoteke ne otvaraju.
 - {t:error.guest_offline} Računalo je ugašeno ili nema mrežu; pokušajte kad se ponovno poveže.
 - {t:error.guest_not_running} Pokrenite ga u Infri ili pričekajte da mu se agent podigne.

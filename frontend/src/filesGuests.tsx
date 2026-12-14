@@ -11,6 +11,10 @@ export interface Guest {
   /** lxc for a container, vm for a virtual machine. */
   kind: string;
   status: string;
+  /** The user's locations that stand at the guest's address. */
+  locations: string[];
+  /** Whether the workspace runs in it, told its owner alone. */
+  workspace?: boolean;
 }
 
 /** A machine the user manages, with the guests it offers them, or why it listed none. */
@@ -18,6 +22,9 @@ export interface GuestsOf {
   id: string;
   name: string;
   guests: Guest[];
+  /** The user's locations that stand at the machine's own address. */
+  locations: string[];
+  workspace?: boolean;
   error?: string;
 }
 

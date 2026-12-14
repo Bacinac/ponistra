@@ -7,7 +7,7 @@ The network locations in {t:rail.files} open folders on the organisation's serve
 ### Opening a location
 
 1. On the module bar, press {t:rail.files}.
-2. In the left column, open {t:locations.title}; below it are the locations you added and those shared with you. The same list stands on the {t:rail.files} page while no folder is open.
+2. In the left column, a location whose address is that of a computer or guest you manage stands under it (see [files of guests](help:files/guests)); the others stand under {t:locations.title}, which shows only while there is one. The same places stand on the {t:rail.files} page while no folder is open.
 3. Press a location, and a folder by pressing its row; the [address bar](help:files/manager) leads back.
 4. {t:files.refresh} reads the folder from the server again.
 

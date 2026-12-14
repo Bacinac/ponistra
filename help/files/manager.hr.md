@@ -1,17 +1,15 @@
 # Datoteke
 
-Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje dosežete: Moje dokumente, Tvrtku, Dijeljeno, Omiljeno i Ploče u Ponistri, lokacije na mreži i, vlasniku, projekte radnog prostora, u jednom ili dva panela i u karticama.
+Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje dosežete: Moje dokumente, Tvrtku, Dijeljeno, Omiljeno i Ploče u Ponistri, radne stanice za kojima sjedite, svako računalo kojim upravljate s njegovim gostima, lokacije na mreži i, vlasniku, projekte radnog prostora, u jednom ili dva panela i u karticama. Svako računalo stoji jednom: mrežna lokacija čija je adresa adresa računala ili gosta kojim upravljate stoji ispod njega, kao i projekti radnog prostora ispod gosta u kojem radni prostor radi.
 
 ## Kako se koristi
 
 ### Otvaranje izvora
 
 1. Na traci modula pritisnite {t:rail.files}.
-2. Bez otvorene mape stranica pokazuje sve izvore po skupinama: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([datoteke ovog računala](help:files/this-computer)), {t:locations.title}, {t:files.computers} ([gosti računala](help:files/guests)) i {t:files.workspace}. Pritisnite izvor.
-3. U lijevom stupcu pritisak na izvor ili mapu otvara je u panelu, a njezine podmape ispod nje; redak otvorene mape je označen, a ponovni pritisak na njega skriva ili pokazuje podmape. Skupina kao što je {t:locations.title} samo se otvara i zatvara.
+2. Bez otvorene mape stranica pokazuje popis svih izvora onako kako su u stablu: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([datoteke ovog računala](help:files/this-computer)), svako računalo kojim upravljate pod svojim imenom s lokacijama, [gostima](help:files/guests) i, ispod gosta, njegovim lokacijama i projektima radnog prostora, zatim {t:locations.title} s lokacijama koje nisu ni na jednom vašem računalu i {t:files.workspace} dok radni prostor ne radi ni na jednom. Pritisnite izvor.
+3. U lijevom stupcu pritisak na izvor ili mapu otvara je u panelu, a njezine podmape ispod nje; redak otvorene mape je označen, a ponovni pritisak na njega skriva ili pokazuje podmape. Skupina kao što je računalo ili {t:locations.title} samo se otvara i zatvara.
 4. Na mobitelu stablo otvara gumb {t:frame.folders}.
-
-Dok nema nijedne mrežne lokacije, pod {t:locations.title} piše {t:locations.none} uz poveznicu {t:locations.settings}.
 
 ### Adresna traka
 

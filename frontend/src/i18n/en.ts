@@ -3202,7 +3202,6 @@ export const en: Record<MessageKey, string> = {
     'The chosen items are deleted on the server, folders with all they hold, and cannot be restored.',
   'files.workspace': 'Workspace',
   'files.bookmarks': 'Bookmarks',
-  'files.computers': 'Computers',
   'files.thisComputer': 'This computer',
   'files.seat.home': 'Home',
   'files.seat.downloads': 'Downloads',

@@ -7,6 +7,7 @@ Every machine's link is held in this process, the one uvicorn runs, so a request
 
 import asyncio
 import hashlib
+import ipaddress
 import json
 import logging
 import secrets
@@ -180,6 +181,26 @@ async def requested(
         return _error(504, "computer_timeout")
     finally:
         held.answers.pop(key, None)
+
+
+async def networks(computer, account: str) -> list[ipaddress.IPv4Interface]:
+    """The machine's own IPv4 addresses with their networks, as its resources list them; none
+    while it does not answer."""
+    status, _, answer = await requested(computer, "GET", "/v1/resources", account)
+    try:
+        said = json.loads(answer) if status == 200 else {}
+    except ValueError:
+        said = {}
+    found = []
+    for interface in (said.get("interfaces") or []) if isinstance(said, dict) else []:
+        for given in interface.get("addresses") or []:
+            try:
+                address = ipaddress.ip_interface(given)
+            except ValueError:
+                continue
+            if address.version == 4 and address.network.prefixlen < 32 and not address.is_loopback:
+                found.append(address)
+    return found
 
 
 async def dropped(computer) -> None:
