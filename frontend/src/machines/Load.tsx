@@ -8,15 +8,15 @@ import { LEAST, useFormats } from './parts';
 /** What something that runs takes at one time, `cpu` in percent of the whole it runs on. */
 export interface Point {
   at: string;
-  cpu: number;
-  memory: number;
+  cpu: number | null;
+  memory: number | null;
   /** The part of `memory` that is no file cache, where the source measures it apart: the one
    * drawn against the cap, `null` at a time nobody measured it. */
   memory_used?: number | null;
-  read: number;
-  write: number;
-  receive: number;
-  send: number;
+  read: number | null;
+  write: number | null;
+  receive: number | null;
+  send: number | null;
 }
 
 /** A machine counts its processor in cores. */

@@ -113,7 +113,7 @@ told() {
 	if [ "$0" = usage ]; then
 		docker stats --no-stream --format "$1/{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}"
 	else
-		docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{.HostConfig.RestartPolicy.Name}}|{{index .Config.Labels \"com.docker.compose.project\"}}" $ids
+		docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{.HostConfig.RestartPolicy.Name}}|{{index .Config.Labels \"com.docker.compose.project\"}}|{{index .Config.Labels \"com.docker.compose.oneoff\"}}" $ids
 	fi || [ "$ids" != "$(docker ps -aq --no-trunc)" ]
 }
 code=0 rootless= asked=
@@ -132,7 +132,7 @@ exit $code'
 
 report() {
 	longest=10
-	part version echo 2
+	part version echo 3
 	part host uname -n
 	part kernel uname -r
 	part system cat /etc/os-release
@@ -141,6 +141,7 @@ report() {
 	part cpu grep '^cpu' /proc/stat
 	part memory cat /proc/meminfo
 	part network cat /proc/net/dev
+	part io cat /proc/diskstats
 	part disks df -lkPT
 	if has systemd-detect-virt; then part container sh -c 'systemd-detect-virt --container || :'; fi
 	if [ -r /proc/spl/kstat/zfs/arcstats ]; then part arc cat /proc/spl/kstat/zfs/arcstats; fi

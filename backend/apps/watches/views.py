@@ -99,6 +99,20 @@ def _course(watch: Watch) -> dict:
     }
 
 
+def _points(watch: Watch) -> list[dict]:
+    """The server's load as a Ponistra OS machine's charts draw it, memory in bytes."""
+    total = (watch.report or {}).get("memory_total")
+    return [
+        {
+            "at": sample.at,
+            "cpu": sample.cpu,
+            "memory": None if sample.memory is None or not total else sample.memory * total / 100,
+            **{each: getattr(sample, each) for each in ("read", "write", "receive", "send")},
+        }
+        for sample in watch.samples.filter(at__gte=timezone.now() - heard.COURSE)
+    ]
+
+
 def _disk(read: dict) -> dict | None:
     held = [each for each in [*(read["disks"] or []), *(read["pools"] or [])] if each["share"]]
     if not held:
@@ -163,6 +177,7 @@ def _server(watch: Watch) -> dict:
         "ignored": [each for each in listed if ignoring.ignored(watch, each["key"], each)],
         "listening": commands.listening(watch, now),
         "outdated": commands.outdated(watch),
+        "older": bool(read) and (read.get("version") or 0) < heard.RELEASE,
     }
 
 
@@ -204,7 +219,7 @@ def _whole(watch: Watch) -> dict:
         "address": heard.address(watch),
         "outages": [_outage(each) for each in watch.outages.all()[:OUTAGES]],
         **(
-            {"commands": commands.recent(watch, timezone.now())}
+            {"commands": commands.recent(watch, timezone.now()), "points": _points(watch)}
             if watch.kind == Watch.Kind.SERVER
             else {}
         ),

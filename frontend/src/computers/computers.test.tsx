@@ -759,8 +759,8 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
   const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
   expect(within(copies).getByText('Mail')).toBeTruthy();
   expect(within(copies).queryByRole('button', { name: 'Pokreni pričuvu' })).toBeNull();
-  // The head of the computer's page says how it stands in one line.
-  expect(await screen.findByText('Sve radi')).toBeTruthy();
+  // What is wrong stands under Alerts, not again under the computer's name.
+  expect(screen.queryByText('Sve radi')).toBeNull();
 });
 
 test('the guests that carry Ponistra stand first, in a group of their own, with their roles', async () => {

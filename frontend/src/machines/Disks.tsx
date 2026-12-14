@@ -50,7 +50,7 @@ const DAY = 86_400_000;
 
 /** A pool's or a device's ZFS state in the page's language; a state Ponistra does not know yet
  * stands as ZFS said it. */
-const stateWord = (state: string, t: (key: MessageKey) => string) => {
+export const stateWord = (state: string, t: (key: MessageKey) => string) => {
   const key = `machine.pool.state.${state}`;
   return isMessageKey(key) ? t(key) : state;
 };

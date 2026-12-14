@@ -137,14 +137,22 @@ function Outcome({ command }: { command: ServerCommand }) {
   );
 }
 
-/** Said once on a server's page while commands cannot reach it: its script is older than them,
- * or its listener does not ask. */
+/** Said once on a server's page while commands cannot reach it, its script being older than
+ * them or its listener not asking, or while its script is older than the one Ponistra installs. */
 export function Listening({ server }: { server: Server }) {
   const { t } = useI18n();
-  if (!server.heard_at || (server.listening && !server.outdated)) return null;
+  if (!server.heard_at) return null;
+  const said = server.outdated
+    ? 'watches.outdated'
+    : !server.listening
+      ? 'watches.notListening'
+      : server.older
+        ? 'watches.older'
+        : null;
+  if (!said) return null;
   return (
     <p role="alert" className="text-sm text-danger">
-      {t(server.outdated ? 'watches.outdated' : 'watches.notListening')}
+      {t(said)}
     </p>
   );
 }

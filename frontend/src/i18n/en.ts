@@ -3861,7 +3861,6 @@ export const en: Record<MessageKey, string> = {
   'watches.total': 'Total',
   'watches.units': 'Failed services',
   'watches.units.none': 'None',
-  'watches.arrays': 'Disk arrays',
   'watches.install': 'Command to install on the server',
   'watches.uninstall': 'Command to remove from the server',
   'watches.machine': 'System',
@@ -3879,6 +3878,8 @@ export const en: Record<MessageKey, string> = {
   'watches.error.not_listening': 'The server does not take commands now.',
   'watches.outdated':
     'Run the install command on this server again to start, restart and read the logs of its containers and services from here.',
+  'watches.older':
+    "Run the install command on this server again to see its disks' traffic here and to tell a finished one-off run from a failed container.",
   'watches.notListening':
     'The server does not take commands: the service ponistra-server-listen does not run there.',
   'watches.command.waiting': 'Waiting for the server',

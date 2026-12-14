@@ -109,6 +109,10 @@ class Sample(models.Model):
     cpu = models.FloatField(null=True)
     memory = models.FloatField(null=True)
     network = models.FloatField(null=True)
+    receive = models.FloatField(null=True)
+    send = models.FloatField(null=True)
+    read = models.FloatField(null=True)
+    write = models.FloatField(null=True)
 
     class Meta:
         ordering = ["at"]

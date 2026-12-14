@@ -26,6 +26,9 @@ SCRIPT = Path(__file__).with_name("server.sh")
 LARGEST = 512 * 1024
 # The course a server's line draws, as a computer's does.
 COURSE = timedelta(minutes=90)
+# The version of `server.sh` this Ponistra installs; a server reporting an older one lacks parts.
+RELEASE = 3
+SAMPLED = ("cpu", "memory", "network", "receive", "send", "read", "write")
 
 
 def digest(secret: str) -> str:
@@ -65,9 +68,7 @@ def _server(watch: Watch, sent: str, now) -> None:
     watch.ignored = ignoring.kept(watch)
     state.up(watch, now)
     watch.samples.filter(at__lt=now - COURSE).delete()
-    Sample.objects.create(
-        watch=watch, at=now, **{each: watch.report[each] for each in ("cpu", "memory", "network")}
-    )
+    Sample.objects.create(watch=watch, at=now, **{each: watch.report.get(each) for each in SAMPLED})
 
 
 @csrf_exempt

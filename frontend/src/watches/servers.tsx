@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate, useParams } from 'react-router';
+import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router';
 import type { ChoiceRow } from '../choice';
 import { Loading } from '../frame';
 import { Folded, Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/hr';
+import { TabLinks } from '../controls';
+import { stateWord } from '../machines/Disks';
 import { Line, Measure, SpaceTile, StateDot, Tile } from '../machines/Line';
-import { Fact, Facts, Meter, table, useFormats } from '../machines/parts';
+import { Load } from '../machines/Load';
+import { amount, Fact, Facts, Pill, Space, SpaceHead, table, useFormats } from '../machines/parts';
+import { FilesystemTable } from '../machines/Storage';
 import { sideRow } from '../styles';
 import {
   dotOf,
@@ -189,84 +194,164 @@ export function ServerView() {
   return server.data.kind === 'server' ? <Shown server={server.data as Opened<Server>} /> : null;
 }
 
+/** The pages of a server without Ponistra OS: those of a Ponistra OS machine it has the like of. */
+const SERVER_PAGES: { path: string; label: MessageKey; docker?: boolean }[] = [
+  { path: '', label: 'machine.page.overview' },
+  { path: 'containers', label: 'docker.kind.containers', docker: true },
+  { path: 'storage', label: 'machine.page.storage' },
+  { path: 'system', label: 'machine.page.system' },
+];
+
 function Shown({ server }: { server: Opened<Server> }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const { report } = server;
+  const unsaid = <p className="text-sm text-muted">{t('computers.unsaid')}</p>;
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <WatchHead watch={server} back="/computers" onEdit={() => setEditing(true)} />
-      <Listening server={server} />
-      <ServerFaults server={server} />
-      {report && <Reported report={report} heard={server.heard_at} />}
-      <Commands server={server} />
-      <Outages outages={server.outages} />
+      <TabLinks
+        label={t('machine.pages')}
+        // Absolute: under the `servers/:id/*` splat a relative link resolves against the open tab.
+        links={SERVER_PAGES.filter((page) => !page.docker || report?.counts).map((page) => ({
+          to: `/computers/servers/${server.id}${page.path && `/${page.path}`}`,
+          end: page.path === '',
+          label: t(page.label),
+        }))}
+      />
+      <Routes>
+        <Route index element={<Overview server={server} />} />
+        <Route
+          path="containers"
+          element={
+            report?.dockers.length
+              ? report.dockers.map((each) => <Containers key={each.user} docker={each} />)
+              : unsaid
+          }
+        />
+        <Route path="storage" element={report ? <Storage report={report} /> : unsaid} />
+        <Route path="system" element={<System server={server} />} />
+      </Routes>
       {editing && <RenameDialog watch={server} onClose={() => setEditing(false)} />}
     </div>
   );
 }
 
-function Reported({ report, heard }: { report: Report; heard: string | null }) {
+/** The server at a glance as a Ponistra OS machine's: what is wrong, then its load. */
+function Overview({ server }: { server: Opened<Server> }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-4">
+      <Listening server={server} />
+      <ServerFaults server={server} />
+      {server.points && server.points.length > 0 && (
+        <section aria-label={t('machine.page.pressure')}>
+          <Load points={server.points} memory={server.report?.memory_total ?? undefined} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Its pools and disk arrays, then its file systems, as a Ponistra OS machine's Storage. */
+function Storage({ report }: { report: Report }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const parts = [
+    ...(report.pools ?? []).map((each) => ({
+      ...each,
+      used: each.used ?? null,
+      size: each.size ?? null,
+    })),
+    ...(report.arrays ?? []).map((each) => ({ ...each, used: null, size: null })),
+  ];
+  return (
+    <div className="flex flex-col gap-6">
+      {parts.length > 0 && (
+        <Headed heading={t('machine.disks')}>
+          <div className="overflow-x-auto">
+            <table className={table}>
+              <thead>
+                <tr>
+                  <th>{t('machine.data.name')}</th>
+                  <th className="text-right!">{t('machine.size')} GB</th>
+                  <SpaceHead />
+                  <th>{t('machine.state')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {parts.map((each) => {
+                  const { used, size } = each;
+                  return (
+                    <tr key={each.name}>
+                      <td className="font-medium">{each.name}</td>
+                      {used != null && size != null ? (
+                        <>
+                          <td className={amount}>{format.gb(size)}</td>
+                          <Space label={each.name} used={used} free={size - used} />
+                        </>
+                      ) : (
+                        <td colSpan={4} />
+                      )}
+                      <td>
+                        <Pill tone={each.ok ? 'ok' : 'bad'}>{stateWord(each.state, t)}</Pill>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Headed>
+      )}
+      <FilesystemTable
+        filesystems={(report.disks ?? []).flatMap((each) =>
+          each.used == null || each.size == null
+            ? []
+            : [{ path: each.name, size: each.size, avail: each.size - each.used }],
+        )}
+      />
+    </div>
+  );
+}
+
+function System({ server }: { server: Opened<Server> }) {
   const { t, formatDate, formatNumber } = useI18n();
   const format = useFormats();
+  const { report } = server;
   const unsaid = t('computers.unsaid');
-  const disks = [...(report.disks ?? []), ...(report.pools ?? [])];
-  const arrays = [...(report.arrays ?? []), ...(report.pools ?? [])];
   return (
-    <>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-5">
-        <Measures report={report} />
-      </div>
-      <Facts>
-        <Fact label="watches.heard">{heard ? formatDate(heard) : t('watches.never')}</Fact>
-        <Fact label="machine.os">
-          {[report.system, report.host].filter(Boolean).join(' · ') || unsaid}
-        </Fact>
-        <Fact label="machine.kernel">{report.kernel ?? unsaid}</Fact>
-        <Fact label="watches.uptime">
-          {report.uptime === null ? unsaid : lasting(report.uptime)}
-        </Fact>
-        <Fact label="machine.load">
-          {report.load?.map((each) => formatNumber(each)).join(' · ') ?? unsaid}
-        </Fact>
-        <Fact label="watches.cores">{report.cores ?? unsaid}</Fact>
-        <Fact label="machine.resource.memory">
-          {report.memory_total === null ? unsaid : format.space(report.memory_total)}
-        </Fact>
-        <Fact label="watches.restart">
-          {report.restart === null ? unsaid : t(report.restart ? 'watches.yes' : 'watches.no')}
-        </Fact>
-        <Fact label="watches.units">
-          {report.units === null ? unsaid : report.units.join(', ') || t('watches.units.none')}
-        </Fact>
-        {arrays.length > 0 && (
-          <Fact label="watches.arrays">
-            {arrays.map((each) => `${each.name} ${each.state}`).join(' · ')}
+    <div className="flex flex-col gap-6">
+      {report && (
+        <Facts>
+          <Fact label="watches.heard">
+            {server.heard_at ? formatDate(server.heard_at) : t('watches.never')}
           </Fact>
-        )}
-      </Facts>
-      <Headed heading={t('machine.resource.io')}>
-        {disks.length === 0 && <p className="text-sm text-muted">{unsaid}</p>}
-        <ul className="flex flex-col gap-2 text-sm">
-          {disks.map(
-            (each) =>
-              each.share !== null && (
-                <li key={each.name} className="grid grid-cols-[1fr_1fr_auto] items-center gap-4">
-                  <span className="truncate">{each.name}</span>
-                  <Meter share={each.share} label={each.name} said={null} />
-                  <span className="text-right text-xs text-muted tabular-nums">
-                    {each.used == null || each.size == null
-                      ? '—'
-                      : format.taken(each.used, each.size)}
-                  </span>
-                </li>
-              ),
-          )}
-        </ul>
-      </Headed>
-      {report.dockers.map((each) => (
-        <Containers key={each.user} docker={each} />
-      ))}
-    </>
+          <Fact label="machine.os">
+            {[report.system, report.host].filter(Boolean).join(' · ') || unsaid}
+          </Fact>
+          <Fact label="machine.kernel">{report.kernel ?? unsaid}</Fact>
+          <Fact label="watches.uptime">
+            {report.uptime === null ? unsaid : lasting(report.uptime)}
+          </Fact>
+          <Fact label="machine.load">
+            {report.load?.map((each) => formatNumber(each)).join(' · ') ?? unsaid}
+          </Fact>
+          <Fact label="watches.cores">{report.cores ?? unsaid}</Fact>
+          <Fact label="machine.resource.memory">
+            {report.memory_total === null ? unsaid : format.space(report.memory_total)}
+          </Fact>
+          <Fact label="watches.restart">
+            {report.restart === null ? unsaid : t(report.restart ? 'watches.yes' : 'watches.no')}
+          </Fact>
+          <Fact label="watches.units">
+            {report.units === null ? unsaid : report.units.join(', ') || t('watches.units.none')}
+          </Fact>
+        </Facts>
+      )}
+      <Commands server={server} />
+      <Outages outages={server.outages} />
+    </div>
   );
 }
 

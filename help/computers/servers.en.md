@@ -15,7 +15,14 @@ The menu on the server's page offers {t:watches.edit} for the name, {t:docker.pa
 
 The command sets up the script `/usr/local/sbin/ponistra-server`, its secret address in `/etc/ponistra-server.conf`, a systemd timer and the service `ponistra-server-listen`. The script sends the state to Ponistra over HTTPS, and the service waits at the same address for a command, so both work behind a firewall too: only the server opens a connection. The server runs only {t:docker.start}, {t:docker.stop}, {t:docker.restart} and {t:docker.logs} of a container and {t:docker.restart} and {t:docker.logs} of a service, checks each name before it runs it and sends back how it ended. Ponistra does not sign in to the server and does not change the script by itself; the same command sets up a new version. A server whose script is older than commands says so loudly on its page and offers none until the install command is run there again.
 
-The page shows the processor, memory, disks (used / total in GB with a bar of how full) and network, the system, {t:watches.uptime}, the load, {t:watches.cores}, {t:watches.restart}, {t:watches.units}, {t:watches.arrays} (mdraid and ZFS) and Docker containers, also those of users who run Docker of their own (rootless), in a table for each user. The table holds those that run or failed; those stopped or ended in order wait apart below it under {t:docker.stoppedOnes}. A row ends in {t:docker.restart} for a container that runs, with {t:docker.stop} and {t:docker.logs} in {t:tree.actions} (⋯), and in {t:docker.start} for one that does not, with {t:docker.logs} in ⋯; the server does them within seconds and the log opens in a window. Each has its state, processor (in percent of the whole server) and memory, with all of them under {t:watches.total}. Processor and network are the average between two reports, so after the first there are none yet. What the server does not have or cannot read says {t:computers.unsaid}. Memory that ZFS uses as its cache counts as free.
+The server's page has the tabs of a Ponistra OS computer that it has the like of, under the same head:
+
+- {t:machine.page.overview}: its alerts, then the processor, memory, disks (read and written) and network of the last 90 minutes in the same four charts.
+- {t:docker.kind.containers}, only where the server runs Docker: its containers, also those of users who run Docker of their own (rootless), in a table for each user. The table holds those that run or failed; those stopped or ended in order wait apart below it under {t:docker.stoppedOnes}. A row ends in {t:docker.restart} for a container that runs, with {t:docker.stop} and {t:docker.logs} in {t:tree.actions} (⋯), and in {t:docker.start} for one that does not, with {t:docker.logs} in ⋯; the server does them within seconds and the log opens in a window. Each has its state, processor (in percent of the whole server) and memory, with all of them under {t:watches.total}.
+- {t:machine.page.storage}: its ZFS pools and mdraid arrays with their state, and its file systems, in GB with a bar of how full.
+- {t:machine.page.system}: the system, {t:watches.uptime}, the load, {t:watches.cores}, {t:watches.restart}, {t:watches.units}, the install and uninstall commands and the outages.
+
+Processor, disks and network are the average between two reports, so after the first there are none yet. A server whose script is older than the one Ponistra installs draws no disks and says loudly on its page to run the install command again. What the server does not have or cannot read says {t:computers.unsaid}. Memory that ZFS uses as its cache counts as free.
 
 The administrators are told of:
 
@@ -24,12 +31,12 @@ The administrators are told of:
 - {t:watches.wrong.memory}: a warning from 90 %, critical from 95 %, once it lasts 5 minutes.
 - {t:watches.wrong.array}: critical.
 - {t:watches.wrong.unit}: a warning, once it lasts 2 minutes.
-- {t:watches.wrong.container}: critical, once it lasts 2 minutes. A container somebody stopped or that ended in order is not a fault, nor is one run by hand without a restart policy and outside a Compose stack that ended, whatever its exit code.
+- {t:watches.wrong.container}: critical, once it lasts 2 minutes. A container somebody stopped or that ended in order is not a fault, nor is one without a restart policy that was run by hand or by `docker compose run` and ended, whatever its exit code.
 - {t:watches.wrong.unread}: a command on the server failed, a warning once it lasts 5 minutes.
 
 A disk and the memory are in order again only 2 percentage points below the limit. While the server does not report, the faults it last reported stay.
 
-The faults stand at the top of the server's page in the same shape as a Ponistra OS computer's alerts. A container's fault leads to its row and offers {t:docker.start} at the end of the line, with {t:docker.restart} and {t:docker.logs} in {t:tree.actions} (⋯); a failed service offers {t:docker.restart}, with {t:docker.logs} in ⋯. {t:machine.alert.ignore} is in the ⋯ of each: an ignored fault is not told any more, waits folded under {t:machine.alerts.ignored} and is heard again once it says something else (another state, or another severity of a disk or the memory) or clears and arises anew.
+The faults stand under {t:machine.alerts} on {t:machine.page.overview} in the same shape as a Ponistra OS computer's alerts. A container's fault leads to its row on {t:docker.kind.containers} and offers {t:docker.start} at the end of the line, with {t:docker.restart} and {t:docker.logs} in {t:tree.actions} (⋯); a failed service offers {t:docker.restart}, with {t:docker.logs} in ⋯. {t:machine.alert.ignore} is in the ⋯ of each: an ignored fault is not told any more, waits folded under {t:machine.alerts.ignored} and is heard again once it says something else (another state, or another severity of a disk or the memory) or clears and arises anew.
 
 ## Limits
 

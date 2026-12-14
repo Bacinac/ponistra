@@ -23,6 +23,8 @@ function runs(values: (number | null)[]): { from: number; values: number[] }[] {
 }
 
 const PAD = { top: 8, right: 8, bottom: 22, left: 76 };
+// What one character of the axis's text-xs tabular figures takes, so a long value fits left of it.
+const CHARACTER = 7;
 
 /** A series' colour beside its name. */
 export function Swatch({ index }: { index: number }) {
@@ -71,9 +73,12 @@ export function Plot({
 
   const count = times.length;
   const top = Math.max(whole ?? least, ...series.flatMap((each) => measured(each.values))) || 1;
-  const plotWidth = Math.max(width - PAD.left - PAD.right, 1);
+  const shares = [0, 0.5, 1];
+  const labels = shares.map((share) => format(top * share));
+  const left = Math.max(PAD.left, 8 + Math.max(...labels.map((each) => each.length)) * CHARACTER);
+  const plotWidth = Math.max(width - left - PAD.right, 1);
   const plotHeight = height - PAD.top - PAD.bottom;
-  const x = (index: number) => PAD.left + (count > 1 ? (index / (count - 1)) * plotWidth : 0);
+  const x = (index: number) => left + (count > 1 ? (index / (count - 1)) * plotWidth : 0);
   const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight;
   const days = count > 1 && times[count - 1].getTime() - times[0].getTime() > 86_400_000;
   const when = (date: Date) =>
@@ -81,8 +86,8 @@ export function Plot({
   const ticks = count > 1 ? [0, Math.floor((count - 1) / 2), count - 1] : [0];
 
   const pointed = (event: PointerEvent<SVGSVGElement>) => {
-    const left = event.clientX - event.currentTarget.getBoundingClientRect().left - PAD.left;
-    const index = Math.round((left / plotWidth) * (count - 1));
+    const from = event.clientX - event.currentTarget.getBoundingClientRect().left - left;
+    const index = Math.round((from / plotWidth) * (count - 1));
     setHover(count ? Math.max(0, Math.min(count - 1, index)) : null);
   };
 
@@ -99,24 +104,24 @@ export function Plot({
           onPointerDown={pointed}
           onPointerLeave={() => setHover(null)}
         >
-          {[0, 0.5, 1].map((share) => (
+          {shares.map((share, at) => (
             <g key={share}>
               <line
-                x1={PAD.left}
-                x2={PAD.left + plotWidth}
+                x1={left}
+                x2={left + plotWidth}
                 y1={y(top * share)}
                 y2={y(top * share)}
                 className="stroke-line"
                 strokeWidth={1}
               />
               <text
-                x={PAD.left - 6}
+                x={left - 6}
                 y={y(top * share)}
                 dy="0.32em"
                 textAnchor="end"
                 className="fill-muted text-xs tabular-nums"
               >
-                {format(top * share)}
+                {labels[at]}
               </text>
             </g>
           ))}

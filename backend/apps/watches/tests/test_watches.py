@@ -332,6 +332,9 @@ def told(**changed) -> str:
         "memory": "MemTotal:       1000 kB\nMemFree:    10 kB\nMemAvailable:    600 kB",
         "network": "Inter-|   Receive\n face |bytes\n"
         "    lo: 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0 0\n  eth0: 1000 0 0 0 0 0 0 0 500 0 0 0 0 0 0 0",
+        "io": "   8 0 sda 10 0 100 0 10 0 200 0 0 0 0\n   8 1 sda1 10 0 100 0 10 0 200 0 0 0 0\n"
+        " 259 0 nvme0n1 1 0 300 0 1 0 400 0 0 0 0\n 259 1 nvme0n1p1 1 0 300 0 1 0 400\n"
+        "   7 0 loop0 1 0 999 0 0 0 0 0 0 0 0\n   9 0 md0 1 0 999 0 1 0 999 0 0 0 0",
         "disks": "Filesystem Type 1024-blocks Used Available Capacity Mounted on\n"
         "/dev/sda1 ext4 110 50 50 50% /\ntmpfs tmpfs 10 10 0 100% /run",
         "arrays": "Personalities : [raid1]\nmd0 : active raid1 sdb1[1] sda1[0]\n"
@@ -366,9 +369,18 @@ def test_a_server_posts_its_state_and_the_next_report_measures_it(client, admin)
         "uptime": "1060.00 3000.00",
         "cpu": "cpu  130 0 100 870 0 0 0 0 0 0\ncpu0 1\ncpu1 1",
         "network": "  eth0: 4000 0 0 0 0 0 0 0 3500 0 0 0 0 0 0 0",
+        "io": "8 0 sda 10 0 220 0 10 0 440 0 0 0 0\n259 0 nvme0n1 1 0 300 0 1 0 400 0 0 0 0",
     }
-    post(told(**later))
-    read = client.get(own).json()["report"]
+    post(told(**later, version="3"))
+    whole = client.get(own).json()
+    read = whole["report"]
+    assert (read["receive"], read["send"]) == (50.0, 50.0)
+    # 120 and 240 sectors of 512 bytes in a minute; the partition and the array are not counted.
+    assert (read["read"], read["write"]) == (1024.0, 2048.0)
+    assert whole["older"] is False
+    assert [
+        (each["cpu"], each["memory"], each["read"], each["send"]) for each in whole["points"]
+    ] == [(None, 400 * 1024, None, None), (30.0, 400 * 1024, 1024.0, 50.0)]
     assert (read["system"], read["cores"], read["restart"]) == ("Ubuntu 22.04.5 LTS", 2, False)
     assert (read["cpu"], read["memory"], read["network"]) == (30.0, 40.0, 100.0)
     assert (read["memory_used"], read["memory_total"]) == (400 * 1024, 1000 * 1024)
@@ -463,12 +475,20 @@ def test_a_container_run_once_without_a_policy_to_restart_it_is_no_fault():
     read = report.read(
         told(
             containers="/once|exited|1|false||no|\n/stack|exited|1|false||no|shop\n"
+            "/run|exited|1|false||no|shop|True\n/service|exited|1|false||no|shop|\n"
             "/kept|exited|1|false||unless-stopped|\n/old|exited|1|false|"
         ),
         {},
     )
     failed = {each["name"]: each["failed"] for each in read["containers"]}
-    assert failed == {"once": False, "stack": True, "kept": True, "old": True}
+    assert failed == {
+        "once": False,
+        "stack": True,
+        "run": False,
+        "service": True,
+        "kept": True,
+        "old": True,
+    }
     assert read["version"] is None
     assert report.read(told(version="2"), {})["version"] == 2
 

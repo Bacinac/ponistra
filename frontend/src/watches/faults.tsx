@@ -12,7 +12,8 @@ export function ServerFaults({ server }: { server: Server }) {
   const { t } = useI18n();
   if (server.faults.length + server.ignored.length === 0) return null;
   return (
-    <section className={card} aria-label={t('computers.urgent')}>
+    <section className={card} aria-label={t('machine.alerts')}>
+      <h2 className="text-base font-semibold">{t('machine.alerts')}</h2>
       {server.faults.length > 0 && (
         <ul className="flex flex-col gap-2">
           {server.faults.map((each) => (
@@ -50,7 +51,11 @@ function Line({
     <FaultLine
       critical={fault.severity === 'critical'}
       text={said(fault.kind, fault.detail, fault.name)}
-      to={fault.kind === 'container' ? `#container-${fault.name}` : undefined}
+      to={
+        fault.kind === 'container'
+          ? `/computers/servers/${server}/containers#container-${fault.name}`
+          : undefined
+      }
       since={fault.since}
       actions={
         <ServerFaultActions

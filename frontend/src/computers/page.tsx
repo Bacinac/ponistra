@@ -52,7 +52,7 @@ import { WatchView } from '../watches/page';
 import { RemoveWatches } from '../watches/parts';
 import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
 import { AlarmsView } from './alarms';
-import { Cards, Congestion, described, raised, replacedBy, StatusSaid } from './cards';
+import { Cards, Congestion, described, raised, replacedBy } from './cards';
 import {
   refusalText,
   useCarriers,
@@ -141,7 +141,7 @@ export function ComputersPage() {
             element={data.can_add ? <WatchView /> : <Navigate to="/computers" replace />}
           />
           <Route
-            path="servers/:id"
+            path="servers/:id/*"
             element={data.can_add ? <ServerView /> : <Navigate to="/computers" replace />}
           />
           <Route path=":id/*" element={<Opened listed={data} />} />
@@ -509,7 +509,6 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const cloud = useCloud(detail.id, backups, search.get('refused'), t);
   const guests = useMatch('/computers/:id/guests') !== null;
   const carriers = useCarriers(detail.id, guests).data;
-  const status = useSummary(detail.connected).data?.[detail.id]?.status;
   const quiet = useQuiet(detail.id);
   const rename = (
     <MenuItem
@@ -575,7 +574,6 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
             )}
           </>
         }
-        under={status && <StatusSaid status={status} />}
         menu={rename}
         actions={
           <ActionsMenu>

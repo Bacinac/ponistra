@@ -15,7 +15,14 @@ Izbornik na stranici servera nudi {t:watches.edit} za naziv, {t:docker.pause} i 
 
 Naredba postavlja skriptu `/usr/local/sbin/ponistra-server`, njezinu tajnu adresu u `/etc/ponistra-server.conf`, systemd timer i uslugu `ponistra-server-listen`. Skripta šalje stanje HTTPS-om prema Ponistri, a usluga na istoj adresi čeka naredbu, pa oboje radi i iza vatrozida: vezu otvara samo server. Server izvršava samo {t:docker.start}, {t:docker.stop}, {t:docker.restart} i {t:docker.logs} kontejnera te {t:docker.restart} i {t:docker.logs} usluge, svako ime provjeri prije izvršavanja i javi kako je završilo. Ponistra na server ne ulazi i skriptu ne mijenja sama; novu verziju postavlja ista naredba. Server sa skriptom starijom od naredbi to glasno kaže na svojoj stranici i ne nudi nijednu dok se na njemu ponovno ne pokrene naredba za instalaciju.
 
-Stranica pokazuje procesor, memoriju, diskove (zauzeto / ukupno u GB s trakom punjenja) i mrežu, sustav, {t:watches.uptime}, opterećenje, {t:watches.cores}, {t:watches.restart}, {t:watches.units}, {t:watches.arrays} (mdraid i ZFS) i Docker kontejnere, također one korisnika koji imaju vlastiti Docker (rootless), za svakog korisnika u svojoj tablici. U tablici su oni koji rade ili su u kvaru; zaustavljeni i oni koji su uredno završili čekaju odvojeno ispod nje pod {t:docker.stoppedOnes}. Redak završava s {t:docker.restart} za kontejner koji radi, a {t:docker.stop} i {t:docker.logs} su u {t:tree.actions} (⋯), te s {t:docker.start} za onaj koji ne radi, a {t:docker.logs} je u ⋯; server ih izvrši u nekoliko sekundi, a zapis se otvara u prozoru. Uz svaki su stanje, procesor (u postotku cijelog servera) i memorija, a zbroj svih je pod {t:watches.total}. Procesor i mreža su prosjek između dva javljanja, pa ih nakon prvog još nema. Što server nema ili ne može pročitati, piše {t:computers.unsaid}. Memorija koju ZFS koristi kao predmemoriju računa se kao slobodna.
+Stranica servera ima kartice računala s Ponistra OS-om koje ima i on, pod istim zaglavljem:
+
+- {t:machine.page.overview}: njegova upozorenja, zatim procesor, memorija, diskovi (čitanje i pisanje) i mreža zadnjih 90 minuta u ista četiri grafa.
+- {t:docker.kind.containers}, samo gdje server ima Docker: njegovi kontejneri, također oni korisnika koji imaju vlastiti Docker (rootless), za svakog korisnika u svojoj tablici. U tablici su oni koji rade ili su u kvaru; zaustavljeni i oni koji su uredno završili čekaju odvojeno ispod nje pod {t:docker.stoppedOnes}. Redak završava s {t:docker.restart} za kontejner koji radi, a {t:docker.stop} i {t:docker.logs} su u {t:tree.actions} (⋯), te s {t:docker.start} za onaj koji ne radi, a {t:docker.logs} je u ⋯; server ih izvrši u nekoliko sekundi, a zapis se otvara u prozoru. Uz svaki su stanje, procesor (u postotku cijelog servera) i memorija, a zbroj svih je pod {t:watches.total}.
+- {t:machine.page.storage}: njegovi ZFS bazeni i mdraid polja sa stanjem te datotečni sustavi, u GB s trakom punjenja.
+- {t:machine.page.system}: sustav, {t:watches.uptime}, opterećenje, {t:watches.cores}, {t:watches.restart}, {t:watches.units}, naredbe za instalaciju i uklanjanje te prekidi.
+
+Procesor, diskovi i mreža su prosjek između dva javljanja, pa ih nakon prvog još nema. Server sa skriptom starijom od one koju Ponistra postavlja ne crta diskove i na svojoj stranici glasno kaže da se na njemu ponovno pokrene naredba za instalaciju. Što server nema ili ne može pročitati, piše {t:computers.unsaid}. Memorija koju ZFS koristi kao predmemoriju računa se kao slobodna.
 
 Administratorima se dojavljuje:
 
@@ -24,12 +31,12 @@ Administratorima se dojavljuje:
 - {t:watches.wrong.memory}: upozorenje od 90 %, kritično od 95 %, kad traje 5 minuta.
 - {t:watches.wrong.array}: kritično.
 - {t:watches.wrong.unit}: upozorenje, kad traje 2 minute.
-- {t:watches.wrong.container}: kritično, kad traje 2 minute. Kontejner koji je netko zaustavio ili koji je uredno završio nije kvar, kao ni onaj pokrenut ručno bez politike ponovnog pokretanja i izvan Compose stoga koji je završio, s kojim god izlaznim kodom.
+- {t:watches.wrong.container}: kritično, kad traje 2 minute. Kontejner koji je netko zaustavio ili koji je uredno završio nije kvar, kao ni onaj bez politike ponovnog pokretanja koji je pokrenut ručno ili s `docker compose run` i završio, s kojim god izlaznim kodom.
 - {t:watches.wrong.unread}: naredba na serveru nije uspjela, upozorenje kad traje 5 minuta.
 
 Disk i memorija opet su u redu tek 2 postotna boda ispod granice. Dok se server ne javlja, kvarovi koje je zadnje javio ostaju.
 
-Kvarovi stoje na vrhu stranice servera u istom obliku kao upozorenja računala s Ponistra OS-om. Kvar kontejnera vodi na njegov redak i nudi {t:docker.start} na kraju retka, a {t:docker.restart} i {t:docker.logs} u {t:tree.actions} (⋯); usluga koja je pala nudi {t:docker.restart}, a {t:docker.logs} u ⋯. U ⋯ svakog je {t:machine.alert.ignore}: zanemareni kvar se više ne dojavljuje, čeka sklopljen pod {t:machine.alerts.ignored} i opet se čuje kad kaže nešto drugo (drugo stanje, ili drugu razinu za disk i memoriju) ili kad prestane pa nastane iznova.
+Kvarovi stoje pod {t:machine.alerts} na kartici {t:machine.page.overview} u istom obliku kao upozorenja računala s Ponistra OS-om. Kvar kontejnera vodi na njegov redak na kartici {t:docker.kind.containers} i nudi {t:docker.start} na kraju retka, a {t:docker.restart} i {t:docker.logs} u {t:tree.actions} (⋯); usluga koja je pala nudi {t:docker.restart}, a {t:docker.logs} u ⋯. U ⋯ svakog je {t:machine.alert.ignore}: zanemareni kvar se više ne dojavljuje, čeka sklopljen pod {t:machine.alerts.ignored} i opet se čuje kad kaže nešto drugo (drugo stanje, ili drugu razinu za disk i memoriju) ili kad prestane pa nastane iznova.
 
 ## Ograničenja
 

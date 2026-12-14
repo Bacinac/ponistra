@@ -4,12 +4,11 @@ import { useNavigate } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { StateDot } from '../machines/Line';
 import { table } from '../machines/parts';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
+import { PageHead } from '../pageHead';
 import { CopyButton } from '../vault/parts';
 import {
-  dotOf,
   lasting,
   useChanged,
   useRemoved,
@@ -39,18 +38,23 @@ export function WatchHead({
   const removed = useRemoved();
   const [removing, setRemoving] = useState(false);
   const failure = changed.error ?? removed.error;
+  const edit = <MenuItem icon={Pencil} label={t('watches.edit')} onSelect={onEdit} />;
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StateDot state={dotOf(watch)} />
-        <h1 className="text-lg font-semibold">{watch.name}</h1>
-        <span className={`text-sm ${watch.state === 'down' ? 'text-danger' : 'text-muted'}`}>
-          {words(watch)}
-          {watch.since && ` · ${t('watches.since')} ${formatDate(watch.since)}`}
-        </span>
-        <span className="ml-auto">
+      <PageHead
+        title={watch.name}
+        state={
+          <span
+            className={`text-sm ${watch.state === 'down' ? 'text-danger' : watch.state === 'up' ? 'text-accent' : 'text-muted'}`}
+          >
+            {words(watch)}
+            {watch.since && ` · ${t('watches.since')} ${formatDate(watch.since)}`}
+          </span>
+        }
+        menu={edit}
+        actions={
           <ActionsMenu>
-            <MenuItem icon={Pencil} label={t('watches.edit')} onSelect={onEdit} />
+            {edit}
             <MenuItem
               icon={watch.paused ? Play : Pause}
               label={t(watch.paused ? 'docker.unpause' : 'docker.pause')}
@@ -63,8 +67,8 @@ export function WatchHead({
               onSelect={() => setRemoving(true)}
             />
           </ActionsMenu>
-        </span>
-      </div>
+        }
+      />
       {failure && (
         <p role="alert" className="text-sm text-danger">
           {watchError(failure, t)}

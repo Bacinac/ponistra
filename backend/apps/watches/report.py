@@ -29,6 +29,10 @@ VIRTUAL = {"tmpfs", "devtmpfs", "overlay", "squashfs", "efivarfs", "ramfs", "iso
 INNER = re.compile(
     r"lo$|veth|br-|docker|virbr|vmbr|fw(br|pr|ln)|tap|tun|wg|bond|ifb|cali|flannel|cni"
 )
+# Block devices that are no disk of their own or count another's traffic again.
+NOT_DISKS = re.compile(r"(loop|ram|zram|dm-|md|sr|fd|nbd|zd)\d")
+# /proc/diskstats counts in sectors of 512 bytes, whatever the disk's own.
+SECTOR = 512
 MARK = "#ponistra "
 
 
@@ -80,14 +84,35 @@ def _arc(text: str) -> int:
     return max(0, int(sizes["size"]) - int(sizes["c_min"]))
 
 
-def _network(text: str) -> int:
-    total = 0
+def _network(text: str) -> dict:
+    """The bytes received and sent since the start over the interfaces that leave the server."""
+    received = sent = 0
     for line in text.splitlines():
         name, colon, counted = line.partition(":")
         if colon and not INNER.match(name.strip()) and "." not in name:
             values = counted.split()
-            total += int(values[0]) + int(values[8])
-    return total
+            received += int(values[0])
+            sent += int(values[8])
+    return {"received": received, "sent": sent}
+
+
+def _io(text: str) -> dict:
+    """The bytes read and written since the start by the whole disks; a partition (`sda1`,
+    `nvme0n1p1`) is counted in its disk already."""
+    devices = {}
+    for line in text.splitlines():
+        values = line.split()
+        if len(values) >= 10 and not NOT_DISKS.match(values[2]):
+            devices[values[2]] = (int(values[5]), int(values[9]))
+    disks = [
+        counted
+        for name, counted in devices.items()
+        if not any(re.fullmatch(rf"{re.escape(other)}p?\d+", name) for other in devices)
+    ]
+    return {
+        "read": sum(read for read, _ in disks) * SECTOR,
+        "written": sum(written for _, written in disks) * SECTOR,
+    }
 
 
 def _disks(text: str) -> list[dict]:
@@ -161,12 +186,15 @@ PASSING = re.compile(r"-run-[0-9a-f]{12}$")
 def _containers(text: str) -> list[dict]:
     found = []
     for line in filter(None, text.splitlines()):
-        # A script installed before the restart policy and the stack were told sends five fields.
-        name, state, code, killed, health, policy, stack = (line.split("|") + [None, None])[:7]
+        # An older script sends five fields, or seven before the one-off mark was told.
+        fields = (line.split("|") + [None] * 3)[:8]
+        name, state, code, killed, health, policy, stack, oneoff = fields
         if passing := PASSING.search(name) is not None:
             health = ""
-        # Run by hand without a policy to restart it, it ended because its work did.
-        once = policy in ("", "no") and not stack and state == "exited" and killed != "true"
+        # Run by hand or by `docker compose run` without a policy to restart it, it ended because
+        # its work did, whatever its code says of that work.
+        alone = not stack or oneoff == "True"
+        once = policy in ("", "no") and alone and state == "exited" and killed != "true"
         broken = (
             not passing
             and not once
@@ -214,8 +242,13 @@ def read(sent: str, before: dict) -> dict:
         "uptime": of("uptime", lambda said: float(said.split()[0])),
         "idle": cpu and cpu["idle"],
         "all": cpu and cpu["all"],
-        "network": of("network", _network),
     }
+    network, io = of("network", _network), of("io", _io)
+    counters["received"] = network and network["received"]
+    counters["sent"] = network and network["sent"]
+    counters["network"] = network and network["received"] + network["sent"]
+    counters["read"] = io and io["read"]
+    counters["written"] = io and io["written"]
     was = before.get("counters", {})
     idle, spent = _rate(counters, was, "idle"), _rate(counters, was, "all")
     memory, arc = of("memory", _meminfo), of("arc", _arc)
@@ -243,6 +276,10 @@ def read(sent: str, before: dict) -> dict:
         "memory_used": memory and memory["total"] - memory["available"],
         "memory_total": memory and memory["total"],
         "network": _rate(counters, was, "network"),
+        "receive": _rate(counters, was, "received"),
+        "send": _rate(counters, was, "sent"),
+        "read": _rate(counters, was, "read"),
+        "write": _rate(counters, was, "written"),
         "disks": disks,
         "arrays": of("arrays", _arrays),
         "pools": pools,

@@ -17,35 +17,44 @@ export function Storage({ base }: { base: boolean }) {
 }
 
 function Filesystems() {
-  const { t } = useI18n();
-  const format = useFormats();
   const resources = useResources();
   return (
+    <Loaded query={resources}>
+      {({ filesystems }) => <FilesystemTable filesystems={filesystems} />}
+    </Loaded>
+  );
+}
+
+/** File systems by where they are mounted, a machine's or a server's without Ponistra OS. */
+export function FilesystemTable({
+  filesystems,
+}: {
+  filesystems: { path: string; size: number; avail: number }[];
+}) {
+  const { t } = useI18n();
+  const format = useFormats();
+  return (
     <Headed heading={t('machine.filesystems')}>
-      <Loaded query={resources}>
-        {({ filesystems }) => (
-          <div className="overflow-x-auto">
-            <table className={table}>
-              <thead>
-                <tr>
-                  <th>{t('machine.data.name')}</th>
-                  <th className="text-right!">{t('machine.size')} GB</th>
-                  <SpaceHead />
-                </tr>
-              </thead>
-              <tbody>
-                {filesystems.map((each) => (
-                  <tr key={each.path}>
-                    <td className="font-mono text-xs">{each.path}</td>
-                    <td className={amount}>{format.gb(each.size)}</td>
-                    <Space label={each.path} used={each.size - each.avail} free={each.avail} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Loaded>
+      <div className="overflow-x-auto">
+        <table className={table}>
+          <thead>
+            <tr>
+              <th>{t('machine.data.name')}</th>
+              <th className="text-right!">{t('machine.size')} GB</th>
+              <SpaceHead />
+            </tr>
+          </thead>
+          <tbody>
+            {filesystems.map((each) => (
+              <tr key={each.path}>
+                <td className="font-mono text-xs">{each.path}</td>
+                <td className={amount}>{format.gb(each.size)}</td>
+                <Space label={each.path} used={each.size - each.avail} free={each.avail} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Headed>
   );
 }

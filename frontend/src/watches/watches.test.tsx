@@ -126,7 +126,7 @@ function show(at: string) {
             <Route path="/computers/new" element={<NewServer onClose={() => {}} />} />
             <Route path="/computers/watches" element={<WatchList />} />
             <Route path="/computers/watches/:id" element={<WatchView />} />
-            <Route path="/computers/servers/:id" element={<ServerView />} />
+            <Route path="/computers/servers/:id/*" element={<ServerView />} />
           </Routes>
         </MemoryRouter>
       </I18nProvider>
@@ -260,14 +260,24 @@ test('A server without Ponistra OS is a line like the others, and its page tells
     expect(within(line).getByText(shown)).toBeTruthy();
   expect(screen.getByText('Disk se puni · / · 96 %')).toBeTruthy();
   await user.click(within(line).getByRole('link', { name: 'Daleki' }));
+  // Its page has the tabs of a Ponistra OS machine it has the like of.
+  const tabs = await screen.findByRole('navigation', { name: 'Stranice računala' });
+  expect(
+    within(tabs)
+      .getAllByRole('link')
+      .map((each) => each.textContent),
+  ).toEqual(['Pregled', 'Kontejneri', 'Prostor', 'Sustav']);
+  await user.click(within(tabs).getByRole('link', { name: 'Sustav' }));
   expect(await screen.findByText(`curl -fsS ${HEARD}/install | sudo sh`)).toBeTruthy();
   expect(screen.getByText('2 d 3 h')).toBeTruthy();
-  // The line's disk above and the disk in the list below.
-  expect(screen.getAllByText('96 / 100 GB')).toHaveLength(2);
-  const staging = screen.getByRole('table', { name: 'Kontejneri · ts-staging' });
+  expect(screen.getAllByText('Nije javljeno')).toHaveLength(2);
+  await user.click(within(tabs).getByRole('link', { name: 'Prostor' }));
+  const root = (await screen.findByText('/')).closest('tr')!;
+  expect(root.textContent).toMatch(/^\/100[,.]?0*96[,.]?0*4[,.]?0*$/);
+  await user.click(within(tabs).getByRole('link', { name: 'Kontejneri' }));
+  const staging = await screen.findByRole('table', { name: 'Kontejneri · ts-staging' });
   expect(within(staging).getByText('nezdrav')).toBeTruthy();
   expect(within(staging).getAllByText('12,5 %')).toHaveLength(2);
-  expect(screen.getAllByText('Nije javljeno')).toHaveLength(2);
 });
 
 test("A server's containers that run or failed have their actions in the row, and those stopped wait apart", async () => {
@@ -313,7 +323,7 @@ test("A server's containers that run or failed have their actions in the row, an
       state: 'waiting',
     }),
   });
-  const user = show('/computers/servers/3');
+  const user = show('/computers/servers/3/containers');
   const table = await screen.findByRole('table', { name: 'Kontejneri · ts-staging' });
   const rows = within(table).getAllByRole('row');
   const app = rows.find((row) => row.id === 'container-ts-staging/app')!;
@@ -373,9 +383,9 @@ test('A fault of a server without Ponistra OS leads to its container, acts on it
     }),
   });
   const user = show('/computers/servers/3');
-  const urgent = within(await screen.findByRole('region', { name: 'Traži pozornost' }));
+  const urgent = within(await screen.findByRole('region', { name: 'Upozorenja' }));
   const shop = urgent.getByRole('link', { name: /Kontejner ne radi · shop/ });
-  expect(shop.getAttribute('href')).toBe('#container-shop');
+  expect(shop.getAttribute('href')).toBe('/computers/servers/3/containers#container-shop');
   const lines = urgent.getAllByRole('listitem');
   expect(within(lines[0]).getAllByRole('button')[0].textContent).toBe('Pokreni');
   await user.click(within(lines[0]).getByRole('button', { name: 'Radnje' }));
@@ -413,6 +423,39 @@ test('A server whose script is older than commands says so and acts on nothing',
   });
   show('/computers/servers/3');
   expect((await screen.findByRole('alert')).textContent).toMatch(/^Ponovno pokrenite naredbu/);
-  const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
+  const urgent = within(screen.getByRole('region', { name: 'Upozorenja' }));
   expect(urgent.getByRole('button', { name: 'Pokreni' })).toHaveProperty('disabled', true);
+});
+
+test("A server's overview draws its load as a machine's, and an older script says what it lacks", async () => {
+  const point = (at: string, read: number | null) => ({
+    at,
+    cpu: 20,
+    memory: 5e8,
+    read,
+    write: read,
+    receive: 1e3,
+    send: 2e3,
+  });
+  const opened = {
+    ...server,
+    faults: [],
+    ignored: [],
+    listening: true,
+    outdated: false,
+    older: true,
+    address: HEARD,
+    outages: [],
+    commands: [],
+    points: [point('2026-12-14T15:00:00Z', null), point('2026-12-14T15:01:00Z', 4e6)],
+  };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [opened] }),
+    'GET /api/watches/:id': () => opened,
+  });
+  show('/computers/servers/3');
+  const load = await screen.findByRole('region', { name: 'Opterećenje' });
+  expect(within(load).getByText('Diskovi')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toMatch(/promet njegovih diskova/);
 });

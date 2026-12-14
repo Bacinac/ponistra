@@ -3847,7 +3847,6 @@ export const hr = {
   'watches.total': 'Ukupno',
   'watches.units': 'Pali servisi',
   'watches.units.none': 'Nijedan',
-  'watches.arrays': 'Polja diskova',
   'watches.install': 'Naredba za instalaciju na serveru',
   'watches.uninstall': 'Naredba za uklanjanje sa servera',
   'watches.machine': 'Sustav',
@@ -3865,6 +3864,8 @@ export const hr = {
   'watches.error.not_listening': 'Server sada ne prima naredbe.',
   'watches.outdated':
     'Ponovno pokrenite naredbu za instalaciju na ovom serveru kako biste odavde pokretali, ponovno pokretali i čitali dnevnike njegovih kontejnera i usluga.',
+  'watches.older':
+    'Ponovno pokrenite naredbu za instalaciju na ovom serveru kako biste ovdje vidjeli promet njegovih diskova i kako bi se završeno jednokratno pokretanje razlikovalo od kontejnera koji je pao.',
   'watches.notListening':
     'Server ne prima naredbe: na njemu ne radi usluga ponistra-server-listen.',
   'watches.command.waiting': 'Čeka server',

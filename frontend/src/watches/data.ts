@@ -111,7 +111,8 @@ export interface Report {
 }
 
 /** `listening` says the server's `ponistra-server listen` waits for commands, `outdated` that
- * its script is older than commands; `ignored` are its faults its administrators ignore. */
+ * its script is older than commands and `older` that it is older than the one Ponistra installs;
+ * `ignored` are its faults its administrators ignore. */
 export type Server = Base & {
   kind: 'server';
   report: Report | null;
@@ -119,7 +120,20 @@ export type Server = Base & {
   ignored: ServerFault[];
   listening: boolean;
   outdated: boolean;
+  older: boolean;
 };
+
+/** A server's load at one time as a machine's charts draw it, `memory` in bytes; null where its
+ * report did not measure it. */
+export interface ServerPoint {
+  at: string;
+  cpu: number | null;
+  memory: number | null;
+  read: number | null;
+  write: number | null;
+  receive: number | null;
+  send: number | null;
+}
 
 export type CommandOf = 'container' | 'unit';
 export type CommandAction = 'start' | 'stop' | 'restart' | 'logs';
@@ -153,6 +167,7 @@ export type Opened<W extends Watch = Watch> = W & {
   address: string | null;
   outages: Outage[];
   commands?: ServerCommand[];
+  points?: ServerPoint[];
 };
 
 const KEY = ['watches'];

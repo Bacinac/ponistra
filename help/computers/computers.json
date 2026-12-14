@@ -19,9 +19,9 @@
     "computers.status.down"
   ],
   "describes": {
-    "frontend/src/computers/page.tsx#ComputersPage": "c04c6d45bbd7",
+    "frontend/src/computers/page.tsx#ComputersPage": "20f9acfab92d",
     "frontend/src/computers/page.tsx#Side": "ab54010021ff",
-    "frontend/src/computers/page.tsx#Pages": "7b4949d84024",
+    "frontend/src/computers/page.tsx#Pages": "2689f3fece6a",
     "frontend/src/computers/page.tsx#PeopleList": "a758dd4cc98d",
     "frontend/src/computers/page.tsx#SecretPart": "5b8ebeceb6df",
     "frontend/src/computers/page.tsx#RemoveDialog": "1ba9d5153a08",
