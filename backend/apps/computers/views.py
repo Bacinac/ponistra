@@ -25,7 +25,7 @@ from apps.locations.guests import named
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
-from . import faults, link, machine, seat, streams
+from . import alerts, faults, link, machine, seat, streams
 from .models import Code, Computer, Manager, Opening, Order, Person, Taskbar, by_title
 
 CHANGES = ("POST", "DELETE")
@@ -136,6 +136,7 @@ def _described(found: Computer, replaced: dict) -> dict:
         "agent": found.agent,
         "facts": found.facts,
         "alerts": found.alerts,
+        "ignored": found.ignored,
         "enrolled_at": found.enrolled_at,
         "left_at": found.left_at,
         "recovery_key_at": found.recovery_key_at,
@@ -281,11 +282,18 @@ def _silenced(user, pk, given: dict) -> None:
     found = managed(user, pk)
     quiet = given.get("quiet", found.quiet)
     guests = given.get("quiet_guests", found.quiet_guests)
-    if not isinstance(quiet, bool) or not isinstance(guests, list):
+    ignored = given.get("ignored", list(found.ignored))
+    if (
+        not isinstance(quiet, bool)
+        or not isinstance(guests, list)
+        or not isinstance(ignored, list)
+        or not all(isinstance(each, str) for each in ignored)
+    ):
         raise Refused(400, "invalid_request")
     found.quiet, found.quiet_guests = quiet, sorted({named(each) for each in guests})
+    found.ignored = alerts.ignoring(found, ignored)
     with transaction.atomic():
-        found.save(update_fields=["quiet", "quiet_guests"])
+        found.save(update_fields=["quiet", "quiet_guests", "ignored"])
         faults.silenced(found)
 
 
@@ -293,14 +301,15 @@ def _silenced(user, pk, given: dict) -> None:
 async def computer(request, pk):
     """The computer, its managers and who opened its secrets; PATCH sets a workstation's taskbar
     and sends it to it, or whether a server's managers hear when it (`quiet`) or a guest
-    (`quiet_guests`) goes down; DELETE removes it from Ponistra with its key and password,
-    which ends its link."""
+    (`quiet_guests`) goes down and which of its raised alerts they ignore (`ignored`, their ids);
+    DELETE removes it from Ponistra with its key and password, which ends its link."""
     if request.method == "DELETE":
         await database(_removed)(request.user, pk)
         await link.dropped(pk)
         return HttpResponse(status=204)
-    if request.method == "PATCH" and body(request).keys() & {"quiet", "quiet_guests"}:
+    if request.method == "PATCH" and body(request).keys() & {"quiet", "quiet_guests", "ignored"}:
         await database(_silenced)(request.user, pk, body(request))
+        faults.changed()
         return HttpResponse(status=204)
     if request.method == "PATCH":
         found, apps = await database(_changed)(request.user, pk, body(request))

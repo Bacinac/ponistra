@@ -60,6 +60,8 @@ class Computer(models.Model):
     # Whether its managers hear when it, or which of its guests, goes down (AL2).
     quiet = models.BooleanField(default=False)
     quiet_guests = models.JSONField(default=list)
+    # What each ignored alert said when it was ignored, by the alert's id.
+    ignored = models.JSONField(default=dict)
     # What the server itself watches and tells Telegram of (AL4): `ponistra`, and in `computers`
     # the address of each other server by its id.
     watches = models.JSONField(default=dict)

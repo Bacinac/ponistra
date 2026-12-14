@@ -2,14 +2,16 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useI18n } from '../i18n';
 import { useAlerts } from './api';
-import { Fault, Place, placeOf } from './Fault';
+import { Fault, ignoredIn, Place, placeOf } from './Fault';
 import { card, Failure } from './parts';
+import { useSlots } from './slots';
 
 /** What needs the machine's manager now, or of it what is settled on the page `at`; nothing while
- * nothing does. */
+ * nothing does. What its managers ignore stays folded under the rest, on the overview alone. */
 export function Alerts({ at }: { at?: string }) {
   const { t } = useI18n();
   const alerts = useAlerts();
+  const { ignoring } = useSlots();
   if (!alerts.data) return <Failure error={alerts.error} />;
   const raised = alerts.data
     .filter((alert) => !alert.cleared_at && (at === undefined || placeOf(alert) === at))
@@ -18,15 +20,31 @@ export function Alerts({ at }: { at?: string }) {
         Number(b.severity === 'critical') - Number(a.severity === 'critical') ||
         b.raised_at.localeCompare(a.raised_at),
     );
-  if (raised.length === 0) return null;
+  const heard = raised.filter((alert) => !ignoredIn(ignoring, alert));
+  const ignored = at === undefined ? raised.filter((alert) => ignoredIn(ignoring, alert)) : [];
+  if (heard.length + ignored.length === 0) return null;
   return (
     <section className={card} aria-label={t('machine.alerts')}>
       {at === undefined && <h2 className="text-base font-semibold">{t('machine.alerts')}</h2>}
-      <ul className="flex flex-col gap-2">
-        {raised.map((alert) => (
-          <Fault key={alert.id} alert={alert} />
-        ))}
-      </ul>
+      {heard.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {heard.map((alert) => (
+            <Fault key={alert.id} alert={alert} />
+          ))}
+        </ul>
+      )}
+      {ignored.length > 0 && (
+        <details className="text-sm">
+          <summary className="text-muted">
+            {t('machine.alerts.ignored')} ({ignored.length})
+          </summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {ignored.map((alert) => (
+              <Fault key={alert.id} alert={alert} />
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }

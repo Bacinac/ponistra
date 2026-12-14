@@ -9,6 +9,9 @@ export const hr = {
   'machine.loading': 'Učitavanje…',
   'machine.alerts': 'Upozorenja',
   'machine.alerts.cleared': 'Riješeno u zadnjih 30 dana',
+  'machine.alert.ignore': 'Zanemari',
+  'machine.alert.heed': 'Prestani zanemarivati',
+  'machine.alerts.ignored': 'Zanemareno',
   'machine.alert.warning': 'Upozorenje',
   'machine.alert.critical': 'Kritično',
   'machine.role': 'Uloga',
@@ -23,7 +26,6 @@ export const hr = {
   'machine.role.ponistraUrl': 'Adresa Ponistre',
   'machine.role.stage': 'Pripremi',
   'machine.image.job.role': 'Promjena uloge',
-  'machine.transfer': 'Premještanje na drugo računalo',
   'machine.transfer.receive': 'Primi goste',
   'machine.transfer.receiveText':
     'Ovo računalo otvara svoj Incus računalu kojem date token, za jedan prijenos unutar sat vremena.',

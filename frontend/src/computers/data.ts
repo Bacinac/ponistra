@@ -57,6 +57,8 @@ export interface Computer {
   agent: string;
   facts: Facts;
   alerts: Alert[];
+  /** What each alert its managers ignore said when it was ignored, by its id. */
+  ignored: Record<string, string>;
   enrolled_at: string;
   left_at: string | null;
   recovery_key_at: string | null;
@@ -354,7 +356,7 @@ export const useWorkstation = (id: string) =>
   );
 
 export const useQuiet = (id: string) =>
-  useChanged((change: { quiet?: boolean; quiet_guests?: string[] }) =>
+  useChanged((change: { quiet?: boolean; quiet_guests?: string[]; ignored?: string[] }) =>
     patchJson<void>(`/api/computers/${id}`, change),
   );
 

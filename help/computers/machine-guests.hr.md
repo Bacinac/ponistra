@@ -9,7 +9,7 @@
 1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} i {t:machine.recipes.build}; bez njih stranica kaže {t:machine.guests.none}
    U Ponistri koja radi kao par glavne i pričuvne instalacije, gosti koji je nose stoje prvi, u skupini {t:machine.guests.ponistra}, a uz stanje svaki nosi svoju ulogu: {t:machine.guest.role.primary} je gost koji drži adresu para, {t:machine.guest.role.standby} gost na adresi pričuvne instalacije. Uloga se mijenja sama kad pričuva preuzme ili se glavna vrati, bez osvježavanja stranice. Na vlastitoj stranici poslužitelja, bez Ponistre, te skupine nema.
 2. Ispod imena gosta piše što na njemu radi i, za radno okruženje, čije je. Stupac {t:machine.state} pokazuje radi li; gost kojeg je netko zaustavio žut je, a gost kojeg je zamijenilo vraćanje kaže {t:machine.guest.replacedAt} s datumom.
-3. Stupac {t:machine.addresses} pokazuje prve dvije adrese na kojima se gost dohvaća, bez adresa Dockerovih mreža; ostale se vide kad pokazivač stane iznad. Stupac {t:machine.resource.cpu} kaže koliko su zauzete gostove jezgre, a iza kose crte koliko ih ima i, kad je vezan, koje (`4 jezgre (0-3)`); {t:machine.resource.memory} koliko troši od svog stropa; {t:machine.chart.network} što upravo šalje i prima; a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
+3. Stupac {t:machine.addresses} pokazuje prve dvije adrese na kojima se gost dohvaća, bez adresa Dockerovih mreža; ostale se vide kad pokazivač stane iznad. Stupac {t:machine.resource.cpu} kaže u postocima koliko su zauzete gostove jezgre, a iza kose crte koliko ih ima i, kad je vezan, koje (`4 jezgre (0-3)`); {t:machine.resource.memory} koliko troši od svog stropa, oboje u GB; {t:machine.chart.network} što upravo šalje i prima, u MB/s; a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
 4. Na kraju retka gosta, i na desni klik, su {t:machine.guest.start}, odnosno {t:machine.guest.restart} i {t:machine.guest.stop} dok radi. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i odaberite radnju na traci izbora. Desni klik ili dugi pritisak na jednog gosta nudi i {t:computers.rename}: gost tada nosi naziv po želji, a s praznim poljem opet svoj tehnički naziv, s velikim početnim slovom.
 5. Pritisnite ime gosta da otvorite [njegovu stranicu](help:computers/machine-guest).
 
@@ -27,21 +27,21 @@
 
 ### Seljenje gostiju na drugi poslužitelj
 
-1. Na poslužitelju koji prima, pod {t:machine.transfer} pritisnite {t:machine.transfer.receive}: {t:machine.transfer.receiveText} Pritisnite {t:machine.transfer.token}, pa {t:machine.import.copy} uz njega; žeton vrijedi do vremena koje piše uz {t:machine.transfer.until}.
-2. Na poslužitelju koji šalje, pod {t:machine.transfer} pritisnite {t:machine.transfer.send} i zalijepite ga u {t:machine.transfer.tokenGiven}.
+1. Na poslužitelju koji prima pritisnite {t:tree.actions} (⋯) uz {t:machine.guest.new} i odaberite {t:machine.transfer.receive}: {t:machine.transfer.receiveText} Pritisnite {t:machine.transfer.token}, pa {t:machine.import.copy} uz njega; žeton vrijedi do vremena koje piše uz {t:machine.transfer.until}.
+2. Na poslužitelju koji šalje odaberite {t:machine.transfer.send} iz istog izbornika i zalijepite ga u {t:machine.transfer.tokenGiven}.
 3. Označite goste koje šaljete, a pod {t:machine.transfer.volumes} navedite druge volumene koji idu s njima.
 4. Označite {t:machine.transfer.move} da ih preselite: {t:machine.transfer.moveText} Bez toga: {t:machine.transfer.copyText}
 5. Pritisnite {t:machine.transfer.start}.
 
 ### Instalacijske slike
 
-1. Pod {t:machine.isos} pritisnite {t:machine.iso.upload} i odaberite ISO datoteku. {t:machine.iso.sending} pokazuje dokle je stigla.
+1. Pritisnite {t:tree.actions} (⋯) uz {t:machine.guest.new} i odaberite {t:machine.isos}. Pritisnite {t:machine.iso.upload} i odaberite ISO datoteku. {t:machine.iso.sending} pokazuje dokle je stigla.
 2. Tablica pokazuje stupce {t:machine.iso}, {t:machine.size} i {t:machine.iso.added}; bez slika kaže {t:machine.isos.none}
 3. Pod {t:machine.actions}, {t:machine.iso.delete} pita {t:machine.iso.deleteHeading} i uklanja je nakon potvrde.
 
 ### Uvoz iz Proxmoxa
 
-1. Pritisnite {t:machine.import}. Otvara se {t:machine.import.heading}.
+1. Pritisnite {t:tree.actions} (⋯) uz {t:machine.guest.new} i odaberite {t:machine.import}. Otvara se {t:machine.import.heading}.
 2. Pritisnite {t:machine.import.copy} uz ključ, koji tada kaže {t:machine.import.copied}, i učinite što kaže {t:machine.import.key}.
 3. Upišite {t:machine.import.host}, {t:machine.import.vmid} kontejnera te {t:machine.guest.name} i razred ({t:machine.guest.class}) gosta.
 4. Pod {t:machine.import.bridges} spojite svaki most Proxmoxa koji kontejner koristi s mrežom ovog poslužitelja; prvi je par `vmbr0` s LAN-om poslužitelja. {t:machine.import.add} dodaje par, {t:machine.import.remove} ga uklanja.

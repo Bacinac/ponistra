@@ -19,6 +19,7 @@ import { useDiskAbout } from './Disks';
 import { UpdatesOn } from './GuestSettings';
 import { Failure, Pill, useFormats } from './parts';
 import { useRestart } from './Restart';
+import { useSlots, type Ignoring } from './slots';
 
 /** The page of a machine a fault is settled on, under the machine's root, by what the alert is
  * about; one the machine's pages have no place for stays on its overview. An agent older than
@@ -53,6 +54,10 @@ export function placeOf({ kind, subject }: { kind?: string; subject?: string }):
   }
 }
 
+/** Whether a raised alert is one its managers ignore: as long as it says what it said then. */
+export const ignoredIn = (ignoring: Ignoring | undefined, alert: { id: string; text: string }) =>
+  ignoring?.ignored[alert.id] === alert.text;
+
 /** The machine's root and the page open under it, which the routes of a machine give. */
 export const Place = createContext({ base: '', at: '' });
 
@@ -81,7 +86,29 @@ export function Fault({ alert }: { alert: Alert }) {
         {alert.cleared_at && ` – ${format.date(alert.cleared_at)}`}
       </span>
       {raised && <Remedy alert={alert} />}
+      {raised && <Ignore alert={alert} />}
     </li>
+  );
+}
+
+function Ignore({ alert }: { alert: Alert }) {
+  const { t } = useI18n();
+  const { ignoring } = useSlots();
+  if (!ignoring) return null;
+  const ids = Object.keys(ignoring.ignored);
+  const ignored = ignoredIn(ignoring, alert);
+  return (
+    <>
+      <Button
+        disabled={ignoring.pending}
+        onClick={() =>
+          ignoring.set(ignored ? ids.filter((id) => id !== alert.id) : [...ids, alert.id])
+        }
+      >
+        {t(ignored ? 'machine.alert.heed' : 'machine.alert.ignore')}
+      </Button>
+      <Failure error={ignoring.error} />
+    </>
   );
 }
 

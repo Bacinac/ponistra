@@ -1,39 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Close, Labelled, Modal } from '../dialogs';
-import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useGuests, useMachineWrite } from './api';
 import { shown } from './names';
 import { Failure, useFormats } from './parts';
-import { StandbyTargets } from './Standby';
 import { Button, Check, Input } from '../controls';
 
 /** Guests moving between machines by Incus's migration: the receiving machine gives a token,
  * the sending one is given it. */
-export function Transfer() {
-  const { t } = useI18n();
-  const [receiving, setReceiving] = useState(false);
-  const [sending, setSending] = useState(false);
-  return (
-    <>
-      <Headed
-        heading={t('machine.transfer')}
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setReceiving(true)}>{t('machine.transfer.receive')}</Button>
-            <Button onClick={() => setSending(true)}>{t('machine.transfer.send')}</Button>
-          </div>
-        }
-      >
-        {receiving && <Receive onClose={() => setReceiving(false)} />}
-        {sending && <Send onClose={() => setSending(false)} />}
-      </Headed>
-      <StandbyTargets />
-    </>
-  );
-}
-
-function Receive({ onClose }: { onClose: () => void }) {
+export function Receive({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const format = useFormats();
   const [copied, setCopied] = useState(false);
@@ -80,7 +55,7 @@ function Receive({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Send({ onClose }: { onClose: () => void }) {
+export function Send({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const guests = useGuests();
   const [token, setToken] = useState('');

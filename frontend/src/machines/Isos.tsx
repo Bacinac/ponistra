@@ -1,8 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ConfirmDialog } from '../dialogs';
-import { Headed } from '../headed';
+import { Close, ConfirmDialog, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { ISO_NAME, useIsos, useMachineApi, useMachineWrite } from './api';
 import { useFilePicker } from '../upload';
@@ -11,7 +10,7 @@ import { Button, IconButton } from '../controls';
 
 /** The installation images guests are made from (a recipe's `iso` input), sent to the machine
  * as they are. */
-export function Isos() {
+export function Isos({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const format = useFormats();
   const api = useMachineApi();
@@ -49,17 +48,7 @@ export function Isos() {
   });
 
   return (
-    <Headed
-      heading={t('machine.isos')}
-      action={
-        <>
-          {picker.element}
-          <Button disabled={!!sending} onClick={picker.open}>
-            {t('machine.iso.upload')}
-          </Button>
-        </>
-      }
-    >
+    <Modal wide heading={t('machine.isos')} onClose={onClose}>
       {sending && (
         <div role="status" className="flex flex-col gap-1 text-sm">
           <span>
@@ -118,6 +107,13 @@ export function Isos() {
           {t('machine.iso.deleteText').replace('{name}', asked)}
         </ConfirmDialog>
       )}
-    </Headed>
+      <div className="flex justify-end gap-2">
+        {picker.element}
+        <Close />
+        <Button tone="primary" disabled={!!sending} onClick={picker.open}>
+          {t('machine.iso.upload')}
+        </Button>
+      </div>
+    </Modal>
   );
 }

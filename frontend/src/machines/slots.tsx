@@ -20,6 +20,17 @@ export interface Carrier {
   role: 'primary' | 'standby';
 }
 
+/** The raised alerts a machine's managers ignore, which Ponistra keeps. */
+export interface Ignoring {
+  /** What each ignored alert said when it was ignored, by its id; one that says otherwise since
+   * is ignored no longer. */
+  ignored: Record<string, string>;
+  /** Sets the ids of the alerts ignored. */
+  set: (ids: string[]) => void;
+  pending: boolean;
+  error: Error | null;
+}
+
 /** What only Ponistra knows of a machine, drawn in places its pages leave for it; the machine's
  * own page, whose bundle holds none of the application, leaves them empty. */
 export interface Slots {
@@ -38,6 +49,7 @@ export interface Slots {
   /** At the end of System. */
   removal?: ReactNode;
   cloud?: CloudDrives;
+  ignoring?: Ignoring;
 }
 
 export const MachineSlots = createContext<Slots>({});

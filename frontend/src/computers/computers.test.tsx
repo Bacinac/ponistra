@@ -21,6 +21,7 @@ const computer = {
   seen_at: '2026-11-26T14:00:00Z',
   agent: '0.2.31',
   facts: {},
+  ignored: {},
   alerts: [
     {
       key: 'disk',
@@ -63,6 +64,7 @@ const desk = {
   ...computer,
   connected: true,
   alerts: [],
+  ignored: {},
   facts: {
     machine: { os: { variant: 'desktop' } },
     image: { role: 'workstation', channel: 'stable', booted: { version: '0.3.4' } },
@@ -188,7 +190,13 @@ test('an administrator makes a stick: the answers, then the code and install.con
 });
 
 test("a machine's tabs lead to its pages from any of them", async () => {
+  let ignored: Record<string, string> = {};
   serve({
+    'PATCH /api/computers/:id': async (request) => {
+      expect(await request.json()).toEqual({ ignored: ['pool:tank'] });
+      ignored = { 'pool:tank': 'Pool tank is degraded' };
+      return new Response(null, { status: 204 });
+    },
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: [computer],
@@ -198,7 +206,13 @@ test("a machine's tabs lead to its pages from any of them", async () => {
       order: [],
       taskbar: office,
     }),
-    'GET /api/computers/:id': () => ({ ...computer, managers: [ivo], persons: [], openings: [] }),
+    'GET /api/computers/:id': () => ({
+      ...computer,
+      ignored,
+      managers: [ivo],
+      persons: [],
+      openings: [],
+    }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/computers/:id/cloud': () => ({ ready: [], signed: null }),
@@ -233,6 +247,10 @@ test("a machine's tabs lead to its pages from any of them", async () => {
   expect(href('Pregled')).toBe(`/computers/${ID}`);
   expect(href('Prostor')).toBe(`/computers/${ID}/storage`);
   expect(href('Sustav')).toBe(`/computers/${ID}/system`);
+
+  // An ignored fault leaves the page it is settled on, as long as it says what it said.
+  fireEvent.click(faults.getByRole('button', { name: 'Zanemari' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Upozorenja' })).toBeNull());
 });
 
 test('the list says what each computer is and what slows it; removing it offers its only key', async () => {

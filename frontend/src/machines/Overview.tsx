@@ -37,6 +37,7 @@ export function Overview() {
               <Alerts />
               <Faults />
             </div>
+            {os.variant === 'base' && <Allotted />}
             <section aria-label={t('machine.page.pressure')}>
               <Sampled query={history}>
                 {(points) => (
@@ -48,12 +49,7 @@ export function Overview() {
                 )}
               </Sampled>
             </section>
-            {os.variant === 'base' && (
-              <>
-                <Allotted />
-                <DownGuests />
-              </>
-            )}
+            {os.variant === 'base' && <DownGuests />}
           </>
         )}
       </Loaded>

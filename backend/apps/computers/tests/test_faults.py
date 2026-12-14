@@ -7,7 +7,7 @@ from asgiref.sync import async_to_sync
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
-from apps.computers import faults, holding, link, watching
+from apps.computers import alerts, faults, holding, link, watching
 from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import DESKTOP, confirmed
 from apps.health.faults import CRITICAL, Fault, Held, settle
@@ -254,6 +254,37 @@ def test_a_silenced_server_or_guest_goes_without_a_word(machines, staff):
         "/v1/tasks": [],
     }
     assert read() == []
+
+
+def test_an_ignored_alert_is_heard_again_once_it_says_otherwise_or_comes_back(machines, staff):
+    disk = {"id": "disk-a", "severity": "warning", "text": "51 media errors"}
+    port = {"id": "port-b", "severity": "critical", "text": "lost its carrier"}
+    found = server(staff.user, alerts=[disk, port])
+    linked(machines, found)
+    machines.answers = {"/v1/guests": [], "/v1/transfer/standby": [], "/v1/tasks": []}
+
+    def alerted() -> list[str]:
+        return [each for each in told() if each.startswith("alert/")]
+
+    assert alerted() == ["alert/disk-a", "alert/port-b"]
+    address = f"/api/computers/{found.pk}"
+    assert staff.patch(address, {"ignored": "disk-a"}, content_type=JSON).status_code == 400
+    given = {"ignored": ["disk-a", "gone"]}
+    assert staff.patch(address, given, content_type=JSON).status_code == 204
+    assert staff.get(address).json()["ignored"] == {"disk-a": "51 media errors"}
+    assert alerted() == ["alert/port-b"]
+    assert not Problem.objects.filter(key__endswith="alert/disk-a").exists()
+
+    alerts.received(found.pk, [{**disk, "text": "52 media errors"}, port])
+    assert alerted() == ["alert/disk-a", "alert/port-b"]
+    assert staff.patch(address, given, content_type=JSON).status_code == 204
+    assert staff.get(address).json()["ignored"] == {"disk-a": "51 media errors"}
+
+    assert staff.patch(address, {"ignored": ["port-b"]}, content_type=JSON).status_code == 204
+    alerts.received(found.pk, [disk, {**port, "cleared_at": ago(minutes=1)}])
+    assert Computer.objects.get(pk=found.pk).ignored == {}
+    alerts.received(found.pk, [disk, port])
+    assert alerted() == ["alert/disk-a", "alert/port-b"]
 
 
 def resources(*addresses: str) -> dict:

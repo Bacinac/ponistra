@@ -22,6 +22,7 @@ const desk = {
   agent: '0.3.5',
   facts: { machine: { os: { variant: 'desktop' } }, image: { role: 'workstation' } },
   alerts: [],
+  ignored: {},
   enrolled_at: '2026-11-20T10:00:00Z',
   left_at: null,
   recovery_key_at: null,

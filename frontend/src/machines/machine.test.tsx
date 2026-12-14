@@ -563,10 +563,12 @@ test('a workspace takes an owner and names what its firewall opens; a staged wor
   open('/guests');
   expect(await screen.findByText(/takes no new guests until it restarts/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'New guest' })).toHaveProperty('disabled', true);
-  expect(screen.getByRole('button', { name: 'Import from Proxmox' })).toHaveProperty(
-    'disabled',
-    true,
-  );
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Actions' }));
+  expect(
+    (await screen.findByRole('menuitem', { name: 'Import from Proxmox' })).getAttribute(
+      'aria-disabled',
+    ),
+  ).toBe('true');
 });
 
 test('a network change goes on trial, counts down and is confirmed', async () => {
@@ -1651,7 +1653,8 @@ test('a machine keeping copies is added by its token and removed once no standby
   );
   const used = within((await section.findByText('pair-b')).closest('tr')!);
   expect(used.getByText('Shop')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Send guests' }));
+  await user.click(screen.getByRole('button', { name: 'Actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Send guests' }));
   const sending = within(await screen.findByRole('dialog'));
   expect(sending.getByRole('checkbox', { name: /^Shop/ })).toBeTruthy();
   await user.click(sending.getByRole('button', { name: 'Cancel' }));
@@ -1920,7 +1923,7 @@ test("an older agent's guests stay listed, and where their resources would be it
     'Update Ponistra OS on this computer to see and set the processors and memory of its guests.';
   expect(await screen.findByRole('link', { name: 'Web' })).toBeTruthy();
   expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(outdated);
-  expect(screen.getByText('2.00 GB')).toBeTruthy();
+  expect(screen.getByText('2.00')).toBeTruthy();
 
   await router.navigate('/guests/web');
   await user.click(await screen.findByRole('button', { name: 'Settings' }));

@@ -26,10 +26,10 @@ const CHANNELS: Record<string, MessageKey> = {
 };
 const SEVERITIES = ['critical', 'warning', 'info'] as const;
 
-/** The alerts that last, the gravest first. */
+/** The alerts that last and are not ignored, the gravest first. */
 export function raised(computer: Computer) {
   return computer.alerts
-    .filter((alert) => !alert.cleared_at)
+    .filter((alert) => !alert.cleared_at && computer.ignored[alert.id] !== alert.text)
     .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
 }
 

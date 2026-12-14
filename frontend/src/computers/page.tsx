@@ -67,6 +67,7 @@ import {
   useSecretOpened,
   useSticks,
   useSummary,
+  useQuiet,
   useTakenOver,
   useTitled,
   useWorkstation,
@@ -490,6 +491,13 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const cloud = useCloud(detail.id, backups, search.get('refused'), t);
   const guests = useMatch('/computers/:id/guests') !== null;
   const carriers = useCarriers(detail.id, guests).data;
+  const quiet = useQuiet(detail.id);
+  const ignoring = {
+    ignored: detail.ignored,
+    set: (ignored: string[]) => quiet.mutate({ ignored }),
+    pending: quiet.isPending,
+    error: quiet.error,
+  };
   const slots = useMemo<Slots>(
     () => ({
       guestCount: (guest) => (
@@ -568,7 +576,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
           </NavLink>
         ))}
       </nav>
-      <MachineSlots value={{ ...slots, cloud }}>
+      <MachineSlots value={{ ...slots, cloud, ignoring }}>
         <Placed base={`/computers/${detail.id}`}>{pages}</Placed>
       </MachineSlots>
     </div>

@@ -86,6 +86,9 @@ def silenced(computer: Computer) -> None:
         dropped(SOURCE, f"{computer.pk}/link")
     for each in computer.quiet_guests:
         dropped(SOURCE, f"{computer.pk}/guest/{each}/")
+    for each in alerts.raised(computer.alerts):
+        if each not in alerts.heard(computer):
+            dropped(SOURCE, f"{computer.pk}/alert/{each['id']}")
 
 
 def _known() -> list[tuple[Computer, str, list[int]]]:
@@ -268,7 +271,7 @@ async def _of(
             detail={"text": each["text"]},
             url=f"/computers/{computer.pk}",
         )
-        for each in alerts.raised(computer.alerts)
+        for each in alerts.heard(computer)
     ]
     if not server:
         return found

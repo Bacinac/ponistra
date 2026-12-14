@@ -11,6 +11,9 @@ export const en: Record<MessageKey, string> = {
   'machine.loading': 'Loading…',
   'machine.alerts': 'Alerts',
   'machine.alerts.cleared': 'Cleared in the last 30 days',
+  'machine.alert.ignore': 'Ignore',
+  'machine.alert.heed': 'Stop ignoring',
+  'machine.alerts.ignored': 'Ignored',
   'machine.alert.warning': 'Warning',
   'machine.alert.critical': 'Critical',
   'machine.role': 'Role',
@@ -25,7 +28,6 @@ export const en: Record<MessageKey, string> = {
   'machine.role.ponistraUrl': 'Ponistra address',
   'machine.role.stage': 'Prepare',
   'machine.image.job.role': 'Change of role',
-  'machine.transfer': 'Move to another machine',
   'machine.transfer.receive': 'Receive guests',
   'machine.transfer.receiveText':
     'This machine opens its Incus to the machine you give the token to, for one transfer within an hour.',

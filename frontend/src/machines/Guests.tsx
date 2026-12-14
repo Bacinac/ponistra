@@ -1,8 +1,9 @@
-import { Pencil, Play, RotateCw, Square } from 'lucide-react';
+import { Disc, Download, LogIn, LogOut, Pencil, Play, RotateCw, Square } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
+import { ActionsMenu, MenuItem } from '../menu';
 import { useI18n } from '../i18n';
 import {
   GROUPS,
@@ -32,8 +33,8 @@ import { ProxmoxImport } from './ProxmoxImport';
 import { Rename } from './Rename';
 import { Outdated, useProcessors } from './Resources';
 import { useSlots, type Carrier } from './slots';
-import { Held, StandbyCopies } from './Standby';
-import { Transfer } from './Transfer';
+import { Held, StandbyCopies, StandbyTargets } from './Standby';
+import { Receive, Send } from './Transfer';
 import { Button } from '../controls';
 
 /** A guest put aside by a restore or standing by as another machine's copy rests as it should. */
@@ -67,18 +68,34 @@ export function Guests() {
   const guests = useGuests();
   const image = useImage();
   const closed = image.data?.staged_role === 'workstation';
-  const [creating, setCreating] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [open, setOpen] = useState<'new' | 'import' | 'isos' | 'receive' | 'send' | null>(null);
+  const close = () => setOpen(null);
   return (
     <div className="flex flex-col gap-8">
       <Headed
         heading={t('machine.guests')}
         action={
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={closed} onClick={() => setImporting(true)}>
-              {t('machine.import')}
-            </Button>
-            <Button tone="primary" disabled={closed} onClick={() => setCreating(true)}>
+          <div className="flex items-center gap-2">
+            <ActionsMenu>
+              <MenuItem
+                icon={Download}
+                label={t('machine.import')}
+                disabled={closed}
+                onSelect={() => setOpen('import')}
+              />
+              <MenuItem icon={Disc} label={t('machine.isos')} onSelect={() => setOpen('isos')} />
+              <MenuItem
+                icon={LogIn}
+                label={t('machine.transfer.receive')}
+                onSelect={() => setOpen('receive')}
+              />
+              <MenuItem
+                icon={LogOut}
+                label={t('machine.transfer.send')}
+                onSelect={() => setOpen('send')}
+              />
+            </ActionsMenu>
+            <Button tone="primary" disabled={closed} onClick={() => setOpen('new')}>
               {t('machine.guest.new')}
             </Button>
           </div>
@@ -94,11 +111,13 @@ export function Guests() {
             )
           }
         </Loaded>
-        {creating && <NewGuest onClose={() => setCreating(false)} />}
-        {importing && <ProxmoxImport onClose={() => setImporting(false)} />}
+        {open === 'new' && <NewGuest onClose={close} />}
+        {open === 'import' && <ProxmoxImport onClose={close} />}
+        {open === 'isos' && <Isos onClose={close} />}
+        {open === 'receive' && <Receive onClose={close} />}
+        {open === 'send' && <Send onClose={close} />}
       </Headed>
-      <Isos />
-      <Transfer />
+      <StandbyTargets />
       <StandbyCopies />
     </div>
   );
@@ -182,9 +201,9 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               <th>{t('machine.guest')}</th>
               <th>{t('machine.addresses')}</th>
               <th>{t('machine.state')}</th>
-              <th>{t('machine.resource.cpu')}</th>
-              <th>{t('machine.resource.memory')}</th>
-              <th>{t('machine.chart.network')}</th>
+              <th>{t('machine.resource.cpu')} %</th>
+              <th>{t('machine.resource.memory')} GB</th>
+              <th>{t('machine.chart.network')} MB/s</th>
               {guestCount && <th>{t('docker.kind.containers')}</th>}
               <th>{t('machine.backup.last')}</th>
               <th />
@@ -249,7 +268,7 @@ function GuestRow({
   held: string | undefined;
   actions: RowAction[];
 }) {
-  const { t } = useI18n();
+  const { t, formatAmount } = useI18n();
   const format = useFormats();
   const processors = useProcessors();
   const addresses = reachedAt(guest);
@@ -292,28 +311,28 @@ function GuestRow({
           </span>
         )}
       </td>
-      <td className="tabular-nums">
+      <td className="whitespace-nowrap tabular-nums">
         {load && guest.resources
-          ? format.percent((load.values.cpu / guest.resources.cpu.cores) * 100)
+          ? formatAmount((load.values.cpu / guest.resources.cpu.cores) * 100)
           : '—'}
         {guest.resources && (
           <span className="text-xs text-muted"> / {processors(guest.resources.cpu)}</span>
         )}
       </td>
-      <td className="tabular-nums">
-        {guest.memory ? format.space(guest.memory) : '—'}
+      <td className="whitespace-nowrap tabular-nums">
+        {guest.memory ? formatAmount(guest.memory / 1e9) : '—'}
         {guest.resources && (
           <span className="text-xs text-muted">
             {' '}
-            / {format.space(guest.resources.memory.limit)}
+            / {formatAmount(guest.resources.memory.limit / 1e9)}
           </span>
         )}
       </td>
-      <td className="tabular-nums">
-        {load ? format.rate(load.values.receive + load.values.send) : '—'}
+      <td className="whitespace-nowrap tabular-nums">
+        {load ? formatAmount((load.values.receive + load.values.send) / 1e6) : '—'}
       </td>
       {containers}
-      <td>
+      <td className="whitespace-nowrap">
         <LastCopy coverage={coverage} ruled={ruled} />
       </td>
       <td className="pr-0! text-right whitespace-nowrap">
