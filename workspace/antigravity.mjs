@@ -161,9 +161,9 @@ export const antigravity = {
   name: 'antigravity',
   title: 'Antigravity',
   vendor: 'Google',
-  // Antigravity's own mode that edits and runs safe commands, asking only before what cannot be
-  // undone, as Claude Code's auto mode does; its default asks before every tool.
-  mode: 'auto',
+  // Its auto mode needs a sandbox of its own (a user namespace, mounts and a new /proc) that the
+  // workspace's container does not allow, and agy then refuses every session asked for in it.
+  mode: 'accept-edits',
   installed,
   install,
   connect,

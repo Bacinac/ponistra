@@ -740,7 +740,13 @@ const measureOther = async (kind) => {
       stated(kind.name, { installed: true, signedIn: false, plan: null });
       return;
     }
-    if (!models.get(kind.name)?.length) await modelsAsked(kind.name);
+    // The limits need no session, so one the engine refuses leaves them read.
+    if (!models.get(kind.name)?.length) {
+      await modelsAsked(kind.name).catch((error) => {
+        if (reasonOf(error) === 'not_signed_in' || error?.message === 'not_signed_in') throw error;
+        console.error(`the engine ${kind.name} gave no session to ask its models in`, error);
+      });
+    }
     const found = kind.limits ? await kind.limits() : null;
     stated(kind.name, {
       installed: true,
