@@ -5,15 +5,20 @@ import {
   Folder,
   FolderKanban,
   FolderOpen,
+  Globe,
+  HardDrive,
   Laptop,
   LayoutDashboard,
   type LucideIcon,
   Network,
+  Plus,
+  RefreshCw,
   Server,
   Share2,
   Star,
   Trash2,
   Users,
+  Waypoints,
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -25,6 +30,7 @@ import {
   guestKey,
   guestsFailure,
   guestSource,
+  GUESTS,
   useGuests,
   type Guest,
   type GuestsOf,
@@ -41,8 +47,20 @@ import {
 import { TreeRow, type Rows, type TreeSource } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { locationSource } from './locations';
-import { filesHref, LOCATION_ICONS, sourceKey, useLocations, type Location } from './locationsData';
+import { LocationMenu, locationSource } from './locations';
+import {
+  filesHref,
+  LOCATION_ICONS,
+  sourceKey,
+  useLocations,
+  useOffers,
+  useOffersAgain,
+  type Kind,
+  type Location,
+  type LyingDevice,
+  type OfferedDevice,
+  type SiteDevice,
+} from './locationsData';
 import { ContextMenuArea, MenuItem } from './menu';
 import { ponistraSource, rootKey, ROOTS, type Root } from './ponistraFiles';
 import { workspaceSource } from './workspaceFiles';
@@ -95,6 +113,8 @@ export function useSources() {
   const visitor = useVisitor();
   const locations = useLocations({ enabled: !visitor });
   const guests = useGuests({ enabled: !visitor });
+  const devices = useLyingDevices({ enabled: !visitor });
+  const offers = useOffers({ enabled: Boolean(locations.data?.adds) });
   const seats = useSeats({ enabled: !visitor });
   const projects = useProjects(owner);
   const sources = useMemo(() => {
@@ -126,6 +146,8 @@ export function useSources() {
     owner,
     locations,
     guests,
+    devices,
+    offers,
     seats,
     projects,
     pending:
@@ -134,9 +156,19 @@ export function useSources() {
   };
 }
 
-/** Where each place stands in Files (DT14): every machine the user manages once, with the
+/** A device of a site's network in Files: the user's locations lying on it, and for an
+ * administrator the kinds of connection it takes where it has none of that kind (DT17). */
+export interface DeviceAt {
+  key: string;
+  name: string;
+  locations: Location[];
+  offers: { kind: Kind; device: OfferedDevice }[];
+}
+
+/** Where each place stands in Files (DT14, DT17): every machine the user manages once, with the
  * locations at its address and the workspace's projects under it or under the guest they lie
- * on; what lies on no machine of theirs stands under Network, or Workspace. */
+ * on; a location on no machine under the site's device it lies on, else under its tunnel or the
+ * server it names; the workspace's projects on no machine under Workspace. */
 export interface Layout {
   servers: {
     computer: GuestsOf;
@@ -144,15 +176,25 @@ export interface Layout {
     projects: Project[];
     guests: { guest: Guest; locations: Location[]; projects: Project[] }[];
   }[];
-  network: Location[];
+  sites: { key: string; name: string; devices: DeviceAt[] }[];
+  /** The locations lying on nothing known, by the tunnel they go through or the server. */
+  elsewhere: { key: string; name: string; tunnel: boolean; locations: Location[] }[];
   workspace: Project[];
-  /** The tree's branches above each source placed under a machine, by the source's key. */
+  /** The tree's branches above each source placed in it, by the source's key. */
   above: Map<string, string[]>;
 }
+
+export const deviceKey = (device: SiteDevice) => `device:${device.site.id}/${device.mac}`;
+
+/** The address of Files that opens the dialog adding a location of the kind on the device. */
+export const offerHref = (device: SiteDevice, kind: Kind) =>
+  `/files?${new URLSearchParams({ add: `${device.site.id}/${device.mac}/${kind}` }).toString()}`;
 
 export function layoutOf(
   locations: Location[],
   machines: GuestsOf[],
+  devices: LyingDevice[],
+  offers: OfferedDevice[],
   projects: Project[],
   owner: boolean,
 ): Layout {
@@ -182,23 +224,81 @@ export function layoutOf(
       })),
     };
   });
+  const sites = new Map<number, Layout['sites'][number]>();
+  const device = (each: SiteDevice) => {
+    const site =
+      sites.get(each.site.id) ??
+      sites
+        .set(each.site.id, { key: `site:${each.site.id}`, name: each.site.name, devices: [] })
+        .get(each.site.id)!;
+    const key = deviceKey(each);
+    let found = site.devices.find((shown) => shown.key === key);
+    if (!found) {
+      found = { key, name: each.title || each.name, locations: [], offers: [] };
+      site.devices.push(found);
+    }
+    return { site, found };
+  };
+  for (const each of devices) {
+    const { site, found } = device(each);
+    found.locations.push(...at(each.locations, false, [site.key, found.key]).locations);
+  }
+  for (const each of offers) {
+    const { found } = device(each);
+    found.offers.push(...each.kinds.map((kind) => ({ kind, device: each })));
+  }
+  const elsewhere = new Map<string, Layout['elsewhere'][number]>();
+  for (const location of locations) {
+    if (placed.has(location.id)) continue;
+    const key = location.tunnel ? `tunnel:${location.tunnel.id}` : `server:${location.host}`;
+    const group = elsewhere.get(key) ?? {
+      key,
+      name: location.tunnel?.name ?? location.host,
+      tunnel: Boolean(location.tunnel),
+      locations: [],
+    };
+    elsewhere.set(key, group);
+    group.locations.push(location);
+    above.set(sourceKey(location.id), [key]);
+  }
   return {
     servers,
-    network: locations.filter((location) => !placed.has(location.id)),
+    sites: [...sites.values()],
+    elsewhere: [...elsewhere.values()].sort((one, other) => one.name.localeCompare(other.name)),
     workspace: owner && !workspaceAt ? projects : [],
     above,
   };
 }
 
+/** The sites' devices with the user's locations lying on them, as `/api/guests` places them. */
+export const useLyingDevices = ({ enabled = true } = {}) =>
+  useQuery({
+    queryKey: GUESTS,
+    queryFn: () => getJson<{ computers: GuestsOf[]; devices?: LyingDevice[] }>('/api/guests'),
+    select: (data) => data.devices ?? [],
+    enabled,
+    staleTime: 60_000,
+  });
+
 export function useLayout({
   locations,
   guests,
+  devices,
+  offers,
   projects,
   owner,
 }: ReturnType<typeof useSources>): Layout {
   return useMemo(
-    () => layoutOf(locations.data?.locations ?? [], guests.data ?? [], projects.data ?? [], owner),
-    [locations.data, guests.data, projects.data, owner],
+    () =>
+      layoutOf(
+        locations.data?.locations ?? [],
+        guests.data ?? [],
+        devices.data ?? [],
+        offers.data ?? [],
+        projects.data ?? [],
+        owner,
+      ),
+    [locations.data, guests.data, devices.data, offers.data, projects.data, owner],
   );
 }
 
@@ -206,8 +306,12 @@ export function useLayout({
  * folder of it. */
 interface Place {
   key: string;
-  group?: 'network' | 'computer' | 'seat' | 'workspace' | 'bookmarks';
+  group?: 'computer' | 'seat' | 'site' | 'device' | 'elsewhere' | 'workspace' | 'bookmarks';
   computer?: string;
+  /** A site's, a device's or a group's key, as the layout has it. */
+  placed?: string;
+  /** A kind of connection a device offers, which a press adds. */
+  offer?: true;
   /** The guest a source's top is, whose placed locations and projects stand above its folders. */
   guest?: string;
   source?: string;
@@ -265,8 +369,45 @@ function usePlaceRows(
       queryFn: () => source!.list(row.path),
       enabled: enabled && Boolean(source) && row.bookmark === undefined,
     });
-    if (row.group === 'network')
-      return { rows: layout.network.map(locationRow), error: locations.error };
+    if (row.group === 'site') {
+      const site = layout.sites.find((each) => each.key === row.placed);
+      return {
+        rows: site?.devices.map((device) => ({
+          key: device.key,
+          group: 'device' as const,
+          placed: device.key,
+          path: '',
+          name: device.name,
+          icon: HardDrive,
+          href: '/files',
+        })),
+        error: null,
+      };
+    }
+    if (row.group === 'device') {
+      const device = layout.sites
+        .flatMap((site) => site.devices)
+        .find((each) => each.key === row.placed);
+      return {
+        rows: device && [
+          ...device.locations.map(locationRow),
+          ...device.offers.map(({ kind, device: offered }) => ({
+            key: `${device.key}/${kind}`,
+            offer: true as const,
+            path: '',
+            name: t(`locations.kind.${kind}`),
+            icon: Plus,
+            href: offerHref(offered, kind),
+          })),
+        ],
+        error: null,
+      };
+    }
+    if (row.group === 'elsewhere')
+      return {
+        rows: layout.elsewhere.find((each) => each.key === row.placed)?.locations.map(locationRow),
+        error: locations.error,
+      };
     if (row.group === 'computer') {
       const server = layout.servers.find((each) => each.computer.id === row.computer);
       const failure = server && guestsFailure(server.computer);
@@ -325,7 +466,7 @@ function usePlaceRows(
         })),
         error: bookmarks.error,
       };
-    if (row.bookmark !== undefined) return { rows: [], error: null };
+    if (row.bookmark !== undefined || row.offer) return { rows: [], error: null };
     const lying = row.guest
       ? layout.servers
           .find((each) => each.computer.id === row.computer)
@@ -354,7 +495,29 @@ function usePlaceRows(
   };
 }
 
-function BookmarkMenu({ row, children }: { row: Place; along: Set<string>; children: ReactNode }) {
+/** A row's menu on a press: a bookmark's, a location's for its owner, and a site's, which asks
+ * its devices again what they take. */
+function PlaceMenu({ row, children }: { row: Place; along: Set<string>; children: ReactNode }) {
+  const { t } = useI18n();
+  const again = useOffersAgain();
+  const located = useLocations().data?.locations.find(
+    (each) => row.source === sourceKey(each.id) && !row.path && row.bookmark === undefined,
+  );
+  if (located) return <LocationMenu location={located}>{children}</LocationMenu>;
+  if (row.group === 'site')
+    return (
+      <ContextMenuArea
+        items={
+          <MenuItem icon={RefreshCw} label={t('files.refresh')} onSelect={() => void again()} />
+        }
+      >
+        {children}
+      </ContextMenuArea>
+    );
+  return <BookmarkMenu row={row}>{children}</BookmarkMenu>;
+}
+
+function BookmarkMenu({ row, children }: { row: Place; children: ReactNode }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const remove = useMutation({
@@ -393,7 +556,6 @@ export function FilesGroups() {
     if (!at) return open;
     open.add(at);
     for (const branch of layout.above.get(at) ?? []) open.add(branch);
-    if (at.startsWith('location:') && !layout.above.has(at)) open.add('network');
     if (at.startsWith('workspace:') && !layout.above.has(at)) open.add('workspace');
     if (at.startsWith('computer:'))
       open.add(`computers:${at.slice('computer:'.length).split('/')[0]}`);
@@ -413,7 +575,7 @@ export function FilesGroups() {
     current: (row) =>
       row.bookmark === undefined && !row.group && here === placeKey(row.source!, row.path),
     gathers: (row) => Boolean(row.group),
-    Menu: BookmarkMenu,
+    Menu: PlaceMenu,
   };
   const groups: Place[] = [
     {
@@ -442,18 +604,24 @@ export function FilesGroups() {
       icon: Server,
       href: '/files',
     })),
-    ...(layout.network.length
-      ? [
-          {
-            key: 'network',
-            group: 'network' as const,
-            path: '',
-            name: t('locations.title'),
-            icon: Network,
-            href: '/files',
-          },
-        ]
-      : []),
+    ...layout.sites.map((site) => ({
+      key: site.key,
+      group: 'site' as const,
+      placed: site.key,
+      path: '',
+      name: site.name,
+      icon: Network,
+      href: '/files',
+    })),
+    ...layout.elsewhere.map((each) => ({
+      key: each.key,
+      group: 'elsewhere' as const,
+      placed: each.key,
+      path: '',
+      name: each.name,
+      icon: each.tunnel ? Waypoints : Globe,
+      href: '/files',
+    })),
     ...(layout.workspace.length
       ? [
           {

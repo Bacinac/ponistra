@@ -67,4 +67,4 @@ The messages under a tunnel's name:
 
 - [Network](help:admin/network)
 - [Journal](help:admin/journal)
-- [Network locations](help:documents/locations)
+- [Connections to servers](help:documents/locations)

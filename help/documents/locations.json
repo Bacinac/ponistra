@@ -1,19 +1,16 @@
 {
   "order": 94,
   "audience": "everyone",
-  "covers": [
-    "setting:/settings/locations"
-  ],
+  "covers": [],
   "quiet": [
     "locations.removeBody"
   ],
   "describes": {
-    "frontend/src/locations.tsx#LocationSettings": "ad048cf2649e",
-    "frontend/src/locations.tsx#LocationForm": "fc3d593cbc14",
-    "frontend/src/locations.tsx#SharingDialog": "8b6fe2acdd8e",
+    "frontend/src/locations.tsx#LocationForm": "03365b84d54f",
+    "frontend/src/locations.tsx#SharingDialog": "c2fb444cdd1c",
     "frontend/src/vault/parts.tsx#PublicKey": "0b7d3ca796d2",
-    "backend/apps/locations/views.py#locations": "07cd764d2d11",
-    "backend/apps/locations/views.py#location": "895c2d6e10c3",
+    "backend/apps/locations/views.py#locations": "d93c3fa77118",
+    "backend/apps/locations/views.py#location": "0c39c7e4bb88",
     "backend/apps/locations/views.py#_given": "9f549f0b87f1",
     "backend/apps/locations/views.py#_tried": "7224f5dbf762",
     "backend/apps/locations/views.py#_granted": "0e52dd3db1d7",
@@ -21,6 +18,11 @@
     "backend/apps/locations/reach.py#role_on": "57e73778b1c4",
     "backend/apps/locations/views.py#_chosen": "65bf753304c6",
     "backend/apps/locations/reach.py#_through": "a2edc6f3ee82",
-    "backend/apps/locations/sftp.py#_config": "8772979ceb6a"
+    "backend/apps/locations/sftp.py#_config": "8772979ceb6a",
+    "frontend/src/locations.tsx#AddLocation": "2d26cc803a3a",
+    "frontend/src/locations.tsx#LocationMenu": "a8be5894ba92",
+    "backend/apps/locations/devices.py#offers": "10dd972e9330",
+    "backend/apps/locations/views.py#_elsewhere": "f1947938218e",
+    "backend/apps/locations/guests.py#placed": "14caae95e806"
   }
 }

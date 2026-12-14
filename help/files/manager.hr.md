@@ -7,8 +7,8 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 ### Otvaranje izvora
 
 1. Na traci modula pritisnite {t:rail.files}.
-2. Bez otvorene mape stranica pokazuje popis svih izvora onako kako su u stablu: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([datoteke ovog računala](help:files/this-computer)), svako računalo kojim upravljate pod svojim imenom s lokacijama, [gostima](help:files/guests) i, ispod gosta, njegovim lokacijama i projektima radnog prostora, zatim {t:locations.title} s lokacijama koje nisu ni na jednom vašem računalu i {t:files.workspace} dok radni prostor ne radi ni na jednom. Pritisnite izvor.
-3. U lijevom stupcu pritisak na izvor ili mapu otvara je u panelu, a njezine podmape ispod nje; redak otvorene mape je označen, a ponovni pritisak na njega skriva ili pokazuje podmape. Skupina kao što je računalo ili {t:locations.title} samo se otvara i zatvara.
+2. Bez otvorene mape stranica pokazuje popis svih izvora onako kako su u stablu: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([datoteke ovog računala](help:files/this-computer)), svako računalo kojim upravljate pod svojim imenom s lokacijama, [gostima](help:files/guests) i, ispod gosta, njegovim lokacijama i projektima radnog prostora, zatim svaka lokacija mreže pod svojim imenom s uređajima i vezama na njima, veze kroz tunel pod imenom tunela, a ostale pod imenom poslužitelja, i {t:files.workspace} dok radni prostor ne radi ni na jednom. Gumbom {t:locations.add} dodajete [vezu s poslužiteljem](help:documents/locations). Pritisnite izvor.
+3. U lijevom stupcu pritisak na izvor ili mapu otvara je u panelu, a njezine podmape ispod nje; redak otvorene mape je označen, a ponovni pritisak na njega skriva ili pokazuje podmape. Skupina kao što je računalo, lokacija ili uređaj samo se otvara i zatvara.
 4. Na mobitelu stablo otvara gumb {t:frame.folders}.
 
 ### Adresna traka
@@ -98,6 +98,6 @@ Oznake pripadaju računu i vide se na svakom uređaju na koji se prijavite. Kart
 
 - [Datoteke na mreži](help:files/network)
 - [Datoteke ovog računala](help:files/this-computer)
-- [Mrežne lokacije](help:documents/locations)
+- [Veze s poslužiteljima](help:documents/locations)
 - [Pregled dokumenata](help:documents/overview)
 - [Projekti](help:agents/projects)

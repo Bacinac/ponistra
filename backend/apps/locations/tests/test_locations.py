@@ -195,7 +195,7 @@ def test_a_location_is_shared_as_a_folder_is(api, ana, spot):
     assert [grant["grantee"]["name"] for grant in shared.json()["grants"]] == ["Ana"]
     seen = ana.get("/api/locations").json()["locations"]
     assert [(each["name"], each["role"]) for each in seen] == [("Poslužitelj", "read")]
-    assert "host" not in seen[0] and "username" not in seen[0]
+    assert "port" not in seen[0] and "username" not in seen[0]
     assert names(ana, location) == []
     assert post(ana, f"{files}/folder", {"path": "", "name": "Moje"}).status_code == 403
     assert ana.patch(files, {"name": "Njezin"}, JSON).status_code == 403

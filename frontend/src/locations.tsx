@@ -1,20 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Share2, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AddGrant } from './access';
-import { deleteJson, getJson, patchJson, postJson, upload } from './api';
+import { ApiError, deleteJson, getJson, patchJson, postJson, upload } from './api';
+import { GUESTS } from './filesGuests';
 import type { Opened, Written } from './codeEditor';
 import { ConfirmDialog, Modal } from './dialogs';
 import { segment, type FileSource, type FileStat, type Listed } from './files';
 import { Loading } from './frame';
-import { Headed, inline, inlineField } from './headed';
+import { inline, inlineField } from './headed';
 import { useI18n } from './i18n';
 import { runJob } from './jobs';
 import {
   asked,
   filesHref,
-  LOCATION_ICONS,
   LOCATIONS,
   sourceKey,
   useLocations,
@@ -23,7 +23,7 @@ import {
   type Location,
 } from './locationsData';
 import { RemoveButton } from './mailParts';
-import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
+import { ContextMenuArea, MenuItem, MenuSeparator } from './menu';
 import { Badge, granteeName } from './people';
 import { ContainersAside } from './containers/aside';
 import { button, field, primaryButton } from './styles';
@@ -97,7 +97,11 @@ function useLocationChange<V>(mutationFn: (variables: V) => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: LOCATIONS }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: LOCATIONS }),
+        queryClient.invalidateQueries({ queryKey: GUESTS }),
+      ]),
   });
 }
 
@@ -174,20 +178,39 @@ function SharingDialog({ location, onClose }: { location: Location; onClose: () 
 }
 
 /** The fields of a location being added or changed; its password is sent only when typed. */
+/** What a device offered in Files sets of a new location: only the account there is asked. */
+export interface Preset {
+  kind: Kind;
+  host: string;
+  name: string;
+}
+
+/** Where a location refused for lying on a machine the user manages leads instead (DT16). */
+function machineHref(error: Error | null): string | null {
+  if (!(error instanceof ApiError) || error.code !== 'location_on_machine' || !error.detail)
+    return null;
+  const machine = error.detail.match(/^computers:(.+)$/);
+  return machine ? `/computers/${machine[1]}` : filesHref(error.detail);
+}
+
 function LocationForm({
   location,
+  preset,
   onDone,
   onClose,
 }: {
   location: Location | null;
+  preset?: Preset;
   onDone: (saved: Location) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [kind, setKind] = useState<Kind>(location?.kind ?? 'smb');
-  const [name, setName] = useState(location?.name ?? '');
-  const [address, setAddress] = useState(location?.kind === 'smb' ? location.address : '');
-  const [host, setHost] = useState(location?.host ?? '');
+  const [kind, setKind] = useState<Kind>(location?.kind ?? preset?.kind ?? 'smb');
+  const [name, setName] = useState(location?.name ?? preset?.name ?? '');
+  const [address, setAddress] = useState(
+    location?.kind === 'smb' ? location.address : preset ? `\\\\${preset.host}\\` : '',
+  );
+  const [host, setHost] = useState(location?.host ?? preset?.host ?? '');
   const [port, setPort] = useState(String(location?.port ?? ''));
   const [path, setPath] = useState(location?.path ?? '');
   const [username, setUsername] = useState(location?.username ?? '');
@@ -246,10 +269,11 @@ function LocationForm({
       />
     </label>
   );
+  const elsewhere = machineHref(save.error);
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
       <div className={inline}>
-        {!location && (
+        {!location && !preset && (
           <label className="flex flex-col gap-1 text-sm">
             {t('explorer.kind')}
             <select
@@ -263,26 +287,26 @@ function LocationForm({
           </label>
         )}
         {text(t('tree.name'), name, setName, { required: true })}
-        {kind === 'smb' ? (
-          text(t('locations.address'), address, setAddress, {
-            required: true,
-            placeholder: '\\\\server\\share',
-          })
-        ) : (
-          <>
-            {text(t('locations.host'), host, setHost, { required: true })}
-            {text(t('locations.port'), port, setPort, {
-              type: 'number',
-              placeholder: '22',
-              narrow: true,
-            })}
-            {text(t('locations.path'), path, setPath)}
-          </>
-        )}
+        {kind === 'smb'
+          ? text(t('locations.address'), address, setAddress, {
+              required: true,
+              placeholder: '\\\\server\\share',
+            })
+          : !preset && (
+              <>
+                {text(t('locations.host'), host, setHost, { required: true })}
+                {text(t('locations.port'), port, setPort, {
+                  type: 'number',
+                  placeholder: '22',
+                  narrow: true,
+                })}
+                {text(t('locations.path'), path, setPath)}
+              </>
+            )}
       </div>
       <div className={inline}>
         {text(t('locations.username'), username, setUsername, { required: true })}
-        {kind === 'sftp' && (
+        {kind === 'sftp' && !preset && (
           <label className="flex flex-col gap-1 text-sm">
             {t('locations.auth')}
             <select
@@ -301,8 +325,9 @@ function LocationForm({
             required: !location || location.auth !== 'password',
           })}
         {kind === 'sftp' &&
+          !preset &&
           text(t('locations.jump'), jump, setJump, { placeholder: 'user@host:22' })}
-        {(tunnels.length > 0 || was !== null) && (
+        {!preset && (tunnels.length > 0 || was !== null) && (
           <label className="flex flex-col gap-1 text-sm">
             {t('locations.tunnel')}
             <select
@@ -334,100 +359,83 @@ function LocationForm({
       {save.error && (
         <p role="alert" className="text-sm text-danger">
           {errorMessage(save.error, t)}
+          {elsewhere && (
+            <Link to={elsewhere} onClick={onClose} className="ml-2 underline">
+              {t('locations.openMachine')}
+            </Link>
+          )}
         </p>
       )}
     </form>
   );
 }
 
-type Open =
-  | { type: 'add' }
-  | { type: 'edit'; id: string }
-  | { type: 'share'; location: Location }
-  | { type: 'remove'; location: Location };
-
-/** Settings → Network locations: the locations the user set up, added, changed, shared and
- * removed here; their files are in Documents → Network. */
-export function LocationSettings() {
+/** A new location in a dialog: one by hand, or on a device of a site's network Files offers,
+ * which asks only for the account there. */
+export function AddLocation({ preset, onClose }: { preset?: Preset; onClose: () => void }) {
   const { t } = useI18n();
-  const found = useLocations();
+  return (
+    <Modal
+      heading={preset ? `${t('locations.add')} ${preset.name}` : t('locations.add')}
+      onClose={onClose}
+    >
+      <LocationForm location={null} preset={preset} onDone={onClose} onClose={onClose} />
+    </Modal>
+  );
+}
+
+type Open = 'edit' | 'share' | 'remove';
+
+/** A location's row in Files with its menu on a press, for its owner: change it, share it as a
+ * folder is, or remove it. */
+export function LocationMenu({ location, children }: { location: Location; children: ReactNode }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState<Open | null>(null);
   const remove = useLocationChange((id: string) => deleteJson(`/api/locations/${id}`));
   const close = () => setOpen(null);
-  const failure = found.error ?? remove.error;
-  const locations = found.data?.locations ?? [];
+  if (location.role !== 'own') return children;
   return (
-    <Headed
-      heading={t('locations.settings')}
-      action={
-        found.data?.adds &&
-        open?.type !== 'add' && (
-          <button type="button" onClick={() => setOpen({ type: 'add' })} className={button}>
-            {t('locations.add')}
-          </button>
-        )
-      }
-    >
-      {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
-      {open?.type === 'add' && <LocationForm location={null} onDone={close} onClose={close} />}
-      {found.isSuccess && locations.length === 0 && open?.type !== 'add' && (
-        <p className="text-sm">{t('locations.none')}</p>
+    <>
+      <ContextMenuArea
+        items={
+          <>
+            <MenuItem icon={Pencil} label={t('locations.edit')} onSelect={() => setOpen('edit')} />
+            <MenuItem icon={Share2} label={t('access.share')} onSelect={() => setOpen('share')} />
+            <MenuSeparator />
+            <MenuItem
+              icon={Trash2}
+              label={t('locations.remove')}
+              onSelect={() => setOpen('remove')}
+            />
+          </>
+        }
+      >
+        {children}
+      </ContextMenuArea>
+      {open === 'edit' && (
+        <Modal heading={location.name} onClose={close}>
+          <div className="flex flex-col gap-3">
+            {location.auth === 'key' && <PublicKey value={location.public_key!} />}
+            <LocationForm location={location} onDone={close} onClose={close} />
+          </div>
+        </Modal>
       )}
-      <ul className="flex flex-col">
-        {locations.map((each) => {
-          const Icon = LOCATION_ICONS[each.kind];
-          const mine = each.role === 'own';
-          return (
-            <li key={each.id} className="flex flex-col gap-2 border-b border-line py-2">
-              <div className="flex items-center gap-3">
-                <Icon size={18} aria-hidden className="shrink-0 text-muted" />
-                <Link to={filesHref(`location:${each.id}`)} className="min-w-0 flex-1 truncate">
-                  {each.name}
-                  <span className="ml-2 text-sm text-muted">
-                    {each.tunnel ? `${each.address} · ${each.tunnel.name}` : each.address}
-                  </span>
-                </Link>
-                {!mine && <span className="text-sm text-muted">{each.owner.name}</span>}
-                {mine && (
-                  <ActionsMenu>
-                    <MenuItem
-                      icon={Pencil}
-                      label={t('locations.edit')}
-                      onSelect={() => setOpen({ type: 'edit', id: each.id })}
-                    />
-                    <MenuItem
-                      icon={Share2}
-                      label={t('access.share')}
-                      onSelect={() => setOpen({ type: 'share', location: each })}
-                    />
-                    <MenuSeparator />
-                    <MenuItem
-                      icon={Trash2}
-                      label={t('locations.remove')}
-                      onSelect={() => setOpen({ type: 'remove', location: each })}
-                    />
-                  </ActionsMenu>
-                )}
-              </div>
-              {mine && each.auth === 'key' && <PublicKey value={each.public_key!} />}
-              {open?.type === 'edit' && open.id === each.id && (
-                <LocationForm location={each} onDone={close} onClose={close} />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {open?.type === 'share' && <SharingDialog location={open.location} onClose={close} />}
-      {open?.type === 'remove' && (
+      {open === 'share' && <SharingDialog location={location} onClose={close} />}
+      {open === 'remove' && (
         <ConfirmDialog
-          heading={`${t('locations.remove')} ${open.location.name}`}
+          heading={`${t('locations.remove')} ${location.name}`}
           confirmLabel={t('locations.remove')}
-          onConfirm={() => remove.mutate(open.location.id)}
+          onConfirm={() => remove.mutate(location.id)}
           onClose={close}
         >
           {t('locations.removeBody')}
         </ConfirmDialog>
       )}
-    </Headed>
+      {remove.error && (
+        <Modal heading={location.name} onClose={() => remove.reset()}>
+          <p className="text-sm text-danger">{errorMessage(remove.error, t)}</p>
+        </Modal>
+      )}
+    </>
   );
 }

@@ -7,7 +7,7 @@ The network locations in {t:rail.files} open folders on the organisation's serve
 ### Opening a location
 
 1. On the module bar, press {t:rail.files}.
-2. In the left column, a location whose address is that of a computer or guest you manage stands under it (see [files of guests](help:files/guests)); the others stand under {t:locations.title}, which shows only while there is one. The same places stand on the {t:rail.files} page while no folder is open.
+2. In the left column, a connection stands under the device of a site's network it lies on, with the site's name above; one through a tunnel under the tunnel's name, and one on no known device under the name of the server it names ([connections to servers](help:documents/locations)). The same places stand on the {t:rail.files} page while no folder is open.
 3. Press a location, and a folder by pressing its row; the [address bar](help:files/manager) leads back.
 4. {t:files.refresh} reads the folder from the server again.
 
@@ -62,13 +62,13 @@ The first change on a location may ask you to [confirm that it is you](help:acco
 - What a file holds is shown for files up to 512 MB; for a larger one it says {t:error.too_large}
 - Links on the server that lead out of the location's folder do not open.
 - {t:error.location_unreachable} and {t:error.location_closed} mean the server does not answer; try again or check the network to it.
-- {t:error.location_login} and {t:error.location_secret_lost} are solved by the location's owner entering the sign-in again in the [settings](help:documents/locations).
+- {t:error.location_login} and {t:error.location_secret_lost} are solved by the connection's owner entering the sign-in again under {t:locations.edit} in the [connection's menu](help:documents/locations).
 - {t:error.location_host_key_changed} The owner does so only after checking that the server really is the right one.
 - {t:error.location_denied} means the location's account has no such right on the server.
 - The messages {t:error.file_exists} {t:error.file_missing} {t:error.file_busy} describe the state on the server; refresh the list.
 
 ## Related
 
-- [Network locations](help:documents/locations)
+- [Connections to servers](help:documents/locations)
 - [Organising documents](help:documents/organising)
 - [Uploading files](help:documents/upload)

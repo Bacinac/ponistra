@@ -16,7 +16,7 @@ The message {t:docker.noCandidates} means you own no SFTP location that is not a
 
 ### A stack in Files
 
-1. In [Files](/files) open the host's location under {t:locations.title} and go into the stack's folder, a folder with a `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml` file.
+1. In [Files](/files) open the host's location under the device, tunnel or server it lies on and go into the stack's folder, a folder with a `compose.yaml`, `compose.yml`, `docker-compose.yaml` or `docker-compose.yml` file.
 2. Above the files stands {t:docker.stack} with its containers and their state, or {t:docker.stackDown} while the stack is not running.
 3. Press {t:docker.verb.up} to start the stack, or in the menu beside it choose {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} or {t:docker.verb.down}. The last two ask first. A window writes out what Docker Compose does and how it ended. A button stays greyed out while it would change nothing: {t:docker.verb.up} while every container runs as the compose file and its `.env` say, {t:docker.verb.restart} and {t:docker.verb.stop} while none runs, {t:docker.verb.down} while nothing is left. Where the host cannot tell whether {t:docker.verb.up} would change anything, a guest says {t:docker.changeUnknownGuest} and a server {t:docker.changeUnknownKey} The button then stays available.
 4. You edit the compose file like any other text file: open it with a double click, and apply the change with {t:docker.verb.up}.

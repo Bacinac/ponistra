@@ -27,6 +27,7 @@ export type JobKind =
   | 'personal'
   | 'mail-move'
   | 'checksum'
+  | 'print'
   | 'opened'
   | 'unpack';
 
@@ -128,6 +129,7 @@ const DOING: Record<JobKind, MessageKey> = {
   personal: 'job.saving',
   'mail-move': 'job.mailMove',
   checksum: 'job.checksum',
+  print: 'job.print',
   opened: 'job.import',
   unpack: 'job.unpack',
 };

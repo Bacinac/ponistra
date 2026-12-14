@@ -3,7 +3,6 @@ machine's link (ponistra-os `agent/API.md`, Guest files) and acts as root in the
 offered only to who manages the machine, and a guest with an owner only to that owner."""
 
 import asyncio
-import ipaddress
 import json
 import logging
 import re
@@ -18,7 +17,7 @@ from apps.core.api import Refused
 from apps.core.asyncdb import database
 from apps.network.sites import addresses_of, statics_of
 
-from . import reach, sftp
+from . import devices, reach, sftp
 from .models import Location
 from .remote import Failed
 
@@ -112,29 +111,22 @@ def _addresses(guest: dict) -> list[str]:
 
 
 @database
-def _hosts(user) -> dict[str, list[str]]:
-    """The locations the user reaches straight, without a tunnel, by the address they stand at."""
-    found: dict[str, list[str]] = {}
-    for pk, host in Location.objects.filter(pk__in=reach.roles(user), tunnel=None).values_list(
-        "pk", "host"
-    ):
-        found.setdefault(host.strip(), []).append(str(pk))
-    return found
+def _reached(user) -> list[Location]:
+    return list(Location.objects.filter(pk__in=reach.roles(user)).order_by("name", "pk"))
 
 
-def _literal(host: str) -> str:
-    try:
-        return str(ipaddress.ip_address(host))
-    except ValueError:
-        return ""
+@database
+def _remember(moved: list[Location]) -> None:
+    Location.objects.bulk_update(moved, ["computer", "guest", "site", "device"])
 
 
-async def placed(user) -> list[dict]:
-    """`listed`, each machine and guest naming the user's locations that stand at its address and,
-    for the workspace's owner, whether the workspace runs on it, so that Files shows every place
-    once, under the machine it lies on (DT14). An address two machines claim places nothing."""
-    from apps.workspace.views import owns
+def _guest(computer: dict, name: str) -> dict | None:
+    return next((each for each in computer["guests"] if each["name"] == name), None)
 
+
+async def _claimed(user) -> tuple[list[dict], dict[str, list[tuple[dict, dict, str]]]]:
+    """`listed`, and by each address the machines and guests at it: the place, its machine and
+    the guest's name, or nothing for the machine itself."""
     computers = await listed(user)
     account = link.account(user)
     machines = await database(
@@ -145,23 +137,74 @@ async def placed(user) -> list[dict]:
         str(machine.pk): [str(each.ip) for each in found]
         for machine, found in zip(machines, networks, strict=True)
     }
-    claimed: dict[str, list[dict]] = {}
+    claimed: dict[str, list[tuple[dict, dict, str]]] = {}
     for computer in computers:
         computer["locations"] = []
         for address in own.get(computer["id"], []):
-            claimed.setdefault(address, []).append(computer)
+            claimed.setdefault(address, []).append((computer, computer, ""))
         for guest in computer["guests"]:
             guest["locations"] = []
             for address in guest.pop("addresses"):
-                claimed.setdefault(address, []).append(guest)
-    for host, locations in (await _hosts(user)).items():
-        at = claimed.get(_literal(host), [])
+                claimed.setdefault(address, []).append((guest, computer, guest["name"]))
+    return computers, claimed
+
+
+async def placed(user) -> dict:
+    """`listed`, each machine and guest naming the user's locations that lie on it and, for the
+    workspace's owner, whether the workspace runs on it, and the devices of the sites' networks
+    with the locations that lie on them, so that Files shows every place once, under what it lies
+    on (DT14, DT17). A location lies where its address is now, else where it was last found, so a
+    stopped guest keeps its own; an address two machines or devices claim places nothing, nor
+    does a tunnel. Where it lies now is remembered on the location."""
+    from apps.workspace.views import owns
+
+    computers, claimed = await _claimed(user)
+    by_id = {each["id"]: each for each in computers}
+    known = await devices.known()
+    lying: dict[tuple[int, str], dict] = {}
+    moved = []
+    for location in await _reached(user):
+        if location.tunnel_id:
+            continue
+        pk = str(location.pk)
+        was = (location.computer_id, location.guest, location.site_id, location.device)
+        at = claimed.get(devices.literal(location.host), [])
+        computer = by_id.get(str(location.computer_id))
+        device = devices.at(known, location.host)
         if len(at) == 1:
-            at[0]["locations"] += sorted(locations)
-    workspace = _literal(urlsplit(settings.WORKSPACE_URL).hostname or "")
+            place, computer, guest = at[0]
+            location.computer_id, location.guest = uuid.UUID(computer["id"]), guest
+            place["locations"].append(pk)
+        elif computer is not None:
+            (_guest(computer, location.guest) or computer)["locations"].append(pk)
+        elif device or (device := devices.remembered(known, location.site_id, location.device)):
+            location.site_id, location.device = device.site, device.mac
+            lying.setdefault((device.site, device.mac), device.shown() | {"locations": []})[
+                "locations"
+            ].append(pk)
+        if (location.computer_id, location.guest, location.site_id, location.device) != was:
+            moved.append(location)
+    if moved:
+        await _remember(moved)
+    workspace = devices.literal(urlsplit(settings.WORKSPACE_URL).hostname or "")
     if owns(user) and len(claimed.get(workspace, [])) == 1:
-        claimed[workspace][0]["workspace"] = True
-    return computers
+        claimed[workspace][0][0]["workspace"] = True
+    return {"computers": computers, "devices": list(lying.values())}
+
+
+async def on_machine(user, host: str) -> str | None:
+    """Where the host is the address of a machine the user manages or of one of its guests, the
+    place Files opens for it, `computer:<machine>/<guest>` or `computers:<machine>`: a location
+    there would be the same files twice (DT16)."""
+    address = devices.literal(host)
+    if not address:
+        return None
+    _, claimed = await _claimed(user)
+    at = claimed.get(address, [])
+    if len(at) != 1:
+        return None
+    _, computer, guest = at[0]
+    return f"computer:{computer['id']}/{guest}" if guest else f"computers:{computer['id']}"
 
 
 async def openable(computer: Computer, accounts: list[str]) -> list[tuple[dict, str]] | None:

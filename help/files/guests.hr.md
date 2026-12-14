@@ -40,7 +40,7 @@ Brisanje u gostu je trajno: Ponistrino smeće ga ne čuva. Prva promjena može t
 ## Ograničenja
 
 - Računalo u {t:rail.files} vidi samo onaj tko njime upravlja.
-- Lokacija stoji ispod računala samo kad se do nje ide bez tunela i kad njezinu adresu nema nijedno drugo računalo ili gost kojim upravljate.
+- Veza stoji ispod računala samo kad se do nje ide bez tunela i kad njezinu adresu nema nijedno drugo računalo ili gost kojim upravljate. Kad jednom ondje stoji, ostaje i dok je gost zaustavljen ili adresu preuzme drugi, sve dok se poslužitelj veze ne promijeni.
 - Windows virtualni stroj nema Incus agenta, pa mu se datoteke ne otvaraju.
 - {t:error.guest_offline} Računalo je ugašeno ili nema mrežu; pokušajte kad se ponovno poveže.
 - {t:error.guest_not_running} Pokrenite ga u Infri ili pričekajte da mu se agent podigne.

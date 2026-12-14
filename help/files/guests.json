@@ -9,6 +9,6 @@
     "backend/apps/locations/guests.py#refused": "c41c3d5913eb",
     "backend/apps/locations/views.py#_remote": "555ee3c8fd52",
     "frontend/src/filesGuests.tsx#guestSource": "20e18072f373",
-    "frontend/src/filesTree.tsx#FilesGroups": "3b9021b2ca5d"
+    "frontend/src/filesTree.tsx#FilesGroups": "d654fedb49aa"
   }
 }

@@ -40,7 +40,7 @@ Deleting in a guest is permanent: Ponistra's trash does not keep it. The first c
 ## Limits
 
 - Only someone who manages a computer sees it in {t:rail.files}.
-- A location is placed under a computer only when it is reached without a tunnel and no other computer or guest you manage has its address.
+- A connection is placed under a computer only when it is reached without a tunnel and no other computer or guest you manage has its address. Once placed, it stays there while the guest is stopped or another one claims the address, until the connection's server changes.
 - A Windows virtual machine has no Incus agent, so its files do not open.
 - {t:error.guest_offline} The computer is off or has no network; try again once it is connected.
 - {t:error.guest_not_running} Start it in Infra or wait until its agent is up.

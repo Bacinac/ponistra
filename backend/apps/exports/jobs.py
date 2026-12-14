@@ -15,6 +15,7 @@ from apps.documents import printing
 from apps.documents.models import Node
 from apps.documents.views import downloadable, live
 from apps.jobs.kinds import Kind, Saved
+from apps.network import printers
 from apps.users import sessions
 
 from . import delimited, docx, embedded, macros, pictures, ponx, pptx, xlsx
@@ -58,6 +59,56 @@ def _pdf(document: Node, parameters: dict, user) -> bytes:
     with _signed_in(user) as session:
         printed = printing.printed(document.pk, session)
     return embedded.placed(document, printed)
+
+
+def _count(given, low: int, high: int, problem: str) -> int:
+    if type(given) is not int or not low <= given <= high:
+        raise Refused(400, problem)
+    return given
+
+
+def _print_asked(request, data: dict) -> dict:
+    document = _document(request.user, optional_id(data.get("document")), "pdf")
+    first = _count(data.get("first", 1), 1, 100000, "invalid_pages")
+    last = _count(data.get("last", 100000), first, 100000, "invalid_pages")
+    return {
+        "document": str(document.pk),
+        "printer": printers.wanted(data.get("printer")),
+        "copies": _count(data.get("copies", 1), 1, 99, "invalid_copies"),
+        "first": first,
+        "last": last,
+        "two_sided": data.get("two_sided") is True,
+    }
+
+
+def _print_done(user, parameters: dict) -> dict:
+    """The document printed on a site's printer, through the PDF its Save as makes."""
+    document = _document(user, parameters["document"], "pdf")
+    calculation.refresh(document)
+    try:
+        pdf = _pdf(document, parameters, user)
+    except embedded.Unreadable as error:
+        log.error("A PDF of %s cannot be read: %s", document.pk, error)
+        raise Refused(422, "unreadable_pdf") from None
+    except printing.Unavailable:
+        log.error("The printer did not lay out %s", document.pk, exc_info=True)
+        raise Refused(503, "printer_unavailable") from None
+    try:
+        pages = printers.printed(
+            parameters["printer"],
+            pdf,
+            user=user.get_full_name() or user.get_username(),
+            title=document.title,
+            copies=parameters["copies"],
+            first=parameters["first"],
+            last=parameters["last"],
+            two_sided=parameters["two_sided"],
+        )
+    except printers.Failed as error:
+        log.warning("%s was not printed on %s: %s", document.pk, parameters["printer"], error)
+        raise Refused(502, error.code) from None
+    access_log.downloaded(user, document, "print")
+    return {"pages": pages}
 
 
 # What holds a table's cells in one tree in memory, so stops at the ceiling on them.
@@ -135,4 +186,7 @@ def _done(format: str):
     return done
 
 
-KINDS = {format: Kind(_asked(format), _done(format), saves=True) for format in MADE}
+KINDS = {
+    **{format: Kind(_asked(format), _done(format), saves=True) for format in MADE},
+    "print": Kind(_print_asked, _print_done, saves=False),
+}

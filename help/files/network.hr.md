@@ -7,7 +7,7 @@ Lokacije na mreži u {t:rail.files} otvaraju mape na poslužiteljima organizacij
 ### Otvaranje lokacije
 
 1. Na traci modula pritisnite {t:rail.files}.
-2. U lijevom stupcu lokacija čija je adresa adresa računala ili gosta kojim upravljate stoji ispod njega (vidi [datoteke gostiju](help:files/guests)); ostale stoje pod {t:locations.title}, koja se pokazuje samo dok takva postoji. Ista mjesta stoje na stranici {t:rail.files} dok nijedna mapa nije otvorena.
+2. U lijevom stupcu veza stoji pod uređajem mreže lokacije na kojem leži, s imenom lokacije iznad; veza kroz tunel pod imenom tunela, a veza ni na jednom poznatom uređaju pod imenom poslužitelja koji navodi ([veze s poslužiteljima](help:documents/locations)). Ista mjesta stoje na stranici {t:rail.files} dok nijedna mapa nije otvorena.
 3. Pritisnite lokaciju, a mapu pritiskom na njezin redak; natrag vodi [adresna traka](help:files/manager).
 4. {t:files.refresh} ponovno čita mapu s poslužitelja.
 
@@ -62,13 +62,13 @@ Prva promjena na lokaciji može tražiti [potvrdu da ste to vi](help:account/con
 - Sadržaj se pokazuje za datoteke do 512 MB; za veću piše {t:error.too_large}
 - Poveznice na poslužitelju koje vode izvan mape lokacije ne otvaraju se.
 - {t:error.location_unreachable} i {t:error.location_closed} znače da poslužitelj ne odgovara; pokušajte ponovno ili provjerite mrežu do njega.
-- {t:error.location_login} i {t:error.location_secret_lost} rješava vlasnik lokacije ponovnim upisom prijave u [postavkama](help:documents/locations).
+- {t:error.location_login} i {t:error.location_secret_lost} rješava vlasnik veze ponovnim upisom prijave pod {t:locations.edit} u [izborniku veze](help:documents/locations).
 - {t:error.location_host_key_changed} Vlasnik to čini tek kad je provjerio da je poslužitelj doista onaj pravi.
 - {t:error.location_denied} znači da račun lokacije na poslužitelju nema to pravo.
 - Poruke {t:error.file_exists} {t:error.file_missing} {t:error.file_busy} opisuju stanje na poslužitelju; osvježite popis.
 
 ## Povezano
 
-- [Mrežne lokacije](help:documents/locations)
+- [Veze s poslužiteljima](help:documents/locations)
 - [Organiziranje dokumenata](help:documents/organising)
 - [Učitavanje datoteka](help:documents/upload)

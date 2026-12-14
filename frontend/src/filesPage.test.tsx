@@ -13,6 +13,7 @@ const location = (id: string, name: string, kind: string, address: string) => ({
   name,
   kind,
   address,
+  host: address.replace(/^\\\\/, '').split(/[\\:]/)[0],
   role: 'own',
   owner: OWNER,
   tunnel: null,
@@ -28,7 +29,7 @@ const FOLDERS: Record<string, { name: string; kind: string }[]> = {
   'Ponude/2026': [],
 };
 
-test('Network in the column of Files: locations below it, their folders read as a branch opens', async () => {
+test('A location on no known device stands in the column of Files under the server it names, its folders read as a branch opens', async () => {
   const asked: string[] = [];
   serve({
     'GET /api/files/bookmarks': () => ({ bookmarks: [] }),
@@ -41,6 +42,7 @@ test('Network in the column of Files: locations below it, their folders read as 
       adds: true,
       tunnels: [],
     }),
+    'GET /api/locations/offers': () => ({ devices: [] }),
     'GET /api/locations/:id/files': (request, { id }) => {
       const path = new URL(request.url).searchParams.get('path') ?? '';
       asked.push(`${id === NAS ? 'nas' : 'far'}:${path}`);
@@ -57,9 +59,12 @@ test('Network in the column of Files: locations below it, their folders read as 
   await settled();
   const tree = () => screen.getByRole('navigation', { name: 'Mape' });
   const link = (name: string) => within(tree()).getByRole('link', { name });
-  await user.click(await within(tree()).findByRole('link', { name: 'Mreža' }));
+  expect(within(tree()).queryByRole('link', { name: 'Mreža' })).toBeNull();
+  await user.click(await within(tree()).findByRole('link', { name: 'nas' }));
   await within(tree()).findByRole('link', { name: 'Arhiva' });
-  expect(within(tree()).getByRole('link', { name: 'Poslužitelj' })).toBeTruthy();
+  expect(within(tree()).queryByRole('link', { name: 'Poslužitelj' })).toBeNull();
+  await user.click(link('far'));
+  expect(await within(tree()).findByRole('link', { name: 'Poslužitelj' })).toBeTruthy();
   expect(asked).toEqual([]);
 
   await user.click(link('Arhiva'));
@@ -87,11 +92,17 @@ test('Network in the column of Files: locations below it, their folders read as 
   expect(await within(tree()).findByText('Poslužitelj nije dostupan.')).toBeTruthy();
   expect(within(tree()).getByRole('link', { name: 'Ponude' })).toBeTruthy();
 
-  await user.click(link('Mreža'));
+  await user.click(link('nas'));
   expect(within(tree()).queryByRole('link', { name: 'Arhiva' })).toBeNull();
 });
 
 const URED = '0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d';
+const DEVICE = {
+  site: { id: 1, name: 'Mlaka' },
+  mac: 'aa:bb:cc:dd:ee:01',
+  name: 'nas',
+  title: 'NAS',
+};
 const KUCA = '1c2b3a49-5867-4f0e-9d1c-2b3a49586710';
 
 test('Each machine managed stands in the column of Files with its guests, their files over its link', async () => {
@@ -140,7 +151,7 @@ test('Each machine managed stands in the column of Files with its guests, their 
   expect(asked).toContain('ured/web:');
 });
 
-test('A location and the workspace stand under the guest they lie on, the rest under Network, in the column and with no folder open', async () => {
+test('A location and the workspace stand under the guest they lie on, another under the site device it lies on beside what the device offers, in the column and with no folder open', async () => {
   serve({
     'GET /api/locations': () => ({
       locations: [
@@ -161,6 +172,10 @@ test('A location and the workspace stand under the guest they lie on, the rest u
           locations: [],
         },
       ],
+      devices: [{ ...DEVICE, locations: [NAS] }],
+    }),
+    'GET /api/locations/offers': () => ({
+      devices: [{ ...DEVICE, address: '192.168.1.9', kinds: ['sftp'] }],
     }),
     'GET /api/workspace/projects': () => ({ projects: [{ name: 'Ponistra', path: 'ponistra' }] }),
     'GET /api/guests/:computer/:guest/files': () => ({
@@ -177,6 +192,12 @@ test('A location and the workspace stand under the guest they lie on, the rest u
     .getAllByRole('link')
     .map((each) => each.textContent);
   expect(listed).toEqual(['projects', 'Projekti', 'Ponistra']);
+  const site = within(screen.getByRole('heading', { name: 'Mlaka' }).closest('section')!);
+  expect(site.getByText('NAS')).toBeTruthy();
+  expect(site.getAllByRole('link').map((each) => each.textContent)).toEqual([
+    'Arhiva',
+    'SSH poslužitelj (SFTP)',
+  ]);
   let tree = screen.getByRole('navigation', { name: 'Mape' });
   expect(within(tree).queryByRole('link', { name: 'Radni prostor' })).toBeNull();
   await user.click(await within(tree).findByRole('link', { name: 'ured' }));
@@ -193,8 +214,14 @@ test('A location and the workspace stand under the guest they lie on, the rest u
     'Ponistra',
     'etc',
   ]);
-  await user.click(within(tree).getByRole('link', { name: 'Mreža' }));
+  await user.click(within(tree).getByRole('link', { name: 'Mlaka' }));
+  await user.click(await within(tree).findByRole('link', { name: 'NAS' }));
   expect(await within(tree).findByRole('link', { name: 'Arhiva' })).toBeTruthy();
+  await user.click(within(tree).getByRole('link', { name: 'SSH poslužitelj (SFTP)' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Dodaj vezu NAS' });
+  expect(within(dialog).getByLabelText('Naziv')).toHaveProperty('value', 'NAS');
+  expect(within(dialog).queryByLabelText('Poslužitelj')).toBeNull();
+  expect(within(dialog).getByLabelText('Korisničko ime')).toBeTruthy();
 });
 
 test('A Docker guest in Files: its folder shows the stack and leads to its host, with no key', async () => {

@@ -5,6 +5,7 @@ import {
   EyeOff,
   Eye,
   FolderKanban,
+  HardDrive,
   LayoutGrid,
   List,
   type LucideIcon,
@@ -20,6 +21,7 @@ import { DeskContext, FileBrowser, type Clip, type Desk, type FileSource } from 
 import { Addressed, Frame, Loading, Missing } from './frame';
 import {
   BOOKMARKS,
+  offerHref,
   projectName,
   ROOT_LOOKS,
   useBookmarks,
@@ -31,7 +33,8 @@ import { guestIcon, guestKey } from './filesGuests';
 import { seatIcon, seatKey, seatName, seatsLabel } from './filesSeats';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { filesHref, LOCATION_ICONS, sourceKey, type Location } from './locationsData';
+import { AddLocation, LocationMenu, type Preset } from './locations';
+import { filesHref, LOCATION_ICONS, sourceKey, type Kind, type Location } from './locationsData';
 import { rootKey, ROOTS, type Root } from './ponistraFiles';
 import { button, primaryButton } from './styles';
 import { conflictsOf, startTransfer, Transfers, type Conflict } from './transfers';
@@ -82,17 +85,21 @@ function store(key: string, value: unknown) {
   }
 }
 
-/** Files with no folder open: every source as a tile, the bookmarks first. */
+/** A line of Files with no folder open. */
 interface Spot {
   href: string;
   icon: LucideIcon;
   name: string;
   /** Whether it lies under the line before it, as a guest's location or project does. */
   under?: boolean;
+  /** The location it opens, whose owner changes it from its menu. */
+  location?: Location;
+  /** A line that opens nothing itself, as a device holding what lies under it. */
+  plain?: boolean;
 }
 
-/** Files with no folder open: the column's places as a list, each machine once with what lies on
- * it (DT14). */
+/** Files with no folder open: the column's places as a list, each machine and each device of a
+ * site once with what lies on it (DT14, DT17). */
 function Overview(known: ReturnType<typeof useSources>) {
   const { t } = useI18n();
   const { sources, locations, seats } = known;
@@ -103,6 +110,7 @@ function Overview(known: ReturnType<typeof useSources>) {
     icon: LOCATION_ICONS[location.kind],
     name: location.name,
     under,
+    location,
   });
   const project = (each: Project, under?: boolean): Spot => ({
     href: filesHref(`workspace:${each.path}`),
@@ -115,17 +123,27 @@ function Overview(known: ReturnType<typeof useSources>) {
       <section key={key} className="flex flex-col gap-1">
         <h2 className="text-sm text-muted">{title}</h2>
         <ul className="flex flex-col">
-          {items.map(({ href, icon: Icon, name, under }) => (
-            <li key={href}>
-              <Link
-                to={href}
-                className={`flex h-10 items-center gap-3 border-b border-line pr-3 hover:bg-hover ${under ? 'pl-10' : 'pl-3'}`}
-              >
+          {items.map(({ href, icon: Icon, name, under, location, plain }) => {
+            const look = `flex h-10 items-center gap-3 border-b border-line pr-3 ${under ? 'pl-10' : 'pl-3'}`;
+            const inside = (
+              <>
                 <Icon size={18} aria-hidden className="shrink-0 text-muted" />
                 <span className="truncate">{name}</span>
+              </>
+            );
+            const line = plain ? (
+              <div className={look}>{inside}</div>
+            ) : (
+              <Link to={href} className={`${look} hover:bg-hover`}>
+                {inside}
               </Link>
-            </li>
-          ))}
+            );
+            return (
+              <li key={href}>
+                {location ? <LocationMenu location={location}>{line}</LocationMenu> : line}
+              </li>
+            );
+          })}
         </ul>
       </section>
     );
@@ -178,10 +196,28 @@ function Overview(known: ReturnType<typeof useSources>) {
       {locations.isError && (
         <p className="text-sm text-danger">{errorMessage(locations.error, t)}</p>
       )}
-      {section(
-        'network',
-        t('locations.title'),
-        layout.network.map((each) => located(each)),
+      {layout.sites.map((site) =>
+        section(
+          site.key,
+          site.name,
+          site.devices.flatMap((device) => [
+            { href: device.key, icon: HardDrive, name: device.name, plain: true },
+            ...device.locations.map((each) => located(each, true)),
+            ...device.offers.map(({ kind, device: offered }) => ({
+              href: offerHref(offered, kind),
+              icon: Plus,
+              name: t(`locations.kind.${kind}`),
+              under: true,
+            })),
+          ]),
+        ),
+      )}
+      {layout.elsewhere.map((each) =>
+        section(
+          each.key,
+          each.name,
+          each.locations.map((location) => located(location)),
+        ),
       )}
       {section(
         'workspace',
@@ -328,6 +364,23 @@ function useHere(): {
   };
 }
 
+/** The location `?add=` asks to add: one by hand (`new`), or on a device offered as
+ * `<site>/<mac>/<kind>` while it is still offered. */
+function useAdding(known: ReturnType<typeof useSources>): { preset?: Preset } | null {
+  const [params] = useSearchParams();
+  const asked = params.get('add');
+  if (!asked || !known.locations.data?.adds) return null;
+  if (asked === 'new') return {};
+  const [site, mac, kind] = asked.split('/');
+  const device = known.offers.data?.find(
+    (each) =>
+      String(each.site.id) === site && each.mac === mac && each.kinds.includes(kind as Kind),
+  );
+  return device
+    ? { preset: { kind: kind as Kind, host: device.address, name: device.title || device.name } }
+    : null;
+}
+
 export function FilesPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -345,6 +398,7 @@ export function FilesPage() {
   const [dirty, setDirty] = useState(false);
   const { here } = placed;
   const file = params.get('file');
+  const adding = useAdding(known);
 
   const tab: Tab | undefined = tabs.tabs[tabs.current];
   useEffect(() => {
@@ -527,8 +581,25 @@ export function FilesPage() {
     );
   if (!here)
     return (
-      <Frame title={t('rail.files')} actions={looks}>
+      <Frame
+        title={t('rail.files')}
+        actions={
+          <>
+            {known.locations.data?.adds && (
+              <button
+                type="button"
+                onClick={() => void navigate('/files?add=new')}
+                className={button}
+              >
+                {t('locations.add')}
+              </button>
+            )}
+            {looks}
+          </>
+        }
+      >
         <Overview {...known} />
+        {adding && <AddLocation preset={adding.preset} onClose={() => void navigate('/files')} />}
       </Frame>
     );
   const shown = tab ?? { panes: [here], focus: 0 };

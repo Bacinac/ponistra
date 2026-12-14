@@ -16,7 +16,7 @@ Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a 
 
 ### Stog u Datotekama
 
-1. U [Datotekama](/files) otvorite lokaciju domaćina pod {t:locations.title} i uđite u mapu stoga, mapu s datotekom `compose.yaml`, `compose.yml`, `docker-compose.yaml` ili `docker-compose.yml`.
+1. U [Datotekama](/files) otvorite lokaciju domaćina pod uređajem, tunelom ili poslužiteljem na kojem leži i uđite u mapu stoga, mapu s datotekom `compose.yaml`, `compose.yml`, `docker-compose.yaml` ili `docker-compose.yml`.
 2. Iznad datoteka stoji {t:docker.stack} s kontejnerima i njihovim stanjem, a uz njih {t:docker.stackDown} dok stog ne radi.
 3. Pritisnite {t:docker.verb.up} za pokretanje stoga ili u izborniku do njega odaberite {t:docker.verb.pull}, {t:docker.verb.restart}, {t:docker.verb.stop} ili {t:docker.verb.down}. Posljednje dvije najprije traže potvrdu. Prozor ispisuje što Docker Compose radi i kako je završio. Gumb je zasivljen dok ne bi ništa promijenio: {t:docker.verb.up} dok svi kontejneri rade kako kažu compose datoteka i njezin `.env`, {t:docker.verb.restart} i {t:docker.verb.stop} dok nijedan ne radi, {t:docker.verb.down} dok ništa nije ostalo. Kad domaćin ne može reći bi li {t:docker.verb.up} išta promijenio, gost kaže {t:docker.changeUnknownGuest} a server {t:docker.changeUnknownKey} Gumb tada ostaje dostupan.
 4. Compose datoteku uređujete kao svaku drugu tekstnu datoteku: otvorite je dvoklikom, a izmjenu primijenite s {t:docker.verb.up}.

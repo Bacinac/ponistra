@@ -44,7 +44,7 @@ def test_a_job_waits_until_the_queue_does_it_and_its_file_is_its_owners_alone(ap
 
 def test_what_a_request_would_refuse_is_refused_as_the_job_is_handed_over(api):
     document = create(api, "document", "Ugovor")
-    assert refused(api, "print") == (400, "unknown_job")
+    assert refused(api, "fax") == (400, "unknown_job")
     assert refused(api, "docm", document=document) == (404, "no_macros")
     assert refused(person("ana@example.com"), "docx", document=document) == (404, "not_found")
     assert not Job.objects.exists()

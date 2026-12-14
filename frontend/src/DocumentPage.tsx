@@ -54,6 +54,7 @@ import { FavouriteButton } from './favourites';
 import { MenuChoices, MenuItem, MenuSeparator, MenuSub } from './menu';
 import { button } from './styles';
 import { usePrint } from './PrintPage';
+import { PrintDialog, printerLabel, usePrinters, usePrintOn, type SitePrinter } from './printers';
 import { useSaveAs } from './saveAs';
 import {
   lastTab,
@@ -104,7 +105,8 @@ type Dialog =
   | { type: 'styling' }
   | { type: 'page' }
   | { type: 'imported'; report: Report }
-  | { type: 'reimport' };
+  | { type: 'reimport' }
+  | { type: 'printer'; printer: SitePrinter };
 
 export function DocumentPage() {
   const nodeId = idIn(useParams().node);
@@ -149,6 +151,8 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
     { accept: IMPORT_ACCEPT, multiple: false },
   );
   const printing = usePrint(nodeId);
+  const printers = usePrinters({ enabled: !visitor });
+  const printingOn = usePrintOn(nodeId);
   const saving = useSaveAs(nodeId);
   const consent = useConsent(nodeId, !visitor);
   const [outline] = useState(outlineStore);
@@ -220,6 +224,7 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
     reimport.error ??
     relocale.error ??
     printing.error ??
+    printingOn.error ??
     saving.error ??
     consent.withdraw.error;
   const togglePanel = (name: string) =>
@@ -355,13 +360,27 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
         label={t('command.present')}
         onSelect={() => setRequested('slide.present')}
       />
-      <MenuItem
-        icon={Printer}
-        label={t('print.open')}
-        disabled={confined}
-        hint={confinedHint}
-        onSelect={printing.print}
-      />
+      {printers.data?.length ? (
+        <MenuSub icon={Printer} label={t('print.menu')} disabled={confined} hint={confinedHint}>
+          <MenuItem icon={Printer} label={t('print.here')} onSelect={printing.print} />
+          {printers.data.map((printer) => (
+            <MenuItem
+              key={printer.id}
+              icon={Printer}
+              label={`${printerLabel(printer, printers.data)}…`}
+              onSelect={() => setDialog({ type: 'printer', printer })}
+            />
+          ))}
+        </MenuSub>
+      ) : (
+        <MenuItem
+          icon={Printer}
+          label={t('print.open')}
+          disabled={confined}
+          hint={confinedHint}
+          onSelect={printing.print}
+        />
+      )}
       <MenuItem
         icon={FileSliders}
         label={t('page.setup')}
@@ -575,6 +594,11 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
                   {t('print.preparing')}
                 </p>
               )}
+              {printingOn.isPending && (
+                <p className="mx-auto w-full max-w-(--column) text-sm text-muted">
+                  {t('print.printing')}
+                </p>
+              )}
               {saving.isPending && (
                 <p className="mx-auto w-full max-w-(--column) text-sm text-muted">
                   {t('save.pending')}
@@ -608,6 +632,14 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
                 />
               </Suspense>
             </div>
+            {dialog?.type === 'printer' && printers.data && (
+              <PrintDialog
+                printer={dialog.printer}
+                heading={printerLabel(dialog.printer, printers.data)}
+                onPrint={(asked) => printingOn.mutate({ ...asked, name: node.title })}
+                onClose={close}
+              />
+            )}
             {dialog?.type === 'rename' && (
               <NameDialog
                 heading={t('tree.rename')}

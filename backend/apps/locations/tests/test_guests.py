@@ -1,4 +1,6 @@
+import asyncio
 import json
+import sys
 import uuid
 
 import pytest
@@ -11,7 +13,11 @@ from apps.computers import link, streams
 from apps.computers.models import Computer, Manager
 from apps.core.api import Refused
 from apps.files.sources import source
+from apps.locations import devices
 from apps.locations.models import Location
+from apps.network import sites
+from apps.network.models import Site
+from apps.users.models import User
 
 from .test_locations import on_server, target, tunnel
 from .test_streamed import Piped
@@ -164,12 +170,99 @@ def test_a_location_stands_under_the_machine_or_guest_at_its_address_and_the_wor
     assert (ured["locations"], web["locations"], web["workspace"]) == ([server], [guest], True)
     assert ured["guests"][0]["locations"] == []
     assert {alone, tunnelled}.isdisjoint(ured["locations"] + web["locations"])
-    # A second machine answers with the same addresses, so no place is told for any of them.
+    # A second machine answers with the same addresses: the address places nothing, so each
+    # location stays where it was found, and the workspace is told nowhere.
     other = Computer.objects.create(name="drugi", token="u" * 64)
     Manager.objects.create(computer=other, user=api.user)
-    for each in api.get("/api/guests").json()["computers"]:
-        assert each["locations"] == []
-        assert all(not guest["locations"] and "workspace" not in guest for guest in each["guests"])
+    drugi, ured = api.get("/api/guests").json()["computers"]
+    web = next(each for each in ured["guests"] if each["name"] == "web")
+    assert (ured["locations"], web["locations"], drugi["locations"]) == ([server], [guest], [])
+    for each in (ured, drugi):
+        assert all("workspace" not in guest for guest in each["guests"])
+
+
+def test_a_location_stays_under_its_guest_while_the_guest_is_stopped(
+    api, machine, agent, monkeypatch
+):
+    guest = located(api.user, "web", "10.0.0.5")
+    api.get("/api/guests")
+    assert Location.objects.filter(pk=guest, computer=machine, guest="web").exists()
+    stopped = [GUESTS[0] | {"status": "Stopped", "addresses": []}, *GUESTS[1:]]
+    monkeypatch.setattr(sys.modules[__name__], "GUESTS", stopped)
+    ured = api.get("/api/guests").json()["computers"][0]
+    web = next(each for each in ured["guests"] if each["name"] == "web")
+    assert (web["status"], web["locations"]) == ("Stopped", [guest])
+
+
+NAS = {"name": "nas", "title": "NAS", "mac": "aa:bb:cc:dd:ee:01", "address": "10.0.1.9"}
+
+
+def site(*devices: dict) -> Site:
+    return Site.objects.create(name="Mlaka", model={"devices": [dict(each) for each in devices]})
+
+
+def test_a_location_on_no_machine_stands_under_the_sites_device_at_its_address(api, machine, agent):
+    house = site(NAS, NAS | {"name": "tv", "title": "", "mac": "aa:bb:cc:dd:ee:02", "address": ""})
+    by_address = located(api.user, "Arhiva", "10.0.1.9")
+    by_name = located(api.user, "Slike", "NAS", kind="smb")
+    nowhere = located(api.user, "Vani", "files.example.com")
+    tunnelled = located(api.user, "Daleko", "10.0.1.9", tunnel=tunnel())
+    shown = {"site": {"id": house.pk, "name": "Mlaka"}, "mac": NAS["mac"], "name": "nas"}
+    assert api.get("/api/guests").json()["devices"] == [
+        shown | {"title": "NAS", "locations": [by_address, by_name]}
+    ]
+    assert {nowhere, tunnelled}.isdisjoint(
+        Location.objects.exclude(device="").values_list("pk", flat=True)
+    )
+    # The device's address changes: the location lies on it still.
+    house.model["devices"][0]["address"] = "10.0.1.10"
+    house.save()
+    devices = api.get("/api/guests").json()["devices"]
+    assert devices[0]["locations"] == [by_address, by_name]
+
+
+def test_a_location_at_a_managed_machines_address_is_refused_with_its_place(api, machine, agent):
+    given = {"kind": "sftp", "name": "web", "auth": "password", "password": "x", "username": "a"}
+    refused = api.post("/api/locations", given | {"host": "10.0.0.5"}, JSON)
+    assert (refused.status_code, refused.json()) == (
+        409,
+        {"error": "location_on_machine", "detail": f"computer:{machine.pk}/web"},
+    )
+    refused = api.post("/api/locations", given | {"host": "10.0.0.2"}, JSON)
+    assert refused.json()["detail"] == f"computers:{machine.pk}"
+    smb = {"kind": "smb", "name": "s", "username": "a", "password": "x"}
+    refused = api.post("/api/locations", smb | {"address": "\\\\10.0.0.5\\dijeljeno"}, JSON)
+    assert refused.json()["detail"] == f"computer:{machine.pk}/web"
+    assert not Location.objects.exists()
+
+
+def test_an_administrator_is_offered_the_devices_that_take_smb_or_sftp(api, monkeypatch, settings):
+    house = site(
+        NAS, NAS | {"name": "tv", "title": "TV", "mac": "aa:bb:cc:dd:ee:02", "address": "10.0.1.20"}
+    )
+    asked = []
+
+    async def probed(computers, target, account):
+        asked.append(target)
+        if target == "10.0.1.20:22":
+            await asyncio.sleep(10)
+        return {"answers": target.startswith("10.0.1.9")}
+
+    monkeypatch.setattr(sites, "probed", probed)
+    monkeypatch.setattr(devices, "WAITED", 0.1)
+    monkeypatch.setattr(devices, "_probes", {})
+    assert api.get("/api/locations/offers").json() == {"devices": []}
+    User.objects.filter(pk=api.user.pk).update(is_staff=True)
+    located(api.user, "Slike", "10.0.1.9", kind="smb")
+    nas = {"site": {"id": house.pk, "name": "Mlaka"}, "mac": NAS["mac"], "name": "nas"}
+    offered = nas | {"title": "NAS", "address": "10.0.1.9", "kinds": ["sftp"]}
+    assert api.get("/api/locations/offers").json() == {"devices": [offered]}
+    assert sorted(asked) == ["10.0.1.20:22", "10.0.1.20:445", "10.0.1.9:22"]
+    asked.clear()
+    assert api.get("/api/locations/offers").json() == {"devices": [offered]}
+    assert asked == []
+    api.get("/api/locations/offers?again=1")
+    assert len(asked) == 3
 
 
 def test_only_the_workspaces_owner_is_told_where_it_runs(api, machine, agent, settings):
@@ -218,13 +311,13 @@ def test_a_refusal_before_the_session_says_why(api, machine, agent, status, erro
 
 def test_a_machine_that_left_offers_no_guests(api, machine, agent):
     Computer.objects.filter(pk=machine.pk).update(left_at=timezone.now())
-    assert api.get("/api/guests").json() == {"computers": []}
+    assert api.get("/api/guests").json() == {"computers": [], "devices": []}
     assert api.get(f"{at(machine)}/files").status_code == 404
 
 
 def test_who_does_not_manage_the_machine_reaches_none_of_its_guests(machine, agent):
     ana = person("ana@example.com")
-    assert ana.get("/api/guests").json() == {"computers": []}
+    assert ana.get("/api/guests").json() == {"computers": [], "devices": []}
     assert ana.get(f"{at(machine)}/files").status_code == 404
     assert agent[0] == []
     with pytest.raises(Refused):

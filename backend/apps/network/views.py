@@ -13,7 +13,7 @@ from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import address, equipment, expiry, graph, internet, sites, tunnels, wireguard
+from . import address, equipment, expiry, graph, internet, printers, sites, tunnels, wireguard
 from .models import Connector, Delivery, Dns, Site, Speed, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
@@ -37,6 +37,12 @@ def _described(found: Dns) -> dict:
             "changed_at": found.changed_at,
         },
     }
+
+
+@api("GET")
+async def printer_list(request):
+    """The sites' printers a document can be printed on, for anyone signed in."""
+    return JsonResponse({"printers": await printers.listed()})
 
 
 @api("GET", "PATCH")

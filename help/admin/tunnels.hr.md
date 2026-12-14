@@ -67,4 +67,4 @@ Poruke ispod naziva tunela:
 
 - [Mreža](help:admin/network)
 - [Dnevnik](help:admin/journal)
-- [Mrežne lokacije](help:documents/locations)
+- [Veze s poslužiteljima](help:documents/locations)

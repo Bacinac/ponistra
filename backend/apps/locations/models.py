@@ -49,6 +49,21 @@ class Location(models.Model):
     )
     # The server's host keys as the first connection found them; another one later is refused.
     known_hosts = models.TextField(blank=True)
+    # Where Files last found it lying (DT17): a machine or its guest by address, or a device of a
+    # site's network by its MAC. It stays there while that one does not answer at the address,
+    # so a stopped guest keeps its locations; a location moved to another server forgets it.
+    computer = models.ForeignKey(
+        "computers.Computer",
+        null=True,
+        blank=True,
+        on_delete=models.DB_SET_NULL,
+        related_name="+",
+    )
+    guest = models.CharField(max_length=63, blank=True)
+    site = models.ForeignKey(
+        "network.Site", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    device = models.CharField(max_length=17, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     changed_at = models.DateTimeField(auto_now=True)
 

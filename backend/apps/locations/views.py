@@ -31,7 +31,7 @@ from apps.reader import client
 from apps.shares import smb
 from apps.users.models import policy
 
-from . import guests, held, reach, seats, sftp
+from . import devices, guests, held, reach, seats, sftp
 from .models import Grant, Location
 from .remote import EDITED, Entry, Failed, Remote, asked, joined, name_of, ordered
 
@@ -64,11 +64,11 @@ def describe(found: Location, role: Role) -> dict:
         "role": role,
         "owner": {"id": owner.pk, "name": owner.get_full_name() or owner.email},
         "tunnel": found.tunnel and {"id": found.tunnel.pk, "name": found.tunnel.name},
+        "host": found.host,
     }
     if role != Role.OWN:
         return shown
     return shown | {
-        "host": found.host,
         "port": found.port,
         "path": found.path,
         "username": found.username,
@@ -232,6 +232,16 @@ async def _tried(found: Location, secret: str | None, data: dict) -> str | None:
     return await reach.tried(found, secret)
 
 
+async def _elsewhere(user, found: Location, data: dict) -> JsonResponse | None:
+    """A location set to reach a machine the user manages, or its guest, refused with the place
+    Files opens for that one instead (DT16); a moved location forgets where it lay."""
+    if not found._state.adding and not MOVED & data.keys():
+        return None
+    found.computer, found.guest, found.site, found.device = None, "", None, ""
+    place = None if found.tunnel_id else await guests.on_machine(user, found.host)
+    return place and JsonResponse({"error": "location_on_machine", "detail": place}, status=409)
+
+
 @api("GET", "POST", confirmed=CHANGES)
 async def locations(request):
     user = request.user
@@ -247,6 +257,8 @@ async def locations(request):
     found = Location(owner=user, kind=data["kind"], port=0)
     secret = await asyncio.to_thread(_given, data, found)
     await database(_chosen)(found, data)
+    if refused := await _elsewhere(user, found, data):
+        return refused
     known = await _tried(found, secret, data)
     return JsonResponse(await database(_saved)(user, found, secret, known), status=201)
 
@@ -265,6 +277,8 @@ async def location(request, pk):
     data = body(request)
     secret = await asyncio.to_thread(_given, data, found)
     await database(_chosen)(found, data)
+    if refused := await _elsewhere(user, found, data):
+        return refused
     known = await _tried(found, secret, data)
     described = await database(_saved)(user, found, secret, known)
     sftp.ended(f"{found.pk}:")
@@ -333,8 +347,17 @@ async def _remote(request, where: dict, needs: Role = Role.READ) -> tuple[str, R
 @api("GET")
 async def guests_of(request):
     """The guests of the machines the user manages, as a source of Files each, with the user's
-    locations and the workspace placed under the machine or guest they lie on."""
-    return JsonResponse({"computers": await guests.placed(request.user)})
+    locations and the workspace placed under the machine or guest they lie on, and the devices of
+    the sites' networks with the locations lying on them."""
+    return JsonResponse(await guests.placed(request.user))
+
+
+@api("GET")
+async def offers(request):
+    """The sites' devices that take a connection on SMB or SFTP where the user has no location of
+    that kind, for an administrator who may add one; `again` asks each device anew."""
+    again = request.GET.get("again") == "1"
+    return JsonResponse({"devices": await devices.offers(request.user, again)})
 
 
 @api("GET")
