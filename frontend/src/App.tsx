@@ -10,6 +10,7 @@ import { BESIDE } from './workspace';
 import { queriesTrail, reportCrash } from './crashes';
 import { useFollowed } from './followed';
 import { useI18n } from './i18n';
+import { useThemeAt } from './theme';
 import { lazily } from './lazily';
 import { usePushBridge } from './notifications';
 import { JobBar } from './jobs';
@@ -181,6 +182,7 @@ export default function App() {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const session = useSession();
+  useThemeAt(pathname, Boolean(session.data?.user && !session.data.user.visitor));
   const unprintable =
     pathname.startsWith('/print/') &&
     (session.isError || (session.isSuccess && !session.data.user));

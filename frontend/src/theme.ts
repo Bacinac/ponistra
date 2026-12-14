@@ -87,15 +87,20 @@ export function usePageTheme(page: Page): PageTheme {
   return useSyncExternalStore(onScheme, () => pages[page]);
 }
 
-/** The page's own theme holds while the page is shown. */
-export function useThemeOf(page: Page): void {
+/** The page with a theme of its own at an address: Projects, in Ponistra's tab or its own window,
+    and a member's meeting. */
+export function pageAt(pathname: string, member: boolean): Page | null {
+  if (pathname === '/workspace' || pathname.startsWith('/workspace/')) return 'projects';
+  if (member && pathname.startsWith('/meet/')) return 'meetings';
+  return null;
+}
+
+/** The theme in force follows the address shown, so no page left behind keeps its own. */
+export function useThemeAt(pathname: string, member: boolean): void {
+  const page = pageAt(pathname, member);
   useLayoutEffect(() => {
     shown = page;
     applied();
-    return () => {
-      shown = null;
-      applied();
-    };
   }, [page]);
 }
 

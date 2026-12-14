@@ -80,7 +80,6 @@ import { Spend } from './workspaceSpend';
 import { type Compaction, Compacting } from './workspaceCompacting';
 import { type OtherRound, StartWhen, useWhenText, type When } from './workspaceWhen';
 import { hasScreens, toNextScreen } from './meetingWindow';
-import { useThemeOf } from './theme';
 import { useFollowed } from './followed';
 import { useTitle } from './title';
 import { lazily } from './lazily';
@@ -2945,7 +2944,6 @@ function Pult({
 }) {
   const { t, formatNumber } = useI18n();
   const when = useWhen();
-  useThemeOf('projects');
   const wide = useWide();
   const navigate = useNavigate();
   const [folders, setFolders, foldersStyle] = useWidth(FOLDERS);

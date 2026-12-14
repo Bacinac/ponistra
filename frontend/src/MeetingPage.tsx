@@ -7,7 +7,6 @@ import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { Meeting } from './meeting';
 import { useMeetingName } from './meetingWindow';
-import { useThemeOf } from './theme';
 import { useTitle } from './title';
 import { errorMessage } from './tree';
 import { IconButton } from './controls';
@@ -42,7 +41,6 @@ export function MeetingPage() {
   const { t } = useI18n();
   const [blocked, setBlocked] = useState(location.state?.blocked === true);
   useMeetingName(id);
-  useThemeOf('meetings');
   return (
     <div className="flex h-dvh flex-col bg-surface text-ink">
       {blocked && (
