@@ -1571,7 +1571,10 @@ def _sending(user, data: dict, sharing: bool = True) -> dict:
             (each.name or "attachment", each.type, store.path_of(each.blob_id).read_bytes())
             for each in (known[number] for number in carried)
         ]
-    to, cc, bcc = (_people(data, name) for name in ("to", "cc", "bcc"))
+    to, cc, bcc = (
+        _people({name: contacts.named(user.pk, data.get(name, []))}, name)
+        for name in ("to", "cc", "bcc")
+    )
     if not to and not cc and not bcc:
         raise Refused(400, "no_recipients")
     title = text(data, "subject", 998)
@@ -1726,6 +1729,7 @@ async def people(request):
         if (address := each["address"].lower()) not in known:
             known.add(address)
             listed.append(each)
+    listed = await database(contacts.named)(request.user.pk, listed)
     return JsonResponse({"people": listed, "unanswered": unanswered})
 
 
@@ -1849,10 +1853,10 @@ def _written(user, data: dict) -> tuple[Account, dict]:
     account = _mine(user, pk)
     people = {}
     for name in ("to", "cc", "bcc"):
-        _people(data, name)
+        given = {name: contacts.named(user.pk, data.get(name, []))}
+        _people(given, name)
         people[name] = [
-            {"name": each.get("name", ""), "address": each["address"]}
-            for each in data.get(name, [])
+            {"name": each.get("name", ""), "address": each["address"]} for each in given[name]
         ]
     html = data.get("html", "")
     if not isinstance(html, str) or len(html) > 1_000_000:
@@ -1912,6 +1916,11 @@ def described_unsent(unsent: Unsent) -> dict:
         "sending": unsent.sending,
         "failed": unsent.failed,
         **unsent.written,
+        **{
+            name: contacts.named(unsent.owner_id, unsent.written[name])
+            for name in ("to", "cc", "bcc")
+            if unsent.written.get(name)
+        },
     }
 
 

@@ -12,6 +12,8 @@ from apps.blobs.models import Blob
 from apps.blobs.tests.uploads import uploaded
 from apps.calendar import availability
 from apps.chat.models import Conversation, Member
+from apps.contacts import cards
+from apps.contacts.vcard import Card
 from apps.mail import absence, automatic, later, sync, taking, views
 from apps.mail.imap import imap
 from apps.mail.models import Away, AwayAnswer, Folder, Message, Role, Source, Unsent
@@ -192,6 +194,27 @@ def test_kept_without_the_network_an_unsent_message_is_made_once_and_then_change
     swept()
     assert writer.get("/api/mail/unsent").json() == {"unsent": []}
     assert writer.get("/api/mail/later").json() == {"later": []}
+
+
+def test_an_unsent_message_names_its_people_as_the_contacts_do(writer, account):
+    card = Card(points=[{"kind": "email", "label": "", "value": "ana@example.com", "parts": []}])
+    card.fields.update(name="Ana Anić")
+    fields = {"account": account.pk, "to": [{"name": "Ana", "address": "ana@example.com"}]}
+    made = writer.post(
+        "/api/mail/unsent",
+        {**fields, "subject": "Ime", "html": ""},
+        content_type="application/json",
+    ).json()
+    assert made["to"] == [{"name": "Ana", "address": "ana@example.com"}]
+    cards.made(account.owner_id, card)
+    named = [{"name": "Ana Anić", "address": "ana@example.com"}]
+    assert writer.get(f"/api/mail/unsent/{made['id']}").json()["to"] == named
+    changed = writer.put(
+        f"/api/mail/unsent/{made['id']}",
+        {**fields, "subject": "Ime", "html": ""},
+        content_type="application/json",
+    ).json()
+    assert Unsent.objects.get(pk=changed["id"]).written["to"] == named
 
 
 def test_another_users_message_is_not_found(client, writer, account, django_user_model):

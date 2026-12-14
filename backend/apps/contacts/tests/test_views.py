@@ -4,7 +4,7 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.utils import timezone
 
-from apps.contacts import cards
+from apps.contacts import cards, search
 from apps.contacts.models import Book, Contact, Gone
 from apps.contacts.vcard import Card
 from apps.mail.models import Correspondent
@@ -247,3 +247,21 @@ def test_an_app_password_is_shown_once_and_signs_out_its_device_when_removed(sig
 def test_a_photo_that_is_no_picture_is_kept_without_an_avatar(owner):
     contact = cards.made(owner.pk, Card(photo=b"no picture"))
     assert contact.photo_id is not None and contact.avatar is None
+
+
+@pytest.mark.django_db
+def test_a_person_written_to_goes_under_their_contacts_name(owner, django_user_model):
+    cards.made(owner.pk, person("Marija Horvat", email="Marija@Firma.test"))
+    other = django_user_model.objects.create_user("drugi@example.com", "x" * 16)
+    cards.made(other.pk, person("Netko Drugi", email="ana@example.com"))
+    given = [
+        {"name": "Marija", "address": "marija@firma.test"},
+        {"name": "Ana", "address": "ana@example.com"},
+        "nije osoba",
+    ]
+    assert search.named(owner.pk, given) == [
+        {"name": "Marija Horvat", "address": "marija@firma.test"},
+        {"name": "Ana", "address": "ana@example.com"},
+        "nije osoba",
+    ]
+    assert search.named(owner.pk, "nije popis") == "nije popis"

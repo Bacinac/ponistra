@@ -100,6 +100,38 @@ def addresses(user, typed: str, most: int) -> list[dict]:
     return found[:most]
 
 
+def named(owner_id: int, people):
+    """The people as given, each whose address is among the owner's contacts under the name the
+    contact has; what is not a list of people is left for its caller to refuse."""
+    if not isinstance(people, list):
+        return people
+    wanted = {
+        each["address"].lower()
+        for each in people
+        if isinstance(each, dict) and isinstance(each.get("address"), str)
+    }
+    if not wanted:
+        return people
+    names = {}
+    for key, name in (
+        Point.objects.filter(
+            contact__owner_id=owner_id, contact__group=False, kind=Point.Kind.EMAIL, key__in=wanted
+        )
+        .exclude(contact__name="")
+        .order_by("contact_id")
+        .values_list("key", "contact__name")
+    ):
+        names.setdefault(key, name)
+    return [
+        {**each, "name": names[each["address"].lower()]}
+        if isinstance(each, dict)
+        and isinstance(each.get("address"), str)
+        and each["address"].lower() in names
+        else each
+        for each in people
+    ]
+
+
 # How alike a spoken name must be to a contact's to be them, and how far ahead of the next one
 # it must be to be taken without asking.
 LIKE = 0.3

@@ -14,6 +14,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 
 from apps.ai import installation
+from apps.contacts.search import named
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import notify
 from apps.mail import sending
@@ -80,7 +81,7 @@ def describe(collection: Collection) -> dict:
         "since": collection.since.isoformat(),
         "folder": _node(collection.folder),
         "recap": _node(collection.recap),
-        "to": collection.to,
+        "to": named(collection.owner_id, collection.to),
         "account": collection.account_id,
         "day": collection.day,
         "hour": collection.hour,
