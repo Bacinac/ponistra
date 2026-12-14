@@ -116,6 +116,7 @@ export const removed = (id) => {
   const accounts = store.accounts.filter((each) => each.id !== id);
   kept({ active: store.active === id ? (accounts[0]?.id ?? null) : store.active, accounts, pins: store.pins.filter((each) => each.account !== id) });
   measured.delete(id);
+  remembered();
 };
 
 const added = (name, token) => {
@@ -156,8 +157,24 @@ export const windowsFrom = (info) => {
 };
 
 // Each account's limits as last heard, {windows, at, error, unknown}, from a chat's turn or a
-// measure; `unknown` names the windows it told that are none this service knows.
-const measured = new Map();
+// measure; `unknown` names the windows it told that are none this service knows. Kept on disk,
+// since a model's window is told only when at hand and would otherwise be lost with a restart
+// of this service until Claude tells it again.
+const LIMITS = join(homedir(), '.claude', 'ponistra-limits.json');
+const measured = new Map(
+  Object.entries(readJson(LIMITS) ?? {})
+    .filter(([id, each]) => ID.test(id) && Array.isArray(each?.windows))
+    .map(([id, each]) => [id, { ...each, windows: each.windows.filter(({ resets }) => new Date(resets) > new Date()) }]),
+);
+const remembered = () => {
+  const written = `${LIMITS}.${process.pid}`;
+  writeFileSync(written, `${JSON.stringify(Object.fromEntries(measured), null, 2)}\n`, { mode: 0o600 });
+  renameSync(written, LIMITS);
+};
+const limitSet = (id, limits) => {
+  measured.set(id, limits);
+  remembered();
+};
 
 /** What a chat's turn on the account told of its limits; whether the turn was refused at one. A
     window that refused it is full, whatever share it says. */
@@ -176,7 +193,7 @@ export const heard = (id, info) => {
     // until its reset.
     const told = new Set(windows.map(({ kind, name }) => `${kind} ${name}`));
     const before = (measured.get(id)?.windows ?? []).filter((each) => !told.has(`${each.kind} ${each.name}`) && new Date(each.resets) > new Date());
-    measured.set(id, {
+    limitSet(id, {
       windows: [...windows.map((each) => (full && each.kind === full.kind && each.name === full.name ? { ...each, percent: Math.max(each.percent, 100) } : each)), ...before],
       at: new Date().toISOString(),
       error: null,
@@ -185,7 +202,7 @@ export const heard = (id, info) => {
   } catch (error) {
     if (!(error instanceof Unread)) throw error;
     console.error(`the limits of the account ${id} were not read (unread: ${error.message})`);
-    measured.set(id, { ...(measured.get(id) ?? { windows: [], at: null }), error: `unread: ${error.message}`.slice(0, 60) });
+    limitSet(id, { ...(measured.get(id) ?? { windows: [], at: null }), error: `unread: ${error.message}`.slice(0, 60) });
   }
   return rejected;
 };
@@ -235,7 +252,7 @@ export const probed = (id, binary) =>
       clearTimeout(late);
       if (error && !told) {
         console.error(`the account ${id} was not measured (${error}): ${errors.trim().split('\n').at(-1) ?? ''}`);
-        measured.set(id, { ...(measured.get(id) ?? { windows: [], at: null }), error: error.slice(0, 60) });
+        limitSet(id, { ...(measured.get(id) ?? { windows: [], at: null }), error: error.slice(0, 60) });
       }
       child.kill('SIGTERM');
       resolve(models);

@@ -48,7 +48,7 @@ Račun ima mjesta dok mu je tjedni limit ispod 100 % i petosatni prozor ispod 95
 
 Razgovor koji je projekt pozvao za račun po svojem izboru (Projekti, poziv iz koda projekta) izuzet je iz tog izbora: ostaje na tom računu dok kasniji poziv ne navede drugi ili dok račun ne uklonite, a nakon što ga limit zaustavi, nastavlja kad taj račun opet ima mjesta.
 
-Limite svakog računa radni prostor čita iz odgovora samih razgovora; račun čije je mjerenje staro, aktivni nakon pet minuta, a ostali nakon pola sata, izmjeri jednim kratkim upitom najmanjem modelu.
+Limite svakog računa radni prostor čita iz odgovora samih razgovora; račun čije je mjerenje staro, aktivni nakon pet minuta, a ostali nakon pola sata, izmjeri jednim kratkim upitom najmanjem modelu. Limit pojedinog modela, primjerice Fablea, javlja se samo u odgovorima tog modela, pa radni prostor čuva zadnji koji je čuo, i preko restarta, do njegova resetiranja.
 
 Bočna traka Projekata pokazuje potrošnju svakog prijavljenog pogona kojemu niste isključili {t:workspace.engines.limits}, svaku pod imenom tvrtke i u istom obliku. Pogon koji nije prijavljen u bočnoj traci ne stoji. Izbor vrijedi za vaš račun i stiže na svaku otvorenu stranicu Projekata odmah.
 

@@ -48,7 +48,7 @@ An account has room while its weekly limit is below 100 % and its five-hour wind
 
 A chat a project called for an account of its choosing (Projects, the call from a project's code) is left out of this choice: it stays on that account until a later call names another or you remove the account, and after a limit stopped it, it goes on once that account has room again.
 
-The workspace reads each account's limits from the chats' own answers; an account whose measure is old, the active one after five minutes and the others after half an hour, it measures with one short question to the smallest model.
+The workspace reads each account's limits from the chats' own answers; an account whose measure is old, the active one after five minutes and the others after half an hour, it measures with one short question to the smallest model. A model's own limit, Fable's for instance, is told only in answers of that model, so the workspace keeps the last one it heard, through a restart too, until its reset.
 
 The side bar of Projects shows the usage of every engine signed in for which you did not untick {t:workspace.engines.limits}, each under its company's name and in the same look. An engine not signed in does not stand in the side bar. The choice is your account's and reaches every open page of Projects at once.
 

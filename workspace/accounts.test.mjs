@@ -90,6 +90,18 @@ test("a model's window an answer leaves out stands until its reset", () => {
   assert.deepEqual(limitsOf('aaaa0006').windows.map(({ kind }) => kind), ['week']);
 });
 
+test("an account's limits outlast a restart of the service, each window until its reset", async () => {
+  const ahead = Date.now() / 1000 + 3600;
+  const gone = Date.now() / 1000 - 3600;
+  heard('aaaa0007', { status: 'rejected', rateLimitType: 'seven_day_overage_included', unifiedWindows: {
+    seven_day: { utilization: 0.78, resetsAt: ahead },
+    seven_day_overage_included: { utilization: 1, resetsAt: ahead },
+    five_hour: { utilization: 0.2, resetsAt: gone },
+  } });
+  const again = await import(`./accounts.mjs?restarted=${Date.now()}`);
+  assert.deepEqual(again.limitsOf('aaaa0007').windows.map(({ kind, name, percent }) => [kind, name, percent]), [['week', null, 78], ['model', 'Fable', 100]]);
+});
+
 test('one sign-in kept twice is one account', () => {
   writeFileSync(
     STORE,
