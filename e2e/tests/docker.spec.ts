@@ -1,4 +1,7 @@
 import { expect, test, type Page } from './fixtures';
+import { addLocation, removeLocation } from './helpers/locations';
+
+const DOCKER_HOST = { host: 'dockerhost', user: 'dock', password: 'dockdock' };
 
 test.use({ administrator: true });
 
@@ -9,21 +12,6 @@ const STACK = `services:
     command: ["sh", "-c", "echo zdravo; exec sleep 3600"]
     stop_grace_period: 1s
 `;
-
-async function addLocation(page: Page, name: string, path: string) {
-  await page.goto('/settings/locations');
-  await page.getByRole('button', { name: 'Dodaj lokaciju' }).click();
-  await page.getByLabel('Vrsta').selectOption('sftp');
-  await page.getByRole('textbox', { name: 'Naziv' }).fill(name);
-  await page.getByRole('textbox', { name: 'Poslužitelj', exact: true }).fill('dockerhost');
-  await page.getByRole('textbox', { name: 'Mapa' }).fill(path);
-  await page.getByRole('textbox', { name: 'Korisničko ime' }).fill('dock');
-  await page.getByLabel('Lozinka', { exact: true }).fill('dockdock');
-  await page.getByRole('button', { name: 'Spremi' }).click();
-  const link = page.getByRole('link', { name });
-  await expect(link).toBeVisible();
-  return (await link.getAttribute('href'))!;
-}
 
 async function upload(page: Page, name: string, text: string) {
   const chooser = page.waitForEvent('filechooser');
@@ -57,15 +45,6 @@ async function cleared(page: Page, location: string, name: string) {
   );
 }
 
-async function removeLocation(page: Page, name: string) {
-  await page.goto('/settings/locations');
-  const kept = page.getByRole('listitem').filter({ hasText: name });
-  await kept.getByRole('button', { name: 'Radnje' }).click();
-  await page.getByRole('menuitem', { name: 'Ukloni lokaciju' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Ukloni lokaciju' }).click();
-  await expect(kept).toBeHidden();
-}
-
 test('a stack on a Docker host is brought up from Files, read and taken down', async ({ page }) => {
   test.slow();
   const stamp = Date.now();
@@ -73,7 +52,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   const keys = `Ključevi ${stamp}`;
   const folder = `s${stamp}`;
 
-  const stacks = await addLocation(page, name, 'stacks');
+  const stacks = await addLocation(page, { name, path: 'stacks', ...DOCKER_HOST });
   const locationId = locationOf(stacks);
 
   await page.goto('/computers/containers');
@@ -87,7 +66,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   const authorized = (await row.locator('code').textContent())!;
   expect(authorized).toMatch(/^restrict,command="c=\$SSH_ORIGINAL_COMMAND; .*" ssh-ed25519 /);
 
-  const keyFolder = await addLocation(page, keys, '.ssh');
+  const keyFolder = await addLocation(page, { name: keys, path: '.ssh', ...DOCKER_HOST });
   await cleared(page, locationOf(keyFolder), 'authorized_keys');
   await page.goto(keyFolder);
   await upload(page, 'authorized_keys', `${authorized}\n`);

@@ -451,7 +451,6 @@ test('the side column holds the places as roots of one tree, then the collection
       'Moji dokumenti',
       'Dijeljeno',
       'Oznake',
-      'Mreža',
       'Bilješke',
       'Poveznice',
       'Ploče',
