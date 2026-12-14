@@ -24,7 +24,7 @@ The message {t:docker.noCandidates} means you own no SFTP location that is not a
 
 ### All hosts
 
-{t:docker.kind.containers} in the left column of [Infra](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the host's page. Hosts with a failure come first, and one that does not answer says why. A guest someone stopped has a yellow mark and {t:docker.hostStopped}; it is not a failure and raises no alarm. One that went down by itself is.
+{t:docker.kind.containers} in the left column of [Infra](/computers) has a line for every Docker host you reach: the locations an administrator made hosts and the running guests with Docker on the computers you manage. The line shows the host's CPU, memory, disk, network and containers (running / all), and leads to the guest's page, or for a location to the host's page. Hosts with a failure come first, and one that does not answer says why. A guest someone stopped has a yellow mark and {t:docker.hostStopped}; it is not a failure and raises no alarm. One that went down by itself is.
 
 Failed are the containers that keep restarting, are dead or {t:docker.state.unhealthy}, or ended with an error. One that did its work and ended, or that somebody stopped, is not a failure.
 
@@ -39,16 +39,16 @@ Failed are the containers that keep restarting, are dead or {t:docker.state.unhe
 
 ### A container's page
 
-1. Press the container's name. Beside its name is its state, and the buttons {t:docker.stop} or {t:docker.start}, {t:docker.restart}, {t:docker.pause} or {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed. {t:computers.rename} is here too, on a right click or a long press on the name; Docker's own name stands under {t:machine.guest.details} as {t:machine.name.technical}.
+1. Press the container's name. Beside its name is its state, and the buttons {t:docker.shell}, {t:docker.start}, {t:docker.restart} and {t:docker.stop}, as on a guest's page; the menu beside them holds {t:docker.pause} or {t:docker.unpause}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed. {t:computers.rename} is here too, on a right click or a long press on the name; Docker's own name stands under {t:machine.guest.details} as {t:machine.name.technical}.
 2. The charts show what it took over the last day.
 3. {t:docker.logs} shows the last 500 lines of its log and adds new ones while it is open.
 4. {t:machine.guest.details} tells its {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} and, for one that ended, the {t:docker.exitCode}.
-5. {t:docker.kind.networks} has its addresses and {t:docker.ports}, {t:docker.kind.volumes} what it has mounted, and {t:docker.labels} its labels.
+5. {t:docker.kind.networks} has its addresses and {t:docker.ports}, for a guest's container first the guest's address and port as below, {t:docker.kind.volumes} what it has mounted, and {t:docker.labels} its labels.
 6. {t:docker.environment} lists the names of its variables. {t:docker.showValues} shows their values, passwords among them, after a [fresh confirmation](help:account/confirm).
 
 ### On a computer's pages
 
-The list of guests has the column {t:docker.kind.containers}, a guest's page opens with its stacks, and the computer's first page shows {t:docker.failed} while there are any.
+The list of guests has the column {t:docker.kind.containers}, a guest's page opens with its stacks, and the computer's first page shows {t:docker.failed} while there are any. A container is reached through its guest: beside each container of a guest stand the guest's address and each port Docker opens there, a link that opens it, and the name under which [Site networks](help:computers/sites) publishes it, or {t:docker.notPublished} for a port that is open without one. Below the stacks {t:docker.held} leads to the guest's Docker page. On a container's page and a host's page, `?tab=` in the address opens a tab by its name, such as `?tab=logs`.
 
 ### A guest's Docker on a computer
 

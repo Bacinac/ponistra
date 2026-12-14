@@ -278,7 +278,8 @@ def test_an_ignored_alert_is_heard_again_once_it_says_otherwise_or_comes_back(ma
     alerts.received(found.pk, [{**disk, "text": "52 media errors"}, port])
     assert alerted() == ["alert/disk-a", "alert/port-b"]
     assert staff.patch(address, given, content_type=JSON).status_code == 204
-    assert staff.get(address).json()["ignored"] == {"disk-a": "51 media errors"}
+    assert staff.get(address).json()["ignored"] == {"disk-a": "52 media errors"}
+    assert alerted() == ["alert/port-b"]
 
     assert staff.patch(address, {"ignored": ["port-b"]}, content_type=JSON).status_code == 204
     alerts.received(found.pk, [disk, {**port, "cleared_at": ago(minutes=1)}])

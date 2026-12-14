@@ -20,6 +20,7 @@ import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
 import { IconButton } from '../controls';
 import { Opened, StateLabel, VERB_ICONS, type Open } from './aside';
+import { Doors } from './doors';
 import {
   act,
   containerHref,
@@ -176,7 +177,13 @@ function ContainerLine({
             {shown(container)}
           </Link>
         }
-        detail={<span title={container.image}>{container.image}</span>}
+        detail={
+          <>
+            <Doors doors={container.doors} />
+            {container.doors?.length ? ' · ' : ''}
+            <span title={container.image}>{container.image}</span>
+          </>
+        }
         actions={
           <>
             <Action

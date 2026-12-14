@@ -100,7 +100,32 @@ export interface Report {
   history: { cpu: number[]; memory: number[]; network: number[] };
 }
 
-export type Server = Base & { kind: 'server'; report: Report | null; faults: ServerFault[] };
+/** `listening` says the server's `ponistra-server listen` waits for commands, `outdated` that
+ * its script is older than commands; `ignored` are its faults its administrators ignore. */
+export type Server = Base & {
+  kind: 'server';
+  report: Report | null;
+  faults: ServerFault[];
+  ignored: ServerFault[];
+  listening: boolean;
+  outdated: boolean;
+};
+
+export type CommandOf = 'container' | 'unit';
+export type CommandAction = 'start' | 'stop' | 'restart' | 'logs';
+
+/** What was asked of a server: `unheard` was never taken, `lost` never told how it ended. */
+export interface ServerCommand {
+  id: number;
+  of: CommandOf;
+  action: CommandAction;
+  name: string;
+  state: 'waiting' | 'running' | 'done' | 'failed' | 'unheard' | 'lost';
+  asked_at: string;
+  ended_at: string | null;
+  code: number | null;
+  output?: string;
+}
 
 export type Watch = Address | Tunnel | Job | Server;
 
@@ -112,8 +137,13 @@ export interface Outage {
   detail: string;
 }
 
-/** One watch opened, with the secret address a job or a server reports to. */
-export type Opened<W extends Watch = Watch> = W & { address: string | null; outages: Outage[] };
+/** One watch opened, with the secret address a job or a server reports to, and a server's
+ * commands last asked. */
+export type Opened<W extends Watch = Watch> = W & {
+  address: string | null;
+  outages: Outage[];
+  commands?: ServerCommand[];
+};
 
 const KEY = ['watches'];
 
@@ -157,6 +187,27 @@ export const useMade = () =>
 export const useChanged = () =>
   useWatchChange(({ id, ...given }: { id: number } & Record<string, unknown>) =>
     patchJson<Opened>(`/api/watches/${id}`, given),
+  );
+
+/** Asks a server without Ponistra OS for a command, which its listener takes within seconds. */
+export const useServerAction = (server: number) =>
+  useWatchChange((given: { of: CommandOf; action: CommandAction; name: string }) =>
+    postJson<ServerCommand>(`/api/watches/${server}/commands`, given),
+  );
+
+/** One command asked of a server, with what it printed; the commands are followed live. */
+export function useServerCommand(server: number, command: number | null) {
+  return useQuery({
+    queryKey: [...KEY, String(server), 'commands', command],
+    queryFn: () => getJson<ServerCommand>(`/api/watches/${server}/commands/${command}`),
+    enabled: command !== null,
+  });
+}
+
+/** Ignores a server's fault by its key, or hears it again. */
+export const useFaultIgnored = (server: number) =>
+  useWatchChange(({ key, ignored }: { key: string; ignored: boolean }) =>
+    patchJson<Opened>(`/api/watches/${server}`, ignored ? { ignore: key } : { heed: key }),
   );
 
 /** Removes watches: the one opened is not asked for once more on the way out. */

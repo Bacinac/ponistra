@@ -173,6 +173,11 @@ def settle(name: str, read: Iterable[Fault | Held]) -> None:
             problem.delete()
 
 
+def forgotten(name: str, key: str) -> None:
+    """Forgets one fault without a word, as its managers chose to ignore it."""
+    Problem.objects.filter(source=name, key=key).delete()
+
+
 def dropped(name: str, prefix: str) -> None:
     """Forgets the faults whose keys begin with `prefix` without a word, as what they were of was
     removed or is no longer watched."""

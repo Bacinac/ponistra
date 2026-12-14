@@ -21,7 +21,7 @@
 4. Promijenite procesor, memoriju i {t:machine.disk} ako ono što daje recept nije dovoljno.
 5. Ispunite ono što recept traži. Slika se bira kroz {t:machine.iso.choose}, žičani priključak kroz {t:machine.port.choose}, izbor kroz {t:machine.choice.choose}.
 6. Za radno okruženje upišite vlasnika ({t:machine.guest.owner}): {t:machine.guest.ownerRule}
-7. Pod {t:machine.network} ostavite {t:machine.network.recipe}, odnosno {t:machine.network.nat} za recept bez vlastite mreže, ili odaberite {t:machine.network.lan} ili drugu mrežu poslužitelja; upišite {t:machine.network.vlan} ako gost pripada nekom.
+7. Pod {t:machine.network} ostavite {t:machine.network.recipe}, odnosno {t:machine.network.nat} za recept bez vlastite mreže, ili odaberite {t:machine.network.lan} ili drugu mrežu poslužitelja; odaberite ili upišite {t:machine.network.vlan} ako gost pripada nekom; na {t:machine.network.lan} to je jedan od onih koje nudi poslužitelj.
 8. Ispod obrasca recept kaže što njegov vatrozid propušta ({t:machine.recipe.opens}), ili: {t:machine.recipe.opensAll}
 9. Pritisnite {t:machine.guest.create}. Gost se pokazuje kao da se izrađuje, a zatim se pokreće.
 

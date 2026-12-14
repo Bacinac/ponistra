@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { hostHref, useEverywhere, type HostLine } from '../containers/data';
+import { pageOf, useEverywhere, type HostLine } from '../containers/data';
 import { Failing, failing } from '../containers/guest';
 import { ContainersTile, DockerLine, ServerLines } from '../containers/line';
 import { useI18n } from '../i18n';
@@ -165,7 +165,7 @@ export function Cards({ listed }: { listed: Listed }) {
     ...hosts.filter(failing).map((host) => ({
       key: host.host,
       name: host.name,
-      to: hostHref(host.host),
+      to: pageOf(host.host),
       said: <Failing host={host} />,
     })),
     ...(servers.data ?? []).flatMap(serverUrgent),

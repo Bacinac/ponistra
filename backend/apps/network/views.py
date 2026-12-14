@@ -13,7 +13,7 @@ from apps.journal import entries
 from apps.journal.entries import Kind
 from apps.users.accounts import administrator
 
-from . import address, equipment, graph, internet, sites, tunnels, wireguard
+from . import address, equipment, expiry, graph, internet, sites, tunnels, wireguard
 from .models import Connector, Delivery, Dns, Site, Speed, Tunnel
 
 PLAIN = re.compile(r"[^\s\"/:]{1,200}")
@@ -348,6 +348,13 @@ async def site_internet(request, pk: int):
     if request.method == "GET":
         return JsonResponse(await internet.rate(found, account))
     return JsonResponse({"speed": internet.described(await internet.tested(found, account))})
+
+
+@api("GET")
+async def site_expiry(request, pk: int):
+    """When what the site publishes runs out: its zone's registration and the certificates its
+    machines hold."""
+    return JsonResponse(await expiry.read(await sites.site_of(request.user, pk)))
 
 
 @api("GET")

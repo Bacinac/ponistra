@@ -5,7 +5,7 @@ One page holds every fault that lasts, what Ponistra watches and where it tells 
 ## How to use it
 
 1. Open [Infra](/computers) and press {t:computers.alarms} in the left column.
-2. Under {t:health.problems}, read what is not working and since when. A press on a fault opens the place it arose in.
+2. Under {t:health.problems}, read what is not working and since when. A press on a fault opens the place it arose in. Beside an alert of a computer or a fault of a server stand the same buttons as on its own page, {t:machine.alert.ignore} among them: an ignored fault leaves the list and is no longer told until it says something else.
 3. Under {t:computers.alarms.told}, turn off {t:computers.alarms.server} beside a server, or {t:computers.alarms.guest} with the guest's name, for what you want no notification of. A guest with {t:machine.guest.autostart} turned off is stopped on purpose: it is no fault and is not listed. It holds for every manager and is saved at once.
 
 Only an administrator sees and sets the rest of the page.

@@ -220,7 +220,7 @@ test('the overview shows what is wrong; the desktop has no guests and its interf
   expect(await screen.findByText('sda fails SMART')).toBeTruthy();
   expect(await screen.findByText('incus.service')).toBeTruthy();
   expect(screen.getByText('Fault')).toBeTruthy();
-  await waitFor(() => expect(pageNames()).toEqual(['Overview', 'Storage', 'System']));
+  await waitFor(() => expect(pageNames()).toEqual(['Overview', 'Storage', 'System', 'Journal']));
   expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
   expect(calls.some((call) => call.path === '/api/v1/guests')).toBe(false);
   await router.navigate('/system');
@@ -274,7 +274,15 @@ test('a healthy server shows its load, which opens in full, and only the guests 
     '/guests/broken',
   ]);
   expect(guests.getByText('no space left')).toBeTruthy();
-  expect(pageNames()).toEqual(['Overview', 'Guests', 'Storage', 'Backups', 'Network', 'System']);
+  expect(pageNames()).toEqual([
+    'Overview',
+    'Guests',
+    'Storage',
+    'Backups',
+    'Network',
+    'System',
+    'Journal',
+  ]);
   expect(screen.queryByRole('region', { name: 'Alerts' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'State of the machine' })).toBeNull();
   const load = within(screen.getByRole('region', { name: 'Load' }));
@@ -389,6 +397,86 @@ test('a full battery is not an alarm, a nearly empty one and a nearly full disk 
   await screen.findByRole('meter', { name: 'BAT0' });
   expect(alarmed('BAT0')).toBe(false);
   expect(alarmed('BAT1')).toBe(true);
+});
+
+test('a UPS shows its battery and last shutdown, its rule is set in minutes, and an older agent says to update', async () => {
+  const user = userEvent.setup();
+  const rule = { runtime: 300, charge: 20, after: 0, off_delay: 120, on_delay: 180 };
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/ups': {
+      body: {
+        power: 'battery',
+        since: '2026-12-14T10:00:00Z',
+        cycle: false,
+        cycle_reason: '1-4.2: no writable DelayBeforeShutdown',
+        firmware: 'unknown',
+        devices: [
+          {
+            id: '1-4.2',
+            vendor: 'APC',
+            product: 'Back-UPS 950',
+            on_battery: true,
+            charging: false,
+            charge: 64,
+            runtime: 1260,
+            load: 31,
+            low: false,
+            replace_battery: true,
+            overload: false,
+            can_cycle: false,
+            read_at: '2026-12-14T10:05:00Z',
+          },
+        ],
+        rule,
+        shutdown: {
+          started_at: '2026-12-13T22:00:00Z',
+          reason: 'runtime 280 s at most 300 s',
+          guests: [{ name: 'web', state: 'failed', error: 'timed out' }],
+          returned_at: '2026-12-13T23:00:00Z',
+        },
+        errors: {},
+      },
+    },
+    'PUT /api/v1/ups': { body: {} },
+  });
+  open('/system');
+  const section = await screen.findByRole('region', { name: 'UPS' });
+  expect(within(section).getByText('On battery')).toBeTruthy();
+  expect(within(section).getByRole('meter', { name: '1-4.2' })).toBeTruthy();
+  expect(within(section).getByText('21 min')).toBeTruthy();
+  expect(within(section).getByText('Replace the battery')).toBeTruthy();
+  expect(
+    within(section)
+      .getAllByRole('alert')
+      .map((each) => each.textContent),
+  ).toEqual([
+    'The machine will not power on by itself after an outage: 1-4.2: no writable DelayBeforeShutdown',
+  ]);
+  expect(within(section).getByText('timed out')).toBeTruthy();
+  expect(within(section).getByText('Failed')).toBeTruthy();
+
+  await user.click(within(section).getByRole('button', { name: 'Shutdown rule' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Shutdown rule' });
+  const onDelay = within(dialog).getByLabelText('On after power returns (min)');
+  await user.clear(onDelay);
+  await user.type(onDelay, '1');
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+  await user.clear(onDelay);
+  await user.type(onDelay, '4');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ ...rule, on_delay: 240 }),
+  );
+
+  cleanup();
+  stub(signedIn('base'));
+  open('/system');
+  expect(
+    (await screen.findByText('Update Ponistra OS to see the state of the UPS')).getAttribute(
+      'role',
+    ),
+  ).toBe('alert');
 });
 
 test('a session that ends brings the sign-in back in place of the page', async () => {
@@ -606,7 +694,7 @@ test('a network change goes on trial, counts down and is confirmed', async () =>
   await user.selectOptions(within(dialog).getByLabelText('Address'), 'static');
   await user.type(within(dialog).getByLabelText('Address with prefix'), '10.0.0.9/24');
   await user.type(within(dialog).getByLabelText('Gateway'), '10.0.0.1');
-  await user.click(within(dialog).getByRole('checkbox', { name: /bridge br0/ }));
+  await user.click(within(dialog).getByRole('checkbox', { name: 'Bridge' }));
   await user.click(within(dialog).getByRole('button', { name: 'Add a VLAN' }));
   await user.type(within(dialog).getByLabelText('VLAN'), '20');
   const vlanBridge = within(dialog).getByRole('checkbox', {
@@ -1294,13 +1382,171 @@ test('a pool opens to the disks that carry it and its scrub, a disk in no pool s
   await user.click(pool);
   expect(screen.getByText('sda')).toBeTruthy();
   await user.selectOptions(screen.getByLabelText('Scrub every'), 'quarterly');
-  await user.click(screen.getByRole('button', { name: 'Scrub now' }));
+  const disks = within(screen.getByRole('region', { name: 'Disks' }));
+  await user.click(disks.getByRole('button', { name: 'Scrub now' }));
   await waitFor(() =>
     expect(calls.filter((call) => call.method !== 'GET').map((call) => call.body)).toEqual([
       { scrub_every: 'quarterly' },
       undefined,
     ]),
   );
+});
+
+test("a pool near full says when on its row and opens to how it fills; an older agent's says to update", async () => {
+  const user = userEvent.setup();
+  const storage = (fullAt?: string | null) => {
+    stub({
+      ...signedIn('base'),
+      'GET /api/v1/hardware': { body: { temperatures: [], disks: [], batteries: [], errors: [] } },
+      'GET /api/v1/pools': {
+        body: [
+          {
+            name: 'tank',
+            health: 'ONLINE',
+            size: 4e12,
+            allocated: 3e12,
+            free: 1e12,
+            capacity: 75,
+            fragmentation: 3,
+            ...(fullAt === undefined ? {} : { full_at: fullAt }),
+          },
+        ],
+      },
+      'GET /api/v1/pools/history': {
+        body: [
+          {
+            name: 'tank',
+            points: [
+              { at: '2026-12-01T00:00:00Z', allocated: 2.8e12, size: 4e12 },
+              { at: '2026-12-14T00:00:00Z', allocated: 3e12, size: 4e12 },
+            ],
+          },
+        ],
+      },
+    });
+    open('/storage');
+  };
+  const soon = new Date(Date.now() + 10 * 86_400_000).toISOString();
+  storage(soon);
+  const pool = await screen.findByRole('button', { name: 'Tank' });
+  expect(screen.getByText(/^full around/)).toBeTruthy();
+  await user.click(pool);
+  expect(screen.getByText('Filling')).toBeTruthy();
+  expect(screen.queryByText(/how they fill/)).toBeNull();
+  await waitFor(() =>
+    expect(calls.some((call) => call.path === '/api/v1/pools/history')).toBe(true),
+  );
+  cleanup();
+
+  storage(null);
+  await user.click(await screen.findByRole('button', { name: 'Tank' }));
+  expect(screen.getByText('not filling')).toBeTruthy();
+  expect(screen.queryByText(/^full around/)).toBeNull();
+  cleanup();
+
+  storage();
+  await user.click(await screen.findByRole('button', { name: 'Tank' }));
+  expect(screen.getByText(/Update Ponistra OS.*how they fill/).getAttribute('role')).toBe('alert');
+  expect(screen.queryByText('Filling')).toBeNull();
+});
+
+test("a pool's missing disk is replaced by a free one large enough, and the pool's resilver follows", async () => {
+  const user = userEvent.setup();
+  const disk = (name: string, size: number) => ({
+    name,
+    size,
+    model: 'WD Red',
+    transport: 'sata',
+    rotational: true,
+    smart: { passed: true },
+  });
+  const device = (name: string, state: string, of?: string) => ({
+    name,
+    guid: name,
+    state,
+    class: 'data',
+    vdev: 'mirror-0',
+    ...(of ? { disk: of } : {}),
+    read_errors: 0,
+    write_errors: 0,
+    checksum_errors: 0,
+  });
+  const tank = (resilver: unknown) => ({
+    name: 'tank',
+    state: 'DEGRADED',
+    read_errors: 0,
+    write_errors: 0,
+    checksum_errors: 0,
+    scrub: null,
+    resilver,
+    scrub_every: '',
+    disks: ['sda'],
+    devices: [device('ata-WD-A', 'ONLINE', 'sda'), device('1234567890', 'UNAVAIL')],
+  });
+  let resilver: unknown = null;
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/hardware': {
+      body: {
+        temperatures: [],
+        disks: [disk('sda', 4e12), disk('sdb', 2e12), disk('sdc', 4e12)],
+        batteries: [],
+        errors: [],
+        pools: [tank(null)],
+      },
+    },
+    'GET /api/v1/pools': {
+      body: [
+        {
+          name: 'tank',
+          health: 'DEGRADED',
+          size: 4e12,
+          allocated: 1e12,
+          free: 3e12,
+          capacity: 25,
+          fragmentation: 3,
+          full_at: null,
+        },
+      ],
+    },
+    'GET /api/v1/pools/tank': () => ({ body: tank(resilver) }),
+    'GET /api/v1/pools/history': { body: [] },
+    'POST /api/v1/pools/tank/replace': () => {
+      resilver = {
+        state: 'scanning',
+        started_at: '2026-12-14T11:00:00Z',
+        ended_at: null,
+        examined: 0,
+        to_examine: 1e12,
+        issued: 2.5e11,
+        errors: 0,
+      };
+      return { status: 202, body: tank(resilver) };
+    },
+  });
+  open('/storage');
+  await user.click(await screen.findByRole('button', { name: 'Tank' }));
+  expect(await screen.findByText('1234567890')).toBeTruthy();
+  expect(screen.getByText('UNAVAIL')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Replace disk' }));
+  const dialog = await screen.findByRole('dialog');
+  const choice = within(dialog).getByLabelText('New disk') as HTMLSelectElement;
+  expect(choice.value).toBe('sdb');
+  await user.selectOptions(choice, 'sdc');
+  await user.click(within(dialog).getByLabelText('Erase everything on the new disk'));
+  await user.click(within(dialog).getByRole('button', { name: 'Replace disk' }));
+  await waitFor(() =>
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      device: '1234567890',
+      disk: 'sdc',
+      wipe: true,
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const progress = await screen.findByRole('meter', { name: 'Resilver' });
+  expect(progress.getAttribute('aria-valuenow')).toBe('25');
+  const disks = within(screen.getByRole('region', { name: 'Disks' }));
+  expect(disks.getByRole('button', { name: 'Scrub now' })).toHaveProperty('disabled', true);
 });
 
 test("Ponistra's accounts sign in through Ponistra, a local account stays for when it is away", async () => {
@@ -2207,6 +2453,7 @@ test('an older agent, without the order to take the addresses, says to update', 
   stub({
     ...signedIn('base'),
     'GET /api/v1/network': plainNetwork,
+    'GET /api/v1/network/carrier': { body: { kept_days: 30, since: '', ports: [] } },
     'GET /api/v1/pair': { body: { ...legless, wan: true, errors: [] } },
   });
   open('/network');
@@ -2552,4 +2799,115 @@ test('a guest whose copy never ran has nothing to come back from', async () => {
   const section = within(await screen.findByRole('region', { name: 'Standby' }));
   await section.findByText('pair-b');
   expect(section.queryByRole('button', { name: 'Return from the copy' })).toBeNull();
+});
+
+test('a fault of a disk, a pool, a port or a restore test offers what can be done about it', async () => {
+  const alert = (kind: string, subject: string, text: string) => ({
+    id: `${kind}:${subject}`,
+    kind,
+    subject,
+    severity: 'critical',
+    text,
+    raised_at: '2026-12-14T09:00:00Z',
+  });
+  const disk = (name: string, serial: string, smart: object) => ({
+    name,
+    model: `Disk ${name}`,
+    serial,
+    size: 1e12,
+    transport: 'nvme',
+    rotational: false,
+    smart: { passed: true, power_on_hours: 1000, ...smart },
+  });
+  const hardware = (newer: boolean) => ({
+    temperatures: [],
+    disks: [
+      {
+        ...disk('nvme0n1', 'S1', {
+          percent_used: 12,
+          available_spare: 90,
+          available_spare_threshold: 10,
+          media_errors: 4,
+          ...(newer && {
+            can_self_test: true,
+            self_test: { kind: 'short', state: 'passed', power_on_hours: 990, text: '' },
+          }),
+        }),
+        error_counts: [
+          {
+            count: 'media_errors',
+            value: 4,
+            since: '2026-12-01T09:00:00Z',
+            rising_since: '2026-12-14T08:00:00Z',
+            rose_from: 1,
+          },
+        ],
+      },
+    ],
+    pools: [
+      {
+        name: 'tank',
+        state: 'ONLINE',
+        read_errors: 0,
+        write_errors: 0,
+        checksum_errors: 0,
+        scrub: null,
+        scrub_every: '',
+        disks: ['nvme0n1'],
+      },
+    ],
+    batteries: [],
+    errors: [],
+  });
+  const faults = (newer: boolean) => ({
+    ...signedIn('base'),
+    'GET /api/v1/alerts': {
+      body: [
+        alert('disk', 'S1', 'nvme0n1: 4 media errors'),
+        alert('carrier', 'eno1', 'eno1 lost its carrier 3 times today'),
+        alert('backup-test', 'web', 'The restore test of web failed'),
+      ],
+    },
+    'GET /api/v1/tasks': { body: [] },
+    'GET /api/v1/hardware': { body: hardware(newer) },
+    'POST /api/v1/pools/tank/scrub': { status: 202, body: {} },
+    'POST /api/v1/disks/nvme0n1/selftest': { status: 202, body: {} },
+    'POST /api/v1/backup/test': { status: 202, body: {} },
+  });
+  stub(faults(true));
+  open();
+  const user = userEvent.setup();
+  const all = within(await screen.findByRole('region', { name: 'Alerts' }));
+  expect((await all.findByRole('link', { name: 'Change the network' })).getAttribute('href')).toBe(
+    '/network?port=eno1',
+  );
+  await all.findByText(/90 % spare left, failing below 10 %/);
+  all.getByText(/4 media errors since .* rising since .*, from 1/);
+  all.getByText(/Self-test short: passed 10 h of operation ago/);
+  await user.click(all.getByRole('button', { name: 'Long self-test' }));
+  await user.click(all.getByRole('button', { name: 'Scrub now' }));
+  await user.click(all.getByRole('button', { name: 'Test restore' }));
+  await waitFor(() => {
+    expect(calls).toContainEqual({
+      method: 'POST',
+      path: '/api/v1/disks/nvme0n1/selftest',
+      body: { kind: 'long' },
+    });
+    expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/pools/tank/scrub' });
+    expect(calls).toContainEqual({
+      method: 'POST',
+      path: '/api/v1/backup/test',
+      body: { guest: 'web' },
+    });
+  });
+
+  cleanup();
+  stub(faults(false));
+  open();
+  const older = within(await screen.findByRole('region', { name: 'Alerts' }));
+  expect((await older.findByRole('alert')).textContent).toBe(
+    'Update Ponistra OS on this computer to run a disk’s self-test.',
+  );
+  expect(older.queryByRole('button', { name: 'Short self-test' })).toBeNull();
+  older.getByRole('button', { name: 'Scrub now' });
 });

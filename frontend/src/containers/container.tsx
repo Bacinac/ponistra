@@ -1,45 +1,33 @@
-import {
-  FileText,
-  Pause,
-  Pencil,
-  Play,
-  RotateCw,
-  Square,
-  SquareTerminal,
-  Trash2,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { FileText, Pause, Pencil, Play, Trash2, Zap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { useParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { Loading } from '../frame';
 import { useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { Load } from '../machines/Load';
 import { shown } from '../machines/names';
 import { Rename } from '../machines/Rename';
-import { ContextMenuArea, MenuItem } from '../menu';
+import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { useMenuPress } from '../press';
 import { Fact, Facts, table, useFormats } from '../machines/parts';
-import { BackLink, Tabs } from '../controls';
+import { BackLink, Button, Tabs } from '../controls';
 import { button } from '../styles';
 import { Opened, StateLabel, type Open } from './aside';
 import {
   act,
   dockerError,
   environmentOf,
-  hostHref,
   isGuestHost,
+  pageOf,
   removeHeld,
   rename,
   useContainer,
   useDockerChange,
   type Detail,
 } from './data';
+import { Doors } from './doors';
 import { useHostParam } from './host';
 import { Logs } from './panels';
 
@@ -56,7 +44,9 @@ export function ContainerView() {
   if (admin === false && !isGuestHost(host)) return <Navigate to="/computers" replace />;
   return (
     <div className="flex w-full flex-col gap-4">
-      <BackLink to={hostHref(host)}>{t('docker.host')}</BackLink>
+      <BackLink to={pageOf(host)}>
+        {isGuestHost(host) ? host.split('/')[1] : t('docker.host')}
+      </BackLink>
       {found.isPending && <Loading />}
       {found.error && (
         <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(found.error, t)}</p>
@@ -78,21 +68,13 @@ function Parts({ host, container }: { host: string; container: Detail }) {
     rename(host, 'container', container.name, title),
   );
   const press = useMenuPress();
+  const tab = useSearchParams()[0].get('tab') ?? undefined;
   const { state } = container;
   const running = state === 'running';
   const paused = state === 'paused';
   const alive = running || paused || state === 'restarting';
   const busy = acted.isPending || removed.isPending;
   const failure = acted.error ?? removed.error;
-  const does = (icon: LucideIcon, label: MessageKey, disabled: boolean, onClick: () => void) => {
-    const Icon = icon;
-    return (
-      <button type="button" className={button} disabled={disabled} onClick={onClick}>
-        <Icon size={16} aria-hidden />
-        {t(label)}
-      </button>
-    );
-  };
   const run = (action: string) => () => acted.mutate(action);
   return (
     <>
@@ -128,19 +110,49 @@ function Parts({ host, container }: { host: string; container: Detail }) {
             {[container.project, container.image].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {alive
-            ? does(Square, 'docker.stop', busy, run('stop'))
-            : does(Play, 'docker.start', busy, run('start'))}
-          {does(RotateCw, 'docker.restart', busy || !alive, run('restart'))}
-          {paused
-            ? does(Play, 'docker.unpause', busy, run('unpause'))
-            : does(Pause, 'docker.pause', busy || !running, run('pause'))}
-          {does(SquareTerminal, 'docker.shell', !running, () =>
-            setOpen({ type: 'shell', container }),
-          )}
-          {does(Zap, 'docker.kill', busy || !alive, () => setAsking('kill'))}
-          {does(Trash2, 'docker.remove', busy || alive, () => setAsking('remove'))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={!running} onClick={() => setOpen({ type: 'shell', container })}>
+            {t('docker.shell')}
+          </Button>
+          <Button disabled={busy || alive} onClick={run('start')}>
+            {t('docker.start')}
+          </Button>
+          <Button disabled={busy || !alive} onClick={run('restart')}>
+            {t('docker.restart')}
+          </Button>
+          <Button disabled={busy || !alive} onClick={run('stop')}>
+            {t('docker.stop')}
+          </Button>
+          <ActionsMenu>
+            {paused ? (
+              <MenuItem
+                icon={Play}
+                label={t('docker.unpause')}
+                disabled={busy}
+                onSelect={run('unpause')}
+              />
+            ) : (
+              <MenuItem
+                icon={Pause}
+                label={t('docker.pause')}
+                disabled={busy || !running}
+                onSelect={run('pause')}
+              />
+            )}
+            <MenuItem
+              icon={Zap}
+              label={t('docker.kill')}
+              disabled={busy || !alive}
+              onSelect={() => setAsking('kill')}
+            />
+            <MenuSeparator />
+            <MenuItem
+              icon={Trash2}
+              label={t('docker.remove')}
+              disabled={busy || alive}
+              onSelect={() => setAsking('remove')}
+            />
+          </ActionsMenu>
         </div>
       </div>
       {failure && (
@@ -152,7 +164,9 @@ function Parts({ host, container }: { host: string; container: Detail }) {
         </section>
       )}
       <Tabs
+        key={tab}
         label={shown(container)}
+        initial={tab}
         tabs={[
           {
             id: 'logs',
@@ -209,7 +223,7 @@ function Parts({ host, container }: { host: string; container: Detail }) {
           onConfirm={() =>
             asking === 'kill'
               ? acted.mutate('kill')
-              : removed.mutate(undefined, { onSuccess: () => void navigate(hostHref(host)) })
+              : removed.mutate(undefined, { onSuccess: () => void navigate(pageOf(host)) })
           }
           onClose={() => setAsking(null)}
         >
@@ -311,6 +325,11 @@ function Networks({ container }: { container: Detail }) {
         ))}
       </Fact>
       <Fact label="docker.ports">
+        {container.doors && container.doors.length > 0 && (
+          <span className="block text-xs">
+            <Doors doors={container.doors} />
+          </span>
+        )}
         {container.ports.length === 0 && '—'}
         {container.ports.map((each) => (
           <span key={each.inside} className="block font-mono text-xs">

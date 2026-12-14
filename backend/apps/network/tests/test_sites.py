@@ -194,6 +194,7 @@ def test_a_site_is_kept_in_one_shape_and_sent_to_each_machine(agents):
         "address": "192.168.1.106",
         "everywhere": False,
         "guest": False,
+        "from_guest": False,
     }
     assert {each[0] for each in asked} == {prd, dev}
     sent = next(body for pk, method, body in asked if pk == prd)
@@ -694,6 +695,92 @@ def test_a_device_at_a_guest_s_address_takes_the_guest_s_name_and_what_points_at
     async_to_sync(sites.caught_up)(dev)
     assert Site.objects.get().revision == 2
     assert [(pk, method) for pk, method, _ in asked if method == "PUT"] == [(dev, "PUT")]
+
+
+def nic(mac: str, address: str = "", vlan: int = 0, mode: str = "static") -> dict:
+    made = {"name": "eth0", "network": "lan", "mac": mac, "addresses": []}
+    if vlan:
+        made["vlan"] = vlan
+    if address or mode == "dhcp":
+        made["ip"] = {"mode": mode, **({"address": address} if address else {})}
+    return made
+
+
+def test_an_address_written_into_a_guest_is_its_reservation_which_the_site_cannot_move(agents):
+    asked, answers = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    given = house(prd, dev)
+    given["devices"].append(
+        {
+            "name": "printer",
+            "mac": "cc:00:00:00:00:09",
+            "segment": "lan",
+            "address": "192.168.1.100",
+        }
+    )
+    answers[(prd, sites.GUESTS)] = guests(
+        {
+            "name": "dida",
+            "title": "DIDA",
+            "addresses": [],
+            "nics": [
+                nic("DD:00:00:00:00:01", "192.168.1.100/24"),
+                # a segment whose DHCP the site does not run takes no reservation
+                {**nic("dd:00:00:00:00:02", "192.168.10.40/24", vlan=10), "name": "eth1"},
+            ],
+        },
+        {
+            "name": "ponistra",
+            "addresses": [{"interface": "eth0", "address": "192.168.1.106/24"}],
+            "nics": [nic("cc:00:00:00:00:01", "192.168.1.107/24")],
+        },
+    )
+    answers[(dev, sites.GUESTS)] = guests()
+    made = staff.post(SITES, given, content_type=JSON).json()["site"]
+    devices = {each["mac"]: each for each in made["devices"]}
+    assert devices["dd:00:00:00:00:01"] | {"title": ""} == {
+        "name": "dida",
+        "title": "",
+        "mac": "dd:00:00:00:00:01",
+        "segment": "lan",
+        "address": "192.168.1.100",
+        "everywhere": False,
+        "guest": True,
+        "from_guest": True,
+    }
+    assert "dd:00:00:00:00:02" not in devices
+    assert (
+        devices["cc:00:00:00:00:01"]["address"],
+        devices["cc:00:00:00:00:01"]["from_guest"],
+    ) == (
+        "192.168.1.107",
+        True,
+    )
+    assert devices["cc:00:00:00:00:09"]["address"] == ""
+    sent = next(body for pk, method, body in asked if pk == prd and method == "PUT")
+    assert all("from_guest" not in each for each in sent["devices"])
+
+    # the site's page cannot move a guest's address away from what the guest has written
+    for each in made["devices"]:
+        if each["mac"] == "dd:00:00:00:00:01":
+            each["address"] = "192.168.1.101"
+    given["devices"] = made["devices"]
+    again = staff.put(f"{SITES}/{made['id']}", given, content_type=JSON).json()["site"]
+    assert {each["mac"]: each["address"] for each in again["devices"]}["dd:00:00:00:00:01"] == (
+        "192.168.1.100"
+    )
+
+    # a guest back on DHCP leaves its reservation as an ordinary device
+    answers[(prd, sites.GUESTS)] = guests(
+        {"name": "dida", "addresses": [], "nics": [nic("dd:00:00:00:00:01", mode="dhcp")]}
+    )
+    async_to_sync(sites.guests_changed)(prd)
+    held = {each["mac"]: each for each in Site.objects.get().model["devices"]}
+    assert (held["dd:00:00:00:00:01"]["address"], held["dd:00:00:00:00:01"]["from_guest"]) == (
+        "192.168.1.100",
+        False,
+    )
 
 
 def test_an_agent_changes_a_site_as_its_page_does_with_the_user_s_rights(agents, monkeypatch):

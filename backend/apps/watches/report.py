@@ -143,13 +143,20 @@ PASSING = re.compile(r"-run-[0-9a-f]{12}$")
 def _containers(text: str) -> list[dict]:
     found = []
     for line in filter(None, text.splitlines()):
-        name, state, code, killed, health = line.split("|")
+        # A script installed before the restart policy and the stack were told sends five fields.
+        name, state, code, killed, health, policy, stack = (line.split("|") + [None, None])[:7]
         if passing := PASSING.search(name) is not None:
             health = ""
-        broken = not passing and (
-            failed(state, f"Exited ({code})")
-            or (state == "exited" and killed == "true")
-            or (state == "running" and health == "unhealthy")
+        # Run by hand without a policy to restart it, it ended because its work did.
+        once = policy in ("", "no") and not stack and state == "exited" and killed != "true"
+        broken = (
+            not passing
+            and not once
+            and (
+                failed(state, f"Exited ({code})")
+                or (state == "exited" and killed == "true")
+                or (state == "running" and health == "unhealthy")
+            )
         )
         found.append({"name": name.removeprefix("/"), "state": state, "failed": broken})
         if health == "unhealthy" and state == "running":
@@ -223,6 +230,7 @@ def read(sent: str, before: dict) -> dict:
         "units": of("units", _units),
         "restart": of("restart", lambda said: said == "yes"),
         "containers": containers,
+        "version": of("version", int),
         "unread": sorted(set(unread)),
         "counters": counters,
     }

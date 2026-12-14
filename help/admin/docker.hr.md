@@ -24,7 +24,7 @@ Poruka {t:docker.noCandidates} znači da nema SFTP lokacije koju posjedujete, a 
 
 ### Svi domaćini
 
-{t:docker.kind.containers} u lijevom stupcu [Infre](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na njegovu stranicu. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog. Gost kojega je netko ugasio ima žutu oznaku i {t:docker.hostStopped}; to nije kvar i ne diže alarm. Gost koji se srušio sam jest kvar.
+{t:docker.kind.containers} u lijevom stupcu [Infre](/computers) ima redak za svaki Docker domaćin do kojega dopirete: lokacije koje je administrator učinio domaćinima i pokrenute goste s Dockerom na računalima kojima upravljate. Redak pokazuje CPU, memoriju, disk, mrežu i kontejnere domaćina (rade / svi) i vodi na stranicu gosta, a za lokaciju na stranicu domaćina. Domaćini s kvarom stoje prvi, a uz onaj koji ne odgovara piše razlog. Gost kojega je netko ugasio ima žutu oznaku i {t:docker.hostStopped}; to nije kvar i ne diže alarm. Gost koji se srušio sam jest kvar.
 
 U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u stanju {t:docker.state.unhealthy} i oni koji su završili s greškom. Kontejner koji je odradio svoje i završio, ili ga je netko zaustavio, nije kvar.
 
@@ -39,16 +39,16 @@ U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u 
 
 ### Stranica kontejnera
 
-1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.stop} ili {t:docker.start}, {t:docker.restart}, {t:docker.pause} ili {t:docker.unpause}, {t:docker.shell}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner. {t:computers.rename} je i ovdje na desnom kliku ili dugom pritisku na naziv; Dockerov naziv stoji pod {t:machine.guest.details} kao {t:machine.name.technical}.
+1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.shell}, {t:docker.start}, {t:docker.restart} i {t:docker.stop}, kao na stranici gosta; izbornik do njih ima {t:docker.pause} ili {t:docker.unpause}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner. {t:computers.rename} je i ovdje na desnom kliku ili dugom pritisku na naziv; Dockerov naziv stoji pod {t:machine.guest.details} kao {t:machine.name.technical}.
 2. Grafovi pokazuju koliko je trošio zadnji dan.
 3. {t:docker.logs} pokazuje zadnjih 500 redaka zapisa i dopisuje nove dok je otvoren.
 4. {t:machine.guest.details} navodi {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} i, za kontejner koji je završio, {t:docker.exitCode}.
-5. {t:docker.kind.networks} ima njegove adrese i {t:docker.ports}, {t:docker.kind.volumes} ono što je u njega montirano, a {t:docker.labels} njegove oznake.
+5. {t:docker.kind.networks} ima njegove adrese i {t:docker.ports}, za kontejner gosta najprije adresu i port gosta kao niže, {t:docker.kind.volumes} ono što je u njega montirano, a {t:docker.labels} njegove oznake.
 6. {t:docker.environment} navodi nazive varijabli. {t:docker.showValues} pokazuje njihove vrijednosti, među njima i lozinke, nakon [ponovne potvrde](help:account/confirm).
 
 ### Na stranicama računala
 
-Popis gostiju ima stupac {t:docker.kind.containers}, stranica gosta otvara se s njegovim stogovima, a prva stranica računala pokazuje {t:docker.failed} dok ih ima.
+Popis gostiju ima stupac {t:docker.kind.containers}, stranica gosta otvara se s njegovim stogovima, a prva stranica računala pokazuje {t:docker.failed} dok ih ima. Kontejneru se pristupa kroz njegovog gosta: uz svaki kontejner gosta stoje adresa gosta i svaki port koji Docker ondje otvara, kao poveznica koja ga otvara, i ime pod kojim ga [Site networks](help:computers/sites) objavljuje, ili {t:docker.notPublished} za port koji je otvoren bez objave. Ispod stogova {t:docker.held} vodi na Docker stranicu gosta. Na stranici kontejnera i domaćina `?tab=` u adresi otvara karticu po nazivu, na primjer `?tab=logs`.
 
 ### Docker gosta na računalu
 

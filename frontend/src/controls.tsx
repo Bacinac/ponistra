@@ -177,8 +177,8 @@ export interface Tab {
 }
 
 /** The details of one thing, one kind at a time, the first open. */
-export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
-  const [chosen, setChosen] = useState<string | null>(null);
+export function Tabs({ label, tabs, initial }: { label: string; tabs: Tab[]; initial?: string }) {
+  const [chosen, setChosen] = useState<string | null>(initial ?? null);
   const open = tabs.find((each) => each.id === chosen) ?? tabs[0];
   return (
     <div className="flex flex-col gap-3">

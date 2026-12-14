@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { useHardware, useHistory, type HardwareState } from './api';
 import { Plot, Swatch } from './Chart';
 import { card, Meter, table, useFormats } from './parts';
+import { Ups } from './Ups';
 
 type Temperature = HardwareState['temperatures'][number];
 
@@ -50,11 +51,15 @@ function heated({ temperatures, disks }: HardwareState, processor: string): Heat
   );
 }
 
-/** The machine's temperatures and batteries, where it has any. */
+/** The machine's temperatures, batteries and UPSes, where it has any. */
 export function Sensors() {
   const hardware = useHardware();
-  if (!hardware.data) return null;
-  return <SensorParts hardware={hardware.data} />;
+  return (
+    <>
+      {hardware.data && <SensorParts hardware={hardware.data} />}
+      <Ups />
+    </>
+  );
 }
 
 function Part({ heading, children }: { heading: string; children: ReactNode }) {

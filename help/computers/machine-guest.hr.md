@@ -13,7 +13,7 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 ### Pokretanje, zaustavljanje i konzola
 
 1. {t:machine.guest.start}, {t:machine.guest.stop} i {t:machine.guest.restart} su na vrhu stranice. Kad zaustavljanje ili ponovno pokretanje ne uspije, stranica nudi {t:machine.guest.forceStop} ili {t:machine.guest.forceRestart}.
-2. Dok radi, otvorite {t:machine.console.text} za kontejner, odnosno {t:machine.console.screen} i {t:machine.console.serial} za virtualni stroj. Konzola se otvara u pregledniku.
+2. Dok radi, otvorite {t:machine.console.text} za kontejner, odnosno {t:machine.console.screen} i {t:machine.console.serial} za virtualni stroj. Konzola se otvara u pregledniku. {t:machine.journal} uz nju otvara [dnevnik](help:computers/machine-journal) gosta.
 3. U tekstnoj konzoli pritisnite {k:Enter}: {t:machine.console.enter} Javlja se gostova vlastita prijava.
 4. Na zaslonu virtualnog stroja gumb {t:machine.console.ctrlAltDel} šalje tu kombinaciju tipki gostu.
 5. Kad tekstnu konzolu drži netko drugi, {t:machine.console.takeOver} je preuzima od njega. Kad se veza zatvori, stranica kaže {t:machine.console.ended} {t:machine.console.reconnect} je otvara ponovno.
@@ -25,6 +25,14 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 3. Memorija je u GB, u koracima od 0,5 GB: njezin {t:machine.resources.cap}, a za kontejner i {t:machine.resources.guarantee}, koje mu jezgra sustava ostavlja i kad memorije ponestane; memorija virtualnog stroja sva je zajamčena, a {t:machine.resources.hotplug} kaže koliko smije narasti dok radi (0 za nimalo). Ispod polja gosta koji radi stoji koliko memorije sada koristi {t:machine.guest.uncached} prema stropu; predmemorija datoteka je memorija koju gost vraća kad mu zatreba, pa je ovo broj koji strop mora primiti. Na starijem Ponistra OS-u stranica ondje kaže: {t:machine.memoryUsed.outdated} Pod {t:machine.guest.details} procesor uz jezgre pokazuje svoje {t:machine.guest.guarantee} i {t:machine.guest.cap}.
 4. Pritisnite {t:machine.backup.save}. Ono što virtualni stroj koji radi ne može odmah primiti poslužitelj navodi, a gumb postaje {t:machine.guest.saveRestart}.
 5. Pod {t:machine.guest.details} redak {t:machine.guest.updates} uključuje se gumbom {t:machine.guest.updates.on}, a isključuje gumbom {t:machine.guest.updates.off}; dok se mijenja, gumb kaže {t:machine.guest.updates.changing}
+
+### Mreža
+
+1. Otvorite karticu {t:machine.network}. Svaka mrežna kartica stoji sa svojom mrežom ({t:machine.network}), {t:machine.network.vlan} ({t:machine.guest.nic.untagged} kad ga nema), {t:machine.network.mac} i adresom ({t:machine.network.address}): stalnom adresom s pristupnikom, {t:machine.network.mode.dhcp} ili {t:machine.guest.ip.own}, a ispod su adrese koje gost sada ima.
+2. Pritisnite {t:machine.guest.nic.change} na kartici ili {t:machine.guest.nic.add}. Odaberite mrežu ({t:machine.network}), na {t:machine.network.lan} {t:machine.network.vlan} među onima koje nudi poslužitelj, te {t:machine.network.mac} ako mora biti zadana.
+3. Pod {t:machine.network.address} odaberite {t:machine.guest.ip.own}, {t:machine.network.mode.dhcp} ili {t:machine.network.mode.static}. Stalna adresa počinje s pristupnikom i DNS-om svojeg VLAN-a i mora biti u njegovoj podmreži. Poslužitelj je upisuje u gosta; gdje ne može, kao u ugašenom virtualnom stroju, adresa je zatvorena, a razlog stoji ispod.
+4. Pritisnite {t:machine.backup.save} ili {t:machine.guest.nic.remove} da karticu uklonite. Ono što virtualni stroj koji radi ne može odmah primiti poslužitelj navodi, a gumb postaje {t:machine.guest.saveRestart}; svako drugo odbijanje stoji s razlogom u obrascu.
+5. Na starijem Ponistra OS-u kartica kaže: {t:machine.guest.network.outdated}
 
 ### Vatrozid
 

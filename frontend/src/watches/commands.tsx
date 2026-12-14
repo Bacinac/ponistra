@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { Button } from '../controls';
+import { Modal } from '../dialogs';
+import { useI18n } from '../i18n';
+import {
+  useServerAction,
+  useServerCommand,
+  useWatch,
+  watchError,
+  type CommandAction,
+  type CommandOf,
+  type Server,
+  type ServerCommand,
+} from './data';
+
+const LABELS = {
+  start: 'docker.start',
+  stop: 'docker.stop',
+  restart: 'docker.restart',
+  logs: 'docker.logs',
+} as const;
+
+/** What can be done to a container or a service of a server without Ponistra OS, from here:
+ * each action a button, the command followed until the server tells how it ended, a log opened
+ * in a dialog. */
+export function ServerActions({
+  server,
+  of,
+  name,
+  actions,
+}: {
+  server: number;
+  of: CommandOf;
+  name: string;
+  actions: CommandAction[];
+}) {
+  const { t } = useI18n();
+  const watch = useWatch(String(server)).data;
+  const ask = useServerAction(server);
+  const [asked, setAsked] = useState<number | null>(null);
+  const [reading, setReading] = useState(false);
+  const command = useServerCommand(server, asked).data;
+  const going = command?.state === 'waiting' || command?.state === 'running';
+  const able = watch?.kind === 'server' && watch.listening && !watch.outdated;
+  return (
+    <>
+      {actions.map((action) => (
+        <Button
+          key={action}
+          disabled={!able || ask.isPending || going}
+          onClick={() =>
+            ask.mutate(
+              { of, action, name },
+              {
+                onSuccess: (given) => {
+                  setAsked(given.id);
+                  setReading(action === 'logs');
+                },
+              },
+            )
+          }
+        >
+          {t(LABELS[action])}
+        </Button>
+      ))}
+      {command && command.action !== 'logs' && <Outcome command={command} />}
+      {ask.error && (
+        <span role="alert" className="text-sm text-danger">
+          {watchError(ask.error, t)}
+        </span>
+      )}
+      {reading && command && (
+        <Modal
+          heading={t('docker.logsOf').replace('{name}', name)}
+          wide
+          onClose={() => setReading(false)}
+        >
+          {command.output === undefined || going ? (
+            <Outcome command={command} />
+          ) : (
+            <>
+              <pre
+                tabIndex={0}
+                role="log"
+                aria-label={t('docker.logsOf').replace('{name}', name)}
+                className="h-[60dvh] overflow-auto rounded border border-line bg-raised p-2 font-mono text-xs break-all whitespace-pre-wrap"
+              >
+                {command.output}
+              </pre>
+              {command.state !== 'done' && <Outcome command={command} />}
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function Outcome({ command }: { command: ServerCommand }) {
+  const { t } = useI18n();
+  if (command.state === 'done') return null;
+  if (command.state === 'waiting' || command.state === 'running')
+    return <span className="text-xs text-muted">{t(`watches.command.${command.state}`)}</span>;
+  const said =
+    command.state === 'failed'
+      ? t('watches.command.failed').replace('{code}', String(command.code))
+      : t(`watches.command.${command.state}`);
+  return (
+    <span role="alert" className="basis-full text-sm whitespace-pre-wrap text-danger">
+      {said}
+      {command.action !== 'logs' && command.output ? `: ${command.output.trim()}` : ''}
+    </span>
+  );
+}
+
+/** Said once on a server's page while commands cannot reach it: its script is older than them,
+ * or its listener does not ask. */
+export function Listening({ server }: { server: Server }) {
+  const { t } = useI18n();
+  if (!server.heard_at || (server.listening && !server.outdated)) return null;
+  return (
+    <p role="alert" className="text-sm text-danger">
+      {t(server.outdated ? 'watches.outdated' : 'watches.notListening')}
+    </p>
+  );
+}

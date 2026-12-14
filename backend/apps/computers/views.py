@@ -22,6 +22,7 @@ from apps.core.asyncdb import database
 from apps.core.sealed import opened
 from apps.journal import entries
 from apps.locations.guests import named
+from apps.network import sites
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
@@ -47,6 +48,8 @@ OWNED = [
     ("GET", re.compile(GUEST + r"/snapshots")),
     ("GET", re.compile(GUEST + r"/snapshots/[^/?]+/files(\?.*)?")),
     ("POST", re.compile(GUEST + r"/snapshots/[^/?]+/files/restore")),
+    ("GET", re.compile(GUEST + r"/journal(\?.*)?")),
+    ("GET", re.compile(GUEST + r"/journal/units")),
 ]
 # The orders to a machine the journal keeps with who gave them, named as the machine's own tasks
 # are where it has one.
@@ -495,6 +498,10 @@ async def agent(request, pk, rest: str):
     if status < 300 and request.method == "POST":
         await faults.asked(found, request.method, "/" + rest)
         await _ordered(request, found, "/" + rest)
+    if status < 300 and request.method == "PUT" and re.fullmatch(GUEST, "/" + rest):
+        given = _given(request)
+        if isinstance(given, dict) and "nics" in given:
+            sites.soon(sites.guests_changed(found.pk))
     response = HttpResponse(answer, status=status, content_type=content_type or None)
     if not answer:
         del response["Content-Type"]

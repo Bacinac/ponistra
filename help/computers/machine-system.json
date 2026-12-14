@@ -11,6 +11,7 @@
     "machine.task.backup.restore",
     "machine.task.backup.rule",
     "machine.task.backup.run",
+    "machine.task.backup.test",
     "machine.task.dataset.settings",
     "machine.task.file.restore",
     "machine.task.guest.console",
@@ -68,7 +69,7 @@
   "describes": {
     "frontend/src/machines/System.tsx#System": "b218f89c3af3",
     "frontend/src/machines/System.tsx#MachinePart": "b6c53d893055",
-    "frontend/src/machines/Sensors.tsx#Sensors": "5fd8df8817bb",
+    "frontend/src/machines/Sensors.tsx#Sensors": "f2c87462ad95",
     "frontend/src/machines/Sensors.tsx#SensorParts": "6d74f10ad018",
     "frontend/src/machines/Tasks.tsx#Tasks": "2d573f2dc553",
     "frontend/src/machines/Ponistra.tsx#PonistraParts": "c984605f8eb6",

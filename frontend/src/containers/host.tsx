@@ -1,6 +1,6 @@
 import { Eraser } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSpace } from '../explorer';
@@ -15,6 +15,7 @@ import {
   guestHost,
   isGuestHost,
   KINDS,
+  pageOf,
   prune,
   removeHeld,
   useDockerChange,
@@ -151,6 +152,7 @@ export function DockerHostView() {
   const host = useHostParam();
   const admin = useSession().data?.user?.is_admin;
   const reached = useReached(host);
+  const tab = useSearchParams()[0].get('tab') ?? undefined;
   const [removing, setRemoving] = useState<Removing>(null);
   const [pruning, setPruning] = useState<Pruned | null>(null);
   const [pruned, setPruned] = useState<string | null>(null);
@@ -171,7 +173,9 @@ export function DockerHostView() {
   return (
     <>
       <div className="flex w-full flex-col gap-4">
-        <BackLink to="/computers/containers">{t('docker.kind.containers')}</BackLink>
+        <BackLink to={isGuestHost(host) ? pageOf(host) : '/computers/containers'}>
+          {isGuestHost(host) ? host.split('/')[1] : t('docker.kind.containers')}
+        </BackLink>
         <h2 className="text-lg font-semibold">{shown?.name ?? t('docker.host')}</h2>
         {shown && (
           <p className="text-sm text-muted">
@@ -194,7 +198,9 @@ export function DockerHostView() {
               </section>
             )}
             <Tabs
+              key={tab}
               label={t('docker.host')}
+              initial={tab}
               tabs={KINDS.map((kind) => ({
                 id: kind,
                 label: t(`docker.kind.${kind}`),

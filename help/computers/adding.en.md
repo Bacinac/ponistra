@@ -9,7 +9,7 @@ An administrator makes an `install.conf` file with a one-time code for a new com
 3. Choose the {t:computers.install.role}: {t:computers.install.role.workstation} or {t:computers.install.role.server}.
 4. Type the {t:computers.install.hostname}. An empty field means {t:computers.install.hostname.auto}.
 5. Choose the {t:computers.install.language} ({t:computers.install.language.hr} or {t:computers.install.language.en}) and the {t:computers.install.keyboard}: {t:computers.install.keyboard.language}, {t:computers.install.keyboard.hr} or {t:computers.install.keyboard.us}.
-6. Under {t:computers.install.network}, choose {t:computers.install.network.dhcp} or {t:computers.install.network.static}. For a static address, type the {t:computers.install.address} as `192.0.2.20/24 gateway 192.0.2.1 dns 1.1.1.1`.
+6. Under {t:computers.install.network}, choose {t:computers.install.network.dhcp} or {t:computers.install.network.static}. A static address takes the {t:machine.network.cidr}, the {t:machine.network.gateway} and, if wanted, the {t:machine.network.dns}.
 7. For a workstation that connects wirelessly, type the {t:computers.install.wifi} and the {t:computers.install.wifiPassword}. For a server, type the {t:computers.install.sshKey}, one key or address of a key list per line, or `none`.
 8. Type the {t:computers.install.password} and repeat it in {t:computers.install.passwordAgain}.
 9. If the disk may be erased, turn on {t:computers.install.erase}.

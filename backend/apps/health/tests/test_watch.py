@@ -155,6 +155,9 @@ def test_each_is_listed_the_raised_faults_they_are_told_of_the_critical_first(cl
     web = ("Web", "Answers with status 502.", True, "/computers/watches/7")
     assert listed(ivo) == [web, ("Ponistra", worded("queue:text", "en"), False, "/health")]
     assert listed(ana) == [web]
+    client.force_login(ana)
+    found = client.get("/api/health/problems").json()["problems"]
+    assert [(each["source"], each["key"]) for each in found] == [("watches", "7/down")]
 
 
 def test_a_problem_is_worded_for_the_administrators_browser():

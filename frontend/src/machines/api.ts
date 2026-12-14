@@ -1,8 +1,10 @@
 import {
   QueryClient,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
@@ -285,7 +287,58 @@ export interface GuestSettingsChange {
   title?: string;
   group?: RecipeGroup | '';
   description?: string;
+  /** The guest's NICs as they are to be, all of them (`GuestNicChange`). */
+  nics?: GuestNicChange[];
   restart?: boolean;
+}
+
+/** The address the agent wrote into a guest for a NIC; a static `address` has its prefix. */
+export interface GuestIp {
+  mode: 'dhcp' | 'static';
+  address?: string;
+  gateway?: string;
+  dns?: string[];
+}
+
+/** A guest's NIC: `network` is `lan`, the machine's bridge, with `vlan` its tag there (absent
+ * untagged), else a name of `GET /v1/guest-networks`; `interface` the guest's name for it while it
+ * runs; `ip` absent while the guest's own setup stands. */
+export interface GuestNic {
+  name: string;
+  network: string;
+  vlan?: number;
+  mac: string;
+  interface?: string;
+  addresses: string[];
+  ip?: GuestIp;
+}
+
+/** One NIC in `PUT /v1/guests/{name}`: with a `name` a NIC of the guest, a field left out staying
+ * (`network` without `vlan` is untagged); without one a new NIC; `ip` left out keeps it. */
+export interface GuestNicChange {
+  name?: string;
+  network?: string;
+  vlan?: number;
+  mac?: string;
+  ip?: GuestIp;
+}
+
+/** `GET /v1/guests/{name}/network`: `setup` is what the agent writes the addresses through now,
+ * `''` with `reason` when it cannot. */
+export interface GuestNetworkState {
+  nics: GuestNic[];
+  setup: '' | 'netplan' | 'networkd' | 'ifupdown';
+  reason?: string;
+}
+
+/** A VLAN a NIC on `lan` can carry (`GET /v1/guest-vlans`), 0 the untagged LAN; in a site its
+ * segment's name, subnet, gateway and DNS, outside one `vlan` alone. */
+export interface GuestVlan {
+  vlan: number;
+  name?: string;
+  subnet?: string;
+  gateway?: string;
+  dns?: string[];
 }
 
 /** `GET /v1/guest-resources`: what the guests that run or start with the machine are given
@@ -336,6 +389,8 @@ export interface Guest {
   owner?: string;
   /** The group chosen for it instead of its recipe's. */
   group?: RecipeGroup;
+  /** Absent from an agent older than guests' networks: Ponistra OS needs an update. */
+  nics?: GuestNic[];
 }
 
 /** Whether a running guest installs its security updates itself. */
@@ -427,30 +482,90 @@ export interface HardwareState {
       media_errors?: number;
       reallocated_sectors?: number;
       pending_sectors?: number;
+      /** Percent of an NVMe's spare blocks left, and the level below which it counts itself
+       * failing. */
+      available_spare?: number;
+      available_spare_threshold?: number;
+      /** Whether the disk runs self-tests; an older agent does not say. */
+      can_self_test?: boolean;
+      self_test_minutes?: { short?: number; long?: number };
+      /** The running self-test or the newest in the disk's log. */
+      self_test?: SelfTest;
       error?: string;
     };
+    /** The counts above zero the agent followed; an older agent does not say. */
+    error_counts?: ErrorCount[];
   }[];
-  pools?: {
-    name: string;
-    state: string;
-    read_errors: number;
-    write_errors: number;
-    checksum_errors: number;
-    scrub: {
-      state: 'scanning' | 'finished' | 'canceled';
-      started_at: string | null;
-      ended_at: string | null;
-      examined: number;
-      to_examine: number;
-      errors: number;
-    } | null;
-    scrub_every: '' | ScrubEvery;
-    /** The disks that carry it, by name; an older agent does not say. */
-    disks?: string[];
-  }[];
+  pools?: PoolState[];
   batteries: { name: string; status: string; capacity: number; health?: number; cycles?: number }[];
   errors: string[];
 }
+
+/** A scrub or a resilver, the last ZFS keeps of a pool; `issued` of `to_examine` is its progress,
+ * absent on an older agent. */
+export interface PoolScan {
+  state: 'scanning' | 'finished' | 'canceled';
+  started_at: string | null;
+  ended_at: string | null;
+  examined: number;
+  to_examine: number;
+  issued?: number;
+  errors: number;
+}
+
+/** A disk or partition of a pool, `disk` the whole disk's name in the hardware, absent while it
+ * is missing. */
+export interface PoolDevice {
+  name: string;
+  guid: string;
+  state: string;
+  class: string;
+  vdev: string;
+  disk?: string;
+  read_errors: number;
+  write_errors: number;
+  checksum_errors: number;
+  replacing?: boolean;
+}
+
+export interface PoolState {
+  name: string;
+  state: string;
+  read_errors: number;
+  write_errors: number;
+  checksum_errors: number;
+  scrub: PoolScan | null;
+  /** Absent on an agent older than the replacing of disks. */
+  resilver?: PoolScan | null;
+  scrub_every: '' | ScrubEvery;
+  /** The disks that carry it, by name; an older agent does not say. */
+  disks?: string[];
+  /** Absent on an agent older than the replacing of disks. */
+  devices?: PoolDevice[];
+}
+
+export interface SelfTest {
+  /** Absent while an ATA disk runs a test the agent did not start, which it does not name. */
+  kind?: 'short' | 'long' | 'other';
+  state: 'running' | 'passed' | 'failed' | 'aborted' | 'interrupted';
+  progress?: number;
+  /** The disk's hours of operation when it ended. */
+  power_on_hours?: number;
+  text: string;
+}
+
+/** A disk's error count as the agent followed it: `rising_since` and `rose_from` while the disk
+ * is critical for a rise. */
+export interface ErrorCount {
+  count: 'media_errors' | 'reallocated_sectors' | 'pending_sectors';
+  value: number;
+  since: string;
+  rose_at?: string;
+  rising_since?: string;
+  rose_from?: number;
+}
+
+export const diskSelfTestPath = (disk: string) => `/v1/disks/${encodeURIComponent(disk)}/selftest`;
 
 export const SCRUB_EVERY = ['monthly', 'quarterly'] as const;
 export type ScrubEvery = (typeof SCRUB_EVERY)[number];
@@ -475,6 +590,15 @@ export interface Pool {
   free: number;
   capacity: number;
   fragmentation: number;
+  /** When the pool's trend reaches its reserve, null while it does not grow or the agent has too
+   * few days of it; absent on an agent older than the trend. */
+  full_at?: string | null;
+}
+
+/** A pool's use, a point a day. */
+export interface PoolHistory {
+  name: string;
+  points: { at: string; allocated: number; size: number }[];
 }
 
 export interface Task {
@@ -668,7 +792,26 @@ export interface BackupRule {
   env: string[] | null;
   cacert_sha256?: string;
   rclone_remotes?: string[];
+  /** How often each guest's newest copy is restore-tested, `1d`…`60d` or `never`; an agent
+   * before the restore test leaves it out. */
+  test?: string;
 }
+
+/** A restore test of a guest's copy: restored into a hidden guest, started, then deleted. */
+export interface RestoreTest {
+  at: string;
+  copy: string;
+  ok: boolean;
+  restored: boolean;
+  started: boolean;
+  /** A VM's proof: its Incus agent answered, or it only kept running. */
+  confirmed_by?: 'running' | 'agent';
+  seconds: number;
+  error?: string;
+}
+
+/** How often a guest's copy is restore-tested: days, or never. */
+export const BACKUP_TEST = /^(?:never|(?:[1-9]|[1-5]\d|60)d)$/;
 
 export interface Coverage {
   guest: string;
@@ -681,6 +824,8 @@ export interface Coverage {
   last?: CopyState;
   next_at?: string;
   waiting?: string;
+  test?: RestoreTest;
+  test_next_at?: string;
 }
 
 export interface DatasetCoverage extends BackupDataset {
@@ -813,6 +958,44 @@ export const useNetwork = (enabled = true) =>
     refetchInterval: (query) => (query.state.data?.pending ? WATCH : false),
   });
 
+/** The site's model the machine runs on (`GET /v1/site`); `model` is null before Ponistra sent
+ * one. While a model of a site not `routed_elsewhere` stands, the machine's network is the site's
+ * and `PUT /v1/network` is refused. */
+export interface SiteState {
+  model: {
+    revision: number;
+    site: { name: string; routed_elsewhere?: boolean };
+  } | null;
+}
+
+export const useSiteState = (enabled = true) =>
+  useMachineQuery<SiteState>('/v1/site', { enabled, retry: false });
+
+/** A wired port's losses of carrier over the days kept (`GET /v1/network/carrier`); `hours` only
+ * those with a loss or seconds without carrier, oldest first, and `last.back` absent while the
+ * carrier is still out. */
+export interface CarrierPort {
+  port: string;
+  mac: string;
+  losses: number;
+  down_seconds: number;
+  last: { at: string; back?: string };
+  hours: { at: string; losses: number; down_seconds: number }[];
+}
+
+export interface CarrierHistory {
+  kept_days: number;
+  since: string;
+  ports: CarrierPort[];
+}
+
+export const useCarrier = (enabled = true) =>
+  useMachineQuery<CarrierHistory>('/v1/network/carrier', {
+    enabled,
+    retry: false,
+    refetchInterval: MINUTE,
+  });
+
 /** A router's side of its pair, which holds the house's addresses while it is `active`. */
 export interface PairState {
   /** `peer` empty: the machine is alone, the one router of its site. */
@@ -876,6 +1059,14 @@ export const useRecipes = () => useMachineQuery<Recipe[]>('/v1/recipes');
 export const useGuestUsage = () => useMachineQuery<GuestUsage>('/v1/guest-resources');
 
 export const useNetworks = () => useMachineQuery<Network[]>('/v1/guest-networks');
+
+export const useGuestVlans = () =>
+  useMachineQuery<GuestVlan[]>('/v1/guest-vlans', { retry: false });
+
+export const useGuestNetwork = (name: string) =>
+  useMachineQuery<GuestNetworkState>(`/v1/guests/${encodeURIComponent(name)}/network`, {
+    retry: false,
+  });
 
 export const useIsos = () => useMachineQuery<Iso[]>('/v1/isos');
 
@@ -954,11 +1145,73 @@ export const joined = (api: MachineApi, keeper: Keeper) =>
 
 export const targetPath = (name: string) => `/v1/transfer/targets/${encodeURIComponent(name)}`;
 
-export const useHardware = () => useMachineQuery<HardwareState>('/v1/hardware');
+/** `testing` follows a disk's self-test while it runs, which the machine announces nowhere. */
+export const useHardware = (testing = false) =>
+  useMachineQuery<HardwareState>('/v1/hardware', testing ? { refetchInterval: 15_000 } : {});
+
+/** When the machine shuts down on battery: seconds and percent, `after` 0 for never. */
+export interface UpsRule {
+  runtime: number;
+  charge: number;
+  after: number;
+  off_delay: number;
+  on_delay: number;
+}
+
+export interface UpsDevice {
+  id: string;
+  vendor: string;
+  product: string;
+  serial?: string;
+  on_battery: boolean;
+  charging: boolean;
+  charge?: number;
+  runtime?: number;
+  load?: number;
+  low: boolean;
+  replace_battery: boolean;
+  overload: boolean;
+  can_cycle: boolean;
+  read_at: string;
+}
+
+export type UpsGuestState = 'stopping' | 'stopped' | 'failed' | 'starting' | 'started' | 'left';
+
+export interface UpsShutdown {
+  started_at: string;
+  reason: string;
+  guests: { name: string; state: UpsGuestState; error?: string }[];
+  cycle?: { off_delay: number; on_delay: number; set_at: string; error?: string };
+  powered_off_at?: string;
+  returned_at?: string;
+}
+
+export interface UpsState {
+  power: 'mains' | 'battery' | 'none';
+  since?: string;
+  cycle: boolean;
+  cycle_reason?: string;
+  firmware: string;
+  devices: UpsDevice[];
+  rule: UpsRule;
+  shutdown?: UpsShutdown;
+  errors: Record<string, string>;
+}
+
+export const useUps = () =>
+  useMachineQuery<UpsState>('/v1/ups', {
+    retry: (count, error) => !unsupported(error) && count < 3,
+    refetchInterval: (query) => (query.state.data?.power === 'battery' ? WATCH : MINUTE),
+  });
 
 export const useAlerts = () => useMachineQuery<Alert[]>('/v1/alerts', { refetchInterval: MINUTE });
 
 export const usePools = () => useMachineQuery<Pool[]>('/v1/pools');
+
+export const usePoolHistory = (pool: string) =>
+  useMachineQuery<PoolHistory[]>(
+    `/v1/pools/history?${new URLSearchParams({ pool, span: '400d' })}`,
+  );
 
 export const useTasks = (target?: string) =>
   useMachineQuery<Task[]>(
@@ -968,6 +1221,53 @@ export const useTasks = (target?: string) =>
         query.state.data?.some((task) => task.status === 'running') ? WATCH : false,
     },
   );
+
+/** One record of a journal, the machine's or a guest's; `priority` 0 (emerg) to 7 (debug). */
+export interface JournalEntry {
+  at: string;
+  priority: number;
+  unit?: string;
+  identifier?: string;
+  pid?: number;
+  boot: string;
+  message: string;
+}
+
+/** A page of a journal, newest first; `before` asks for the older page under the same filter. */
+export interface JournalPage {
+  entries: JournalEntry[];
+  before?: string;
+}
+
+/** The journal's query: empty fields are left out, times are RFC 3339. */
+export interface JournalFilter {
+  unit: string;
+  priority: string;
+  since: string;
+  until: string;
+}
+
+const journalPath = (guest?: string) => (guest ? `${guestPath(guest)}/journal` : '/v1/journal');
+
+export const useJournalUnits = (guest?: string, enabled = true) =>
+  useMachineQuery<string[]>(`${journalPath(guest)}/units`, { enabled });
+
+/** The machine's journal, or a running guest's, page by page as far back as is asked. */
+export function useJournal(guest: string | undefined, filter: JournalFilter, enabled = true) {
+  const api = useMachineApi();
+  const path = journalPath(guest);
+  return useInfiniteQuery<JournalPage, Error, InfiniteData<JournalPage>, unknown[], string | null>({
+    queryKey: [...key(api, path), filter],
+    queryFn: ({ pageParam }) => {
+      const asked = new URLSearchParams(Object.entries(filter).filter(([, value]) => value));
+      if (pageParam) asked.set('before', pageParam);
+      return api.get<JournalPage>(`${path}?${asked}`);
+    },
+    initialPageParam: null,
+    getNextPageParam: (last) => last.before ?? null,
+    enabled,
+  });
+}
 
 /** A directory of a snapshot or a copy, at the path of its `files` request. */
 export const useFiles = (path: string) => useMachineQuery<SnapshotFile[]>(path);
@@ -1002,6 +1302,13 @@ export const useRenamed = (path: string, onDone?: () => void) =>
   }, onDone);
 
 export const poolPath = (name: string) => `/v1/pools/${encodeURIComponent(name)}`;
+
+/** One pool's state read now, watched while it resilvers. */
+export const usePoolState = (name: string, enabled: boolean) =>
+  useMachineQuery<PoolState>(poolPath(name), {
+    enabled,
+    refetchInterval: (query) => (query.state.data?.resilver?.state === 'scanning' ? WATCH : false),
+  });
 
 /** A dataset's whole name is its path, slashes and all. */
 export const datasetPath = (name: string) =>

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from apps.core.asyncdb import database
 from apps.health.faults import CRITICAL, Fault, Held, administrators
 
-from . import report
+from . import ignoring, report
 from .models import Watch
 
 SOURCE = "watches"
@@ -100,6 +100,7 @@ def found() -> list[Fault | Held]:
                 grace=report.GRACE.get(fault["kind"], timedelta(0)),
             )
             for key, fault in watch.faults.items()
+            if not ignoring.ignored(watch, key, fault)
         ]
     return wrong
 

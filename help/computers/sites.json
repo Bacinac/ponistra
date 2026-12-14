@@ -18,14 +18,14 @@
     "sites.map.held"
   ],
   "describes": {
-    "frontend/src/computers/sites.tsx#Editor": "d01d05240b13",
-    "frontend/src/computers/sites.tsx#Items": "7951dc56a6a6",
+    "frontend/src/computers/sites.tsx#Editor": "a994a69b8305",
+    "frontend/src/computers/sites.tsx#Items": "0702654c563b",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "8eaf492db231",
     "frontend/src/computers/sites.tsx#Segments": "eeec93f8e84c",
-    "frontend/src/computers/sites.tsx#Devices": "0b4bdeb08d03",
+    "frontend/src/computers/sites.tsx#Devices": "65dd9bc5b8e2",
     "frontend/src/computers/sites.tsx#Services": "de51285513e1",
-    "backend/apps/network/sites.py#checked": "e96756ab823d",
+    "backend/apps/network/sites.py#checked": "829ed27b43dc",
     "backend/apps/network/sites.py#spread": "0a4174d30ac4",
     "backend/apps/network/sites.py#caught_up": "906f5925de1d",
     "backend/apps/network/views.py#site_list": "d4a851f614da",
@@ -36,7 +36,7 @@
     "backend/apps/agents/tools.py#_site_acted": "7fd8d809a09e",
     "backend/apps/network/acting.py": "6b0d61c1bbd8",
     "frontend/src/computers/sites.tsx#SiteSide": "83a7a2f6e647",
-    "frontend/src/computers/sites.tsx#SiteFirst": "0ed55633aef8",
+    "frontend/src/computers/sites.tsx#SiteFirst": "51764a7f2ac4",
     "frontend/src/computers/sites.tsx#Internet": "a242c7b052d4",
     "backend/apps/network/internet.py": "6126e3f0e47b",
     "backend/apps/network/views.py#site_internet": "e5f1c8cd1d7e"

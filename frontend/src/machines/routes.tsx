@@ -6,6 +6,7 @@ import { lazily } from '../lazily';
 import { useMachine } from './api';
 import { Guest } from './Guest';
 import { Guests } from './Guests';
+import { Journal } from './Journal';
 import { Backups, CopyFiles } from './Backups';
 import { Network } from './Network';
 import { Overview } from './Overview';
@@ -26,6 +27,7 @@ export const MACHINE_PAGES: { path: string; label: MessageKey; base?: boolean }[
   { path: 'backups', label: 'machine.backup', base: true },
   { path: 'network', label: 'machine.page.network', base: true },
   { path: 'system', label: 'machine.page.system' },
+  { path: 'journal', label: 'machine.journal' },
 ];
 
 function OnBase({ children }: { children: (base: boolean) => ReactNode }) {
@@ -114,4 +116,5 @@ export const MACHINE_ROUTES: RouteObject[] = [
     ),
   },
   { path: 'system', element: <System /> },
+  { path: 'journal', element: <OnBase>{(base) => <Journal base={base} />}</OnBase> },
 ];

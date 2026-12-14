@@ -26,6 +26,7 @@ import {
   type GuestAction,
 } from './api';
 import { Firewall } from './Firewall';
+import { GuestNetwork } from './GuestNetwork';
 import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestRename, statusTone } from './Guests';
 import { Load, guestPoints } from './Load';
@@ -210,6 +211,15 @@ function GuestParts({ guest }: { guest: GuestData }) {
                   </Link>
                 ),
               )}
+            {running && !others && (
+              <Link
+                to={`../../journal?guest=${encodeURIComponent(guest.name)}`}
+                relative="path"
+                className={button}
+              >
+                {t('machine.journal')}
+              </Link>
+            )}
             {!underway(guest) && guest.status !== 'Error' && (
               <>
                 <Button
@@ -310,6 +320,11 @@ function GuestParts({ guest }: { guest: GuestData }) {
           ...(underway(guest) || guest.status === 'Error'
             ? []
             : [
+                {
+                  id: 'network',
+                  label: t('machine.network'),
+                  content: () => <GuestNetwork guest={guest} />,
+                },
                 {
                   id: 'snapshots',
                   label: t('machine.snapshots'),

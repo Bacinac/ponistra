@@ -8,7 +8,22 @@
   "quiet": [
     "machine.loading",
     "machine.pages",
-    "machine.signIn.wait"
+    "machine.signIn.wait",
+    "machine.disk.since",
+    "machine.disk.rose",
+    "machine.disk.rising",
+    "machine.disk.spare",
+    "machine.disk.selfTest",
+    "machine.disk.selfTest.ago",
+    "machine.disk.selfTest.kind.short",
+    "machine.disk.selfTest.kind.long",
+    "machine.disk.selfTest.kind.other",
+    "machine.disk.selfTest.state.running",
+    "machine.disk.selfTest.state.passed",
+    "machine.disk.selfTest.state.failed",
+    "machine.disk.selfTest.state.aborted",
+    "machine.disk.selfTest.state.interrupted",
+    "machine.disk.selfTest.outdated"
   ],
   "describes": {
     "frontend/src/machines/MachinePage.tsx#Session": "d0470048466f",

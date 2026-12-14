@@ -18,11 +18,79 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C
 
 if [ "${1:-}" = remove ]; then
-	systemctl disable --now ponistra-server.timer
+	systemctl disable --now ponistra-server.timer ponistra-server-listen.service
 	rm -f /etc/systemd/system/ponistra-server.timer /etc/systemd/system/ponistra-server.service \
+		/etc/systemd/system/ponistra-server-listen.service \
 		/etc/ponistra-server.conf /usr/local/sbin/ponistra-server
 	systemctl daemon-reload
 	exit
+fi
+
+# A command Ponistra asked for, from a fixed list: $2 is what of, $3 the action, $4 the name, run
+# only once it has the shape Ponistra checked too. A container of a user's own Docker is
+# user/name.
+if [ "${1:-}" = run ]; then
+	case $2 in
+	container) shape='([a-z_][a-z0-9_-]{0,31}/)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}' ;;
+	unit) shape='[a-zA-Z0-9][a-zA-Z0-9:_.@-]{0,180}\.(service|socket|timer|mount|path|target)' ;;
+	*) shape= ;;
+	esac
+	if [ $# -ne 4 ] || [ -z "$shape" ] || ! printf '%s\n' "$4" | grep -Eqx -- "$shape"; then
+		echo "Refused: $*"
+		exit 2
+	fi
+	case $2/$3 in
+	container/start | container/stop | container/restart | container/logs)
+		name=$4
+		case $4 in */*)
+			uid=$(id -u -- "${4%%/*}") || exit 1
+			DOCKER_HOST="unix:///run/user/$uid/docker.sock"
+			export DOCKER_HOST
+			name=${4#*/}
+			;;
+		esac
+		if [ "$3" = logs ]; then
+			exec docker logs --tail 500 --timestamps -- "$name"
+		fi
+		exec docker "$3" -- "$name"
+		;;
+	unit/restart) exec systemctl restart -- "$4" ;;
+	unit/logs) exec journalctl -u "$4" -n 500 --no-pager -o short-iso ;;
+	esac
+	echo "Refused: $*"
+	exit 2
+fi
+
+# Waits at Ponistra for the next command, runs it and sends back how it ended with what it
+# printed; Ponistra never connects here.
+if [ "${1:-}" = listen ]; then
+	base=$(sed -n 's/^url = "\(.*\)"$/\1/p' /etc/ponistra-server.conf)
+	[ -n "$base" ] || exit 1
+	out=$(mktemp) && cut=$(mktemp) || exit 1
+	trap 'rm -f "$out" "$cut"' EXIT
+	trap 'exit 0' TERM INT
+	while :; do
+		asked=$(printf 'url = "%s/commands"\n' "$base" | curl -fsS -K - --max-time 60) || {
+			sleep 30
+			continue
+		}
+		[ -n "$asked" ] || continue
+		read -r id of action name rest <<-ASKED
+			$asked
+		ASKED
+		case $id in '' | *[!0-9]*) continue ;; esac
+		if [ -z "$rest" ]; then
+			timeout 120 "$0" run "$of" "$action" "$name" >"$out" 2>&1 </dev/null
+			code=$?
+		else
+			echo "Refused: $asked" >"$out"
+			code=2
+		fi
+		head -c 262144 "$out" >"$cut"
+		printf 'url = "%s/commands/%s?code=%s"\n' "$base" "$id" "$code" |
+			curl -fsS -o /dev/null -K - -H 'Content-Type: text/plain' --data-binary @"$cut" \
+				--max-time 30 --retry 2 --retry-delay 3 || :
+	done
 fi
 
 # One part of the report: its name, what the command printed and how it ended. What this server
@@ -45,7 +113,7 @@ told() {
 	if [ "$0" = usage ]; then
 		docker stats --no-stream --format "$1/{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}"
 	else
-		docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}" $ids
+		docker inspect --type container --format "$1{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{.HostConfig.RestartPolicy.Name}}|{{index .Config.Labels \"com.docker.compose.project\"}}" $ids
 	fi || [ "$ids" != "$(docker ps -aq --no-trunc)" ]
 }
 code=0 rootless= asked=
@@ -64,6 +132,7 @@ exit $code'
 
 report() {
 	longest=10
+	part version echo 2
 	part host uname -n
 	part kernel uname -r
 	part system cat /etc/os-release
@@ -125,8 +194,27 @@ AccuracySec=1s
 [Install]
 WantedBy=timers.target
 UNIT
+	cat >/etc/systemd/system/ponistra-server-listen.service <<'UNIT'
+[Unit]
+Description=Commands from Ponistra to this server, asked for from here
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/sbin/ponistra-server listen
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 	systemctl daemon-reload
 	systemctl enable --now ponistra-server.timer
+	systemctl enable ponistra-server-listen.service
+	systemctl restart ponistra-server-listen.service
 	/usr/local/sbin/ponistra-server
 	echo "This server reports to Ponistra. To remove: sudo ponistra-server remove"
 }

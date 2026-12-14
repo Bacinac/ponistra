@@ -1,7 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router';
+import {
+  Navigate,
+  NavLink,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { ApiError } from '../api';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
@@ -19,12 +26,14 @@ import {
   useConnectorSaved,
   useSiteRemoved,
   useSiteSaved,
+  useSiteExpiry,
   useSiteInternet,
   useSiteMap,
   useSites,
   useSiteTested,
   type Site,
   type SiteConnector,
+  type SiteExpiry,
   type SiteDevice,
   type SiteDoc,
   type SiteFloating,
@@ -193,8 +202,14 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
 /** The section opens a site: the first, or a new one while there is none. */
 export function SiteFirst() {
   const listed = useSites();
+  const [search] = useSearchParams();
   if (listed.error) return <Refusal error={listed.error} />;
   if (!listed.data) return null;
+  const computer = search.get('computer');
+  const holding = computer
+    ? listed.data.sites.find((site) => site.machines.some((each) => each.computer === computer))
+    : undefined;
+  if (holding) return <Navigate to={`/computers/sites/${holding.id}?${search}`} replace />;
   const first = listed.data.sites[0];
   return <Navigate to={`/computers/sites/${first ? first.id : 'new'}`} replace />;
 }
@@ -239,6 +254,13 @@ function documentOf(site: Site | undefined): SiteDoc {
 function Editor({ site, computers }: { site: Site | undefined; computers: Sites['computers'] }) {
   const { t, formatNumber, formatDate } = useI18n();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  // A server's page sends its port alert here, for its trunk to move to that port.
+  const [trunkTo] = useState(() => {
+    const computer = search.get('computer');
+    const mac = search.get('port');
+    return computer && mac ? { computer, mac: mac.toLowerCase() } : undefined;
+  });
   const saved = useSiteSaved(site?.id);
   const stored = documentOf(site);
   // What the page shows: the stored site with the changes still on their way to it.
@@ -358,6 +380,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
       {site && (
         <Tabs
           label={t('sites.one')}
+          initial={trunkTo ? 'failover' : undefined}
           tabs={narrow([
             {
               id: 'network',
@@ -409,6 +432,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                   <Tunnel draft={draft} set={set} />
                   <Services draft={draft} set={set} />
                   <Forwards draft={draft} set={set} />
+                  {site && draft.services.length > 0 && <Expiry site={site} nameOf={nameOf} />}
                 </>
               ),
             },
@@ -442,7 +466,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
                     onChange={(routed_elsewhere) => put({ routed_elsewhere })}
                   />
                   <Machines draft={draft} set={set} computers={computers} nameOf={nameOf} />
-                  <Ports draft={draft} set={set} nameOf={nameOf} />
+                  <Ports draft={draft} set={set} nameOf={nameOf} trunkTo={trunkTo} />
                   <Floating draft={draft} set={set} />
                   <Witnesses draft={draft} set={set} />
                 </>
@@ -1038,15 +1062,18 @@ function Items<T extends object>({
   items,
   change,
   disabled,
+  opening,
 }: {
   kind: Kind<T>;
   items: T[];
   /** The list as it now stands, saved; `was` and `now` where one item was edited. */
   change: (items: T[], was?: T, now?: T) => Promise<unknown>;
   disabled?: boolean;
+  /** An item opened at once, its dialog starting from `start`. */
+  opening?: { item: T; start: T };
 }) {
   const { t } = useI18n();
-  const [edited, setEdited] = useState<{ item?: T } | null>(null);
+  const [edited, setEdited] = useState<{ item?: T; start?: T } | null>(opening ?? null);
   const [failed, setFailed] = useState<unknown>(null);
   const choice = useChoice(items.map(keyOf));
   const remove = (on: T[]) => {
@@ -1129,6 +1156,7 @@ function Items<T extends object>({
           heading={t(edited.item ? kind.title : kind.add)}
           kind={kind}
           item={edited.item}
+          start={edited.start}
           onClose={() => setEdited(null)}
           onDone={(now) => {
             const was = edited.item;
@@ -1149,6 +1177,7 @@ function ItemDialog<T>({
   kind,
   item,
   seed,
+  start,
   onClose,
   onDone,
 }: {
@@ -1157,6 +1186,8 @@ function ItemDialog<T>({
   item: T | undefined;
   /** What a new item starts from instead of the blank one. */
   seed?: T;
+  /** What an item's fields start from instead of the item itself. */
+  start?: T;
   onClose: () => void;
   /** Saves the item into the site, the dialog staying open with the reason if refused. */
   onDone: (item: T) => Promise<unknown>;
@@ -1165,7 +1196,7 @@ function ItemDialog<T>({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   const [values, setValues] = useState<Values>(() => {
-    const from = item ?? seed;
+    const from = start ?? item ?? seed;
     return from ? kind.open(from) : kind.blank();
   });
   const set = (key: string, value: string | boolean) =>
@@ -1173,7 +1204,7 @@ function ItemDialog<T>({
       const now = { ...given, [key]: value };
       return kind.filled ? kind.filled(now, key) : now;
     });
-  const [opened] = useState(values);
+  const [opened] = useState(() => (item ? kind.open(item) : values));
   const invalid = kind
     .inputs(values)
     .flat()
@@ -1398,8 +1429,16 @@ function Machines({
 
 const ROLES = ['trunk', 'wan', 'access', 'direct', 'guest'] as const;
 
-function Ports({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }) {
+function Ports({
+  draft,
+  set,
+  nameOf,
+  trunkTo,
+}: Part & { nameOf: (id: string) => string; trunkTo?: { computer: string; mac: string } }) {
   const { t } = useI18n();
+  const trunk =
+    trunkTo &&
+    draft.ports.find((each) => each.computer === trunkTo.computer && each.role === 'trunk');
   const kind: Kind<SitePort> = {
     title: 'sites.ports',
     add: 'sites.port.add',
@@ -1502,6 +1541,7 @@ function Ports({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }
       kind={kind}
       items={draft.ports}
       disabled={draft.machines.length === 0}
+      opening={trunk && trunkTo && { item: trunk, start: { ...trunk, mac: trunkTo.mac } }}
       change={(ports) => set({ ports })}
     />
   );
@@ -1978,12 +2018,19 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
       now,
     );
   };
+  // A guest's reservation goes with the address written into the guest, not from here.
   const remove = (on: SiteDevice[]) => {
+    const gone = on.filter((each) => !each.from_guest);
     choice.choose([]);
-    change(draft.devices.filter((each) => !on.includes(each)));
+    change(draft.devices.filter((each) => !gone.includes(each)));
   };
   const actions = (on: SiteDevice[]): RowAction[] => [
-    { icon: Trash2, label: t('sites.delete'), onSelect: () => remove(on) },
+    {
+      icon: Trash2,
+      label: t('sites.delete'),
+      disabled: on.every((each) => each.from_guest),
+      onSelect: () => remove(on),
+    },
   ];
   const shown = draft.devices
     .filter((device) => !segment || device.segment === segment)
@@ -2076,6 +2123,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                     <FixedCell
                       draft={draft}
                       device={device}
+                      disabled={device.from_guest}
                       invalid={taken.has(device.address)}
                       onCommit={(address) => edit(device, { address })}
                     />
@@ -2084,6 +2132,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                     <CellText
                       label={`${t('sites.mac')}: ${device.name}`}
                       value={device.mac}
+                      disabled={device.from_guest}
                       onCommit={(mac) => edit(device, { mac: mac.toLowerCase() })}
                     />
                   </td>
@@ -2091,6 +2140,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                     <select
                       aria-label={`${t('sites.segment')}: ${device.name}`}
                       value={device.segment}
+                      disabled={device.from_guest}
                       onChange={(event) => {
                         const segment = event.target.value;
                         const free = freeOn(draft, segment);
@@ -2141,11 +2191,13 @@ function FixedCell({
   draft,
   device,
   invalid,
+  disabled,
   onCommit,
 }: {
   draft: SiteDoc;
   device: SiteDevice;
   invalid: boolean;
+  disabled?: boolean;
   onCommit: (address: string) => void;
 }) {
   const { t } = useI18n();
@@ -2156,6 +2208,7 @@ function FixedCell({
       <CellText
         label={label}
         invalid={invalid}
+        disabled={disabled}
         value={device.address}
         onCommit={(address) => onCommit(address)}
       />
@@ -2165,6 +2218,7 @@ function FixedCell({
     <select
       aria-label={label}
       aria-invalid={invalid || undefined}
+      disabled={disabled}
       value={device.address}
       onChange={(event) => onCommit(event.target.value)}
       className={`${cellField} aria-invalid:text-danger`}
@@ -2418,6 +2472,116 @@ function Forwards({ draft, set }: Part) {
     },
   };
   return <Items kind={kind} items={draft.forwards} change={(forwards) => set({ forwards })} />;
+}
+
+const DAY = 86_400_000;
+// Faults warn at the same days (backend/apps/network/expiry.py).
+const ENDS = {
+  certificate: { warning: 14, critical: 3 },
+  domain: { warning: 30, critical: 7 },
+};
+
+function Left({ expires, kind }: { expires: string; kind: keyof typeof ENDS }) {
+  const { t, formatNumber } = useI18n();
+  const days = Math.floor((Date.parse(expires) - Date.now()) / DAY);
+  const tone = days <= ENDS[kind].critical ? 'bad' : days <= ENDS[kind].warning ? 'stopped' : 'ok';
+  return (
+    <Pill tone={tone}>{days < 0 ? t('sites.expiry.expired') : `${formatNumber(days)} d`}</Pill>
+  );
+}
+
+/** What the site publishes and when each part ends: its domain's registration and the
+ * certificates its machines hold. */
+function Expiry({ site, nameOf }: { site: Site; nameOf: (id: string) => string }) {
+  const { t, formatDate } = useI18n();
+  const expiry = useSiteExpiry(site.id);
+  const data: SiteExpiry | undefined = expiry.data;
+  return (
+    <Headed heading={t('sites.expiry')}>
+      {expiry.error && <Refusal error={expiry.error} />}
+      {data && data.outdated.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t('sites.expiry.outdated')}: {data.outdated.map(nameOf).join(', ')}
+        </p>
+      )}
+      {data && data.unread.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t('sites.expiry.unread')}: {data.unread.map(nameOf).join(', ')}
+        </p>
+      )}
+      {data && (
+        <table className={table}>
+          <thead>
+            <tr>
+              <th>{t('sites.publicName')}</th>
+              <th>{t('sites.expiry.kind')}</th>
+              <th>{t('sites.expiry.expires')}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {data.domain && (
+              <tr>
+                <td>{data.domain.name}</td>
+                <td>
+                  {t('sites.expiry.domain')}
+                  {data.domain.registrar && (
+                    <span className="ml-2 text-xs text-muted">{data.domain.registrar}</span>
+                  )}
+                </td>
+                {data.domain.expires ? (
+                  <>
+                    <td className="tabular-nums">{formatDate(data.domain.expires)}</td>
+                    <td>
+                      <Left expires={data.domain.expires} kind="domain" />
+                    </td>
+                  </>
+                ) : (
+                  <td colSpan={2} className="text-muted">
+                    {t(`sites.expiry.error.${data.domain.error || 'no_expiry'}`)}
+                  </td>
+                )}
+              </tr>
+            )}
+            {data.certificates.map((each) => (
+              <tr key={each.name}>
+                <td>
+                  {each.name}
+                  {each.serves.length > 0 && (
+                    <span className="block text-xs text-muted">{each.serves.join(', ')}</span>
+                  )}
+                </td>
+                <td>
+                  {t('sites.expiry.certificate')}
+                  <span className="ml-2 text-xs text-muted">
+                    {each.computers.map(nameOf).join(', ')}
+                  </span>
+                </td>
+                <td className="tabular-nums">{formatDate(each.expires)}</td>
+                <td>
+                  <Left expires={each.expires} kind="certificate" />
+                </td>
+              </tr>
+            ))}
+            {data.missing.map((each) => (
+              <tr key={`missing:${each.name}`}>
+                <td>{each.name}</td>
+                <td>
+                  {t('sites.expiry.certificate')}
+                  <span className="ml-2 text-xs text-muted">
+                    {each.computers.map(nameOf).join(', ')}
+                  </span>
+                </td>
+                <td colSpan={2}>
+                  <Pill tone="bad">{t('sites.expiry.missing')}</Pill>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Headed>
+  );
 }
 
 function Records({ draft, set }: Part) {

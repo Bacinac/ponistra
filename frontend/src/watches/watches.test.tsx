@@ -65,6 +65,9 @@ const server = {
       since: '2026-12-07T10:00:00Z',
     },
   ],
+  ignored: [],
+  listening: true,
+  outdated: false,
   report: {
     host: 'web',
     system: 'Ubuntu 22.04.5 LTS',
@@ -262,4 +265,148 @@ test('A server without Ponistra OS is a line like the others, and its page tells
   expect(within(staging).getByText('nezdrav')).toBeTruthy();
   expect(within(staging).getAllByText('12,5 %')).toHaveLength(2);
   expect(screen.getAllByText('Nije javljeno')).toHaveLength(2);
+});
+
+test("A server's containers that run or failed have their actions in the row, and those stopped wait apart", async () => {
+  const asked: unknown[] = [];
+  const containers = [
+    { name: 'app', state: 'running', failed: false, cpu: 12.5, memory: 3e9 },
+    { name: 'broken', state: 'exited', failed: true, cpu: null, memory: null },
+    { name: 'run', state: 'exited', failed: false, cpu: null, memory: null },
+  ];
+  const opened = {
+    ...server,
+    faults: [],
+    listening: true,
+    outdated: false,
+    ignored: [],
+    commands: [],
+    report: {
+      ...server.report,
+      dockers: [{ ...server.report.dockers[0], total: 3, running: 1, failed: 1, containers }],
+    },
+    address: HEARD,
+    outages: [],
+  };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [opened] }),
+    'GET /api/watches/:id': () => opened,
+    'POST /api/watches/:id/commands': async (request) => {
+      asked.push(await request.json());
+      return {
+        id: 7,
+        of: 'container',
+        action: 'restart',
+        name: 'ts-staging/app',
+        state: 'waiting',
+      };
+    },
+    'GET /api/watches/:id/commands/:command': () => ({
+      id: 7,
+      of: 'container',
+      action: 'restart',
+      name: 'ts-staging/app',
+      state: 'waiting',
+    }),
+  });
+  const user = show('/computers/servers/3');
+  const table = await screen.findByRole('table', { name: 'Kontejneri · ts-staging' });
+  const rows = within(table).getAllByRole('row');
+  const app = rows.find((row) => row.id === 'container-ts-staging/app')!;
+  const broken = rows.find((row) => row.id === 'container-ts-staging/broken')!;
+  expect(within(app).getByRole('button', { name: 'Zaustavi' })).toBeTruthy();
+  expect(within(broken).getByRole('button', { name: 'Pokreni' })).toBeTruthy();
+  expect(rows.some((row) => row.id === 'container-ts-staging/run')).toBe(false);
+  const ended = screen.getByRole('table', { name: 'Zaustavljeni' });
+  expect(within(ended).getByText('run')).toBeTruthy();
+  expect(within(ended).getByRole('button', { name: 'Pokreni' })).toBeTruthy();
+  await user.click(within(app).getByRole('button', { name: 'Ponovno pokreni' }));
+  await waitFor(() =>
+    expect(asked).toEqual([{ of: 'container', action: 'restart', name: 'ts-staging/app' }]),
+  );
+  expect(await within(app).findByText('Čeka server')).toBeTruthy();
+});
+
+test('A fault of a server without Ponistra OS leads to its container, acts on it and is ignored', async () => {
+  const fault = (kind: string, name: string, detail: string) => ({
+    key: `${kind}:${name}`,
+    kind,
+    name,
+    severity: kind === 'container' ? 'critical' : 'warning',
+    detail,
+    since: '2026-12-14T09:00:00Z',
+  });
+  const opened = {
+    ...server,
+    faults: [fault('container', 'shop', 'exited'), fault('unit', 'nginx.service', '')],
+    ignored: [fault('disk', '/', '96 %')],
+    address: HEARD,
+    outages: [],
+    commands: [],
+  };
+  const asked: unknown[] = [];
+  const patched: unknown[] = [];
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [opened] }),
+    'GET /api/watches/:id': () => opened,
+    'PATCH /api/watches/:id': async (request) => {
+      patched.push(await request.json());
+      return opened;
+    },
+    'POST /api/watches/:id/commands': async (request) => {
+      asked.push(await request.json());
+      return { id: 8, of: 'unit', action: 'logs', name: 'nginx.service', state: 'waiting' };
+    },
+    'GET /api/watches/:id/commands/:command': () => ({
+      id: 8,
+      of: 'unit',
+      action: 'logs',
+      name: 'nginx.service',
+      state: 'done',
+      code: 0,
+      output: 'nginx: started',
+    }),
+  });
+  const user = show('/computers/servers/3');
+  const urgent = within(await screen.findByRole('region', { name: 'Traži pozornost' }));
+  const shop = urgent.getByRole('link', { name: /Kontejner ne radi · shop/ });
+  expect(shop.getAttribute('href')).toBe('#container-shop');
+  const lines = urgent.getAllByRole('listitem');
+  expect(
+    within(lines[0])
+      .getAllByRole('button')
+      .map((each) => each.textContent),
+  ).toEqual(['Pokreni', 'Ponovno pokreni', 'Zapisi', 'Zanemari']);
+  await user.click(within(lines[1]).getByRole('button', { name: 'Zapisi' }));
+  const log = await screen.findByRole('log', { name: 'Zapisi: nginx.service' });
+  expect(log.textContent).toBe('nginx: started');
+  expect(asked).toEqual([{ of: 'unit', action: 'logs', name: 'nginx.service' }]);
+  await user.keyboard('{Escape}');
+  await user.click(within(lines[0]).getByRole('button', { name: 'Zanemari' }));
+  await user.click(within(lines[2]).getByRole('button', { name: 'Prestani zanemarivati' }));
+  await waitFor(() => expect(patched).toEqual([{ ignore: 'container:shop' }, { heed: 'disk:/' }]));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('A server whose script is older than commands says so and acts on nothing', async () => {
+  const opened = {
+    ...server,
+    faults: [{ ...server.faults[0], key: 'container:shop', kind: 'container', name: 'shop' }],
+    ignored: [],
+    outdated: true,
+    address: HEARD,
+    outages: [],
+    commands: [],
+  };
+  serve({
+    'GET /api/auth/session': () => SESSION,
+    'GET /api/watches': () => ({ watches: [opened] }),
+    'GET /api/watches/:id': () => opened,
+  });
+  show('/computers/servers/3');
+  expect((await screen.findByRole('alert')).textContent).toMatch(/^Ponovno pokrenite naredbu/);
+  const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
+  expect(urgent.getByRole('button', { name: 'Ponovno pokreni' })).toHaveProperty('disabled', true);
 });

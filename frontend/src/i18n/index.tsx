@@ -40,6 +40,8 @@ interface I18n {
   setLanguage: (language: Language) => void;
   t: (key: MessageKey) => string;
   formatDate: (iso: string) => string;
+  /** A moment to the second, as a log records it. */
+  formatSecond: (iso: string) => string;
   formatNumber: (value: number) => string;
   /** A sum of money, always to the cent. */
   formatAmount: (value: number) => string;
@@ -134,6 +136,10 @@ function Translated({
       dateStyle: 'medium',
       timeStyle: 'short',
     });
+    const second = new Intl.DateTimeFormat(LOCALES[language], {
+      dateStyle: 'short',
+      timeStyle: 'medium',
+    });
     const number = new Intl.NumberFormat(LOCALES[language]);
     const amount = new Intl.NumberFormat(LOCALES[language], {
       minimumFractionDigits: 2,
@@ -161,6 +167,7 @@ function Translated({
       setLanguage,
       t: (key) => loaded[language]![key],
       formatDate: (iso) => dateTime.format(new Date(iso)),
+      formatSecond: (iso) => second.format(new Date(iso)),
       formatNumber: (value) => number.format(value),
       formatAmount: (value) => amount.format(value),
       formatMonth: (given) => {

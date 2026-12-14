@@ -50,6 +50,9 @@ export interface Slots {
   removal?: ReactNode;
   cloud?: CloudDrives;
   ignoring?: Ignoring;
+  /** The page of the site whose model runs the machine's network, with the machine's trunk
+   * opened for a change to the port of `mac` when one is given. */
+  site?: (mac?: string) => string;
 }
 
 export const MachineSlots = createContext<Slots>({});

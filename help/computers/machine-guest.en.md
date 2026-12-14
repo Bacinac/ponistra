@@ -13,7 +13,7 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 ### Start, stop and console
 
 1. {t:machine.guest.start}, {t:machine.guest.stop} and {t:machine.guest.restart} are at the top of the page. When stopping or restarting fails, the page offers {t:machine.guest.forceStop} or {t:machine.guest.forceRestart}.
-2. While it runs, open {t:machine.console.text} for a container, or {t:machine.console.screen} and {t:machine.console.serial} for a virtual machine. The console opens in the browser.
+2. While it runs, open {t:machine.console.text} for a container, or {t:machine.console.screen} and {t:machine.console.serial} for a virtual machine. The console opens in the browser. {t:machine.journal} beside it opens the guest's [journal](help:computers/machine-journal).
 3. In a text console press {k:Enter}: {t:machine.console.enter} The guest's own login answers.
 4. On a virtual machine's screen, {t:machine.console.ctrlAltDel} sends that key combination to the guest.
 5. When someone else holds the text console, {t:machine.console.takeOver} takes it from them. When the connection closes the page says {t:machine.console.ended} {t:machine.console.reconnect} opens it again.
@@ -25,6 +25,14 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 3. Memory is in GB, in steps of 0.5 GB: its {t:machine.resources.cap}, and for a container its {t:machine.resources.guarantee}, which the kernel leaves it even when memory runs short; a virtual machine's memory is all guaranteed, and {t:machine.resources.hotplug} says how far it may grow while it runs (0 for not at all). Below the fields of a guest that runs stands what it uses now {t:machine.guest.uncached} against its cap; the file cache is memory the guest gives back when it needs it, so this is the figure a cap must hold. On an older Ponistra OS the page says there: {t:machine.memoryUsed.outdated} Under {t:machine.guest.details} the processor shows its {t:machine.guest.guarantee} and {t:machine.guest.cap} beside its cores.
 4. Press {t:machine.backup.save}. What a running virtual machine cannot take at once, the server names, and the button becomes {t:machine.guest.saveRestart}.
 5. Under {t:machine.guest.details}, {t:machine.guest.updates} is switched with {t:machine.guest.updates.on} and {t:machine.guest.updates.off}; while it changes the button says {t:machine.guest.updates.changing}
+
+### Network
+
+1. Open the tab {t:machine.network}. Each network card stands with its {t:machine.network}, {t:machine.network.vlan} ({t:machine.guest.nic.untagged} without one), {t:machine.network.mac} and {t:machine.network.address}: a fixed address with its gateway, {t:machine.network.mode.dhcp}, or {t:machine.guest.ip.own}, with the addresses the guest has now below.
+2. Press {t:machine.guest.nic.change} on a card, or {t:machine.guest.nic.add}. Choose the {t:machine.network}, on {t:machine.network.lan} the {t:machine.network.vlan} among those the server offers, and the {t:machine.network.mac} if it must be a given one.
+3. Under {t:machine.network.address} choose {t:machine.guest.ip.own}, {t:machine.network.mode.dhcp} or {t:machine.network.mode.static}. A fixed address starts with the gateway and DNS of its VLAN and must lie in its subnet. The server writes it into the guest; where it cannot, as in a stopped virtual machine, the address is closed and the reason stands below.
+4. Press {t:machine.backup.save}, or {t:machine.guest.nic.remove} to take the card away. What a running virtual machine cannot take at once, the server names, and the button becomes {t:machine.guest.saveRestart}; any other refusal stands with its reason in the form.
+5. On an older Ponistra OS the tab says: {t:machine.guest.network.outdated}
 
 ### Firewall
 

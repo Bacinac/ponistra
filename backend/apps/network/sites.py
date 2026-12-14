@@ -448,6 +448,7 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
             "address": address,
             "everywhere": each.get("everywhere") is True,
             "guest": each.get("guest") is True,
+            "from_guest": each.get("from_guest") is True,
         }
     # One address, one holder: a device's fixed address is neither a gateway, a computer's own
     # address, another device's nor a floating one (a witness may well be a device).
@@ -614,7 +615,7 @@ def machine_model(
             {
                 key: value
                 for key, value in each.items()
-                if value != "" and key not in ("title", "guest")
+                if value != "" and key not in ("title", "guest", "from_guest")
             }
             for each in doc["devices"]
         ],
@@ -785,6 +786,18 @@ async def caught_up(pk) -> None:
     await _sent(pk)
 
 
+async def guests_changed(pk) -> None:
+    """A guest of the machine had its NICs changed through Ponistra: the machine's site takes
+    the addresses written into its guests now rather than at the machine's next link."""
+    state = await _state(pk)
+    if state is None or state[1] is None or not state[3]:
+        return
+    try:
+        await kept(None, state[1].pk, None, state[3])
+    except Invalid, Refused:
+        log.exception("site %s: its guests' addresses could not be reserved", state[1].pk)
+
+
 async def _sent(pk, again: bool = True) -> str:
     """The machine sent its site, or told to forget one: what came of it."""
     state = await _state(pk)
@@ -939,11 +952,37 @@ def addresses_of(guest: dict) -> list[str]:
     ]
 
 
-async def guests_of(machines: list[Computer], account: str) -> tuple[dict[str, dict], bool]:
+def statics_of(guest: dict) -> list[dict]:
+    """The addresses written into a guest for its NICs on the machine's LAN: each NIC's MAC, its
+    VLAN there (0 untagged) and the address without its prefix."""
+    found = []
+    for nic in guest.get("nics") or []:
+        if not isinstance(nic, dict) or nic.get("network") != "lan":
+            continue
+        ip = nic.get("ip")
+        if not isinstance(ip, dict) or ip.get("mode") != "static":
+            continue
+        try:
+            address = ipaddress.ip_interface(str(ip.get("address", ""))).ip
+        except ValueError:
+            continue
+        mac = str(nic.get("mac", "")).lower()
+        vlan = nic.get("vlan") or 0
+        if address.version != 4 or not MAC.fullmatch(mac) or not isinstance(vlan, int):
+            continue
+        found.append({"mac": mac, "vlan": vlan, "address": str(address)})
+    return found
+
+
+async def guests_of(
+    machines: list[Computer], account: str
+) -> tuple[dict[str, dict], list[dict], bool]:
     """Each address of a guest of the machines, with the guest's name and title and whether it
-    is the guest's first; and whether every machine answered. A replaced guest and a standby
+    is the guest's first; the addresses written into the guests (`statics_of`), with the
+    guest's name and title; and whether every machine answered. A replaced guest and a standby
     copy are left out."""
     found: dict[str, dict] = {}
+    written: list[dict] = []
     whole = True
     for computer in machines:
         if not link.connected(computer) or seat.workstation(computer):
@@ -964,9 +1003,95 @@ async def guests_of(machines: list[Computer], account: str) -> tuple[dict[str, d
             if not HOST.fullmatch(name):
                 continue
             title = str(guest.get("title") or name)
-            for at, held in enumerate(addresses_of(guest)):
-                found.setdefault(held, {"name": name, "title": title, "first": at == 0})
-    return found, whole
+            statics = statics_of(guest)
+            written += [{"name": name, "title": title, **each} for each in statics]
+            # A stopped guest lists no address, yet the one written into it stays its own.
+            now = addresses_of(guest)
+            held = now + [each["address"] for each in statics if each["address"] not in now]
+            for at, each in enumerate(held):
+                found.setdefault(each, {"name": name, "title": title, "first": at == 0})
+    return found, written, whole
+
+
+def _free_name(taken: set[str], *wanted: str) -> str:
+    for each in wanted:
+        name = each[:63].strip("-")
+        if HOST.fullmatch(name) and name not in taken:
+            return name
+    at = 2
+    while f"{wanted[0][:58]}-{at}" in taken:
+        at += 1
+    return f"{wanted[0][:58]}-{at}"
+
+
+def reserved(given: dict, written: list[dict], whole: bool) -> list[str]:
+    """The device of each address written into a guest on a segment whose DHCP the site runs,
+    made from it: the NIC's MAC, the segment and the address, which a change of the site cannot
+    move, so the site and the guest never differ; a device that held the address gives it up. A
+    device made so whose NIC has no address written any more stays an ordinary device once
+    every machine has answered. What changed, as `guest: address`."""
+    if given.get("routed_elsewhere") is True:
+        return []
+    if not isinstance(given.get("devices"), list):
+        given["devices"] = []
+    devices = [each for each in given["devices"] if isinstance(each, dict)]
+    segments = {
+        each.get("vlan"): each for each in given.get("segments") or [] if isinstance(each, dict)
+    }
+    made: set[str] = set()
+    changed = []
+    for each in written:
+        segment = segments.get(each["vlan"])
+        if segment is None or not segment.get("dhcp"):
+            continue
+        try:
+            inside = _host_in(each["address"], ipaddress.ip_network(str(segment.get("subnet"))))
+        except ValueError:
+            inside = False
+        if not inside:
+            log.error(
+                "guest %s has %s written, outside segment %s",
+                each["name"],
+                each["address"],
+                segment.get("name"),
+            )
+            continue
+        device = next(
+            (other for other in devices if str(other.get("mac", "")).lower() == each["mac"]), None
+        )
+        if device is None:
+            taken = {str(other.get("name", "")).lower() for other in devices}
+            device = {
+                "name": _free_name(taken, each["name"], f"{each['name']}-{segment['name']}"),
+                "title": each["title"],
+                "everywhere": False,
+            }
+            given["devices"].append(device)
+            devices.append(device)
+        for other in devices:
+            if other is not device and other.get("address") == each["address"]:
+                log.warning(
+                    "device %s gave %s up to guest %s",
+                    other.get("name"),
+                    each["address"],
+                    each["name"],
+                )
+                other["address"] = ""
+        now = {
+            "mac": each["mac"],
+            "segment": segment["name"],
+            "address": each["address"],
+            "from_guest": True,
+        }
+        if any(device.get(key) != value for key, value in now.items()):
+            device.update(now)
+            changed.append(f"{each['name']}: {each['address']}")
+        made.add(each["mac"])
+    if whole:
+        for device in devices:
+            if device.get("from_guest") and str(device.get("mac", "")).lower() not in made:
+                device["from_guest"] = False
+    return changed
 
 
 def followed(given: dict, was: str, name: str) -> None:
@@ -1043,6 +1168,7 @@ def _saved(
     pk: int | None,
     given: dict | None,
     guests: dict[str, dict],
+    written: list[dict],
     whole: bool,
     revision: int | None = None,
 ) -> tuple[Site, list[str], bool]:
@@ -1061,6 +1187,7 @@ def _saved(
         before = [each["computer"] for each in found.model.get("machines", [])] if found else []
         if given is None:
             given = copy.deepcopy({"name": found.name, **found.model})
+        fixed = reserved(given, written, whole) if isinstance(given, dict) else []
         renamed = named(given, guests, whole) if isinstance(given, dict) else []
         name, model = checked(given, candidates(), found)
         given_secret = secret(given)
@@ -1094,6 +1221,8 @@ def _saved(
             log.info(
                 "site %s: devices named after their guests: %s", found.name, ", ".join(renamed)
             )
+        if fixed:
+            log.info("site %s: guests' addresses reserved: %s", found.name, ", ".join(fixed))
     return found, before, True
 
 
@@ -1115,8 +1244,8 @@ async def kept(
     if given is not None:
         await schemed(given, account)
     machines = await linked(given if given is not None else (await site_of(None, pk)).model)
-    guests, whole = await guests_of(machines, account)
-    found, before, changed = await _saved(user, pk, given, guests, whole, revision)
+    guests, written, whole = await guests_of(machines, account)
+    found, before, changed = await _saved(user, pk, given, guests, written, whole, revision)
     if given is None and not changed:
         return None
     await database(entries.wrote)(

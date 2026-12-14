@@ -182,6 +182,7 @@ LEFT: dict[tuple[str, str], str] = {
     ("push.Telegram", "changed_by"): "a setting of the installation",
     ("health.Beacon", "changed_by"): "a setting of the installation",
     ("watches.Watch", "created_by"): "a setting of the installation",
+    ("watches.Command", "asked_by"): "an action on a server of the installation",
     ("shares.Share", "created_by"): "a setting of the installation",
     ("retention.Rule", "created_by"): "a setting of the installation",
     ("retention.Hold", "created_by"): "a setting of the installation",

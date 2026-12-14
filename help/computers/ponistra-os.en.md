@@ -33,6 +33,12 @@ The disk is encrypted and opened by the computer's security chip at the start; S
 
 A server keeps snapshots of its data and copies its guests and data to a backup repository of your choice, and a guest can keep a warm copy on another server that takes over when the first falls silent and gives the guest back by itself once that server has settled, never while a meeting runs.
 
+Each week a server starts a guest's latest copy as a temporary guest, checks that it comes up and removes it, so a copy that would not restore is known before it is needed.
+
+### Power cuts
+
+A server on a UPS stops its guests in time when the battery runs low, then has the UPS switch its power off and on again once the power is back, so the server and its guests start again by themselves.
+
 ### Run from Ponistra
 
 A computer keeps one outgoing link to Ponistra, so it works behind a router with no address of its own. Ponistra's accounts sign in to it, and Ponistra decides who may do what.

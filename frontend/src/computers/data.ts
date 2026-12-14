@@ -430,6 +430,8 @@ export interface SiteDevice {
   everywhere: boolean;
   /** Named after the guest at its address, read from the machines. */
   guest?: boolean;
+  /** Its MAC, segment and address are those written into a guest, changed on the guest's page. */
+  from_guest?: boolean;
 }
 
 export interface SiteRecord {
@@ -540,6 +542,23 @@ export interface SiteSpeed {
  * Ponistra OS is too old to tell it. */
 export interface SiteInternet {
   rate: { computer: string; down: number; up: number; at: string } | null;
+  outdated: string[];
+}
+
+/** When what a site publishes ends: its zone's registration (`error` says why its end is not known)
+ * and each certificate its machines hold, at the earliest end among them, with the names it
+ * serves; the web names a machine holds no certificate for, the machines not read and those
+ * whose Ponistra OS does not tell what serves each name. */
+export interface SiteExpiry {
+  domain: {
+    name: string;
+    expires: string | null;
+    registrar: string;
+    error: '' | 'no_rdap' | 'not_found' | 'no_expiry' | 'unreached';
+  } | null;
+  certificates: { name: string; expires: string; computers: string[]; serves: string[] }[];
+  missing: { name: string; computers: string[] }[];
+  unread: string[];
   outdated: string[];
 }
 
@@ -667,6 +686,16 @@ export function useSiteInternet(id: number) {
       queryKey: ['network', 'internet', id],
       queryFn: () => getFreshJson<SiteInternet>(`/api/network/sites/${id}/internet`),
       refetchInterval: 2_000,
+    },
+    useClient(),
+  );
+}
+
+export function useSiteExpiry(id: number) {
+  return useQuery(
+    {
+      queryKey: ['network', 'expiry', id],
+      queryFn: () => getFreshJson<SiteExpiry>(`/api/network/sites/${id}/expiry`),
     },
     useClient(),
   );

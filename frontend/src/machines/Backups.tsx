@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
+import { ActionsMenu, MenuItem } from '../menu';
 import { useI18n } from '../i18n';
 import {
   copyPath,
@@ -21,7 +22,7 @@ import {
   type Guest,
   type Keep,
 } from './api';
-import { RuleForm } from './BackupRule';
+import { RuleForm, useTestEvery } from './BackupRule';
 import { CoveredList, DatasetName, Exception } from './Covered';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
@@ -51,7 +52,16 @@ export function useKeeps() {
 
 /** A guest's last copy in a word: failed, when, or why it waits; nothing while the machine has
  * no rule to copy by. */
-export function LastCopy({ coverage, ruled }: { coverage: Coverage | undefined; ruled: boolean }) {
+export function LastCopy({
+  coverage,
+  ruled,
+  tested = true,
+}: {
+  coverage: Coverage | undefined;
+  ruled: boolean;
+  /** Says a failed restore test of the copy too, where no fact of its own stands beside. */
+  tested?: boolean;
+}) {
   const { t } = useI18n();
   const format = useFormats();
   if (!coverage || !ruled) return <>—</>;
@@ -65,7 +75,18 @@ export function LastCopy({ coverage, ruled }: { coverage: Coverage | undefined; 
       </span>
     );
   }
-  if (when(last?.ok_at)) return <>{format.date(last!.ok_at)}</>;
+  if (when(last?.ok_at)) {
+    return (
+      <>
+        {format.date(last!.ok_at)}
+        {tested && coverage.test && !coverage.test.ok && (
+          <span className="block text-xs text-danger" title={coverage.test.error}>
+            {t('machine.backup.test.failed')}
+          </span>
+        )}
+      </>
+    );
+  }
   if (coverage.waiting) {
     return (
       <span className="text-muted" title={coverage.waiting}>
@@ -74,6 +95,34 @@ export function LastCopy({ coverage, ruled }: { coverage: Coverage | undefined; 
     );
   }
   return <>—</>;
+}
+
+/** A guest's last restore test: when, whether it passed and how far it came. */
+function TestOutcome({ coverage }: { coverage: Coverage }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const test = coverage.test;
+  if (!test) return <span className="text-muted">{t('machine.backup.test.none')}</span>;
+  if (!test.ok) {
+    return (
+      <>
+        <span className="text-danger">
+          {t('machine.backup.test.failed')} {format.date(test.at)}
+        </span>
+        {test.error && <span className="block text-xs text-danger">{test.error}</span>}
+      </>
+    );
+  }
+  return (
+    <>
+      {t('machine.backup.test.ok')} {format.date(test.at)}
+      {test.confirmed_by && (
+        <span className="ml-2 text-xs text-muted">
+          {t(`machine.backup.test.${test.confirmed_by}`)}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** The machine's one backup rule, what it covers and the copies in its repository. */
@@ -105,22 +154,28 @@ function BackupParts({ status }: { status: BackupStatus }) {
     rule && (rule.env?.length || rule.cacert_sha256 || rule.repository.includes(':xxxxx@'));
   const locked = !!keyed && !disks.data;
   const hostname = useMachine().data?.hostname;
+  const testEvery = useTestEvery();
   return (
     <div className="flex flex-col gap-6">
       <Headed
         heading={t('machine.backup')}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {rule && (
               <>
+                <ActionsMenu>
+                  <MenuItem
+                    icon={Trash2}
+                    label={t('machine.backup.remove')}
+                    disabled={remove.isPending}
+                    onSelect={() => setRemoving(true)}
+                  />
+                </ActionsMenu>
                 <Button
                   disabled={status.running || run.isPending}
                   onClick={() => run.mutate(undefined)}
                 >
                   {t('machine.backup.run')}
-                </Button>
-                <Button tone="danger" disabled={remove.isPending} onClick={() => setRemoving(true)}>
-                  {t('machine.backup.remove')}
                 </Button>
               </>
             )}
@@ -145,6 +200,15 @@ function BackupParts({ status }: { status: BackupStatus }) {
             <Fact label="machine.backup.at">{rule.at}</Fact>
             <Fact label="machine.backup.keep">
               <KeepText keep={rule.keep} />
+            </Fact>
+            <Fact label="machine.backup.test">
+              {rule.test === undefined ? (
+                <span role="alert" className="text-danger">
+                  {t('machine.backup.test.outdated')}
+                </span>
+              ) : (
+                testEvery(rule.test)
+              )}
             </Fact>
             {rule.env && rule.env.length > 0 && (
               <Fact label="machine.backup.env">
@@ -277,20 +341,33 @@ export function GuestBackup({ guest }: { guest: Guest }) {
   const format = useFormats();
   const backup = useBackup();
   const [excepting, setExcepting] = useState(false);
+  const test = useMachineWrite((api) => api.send('POST', '/v1/backup/test', { guest: guest.name }));
   return (
     <Loaded query={backup}>
       {(status) => {
         const coverage = status.guests?.find((each) => each.guest === guest.name);
+        const testing = !!coverage && status.rule?.test !== undefined;
         return (
           <section className={card} aria-label={t('machine.backup')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold">{t('machine.backup')}</h2>
               {coverage && (
-                <Button onClick={() => setExcepting(true)}>
-                  {t('machine.backup.exceptionEdit')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {testing && (
+                    <Button
+                      disabled={!when(coverage.last?.ok_at) || status.running || test.isPending}
+                      onClick={() => test.mutate(undefined)}
+                    >
+                      {t('machine.backup.test.run')}
+                    </Button>
+                  )}
+                  <Button onClick={() => setExcepting(true)}>
+                    {t('machine.backup.exceptionEdit')}
+                  </Button>
+                </div>
               )}
             </div>
+            <Failure error={test.error} />
             {!status.rule && <p className="text-sm text-muted">{t('machine.backup.none')}</p>}
             {coverage && (
               <Facts>
@@ -301,12 +378,28 @@ export function GuestBackup({ guest }: { guest: Guest }) {
                   <Policy value={coverage.backup} exception={coverage.backup_exception} />
                 </Fact>
                 <Fact label="machine.backup.last">
-                  <LastCopy coverage={coverage} ruled={!!status.rule} />
+                  <LastCopy coverage={coverage} ruled={!!status.rule} tested={false} />
                   {coverage.last?.error && (
                     <span className="block text-xs text-danger">{coverage.last.error}</span>
                   )}
                 </Fact>
                 <Fact label="machine.backup.next">{format.date(when(coverage.next_at))}</Fact>
+                {status.rule && (
+                  <Fact label="machine.backup.test">
+                    {testing ? (
+                      <TestOutcome coverage={coverage} />
+                    ) : (
+                      <span role="alert" className="text-danger">
+                        {t('machine.backup.test.outdated')}
+                      </span>
+                    )}
+                  </Fact>
+                )}
+                {testing && (
+                  <Fact label="machine.backup.test.next">
+                    {format.date(when(coverage.test_next_at))}
+                  </Fact>
+                )}
               </Facts>
             )}
             {status.rule && <CopyList guest={guest.name} />}

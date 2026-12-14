@@ -18,6 +18,7 @@ import {
 import { Failure, Loaded, useFormats } from './parts';
 import { changeOf, draftOf, ResourceFields } from './Resources';
 import { Button, Input, Select, Tile } from '../controls';
+import { LAN, VlanField } from './GuestNetwork';
 
 /** A guest from a recipe: the catalogue by group first, then the chosen recipe's form; with
  * `preset`, that recipe's form at once. */
@@ -116,7 +117,6 @@ const fits = (input: RecipeInput, value: string | undefined) => {
 };
 
 const RECIPE_NETWORK = '';
-const LAN = 'lan';
 
 function RecipeForm({
   recipe,
@@ -159,7 +159,7 @@ function RecipeForm({
   );
   const valid =
     GUEST_NAME.test(name) &&
-    (vlan === '' || (/^\d+$/.test(vlan) && Number(vlan) >= 1 && Number(vlan) <= 4094)) &&
+    (vlan === '' || (/^\d+$/.test(vlan) && Number(vlan) <= 4094)) &&
     !(unbridged && network === RECIPE_NETWORK) &&
     inputs.every((input) => fits(input, given[input.name]));
 
@@ -182,7 +182,7 @@ function RecipeForm({
       }),
       ...(owned && owner.trim() && { owner: owner.trim() }),
       ...(network !== RECIPE_NETWORK && { network }),
-      ...(vlan && { vlan: Number(vlan) }),
+      ...(Number(vlan) > 0 && { vlan: Number(vlan) }),
     });
   };
 
@@ -280,7 +280,11 @@ function RecipeForm({
             </Select>
           )}
         </Labelled>
-        {text(t('machine.network.vlan'), vlan, setVlan)}
+        <VlanField
+          network={network === RECIPE_NETWORK ? (recipe.network ?? '') : network}
+          value={vlan}
+          set={setVlan}
+        />
       </div>
       <Failure error={networks.error} />
       <Failure error={create.error} />

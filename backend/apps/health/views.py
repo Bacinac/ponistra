@@ -179,6 +179,8 @@ def problems(request):
             "problems": [
                 {
                     "id": each.pk,
+                    "source": each.source,
+                    "key": each.key,
                     "name": each.name or "Ponistra",
                     "text": notices.wrong(each.source, each.kind, each.detail, language),
                     "critical": each.severity == Problem.Severity.CRITICAL,

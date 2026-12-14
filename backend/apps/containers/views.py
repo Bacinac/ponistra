@@ -23,7 +23,7 @@ from apps.locations import reach as locations
 from apps.locations.models import Location
 from apps.locations.remote import Failed, asked
 
-from . import compose, course, live, reach, stacks, titles
+from . import compose, course, doors, live, reach, stacks, titles
 from .engine import Refusal, frames, part, path_of
 from .models import Host, Title
 from .stacks import when
@@ -333,6 +333,13 @@ def _once(found: list[dict], machines: list[dict], known: dict[str, tuple[str, s
     return kept
 
 
+async def _doors(user, where: dict) -> doors.Doors:
+    """Where each container is reached: a guest's at its address and the site's names for it."""
+    if "guest" not in where:
+        return lambda container: container
+    return await doors.of_guest(user, where["computer"], where["guest"])
+
+
 def _works(host: dict) -> bool:
     return "stopped" in host or ("counts" in host and not host["counts"]["failed"])
 
@@ -365,7 +372,10 @@ async def listed(request, kind, **where):
     containers = await engine.get("/containers/json", all="true")
     if kind == "containers":
         given = await titles.given(await titles.daemon(engine, _host(where)))
-        shown = titles.named(await stacks.shown(engine, containers), given)
+        opened = await _doors(request.user, where)
+        shown = [
+            opened(each) for each in titles.named(await stacks.shown(engine, containers), given)
+        ]
         stopped = sum(each.get("State") not in LIVE for each in containers)
         return JsonResponse(
             {
@@ -428,7 +438,7 @@ async def one(request, kind, ref, **where):
         found = await engine.get(f"/containers/{part(ref)}/json")
         given = await titles.given(await titles.daemon(engine, _host(where)))
         [shown] = titles.named([stacks.detailed(_host(where), found)], given)
-        return JsonResponse(shown)
+        return JsonResponse((await _doors(request.user, where))(shown))
     engine = (await reach.reached(request.user, where, Role.EDIT)).engine
     await engine.delete(f"/{kind}/{part(ref)}")
     return HttpResponse(status=204)

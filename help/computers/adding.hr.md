@@ -9,7 +9,7 @@ Administrator za novo računalo izrađuje datoteku `install.conf` s jednokratnim
 3. Odaberite {t:computers.install.role}: {t:computers.install.role.workstation} ili {t:computers.install.role.server}.
 4. Upišite {t:computers.install.hostname}. Prazno polje znači {t:computers.install.hostname.auto}.
 5. Odaberite {t:computers.install.language} ({t:computers.install.language.hr} ili {t:computers.install.language.en}) i {t:computers.install.keyboard}: {t:computers.install.keyboard.language}, {t:computers.install.keyboard.hr} ili {t:computers.install.keyboard.us}.
-6. Pod {t:computers.install.network} odaberite {t:computers.install.network.dhcp} ili {t:computers.install.network.static}. Za stalnu adresu upišite {t:computers.install.address} u obliku `192.0.2.20/24 gateway 192.0.2.1 dns 1.1.1.1`.
+6. Pod {t:computers.install.network} odaberite {t:computers.install.network.dhcp} ili {t:computers.install.network.static}. Stalna adresa traži {t:machine.network.cidr}, {t:machine.network.gateway} i po želji {t:machine.network.dns}.
 7. Radnoj stanici koja se spaja bežično upišite {t:computers.install.wifi} i {t:computers.install.wifiPassword}. Poslužitelju upišite {t:computers.install.sshKey}, po jedan ključ ili adresu popisa ključeva u retku, ili `none`.
 8. Upišite {t:computers.install.password} i ponovite je u polju {t:computers.install.passwordAgain}.
 9. Ako disk smije biti obrisan, uključite {t:computers.install.erase}.

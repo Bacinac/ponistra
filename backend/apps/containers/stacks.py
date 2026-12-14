@@ -50,6 +50,24 @@ def _ports(found: dict) -> list[str]:
     return sorted(shown)
 
 
+def _opened(ports: list[dict]) -> list[dict]:
+    """The ports Docker opens on the host for the container, as its list gives them, once each,
+    with the address it binds, `""` for every address; what only the host itself reaches is left
+    out."""
+    opened: dict[tuple[int, str], str] = {}
+    for each in ports:
+        bound = each.get("IP") or ""
+        if not each.get("PublicPort") or bound.startswith("127.") or bound == "::1":
+            continue
+        key = (each["PublicPort"], each.get("Type") or "tcp")
+        everywhere = bound in ("", "0.0.0.0", "::")
+        opened[key] = "" if everywhere or opened.get(key) == "" else bound
+    return [
+        {"port": port, "protocol": protocol, "bound": bound}
+        for (port, protocol), bound in sorted(opened.items())
+    ]
+
+
 def _container(found: dict) -> dict:
     labels = found.get("Labels") or {}
     names = found.get("Names") or [""]
@@ -65,6 +83,7 @@ def _container(found: dict) -> dict:
         "project": labels.get(PROJECT, ""),
         "service": labels.get(SERVICE, ""),
         "ports": _ports(found),
+        "opened": _opened(found.get("Ports") or []),
     }
 
 
@@ -316,6 +335,14 @@ def detailed(host: str, found: dict) -> dict:
             }
             for inside, given in sorted((network.get("Ports") or {}).items())
         ],
+        "opened": _opened(
+            [
+                {"IP": at.get("HostIp"), "PublicPort": int(at.get("HostPort") or 0), "Type": kind}
+                for inside, given in (network.get("Ports") or {}).items()
+                for kind in [inside.partition("/")[2]]
+                for at in given or []
+            ]
+        ),
         "network_mode": limits.get("NetworkMode", ""),
         "networks": [
             {"name": key, "address": each.get("IPAddress", "")}

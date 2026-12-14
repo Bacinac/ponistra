@@ -1,11 +1,16 @@
 import { Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import {
+  unsupported,
+  useCarrier,
   useMachineWrite,
   useNetwork,
+  useSiteState,
+  type CarrierPort,
   type NetworkAddress,
   type NetworkConfig,
   type NetworkLink,
@@ -14,16 +19,40 @@ import {
 import { Interfaces } from './Interfaces';
 import { shown } from './names';
 import { Pair } from './Pair';
-import { card, Fact, Facts, Failure, Loaded } from './parts';
+import { card, Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
+import { useSlots } from './slots';
 import { same } from '../same';
 import { Button, Check, IconButton, Input } from '../controls';
 
 /** The machine's own network: what it is, and a change put on trial that undoes itself unless it
- * is confirmed from where the machine is reachable after it. */
+ * is confirmed from where the machine is reachable after it. While a site's model runs it, the
+ * site is where it changes. `?port=<name>`, which a port's alert leads to, opens the change with
+ * that port as the machine's, here or on the site's page. */
 export function Network() {
   const network = useNetwork();
+  const site = useSiteState();
+  const sitePage = useSlots().site;
+  const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState(false);
   const { t } = useI18n();
+  // An agent older than the site's model has none, and its network is its own.
+  const model = site.data?.model;
+  const held = model && !model.site.routed_elsewhere ? model.site.name : '';
+  const asked = params.get('port');
+  const settled = !!network.data && (!!site.data || !!site.error);
+  const port =
+    asked === null || !settled
+      ? undefined
+      : network.data!.links?.find((link) => link.kind === 'port' && link.name === asked)?.mac;
+  if (port && held && sitePage) return <Navigate to={sitePage(port)} replace />;
+  const opened = editing || (!!port && !held);
+  const close = () => {
+    setEditing(false);
+    if (asked !== null) {
+      params.delete('port');
+      setParams(params, { replace: true });
+    }
+  };
   return (
     <div className="flex flex-col gap-6">
       {network.data?.pending ? (
@@ -35,20 +64,109 @@ export function Network() {
         heading={t('machine.network.machine')}
         action={
           <Button
-            disabled={!network.data || !!network.data.pending}
+            disabled={!network.data || !!network.data.pending || !!held}
             onClick={() => setEditing(true)}
           >
             {t('machine.network.change')}
           </Button>
         }
       >
-        <Loaded query={network}>{(state) => <Summary state={state} />}</Loaded>
+        <Loaded query={network}>
+          {(state) => (
+            <Summary
+              state={state}
+              site={
+                held &&
+                (sitePage ? (
+                  <Link to={sitePage()} className="font-medium text-link hover:underline">
+                    {held}
+                  </Link>
+                ) : (
+                  held
+                ))
+              }
+            />
+          )}
+        </Loaded>
       </Headed>
+      <Carrier />
       <Pair />
-      {editing && network.data && (
-        <NetworkForm state={network.data} onClose={() => setEditing(false)} />
-      )}
+      {opened && network.data && <NetworkForm state={network.data} port={port} onClose={close} />}
     </div>
+  );
+}
+
+/** Each wired port's losses of carrier over the days the machine keeps, hour by hour. */
+function Carrier() {
+  const { t } = useI18n();
+  const format = useFormats();
+  const history = useCarrier();
+  const links = useNetwork().data?.links ?? [];
+  const title = (port: CarrierPort) => {
+    const link = links.find((each) => each.mac === port.mac);
+    return link ? shown(link) : port.port;
+  };
+  const heading = t('machine.network.losses');
+  if (unsupported(history.error))
+    return (
+      <Headed heading={heading}>
+        <p role="alert" className="text-sm text-danger">
+          {t('machine.network.lossesOutdated')}
+        </p>
+      </Headed>
+    );
+  return (
+    <Headed heading={heading}>
+      <Loaded query={history}>
+        {(data) =>
+          data.ports.length === 0 ? (
+            <p className="text-sm text-muted">
+              {t('machine.network.noLosses').replace('{days}', format.number(data.kept_days))}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {data.ports.map((port) => (
+                <section key={port.mac || port.port} aria-label={title(port)} className={card}>
+                  <h3 className="text-sm font-semibold">{title(port)}</h3>
+                  <Facts>
+                    <Fact label="machine.network.lossCount">{format.number(port.losses)}</Fact>
+                    <Fact label="machine.network.downSeconds">
+                      {format.number(port.down_seconds)} s
+                    </Fact>
+                    <Fact label="machine.network.lastLoss">
+                      {format.date(port.last.at)}
+                      {port.last.back
+                        ? ` → ${format.date(port.last.back)}`
+                        : ` · ${t('machine.network.stillOut')}`}
+                    </Fact>
+                  </Facts>
+                  <div className="max-h-72 overflow-auto">
+                    <table className={table}>
+                      <thead>
+                        <tr>
+                          <th>{t('machine.network.hour')}</th>
+                          <th>{t('machine.network.lossCount')}</th>
+                          <th>{t('machine.network.downSeconds')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...port.hours].reverse().map((hour) => (
+                          <tr key={hour.at}>
+                            <td>{format.date(hour.at)}</td>
+                            <td className="tabular-nums">{format.number(hour.losses)}</td>
+                            <td className="tabular-nums">{format.number(hour.down_seconds)} s</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
+            </div>
+          )
+        }
+      </Loaded>
+    </Headed>
   );
 }
 
@@ -106,7 +224,7 @@ function useAddressText() {
       : t(`machine.network.mode.${address.mode}`);
 }
 
-function Summary({ state }: { state: NetworkState }) {
+function Summary({ state, site }: { state: NetworkState; site: ReactNode }) {
   const { t } = useI18n();
   const addressText = useAddressText();
   const { config } = state;
@@ -120,6 +238,7 @@ function Summary({ state }: { state: NetworkState }) {
   return (
     <>
       <Facts>
+        {site && <Fact label="machine.network.site">{site}</Fact>}
         <Fact label="machine.network.uplink">
           {config.uplink ? named(config.uplink) : t('machine.network.everyPort')}
         </Fact>
@@ -153,14 +272,14 @@ function Summary({ state }: { state: NetworkState }) {
   );
 }
 
-interface AddressDraft {
+export interface AddressDraft {
   mode: NetworkAddress['mode'];
   address: string;
   gateway: string;
   dns: string;
 }
 
-const drafted = (address: NetworkAddress): AddressDraft => ({
+export const drafted = (address: NetworkAddress): AddressDraft => ({
   mode: address.mode,
   address: address.address ?? '',
   gateway: address.gateway ?? '',
@@ -184,10 +303,19 @@ function addressOf(draft: AddressDraft, machine: boolean): NetworkAddress {
 const VLAN_ID = /^\d+$/;
 const validVlan = (id: string) => VLAN_ID.test(id) && Number(id) >= 1 && Number(id) <= 4094;
 
-function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => void }) {
+function NetworkForm({
+  state,
+  port,
+  onClose,
+}: {
+  state: NetworkState;
+  /** The port the change starts with as the machine's. */
+  port?: string;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const ports = (state.links ?? []).filter((link) => link.kind === 'port');
-  const [uplink, setUplink] = useState(state.config.uplink);
+  const [uplink, setUplink] = useState(port ?? state.config.uplink);
   const [address, setAddress] = useState(() => drafted(state.config.address));
   const [bridge, setBridge] = useState(state.config.bridge);
   const [vlans, setVlans] = useState(() =>
@@ -203,7 +331,7 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
     onClose,
   );
   const held = { uplink, address, bridge, vlans, guestPorts };
-  const [opened] = useState(held);
+  const [opened] = useState({ ...held, uplink: state.config.uplink });
   const ids = vlans.map((vlan) => vlan.id);
   const valid =
     vlans.every((vlan) => validVlan(vlan.id)) &&
@@ -237,7 +365,6 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
   return (
     <Modal wide heading={t('machine.network.change')} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <p className="text-sm text-muted">{t('machine.network.trialRule')}</p>
         <Picker
           label={t('machine.network.uplink')}
           value={uplink}
@@ -255,7 +382,7 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
           label={t('machine.network.address')}
         />
         <Check
-          label={t('machine.network.bridgeText')}
+          label={t('machine.network.bridge')}
           checked={uplink !== '' && bridge}
           disabled={uplink === ''}
           onChange={setBridge}
@@ -354,18 +481,21 @@ function NetworkForm({ state, onClose }: { state: NetworkState; onClose: () => v
   );
 }
 
-function AddressFields({
+/** An address's mode and, for a static one, its fields; `machine` adds gateway and DNS. */
+export function AddressFields({
   draft,
   set,
   modes,
   machine,
   label,
+  modeLabel,
 }: {
   draft: AddressDraft;
   set: (draft: AddressDraft) => void;
   modes: AddressDraft['mode'][];
   machine?: boolean;
   label: string;
+  modeLabel?: (mode: AddressDraft['mode']) => string;
 }) {
   const { t } = useI18n();
   const text = (name: string, value: string, key: keyof AddressDraft, placeholder: string) => (
@@ -388,7 +518,9 @@ function AddressFields({
       <Picker
         label={label}
         value={draft.mode}
-        options={modes.map((mode) => [mode, t(`machine.network.mode.${mode}`)] as const)}
+        options={modes.map(
+          (mode) => [mode, modeLabel?.(mode) ?? t(`machine.network.mode.${mode}`)] as const,
+        )}
         onChange={(mode) => set({ ...draft, mode })}
       />
       {draft.mode === 'static' && (

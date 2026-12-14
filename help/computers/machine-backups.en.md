@@ -15,7 +15,7 @@
    - {t:machine.backup.to.rest}: its {t:machine.backup.address}, and the {t:machine.backup.cacert} if it is its own.
    - {t:machine.backup.to.disk}: a {t:machine.backup.disk} plugged into the server.
    - {t:machine.backup.to.other}: the {t:machine.backup.repository} as restic writes it, with {t:machine.backup.env} as `NAME=value` one per line.
-3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}: {t:machine.backup.keep.hourly}, {t:machine.backup.keep.daily}, {t:machine.backup.keep.weekly} and {t:machine.backup.keep.monthly}.
+3. If needed, change the {t:machine.backup.at} and how many copies it {t:machine.backup.keep}: {t:machine.backup.keep.hourly}, {t:machine.backup.keep.daily}, {t:machine.backup.keep.weekly} and {t:machine.backup.keep.monthly}. Under {t:machine.backup.test} choose how often each guest's newest copy is tried: {t:machine.backup.test.1d}, {t:machine.backup.test.7d} as it is at first, {t:machine.backup.test.14d}, {t:machine.backup.test.30d} or {t:machine.backup.test.never}.
 4. For a repository that already holds copies, enter the {t:machine.backup.repositoryPassword}.
 5. Press {t:machine.backup.save}. The first time, the {t:machine.backup.password} appears with: {t:machine.backup.passwordMade}
 
@@ -33,15 +33,24 @@
 3. To bring back a single file, open a container's or a dataset's copy, find the file and press {t:machine.files.restore}.
 4. To delete copies, choose {t:machine.backup.deleteCopy} on one, or long-press a copy or press it with {k:Mod}, add the others, then choose {t:machine.backup.deleteCopy} on the choice bar or press {k:Delete} and confirm.
 
+### Testing restores
+
+1. The rule shows how often copies are tried under {t:machine.backup.test}.
+2. On a guest's page, under {t:machine.backup}, its last {t:machine.backup.test} says {t:machine.backup.test.ok} with when, and for a virtual machine whether {t:machine.backup.test.agent} or only {t:machine.backup.test.running}; or {t:machine.backup.test.failed} with the server's reason; before the first one, {t:machine.backup.test.none} Beside it stands the {t:machine.backup.test.next}.
+3. {t:machine.backup.test.run} on the guest's page tries its newest good copy at once.
+4. A failed test also stands under the guest's {t:machine.backup.last} in the lists of guests and of {t:machine.backup.coverage}, and raises an alert on the guest until a test passes.
+
 ### Stopping backups
 
-1. Press {t:machine.backup.remove}. The confirmation says: {t:machine.backup.removeText}
+1. Press {t:tree.actions} (⋯) beside {t:machine.backup.run} and choose {t:machine.backup.remove}. The confirmation says: {t:machine.backup.removeText}
 
 ## How it works
 
 One rule copies every guest from its first start, without adding it. How often comes from the guest's class, and a guest's exception holds for it alone. The server never shows its keys; while the rule stays with the same repository, fields left empty keep them, and another repository asks for its own. A drive's sign-in is kept on the server, so copying does not depend on Ponistra. In Google Drive the server sees only the files it made itself.
 
 The backup password opens the copies even once the server is gone; an enrolled server hands it to Ponistra itself, where it is among the computer's secrets.
+
+A restore test restores a guest's newest copy into a temporary guest that no list shows, without network and without the devices of the guest it came from, starts it and deletes it again. A container passes when it still runs 30 seconds later; a virtual machine when Incus' agent in it answers within 5 minutes, or else when it still runs then, which proves that its disk starts but not what it serves. The server tries one guest at a time, the one tried longest ago first, in the six hours from {t:machine.backup.at}.
 
 A restore never overwrites: a guest comes back under a new name, stopped, a file to the same place, and what stood there gets a new name. Deleting a copy removes from the repository the data only that copy holds.
 
@@ -52,6 +61,7 @@ A restore never overwrites: a guest comes back under a new name, stopped, a file
 - If the sign-in to a drive is refused: {t:computers.error.cloud_no_drive} {t:computers.error.cloud_signed_out}
 - A virtual machine's copy does not open as files; the whole guest is restored.
 - Backups exist only on a server, not on a workstation.
+- An older Ponistra OS does not test restores; the page says: {t:machine.backup.test.outdated}
 
 ## Related
 

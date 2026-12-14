@@ -23,7 +23,7 @@ import {
   GuestCount,
   hostDot,
 } from '../containers/guest';
-import { hostHref, useEverywhere } from '../containers/data';
+import { pageOf, useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
 import { ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { formatSize } from '../explorer';
@@ -37,6 +37,7 @@ import { StateDot } from '../machines/Line';
 import { card } from '../machines/parts';
 import { Rename } from '../machines/Rename';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
+import { AddressFields, drafted, type AddressDraft } from '../machines/Network';
 import { MachineSlots, type Slots } from '../machines/slots';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { usePeople } from '../people';
@@ -186,6 +187,10 @@ function Side({ listed }: { listed: Listed }) {
   const servers = useServers();
   const machines = machinesOf(listed, servers.data);
   const hosts = hostsOf(listed, useEverywhere().data?.hosts);
+  // A guest's row leads to its page, where the list stays open while its containers are looked at.
+  const amongContainers =
+    pathname.startsWith('/computers/containers') ||
+    hosts.some((host) => `${pathname}/`.startsWith(`${pageOf(host.host)}/`));
   const choice = useChoice(machines.map((each) => each.id));
   const [removing, setRemoving] = useState<Computer[] | null>(null);
   const [renaming, setRenaming] = useState<Machine | null>(null);
@@ -349,7 +354,7 @@ function Side({ listed }: { listed: Listed }) {
           {t('docker.kind.containers')}
           {hosts.some(failing) && <StateDot state="bad" />}
         </SideLink>
-        {hosts.length > 0 && pathname.startsWith('/computers/containers') && (
+        {hosts.length > 0 && amongContainers && (
           <ChoiceList
             items={hosts}
             idOf={(host) => host.host}
@@ -359,7 +364,7 @@ function Side({ listed }: { listed: Listed }) {
             onOrder={(ids) => ordered.mutate(ids)}
           >
             {(host, { opener }) => (
-              <NavLink {...opener} to={hostHref(host.host)} className={`${sideRow} flex-1`}>
+              <NavLink {...opener} to={pageOf(host.host)} className={`${sideRow} flex-1`}>
                 <StateDot state={hostDot(host)} />
                 <span className="truncate">{host.name}</span>
               </NavLink>
@@ -498,6 +503,10 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
     pending: quiet.isPending,
     error: quiet.error,
   };
+  const site = listed.can_add
+    ? (mac?: string) =>
+        `/computers/sites?${new URLSearchParams({ computer: detail.id, ...(mac && { port: mac }) })}`
+    : undefined;
   const slots = useMemo<Slots>(
     () => ({
       guestCount: (guest) => (
@@ -576,7 +585,7 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
           </NavLink>
         ))}
       </nav>
-      <MachineSlots value={{ ...slots, cloud, ignoring }}>
+      <MachineSlots value={{ ...slots, cloud, ignoring, site }}>
         <Placed base={`/computers/${detail.id}`}>{pages}</Placed>
       </MachineSlots>
     </div>
@@ -921,8 +930,6 @@ function RemoveDialog({
   );
 }
 
-type Network = 'dhcp' | 'static';
-
 function AddDialog({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const [made, setMade] = useState<Made | null>(null);
@@ -951,6 +958,18 @@ function AddDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The installer's network: `dhcp`, or the address with its prefix, `gateway` and `dns`. */
+function installNetwork(address: AddressDraft): string {
+  if (address.mode !== 'static') return 'dhcp';
+  const dns = address.dns.split(/[\s,]+/).filter(Boolean);
+  return [
+    address.address.trim(),
+    'gateway',
+    address.gateway.trim(),
+    ...(dns.length > 0 ? ['dns', ...dns] : []),
+  ].join(' ');
+}
+
 function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => void }) {
   const { t, language } = useI18n();
   const install = useInstall();
@@ -966,12 +985,14 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
     password: '',
     erase: false,
   });
-  const [network, setNetwork] = useState<Network>('dhcp');
+  const [address, setAddress] = useState<AddressDraft>(() => drafted({ mode: 'dhcp' }));
   const [keys, setKeys] = useState('');
   const [again, setAgain] = useState('');
   const set = <K extends keyof Answers>(key: K, value: Answers[K]) =>
     setAnswers((before) => ({ ...before, [key]: value }));
   const differ = answers.password !== again;
+  const unaddressed =
+    address.mode === 'static' && (address.address.trim() === '' || address.gateway.trim() === '');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (differ) return;
@@ -980,7 +1001,7 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
       {
         ...answers,
         hostname: answers.hostname.trim() || 'auto',
-        network: network === 'dhcp' ? 'dhcp' : answers.network,
+        network: installNetwork(address),
         wifi: workstation ? answers.wifi : '',
         wifi_password: workstation ? answers.wifi_password : '',
         ssh_key: answers.role === 'server' ? keys.split('\n') : [],
@@ -1029,27 +1050,18 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
             ['us', 'computers.install.keyboard.us'],
           ]}
         />
-        <Choice
-          label={t('computers.install.network')}
-          value={network}
-          change={setNetwork}
-          options={[
-            ['dhcp', 'computers.install.network.dhcp'],
-            ['static', 'computers.install.network.static'],
-          ]}
-        />
-        {network === 'static' && (
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="text-muted">{t('computers.install.address')}</span>
-            <input
-              value={answers.network}
-              onChange={(event) => set('network', event.target.value)}
-              placeholder="192.0.2.20/24 gateway 192.0.2.1 dns 1.1.1.1"
-              required
-              className={field}
-            />
-          </label>
-        )}
+        <div className="sm:col-span-2">
+          <AddressFields
+            draft={address}
+            set={setAddress}
+            modes={['dhcp', 'static']}
+            machine
+            label={t('computers.install.network')}
+            modeLabel={(mode) =>
+              t(`computers.install.network.${mode === 'static' ? mode : 'dhcp'}`)
+            }
+          />
+        </div>
         {answers.role === 'workstation' && (
           <>
             <label className="flex flex-col gap-1 text-sm">
@@ -1138,7 +1150,11 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
         <button type="button" className={button} onClick={onClose}>
           {t('tree.cancel')}
         </button>
-        <button type="submit" className={primaryButton} disabled={install.isPending || differ}>
+        <button
+          type="submit"
+          className={primaryButton}
+          disabled={install.isPending || differ || unaddressed}
+        >
           {t('computers.install.make')}
         </button>
       </div>

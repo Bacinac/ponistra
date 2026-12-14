@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
-import { useI18n } from '../i18n';
+import { isMessageKey, useI18n } from '../i18n';
 import { PublicKey } from '../vault/parts';
 import { KEEPS, useBackupDisks, useMachineWrite, type BackupStatus, type Keep } from './api';
 import {
@@ -21,6 +21,8 @@ import { useSlots } from './slots';
 import { Button, Input, TextArea } from '../controls';
 
 const DEFAULT_KEEP: Keep = { hourly: 24, daily: 7, weekly: 4, monthly: 12 };
+/** How often a restore test may be asked for here; the agent's own default is the week. */
+const TESTS = ['1d', '7d', '14d', '30d', 'never'];
 const JURISDICTIONS = ['', 'eu', 'fedramp'] as const;
 /** OneDrive slows down whoever asks more often. */
 const ONEDRIVE = { RCLONE_TPSLIMIT: '10' };
@@ -31,6 +33,21 @@ interface Draft {
   fields: Fields;
   at: string;
   keep: Keep;
+  test?: string;
+}
+
+/** How often copies are restore-tested, `7d` or `never` as the agent keeps it, in words. */
+export function useTestEvery() {
+  const { t } = useI18n();
+  const format = useFormats();
+  return (value: string) => {
+    const named = `machine.backup.test.${value}`;
+    if (isMessageKey(named)) return t(named);
+    const days = /^(\d+)d$/.exec(value);
+    return days
+      ? t('machine.backup.test.days').replace('{n}', format.number(Number(days[1])))
+      : value;
+  };
 }
 
 /** What the form held as its person left to sign in to a drive. */
@@ -78,6 +95,10 @@ export function RuleForm({
   const [secrets, setSecrets] = useState({ key: '', secret: '', cacert: '', rclone: '', env: '' });
   const [at, setAt] = useState(draft?.at ?? rule?.at ?? '01:30');
   const [keep, setKeep] = useState<Keep>(draft?.keep ?? rule?.keep ?? DEFAULT_KEEP);
+  const [test, setTest] = useState(draft?.test ?? rule?.test ?? '7d');
+  // An agent before the restore test leaves its setting out of the rule it has.
+  const untested = !!rule && rule.test === undefined;
+  const testEvery = useTestEvery();
   const [password, setPassword] = useState('');
 
   const signed = isDrive(to) && cloud?.signed?.drive === to ? cloud.signed : null;
@@ -93,7 +114,7 @@ export function RuleForm({
     },
   );
   const leaving = useMachineWrite(async (_, drive: string) => {
-    sessionStorage.setItem(DRAFT, JSON.stringify({ fields, at, keep } satisfies Draft));
+    sessionStorage.setItem(DRAFT, JSON.stringify({ fields, at, keep, test } satisfies Draft));
     await cloud!.signIn(drive);
   });
 
@@ -125,6 +146,7 @@ export function RuleForm({
     !password &&
     !Object.values(secrets).some((each) => each.trim()) &&
     at === rule!.at &&
+    (untested || test === rule!.test) &&
     KEEPS.every((each) => keep[each] === rule!.keep[each]);
 
   const submit = (event: FormEvent) => {
@@ -141,6 +163,7 @@ export function RuleForm({
       repository,
       at,
       keep,
+      ...(!untested && { test }),
       datasets: rule?.datasets ?? [],
       ...(variablesGiven && { env: variablesGiven }),
       ...(certified && secrets.cacert.trim() && { cacert: secrets.cacert.trim() }),
@@ -285,6 +308,20 @@ export function RuleForm({
             </Labelled>
           ))}
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Picker
+            label={t('machine.backup.test')}
+            value={test}
+            disabled={untested}
+            options={[...new Set([...TESTS, test])].map((each) => [each, testEvery(each)] as const)}
+            onChange={setTest}
+          />
+        </div>
+        {untested && (
+          <p role="alert" className="text-sm text-danger">
+            {t('machine.backup.test.outdated')}
+          </p>
+        )}
         <Secret
           label={t('machine.backup.repositoryPassword')}
           value={password}

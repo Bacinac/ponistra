@@ -63,10 +63,13 @@ const site = {
 };
 
 /** The server's side of the site: each PUT is kept, with what the server adds after it. */
+const NOTHING_ENDS = { domain: null, certificates: [], missing: [], unread: [], outdated: [] };
+
 function kept(given: object, sent: Record<string, unknown>[], after = {}) {
   let now = given as Record<string, unknown>;
   return {
     'GET /api/network/sites': () => ({ sites: [now], computers: [{ id: PRD, name: 'prd' }] }),
+    'GET /api/network/sites/3/expiry': () => NOTHING_ENDS,
     'PUT /api/network/sites/3': async (request: Request) => {
       const doc = (await request.json()) as Record<string, unknown>;
       sent.push(doc);
@@ -988,6 +991,39 @@ test("Infra's left column opens the first site under its heading, and New site i
   expect(await screen.findByRole('heading', { name: 'Nova lokacija' })).toBeTruthy();
 });
 
+test("a site's publishing tells when its domain and each certificate end", async () => {
+  const day = 86_400_000;
+  const at = (days: number) => new Date(Date.now() + days * day + 3_600_000).toISOString();
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => LIST,
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept(site, []),
+    'GET /api/network/sites/3/expiry': () => ({
+      domain: { name: 'example.org', expires: at(20), registrar: 'Registrar', error: '' },
+      certificates: [
+        { name: '*.example.org', expires: at(2), computers: [PRD], serves: ['nvr.example.org'] },
+      ],
+      missing: [{ name: 'cam.example.org', computers: [PRD] }],
+      unread: [],
+      outdated: [PRD],
+    }),
+  });
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Objava/ }));
+  const section = await screen.findByRole('region', { name: 'Istek' });
+  const rows = await within(section).findAllByRole('row');
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'Javno imeVrstaIstječe',
+    expect.stringMatching(/^example\.orgRegistracija domeneRegistrar.+20 d$/),
+    expect.stringMatching(/^\*\.example\.orgnvr\.example\.orgCertifikatprd.+2 d$/),
+    'cam.example.orgCertifikatprdNema certifikata',
+  ]);
+  expect(within(section).getByRole('alert').textContent).toBe(
+    'Ažurirajte Ponistra OS da biste vidjeli certifikat svakog imena: prd',
+  );
+});
+
 test("a site's internet shows the traffic now and the last test, and tests again", async () => {
   let internet: object = { rate: null, outdated: [PRD] };
   let speed: object | null = null;
@@ -1038,4 +1074,67 @@ test("a site's internet shows the traffic now and the last test, and tests again
       /^Preuzimanje 31,00 MB\/s · Slanje 4,20 MB\/s · Latencija 12,50 ms · /,
     ),
   ).toBeTruthy();
+});
+
+const siteServed = (given: object, sent: Record<string, unknown>[]) => ({
+  'GET /api/watches': () => ({ watches: [] }),
+  'GET /api/computers': () => LIST,
+  'GET /api/containers/all': () => ({ hosts: [] }),
+  'GET /api/network/sites/3/map': () => ({
+    view: 'logical',
+    nodes: [],
+    edges: [],
+    connectors: [],
+    outdated: [],
+  }),
+  ...kept(given, sent),
+});
+
+test("a server's port alert opens its site's trunk moved to that port", async () => {
+  const sent: Record<string, unknown>[] = [];
+  serve({
+    ...siteServed(site, sent),
+    [`GET /api/computers/${PRD}/agent/v1/network`]: () => ({
+      config: {},
+      links: [
+        { name: 'eno1', kind: 'port', mac: 'aa:00:00:00:00:01', carrier: true, addresses: [] },
+        { name: 'eno2', kind: 'port', mac: 'bb:00:00:00:00:02', carrier: true, addresses: [] },
+      ],
+    }),
+  });
+  const { user } = open(`/computers/sites?computer=${PRD}&port=bb:00:00:00:00:02`, {
+    is_admin: true,
+  });
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByLabelText<HTMLInputElement>('MAC adresa').value).toBe(
+    'bb:00:00:00:00:02',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Spremi' }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatchObject({
+    ports: [{ computer: PRD, mac: 'bb:00:00:00:00:02', role: 'trunk' }],
+  });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('tab', { name: /^Pričuva/ }).getAttribute('aria-selected')).toBe('true');
+});
+
+test("a guest's reservation, made from the address written into it, is not changed here", async () => {
+  serve(
+    siteServed(
+      {
+        ...site,
+        devices: [
+          { ...site.devices[0], name: 'dida', title: 'DIDA', guest: true, from_guest: true },
+        ],
+        services: [{ ...site.services[0], target: 'dida' }],
+      },
+      [],
+    ),
+  );
+  const { user } = open('/computers/sites/3', { is_admin: true });
+  await user.click(await screen.findByRole('tab', { name: /^Uređaji/ }));
+  for (const label of ['MAC adresa: dida', 'Stalna adresa: dida', 'Segment: dida'])
+    expect((screen.getByLabelText(label) as HTMLInputElement).disabled).toBe(true);
+  const row = screen.getByLabelText('MAC adresa: dida').closest('tr')!;
+  expect(within(row).getByRole('button', { name: 'Ukloni' })).toHaveProperty('disabled', true);
 });

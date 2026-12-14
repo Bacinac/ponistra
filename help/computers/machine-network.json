@@ -5,13 +5,14 @@
     "route:/computers/:id/network"
   ],
   "quiet": [
-    "machine.network.trialText"
+    "machine.network.trialText",
+    "machine.network.noLosses"
   ],
   "describes": {
-    "frontend/src/machines/Network.tsx#Network": "d7c601b61e0f",
+    "frontend/src/machines/Network.tsx#Network": "12b329a1c0a8",
     "frontend/src/machines/Network.tsx#Trial": "ecd0fc2fc0ec",
-    "frontend/src/machines/Network.tsx#Summary": "a8ce722abf33",
-    "frontend/src/machines/Network.tsx#NetworkForm": "b43bca4546b0",
+    "frontend/src/machines/Network.tsx#Summary": "a97a3bff9844",
+    "frontend/src/machines/Network.tsx#NetworkForm": "c5c230448dae",
     "frontend/src/machines/Interfaces.tsx#Interfaces": "e34aa1977bba",
     "frontend/src/machines/Pair.tsx#Pair": "bdce33c53383"
   }

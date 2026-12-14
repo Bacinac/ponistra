@@ -10,9 +10,9 @@ from django.utils import timezone
 from apps.core.api import Refused, api, body
 from apps.health import faults
 
-from . import checks, heard, report, state, tunnels
+from . import checks, commands, heard, ignoring, report, state, tunnels
 from .follow import ASKED, POLLED
-from .models import Outage, Watch
+from .models import Command, Outage, Watch
 from .wrong import SOURCE
 
 # The least and the most of each number, seconds but for `status`, `retries` and the milliseconds
@@ -147,8 +147,16 @@ def _server(watch: Watch) -> dict:
         read["history"] = _course(watch)
         read["counts"] = None if containers is None else _counts(containers)
         read["dockers"] = _dockers(containers or [])
-    wrong = {} if watch.paused else report.raised(watch.faults, timezone.now())
-    return {"report": read or None, "faults": [{"key": key, **each} for key, each in wrong.items()]}
+    now = timezone.now()
+    wrong = {} if watch.paused else report.raised(watch.faults, now)
+    listed = [{"key": key, **each} for key, each in wrong.items()]
+    return {
+        "report": read or None,
+        "faults": [each for each in listed if not ignoring.ignored(watch, each["key"], each)],
+        "ignored": [each for each in listed if ignoring.ignored(watch, each["key"], each)],
+        "listening": commands.listening(watch, now),
+        "outdated": commands.outdated(watch),
+    }
 
 
 def _times(watch: Watch) -> dict:
@@ -188,6 +196,11 @@ def _whole(watch: Watch) -> dict:
         **described(watch),
         "address": heard.address(watch),
         "outages": [_outage(each) for each in watch.outages.all()[:OUTAGES]],
+        **(
+            {"commands": commands.recent(watch, timezone.now())}
+            if watch.kind == Watch.Kind.SERVER
+            else {}
+        ),
     }
 
 
@@ -224,10 +237,45 @@ def watch(request, pk: int):
             faults.dropped(SOURCE, f"{pk}/")
             return HttpResponse(status=204)
         if request.method == "PATCH":
+            given = body(request)
+            if given.keys() & {"ignore", "heed"}:
+                found.ignored = ignoring.ignoring(found, given)
+                found.save(update_fields=["ignored"])
+                if given.get("ignore"):
+                    faults.forgotten(SOURCE, f"{pk}/{given['ignore']}")
+                return JsonResponse(_whole(found))
             before = [getattr(found, field) for field in ASKED]
-            _set(found, body(request))
+            _set(found, given)
             if before != [getattr(found, field) for field in ASKED]:
                 state.reset(found, timezone.now())
                 faults.dropped(SOURCE, f"{pk}/")
             found.save()
     return JsonResponse(_whole(found))
+
+
+def _administered(request, pk: int) -> Watch:
+    _administrator(request.user)
+    found = Watch.objects.filter(pk=pk, kind=Watch.Kind.SERVER).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    return found
+
+
+@api("GET", "POST")
+def server_commands(request, pk: int):
+    """The commands last asked of a server, and a new one (`commands.asked`)."""
+    found = _administered(request, pk)
+    now = timezone.now()
+    if request.method == "GET":
+        return JsonResponse({"commands": commands.recent(found, now)})
+    command = commands.asked(found, request.user, body(request))
+    return JsonResponse(commands.described(command, now, output=True), status=201)
+
+
+@api("GET")
+def server_command(request, pk: int, command: int):
+    """One command with what it printed."""
+    found = Command.objects.filter(pk=command, watch=_administered(request, pk)).first()
+    if found is None:
+        raise Refused(404, "not_found")
+    return JsonResponse(commands.described(found, timezone.now(), output=True))

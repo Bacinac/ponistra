@@ -31,10 +31,10 @@ def heard(computer: Computer) -> list[dict]:
 
 
 def ignoring(computer: Computer, ids: list[str]) -> dict[str, str]:
-    """What the computer ignores once `ids` are the alerts ignored: each as it reads now, and one
-    ignored before as it read then, so that it is heard again when it reads otherwise."""
+    """What the computer ignores once `ids` are the alerts ignored, each as it reads now. One
+    ignored before that reads otherwise is heard again and left out of `ids` until ignored anew."""
     now = {each["id"]: each["text"] for each in raised(computer.alerts)}
-    return {each: computer.ignored.get(each, now[each]) for each in ids if each in now}
+    return {each: now[each] for each in ids if each in now}
 
 
 def received(pk: uuid.UUID, given: list) -> None:

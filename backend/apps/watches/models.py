@@ -58,6 +58,10 @@ class Watch(models.Model):
     # A server's last report as read, and what is wrong there by its key.
     report = models.JSONField(default=dict)
     faults = models.JSONField(default=dict)
+    # What each fault its administrators ignore said when ignored, by its key (`ignoring.said`).
+    ignored = models.JSONField(default=dict)
+    # When the server's `ponistra-server listen` last asked for a command.
+    listened_at = models.DateTimeField(null=True)
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
@@ -112,3 +116,38 @@ class Sample(models.Model):
 
     def __str__(self) -> str:
         return f"{self.watch_id} {self.at:%Y-%m-%d %H:%M}"
+
+
+class Command(models.Model):
+    """What an administrator asks of a server without Ponistra OS: its `ponistra-server listen`
+    takes it, runs it from a fixed list and sends back how it ended with what it printed."""
+
+    class Of(models.TextChoices):
+        CONTAINER = "container"
+        UNIT = "unit"
+
+    class Action(models.TextChoices):
+        START = "start"
+        STOP = "stop"
+        RESTART = "restart"
+        LOGS = "logs"
+
+    watch = models.ForeignKey(Watch, on_delete=models.DB_CASCADE, related_name="commands")
+    of = models.CharField(max_length=9, choices=Of)
+    action = models.CharField(max_length=8, choices=Action)
+    name = models.CharField(max_length=200)
+    asked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    asked_at = models.DateTimeField()
+    taken_at = models.DateTimeField(null=True)
+    ended_at = models.DateTimeField(null=True)
+    code = models.SmallIntegerField(null=True)
+    output = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-asked_at", "-pk"]
+        indexes = [models.Index(fields=["watch", "asked_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.watch_id} {self.action} {self.of} {self.name}"

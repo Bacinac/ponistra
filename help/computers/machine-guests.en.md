@@ -21,7 +21,7 @@
 4. Change the processor, memory and {t:machine.disk} if the recipe's are not enough.
 5. Fill in what the recipe asks. An image is chosen with {t:machine.iso.choose}, a wired port with {t:machine.port.choose}, a choice with {t:machine.choice.choose}.
 6. For a workspace enter the {t:machine.guest.owner}: {t:machine.guest.ownerRule}
-7. Under {t:machine.network} keep {t:machine.network.recipe}, or {t:machine.network.nat} for a recipe without a network of its own, or choose {t:machine.network.lan} or another network of the server; enter a {t:machine.network.vlan} if the guest belongs to one.
+7. Under {t:machine.network} keep {t:machine.network.recipe}, or {t:machine.network.nat} for a recipe without a network of its own, or choose {t:machine.network.lan} or another network of the server; choose or enter a {t:machine.network.vlan} if the guest belongs to one; on {t:machine.network.lan} it is one of those the server offers.
 8. Below the form the recipe says what its firewall lets in ({t:machine.recipe.opens}), or: {t:machine.recipe.opensAll}
 9. Press {t:machine.guest.create}. The guest shows as being made, then starts.
 

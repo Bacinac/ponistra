@@ -1,0 +1,22 @@
+{
+  "order": 39,
+  "audience": "everyone",
+  "covers": [
+    "route:/computers/:id/journal"
+  ],
+  "quiet": [
+    "machine.journal.level.0",
+    "machine.journal.level.1",
+    "machine.journal.level.2",
+    "machine.journal.level.3",
+    "machine.journal.level.4",
+    "machine.journal.level.5",
+    "machine.journal.level.6",
+    "machine.journal.level.7"
+  ],
+  "describes": {
+    "frontend/src/machines/Journal.tsx#Journal": "064af7a068ec",
+    "frontend/src/machines/Journal.tsx#Read": "06ebc8d460dd",
+    "frontend/src/machines/Journal.tsx#Entries": "24d6e01e21fb"
+  }
+}

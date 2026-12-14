@@ -8,7 +8,7 @@
   "describes": {
     "frontend/src/machines/Storage.tsx#Storage": "4aa908eaf29c",
     "frontend/src/machines/Datasets.tsx#Datasets": "8935a8c4fb3d",
-    "frontend/src/machines/Disks.tsx#Pools": "55619f60b517",
+    "frontend/src/machines/Disks.tsx#Pools": "cb0d63aa3eb1",
     "frontend/src/machines/Disks.tsx#Disks": "00faef54a845"
   }
 }

@@ -162,6 +162,13 @@ test('an administrator makes a stick: the answers, then the code and install.con
   await user.click(screen.getByRole('button', { name: 'Dodaj računalo' }));
   const dialog = await screen.findByRole('dialog', { name: 'Dodaj računalo' });
   await user.type(within(dialog).getByLabelText('Naziv računala'), 'recepcija');
+  await user.selectOptions(within(dialog).getByLabelText('Mreža'), 'static');
+  await user.type(within(dialog).getByLabelText('Adresa s maskom'), '192.0.2.20/24');
+  expect(
+    (within(dialog).getByRole('button', { name: 'Izradi datoteku' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  await user.type(within(dialog).getByLabelText('Pristupnik'), '192.0.2.1');
+  await user.type(within(dialog).getByLabelText('DNS'), '192.0.2.1, 9.9.9.9');
   await user.type(within(dialog).getByLabelText('Wi-Fi mreža'), 'Ured');
   await user.type(within(dialog).getByLabelText('Lozinka Wi-Fi mreže'), 'lozinka-ureda');
   await user.type(within(dialog).getByLabelText('Lozinka računa admin'), 'admin lozinka');
@@ -175,7 +182,7 @@ test('an administrator makes a stick: the answers, then the code and install.con
       keyboard: '',
       role: 'workstation',
       hostname: 'recepcija',
-      network: 'dhcp',
+      network: '192.0.2.20/24 gateway 192.0.2.1 dns 192.0.2.1 9.9.9.9',
       wifi: 'Ured',
       wifi_password: 'lozinka-ureda',
       ssh_key: [],
@@ -216,6 +223,8 @@ test("a machine's tabs lead to its pages from any of them", async () => {
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/computers/:id/cloud': () => ({ ready: [], signed: null }),
+    'GET /api/computers/:id/agent/v1/hardware': () =>
+      Response.json({ error: 'computer_offline' }, { status: 503 }),
     'GET /api/computers/:id/agent/v1/alerts': () => [
       {
         id: 'pool:tank',
@@ -792,6 +801,7 @@ test("a drive signed in to comes back to the rule's form and is set with the rul
         repository: 'rclone:onedrive:ponistra/pair-a',
         at: '01:30',
         keep: { hourly: 24, daily: 7, weekly: 4, monthly: 12 },
+        test: '7d',
         datasets: [],
         env: { RCLONE_TPSLIMIT: '10' },
       },
@@ -802,6 +812,7 @@ test("a drive signed in to comes back to the rule's form and is set with the rul
 
 test('the alarms stand on one page: what is wrong, what a server watches and what is told of it', async () => {
   const sent: unknown[] = [];
+  const ignored: unknown[] = [];
   const other = { id: OLD, name: 'drugi', address: '192.168.1.20', on: false };
   let watch = {
     telegram: true,
@@ -832,6 +843,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
       managers: [ivo],
       persons: [],
       openings: [],
+      ignored: { units: 'nginx.service stopped' },
     }),
     'GET /api/computers/:id/agent/v1/machine': () =>
       Response.json({ error: 'computer_timeout' }, { status: 504 }),
@@ -840,18 +852,63 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
       { name: 'kopija', status: 'Stopped', autostart: true, standby_copy: {} },
       { name: 'lab', status: 'Stopped', autostart: false },
     ],
+    'GET /api/computers/:id/agent/v1/alerts': () => [
+      {
+        id: 'units',
+        kind: 'units',
+        subject: '',
+        severity: 'warning',
+        text: 'nginx.service failed',
+        raised_at: '2026-12-08T08:00:00Z',
+      },
+    ],
     'GET /api/health/problems': () => ({
       problems: [
         {
           id: 1,
+          source: 'watches',
+          key: '7/down',
           name: 'Web',
           text: 'Odbija vezu.',
           critical: true,
           url: '/computers/watches/7',
           since: '2026-12-08T08:00:00Z',
         },
+        {
+          id: 2,
+          source: 'watches',
+          key: '3/container:shop',
+          name: 'Daleki',
+          text: 'Kontejner shop ne radi: exited',
+          critical: true,
+          url: '/computers/servers/3',
+          since: '2026-12-08T08:00:00Z',
+        },
+        {
+          id: 3,
+          source: 'computers',
+          key: `${ID}/alert/units`,
+          name: 'Recepcija',
+          text: 'nginx.service failed',
+          critical: false,
+          url: `/computers/${ID}`,
+          since: '2026-12-08T08:00:00Z',
+        },
       ],
     }),
+    'GET /api/watches/:id': () => ({
+      id: 3,
+      kind: 'server',
+      name: 'Daleki',
+      listening: true,
+      outdated: false,
+      faults: [],
+      ignored: [],
+    }),
+    'PATCH /api/watches/:id': async (request) => {
+      ignored.push(await request.json());
+      return {};
+    },
     'GET /api/push/telegram': () => ({ on: true, hint: 'x', chat: '1', lost: false, error: '' }),
     'GET /api/health/monitor': () => ({ url: '', called_at: null, error: '' }),
     'PATCH /api/computers/:id': async (request) => {
@@ -865,8 +922,21 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
     },
   });
   const { user } = open('/computers/alarms', { is_admin: true });
-  const problem = await screen.findByRole('link', { name: /^Web\s*Odbija vezu\./ });
+  const problem = await screen.findByRole('link', { name: 'Web · Odbija vezu.' });
   expect(problem.getAttribute('href')).toBe('/computers/watches/7');
+  const wrong = within(screen.getByRole('region', { name: 'Problemi' }));
+  const lines = wrong.getAllByRole('listitem');
+  expect(
+    within(lines[1])
+      .getAllByRole('button')
+      .map((each) => each.textContent),
+  ).toEqual(['Pokreni', 'Ponovno pokreni', 'Zapisi', 'Zanemari']);
+  await user.click(within(lines[1]).getByRole('button', { name: 'Zanemari' }));
+  await waitFor(() => expect(ignored).toEqual([{ ignore: 'container:shop' }]));
+  const machine = await within(lines[2]).findByRole('link', {
+    name: 'Recepcija · nginx.service failed',
+  });
+  expect(machine.getAttribute('href')).toBe(`/computers/${ID}`);
   await screen.findByRole('region', { name: 'Kritični kvarovi na Telegram' });
   const told = screen.getByRole('region', { name: 'Javljaj kvarove' });
   const alarms = within(told).getByRole('region', { name: 'Recepcija' });
@@ -889,6 +959,12 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent[2]).toEqual({ ponistra: false, computers: { [OLD]: '10.0.0.2' } });
+
+  const units = within(screen.getByRole('region', { name: 'Problemi' })).getAllByRole(
+    'listitem',
+  )[2];
+  await user.click(await within(units).findByRole('button', { name: 'Zanemari' }));
+  await waitFor(() => expect(sent[3]).toEqual({ ignored: ['units'] }));
 });
 
 test('a computer is renamed from a press on its name, and an older image says it cannot', async () => {

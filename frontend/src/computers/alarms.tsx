@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { MonitorSection, TelegramSection } from '../alarms';
 import { getJson } from '../api';
 import { Cancel, Modal } from '../dialogs';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { useGuests } from '../machines/api';
-import { StateDot } from '../machines/Line';
+import { useAlerts, useGuests } from '../machines/api';
+import { Fault, FaultLine, Place } from '../machines/Fault';
+import { MachineSlots } from '../machines/slots';
+import { ServerIgnore, ServerRemedy } from '../watches/faults';
 import { field, primaryButton } from '../styles';
 import { WatchList } from '../watches/page';
 import {
@@ -29,12 +30,19 @@ import { MachineScope } from './scope';
 
 interface Problem {
   id: number;
+  source: string;
+  key: string;
   name: string;
   text: string;
   critical: boolean;
   url: string;
   since: string;
 }
+
+// A machine's alert as the computers' source keeps it, and a fault a server without Ponistra OS
+// reported as the watches' does.
+const MACHINE_ALERT = /^([^/]+)\/alert\/(.+)$/;
+const SERVER_FAULT = /^(\d+)\/(([a-z]+):(.*))$/;
 
 const check = 'flex items-center gap-2 text-sm';
 
@@ -76,7 +84,7 @@ export function AlarmsView({ listed }: { listed: Listed }) {
 }
 
 function Problems() {
-  const { t, formatDate, language } = useI18n();
+  const { t, language } = useI18n();
   const problems = useQuery({
     queryKey: ['health', 'problems', language],
     queryFn: () => getJson<{ problems: Problem[] }>(`/api/health/problems?language=${language}`),
@@ -89,35 +97,78 @@ function Problems() {
         <p className="text-sm text-muted">{t('health.problems.none')}</p>
       )}
       {!!problems.data?.problems.length && (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col gap-2">
           {problems.data.problems.map((problem) => (
-            <li key={problem.id}>
-              <Link
-                to={problem.url}
-                className="flex items-start gap-3 rounded px-2 py-1.5 text-sm hover:bg-hover"
-              >
-                <span className="flex h-5 items-center">
-                  <StateDot state={problem.critical ? 'bad' : 'off'} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold">{problem.name}</span>
-                  <span className="break-words">{problem.text}</span>
-                  <span className="text-xs text-muted">
-                    {t(
-                      problem.critical
-                        ? 'computers.severity.critical'
-                        : 'computers.severity.warning',
-                    )}
-                    {' · '}
-                    {t('health.problems.since')} {formatDate(problem.since)}
-                  </span>
-                </span>
-              </Link>
-            </li>
+            <ProblemLine key={problem.id} problem={problem} />
           ))}
         </ul>
       )}
     </Headed>
+  );
+}
+
+/** A problem in the line every fault has, with what can be done about it where its source tells
+ * what it is of: a machine's alert as on the machine's pages, a server's fault as on its page. */
+function ProblemLine({ problem }: { problem: Problem }) {
+  const alert = problem.source === 'computers' && MACHINE_ALERT.exec(problem.key);
+  if (alert)
+    return (
+      <MachineScope id={alert[1]}>
+        <MachineAlert computer={alert[1]} id={alert[2]} problem={problem} />
+      </MachineScope>
+    );
+  const fault = problem.source === 'watches' && SERVER_FAULT.exec(problem.key);
+  if (fault) {
+    const server = Number(fault[1]);
+    return (
+      <Plain problem={problem}>
+        <ServerRemedy server={server} kind={fault[3]} name={fault[4]} />
+        <ServerIgnore server={server} fault={fault[2]} ignored={false} />
+      </Plain>
+    );
+  }
+  return <Plain problem={problem} />;
+}
+
+function Plain({ problem, children }: { problem: Problem; children?: ReactNode }) {
+  return (
+    <FaultLine
+      critical={problem.critical}
+      text={`${problem.name} · ${problem.text}`}
+      to={problem.url}
+      since={problem.since}
+    >
+      {children}
+    </FaultLine>
+  );
+}
+
+/** A machine's alert as its pages show it, while the machine tells of it; else as told. */
+function MachineAlert({
+  computer,
+  id,
+  problem,
+}: {
+  computer: string;
+  id: string;
+  problem: Problem;
+}) {
+  const detail = useComputer(computer).data;
+  const quiet = useQuiet(computer);
+  const alert = useAlerts().data?.find((each) => each.id === id && !each.cleared_at);
+  if (!detail || !alert) return <Plain problem={problem} />;
+  const ignoring = {
+    ignored: detail.ignored,
+    set: (ignored: string[]) => quiet.mutate({ ignored }),
+    pending: quiet.isPending,
+    error: quiet.error,
+  };
+  return (
+    <MachineSlots value={{ ignoring }}>
+      <Place value={{ base: `/computers/${computer}` }}>
+        <Fault alert={alert} of={problem.name} />
+      </Place>
+    </MachineSlots>
   );
 }
 

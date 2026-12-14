@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import { Line, Lines, Measure, Tile } from '../machines/Line';
 import { useFormats } from '../machines/parts';
-import { hostError, hostHref, type HostLine } from './data';
+import { hostError, pageOf, type HostLine } from './data';
 import { hostDot } from './guest';
 
 /** The containers of the hosts together; a host that gave none leaves the sum unknown. */
@@ -53,7 +53,7 @@ export function ServerLines({ children }: { children: ReactNode }) {
 export function DockerLine({ host }: { host: HostLine }) {
   const { t } = useI18n();
   const format = useFormats();
-  const href = hostHref(host.host);
+  const href = pageOf(host.host);
   const { history, disk } = host;
   const share = (value: number | null | undefined) =>
     value == null ? null : format.percent(value);

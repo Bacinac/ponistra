@@ -33,6 +33,12 @@ Disk je šifriran, a pri pokretanju ga otvara sigurnosni čip računala; Secure 
 
 Poslužitelj drži snimke svojih podataka i kopira goste i podatke u spremište za sigurnosne kopije po vašem izboru, a gost može imati toplu kopiju na drugom poslužitelju koja preuzima kad prvi utihne i sama mu vraća gosta kad se taj poslužitelj ustabili, nikad dok traje sastanak.
 
+Svaki tjedan poslužitelj pokrene zadnju kopiju gosta kao privremenog gosta, provjeri da se podiže i ukloni ga, pa se kopija koja se ne bi dala vratiti otkrije prije nego što zatreba.
+
+### Nestanak struje
+
+Poslužitelj na UPS-u na vrijeme zaustavi goste kad se baterija prazni, zatim zada UPS-u da mu isključi napajanje i ponovno ga uključi kad se struja vrati, pa se poslužitelj i gosti sami ponovno pokrenu.
+
 ### Vodi se iz Ponistre
 
 Računalo drži jednu odlaznu vezu prema Ponistri, pa radi i iza usmjernika bez vlastite adrese. Na njega se prijavljuju računi Ponistre, a Ponistra odlučuje tko smije što.

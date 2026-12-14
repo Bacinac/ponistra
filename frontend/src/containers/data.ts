@@ -46,6 +46,16 @@ export interface Counts {
   failed: number;
 }
 
+/** A port Docker opens for a container: at the guest's address, with the names its site's network
+ * publishes it under; none for a port it opens without publishing. */
+export interface Door {
+  address: string;
+  port: number;
+  protocol: string;
+  published: string[];
+  scheme: string;
+}
+
 export interface Container {
   id: string;
   name: string;
@@ -61,6 +71,8 @@ export interface Container {
   service: string;
   health?: string;
   ports: string[];
+  /** Given only for a guest's containers. */
+  doors?: Door[];
   usage?: Usage | null;
 }
 
@@ -176,6 +188,14 @@ export const HOSTS = [CONTAINERS, 'hosts'];
 export const guestHost = (computer: string, guest: string) => `${computer}/${guest}`;
 export const isGuestHost = (host: string) => host.includes('/');
 export const hostHref = (host: string) => `/computers/containers/${host}`;
+/** Where a host's containers are reached from: a guest's page, as a container is reached through
+ * its guest (IF6), or a location's own page of Docker. */
+export const pageOf = (host: string) => {
+  const [computer, guest] = host.split('/');
+  return guest === undefined
+    ? hostHref(host)
+    : `/computers/${computer}/guests/${encodeURIComponent(guest)}`;
+};
 export const containerHref = (host: string, name: string) =>
   `${hostHref(host)}/c/${encodeURIComponent(name)}`;
 const base = (host: string) => {

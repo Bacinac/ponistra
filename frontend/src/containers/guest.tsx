@@ -1,13 +1,16 @@
+import { Layers } from 'lucide-react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import type { Dot } from '../machines/Line';
 import { shown } from '../machines/names';
+import { button } from '../styles';
 import {
   containerHref,
   dockerError,
   guestHost,
   hostError,
   hostHref,
+  pageOf,
   useEverywhere,
   type HostLine,
 } from './data';
@@ -28,7 +31,7 @@ export function GuestCount({ computer, guest }: { computer: string; guest: strin
   if (!found.counts) return <span className={failure}>{hostError(found, t)}</span>;
   const { running, total, failed } = found.counts;
   return (
-    <Link to={hostHref(found.host)} className="tabular-nums hover:underline">
+    <Link to={pageOf(found.host)} className="tabular-nums hover:underline">
       {formatNumber(running)} / {formatNumber(total)}
       {failed > 0 && (
         <span className="block text-xs text-danger">
@@ -44,7 +47,17 @@ export function GuestContainers({ host }: { host: HostLine }) {
   const { t } = useI18n();
   if (host.stopped) return null;
   if (!host.counts) return <p className={failure}>{hostError(host, t)}</p>;
-  return <Stacks host={host.host} />;
+  return (
+    <>
+      <Stacks host={host.host} />
+      <div>
+        <Link to={hostHref(host.host)} className={button}>
+          <Layers size={16} aria-hidden />
+          {t('docker.held')}
+        </Link>
+      </div>
+    </>
+  );
 }
 
 /** What does not work of one Docker host: its failed containers, each the way to its page, or why
@@ -92,7 +105,7 @@ export function FailedContainers({ computer }: { computer: string }) {
       <ul className="flex flex-col gap-1">
         {hosts.map((each) => (
           <li key={each.host} className="flex gap-3">
-            <Link to={hostHref(each.host)} className="shrink-0 font-semibold hover:underline">
+            <Link to={pageOf(each.host)} className="shrink-0 font-semibold hover:underline">
               {each.guest}
             </Link>
             <Failing host={each} />

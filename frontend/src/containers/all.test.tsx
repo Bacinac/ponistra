@@ -303,9 +303,61 @@ test("A machine's pages count a guest's containers and name those that failed, a
   expect(within(failed).getByRole('link', { name: 'Web' }).getAttribute('href')).toBe(
     `/computers/containers/${URED}/dok/c/web`,
   );
+  expect(within(failed).getByRole('link', { name: 'dok' }).getAttribute('href')).toBe(
+    `/computers/${URED}/guests/dok`,
+  );
   expect(screen.getByTestId('dok').textContent).toContain('2 / 3');
+  expect(within(screen.getByTestId('dok')).getByRole('link').getAttribute('href')).toBe(
+    `/computers/${URED}/guests/dok`,
+  );
   expect(screen.getByTestId('plain').childElementCount).toBe(0);
   expect(asked).toEqual([URED]);
+});
+
+test("A guest's container is reached at the guest's address and port, with the name its site publishes it under or that it is not published", async () => {
+  serve({
+    'GET /api/containers/guests/:computer/:guest/containers': () => ({
+      stacks: [
+        {
+          name: 'app',
+          title: '',
+          folder: '/srv/app',
+          strays: [],
+          verbs: [],
+          counts: { total: 1, running: 0, failed: 1 },
+          usage: null,
+          containers: [
+            {
+              ...container('web', 'running', 'Up 2 hours (unhealthy)'),
+              doors: [
+                {
+                  address: '192.168.1.30',
+                  port: 8080,
+                  protocol: 'tcp',
+                  published: ['app.example.com'],
+                  scheme: 'https',
+                },
+                { address: '192.168.1.30', port: 9000, protocol: 'tcp', published: [], scheme: '' },
+                { address: '192.168.1.30', port: 53, protocol: 'udp', published: [], scheme: '' },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  show(<Stacks host={`${URED}/dok`} />);
+  const row = await screen.findByRole('article', { name: 'Web' });
+  expect(within(row).getByRole('link', { name: '192.168.1.30:8080' }).getAttribute('href')).toBe(
+    'https://192.168.1.30:8080',
+  );
+  expect(within(row).getByText('app.example.com')).toBeTruthy();
+  expect(within(row).getByRole('link', { name: '192.168.1.30:9000' }).getAttribute('href')).toBe(
+    'http://192.168.1.30:9000',
+  );
+  expect(within(row).queryByRole('link', { name: /:53/ })).toBeNull();
+  expect(within(row).getByText('192.168.1.30:53/udp')).toBeTruthy();
+  expect(within(row).getAllByText('nije objavljen')).toHaveLength(2);
 });
 
 test('A Docker host someone stopped says so and counts as no failure', async () => {

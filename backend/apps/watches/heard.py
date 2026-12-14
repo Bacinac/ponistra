@@ -6,16 +6,19 @@ import hashlib
 import secrets
 from datetime import timedelta
 from pathlib import Path
+from time import monotonic
 
+from anyio import sleep
 from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
+from apps.core.asyncdb import database
 from apps.core.sealed import opened, seal
 
-from . import report, state
+from . import commands, ignoring, report, state
 from .models import Sample, Watch
 
 PURPOSE = "watch address"
@@ -59,6 +62,7 @@ def _job(watch: Watch, request, now) -> None:
 def _server(watch: Watch, sent: str, now) -> None:
     watch.report = report.read(sent, watch.report)
     watch.faults = report.judged(watch.report, watch.faults, now)
+    watch.ignored = ignoring.kept(watch)
     state.up(watch, now)
     watch.samples.filter(at__lt=now - COURSE).delete()
     Sample.objects.create(
@@ -92,7 +96,58 @@ def heard(request, secret: str):
                 _server(watch, sent, now)
             else:
                 _job(watch, request, now)
-        watch.save(update_fields=[*state.WRITTEN, "report", "faults"])
+        watch.save(update_fields=[*state.WRITTEN, "report", "faults", "ignored"])
+    return JsonResponse({"ok": True})
+
+
+# How long a listener's ask waits for a command, and how often it looks meanwhile.
+WAIT = 25
+STEP = 1
+
+
+def _listener(secret: str) -> Watch | None:
+    return Watch.objects.filter(digest=digest(secret), kind=Watch.Kind.SERVER).first()
+
+
+@csrf_exempt
+async def listened(request, secret: str):
+    """A server's listener asks for its next command: one line as `commands.line` writes it, or
+    no content once none came due within `WAIT` seconds."""
+    found = await database(_listener, own_thread=True)(secret)
+    if found is None:
+        return _unknown()
+    if request.method != "GET":
+        return _refused(405, "method_not_allowed")
+    take = database(commands.taken, own_thread=True)
+    until, first = monotonic() + WAIT, True
+    while True:
+        command = await take(found.pk, first)
+        if command is not None:
+            return HttpResponse(commands.line(command), content_type="text/plain; charset=utf-8")
+        if monotonic() >= until:
+            return HttpResponse(status=204)
+        first = False
+        await sleep(STEP)
+
+
+@csrf_exempt
+def answered(request, secret: str, pk: int):
+    """How a command ended, `?code=` its exit status, and what it printed as the body."""
+    found = _listener(secret)
+    if found is None:
+        return _unknown()
+    if request.method != "POST":
+        return _refused(405, "method_not_allowed")
+    if int(request.META.get("CONTENT_LENGTH") or 0) > commands.LARGEST + 1024:
+        return _refused(413, "too_large")
+    try:
+        code = int(request.GET.get("code", ""))
+    except ValueError:
+        return _refused(400, "invalid_code")
+    if not -32768 <= code <= 32767:
+        return _refused(400, "invalid_code")
+    if not commands.ended(found, pk, code, request.body.decode("utf-8", "replace")):
+        return _refused(404, "unknown_command")
     return JsonResponse({"ok": True})
 
 

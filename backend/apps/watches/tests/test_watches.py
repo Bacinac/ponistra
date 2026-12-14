@@ -9,7 +9,7 @@ from apps.health import faults
 from apps.health.models import Problem
 from apps.users.models import User
 from apps.watches import checks, cloudflare, follow, report, state, tunnels, wrong
-from apps.watches.models import Watch
+from apps.watches.models import Command, Watch
 
 pytestmark = pytest.mark.django_db
 
@@ -450,3 +450,93 @@ def test_the_install_script_carries_the_servers_address(client, admin):
     job.kind = "job"
     job.save()
     assert client.get(path(server) + "/install").status_code == 404
+
+
+def test_a_container_run_once_without_a_policy_to_restart_it_is_no_fault():
+    read = report.read(
+        told(
+            containers="/once|exited|1|false||no|\n/stack|exited|1|false||no|shop\n"
+            "/kept|exited|1|false||unless-stopped|\n/old|exited|1|false|"
+        ),
+        {},
+    )
+    failed = {each["name"]: each["failed"] for each in read["containers"]}
+    assert failed == {"once": False, "stack": True, "kept": True, "old": True}
+    assert read["version"] is None
+    assert report.read(told(version="2"), {})["version"] == 2
+
+
+def raise_container(client, server):
+    client.post(path(server), told(containers="/web|exited|1|false|", version="2"), "text/plain")
+    Watch.objects.update(
+        faults={
+            key: {**each, "since": (timezone.now() - timedelta(minutes=5)).isoformat()}
+            for key, each in Watch.objects.get().faults.items()
+        }
+    )
+
+
+def test_a_fault_ignored_is_not_told_until_it_says_otherwise(client, admin):
+    server = made(client, kind="server", name="web")
+    own = f"/api/watches/{server['id']}"
+    raise_container(client, server)
+    assert [each["key"] for each in client.get(own).json()["faults"]] == ["container:web"]
+    assert sent(client, "patch", own, ignore="container:nothing").status_code == 400
+    shown = sent(client, "patch", own, ignore="container:web").json()
+    assert (shown["faults"], [each["key"] for each in shown["ignored"]]) == ([], ["container:web"])
+    assert [each.key for each in wrong.found() if isinstance(each, faults.Fault)] == []
+    restarting = told(containers="/web|restarting|1|false|", version="2")
+    client.post(path(server), restarting, "text/plain")
+    assert [each["key"] for each in client.get(own).json()["faults"]] == ["container:web"]
+    sent(client, "patch", own, ignore="container:web")
+    assert sent(client, "patch", own, heed="container:web").json()["ignored"] == []
+    sent(client, "patch", own, ignore="container:web")
+    client.post(path(server), told(version="2"), "text/plain")
+    assert Watch.objects.get().ignored == {}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_server_takes_a_command_it_asks_for_and_tells_how_it_ended(client, admin, monkeypatch):
+    from apps.watches import commands, heard
+
+    monkeypatch.setattr(heard, "WAIT", 0)
+    server = made(client, kind="server", name="web")
+    asks = f"/api/watches/{server['id']}/commands"
+    restart = {"of": "container", "action": "restart", "name": "web"}
+    client.post(path(server), told(), "text/plain")
+    assert client.get(f"/api/watches/{server['id']}").json()["outdated"] is True
+    assert sent(client, "post", asks, **restart).json()["error"] == "server_outdated"
+    client.post(path(server), told(version="2"), "text/plain")
+    assert sent(client, "post", asks, **restart).json()["error"] == "not_listening"
+    assert client.get(path(server) + "/commands").status_code == 204
+    assert client.get(f"/api/watches/{server['id']}").json()["listening"] is True
+    for wrongly in (
+        {**restart, "name": "web;reboot"},
+        {**restart, "name": "nowhere"},
+        {**restart, "of": "unit"},
+        {**restart, "action": "remove"},
+        {"of": "unit", "action": "logs", "name": "../x.service"},
+    ):
+        assert sent(client, "post", asks, **wrongly).status_code == 400, wrongly
+    asked = sent(client, "post", asks, **restart).json()
+    assert asked["state"] == "waiting"
+    given = client.get(path(server) + "/commands")
+    assert given.content.decode() == f"{asked['id']} container restart web\n"
+    assert client.get(path(server) + "/commands").status_code == 204
+    one = f"{asks}/{asked['id']}"
+    assert client.get(one).json()["state"] == "running"
+    answer = f"{path(server)}/commands/{asked['id']}?code=0"
+    assert client.post(answer, "web\n", "text/plain").json() == {"ok": True}
+    assert client.post(answer, "again", "text/plain").status_code == 404
+    shown = client.get(one).json()
+    assert (shown["state"], shown["code"], shown["output"]) == ("done", 0, "web\n")
+    assert client.get(asks).json()["commands"][0]["state"] == "done"
+    unit = sent(client, "post", asks, of="unit", action="logs", name="nginx.service").json()
+    client.get(path(server) + "/commands")
+    client.post(f"{path(server)}/commands/{unit['id']}?code=1", "no", "text/plain")
+    assert client.get(f"{asks}/{unit['id']}").json()["state"] == "failed"
+    old = Command(asked_at=timezone.now() - timedelta(minutes=3))
+    assert commands.state(old, timezone.now()) == "unheard"
+    client.force_login(User.objects.create_user("ana@example.com", "x"))
+    assert sent(client, "post", asks, **restart).status_code == 403
+    assert client.get(one).status_code == 403

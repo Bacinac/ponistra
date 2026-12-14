@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
 import type { ChoiceRow } from '../choice';
 import { Loading } from '../frame';
-import { Headed } from '../headed';
+import { Folded, Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import { Line, Measure, StateDot, Tile } from '../machines/Line';
 import { Fact, Facts, Meter, table, useFormats } from '../machines/parts';
@@ -20,6 +20,8 @@ import {
   type Report,
   type Server,
 } from './data';
+import { Listening, ServerActions } from './commands';
+import { ServerFaults } from './faults';
 import { NameField, RenameDialog, Submit } from './form';
 import { Copied, Outages, WatchHead } from './parts';
 
@@ -157,30 +159,13 @@ export function ServerView() {
 }
 
 function Shown({ server }: { server: Opened<Server> }) {
-  const { t, formatDate } = useI18n();
-  const said = useSaid();
   const [editing, setEditing] = useState(false);
   const { report } = server;
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <WatchHead watch={server} back="/computers" onEdit={() => setEditing(true)} />
-      {server.faults.length > 0 && (
-        <section
-          aria-label={t('computers.urgent')}
-          className="rounded-lg border border-danger bg-raised px-4 py-2 text-sm"
-        >
-          <ul className="flex flex-col gap-1">
-            {server.faults.map((each) => (
-              <li key={each.key}>
-                {said(each.kind, each.detail, each.name)}
-                <span className="text-muted">
-                  {` · ${t('watches.since')} ${formatDate(each.since)}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Listening server={server} />
+      <ServerFaults server={server} />
       {report && <Reported report={report} heard={server.heard_at} />}
       <Commands server={server} />
       <Outages outages={server.outages} />
@@ -249,6 +234,14 @@ function Reported({ report, heard }: { report: Report; heard: string | null }) {
   );
 }
 
+type Held = Docker['containers'][number];
+
+/** A container that ended and is no fault, which waits apart from those that work. */
+const stopped = (container: Held) =>
+  !container.failed && ['exited', 'created'].includes(container.state);
+
+/** The containers of one Docker: those that run or failed, a row each with what it takes, and
+ * apart from them those that were stopped or ended their work. */
 function Containers({ docker }: { docker: Docker }) {
   const { t, formatNumber } = useI18n();
   const format = useFormats();
@@ -259,39 +252,70 @@ function Containers({ docker }: { docker: Docker }) {
     </>
   );
   const heading = [t('docker.kind.containers'), docker.user].filter(Boolean).join(' · ');
+  const server = Number(useParams().id);
+  // A container as the server's commands and the links of its faults name it.
+  const named = (each: Held) => (docker.user ? `${docker.user}/${each.name}` : each.name);
+  const working = docker.containers.filter((each) => !stopped(each));
+  const ended = docker.containers.filter(stopped);
+  const row = (each: Held, measured: boolean) => {
+    const state = `docker.state.${each.state}`;
+    return (
+      <tr key={each.name} id={`container-${named(each)}`}>
+        <td className="break-all">{each.name}</td>
+        <td className={each.failed ? 'text-danger' : 'text-muted'}>
+          {isMessageKey(state) ? t(state) : each.state}
+        </td>
+        {measured && taken(each)}
+        <td>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <ServerActions
+              server={server}
+              of="container"
+              name={named(each)}
+              actions={
+                ['running', 'restarting', 'unhealthy', 'paused'].includes(each.state)
+                  ? ['restart', 'stop', 'logs']
+                  : ['start', 'logs']
+              }
+            />
+          </div>
+        </td>
+      </tr>
+    );
+  };
   return (
     <Headed heading={heading}>
-      <table aria-label={heading} className={table}>
-        <thead>
-          <tr>
-            <th>{t('tree.name')}</th>
-            <th>{t('machine.state')}</th>
-            <th className="text-right!">{t('machine.resource.cpu')}</th>
-            <th className="text-right!">{t('machine.resource.memory')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {docker.containers.map((each) => {
-            const state = `docker.state.${each.state}`;
-            return (
-              <tr key={each.name}>
-                <td className="break-all">{each.name}</td>
-                <td className={each.failed ? 'text-danger' : 'text-muted'}>
-                  {isMessageKey(state) ? t(state) : each.state}
-                </td>
-                {taken(each)}
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr className="font-medium">
-            <td>{t('watches.total')}</td>
-            <td>{`${formatNumber(docker.running)} / ${formatNumber(docker.total)}`}</td>
-            {taken(docker)}
-          </tr>
-        </tfoot>
-      </table>
+      <div className="flex flex-col gap-3">
+        <table aria-label={heading} className={table}>
+          <thead>
+            <tr>
+              <th>{t('tree.name')}</th>
+              <th>{t('machine.state')}</th>
+              <th className="text-right!">{t('machine.resource.cpu')}</th>
+              <th className="text-right!">{t('machine.resource.memory')}</th>
+              <th>
+                <span className="sr-only">{t('tree.actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>{working.map((each) => row(each, true))}</tbody>
+          <tfoot>
+            <tr className="font-medium">
+              <td>{t('watches.total')}</td>
+              <td>{`${formatNumber(docker.running)} / ${formatNumber(docker.total)}`}</td>
+              {taken(docker)}
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+        {ended.length > 0 && (
+          <Folded heading={t('docker.stoppedOnes')} note={formatNumber(ended.length)}>
+            <table aria-label={t('docker.stoppedOnes')} className={table}>
+              <tbody>{ended.map((each) => row(each, false))}</tbody>
+            </table>
+          </Folded>
+        )}
+      </div>
     </Headed>
   );
 }
