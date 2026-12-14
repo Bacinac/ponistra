@@ -2,6 +2,7 @@ import * as ContextMenu from '@radix-ui/react-context-menu';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react';
 import {
+  Children,
   createContext,
   useContext,
   useRef,
@@ -112,6 +113,18 @@ export function ActionsMenu({ children }: { children: ReactNode }) {
     </IconButton>
   );
   return <Menu trigger={trigger}>{children}</Menu>;
+}
+
+/** What can be done about one line of a list: `main`, the action that settles it, as a soft
+ * button, and the menu's items in its ⋯, which stands only when there is one. */
+export function RowActions({ main, children }: { main?: ReactNode; children?: ReactNode }) {
+  const items = Children.toArray(children);
+  return (
+    <span className="flex shrink-0 items-center justify-end gap-1">
+      {main}
+      {items.length > 0 && <ActionsMenu>{items}</ActionsMenu>}
+    </span>
+  );
 }
 
 export function MenuItem({

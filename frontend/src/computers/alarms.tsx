@@ -11,7 +11,7 @@ import { useAlerts, useGuests } from '../machines/api';
 import { Fault, FaultLine, Place } from '../machines/Fault';
 import { MachineSlots } from '../machines/slots';
 import { PageHead } from '../pageHead';
-import { ServerIgnore, ServerRemedy } from '../watches/faults';
+import { ServerFaultActions } from '../watches/faults';
 import { WatchList } from '../watches/page';
 import {
   refusalText,
@@ -122,25 +122,32 @@ function ProblemLine({ problem }: { problem: Problem }) {
   if (fault) {
     const server = Number(fault[1]);
     return (
-      <Plain problem={problem}>
-        <ServerRemedy server={server} kind={fault[3]} name={fault[4]} />
-        <ServerIgnore server={server} fault={fault[2]} ignored={false} />
-      </Plain>
+      <Plain
+        problem={problem}
+        actions={
+          <ServerFaultActions
+            server={server}
+            kind={fault[3]}
+            name={fault[4]}
+            fault={fault[2]}
+            ignored={false}
+          />
+        }
+      />
     );
   }
   return <Plain problem={problem} />;
 }
 
-function Plain({ problem, children }: { problem: Problem; children?: ReactNode }) {
+function Plain({ problem, actions }: { problem: Problem; actions?: ReactNode }) {
   return (
     <FaultLine
       critical={problem.critical}
       text={`${problem.name} · ${problem.text}`}
       to={problem.url}
       since={problem.since}
-    >
-      {children}
-    </FaultLine>
+      actions={actions}
+    />
   );
 }
 

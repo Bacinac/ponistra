@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { Play, RotateCw, ScrollText, Square, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '../controls';
+import { MenuItem, RowActions } from '../menu';
 import { Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import {
@@ -20,19 +22,28 @@ const LABELS = {
   logs: 'docker.logs',
 } as const;
 
-/** What can be done to a container or a service of a server without Ponistra OS, from here:
- * each action a button, the command followed until the server tells how it ended, a log opened
- * in a dialog. */
+const ICONS: Record<CommandAction, LucideIcon> = {
+  start: Play,
+  stop: Square,
+  restart: RotateCw,
+  logs: ScrollText,
+};
+
+/** What can be done to a container or a service of a server without Ponistra OS, from here: the
+ * first action a soft button, the others and `more` in its ⋯, the command followed until the
+ * server tells how it ended, a log opened in a dialog. */
 export function ServerActions({
   server,
   of,
   name,
   actions,
+  more,
 }: {
   server: number;
   of: CommandOf;
   name: string;
   actions: CommandAction[];
+  more?: ReactNode;
 }) {
   const { t } = useI18n();
   const watch = useWatch(String(server)).data;
@@ -42,27 +53,40 @@ export function ServerActions({
   const command = useServerCommand(server, asked).data;
   const going = command?.state === 'waiting' || command?.state === 'running';
   const able = watch?.kind === 'server' && watch.listening && !watch.outdated;
+  const disabled = !able || ask.isPending || going;
+  const run = (action: CommandAction) =>
+    ask.mutate(
+      { of, action, name },
+      {
+        onSuccess: (given) => {
+          setAsked(given.id);
+          setReading(action === 'logs');
+        },
+      },
+    );
+  const [first, ...rest] = actions;
   return (
-    <>
-      {actions.map((action) => (
-        <Button
-          key={action}
-          disabled={!able || ask.isPending || going}
-          onClick={() =>
-            ask.mutate(
-              { of, action, name },
-              {
-                onSuccess: (given) => {
-                  setAsked(given.id);
-                  setReading(action === 'logs');
-                },
-              },
-            )
-          }
-        >
-          {t(LABELS[action])}
-        </Button>
-      ))}
+    <span className="flex flex-col items-end">
+      <RowActions
+        main={
+          first && (
+            <Button tone="soft" disabled={disabled} onClick={() => run(first)}>
+              {t(LABELS[first])}
+            </Button>
+          )
+        }
+      >
+        {rest.map((action) => (
+          <MenuItem
+            key={action}
+            icon={ICONS[action]}
+            label={t(LABELS[action])}
+            disabled={disabled}
+            onSelect={() => run(action)}
+          />
+        ))}
+        {more}
+      </RowActions>
       {command && command.action !== 'logs' && <Outcome command={command} />}
       {ask.error && (
         <span role="alert" className="text-sm text-danger">
@@ -92,7 +116,7 @@ export function ServerActions({
           )}
         </Modal>
       )}
-    </>
+    </span>
   );
 }
 
@@ -106,7 +130,7 @@ function Outcome({ command }: { command: ServerCommand }) {
       ? t('watches.command.failed').replace('{code}', String(command.code))
       : t(`watches.command.${command.state}`);
   return (
-    <span role="alert" className="basis-full text-sm whitespace-pre-wrap text-danger">
+    <span role="alert" className="text-sm whitespace-pre-wrap text-danger">
       {said}
       {command.action !== 'logs' && command.output ? `: ${command.output.trim()}` : ''}
     </span>

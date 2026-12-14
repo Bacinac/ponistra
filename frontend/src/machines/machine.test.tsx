@@ -2266,7 +2266,7 @@ test('a fault leads to the page it is settled on and stands above it with what c
   expect((await all.findByRole('link', { name: 'Set up backups' })).getAttribute('href')).toBe(
     '/backups?backup=',
   );
-  await user.click(await all.findByRole('button', { name: 'Restart' }));
+  await user.click(await menuItem('Restart'));
   await waitFor(() =>
     expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/guests/web/restart', body: {} }),
   );
@@ -2277,7 +2277,7 @@ test('a fault leads to the page it is settled on and stands above it with what c
   const placed = within(await screen.findByRole('region', { name: 'Alerts' }));
   expect(placed.getAllByRole('listitem')).toHaveLength(1);
   expect(placed.getByText('A restart applies 1.0.5').closest('a')).toBeNull();
-  await user.click(placed.getByRole('button', { name: 'Restart server' }));
+  await user.click(await menuItem('Restart server'));
   await screen.findByRole('alertdialog', { name: 'Restart server: office-pc' });
 });
 
@@ -2900,10 +2900,8 @@ test('a fault of a disk, a pool, a port or a restore test offers what can be don
   expect((await all.findByRole('link', { name: 'Change the network' })).getAttribute('href')).toBe(
     '/network?port=eno1',
   );
-  await all.findByText(/90 % spare left, failing below 10 %/);
-  all.getByText(/4 media errors since .* rising since .*, from 1/);
-  all.getByText(/Self-test short: passed 10 h of operation ago/);
-  await user.click(all.getByRole('button', { name: 'Long self-test' }));
+  expect(all.queryByText(/90 % spare left/)).toBeNull();
+  await user.click(await menuItem('Long self-test'));
   await user.click(all.getByRole('button', { name: 'Scrub now' }));
   await user.click(all.getByRole('button', { name: 'Test restore' }));
   await waitFor(() => {
@@ -2921,12 +2919,19 @@ test('a fault of a disk, a pool, a port or a restore test offers what can be don
   });
 
   cleanup();
+  stub(faults(true));
+  open('/storage');
+  const placed = within(await screen.findByRole('region', { name: 'Alerts' }));
+  await placed.findByText(/90 % spare left, failing below 10 %/);
+  placed.getByText(/4 media errors since .* rising since .*, from 1/);
+  placed.getByText(/Self-test short: passed 10 h of operation ago/);
+
+  cleanup();
   stub(faults(false));
-  open();
+  open('/storage');
   const older = within(await screen.findByRole('region', { name: 'Alerts' }));
   expect((await older.findByRole('alert')).textContent).toBe(
     'Update Ponistra OS on this computer to run a disk’s self-test.',
   );
-  expect(older.queryByRole('button', { name: 'Short self-test' })).toBeNull();
   older.getByRole('button', { name: 'Scrub now' });
 });

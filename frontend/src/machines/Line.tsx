@@ -111,7 +111,7 @@ export function Tile({
       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-xs text-muted @min-[54rem]:sr-only">{label}</span>
         <span
-          className={`text-sm tabular-nums ${value === null ? 'text-muted' : bad ? 'text-danger' : ''}`}
+          className={`text-sm whitespace-nowrap tabular-nums ${value === null ? 'text-muted' : bad ? 'text-danger' : ''}`}
           title={value === null ? t('computers.unsaid') : undefined}
         >
           {value ?? '—'}

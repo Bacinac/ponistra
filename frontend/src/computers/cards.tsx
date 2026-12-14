@@ -10,7 +10,7 @@ import { Fault, FaultLine, Place, placeOf } from '../machines/Fault';
 import { Line, Measure, SpaceTile, Tile } from '../machines/Line';
 import { card, Pill, useFormats } from '../machines/parts';
 import { MachineSlots } from '../machines/slots';
-import { ServerIgnore, ServerRemedy } from '../watches/faults';
+import { ServerFaultActions } from '../watches/faults';
 import { ServerLine, useServers, useServerUrgent } from '../watches/servers';
 import {
   refusalText,
@@ -96,7 +96,7 @@ interface Urgency {
   said: ReactNode;
   critical: boolean;
   since?: string | null;
-  children?: ReactNode;
+  actions?: ReactNode;
 }
 
 /** What of a computer cannot wait and its alerts do not tell, each in a line of its own that opens
@@ -235,11 +235,14 @@ export function Cards({ listed }: { listed: Listed }) {
     })),
     ...(servers.data ?? []).flatMap(serverUrgent).map(({ server, fault, ...each }) => ({
       ...each,
-      children: fault && (
-        <>
-          <ServerRemedy server={server} kind={fault.kind} name={fault.name} />
-          <ServerIgnore server={server} fault={fault.key} ignored={false} />
-        </>
+      actions: fault && (
+        <ServerFaultActions
+          server={server}
+          kind={fault.kind}
+          name={fault.name}
+          fault={fault.key}
+          ignored={false}
+        />
       ),
     })),
   ];

@@ -1,6 +1,7 @@
-import { Button } from '../controls';
+import { Eye, EyeOff } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { FaultLine } from '../machines/Fault';
+import { MenuItem, RowActions } from '../menu';
 import { card } from '../machines/parts';
 import { ServerActions } from './commands';
 import { useFaultIgnored, useSaid, watchError, type Server, type ServerFault } from './data';
@@ -51,62 +52,63 @@ function Line({
       text={said(fault.kind, fault.detail, fault.name)}
       to={fault.kind === 'container' ? `#container-${fault.name}` : undefined}
       since={fault.since}
-    >
-      <ServerRemedy server={server} kind={fault.kind} name={fault.name} />
-      <ServerIgnore server={server} fault={fault.key} ignored={ignored} />
-    </FaultLine>
+      actions={
+        <ServerFaultActions
+          server={server}
+          kind={fault.kind}
+          name={fault.name}
+          fault={fault.key}
+          ignored={ignored}
+        />
+      }
+    />
   );
 }
 
-/** What can be done about a server's fault of `kind` on what `name` names. */
-export function ServerRemedy({
+/** What can be done about a server's fault of `kind` on what `name` names, ignoring it, or
+ * hearing it again, in its ⋯. */
+export function ServerFaultActions({
   server,
   kind,
   name,
-}: {
-  server: number;
-  kind: string;
-  name: string;
-}) {
-  if (kind === 'container')
-    return (
-      <ServerActions
-        server={server}
-        of="container"
-        name={name}
-        actions={['start', 'restart', 'logs']}
-      />
-    );
-  if (kind === 'unit')
-    return <ServerActions server={server} of="unit" name={name} actions={['logs', 'restart']} />;
-  return null;
-}
-
-/** Ignores a server's fault by its key, or hears it again. */
-export function ServerIgnore({
-  server,
   fault,
   ignored,
 }: {
   server: number;
+  kind: string;
+  name: string;
   fault: string;
   ignored: boolean;
 }) {
   const { t } = useI18n();
   const change = useFaultIgnored(server);
+  const ignore = (
+    <MenuItem
+      key="ignore"
+      icon={ignored ? Eye : EyeOff}
+      label={t(ignored ? 'machine.alert.heed' : 'machine.alert.ignore')}
+      disabled={change.isPending}
+      onSelect={() => change.mutate({ key: fault, ignored: !ignored })}
+    />
+  );
   return (
-    <>
-      <Button
-        disabled={change.isPending}
-        onClick={() => change.mutate({ key: fault, ignored: !ignored })}
-      >
-        {t(ignored ? 'machine.alert.heed' : 'machine.alert.ignore')}
-      </Button>
+    <span className="flex flex-col items-end">
+      {kind === 'container' || kind === 'unit' ? (
+        <ServerActions
+          server={server}
+          of={kind}
+          name={name}
+          actions={kind === 'container' ? ['start', 'restart', 'logs'] : ['restart', 'logs']}
+          more={ignore}
+        />
+      ) : (
+        <RowActions>{ignore}</RowActions>
+      )}
       {change.error && (
         <span role="alert" className="text-sm text-danger">
           {watchError(change.error, t)}
         </span>
       )}
-    </>
+    </span>
   );
 }

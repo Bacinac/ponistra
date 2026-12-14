@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 import { SESSION_KEY } from '../auth';
 import { I18nProvider } from '../i18n';
 import { newQueryClient } from '../root';
-import { serve } from '../testing';
+import { rowMenuItem, serve } from '../testing';
 import { lasting } from './data';
 import { WatchList, WatchView } from './page';
 import { NewServer, ServerLine, ServerView, useServers, useServerUrgent } from './servers';
@@ -256,14 +256,14 @@ test('A server without Ponistra OS is a line like the others, and its page tells
   });
   const user = show('/computers');
   const line = await screen.findByRole('article', { name: 'Daleki' });
-  for (const shown of ['12,5 %', '0,43 / 1,07 GB', '96,00 / 100,00 GB', '1 / 1'])
+  for (const shown of ['12,5 %', '0,43 / 1,07 GB', '96 / 100 GB', '1 / 1'])
     expect(within(line).getByText(shown)).toBeTruthy();
   expect(screen.getByText('Disk se puni · / · 96 %')).toBeTruthy();
   await user.click(within(line).getByRole('link', { name: 'Daleki' }));
   expect(await screen.findByText(`curl -fsS ${HEARD}/install | sudo sh`)).toBeTruthy();
   expect(screen.getByText('2 d 3 h')).toBeTruthy();
   // The line's disk above and the disk in the list below.
-  expect(screen.getAllByText('96,00 / 100,00 GB')).toHaveLength(2);
+  expect(screen.getAllByText('96 / 100 GB')).toHaveLength(2);
   const staging = screen.getByRole('table', { name: 'Kontejneri · ts-staging' });
   expect(within(staging).getByText('nezdrav')).toBeTruthy();
   expect(within(staging).getAllByText('12,5 %')).toHaveLength(2);
@@ -318,7 +318,7 @@ test("A server's containers that run or failed have their actions in the row, an
   const rows = within(table).getAllByRole('row');
   const app = rows.find((row) => row.id === 'container-ts-staging/app')!;
   const broken = rows.find((row) => row.id === 'container-ts-staging/broken')!;
-  expect(within(app).getByRole('button', { name: 'Zaustavi' })).toBeTruthy();
+  expect(within(app).getByRole('button', { name: 'Ponovno pokreni' })).toBeTruthy();
   expect(within(broken).getByRole('button', { name: 'Pokreni' })).toBeTruthy();
   expect(rows.some((row) => row.id === 'container-ts-staging/run')).toBe(false);
   const ended = screen.getByRole('table', { name: 'Zaustavljeni' });
@@ -377,18 +377,21 @@ test('A fault of a server without Ponistra OS leads to its container, acts on it
   const shop = urgent.getByRole('link', { name: /Kontejner ne radi · shop/ });
   expect(shop.getAttribute('href')).toBe('#container-shop');
   const lines = urgent.getAllByRole('listitem');
-  expect(
-    within(lines[0])
-      .getAllByRole('button')
-      .map((each) => each.textContent),
-  ).toEqual(['Pokreni', 'Ponovno pokreni', 'Zapisi', 'Zanemari']);
-  await user.click(within(lines[1]).getByRole('button', { name: 'Zapisi' }));
+  expect(within(lines[0]).getAllByRole('button')[0].textContent).toBe('Pokreni');
+  await user.click(within(lines[0]).getByRole('button', { name: 'Radnje' }));
+  expect(screen.getAllByRole('menuitem').map((each) => each.textContent)).toEqual([
+    'Ponovno pokreni',
+    'Zapisi',
+    'Zanemari',
+  ]);
+  await user.keyboard('{Escape}');
+  await user.click(await rowMenuItem(lines[1], 'Zapisi'));
   const log = await screen.findByRole('log', { name: 'Zapisi: nginx.service' });
   expect(log.textContent).toBe('nginx: started');
   expect(asked).toEqual([{ of: 'unit', action: 'logs', name: 'nginx.service' }]);
   await user.keyboard('{Escape}');
-  await user.click(within(lines[0]).getByRole('button', { name: 'Zanemari' }));
-  await user.click(within(lines[2]).getByRole('button', { name: 'Prestani zanemarivati' }));
+  await user.click(await rowMenuItem(lines[0], 'Zanemari'));
+  await user.click(await rowMenuItem(lines[2], 'Prestani zanemarivati'));
   await waitFor(() => expect(patched).toEqual([{ ignore: 'container:shop' }, { heed: 'disk:/' }]));
   expect(screen.queryByRole('alert')).toBeNull();
 });
@@ -411,5 +414,5 @@ test('A server whose script is older than commands says so and acts on nothing',
   show('/computers/servers/3');
   expect((await screen.findByRole('alert')).textContent).toMatch(/^Ponovno pokrenite naredbu/);
   const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
-  expect(urgent.getByRole('button', { name: 'Ponovno pokreni' })).toHaveProperty('disabled', true);
+  expect(urgent.getByRole('button', { name: 'Pokreni' })).toHaveProperty('disabled', true);
 });

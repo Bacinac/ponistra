@@ -6,6 +6,9 @@ export const smallField =
   'rounded border border-control bg-surface px-2 py-0.5 text-sm text-ink disabled:opacity-60';
 export const button =
   'inline-flex items-center gap-2 rounded border border-control px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-60';
+/** The one action of a line in a list, beside its ⋯: small and without a frame. */
+export const softButton =
+  'inline-flex items-center gap-1.5 rounded px-2 py-1 text-sm text-accent hover:bg-hover disabled:opacity-40';
 export const primaryButton =
   'inline-flex items-center gap-2 rounded bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-60';
 export const dangerButton =

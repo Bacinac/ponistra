@@ -9,7 +9,15 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { Link, NavLink, useSearchParams, type LinkProps } from 'react-router';
-import { button, compactField, dangerButton, field, primaryButton, smallField } from './styles';
+import {
+  button,
+  compactField,
+  dangerButton,
+  field,
+  primaryButton,
+  smallField,
+  softButton,
+} from './styles';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
 
@@ -20,6 +28,7 @@ const TONES = {
   primary: primaryButton,
   danger: dangerButton,
   quiet: `inline-flex items-center gap-1.5 text-sm ${ICON}`,
+  soft: softButton,
 };
 
 /** The least height of a control: 32 px, and 40 px where a finger presses it (below `sm`). */

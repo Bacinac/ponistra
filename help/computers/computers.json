@@ -48,7 +48,7 @@
     "backend/apps/computers/views.py#person": "afa0224ff8e3",
     "backend/apps/computers/persons.py#verify": "e22ee7b5a85d",
     "backend/apps/computers/persons.py#session": "6161e974937d",
-    "frontend/src/computers/cards.tsx#Cards": "f0740592bb0c",
+    "frontend/src/computers/cards.tsx#Cards": "9c5598636328",
     "frontend/src/computers/cards.tsx#Measured": "3209d52b2aa8",
     "backend/apps/computers/summary.py#summary": "cefce4476836",
     "frontend/src/computers/cards.tsx#urgent": "425d3da17e71",

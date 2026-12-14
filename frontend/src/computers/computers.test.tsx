@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { downloads, open, serve as served } from '../testing';
+import { downloads, open, rowMenuItem, serve as served } from '../testing';
 
 /** A machine's page asks its agent what is wrong on every page but the overview. */
 const serve = (handlers: Parameters<typeof served>[0]) =>
@@ -305,7 +305,7 @@ test("a machine's tabs lead to its pages from any of them", async () => {
   expect(href('Sustav')).toBe(`/computers/${ID}/system`);
 
   // An ignored fault leaves the page it is settled on, as long as it says what it said.
-  fireEvent.click(faults.getByRole('button', { name: 'Zanemari' }));
+  fireEvent.click(await rowMenuItem(faults.getAllByRole('listitem')[0], 'Zanemari'));
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Upozorenja' })).toBeNull());
 });
 
@@ -660,11 +660,11 @@ test('the first page shows what cannot wait, then a line for every computer and 
   ]);
   const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
   // Each in the line a fault has everywhere; a failed backup is told by the machine's own alert.
-  await urgent.findAllByRole('button', { name: 'Zanemari' });
+  await urgent.findAllByRole('button', { name: 'Radnje' });
   expect(urgent.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
     expect.stringMatching(/^Kritičnocvor · sda fails SMART\d/),
-    expect.stringMatching(/^Upozorenjecvor · Guest web waits for a restart\d.*Zanemari$/),
-    expect.stringMatching(/^Upozorenjecvor · From an older agent\d.*Zanemari$/),
+    expect.stringMatching(/^Upozorenjecvor · Guest web waits for a restart\d/),
+    expect.stringMatching(/^Upozorenjecvor · From an older agent\d/),
     'Kritičnocvor · Pričuvna instalacija nije spojena.',
     'Upozorenjecvor · Vodi drugo računalo: web → pair-b',
     'Upozorenjecvor · Vodi kopije: files',
@@ -692,10 +692,8 @@ test('the first page shows what cannot wait, then a line for every computer and 
   expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
   expect(tile(cvor, /^Gosti\s*2 \/ 3/).getAttribute('href')).toBe('/computers/c/guests');
   expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata/)).toBeTruthy();
-  expect(tile(cvor, /^Memorija\s*4,00 \/ 10,00 GB/)).toBeTruthy();
-  expect(tile(cvor, /^Disk\s*30,00 \/ 100,00 GB/).getAttribute('href')).toBe(
-    '/computers/c/storage',
-  );
+  expect(tile(cvor, /^Memorija\s*4 \/ 10 GB/)).toBeTruthy();
+  expect(tile(cvor, /^Disk\s*30 \/ 100 GB/).getAttribute('href')).toBe('/computers/c/storage');
 
   expect(
     within(cvor).getByText(
@@ -1001,12 +999,8 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
   expect(problem.getAttribute('href')).toBe('/computers/watches/7');
   const wrong = within(screen.getByRole('region', { name: 'Problemi' }));
   const lines = wrong.getAllByRole('listitem');
-  expect(
-    within(lines[1])
-      .getAllByRole('button')
-      .map((each) => each.textContent),
-  ).toEqual(['Pokreni', 'Ponovno pokreni', 'Zapisi', 'Zanemari']);
-  await user.click(within(lines[1]).getByRole('button', { name: 'Zanemari' }));
+  expect(within(lines[1]).getAllByRole('button')[0].textContent).toBe('Pokreni');
+  await user.click(await rowMenuItem(lines[1], 'Zanemari'));
   await waitFor(() => expect(ignored).toEqual([{ ignore: 'container:shop' }]));
   const machine = await within(lines[2]).findByRole('link', {
     name: 'Recepcija · nginx.service failed',
@@ -1038,7 +1032,7 @@ test('the alarms stand on one page: what is wrong, what a server watches and wha
   const units = within(screen.getByRole('region', { name: 'Problemi' })).getAllByRole(
     'listitem',
   )[2];
-  await user.click(await within(units).findByRole('button', { name: 'Zanemari' }));
+  await user.click(await rowMenuItem(units, 'Zanemari'));
   await waitFor(() => expect(sent[3]).toEqual({ ignored: ['units'] }));
 });
 

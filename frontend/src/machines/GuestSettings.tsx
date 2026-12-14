@@ -107,7 +107,7 @@ const WORK = 'guest.updates';
 
 /** A guest's own security updates and their switch. Installing them can outlast the time Ponistra
  * waits for an answer, so the machine's task tells how that went. */
-function useUpdatesSwitch(guest: string) {
+export function useUpdatesSwitch(guest: string) {
   const last = useTasks(guest).data?.find((task) => task.action === WORK);
   const working = last?.status === 'running';
   const updates = useGuestUpdates(guest, !working);
@@ -121,21 +121,6 @@ function useUpdatesSwitch(guest: string) {
     set: change.mutate,
     error: !outlasted ? change.error : last?.error ? new Error(last.error) : null,
   };
-}
-
-/** Beside the alert of a guest that does not install its security updates itself. */
-export function UpdatesOn({ guest }: { guest: string }) {
-  const { t } = useI18n();
-  const { updates, busy, set, error } = useUpdatesSwitch(guest);
-  if (updates.data?.unattended !== false) return null;
-  return (
-    <>
-      <Button disabled={busy} onClick={() => set(true)}>
-        {t(busy ? 'machine.guest.updates.changing' : 'machine.guest.updates.on')}
-      </Button>
-      <Failure error={error} />
-    </>
-  );
 }
 
 /** Among a guest's details; one that cannot be asked, as while it is stopped, says why. */

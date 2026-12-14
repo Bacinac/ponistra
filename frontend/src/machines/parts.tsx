@@ -16,9 +16,14 @@ export function useFormats() {
     file: (value: number) => formatSize(value, formatAmount),
     /** A size in GB without its unit, for a column that names the unit in its head. */
     gb: (value: number) => formatSpace(value, formatAmount).replace(/ GB$/, ''),
-    /** What is taken of a whole, both in GB. */
-    taken: (used: number, total: number) =>
-      `${formatAmount(used / 1e9)} / ${formatSpace(total, formatAmount)}`,
+    /** What is taken of a whole, both in GB, with as many decimals as the whole's size needs:
+     * none from 100 GB, so a line of a large pool fits its column. */
+    taken: (used: number, total: number) => {
+      const places = total >= 1e11 ? 0 : total >= 1e10 ? 1 : 2;
+      const gb = (value: number) =>
+        formatNumber(Math.round((value / 1e9) * 10 ** places) / 10 ** places);
+      return `${gb(used)} / ${gb(total)} GB`;
+    },
     rate: (value: number) => `${formatAmount(value / 1e6)} MB/s`,
     percent: (value: number) => `${formatNumber(Math.round(value * 10) / 10)} %`,
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),

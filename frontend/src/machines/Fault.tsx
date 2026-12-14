@@ -1,8 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Activity, Eye, EyeOff, RotateCw, ShieldCheck, Square } from 'lucide-react';
 import { Button } from '../controls';
 import { useI18n } from '../i18n';
-import { button } from '../styles';
+import { MenuItem, RowActions } from '../menu';
+import { softButton } from '../styles';
 import {
   diskSelfTestPath,
   guestPath,
@@ -19,7 +21,7 @@ import {
   type HardwareState,
   type Machine,
 } from './api';
-import { UpdatesOn } from './GuestSettings';
+import { useUpdatesSwitch } from './GuestSettings';
 import { Failure, Pill, useFormats } from './parts';
 import { useRestart } from './Restart';
 import { useSlots, type Ignoring } from './slots';
@@ -70,15 +72,19 @@ export const ignoredIn = (ignoring: Ignoring | undefined, alert: { id: string; t
  * them none is open, so a fault leads to its page from anywhere. */
 export const Place = createContext<{ base: string; at?: string }>({ base: '', at: '' });
 
+/** Where a line's own note stands under it: beneath its text and its actions. */
+export const BELOW = 'col-span-2 col-start-2 text-xs';
+
 /** One fault's line wherever a fault is shown, of a Ponistra OS machine or of a server without it:
- * how grave, what it is (the way to its place where given), since when, and `children`, what can
- * be done about it, ignoring it last. */
+ * how grave, what it is (the way to its place where given) and since when, `actions` at its end
+ * (`RowActions`), and `children` under it, each standing in `BELOW`. */
 export function FaultLine({
   critical,
   text,
   to,
   since,
   until,
+  actions,
   children,
 }: {
   critical: boolean;
@@ -86,32 +92,36 @@ export function FaultLine({
   to?: string;
   since?: string | null;
   until?: string | null;
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useI18n();
   const format = useFormats();
   return (
-    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 text-sm">
       <Pill tone={critical && !until ? 'bad' : 'quiet'}>
         {t(critical ? 'machine.alert.critical' : 'machine.alert.warning')}
       </Pill>
-      {to?.startsWith('#') ? (
-        <a href={to} className="hover:underline">
-          {text}
-        </a>
-      ) : to ? (
-        <Link to={to} className="hover:underline">
-          {text}
-        </Link>
-      ) : (
-        <span className={until ? 'text-muted' : ''}>{text}</span>
-      )}
-      {since && (
-        <span className="text-xs text-muted">
-          {format.date(since)}
-          {until && ` – ${format.date(until)}`}
-        </span>
-      )}
+      <span>
+        {to?.startsWith('#') ? (
+          <a href={to} className="hover:underline">
+            {text}
+          </a>
+        ) : to ? (
+          <Link to={to} className="hover:underline">
+            {text}
+          </Link>
+        ) : (
+          <span className={until ? 'text-muted' : ''}>{text}</span>
+        )}
+        {since && (
+          <span className="ml-2 text-xs whitespace-nowrap text-muted">
+            {format.date(since)}
+            {until && ` – ${format.date(until)}`}
+          </span>
+        )}
+      </span>
+      {actions ?? <span />}
       {children}
     </li>
   );
@@ -132,211 +142,350 @@ export function Fault({ alert, of }: { alert: Alert; of?: string }) {
       to={raised && place !== at ? (place ? `${base}/${place}` : base) : undefined}
       since={alert.raised_at}
       until={alert.cleared_at}
+      actions={raised ? <Actions alert={alert} /> : undefined}
     >
-      {raised && <Remedy alert={alert} />}
-      {raised && <Ignore alert={alert} />}
+      {raised && alert.kind === 'disk' && place === at && <DiskBelow subject={alert.subject} />}
     </FaultLine>
   );
 }
 
-function Ignore({ alert }: { alert: Alert }) {
+/** The actions at a line's end and, under them, what went wrong with one. */
+function Cell({
+  main,
+  items,
+  errors = [],
+}: {
+  main?: ReactNode;
+  items: ReactNode;
+  errors?: (Error | null)[];
+}) {
+  return (
+    <span className="flex flex-col items-end">
+      <RowActions main={main}>{items}</RowActions>
+      {errors.map((error, at) => (
+        <Failure key={at} error={error} />
+      ))}
+    </span>
+  );
+}
+
+/** Ignoring an alert, or hearing it again, as an item of its line's menu. */
+function useIgnore(alert: Alert): { item: ReactNode; error: Error | null } {
   const { t } = useI18n();
   const { ignoring } = useSlots();
   const all = useAlerts().data;
-  if (!ignoring) return null;
+  if (!ignoring) return { item: null, error: null };
   const ids = (all ?? [])
     .filter((each) => each.id !== alert.id && ignoredIn(ignoring, each))
     .map((each) => each.id);
   const ignored = ignoredIn(ignoring, alert);
-  return (
-    <>
-      <Button
+  return {
+    item: (
+      <MenuItem
+        key="ignore"
+        icon={ignored ? Eye : EyeOff}
+        label={t(ignored ? 'machine.alert.heed' : 'machine.alert.ignore')}
         disabled={ignoring.pending}
-        onClick={() => ignoring.set(ignored ? ids : [...ids, alert.id])}
-      >
-        {t(ignored ? 'machine.alert.heed' : 'machine.alert.ignore')}
-      </Button>
-      <Failure error={ignoring.error} />
-    </>
-  );
+        onSelect={() => ignoring.set(ignored ? ids : [...ids, alert.id])}
+      />
+    ),
+    error: ignoring.error,
+  };
 }
 
-function Remedy({ alert }: { alert: Alert }) {
+function Actions({ alert }: { alert: Alert }) {
+  const ignore = useIgnore(alert);
   const machine = useMachine().data;
+  const errors = [ignore.error];
+  const at = { subject: alert.subject, ignore: ignore.item, errors };
   switch (alert.kind) {
     case 'guest':
-      return <Stopped guest={alert.subject} />;
+      return <GuestStart {...at} />;
     case 'guest-updates':
-      return (
-        <>
-          <UpdatesOn guest={alert.subject} />
-          <Unfinished guest={alert.subject} />
-        </>
-      );
+      return <GuestUpdates {...at} />;
     case 'backup':
-      return alert.subject ? null : <Rule />;
+      if (!alert.subject) return <Rule {...at} />;
+      break;
     case 'backup-test':
-      return <RestoreTest guest={alert.subject} />;
+      return <RestoreTest {...at} />;
     case 'update':
-      return machine ? <Restart machine={machine} /> : null;
+      if (machine) return <Restart machine={machine} {...at} />;
+      break;
     case 'disk':
-      return <DiskRemedy subject={alert.subject} />;
+      return <DiskActions {...at} />;
     case 'pool':
     case 'scrub':
-      return <PoolScrub pool={alert.subject} />;
+      return <PoolScrub {...at} />;
     case 'carrier':
-      return <PortChange port={alert.subject} />;
-    default:
-      return null;
+      return <PortChange {...at} />;
   }
+  return <Cell items={ignore.item} errors={errors} />;
 }
 
-function GuestAct({ guest, action }: { guest: string; action: 'start' | 'restart' }) {
+type At = { subject: string; ignore: ReactNode; errors: (Error | null)[] };
+
+function GuestStart({ subject, ignore, errors }: At) {
   const { t } = useI18n();
-  const act = useMachineWrite((api) => api.send('POST', `${guestPath(guest)}/${action}`, {}));
+  const found = useGuest(subject).data;
+  const act = useMachineWrite((api) => api.send('POST', `${guestPath(subject)}/start`, {}));
+  const stopped = !!found && found.status !== 'Running' && !underway(found);
   return (
-    <>
-      <Button disabled={act.isPending || act.isSuccess} onClick={() => act.mutate(undefined)}>
-        {t(`machine.guest.${action}`)}
-      </Button>
-      <Failure error={act.error} />
-    </>
+    <Cell
+      main={
+        stopped && (
+          <Button
+            tone="soft"
+            disabled={act.isPending || act.isSuccess}
+            onClick={() => act.mutate(undefined)}
+          >
+            {t('machine.guest.start')}
+          </Button>
+        )
+      }
+      items={ignore}
+      errors={[...errors, act.error]}
+    />
   );
 }
 
-function Stopped({ guest }: { guest: string }) {
-  const found = useGuest(guest).data;
-  if (!found || found.status === 'Running' || underway(found)) return null;
-  return <GuestAct guest={guest} action="start" />;
+function GuestUpdates({ subject, ignore, errors }: At) {
+  const { t } = useI18n();
+  const { updates, busy, set, error } = useUpdatesSwitch(subject);
+  const unfinished = !!useGuestUpdates(subject).data?.restart_since;
+  const act = useMachineWrite((api) => api.send('POST', `${guestPath(subject)}/restart`, {}));
+  return (
+    <Cell
+      main={
+        updates.data?.unattended === false && (
+          <Button tone="soft" disabled={busy} onClick={() => set(true)}>
+            {t(busy ? 'machine.guest.updates.changing' : 'machine.guest.updates.on')}
+          </Button>
+        )
+      }
+      items={[
+        unfinished && (
+          <MenuItem
+            key="restart"
+            icon={RotateCw}
+            label={t('machine.guest.restart')}
+            disabled={act.isPending || act.isSuccess}
+            onSelect={() => act.mutate(undefined)}
+          />
+        ),
+        ignore,
+      ]}
+      errors={[...errors, error, act.error]}
+    />
+  );
 }
 
-function Unfinished({ guest }: { guest: string }) {
-  if (!useGuestUpdates(guest).data?.restart_since) return null;
-  return <GuestAct guest={guest} action="restart" />;
-}
-
-function Rule() {
+function Rule({ ignore, errors }: At) {
   const { t } = useI18n();
   const { base } = useContext(Place);
   const backup = useBackup().data;
-  if (!backup) return null;
   return (
-    <Link to={`${base}/backups?backup=`} className={button}>
-      {t(backup.rule ? 'machine.backup.edit' : 'machine.backup.set')}
-    </Link>
+    <Cell
+      main={
+        backup && (
+          <Link to={`${base}/backups?backup=`} className={softButton}>
+            {t(backup.rule ? 'machine.backup.edit' : 'machine.backup.set')}
+          </Link>
+        )
+      }
+      items={ignore}
+      errors={errors}
+    />
   );
 }
 
-function Restart({ machine }: { machine: Machine }) {
+function Restart({ machine, ignore, errors }: At & { machine: Machine }) {
   const restart = useRestart(machine);
   return (
     <>
-      {restart.button}
+      <Cell items={[restart.item, ignore]} errors={errors} />
       {restart.said}
     </>
   );
 }
 
-function RestoreTest({ guest }: { guest: string }) {
+function RestoreTest({ subject, ignore, errors }: At) {
   const { t } = useI18n();
-  const test = useMachineWrite((api) => api.send('POST', '/v1/backup/test', { guest }));
+  const test = useMachineWrite((api) => api.send('POST', '/v1/backup/test', { guest: subject }));
   return (
-    <>
-      <Button disabled={test.isPending || test.isSuccess} onClick={() => test.mutate(undefined)}>
-        {t('machine.backup.test.run')}
-      </Button>
-      <Failure error={test.error} />
-    </>
+    <Cell
+      main={
+        <Button
+          tone="soft"
+          disabled={test.isPending || test.isSuccess}
+          onClick={() => test.mutate(undefined)}
+        >
+          {t('machine.backup.test.run')}
+        </Button>
+      }
+      items={ignore}
+      errors={[...errors, test.error]}
+    />
   );
 }
 
 /** The network's change with the port of the alert chosen, on the machine's page of it. */
-function PortChange({ port }: { port: string }) {
+function PortChange({ subject, ignore, errors }: At) {
   const { t } = useI18n();
   const { base } = useContext(Place);
   return (
-    <Link to={`${base}/network?port=${encodeURIComponent(port)}`} className={button}>
-      {t('machine.network.change')}
-    </Link>
+    <Cell
+      main={
+        <Link to={`${base}/network?port=${encodeURIComponent(subject)}`} className={softButton}>
+          {t('machine.network.change')}
+        </Link>
+      }
+      items={ignore}
+      errors={errors}
+    />
   );
 }
 
 type Pools = NonNullable<HardwareState['pools']>;
 
-function Scrub({ pool, pools }: { pool: string; pools: Pools }) {
+function useScrub(pool: string, pools: Pools) {
   const { t } = useI18n();
   const scrub = useMachineWrite((api) => api.send('POST', `${poolPath(pool)}/scrub`));
   const scanning = pools.find((each) => each.name === pool)?.scrub?.state === 'scanning';
-  return (
-    <>
-      <Button
-        disabled={scrub.isPending || scrub.isSuccess || scanning}
-        onClick={() => scrub.mutate(undefined)}
-      >
-        {pools.length > 1 ? `${t('machine.scrub.now')} ${pool}` : t('machine.scrub.now')}
-      </Button>
-      <Failure error={scrub.error} />
-    </>
-  );
+  return {
+    label: pools.length > 1 ? `${t('machine.scrub.now')} ${pool}` : t('machine.scrub.now'),
+    disabled: scrub.isPending || scrub.isSuccess || scanning,
+    run: () => scrub.mutate(undefined),
+    error: scrub.error,
+  };
 }
 
-function PoolScrub({ pool }: { pool: string }) {
-  const pools = useHardware().data?.pools;
-  return pools?.some((each) => each.name === pool) ? <Scrub pool={pool} pools={pools} /> : null;
-}
-
-/** A disk's alert: what its SMART says, its self-tests and a scrub of the pools it carries. The
- * alert names a disk by its serial number, one without one by its name. */
-function DiskRemedy({ subject }: { subject: string }) {
-  const { t } = useI18n();
-  const first = useHardware();
-  const testing = !!first.data?.disks.some((each) => each.smart.self_test?.state === 'running');
-  const hardware = useHardware(testing).data;
-  const disk = hardware?.disks.find((each) => (each.serial || each.name) === subject);
-  if (!hardware || !disk) return null;
-  const pools = hardware.pools ?? [];
-  const carrying = pools.filter((each) => each.disks?.includes(disk.name));
+function PoolScrub({ subject, ignore, errors }: At) {
+  const pools = useHardware().data?.pools ?? [];
+  const scrub = useScrub(subject, pools);
+  const known = pools.some((each) => each.name === subject);
   return (
-    <>
-      {carrying.map((each) => (
-        <Scrub key={each.name} pool={each.name} pools={pools} />
-      ))}
-      {disk.smart.can_self_test === undefined ? (
-        <p role="alert" className="basis-full text-sm text-danger">
-          {t('machine.disk.selfTest.outdated')}
-        </p>
-      ) : (
-        disk.smart.can_self_test && <SelfTests disk={disk} />
-      )}
-      <DiskAbout disk={disk} />
-    </>
+    <Cell
+      main={
+        known && (
+          <Button tone="soft" disabled={scrub.disabled} onClick={scrub.run}>
+            {scrub.label}
+          </Button>
+        )
+      }
+      items={ignore}
+      errors={[...errors, scrub.error]}
+    />
   );
 }
 
 type Disk = HardwareState['disks'][number];
 
-function SelfTests({ disk }: { disk: Disk }) {
+/** The disk an alert names by its serial number, one without one by its name; while a self-test
+ * runs, read again until it ends. */
+function useAlertDisk(subject: string) {
+  const first = useHardware();
+  const testing = !!first.data?.disks.some((each) => each.smart.self_test?.state === 'running');
+  const hardware = useHardware(testing).data;
+  const disk = hardware?.disks.find((each) => (each.serial || each.name) === subject);
+  return { disk, pools: hardware?.pools ?? [] };
+}
+
+/** A disk's alert: a scrub of the pool it carries, and in its menu the other pools' scrubs and
+ * its self-tests. */
+function DiskActions({ subject, ignore, errors }: At) {
+  const { disk, pools } = useAlertDisk(subject);
+  const carrying = disk ? pools.filter((each) => each.disks?.includes(disk.name)) : [];
+  return (
+    <DiskCell
+      disk={disk}
+      pools={pools}
+      carrying={carrying.map((each) => each.name)}
+      ignore={ignore}
+      errors={errors}
+    />
+  );
+}
+
+function DiskCell({
+  disk,
+  pools,
+  carrying,
+  ignore,
+  errors,
+}: {
+  disk: Disk | undefined;
+  pools: Pools;
+  carrying: string[];
+  ignore: ReactNode;
+  errors: (Error | null)[];
+}) {
   const { t } = useI18n();
-  const path = diskSelfTestPath(disk.name);
+  const first = useScrub(carrying[0] ?? '', pools);
+  const second = useScrub(carrying[1] ?? '', pools);
+  const path = diskSelfTestPath(disk?.name ?? '');
   const start = useMachineWrite((api, kind: 'short' | 'long') => api.send('POST', path, { kind }));
   const stop = useMachineWrite((api) => api.send('DELETE', path));
-  const running = disk.smart.self_test?.state === 'running';
+  const running = disk?.smart.self_test?.state === 'running';
   const busy = start.isPending || stop.isPending;
+  const tests = !!disk?.smart.can_self_test;
   return (
-    <>
-      {running ? (
-        <Button disabled={busy} onClick={() => stop.mutate(undefined)}>
-          {t('machine.disk.selfTest.stop')}
-        </Button>
-      ) : (
-        (['short', 'long'] as const).map((kind) => (
-          <Button key={kind} disabled={busy} onClick={() => start.mutate(kind)}>
-            {t(`machine.disk.selfTest.${kind}`)}
+    <Cell
+      main={
+        carrying[0] && (
+          <Button tone="soft" disabled={first.disabled} onClick={first.run}>
+            {first.label}
           </Button>
-        ))
-      )}
-      <Failure error={start.error ?? stop.error} />
-    </>
+        )
+      }
+      items={[
+        carrying[1] && (
+          <MenuItem
+            key="scrub"
+            icon={ShieldCheck}
+            label={second.label}
+            disabled={second.disabled}
+            onSelect={second.run}
+          />
+        ),
+        tests &&
+          (running ? (
+            <MenuItem
+              key="stop"
+              icon={Square}
+              label={t('machine.disk.selfTest.stop')}
+              disabled={busy}
+              onSelect={() => stop.mutate(undefined)}
+            />
+          ) : (
+            (['short', 'long'] as const).map((kind) => (
+              <MenuItem
+                key={kind}
+                icon={Activity}
+                label={t(`machine.disk.selfTest.${kind}`)}
+                disabled={busy}
+                onSelect={() => start.mutate(kind)}
+              />
+            ))
+          )),
+        ignore,
+      ]}
+      errors={[...errors, first.error, second.error, start.error ?? stop.error]}
+    />
+  );
+}
+
+/** Under a disk's alert on its own page: what its SMART says, or that its Ponistra OS cannot
+ * test it. */
+function DiskBelow({ subject }: { subject: string }) {
+  const { t } = useI18n();
+  const { disk } = useAlertDisk(subject);
+  if (!disk) return null;
+  return disk.smart.can_self_test === undefined ? (
+    <p role="alert" className={`${BELOW} text-danger`}>
+      {t('machine.disk.selfTest.outdated')}
+    </p>
+  ) : (
+    <DiskAbout disk={disk} />
   );
 }
 
@@ -394,5 +543,5 @@ function DiskAbout({ disk }: { disk: Disk }) {
         .filter(Boolean)
         .join(' '),
   ].filter(Boolean);
-  return <span className="basis-full text-xs text-muted">{said.join(' · ')}</span>;
+  return <span className={`${BELOW} text-muted`}>{said.join(' · ')}</span>;
 }
