@@ -21,6 +21,7 @@ Novu poruku, odgovor ili prosljeđivanje pišete u istom obrascu, koji sam čuva
 
 1. Traka {t:mail.formatting} iznad teksta nudi {t:mail.font}, {t:mail.size}, {t:mail.spacing}, poveznice i slike.
 2. Sliku možete staviti u tekst s trake.
+3. Tablica s kojom poruka dolazi, kao mjesečni troškovi zbirke, ostaje tablica: pišete u njezine ćelije, a {k:Enter} u ćeliji započinje novi redak u njoj.
 
 ### Privitci
 

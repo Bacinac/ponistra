@@ -71,6 +71,38 @@ export function mailImageUrl(blob: string): string {
   return `/api/mail/inline/${blob}`;
 }
 
+function styled(node: Node): Record<string, string> {
+  return node.attrs.style ? { style: node.attrs.style } : {};
+}
+
+/** A table's cell holds its text without a paragraph, which mail clients would space out. */
+function cell(tag: 'td' | 'th'): NodeSpec {
+  return {
+    content: 'inline*',
+    isolating: true,
+    attrs: { style: { default: null }, colspan: { default: 1 }, rowspan: { default: 1 } },
+    parseDOM: [
+      {
+        tag,
+        getAttrs: (dom) => ({
+          style: dom.getAttribute('style'),
+          colspan: Number(dom.getAttribute('colspan')) || 1,
+          rowspan: Number(dom.getAttribute('rowspan')) || 1,
+        }),
+      },
+    ],
+    toDOM: (node) => [
+      tag,
+      {
+        ...styled(node),
+        ...(node.attrs.colspan > 1 ? { colspan: String(node.attrs.colspan) } : {}),
+        ...(node.attrs.rowspan > 1 ? { rowspan: String(node.attrs.rowspan) } : {}),
+      },
+      0,
+    ],
+  };
+}
+
 const nodes: Record<string, NodeSpec> = {
   doc: { content: 'block+' },
   paragraph: {
@@ -121,6 +153,21 @@ const nodes: Record<string, NodeSpec> = {
     parseDOM: [{ tag: 'br' }],
     toDOM: () => ['br'],
   },
+  table: {
+    content: 'table_row+',
+    group: 'block',
+    isolating: true,
+    attrs: { style: { default: null } },
+    parseDOM: [{ tag: 'table', getAttrs: (dom) => ({ style: dom.getAttribute('style') }) }],
+    toDOM: (node) => ['table', styled(node), ['tbody', 0]],
+  },
+  table_row: {
+    content: '(table_cell | table_header)+',
+    parseDOM: [{ tag: 'tr' }],
+    toDOM: () => ['tr', 0],
+  },
+  table_cell: cell('td'),
+  table_header: cell('th'),
   bullet_list: { ...bulletList, content: 'list_item+', group: 'block' },
   ordered_list: { ...orderedList, content: 'list_item+', group: 'block' },
   list_item: { ...listItem, content: 'paragraph (bullet_list | ordered_list)*' },

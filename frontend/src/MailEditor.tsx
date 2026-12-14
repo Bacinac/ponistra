@@ -12,7 +12,7 @@ import {
   Underline,
   type LucideIcon,
 } from 'lucide-react';
-import { baseKeymap, toggleMark } from 'prosemirror-commands';
+import { baseKeymap, chainCommands, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { inputRules, wrappingInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
@@ -47,8 +47,25 @@ import { useFilePicker } from './upload';
 import { IconButton } from './controls';
 
 const { strong, em, underline, strike, font, size, color, link } = mailSchema.marks;
-const { paragraph, bullet_list, ordered_list, list_item, image, hard_break, horizontal_rule } =
-  mailSchema.nodes;
+const {
+  paragraph,
+  bullet_list,
+  ordered_list,
+  list_item,
+  image,
+  hard_break,
+  horizontal_rule,
+  table_cell,
+  table_header,
+} = mailSchema.nodes;
+
+const broken: Command = (state, dispatch) => {
+  dispatch?.(state.tr.replaceSelectionWith(hard_break.create()).scrollIntoView());
+  return true;
+};
+
+const inCell: Command = (state, dispatch) =>
+  [table_cell, table_header].includes(state.selection.$from.parent.type) && broken(state, dispatch);
 
 function marked(state: EditorState, type: MarkType): boolean {
   const { empty, $from, from, to } = state.selection;
@@ -317,11 +334,8 @@ export function MailEditor({
               opened();
               return true;
             },
-            'Shift-Enter': (state, dispatch) => {
-              dispatch?.(state.tr.replaceSelectionWith(hard_break.create()).scrollIntoView());
-              return true;
-            },
-            Enter: splitListItem(list_item),
+            'Shift-Enter': broken,
+            Enter: chainCommands(inCell, splitListItem(list_item)),
             Tab: sinkListItem(list_item),
             'Shift-Tab': liftListItem(list_item),
           }),

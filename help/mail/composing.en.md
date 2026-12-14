@@ -21,6 +21,7 @@ You write a new message, a reply or a forward in the same form, which keeps what
 
 1. The {t:mail.formatting} bar above the text offers {t:mail.font}, {t:mail.size}, {t:mail.spacing}, links and images.
 2. You can place an image in the text from the bar.
+3. A table the message comes with, such as a collection's monthly costs, stays a table: you write in its cells, and {k:Enter} in a cell starts a new line within it.
 
 ### Attachments
 

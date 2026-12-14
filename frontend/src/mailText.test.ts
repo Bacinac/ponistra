@@ -70,4 +70,27 @@ describe('mailDoc', () => {
       mailHtml(mailDoc('<p style="line-height: 150%">a</p><p style="line-height: 1.2">b</p>')),
     ).toBe('<p style="line-height: 1.5;">a</p><p>b</p>');
   });
+
+  it('keeps a table with its cells, their looks and their spans', () => {
+    const cell = 'border:1px solid #c8d0d0;padding:4px 8px';
+    const table =
+      `<table style="border-collapse:collapse"><thead><tr><th style="${cell}">Dobavljač</th>` +
+      `<th style="${cell}">Iznos</th></tr></thead><tbody><tr><td style="${cell}">Anthropic</td>` +
+      `<td style="${cell};text-align:right">180,00</td></tr>` +
+      `<tr><th colspan="2" style="${cell}">Ukupno</th></tr></tbody></table>`;
+    const holder = document.createElement('div');
+    holder.innerHTML = mailHtml(mailDoc(`<p>Bok</p>${table}`));
+    const rows = [...holder.querySelectorAll('table > tbody > tr')];
+    expect(holder.querySelector('p')?.textContent).toBe('Bok');
+    expect(holder.querySelector('table')?.style.borderCollapse).toBe('collapse');
+    expect(rows.map((row) => [...row.children].map((each) => each.tagName))).toEqual([
+      ['TH', 'TH'],
+      ['TD', 'TD'],
+      ['TH'],
+    ]);
+    expect(rows[1].textContent).toBe('Anthropic180,00');
+    expect((rows[1].children[1] as HTMLElement).style.textAlign).toBe('right');
+    expect((rows[1].children[0] as HTMLElement).style.padding).toBe('4px 8px');
+    expect(rows[2].children[0].getAttribute('colspan')).toBe('2');
+  });
 });
