@@ -45,7 +45,7 @@ Chat koji [Projekti](help:agents/projects) vode u vašem radnom prostoru za kod 
 
 - vidjeti ostale chatove svog projekta, što koji radi i otvorene krugove projekta;
 - poslati drugom chatu poruku, koju taj chat pročita čim ne čeka na vas;
-- otvoriti krug chatova koji koordinira, pokrenuti ga, zatvoriti ga i javiti da je sve u njemu napravio;
+- otvoriti krug chatova koji koordinira, s modelom na kojem njegovi chatovi rade, pokrenuti ga, zatvoriti ga i javiti da je sve u njemu napravio;
 - javiti koordinatoru svog kruga je li mu zadatak gotov, još u radu ili čeka vašu odluku.
 
 ## Ograničenja

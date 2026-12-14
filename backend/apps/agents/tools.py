@@ -1404,14 +1404,24 @@ async def open_round(
     chats: list[str],
     start: bool = False,
     auto: bool = True,
+    model: str | None = None,
 ) -> dict[str, Any]:
     """Opens a round of chats in your project, which you coordinate: `round` its label
     (`<project>-<YYYYMMDD-HHMM>`), `title` its goal in two to four words (at most 40 characters),
-    `chats` each chat's whole task, its first message. The workspace starts each chat once the
-    round is started, now with `start` or later by the owner or mark_round; with `auto` the round
-    asks you to consolidate it once all its chats have finished. Opened again as it was, as after
-    `workspace_slow`, it is the same round, not another: never open it under a new label."""
-    given = {"round": round, "title": title, "chats": chats, "start": start, "auto": auto}
+    `chats` each chat's whole task, its first message, and `model` the model each chat runs on
+    (`opus`, one Claude's engine offers), else the workspace's own. The workspace starts each chat
+    once the round is started, now with `start` or later by the owner or mark_round; with `auto`
+    the round asks you to consolidate it once all its chats have finished. Opened again as it
+    was, as after `workspace_slow`, it is the same round, not another: never open it under a new
+    label."""
+    given = {
+        "round": round,
+        "title": title,
+        "chats": chats,
+        "start": start,
+        "auto": auto,
+        "model": model,
+    }
     return await _in_workspace(ctx, "rounds", given)
 
 

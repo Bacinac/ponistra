@@ -46,6 +46,8 @@ With at least one account, Ponistra decides after every measure which one the ch
 
 An account has room while its weekly limit is below 100 % and its five-hour window below 95 %. So the chats move to another account when the default is full or another account's five-hour window nears its end, and come back once the window resets. An idle chat moves at once, a working one after its turn, going on in the same chat. A chat a limit stopped mid-task goes on by itself once the account it runs on has room, another account included. When no account has room, the chats wait for a reset. One model's full weekly limit, Fable's for instance, does not fill the account's: chats on other models go on on the same account.
 
+A chat a project called for an account of its choosing (Projects, the call from a project's code) is left out of this choice: it stays on that account until a later call names another or you remove the account, and after a limit stopped it, it goes on once that account has room again.
+
 The workspace reads each account's limits from the chats' own answers; an account whose measure is old, the active one after five minutes and the others after half an hour, it measures with one short question to the smallest model.
 
 The side bar of Projects shows the usage of every engine signed in for which you did not untick {t:workspace.engines.limits}, each under its company's name and in the same look. An engine not signed in does not stand in the side bar. The choice is your account's and reaches every open page of Projects at once.

@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { accountsOf, activeAccount, environmentOf, heard as limitsHeard, limitsOf, probed, WINDOWS } from './accounts.mjs';
+import { accountOf, accountsOf, environmentOf, heard as limitsHeard, limitsOf, probed, WINDOWS } from './accounts.mjs';
 import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
 
 const AGENT = join(homedir(), '.claude');
@@ -374,11 +374,11 @@ const mcpConfigOf = (servers) => {
   return Object.keys(config).length ? [`--mcp-config=${JSON.stringify({ mcpServers: config })}`] : [];
 };
 
-// The session's process on the account chats run on now.
+// The session's process on the account it is kept to, else the one chats run on now.
 const run = (session, fresh) => {
   const { id, folder, model, servers } = session;
   const chosen = model ? [`--model=${model}`] : [];
-  const account = activeAccount();
+  const account = accountOf(id);
   const child = spawn(agent(), [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`], {
     cwd: folder,
     env: environment(account),
@@ -425,11 +425,12 @@ const started = (id, folder, fresh, model = null, servers = []) => {
   return session;
 };
 
-// A session on another account than chats run on now goes on there once it is idle: its process
+// A session on another account than its own now, the one it is kept to or else the one chats run
+// on, goes on there once it is idle: its process
 // ends and the session is resumed on the account, which reads its whole context anew once.
 const swapped = async (session) => {
   if (session.swapping || stopping || session.prompts.length || session.asked || sessions.get(session.id) !== session) return;
-  if (session.account === activeAccount()) return;
+  if (session.account === accountOf(session.id)) return;
   const old = session.child;
   session.swapping = (async () => {
     old.kill('SIGTERM');
@@ -447,7 +448,7 @@ const swapped = async (session) => {
   }
 };
 
-/** Moves every session idle now onto the account chats run on; one at work goes once its turn ends. */
+/** Moves every session idle now onto the account it is to run on; one at work goes once its turn ends. */
 export const accountMoved = () => {
   for (const session of sessions.values()) void swapped(session);
 };

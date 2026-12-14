@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,7 +86,7 @@ process.stdin.on('data', (part) => {
     } else if (subtype === 'get_usage') {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: '2026-12-04T03:00:00Z' }, seven_day: { utilization: 1, resets_at: '2026-12-08T09:00:00Z' } } } } });
     } else if (subtype === 'initialize') {
-      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { models: [] } } });
+      out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { models: [{ value: 'opus', displayName: 'Opus', resolvedModel: 'claude-opus-5-5' }] } } });
     } else if (subtype) {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {} } });
       if (subtype === 'interrupt' && working) {
@@ -191,12 +191,13 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   assert.equal(alone.body.me.id, coordinator);
   assert.deepEqual(alone.body.rounds, []);
 
-  const opened = await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Two tasks', chats: ['Task one', 'Task two'], start: true });
+  assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-3', title: 'Unknown model', chats: ['x'], model: 'nope' })).body.error, 'invalid_model');
+  const opened = await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Two tasks', chats: ['Task one', 'Task two'], start: true, model: 'opus' });
   assert.equal(opened.status, 200);
   assert.equal(opened.body.round, 'project-1');
   assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Again', chats: ['x'] })).body.error, 'round_exists');
   // Opened again as it was, its first answer not heard, it is the same round and no other.
-  assert.deepEqual(await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Two tasks', chats: ['Task one', 'Task two'], start: true }), opened);
+  assert.deepEqual(await asked('POST', 'agents/rounds', { caller: lead, round: 'project-1', title: 'Two tasks', chats: ['Task one', 'Task two'], start: true, model: 'opus' }), opened);
   assert.equal(readJson(join(ROUNDS, 'project-1.json')).chats.length, 2);
   assert.equal((await asked('POST', 'agents/rounds', { caller: lead, round: 'project-2', title: 'None', chats: [] })).body.error, 'invalid_chats');
   const round = await until(() => {
@@ -208,6 +209,8 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   const [one, two] = round.chats.map((chat) => chat.sessionId);
   const begins = (session, task) => saidTo(session).some((text) => text.startsWith(`${task}\n\n`) && text.includes('`report_to_round`'));
   await until(() => begins(one, 'Task one') && begins(two, 'Task two'));
+  assert.equal(round.model, 'opus');
+  assert.ok(told(one).some(({ args }) => args.includes('--model=opus')));
 
   const reported = await asked('POST', 'agents/report', { caller: markOf(one), state: 'done', text: 'branch one, all green' });
   assert.equal(reported.body.state, 'done');
@@ -425,6 +428,48 @@ test('a command asked again by its number is carried out once and answered as th
   assert.deepEqual(await asked('POST', 'commands', { id: 601, kind: 'stop', session: first.body.session }), { status: 409, body: { error: 'known_command' } });
 });
 
+test('a project that calls a topic has one chat of it: the first call begins it under the topic\'s name, the next one is told to it, and one archived is begun anew', async () => {
+  const store = join(FOLDER, '.git', 'ponistra-call');
+  const call = (topic, given) => {
+    writeFileSync(join(store, `${topic}.written`), JSON.stringify(given));
+    renameSync(join(store, `${topic}.written`), join(store, `${topic}.json`));
+  };
+  const chatOfTopic = (topic) => readJson(join(HOME, '.claude', 'ponistra-calls.json'))?.find((each) => each.folder === FOLDER && each.topic === topic)?.session;
+  const taken = (topic) => until(() => !existsSync(join(store, `${topic}.json`)));
+  assert.ok(existsSync(store), 'the service makes the place a project writes its calls to');
+
+  call('run-tests', { text: 'the run 1 began' });
+  const first = await until(() => chatOfTopic('run-tests'));
+  await until(() => saidTo(first).includes('the run 1 began'));
+  await taken('run-tests');
+  await until(() => told(first).some((each) => each.request?.subtype === 'rename_session' && each.request.title === 'run-tests'));
+
+  call('run-tests', { text: 'the run 2 began' });
+  await until(() => saidTo(first).includes('the run 2 began'));
+  assert.equal(chatOfTopic('run-tests'), first);
+  assert.equal(readdirSync(LOG).filter((name) => saidTo(name.slice(0, -'.jsonl'.length)).some((text) => text.startsWith('the run '))).length, 1);
+
+  call('mutations', { text: 'close the gaps' });
+  const other = await until(() => chatOfTopic('mutations'));
+  assert.notEqual(other, first);
+
+  assert.equal((await asked('POST', 'commands', { id: 651, kind: 'archive', session: first })).body.state, 'done');
+  call('run-tests', { text: 'the run 3 began' });
+  const second = await until(() => chatOfTopic('run-tests') !== first && chatOfTopic('run-tests'));
+  await until(() => saidTo(second).includes('the run 3 began'));
+  assert.ok(!saidTo(first).includes('the run 3 began'));
+
+  const refused = (topic) => until(() => readJson(join(store, `${topic}.refused`))?.error);
+  call('elsewhere', { text: 'on an account not kept', account: 'none-such' });
+  assert.equal(await refused('elsewhere'), 'no_account');
+  call('wordless', { text: ' ' });
+  assert.equal(await refused('wordless'), 'invalid_text');
+  await taken('elsewhere');
+  await taken('wordless');
+  assert.equal(chatOfTopic('elsewhere'), undefined);
+  for (const session of [second, other]) await asked('POST', 'commands', { id: 652 + [second, other].indexOf(session), kind: 'archive', session });
+});
+
 test('with two accounts a reset waits on the account it was asked on and the weekly pause follows the one chats run on, and a chat closed while paused stays closed', async (t) => {
   const store = join(HOME, '.claude', 'ponistra-accounts.json');
   const tokens = { a: `sk-ant-oat01-${'a'.repeat(40)}`, b: `sk-ant-oat01-${'b'.repeat(40)}` };
@@ -517,4 +562,45 @@ test('with two accounts a reset waits on the account it was asked on and the wee
     poked();
     return told(staying).some((each) => each.request?.subtype === 'interrupt');
   });
+});
+
+test('a call that names an account begins its chat on that account and keeps it there, whichever one chats run on', async (t) => {
+  const store = join(HOME, '.claude', 'ponistra-accounts.json');
+  const calls = join(FOLDER, '.git', 'ponistra-call');
+  const tokens = { a: `sk-ant-oat01-${'c'.repeat(40)}`, b: `sk-ant-oat01-${'d'.repeat(40)}` };
+  const call = (topic, given) => {
+    writeFileSync(join(calls, `${topic}.written`), JSON.stringify(given));
+    renameSync(join(calls, `${topic}.written`), join(calls, `${topic}.json`));
+  };
+  const chatOfTopic = (topic) => readJson(join(HOME, '.claude', 'ponistra-calls.json'))?.find((each) => each.folder === FOLDER && each.topic === topic)?.session;
+  const tokenOf = (session) => told(session).findLast((each) => each.args)?.token;
+  const startsOf = (session) => told(session).filter((each) => each.args).length;
+  t.after(() => rmSync(store, { force: true }));
+  writeFileSync(store, JSON.stringify({ active: 'aaaa1111', accounts: [{ id: 'aaaa1111', name: 'Ultra A', token: tokens.a }, { id: 'bbbb2222', name: 'Business', token: tokens.b }] }));
+
+  call('gaps', { text: 'close the gaps on B', account: 'bbbb2222' });
+  const pinned = await until(() => chatOfTopic('gaps'));
+  await until(() => saidTo(pinned).includes('close the gaps on B'));
+  assert.equal(tokenOf(pinned), tokens.b);
+  const free = (await asked('POST', 'commands', { id: 901, kind: 'chat', folder: FOLDER, text: 'on the account chats run on' })).body.session;
+  await until(() => saidTo(free).length);
+  assert.equal(tokenOf(free), tokens.a);
+
+  // Chats moving to another account, and back, leave it where it is; a call without an account too.
+  assert.equal((await asked('POST', 'commands', { id: 902, kind: 'account', text: 'bbbb2222' })).body.state, 'done');
+  assert.equal((await asked('POST', 'commands', { id: 903, kind: 'account', text: 'aaaa1111' })).body.state, 'done');
+  call('gaps', { text: 'more gaps' });
+  await until(() => saidTo(pinned).includes('more gaps'));
+  assert.equal(tokenOf(pinned), tokens.b);
+  assert.equal(startsOf(pinned), 1);
+
+  // A call that names another account moves its chat there.
+  call('gaps', { text: 'gaps on A', account: 'aaaa1111' });
+  await until(() => saidTo(pinned).includes('gaps on A'));
+  assert.equal(tokenOf(pinned), tokens.a);
+
+  call('gaps', { text: 'nowhere', account: 'cccc3333' });
+  assert.equal(await until(() => readJson(join(calls, 'gaps.refused'))?.error), 'no_account');
+  assert.ok(!saidTo(pinned).includes('nowhere'));
+  for (const [at, session] of [pinned, free].entries()) await asked('POST', 'commands', { id: 910 + at, kind: 'archive', session });
 });

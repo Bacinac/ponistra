@@ -810,7 +810,9 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
     # No answer in time is told apart from a workspace not reached: it may have been done there.
     assert "workspace_slow: " in await doors.refused("send_message", to="slow", text="x")
     asked.pop()
-    await doors.call("open_round", round="ponistra-20261204-0100", title="Krug", chats=["A", "B"])
+    await doors.call(
+        "open_round", round="ponistra-20261204-0100", title="Krug", chats=["A", "B"], model="opus"
+    )
     assert asked[-1] == (
         "POST",
         "agents/rounds",
@@ -820,6 +822,7 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
             "chats": ["A", "B"],
             "start": False,
             "auto": True,
+            "model": "opus",
             "caller": "mark-of-the-chat",
         },
     )

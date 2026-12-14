@@ -12,7 +12,7 @@ mkdirSync(join(HOME, '.claude'));
 const STORE = join(HOME, '.claude', 'ponistra-accounts.json');
 const TOKEN = (letter) => `sk-ant-oat01-${letter.repeat(40)}`;
 
-const { accountsOf, heard, limitsOf, removed, windowsFrom } = await import('./accounts.mjs');
+const { accountOf, accountsOf, heard, limitsOf, pinned, removed, unpinned, windowsFrom } = await import('./accounts.mjs');
 
 after(() => rmSync(HOME, { recursive: true, force: true }));
 
@@ -108,4 +108,20 @@ test('one sign-in kept twice is one account', () => {
   ]);
   removed('bbbb0001');
   assert.deepEqual(accountsOf(), [{ id: 'bbbb0002', name: 'Business', active: true }]);
+});
+
+test('a chat kept to an account runs on it whichever one chats run on, until it is let go or the account is forgotten', () => {
+  const chat = '11111111-2222-3333-4444-555555555555';
+  writeFileSync(STORE, JSON.stringify({ active: 'aaaa1111', accounts: [{ id: 'aaaa1111', name: 'A', token: TOKEN('p') }, { id: 'bbbb2222', name: 'B', token: TOKEN('q') }] }));
+  assert.equal(accountOf(chat), 'aaaa1111');
+  pinned(chat, 'bbbb2222');
+  assert.equal(accountOf(chat), 'bbbb2222');
+  assert.equal(accountOf('99999999-2222-3333-4444-555555555555'), 'aaaa1111');
+  assert.throws(() => pinned(chat, 'cccc3333'), /invalid_account/);
+  unpinned(chat);
+  assert.equal(accountOf(chat), 'aaaa1111');
+  pinned(chat, 'bbbb2222');
+  removed('bbbb2222');
+  assert.equal(accountOf(chat), 'aaaa1111');
+  assert.deepEqual(accountsOf().map(({ id }) => id), ['aaaa1111']);
 });

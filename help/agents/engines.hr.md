@@ -46,6 +46,8 @@ Kad postoji barem jedan račun, Ponistra po svakom mjerenju odlučuje na kojemu 
 
 Račun ima mjesta dok mu je tjedni limit ispod 100 % i petosatni prozor ispod 95 %. Zato razgovori prelaze na drugi račun kad je zadani pun ili se petosatni prozor drugog računa približi kraju, a vraćaju se kad se prozor obnovi. Razgovor koji ne radi prelazi odmah, a onaj koji radi nakon svog koraka, nastavljajući isti razgovor. Razgovor koji je limit zaustavio usred posla nastavlja sam čim račun na kojemu radi ima mjesta, i kad je to drugi račun. Kad nijedan račun nema mjesta, razgovori čekaju obnovu. Pun tjedni limit jednog modela, primjerice Fablea, ne puni tjedni limit računa: razgovori na drugim modelima rade dalje na istom računu.
 
+Razgovor koji je projekt pozvao za račun po svojem izboru (Projekti, poziv iz koda projekta) izuzet je iz tog izbora: ostaje na tom računu dok kasniji poziv ne navede drugi ili dok račun ne uklonite, a nakon što ga limit zaustavi, nastavlja kad taj račun opet ima mjesta.
+
 Limite svakog računa radni prostor čita iz odgovora samih razgovora; račun čije je mjerenje staro, aktivni nakon pet minuta, a ostali nakon pola sata, izmjeri jednim kratkim upitom najmanjem modelu.
 
 Bočna traka Projekata pokazuje potrošnju svakog prijavljenog pogona kojemu niste isključili {t:workspace.engines.limits}, svaku pod imenom tvrtke i u istom obliku. Pogon koji nije prijavljen u bočnoj traci ne stoji. Izbor vrijedi za vaš račun i stiže na svaku otvorenu stranicu Projekata odmah.

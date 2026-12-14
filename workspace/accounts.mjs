@@ -3,6 +3,8 @@
 // their names and limits, never their tokens. With no account kept, chats run on Claude Code's own
 // sign-in as before. Which account chats run on PONISTRA decides and tells this service; a token is
 // handed to a chat in its environment, so no account's sign-in is ever copied into another's home.
+// A chat a project called for one account (PJ27) is kept to it, `pins` [{session, account}], and
+// runs there whichever account the others run on, until that account is forgotten.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,6 +19,8 @@ const TOKEN = /sk-ant-oat01-[A-Za-z0-9_-]{20,}/;
 // A token printed whole: what follows it is no part of it, as its output may come in pieces.
 const PRINTED = /sk-ant-oat01-[A-Za-z0-9_-]{20,}(?=[^A-Za-z0-9_-])/;
 const LOGIN = /https:\/\/[^\s\x07\x1b]+\/oauth\/authorize\?[^\s\x07\x1b]+/;
+const SESSION = /^[0-9a-f-]{36}$/;
+const KEPT_PINS = 500;
 const CODE = /^[\x21-\x7e]{1,4096}$/;
 // What the sign-in says when the account's page refused the code; it then wants a new sign-in.
 const REFUSED = /OAuth error/;
@@ -50,7 +54,10 @@ const storeOf = () => {
   );
   const chosen = found?.accounts?.find?.((each) => each?.id === found.active)?.token;
   const active = (accounts.find(({ token }) => token === chosen) ?? accounts[0])?.id ?? null;
-  return { active, accounts };
+  const pins = (Array.isArray(found?.pins) ? found.pins : []).filter(
+    (each) => SESSION.test(each?.session ?? '') && accounts.some(({ id }) => id === each.account),
+  );
+  return { active, accounts, pins };
 };
 
 // Written whole and readable by its owner alone, as Claude Code keeps its own credentials.
@@ -69,6 +76,27 @@ export const accountsOf = () => {
 /** The account chats run on now, null with none kept. */
 export const activeAccount = () => storeOf().active;
 
+/** The account the chat runs on: the one it is kept to, else the one chats run on now. */
+export const accountOf = (session) => {
+  const { active, pins } = storeOf();
+  return pins.find((each) => each.session === session)?.account ?? active;
+};
+
+/** Keeps the chat to the account from its next turn on, whichever account chats run on. */
+export const pinned = (session, id) => {
+  const store = storeOf();
+  if (!SESSION.test(session ?? '')) throw refused('invalid_session');
+  if (!store.accounts.some((each) => each.id === id)) throw refused('invalid_account');
+  const pins = [...store.pins.filter((each) => each.session !== session), { session, account: id }].slice(-KEPT_PINS);
+  kept({ ...store, pins });
+};
+
+/** The chat runs on the account chats run on again. */
+export const unpinned = (session) => {
+  const store = storeOf();
+  if (store.pins.some((each) => each.session === session)) kept({ ...store, pins: store.pins.filter((each) => each.session !== session) });
+};
+
 /** The token of the account, for a chat's environment alone. */
 export const tokenOf = (id) => storeOf().accounts.find((each) => each.id === id)?.token ?? null;
 
@@ -86,7 +114,7 @@ export const removed = (id) => {
   const store = storeOf();
   if (!store.accounts.some((each) => each.id === id)) throw refused('invalid_account');
   const accounts = store.accounts.filter((each) => each.id !== id);
-  kept({ active: store.active === id ? (accounts[0]?.id ?? null) : store.active, accounts });
+  kept({ active: store.active === id ? (accounts[0]?.id ?? null) : store.active, accounts, pins: store.pins.filter((each) => each.account !== id) });
   measured.delete(id);
 };
 
@@ -95,7 +123,7 @@ const added = (name, token) => {
   const had = store.accounts.find((each) => each.token === token);
   if (had) return had.id;
   const id = randomBytes(4).toString('hex');
-  kept({ active: store.active ?? id, accounts: [...store.accounts, { id, name, token, added: new Date().toISOString() }] });
+  kept({ ...store, active: store.active ?? id, accounts: [...store.accounts, { id, name, token, added: new Date().toISOString() }] });
   return id;
 };
 

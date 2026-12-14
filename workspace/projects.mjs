@@ -42,6 +42,13 @@
 // stands (`report` of its chat in the round's file), and sends another chat a message, which waits
 // in `~/.claude/ponistra-letters.json` until that chat can read it.
 //
+// A project calls a chat of its own (PJ27) by writing `.git/ponistra-call/<topic>.json` {text,
+// account, model} into its tree: each topic of a project has one chat, kept in
+// `~/.claude/ponistra-calls.json`, which is told the text while it is there and begun anew, under
+// the topic's name, once it is closed. A call that names an account keeps its chat to that account
+// (accounts.mjs), whichever one the other chats run on. A call carried out is removed; one refused leaves
+// `<topic>.refused` {error, at} in its place.
+//
 // Each project also says how its gate last went (`.git/ponistra-check`, written by its check
 // scripts) and each chat how much context it holds and what it has changed in the tree; the
 // workspace says whether it can be restarted without cutting work short, and restarts itself. It
@@ -84,6 +91,7 @@ import {
   enginesOf,
   hostedChats,
   isHosted,
+  keptTo,
   markedChat,
   Refusal,
   rename,
@@ -174,6 +182,14 @@ const CHECKS = join('.git', 'ponistra-check');
 // The files whose change moves what the page shows of a gate.
 const GATE_FILES = new Set(['passed', 'pushed', 'browser', 'full', 'failed.json']);
 const OUTCOME = /^([0-9a-f]{40}) (passed|failed) (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$/;
+// What a project asks of a chat of its own (PJ27), `<topic>.json` {text, account, model}, written
+// whole (under another name, then renamed) by the project's own code into its tree.
+const CALLS = join('.git', 'ponistra-call');
+const CALL = /^([a-z0-9][a-z0-9-]{0,39})\.json$/;
+// The chat each topic of each project was last carried to, [{folder, topic, session, at}].
+const CALLED = join(AGENT, 'ponistra-calls.json');
+// A call that does not read as JSON may be one still being written, for this long.
+const CALL_WRITTEN = 2000;
 const EDITS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
 const SCRIPTS = { 'check-full.sh': 'check-full', 'release.sh': 'release' };
 const SOCKET = '/var/run/docker.sock';
@@ -1085,7 +1101,7 @@ const led = () => {
     writeJson(file, round);
     if (naming) named(round);
     for (const chat of starting) {
-      begun(chat.sessionId, round.folder, `${chat.prompt.trim()}\n\n${REPORTING}`).catch((error) =>
+      begun(chat.sessionId, round.folder, `${chat.prompt.trim()}\n\n${REPORTING}`, [], round.model ?? null).catch((error) =>
         console.error(`a chat of ${round.round} did not start`, error),
       );
     }
@@ -1587,6 +1603,7 @@ const roundOpened = (given) => {
   if (title.includes('\n')) throw new Refusal(400, 'invalid_text');
   if (!Array.isArray(given.chats) || !given.chats.length || given.chats.length > ROUND_CHATS) throw new Refusal(400, 'invalid_chats');
   const chats = given.chats.map((prompt) => ({ prompt: textGiven(prompt, MESSAGE), sessionId: null }));
+  const model = modelGiven(given.model ?? null, STANDARD);
   const before = readJson(file);
   if (before) {
     // Opened again by its coordinator as it was, the round stands: the first answer was not heard.
@@ -1598,6 +1615,7 @@ const roundOpened = (given) => {
   const now = new Date().toISOString();
   const round = { round: id, title, folder: caller.folder, coordinator: caller.session, created: now, started: given.start === true ? now : null, closed: null, chats };
   if (given.auto === false) round.auto = false;
+  if (model !== null) round.model = model;
   writeJson(file, round);
   waiting ??= setTimeout(tell, QUIET);
   return { round: id, started: round.started };
@@ -1825,6 +1843,97 @@ const awaited = () => {
     );
   }
   return guarded() || moved;
+};
+
+const calledList = () => {
+  const kept = readJson(CALLED);
+  return Array.isArray(kept) ? kept : [];
+};
+
+// What a call is refused for is left beside where it was written, as its project has no other way
+// to hear of it.
+const callRefused = (store, topic, error) => {
+  console.error(`the call ${topic} of ${store} was refused: ${error}`);
+  writeJson(join(store, `${topic}.refused`), { error, at: new Date().toISOString() });
+  rmSync(join(store, `${topic}.json`), { force: true });
+};
+
+// The call as its project wrote it, {text, model, account}; null while it is still being written.
+const callGiven = (file) => {
+  const given = readJson(file);
+  if (!given && Date.now() - changedAt(file) < CALL_WRITTEN) return null;
+  if (!given || typeof given !== 'object' || Array.isArray(given)) throw new Refusal(400, 'invalid_json');
+  const text = textGiven(given.text, MESSAGE);
+  const account = given.account ?? null;
+  if (account !== null && !accountsListed().accounts.some(({ id }) => id === account)) throw new Refusal(404, 'no_account');
+  return { text, model: modelGiven(given.model, STANDARD), account };
+};
+
+const calling = new Set();
+
+// Carries out one call (PJ27): its topic's chat, while it is there and not archived, is told the
+// text, and otherwise a new chat is begun with it and kept as the topic's. A call that names an
+// account keeps its chat to that account from then on. A call to a chat that
+// works in a terminal or waits on a question stays until that chat can read it.
+const callCarried = async (path, topic) => {
+  const store = join(path, CALLS);
+  const file = join(store, `${topic}.json`);
+  const refusing = (error) => {
+    if (!(error instanceof Refusal)) console.error(`the call ${topic} of ${path} failed`, error);
+    callRefused(store, topic, error instanceof Refusal ? error.message : 'unread');
+  };
+  try {
+    if (!callGiven(file)) return setTimeout(() => (waiting ??= setTimeout(tell, QUIET)), CALL_WRITTEN).unref();
+  } catch (error) {
+    return refusing(error);
+  }
+  const live = running();
+  const gone = new Set(archivedList().map(({ id }) => id));
+  const kept = calledList().find((each) => each.folder === path && each.topic === topic)?.session;
+  const there = SESSION.test(kept ?? '') && !gone.has(kept) && (live.has(kept) || isHosted(kept) || existsSync(transcriptOf(keptAt(path, kept), kept)));
+  if (there && telling.has(kept)) return;
+  if (there) telling.add(kept);
+  try {
+    const chat = there ? await takenOver(kept, keptAt(path, kept)) : null;
+    if (there && (!chat || chat.asked)) return;
+    // Read again, as its project may have written it anew meanwhile, and taken before it is carried
+    // out, so that it is never carried out twice.
+    const given = callGiven(file);
+    if (!given) return;
+    rmSync(file);
+    rmSync(join(store, `${topic}.refused`), { force: true });
+    if (chat) {
+      if (given.account !== null) keptTo(chat, given.account);
+      return say(chat, given.text);
+    }
+    const begins = await begun(randomUUID(), path, given.text, [], given.model, STANDARD, given.account);
+    writeJson(CALLED, [
+      ...calledList().filter((each) => each.folder !== path || each.topic !== topic),
+      { folder: path, topic, session: begins.session, at: new Date().toISOString() },
+    ]);
+    void rename(begins, topic);
+  } catch (error) {
+    refusing(error);
+  } finally {
+    if (there) telling.delete(kept);
+  }
+};
+
+// The calls the projects wrote, each topic's one at a time.
+const called = () => {
+  for (const { path } of folders()) {
+    const store = join(path, CALLS);
+    if (!existsSync(store)) continue;
+    for (const name of readdirSync(store)) {
+      const topic = CALL.exec(name)?.[1];
+      const key = `${path}\n${topic}`;
+      if (!topic || calling.has(key)) continue;
+      calling.add(key);
+      callCarried(path, topic)
+        .catch((error) => console.error(`the call ${topic} of ${path} was not carried out`, error))
+        .finally(() => calling.delete(key));
+    }
+  }
 };
 
 // A command PONISTRA asks again, having heard no answer to its first asking, is carried out once:
@@ -2270,6 +2379,7 @@ const tell = async () => {
     culled();
     toldOf();
     lettered();
+    called();
     for (const command of deferred()) void carry(command);
     restartedWhenQuiet();
     const live = running();
@@ -2348,10 +2458,37 @@ const followGates = () => {
 };
 followGates();
 setInterval(followGates, 60 * 1000).unref();
+
+// Where a project writes its calls is made here, so that the first one is heard as it is written;
+// a tree that cannot be written to says so once.
+const calls = new Map();
+const unheard = new Set();
+const followCalls = () => {
+  for (const { path } of folders()) {
+    const store = join(path, CALLS);
+    if (calls.has(store) || !statSync(join(path, '.git'), { throwIfNoEntry: false })?.isDirectory()) continue;
+    try {
+      mkdirSync(store, { recursive: true });
+      const watcher = follow(store);
+      watcher.on('error', () => {
+        watcher.close();
+        calls.delete(store);
+      });
+      calls.set(store, watcher);
+      unheard.delete(store);
+    } catch (error) {
+      if (!unheard.has(store)) console.error(`the calls of ${path} are not heard`, error);
+      unheard.add(store);
+    }
+  }
+};
+followCalls();
+setInterval(followCalls, 60 * 1000).unref();
 followMemory();
 setInterval(() => {
   try {
     if (awaited()) waiting ??= setTimeout(tell, QUIET);
+    called();
     restartedWhenQuiet();
   } catch (error) {
     console.error('the workspace could not start what waits on a condition', error);

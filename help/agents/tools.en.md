@@ -45,7 +45,7 @@ A chat that [Projects](help:agents/projects) runs in your code workspace can als
 
 - see the other chats of its project, what each is doing, and the project's open rounds;
 - send another chat a message, which that chat reads once it is not waiting on you;
-- open a round of chats it coordinates, start it, close it and say it has done all of it;
+- open a round of chats it coordinates, with the model its chats run on, start it, close it and say it has done all of it;
 - tell its round's coordinator whether its task is done, still under way or waiting on your decision.
 
 ## Limits

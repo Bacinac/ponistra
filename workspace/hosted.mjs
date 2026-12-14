@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentOf, Engine, modelIn, modelsIn, reasonOf } from './acp.mjs';
-import { accountsOf, activated, activeAccount, add, addingOf, cancelled, finish, limitsOf, removed } from './accounts.mjs';
+import { accountOf, accountsOf, activated, activeAccount, add, addingOf, cancelled, finish, limitsOf, pinned, removed, unpinned } from './accounts.mjs';
 import { antigravity } from './antigravity.mjs';
 import { accountMoved, claude } from './chats.mjs';
 import { codex } from './codex.mjs';
@@ -335,14 +335,14 @@ const sent = (chat, prompt, messageId) => {
     chat.held.push({ prompt, messageId });
     return null;
   }
-  if (chat.prompts === 0) chat.account = chat.engine === STANDARD ? activeAccount() : null;
+  if (chat.prompts === 0) chat.account = chat.engine === STANDARD ? accountOf(chat.session) : null;
   chat.prompts++;
   chat.limited = null;
   chat.record?.said(prompt);
   return engine
     .prompt(chat.session, prompt, messageId)
     .then((answer) => {
-      if (answer?._meta?.ponistra?.limited === true) chat.limited = { at: new Date().toISOString(), account: activeAccount() };
+      if (answer?._meta?.ponistra?.limited === true) chat.limited = { at: new Date().toISOString(), account: accountOf(chat.session) };
       chat.record?.ended(answer?.stopReason);
       if (answer?.stopReason === 'end_turn' && chat.prompts === 1 && !chat.held.length) heard(chat, 'stop');
       return answer?.stopReason ?? null;
@@ -421,17 +421,21 @@ export const takenOver = async (session, folder) => {
 
 /** A new chat in the folder on the engine its owner chose, with its first message, on the model
     they chose or else on the engine's own. Claude takes the session asked for; another engine
-    names its own, which the chat returned bears. */
-export const begun = async (session, folder, text, images = [], model = null, name = STANDARD) => {
+    names its own, which the chat returned bears. A chat of Claude's begun for an account is kept
+    to it. */
+export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null) => {
   if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
+  if (account !== null && kind.name !== STANDARD) throw new Refusal(400, 'invalid_account');
   const engine = await engineOf(kind.name);
   const mark = marked();
   let answer;
   try {
+    if (account !== null) pinned(session, account);
     answer = await engine.newSession(folder, { sessionId: session, model, mode: kind.mode, mcpServers: serversFor(engine, mark) });
   } catch (error) {
+    unpinned(session);
     throw refusalOf(error);
   }
   const named = answer.sessionId;
@@ -441,6 +445,17 @@ export const begun = async (session, folder, text, images = [], model = null, na
   const chat = adopted(named, folder, model, answer.configOptions, mark, kind.name, record);
   say(chat, text, images);
   return chat;
+};
+
+/** Keeps Claude's chat to the account: it goes on there at once when idle, else after its turn. */
+export const keptTo = (chat, account) => {
+  if (chat.engine !== STANDARD) throw new Refusal(400, 'invalid_account');
+  try {
+    pinned(chat.session, account);
+  } catch (error) {
+    throw refusalOf(error);
+  }
+  accountMoved();
 };
 
 /** What the owner says to the chat: an answer to what it waits on, or a message it reads next,
@@ -647,14 +662,18 @@ const measureClaude = async () => {
 // What a chat stopped at the plan's limit is told once the account chats run on has room again.
 const RELIEVED = 'Pretplata opet ima mjesta. Nastavi zadatak od mjesta gdje si stao.';
 
-// The chats a limit stopped go on once the limits of the account chats run on leave room: measured
-// after it, or of another account than the one it stopped on.
+// The chats a limit stopped go on once the limits of the account each runs on leave room: measured
+// after it, or of another account than the one it stopped on. A chat kept to an account of its own
+// goes by that account's limits.
 const relieved = () => {
-  const usage = stateOf(STANDARD).usage;
-  if (!usage?.at || usage.error || spent(STANDARD)) return;
-  const account = activeAccount();
-  for (const chat of hosted.values())
-    if (chat.limited && (chat.limited.at < usage.at || chat.limited.account !== account) && !chat.prompts) {
+  const active = activeAccount();
+  for (const chat of hosted.values()) {
+    if (!chat.limited || chat.prompts) continue;
+    const account = accountOf(chat.session);
+    const usage = account === active ? stateOf(STANDARD).usage : limitsOf(account);
+    const full = account === active ? spent(STANDARD) : (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
+    if (!usage?.at || usage.error || full) continue;
+    if (chat.limited.at < usage.at || chat.limited.account !== account) {
       chat.limited = null;
       try {
         say(chat, RELIEVED);
@@ -662,6 +681,7 @@ const relieved = () => {
         console.error(`the chat ${chat.session} was not told to go on`, error);
       }
     }
+  }
 };
 
 /** Claude's accounts, each with its limits as its chats or a measure last told them, and the one
