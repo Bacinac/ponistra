@@ -77,10 +77,11 @@ const server = {
     cores: 4,
     cpu: 12.5,
     memory: 40,
+    memory_used: 0.4 * 1024 ** 3,
     memory_total: 1024 ** 3,
     network: 2048,
-    disk: { name: '/', share: 96, full: true },
-    disks: [{ name: '/', share: 96 }],
+    disk: { name: '/', used: 96e9, size: 100e9, share: 96, full: true },
+    disks: [{ name: '/', used: 96e9, size: 100e9, share: 96 }],
     arrays: null,
     pools: null,
     units: null,
@@ -255,12 +256,14 @@ test('A server without Ponistra OS is a line like the others, and its page tells
   });
   const user = show('/computers');
   const line = await screen.findByRole('article', { name: 'Daleki' });
-  for (const shown of ['12,5 %', '40 %', '96 %', '1 / 1'])
+  for (const shown of ['12,5 %', '0,43 / 1,07 GB', '96,00 / 100,00 GB', '1 / 1'])
     expect(within(line).getByText(shown)).toBeTruthy();
   expect(screen.getByText('Disk se puni · / · 96 %')).toBeTruthy();
   await user.click(within(line).getByRole('link', { name: 'Daleki' }));
   expect(await screen.findByText(`curl -fsS ${HEARD}/install | sudo sh`)).toBeTruthy();
   expect(screen.getByText('2 d 3 h')).toBeTruthy();
+  // The line's disk above and the disk in the list below.
+  expect(screen.getAllByText('96,00 / 100,00 GB')).toHaveLength(2);
   const staging = screen.getByRole('table', { name: 'Kontejneri · ts-staging' });
   expect(within(staging).getByText('nezdrav')).toBeTruthy();
   expect(within(staging).getAllByText('12,5 %')).toHaveLength(2);

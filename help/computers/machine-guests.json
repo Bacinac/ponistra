@@ -5,19 +5,31 @@
     "route:/computers/:id/guests"
   ],
   "quiet": [
-    "machine.iso.deleteText"
+    "machine.iso.deleteText",
+    "machine.guest.kind.lxc",
+    "machine.guest.kind.vm",
+    "machine.guest.status.Aborting",
+    "machine.guest.status.Error",
+    "machine.guest.status.Freezing",
+    "machine.guest.status.Frozen",
+    "machine.guest.status.Ready",
+    "machine.guest.status.Running",
+    "machine.guest.status.Starting",
+    "machine.guest.status.Stopped",
+    "machine.guest.status.Stopping",
+    "machine.guest.status.Unknown"
   ],
   "describes": {
     "frontend/src/machines/Guests.tsx#Guests": "2b522ddff728",
-    "frontend/src/machines/Guests.tsx#GuestGroups": "aaeef8fd7028",
-    "frontend/src/machines/Guests.tsx#GuestRow": "2b4a8c53d2f2",
+    "frontend/src/machines/Guests.tsx#GuestGroups": "08abb5196be1",
+    "frontend/src/machines/Guests.tsx#GuestRow": "a804451c743f",
     "frontend/src/machines/Guests.tsx#reachedAt": "2b0af22ac5f5",
     "frontend/src/machines/NewGuest.tsx#NewGuest": "b16b43160835",
-    "frontend/src/machines/NewGuest.tsx#RecipeForm": "0ece01f05122",
+    "frontend/src/machines/NewGuest.tsx#RecipeForm": "8e84c491c316",
     "frontend/src/machines/NewGuest.tsx#Opens": "ca081dbc0a2c",
     "frontend/src/machines/NewGuest.tsx#InputField": "50c24482f381",
-    "frontend/src/machines/Isos.tsx#Isos": "c4dd6947cdaf",
-    "frontend/src/machines/ProxmoxImport.tsx#ProxmoxImport": "b59cf2f7c031",
-    "frontend/src/machines/Transfer.tsx": "b4c078d535e9"
+    "frontend/src/machines/Isos.tsx#Isos": "3eae442dc8e2",
+    "frontend/src/machines/ProxmoxImport.tsx#ProxmoxImport": "8f70f5edd7c2",
+    "frontend/src/machines/Transfer.tsx": "e03aad2369d9"
   }
 }

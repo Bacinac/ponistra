@@ -52,7 +52,11 @@ def test_a_container_is_counted_by_its_growth_and_one_started_since_from_zero():
 def test_a_host_shows_the_shares_its_containers_take_and_nothing_once_the_sample_is_old(courses):
     courses["a"] = _course("a", (9_900, {"x": Taken(100, 250), "y": Taken(100, 250, 7, 3)}))
     shown = stacks.glance(course.course("a"))
-    assert (shown["cpu"], shown["memory"], shown["network"]) == (50, 50, 10)
+    assert (shown["cpu"], shown["memory"], shown["network"]) == (
+        50,
+        {"used": 500, "total": 1000},
+        10,
+    )
     assert shown["history"]["cpu"] == [50]
     courses["a"] = _course("a", (9_000, {"x": Taken(100, 250)}))
     assert stacks.glance(course.course("a"))["cpu"] is None

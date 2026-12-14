@@ -223,7 +223,9 @@ function RecipeForm({
         )}
       </Labelled>
       {name !== '' && !GUEST_NAME.test(name) && (
-        <p className="-mt-2 text-xs text-muted">{t('machine.guest.nameRule')}</p>
+        <p role="alert" className="-mt-2 text-xs text-danger">
+          {t('machine.guest.nameRule')}
+        </p>
       )}
       <Picker
         label={t('machine.guest.class')}
@@ -252,12 +254,7 @@ function RecipeForm({
       ))}
       <Failure error={isos.error} />
       <Failure error={machineNetwork.error} />
-      {owned && (
-        <>
-          {text(t('machine.guest.owner'), owner, setOwner)}
-          <p className="-mt-2 text-xs text-muted">{t('machine.guest.ownerRule')}</p>
-        </>
-      )}
+      {owned && text(t('machine.guest.owner'), owner, setOwner)}
       <Opens recipe={recipe} />
       <div className="grid grid-cols-[1fr_8rem] gap-2">
         <Labelled label={t('machine.network')}>

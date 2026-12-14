@@ -9,7 +9,7 @@
 1. Open {t:machine.page.guests}. Guests stand in the groups {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} and {t:machine.recipes.build}; with none the page says {t:machine.guests.none}
    In a Ponistra that runs as a pair of a primary and a standby installation, the guests that carry it stand first, in the group {t:machine.guests.ponistra}, and each has its role beside its state: {t:machine.guest.role.primary} is the guest that holds the pair's address, {t:machine.guest.role.standby} the guest at the standby installation's address. The role changes by itself when the standby takes over or the primary comes back, without reloading the page. On the server's own page, without Ponistra, there is no such group.
 2. Below a guest's name is what runs on it and, for a workspace, whose it is. The column {t:machine.state} shows whether it runs; a guest someone stopped is yellow, and one a restore replaced says {t:machine.guest.replacedAt} with the date.
-3. The column {t:machine.addresses} shows the first two addresses the guest is reached at, without those of Docker's networks; the others show on hover. The column {t:machine.resource.cpu} tells in percent how busy the guest's own cores are, and after the slash how many it has and, when it is pinned, which (`4 cores (0-3)`); {t:machine.resource.memory} what it uses of its cap, both in GB; {t:machine.chart.network} what it sends and receives now, in MB/s; and in Ponistra {t:docker.kind.containers} how many of its Docker containers run. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
+3. The column {t:machine.addresses} shows the first two addresses the guest is reached at, without those of Docker's networks; the others show on hover. The column {t:machine.resource.cpu} tells in percent how busy the guest's own cores are, and how many it has stands under {t:machine.guest.details}; {t:machine.resource.memory} what it uses of its cap, both in GB; {t:machine.chart.network} what it sends and receives now, in MB/s; and in Ponistra {t:docker.kind.containers} how many of its Docker containers run. The column {t:machine.backup.last} says when the guest was last copied, {t:machine.backup.failed} or {t:machine.backup.waiting}.
 4. At the end of a guest's row, and on right-clicking it, are {t:machine.guest.start}, or {t:machine.guest.restart} and {t:machine.guest.stop} while it runs. For several guests at once long-press a guest or press it with {k:Mod}, add the others from any group and choose the action on the choice bar. A right click or a long press on one guest also offers {t:computers.rename}: the guest then goes by a name of your choice and, with the field left empty, by its technical name again, with a capital.
 5. Press a guest's name to open [its page](help:computers/machine-guest).
 
@@ -20,7 +20,7 @@
 3. Choose its {t:machine.guest.class}: {t:machine.class.production}, {t:machine.class.work} or {t:machine.class.build}. The class sets how often the guest is copied.
 4. Change the processor, memory and {t:machine.disk} if the recipe's are not enough.
 5. Fill in what the recipe asks. An image is chosen with {t:machine.iso.choose}, a wired port with {t:machine.port.choose}, a choice with {t:machine.choice.choose}.
-6. For a workspace enter the {t:machine.guest.owner}: {t:machine.guest.ownerRule}
+6. For a workspace enter the {t:machine.guest.owner}: a local account or a Ponistra account's e-mail; left empty, it is yours. Only the owner opens the guest's console and files.
 7. Under {t:machine.network} keep {t:machine.network.recipe}, or {t:machine.network.nat} for a recipe without a network of its own, or choose {t:machine.network.lan} or another network of the server; choose or enter a {t:machine.network.vlan} if the guest belongs to one; on {t:machine.network.lan} it is one of those the server offers.
 8. Below the form the recipe says what its firewall lets in ({t:machine.recipe.opens}), or: {t:machine.recipe.opensAll}
 9. Press {t:machine.guest.create}. The guest shows as being made, then starts.
@@ -36,7 +36,7 @@
 ### Installation images
 
 1. Press {t:tree.actions} (⋯) beside {t:machine.guest.new} and choose {t:machine.isos}. Press {t:machine.iso.upload} and choose an ISO file. {t:machine.iso.sending} shows how far it is.
-2. The table has the columns {t:machine.iso}, {t:machine.size} and {t:machine.iso.added}; with no images it says {t:machine.isos.none}
+2. The table has the columns {t:machine.iso}, {t:machine.size} in GB and {t:machine.iso.added}; with no images it says {t:machine.isos.none}
 3. Under {t:machine.actions}, {t:machine.iso.delete} asks {t:machine.iso.deleteHeading} and removes it once confirmed.
 
 ### Importing from Proxmox

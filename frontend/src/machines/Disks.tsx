@@ -2,7 +2,8 @@ import { Pencil, Replace } from 'lucide-react';
 import { useState, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal } from '../dialogs';
 import { Headed, Unfold } from '../headed';
-import { useI18n } from '../i18n';
+import { isMessageKey, useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/hr';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
 import {
@@ -46,6 +47,13 @@ const SYSTEM_POOL = 'ponistra';
 // Within this many days of being full a pool says so on its row, as its alert does.
 const SOON = 30;
 const DAY = 86_400_000;
+
+/** A pool's or a device's ZFS state in the page's language; a state Ponistra does not know yet
+ * stands as ZFS said it. */
+const stateWord = (state: string, t: (key: MessageKey) => string) => {
+  const key = `machine.pool.state.${state}`;
+  return isMessageKey(key) ? t(key) : state;
+};
 
 /** The machine's disks with their SMART state; on the hypervisor under the pool each carries,
  * those in no pool after them. */
@@ -91,7 +99,7 @@ function DiskTable({ disks }: { disks: Disk[] }) {
           <thead>
             <tr>
               <th>{t('machine.data.name')}</th>
-              <th className="text-right!">{t('machine.size')}</th>
+              <th className="text-right!">{t('machine.size')} GB</th>
               <th>{t('machine.state')}</th>
             </tr>
           </thead>
@@ -119,7 +127,7 @@ function Pools({ hardware }: { hardware: HardwareState }) {
           <thead>
             <tr>
               <th>{t('machine.data.name')}</th>
-              <th className="text-right!">{t('machine.size')}</th>
+              <th className="text-right!">{t('machine.size')} GB</th>
               <SpaceHead />
               <th>{t('machine.state')}</th>
             </tr>
@@ -201,11 +209,11 @@ function PoolRows({
               />
             )}
           </td>
-          <td className={amount}>{format.gigabytes(pool.size)}</td>
+          <td className={amount}>{format.gb(pool.size)}</td>
           <Space label={shown(pool)} used={pool.allocated} free={pool.free} />
           <td>
             <span className="flex flex-wrap items-center gap-2">
-              <Pill tone={health === 'ONLINE' ? 'ok' : 'bad'}>{health}</Pill>
+              <Pill tone={health === 'ONLINE' ? 'ok' : 'bad'}>{stateWord(health, t)}</Pill>
               {errors > 0 && (
                 <span className="text-xs text-danger">
                   {format.number(errors)} {t('machine.pool.errors')}
@@ -368,7 +376,7 @@ function Filling({ pool }: { pool: Pool }) {
       title={t('machine.pool.filling')}
       times={points.map(({ at }) => new Date(at))}
       series={[{ label: t('machine.pool.used'), values: points.map(({ allocated }) => allocated) }]}
-      format={format.gigabytes}
+      format={format.space}
       whole={pool.size}
     />
   );
@@ -420,7 +428,7 @@ function DiskRow({
         <span className="font-mono text-xs">{disk.name}</span>
         <span className="block text-xs text-muted">{about.join(' · ')}</span>
       </td>
-      <td className={amount}>{format.gigabytes(disk.size)}</td>
+      <td className={amount}>{format.gb(disk.size)}</td>
       {spaced && <td colSpan={3} />}
       <td>
         <span className="flex flex-wrap items-center gap-2">
@@ -466,7 +474,7 @@ function DeviceRow({
   const errors = device.read_errors + device.write_errors + device.checksum_errors;
   const after = (
     <>
-      {device.state !== 'ONLINE' && <Pill tone="bad">{device.state}</Pill>}
+      {device.state !== 'ONLINE' && <Pill tone="bad">{stateWord(device.state, t)}</Pill>}
       {errors > 0 && (
         <span className="text-xs text-danger">
           {format.number(errors)} {t('machine.pool.errors')}
@@ -559,7 +567,7 @@ function ReplaceDisk({
               <Select id={id} value={disk} onChange={(event) => setDisk(event.target.value)}>
                 {spare.map((each) => (
                   <option key={each.name} value={each.name} disabled={!fits(each)}>
-                    {[each.name, format.gigabytes(each.size), each.model].join(' · ')}
+                    {[each.name, format.space(each.size), each.model].join(' · ')}
                   </option>
                 ))}
               </Select>

@@ -1,6 +1,6 @@
 import { Eraser } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSpace } from '../explorer';
@@ -8,6 +8,7 @@ import { Loading } from '../frame';
 import { Folded } from '../headed';
 import { useI18n } from '../i18n';
 import { Load } from '../machines/Load';
+import { PageHead } from '../pageHead';
 import { BackLink, Tabs } from '../controls';
 import { button } from '../styles';
 import {
@@ -152,7 +153,6 @@ export function DockerHostView() {
   const host = useHostParam();
   const admin = useSession().data?.user?.is_admin;
   const reached = useReached(host);
-  const tab = useSearchParams()[0].get('tab') ?? undefined;
   const [removing, setRemoving] = useState<Removing>(null);
   const [pruning, setPruning] = useState<Pruned | null>(null);
   const [pruned, setPruned] = useState<string | null>(null);
@@ -167,7 +167,7 @@ export function DockerHostView() {
     `Docker ${shown.version}`,
     shown.os,
     shown.arch,
-    shown.cpus && `${formatNumber(shown.cpus)} CPU`,
+    shown.cpus && `${formatNumber(shown.cpus)} ${t('machine.cores')}`,
     shown.memory && formatSpace(shown.memory, formatAmount),
   ];
   return (
@@ -176,12 +176,10 @@ export function DockerHostView() {
         <BackLink to={isGuestHost(host) ? pageOf(host) : '/computers/containers'}>
           {isGuestHost(host) ? host.split('/')[1] : t('docker.kind.containers')}
         </BackLink>
-        <h2 className="text-lg font-semibold">{shown?.name ?? t('docker.host')}</h2>
-        {shown && (
-          <p className="text-sm text-muted">
-            {[shown.address, ...(facts ?? [])].filter(Boolean).join(' · ')}
-          </p>
-        )}
+        <PageHead
+          title={shown?.name ?? t('docker.host')}
+          under={shown && [shown.address, ...(facts ?? [])].filter(Boolean).join(' · ')}
+        />
         {failure && (
           <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(failure, t)}</p>
         )}
@@ -198,9 +196,7 @@ export function DockerHostView() {
               </section>
             )}
             <Tabs
-              key={tab}
               label={t('docker.host')}
-              initial={tab}
               tabs={KINDS.map((kind) => ({
                 id: kind,
                 label: t(`docker.kind.${kind}`),

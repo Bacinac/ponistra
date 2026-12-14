@@ -7,7 +7,8 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MeetingLink } from '../meeting';
 import { useMeetingWindow, type MeetingWindow } from '../meetingWindow';
-import { button, primaryButton } from '../styles';
+import { Button } from '../controls';
+import { primaryButton } from '../styles';
 import { refusalText, type Detail } from './data';
 
 type HelpStage = 'asking' | 'allowed' | 'sharing' | 'declined' | 'expired' | 'ended';
@@ -158,15 +159,10 @@ export function RemoteHelp({ detail }: { detail: Detail }) {
     <Headed
       heading={t('computers.help')}
       action={
-        <button
-          type="button"
-          className={button}
-          disabled={!detail.connected || open || ask.isPending}
-          onClick={asked}
-        >
+        <Button disabled={!detail.connected || open || ask.isPending} onClick={asked}>
           <MonitorUp size={16} aria-hidden />
           {t('computers.help.ask')}
-        </button>
+        </Button>
       }
     >
       {request && (
@@ -189,14 +185,9 @@ export function RemoteHelp({ detail }: { detail: Detail }) {
             </MeetingLink>
           )}
           {open && (
-            <button
-              type="button"
-              className={button}
-              disabled={cancel.isPending}
-              onClick={() => cancel.mutate()}
-            >
+            <Button disabled={cancel.isPending} onClick={() => cancel.mutate()}>
               {t(request.state === 'asking' ? 'computers.help.cancel' : 'computers.help.end')}
-            </button>
+            </Button>
           )}
         </div>
       )}

@@ -4,7 +4,7 @@ import type { ChoiceRow } from '../choice';
 import { Loading } from '../frame';
 import { Folded, Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
-import { Line, Measure, StateDot, Tile } from '../machines/Line';
+import { Line, Measure, SpaceTile, StateDot, Tile } from '../machines/Line';
 import { Fact, Facts, Meter, table, useFormats } from '../machines/parts';
 import { sideRow } from '../styles';
 import {
@@ -19,6 +19,7 @@ import {
   type Opened,
   type Report,
   type Server,
+  type ServerFault,
 } from './data';
 import { Listening, ServerActions } from './commands';
 import { ServerFaults } from './faults';
@@ -34,18 +35,42 @@ const serverDot = (server: Server) =>
     ? 'bad'
     : dotOf(server);
 
-/** What of a server cannot wait, each a line of `Cards`' list of those. */
+/** What of a server cannot wait, each a line of `Cards`' list of those; `fault` is what can be
+ * done about and ignored, none while the server is down. */
 export function useServerUrgent() {
   const said = useSaid();
-  return (server: Server) => {
+  return (
+    server: Server,
+  ): {
+    key: string;
+    name: string;
+    to: string;
+    server: number;
+    said: string;
+    critical: boolean;
+    since: string | null;
+    fault: ServerFault | null;
+  }[] => {
     if (server.paused) return [];
-    const line = { name: server.name, to: hrefOf(server) };
+    const line = { name: server.name, to: hrefOf(server), server: server.id };
     if (server.state === 'down')
-      return [{ ...line, key: `server-${server.id}`, said: said(server.error, server.detail) }];
+      return [
+        {
+          ...line,
+          key: `server-${server.id}`,
+          said: said(server.error, server.detail),
+          critical: true,
+          since: server.since,
+          fault: null,
+        },
+      ];
     return server.faults.map((each) => ({
       ...line,
       key: `server-${server.id}-${each.key}`,
       said: said(each.kind, each.detail, each.name),
+      critical: each.severity === 'critical',
+      since: each.since,
+      fault: each,
     }));
   };
 }
@@ -113,18 +138,24 @@ function Measures({ report, to }: { report: Report; to?: string }) {
       <Measure
         to={to}
         label={t('machine.resource.memory')}
-        value={share(report.memory)}
+        value={
+          report.memory_used == null || report.memory_total === null
+            ? null
+            : format.taken(report.memory_used, report.memory_total)
+        }
         values={history.memory}
         top={100}
       />
-      <Tile
+      <SpaceTile
         to={to}
         label={t('computers.disk')}
-        value={disk && format.percent(disk.share)}
+        space={
+          disk && disk.used !== null && disk.size !== null
+            ? { name: disk.name, used: disk.used, size: disk.size }
+            : null
+        }
         bad={disk?.full}
-      >
-        {disk && <span className="truncate text-xs text-muted">{disk.name}</span>}
-      </Tile>
+      />
       <Measure
         to={to}
         label={t('machine.chart.network')}
@@ -219,9 +250,14 @@ function Reported({ report, heard }: { report: Report; heard: string | null }) {
           {disks.map(
             (each) =>
               each.share !== null && (
-                <li key={each.name} className="grid grid-cols-2 items-center gap-4">
+                <li key={each.name} className="grid grid-cols-[1fr_1fr_auto] items-center gap-4">
                   <span className="truncate">{each.name}</span>
-                  <Meter share={each.share} label={each.name} />
+                  <Meter share={each.share} label={each.name} said={null} />
+                  <span className="text-right text-xs text-muted tabular-nums">
+                    {each.used == null || each.size == null
+                      ? '—'
+                      : format.taken(each.used, each.size)}
+                  </span>
                 </li>
               ),
           )}

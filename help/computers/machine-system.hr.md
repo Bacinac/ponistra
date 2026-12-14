@@ -6,7 +6,7 @@
 
 ### Što je računalo
 
-1. Otvorite {t:machine.page.system}. {t:machine.machine} daje {t:machine.hostname} i kad je računalo {t:machine.bootedAt}; {t:machine.rename} mijenja naziv.
+1. Otvorite {t:machine.page.system}. {t:machine.machine} daje {t:machine.hostname} i kad je računalo {t:machine.bootedAt}; {t:tree.actions} (⋯) uz to drži {t:machine.rename}, koji mijenja naziv, i {t:machine.restart}.
 2. {t:machine.hardware} daje {t:machine.serial}, {t:machine.cpu}, memoriju, {t:machine.secureBoot} ({t:machine.secureBoot.on}, {t:machine.secureBoot.off} ili {t:machine.secureBoot.legacy}) i {t:machine.tpm}, odnosno {t:machine.tpm.none}.
 3. {t:machine.temperatures} pokazuju temperaturu procesora i svakog diska, s grafom zadnjeg dana. {t:machine.sensors} navodi svaki senzor ({t:machine.sensor}) s temperaturom ({t:machine.temperature}) i kritičnom vrijednosti ({t:machine.critical}). Prijenosno računalo pokazuje i {t:machine.batteries}: svaku bateriju ({t:machine.battery}) s napunjenošću ({t:machine.battery.charge}), stanjem ({t:machine.battery.health}) i brojem ciklusa ({t:machine.battery.cycles}). Računalo s UPS-om pokazuje i {t:machine.ups}: radi li {t:machine.ups.power.mains}, {t:machine.ups.power.battery} ili {t:machine.ups.power.none} i od kada, a svaki UPS s {t:machine.ups.charge}, {t:machine.ups.runtime} u minutama i {t:machine.ups.load}, uz oznake {t:machine.ups.charging}, {t:machine.ups.low}, {t:machine.ups.replaceBattery} i {t:machine.ups.overload}.
 4. {t:machine.alerts} riješena u zadnjih 30 dana navedena su pod {t:machine.alerts.cleared}.
@@ -20,14 +20,14 @@
 
 ### Ponovno pokretanje poslužitelja
 
-1. Pritisnite {t:machine.restart}. Potvrda nosi naziv poslužitelja i kaže: {t:machine.restart.text} Na poslužitelju na kojem radi Ponistra, dok je pričuvna instalacija ne može preuzeti, kaže i {t:computers.restart.alone}
+1. Pritisnite {t:tree.actions} (⋯) uz {t:machine.machine} i odaberite {t:machine.restart}. Potvrda nosi naziv poslužitelja i kaže: {t:machine.restart.text} Na poslužitelju na kojem radi Ponistra, dok je pričuvna instalacija ne može preuzeti, kaže i {t:computers.restart.alone}
 2. Pritisnite {t:machine.restart.confirm}. Stranica kaže: {t:machine.restart.started}
 
 ### Veza s Ponistrom
 
 1. Pod {t:machine.ponistra} je stanje veze: {t:machine.ponistra.state.notEnrolled}, {t:machine.ponistra.state.connecting}, {t:machine.ponistra.state.connected}, {t:machine.ponistra.state.offline} ili {t:machine.ponistra.state.revoked}, uz {t:machine.ponistra.since} i vrijeme. Uz njega su {t:machine.ponistra.url}, kad je računalo {t:machine.ponistra.enrolledAt} i {t:machine.ponistra.error}.
 2. Za spajanje pritisnite {t:machine.ponistra.enroll}, upišite {t:machine.ponistra.url} i {t:machine.ponistra.code} izrađen u Infri te potvrdite.
-3. {t:machine.ponistra.leave} prekida vezu. Potvrda kaže: {t:machine.ponistra.leaveText}
+3. {t:machine.ponistra.leave}, u {t:tree.actions} (⋯) uz {t:machine.ponistra}, prekida vezu. Potvrda kaže: {t:machine.ponistra.leaveText}
 
 ### Poslužitelj bez Ponistre
 

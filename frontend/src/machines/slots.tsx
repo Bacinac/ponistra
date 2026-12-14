@@ -46,8 +46,6 @@ export interface Slots {
   restart?: ReactNode;
   /** On System: who manages the machine and the keys Ponistra keeps. */
   access?: ReactNode;
-  /** At the end of System. */
-  removal?: ReactNode;
   cloud?: CloudDrives;
   ignoring?: Ignoring;
   /** The page of the site whose model runs the machine's network, with the machine's trunk

@@ -4,11 +4,19 @@
   "covers": [
     "route:/computers/:id/storage"
   ],
-  "quiet": [],
+  "quiet": [
+    "machine.pool.state.DEGRADED",
+    "machine.pool.state.FAULTED",
+    "machine.pool.state.OFFLINE",
+    "machine.pool.state.ONLINE",
+    "machine.pool.state.REMOVED",
+    "machine.pool.state.SUSPENDED",
+    "machine.pool.state.UNAVAIL"
+  ],
   "describes": {
     "frontend/src/machines/Storage.tsx#Storage": "4aa908eaf29c",
     "frontend/src/machines/Datasets.tsx#Datasets": "8935a8c4fb3d",
-    "frontend/src/machines/Disks.tsx#Pools": "cb0d63aa3eb1",
+    "frontend/src/machines/Disks.tsx#Pools": "7d135da1e9e9",
     "frontend/src/machines/Disks.tsx#Disks": "00faef54a845"
   }
 }

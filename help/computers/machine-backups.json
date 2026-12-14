@@ -10,14 +10,16 @@
     "machine.backup.restoring",
     "machine.backup.deleteCopyText",
     "machine.backup.deleteCopiesText",
-    "machine.backup.test.days"
+    "machine.backup.test.days",
+    "machine.backup.days",
+    "machine.backup.hours"
   ],
   "describes": {
     "frontend/src/machines/Backups.tsx#BackupParts": "b5dbb954e066",
-    "frontend/src/machines/Backups.tsx#GuestBackup": "2dba2e47e3ad",
-    "frontend/src/machines/Backups.tsx#CopyList": "78a255c49f64",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "2153fb5981c7",
+    "frontend/src/machines/Backups.tsx#CopyList": "7888d49c00aa",
     "frontend/src/machines/BackupRule.tsx#RuleForm": "2483eb0b776f",
-    "frontend/src/machines/Covered.tsx#CoveredList": "c86f3b96637a",
+    "frontend/src/machines/Covered.tsx#CoveredList": "61fa88084bc1",
     "frontend/src/machines/Backups.tsx#CopyFiles": "8da6ed5a5255",
     "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
     "backend/apps/computers/cloud.py#returned": "35094ceea539",

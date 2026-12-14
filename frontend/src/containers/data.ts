@@ -27,7 +27,7 @@ export interface Reached extends Partial<DockerHost> {
   memory: number | null;
   containers: { running: number; stopped: number; paused: number };
   images: number;
-  disk: { name: string; share: number } | null;
+  disk: HostDisk | null;
   /** What its containers took over the last day. */
   history: Point[];
 }
@@ -219,6 +219,14 @@ export function useDockerHosts(enabled = true) {
 
 /** One Docker host's line: its containers counted, the failed ones, and the shares they take of
  * it, null while nothing tells; or why it gave none. A guest names its machine and itself. */
+/** The disk of the folder a host's location opens at, `used` and `size` in bytes. */
+export interface HostDisk {
+  name: string;
+  used: number;
+  size: number;
+  share: number;
+}
+
 export interface HostLine {
   host: string;
   name: string;
@@ -229,9 +237,10 @@ export interface HostLine {
   counts?: Counts;
   failed?: Container[];
   cpu?: number | null;
-  memory?: number | null;
+  /** What its containers hold of what the host has, in bytes. */
+  memory?: { used: number; total: number } | null;
   network?: number | null;
-  disk?: { name: string; share: number } | null;
+  disk?: HostDisk | null;
   history?: { cpu: number[]; memory: number[]; network: number[] } | null;
   error?: string;
   detail?: string;

@@ -16,7 +16,7 @@
 3. U otvorenom bazenu, pod {t:machine.pool.scrubEvery}, odaberite {t:machine.scrub.every.monthly} ili {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} odmah pokreće provjeru.
 4. Za zamjenu diska u bazenu desni klik ili dugi pritisak na disk u otvorenom bazenu nudi {t:machine.pool.replace}, gdje piše i {t:machine.pool.replaced}; disk koji je otkazao ili nestao pokazuje svoje stanje u bazenu i gumb uz njega. Odaberite {t:machine.pool.newDisk} među diskovima koji nisu ni u jednom bazenu, barem jednako velik kao onaj koji zamjenjuje, i označite {t:machine.pool.wipe} ako je na njemu ranije išta bilo. Bazen zatim obnavlja svoje podatke na novi disk, a {t:machine.pool.resilver} pokazuje koliko je gotovo; stari disk izlazi iz bazena kad obnova završi, a do tada oba nose oznaku {t:machine.pool.replacing}.
 5. Otvoreni bazen pod {t:machine.pool.filling} pokazuje kako se punio iz dana u dan, crtom za {t:machine.pool.used}, i datum kad će prema tom tijeku biti pun ({t:machine.pool.fullAt}) ili da {t:machine.pool.notFilling}. Kad je taj dan manje od mjesec dana daleko, datum stoji i u retku bazena. Računalo sa starijim Ponistra OS-om umjesto toga kaže: {t:machine.pool.outdated}
-6. {t:machine.filesystems} pokazuju svaki montirani datotečni sustav s veličinom ({t:machine.size}), zauzetim i slobodnim prostorom.
+6. {t:machine.filesystems} pokazuju svaki montirani datotečni sustav s veličinom ({t:machine.size}), zauzetim i slobodnim prostorom u GB te trakom punjenja.
 
 ## Kako radi
 

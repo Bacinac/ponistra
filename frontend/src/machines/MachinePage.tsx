@@ -1,6 +1,6 @@
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { NavLink, Outlet, useSearchParams } from 'react-router';
+import { Outlet, useSearchParams } from 'react-router';
 import { Brand } from '../Brand';
 import { HelpButton } from '../helpKey';
 import { Placed } from './Alerts';
@@ -18,7 +18,7 @@ import {
 import { titled } from './names';
 import { Failure } from './parts';
 import { MACHINE_PAGES } from './routes';
-import { Button, Input, Segmented } from '../controls';
+import { Button, Input, Segmented, TabLinks } from '../controls';
 
 /** The machine's own page: its sign-in, then its pages under one header. The session is the
  * agent's (`/api/session`), and every 401 brings the sign-in back in place of the page, which
@@ -300,21 +300,15 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
           <Brand compact />
           {name && <span className="text-sm font-semibold">{name}</span>}
         </div>
-        <nav
-          aria-label={t('machine.pages')}
-          className="order-last flex flex-1 basis-full flex-wrap gap-1 md:order-none md:basis-0"
-        >
-          {MACHINE_PAGES.filter((page) => !page.base || base).map((page) => (
-            <NavLink
-              key={page.path}
-              to={`/${page.path}`}
-              end={page.path === ''}
-              className="rounded px-3 py-1.5 text-sm hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent"
-            >
-              {t(page.label)}
-            </NavLink>
-          ))}
-        </nav>
+        <TabLinks
+          label={t('machine.pages')}
+          className="order-last flex min-w-0 flex-1 basis-full gap-1 overflow-x-auto md:order-none md:basis-0"
+          links={MACHINE_PAGES.filter((page) => !page.base || base).map((page) => ({
+            to: `/${page.path}`,
+            end: page.path === '',
+            label: t(page.label),
+          }))}
+        />
         <div className="flex items-center gap-3">
           <Languages />
           <HelpButton />

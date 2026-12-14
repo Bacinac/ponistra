@@ -15,11 +15,11 @@
     "backend/apps/push/telegram.py#tell": "36ee113248eb",
     "backend/apps/health/watch.py#GRAVE": "3d2bb131a357",
     "backend/apps/computers/watching.py#wanted": "3dbe07cefc5b",
-    "frontend/src/computers/alarms.tsx#AlarmsView": "c617f6a6f850",
+    "frontend/src/computers/alarms.tsx#AlarmsView": "74c987ea68bc",
     "frontend/src/computers/alarms.tsx#Problems": "efd2f4480209",
     "frontend/src/computers/alarms.tsx#Watching": "7151a5d0dda1",
     "frontend/src/computers/alarms.tsx#Watcher": "0a71fc72d2dd",
-    "frontend/src/computers/alarms.tsx#Chosen": "904cd076155c",
+    "frontend/src/computers/alarms.tsx#Chosen": "1915e8b4afe4",
     "backend/apps/health/views.py#problems": "92ad90970b3c"
   }
 }

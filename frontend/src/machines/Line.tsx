@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import { Sparkline } from './Chart';
+import { Meter, useFormats } from './parts';
 
 export type Dot = 'on' | 'off' | 'stopped' | 'bad';
 
@@ -105,10 +106,12 @@ export function Tile({
   const { t } = useI18n();
   const inside = (
     <>
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-xs text-muted @min-[54rem]:sr-only">{label}</span>
+      {/* Where the label and the value have no room side by side the value goes under the label,
+          as a cut label or value would not read. */}
+      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="text-xs text-muted @min-[54rem]:sr-only">{label}</span>
         <span
-          className={`truncate text-sm tabular-nums ${value === null ? 'text-muted' : bad ? 'text-danger' : ''}`}
+          className={`text-sm tabular-nums ${value === null ? 'text-muted' : bad ? 'text-danger' : ''}`}
           title={value === null ? t('computers.unsaid') : undefined}
         >
           {value ?? '—'}
@@ -124,6 +127,42 @@ export function Tile({
     </Link>
   ) : (
     <div className={shape}>{inside}</div>
+  );
+}
+
+/** A space, of a disk or a pool: what it holds of what it has in GB, how full as a bar, and
+ * its name. */
+export function SpaceTile({
+  to,
+  label,
+  space,
+  bad,
+}: {
+  to?: string;
+  label: string;
+  space: { name: string; used: number; size: number } | null | undefined;
+  bad?: boolean;
+}) {
+  const format = useFormats();
+  return (
+    <Tile
+      to={to}
+      label={label}
+      value={space ? format.taken(space.used, space.size) : null}
+      bad={bad}
+    >
+      {space && (
+        <>
+          <Meter
+            share={space.size ? (space.used / space.size) * 100 : 0}
+            label={`${label} ${space.name}`}
+            said={null}
+            narrow
+          />
+          <span className="truncate text-xs text-muted">{space.name}</span>
+        </>
+      )}
+    </Tile>
   );
 }
 

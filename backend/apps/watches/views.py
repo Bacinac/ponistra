@@ -105,7 +105,14 @@ def _disk(read: dict) -> dict | None:
         return None
     fullest = max(held, key=lambda each: each["share"])
     full = fullest["share"] >= report.DISK[0]
-    return {"name": fullest["name"], "share": fullest["share"], "full": full}
+    # A report read before the bytes were kept has only the share, until the next one comes.
+    return {
+        "name": fullest["name"],
+        "used": fullest.get("used"),
+        "size": fullest.get("size"),
+        "share": fullest["share"],
+        "full": full,
+    }
 
 
 def _counts(containers: list[dict]) -> dict:

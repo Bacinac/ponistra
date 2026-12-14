@@ -25,15 +25,17 @@ import { useRestart } from './Restart';
 import { useSlots, type Ignoring } from './slots';
 
 /** The page of a machine a fault is settled on, under the machine's root, by what the alert is
- * about; one the machine's pages have no place for stays on its overview. An agent older than
- * `kind` sends none. */
+ * about, with the tab of a guest's page as `?tab=`; one the machine's pages have no place for stays
+ * on its overview. An agent older than `kind` sends none. */
 export function placeOf({ kind, subject }: { kind?: string; subject?: string }): string {
   switch (kind) {
     case 'guest':
+      return subject ? `guests/${encodeURIComponent(subject)}` : 'guests';
     case 'guest-updates':
+      return subject ? `guests/${encodeURIComponent(subject)}?tab=details` : 'guests';
     case 'standby':
     case 'backup-test':
-      return subject ? `guests/${encodeURIComponent(subject)}` : 'guests';
+      return subject ? `guests/${encodeURIComponent(subject)}?tab=backup` : 'guests';
     case 'backup':
       return 'backups';
     case 'disk':
@@ -82,7 +84,7 @@ export function FaultLine({
   critical: boolean;
   text: ReactNode;
   to?: string;
-  since: string;
+  since?: string | null;
   until?: string | null;
   children?: ReactNode;
 }) {
@@ -104,10 +106,12 @@ export function FaultLine({
       ) : (
         <span className={until ? 'text-muted' : ''}>{text}</span>
       )}
-      <span className="text-xs text-muted">
-        {format.date(since)}
-        {until && ` – ${format.date(until)}`}
-      </span>
+      {since && (
+        <span className="text-xs text-muted">
+          {format.date(since)}
+          {until && ` – ${format.date(until)}`}
+        </span>
+      )}
       {children}
     </li>
   );
@@ -116,13 +120,15 @@ export function FaultLine({
 /** One fault of a machine wherever it is shown: what it is, since when, the way to its page from
  * any other and what can be done about it; `of` names the machine where several are listed. */
 export function Fault({ alert, of }: { alert: Alert; of?: string }) {
+  const { language } = useI18n();
   const { base, at } = useContext(Place);
   const place = placeOf(alert);
   const raised = !alert.cleared_at;
+  const said = alert.said?.[language] ?? alert.text;
   return (
     <FaultLine
       critical={alert.severity === 'critical'}
-      text={of ? `${of} · ${alert.text}` : alert.text}
+      text={of ? `${of} · ${said}` : said}
       to={raised && place !== at ? (place ? `${base}/${place}` : base) : undefined}
       since={alert.raised_at}
       until={alert.cleared_at}

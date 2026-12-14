@@ -82,7 +82,6 @@ const base = {
       security: { secure_boot: true, tpm: '2.0' },
     },
   },
-  'GET /api/v1/machine/health': { body: { state: 'green', failed_units: [], faults: [] } },
   'GET /api/v1/health': { body: { status: 'ok', version: '0.9.1' } },
   'GET /api/v1/alerts': { body: [] },
   'GET /api/v1/resources': {

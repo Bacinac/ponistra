@@ -26,7 +26,7 @@ from apps.network import sites
 from apps.users.models import User
 from apps.users.sessions import client_ip
 
-from . import alerts, faults, link, machine, seat, streams
+from . import alerts, faults, link, machine, seat, streams, wording
 from .models import Code, Computer, Manager, Opening, Order, Person, Taskbar, by_title
 
 CHANGES = ("POST", "DELETE")
@@ -41,6 +41,7 @@ SECRETS = {
     "backup-password": (Opening.Secret.BACKUP_PASSWORD, machine.BACKUP_PASSWORD),
 }
 GUEST = r"/v1/guests/(?P<guest>[^/?]+)"
+ALERTS = "v1/alerts"
 # What a guest's owner who does not manage the machine reaches of it.
 OWNED = [
     ("GET", re.compile(GUEST)),
@@ -138,7 +139,7 @@ def _described(found: Computer, replaced: dict) -> dict:
         "seen_at": found.seen_at,
         "agent": found.agent,
         "facts": found.facts,
-        "alerts": found.alerts,
+        "alerts": _worded(found.alerts),
         "ignored": found.ignored,
         "enrolled_at": found.enrolled_at,
         "left_at": found.left_at,
@@ -148,6 +149,12 @@ def _described(found: Computer, replaced: dict) -> dict:
         "backup_password_at": found.backup_password_at,
         "taskbar": found.taskbar,
     }
+
+
+def _worded(given: list[dict]) -> list[dict]:
+    """A machine's alerts, each with what it says in every language of the interface where
+    Ponistra words it (`said`)."""
+    return [{**each, "said": wording.said(each)} for each in given]
 
 
 def _code(found: Code) -> dict:
@@ -482,6 +489,16 @@ def _ordered(request, found: Computer, path: str) -> None:
             return
 
 
+def _alerts_worded(answer: bytes) -> bytes:
+    try:
+        given = json.loads(answer)
+    except ValueError:
+        return answer
+    if not isinstance(given, list) or not all(isinstance(each, dict) for each in given):
+        return answer
+    return json.dumps(_worded(given)).encode()
+
+
 @api("GET", "POST", "PUT", "DELETE")
 async def agent(request, pk, rest: str):
     """The machine's API at `/v1/…`, run on the machine as the person."""
@@ -495,6 +512,8 @@ async def agent(request, pk, rest: str):
     status, content_type, answer = await link.requested(
         found, request.method, path, account, _given(request)
     )
+    if status == 200 and request.method == "GET" and rest == ALERTS:
+        answer = _alerts_worded(answer)
     if status < 300 and request.method == "POST":
         await faults.asked(found, request.method, "/" + rest)
         await _ordered(request, found, "/" + rest)

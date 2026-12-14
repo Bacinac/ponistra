@@ -1,11 +1,11 @@
-import { Pencil } from 'lucide-react';
+import { Pencil, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useContext, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { ContextMenuArea, MenuItem } from '../menu';
-import { useMenuPress } from '../press';
+import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
+import { PageHead, runActions, RunButtons } from '../pageHead';
 import { button } from '../styles';
 import { GuestBackup, useKeeps } from './Backups';
 import {
@@ -31,7 +31,17 @@ import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestRename, statusTone } from './Guests';
 import { Load, guestPoints } from './Load';
 import { shown } from './names';
-import { card, Fact, Facts, Failure, Loaded, Pill, Problem, useFormats } from './parts';
+import {
+  card,
+  Fact,
+  Facts,
+  Failure,
+  Loaded,
+  Pill,
+  Problem,
+  useFormats,
+  useGuestWords,
+} from './parts';
 import { PressureHistory, Sampled } from './Pressure';
 import { MemoryUsed, Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
@@ -71,6 +81,7 @@ function GuestLoad({ guest }: { guest: GuestData }) {
             <Load
               points={guestPoints(points, resources.cpu.cores)}
               memory={resources.memory.limit}
+              to="?tab=history"
             />
           )}
         </Sampled>
@@ -88,12 +99,12 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const { resources } = guest;
   const memory = resources?.memory;
   const keeps = useKeeps();
+  const words = useGuestWords();
   const containers = useSlots().guestContainers?.(guest);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
   const [setting, setSetting] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const press = useMenuPress();
   const recipe = useRecipes().data?.find((each) => each.id === guest.recipe)?.title ?? guest.recipe;
   // The settings came to the agent together with the updates, which can be asked for unchanged.
   const old = unsupported(useGuestUpdates(guest.name).error);
@@ -112,17 +123,21 @@ function GuestParts({ guest }: { guest: GuestData }) {
   // An agent without `ran` deletes a copy that ran without asking.
   const unguarded = !!guest.standby_copy && !!copy && copy.ran === undefined;
   const running = guest.status === 'Running';
+  const settled = !underway(guest) && guest.status !== 'Error';
   const busy = act.isPending || remove.isPending || underway(guest);
   const failed = act.error instanceof MachineError && act.variables?.action !== 'start';
   const kind = guestClass(guest);
   const others = foreign(guest, useContext(MachineAccount));
   const disks = Object.entries(guest.disk ?? {});
+  const rename = (
+    <MenuItem icon={Pencil} label={t('computers.rename')} onSelect={() => setRenaming(true)} />
+  );
   const details = (
     <Facts>
       <Fact label="machine.name.technical">
         <span className="font-mono text-xs">{guest.name}</span>
       </Fact>
-      <Fact label="machine.guest.kind">{guest.kind}</Fact>
+      <Fact label="machine.guest.kind">{words.kind(guest.kind)}</Fact>
       {recipe && <Fact label="machine.guest.template">{recipe}</Fact>}
       {guest.description && guest.description !== recipe && (
         <Fact label="machine.guest.description">
@@ -177,87 +192,68 @@ function GuestParts({ guest }: { guest: GuestData }) {
     <>
       {renaming && <GuestRename guest={guest} onClose={() => setRenaming(false)} />}
       <section className={card} aria-label={shown(guest)}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <ContextMenuArea
-            items={
-              <MenuItem
-                icon={Pencil}
-                label={t('computers.rename')}
-                onSelect={() => setRenaming(true)}
-              />
-            }
-          >
-            <h2
-              {...press}
-              className="flex items-center gap-2 text-lg font-semibold select-none [-webkit-touch-callout:none]"
-            >
-              {shown(guest)}
-              <Pill tone={statusTone(guest)}>{guest.status}</Pill>
-            </h2>
-          </ContextMenuArea>
-          <div className="flex flex-wrap gap-2">
-            {running &&
-              !others &&
-              (guest.kind === 'vm' ? (['vga', 'console'] as const) : (['console'] as const)).map(
-                (type) => (
-                  <Link key={type} to={`console?type=${type}`} className={button}>
-                    {t(
-                      type === 'vga'
-                        ? 'machine.console.screen'
-                        : guest.kind === 'vm'
-                          ? 'machine.console.serial'
-                          : 'machine.console.text',
-                    )}
-                  </Link>
-                ),
+        <PageHead
+          nested
+          title={shown(guest)}
+          state={<Pill tone={statusTone(guest)}>{words.status(guest.status)}</Pill>}
+          menu={rename}
+          actions={
+            <>
+              {running &&
+                !others &&
+                (guest.kind === 'vm' ? (['vga', 'console'] as const) : (['console'] as const)).map(
+                  (type) => (
+                    <Link key={type} to={`console?type=${type}`} className={button}>
+                      {t(
+                        type === 'vga'
+                          ? 'machine.console.screen'
+                          : guest.kind === 'vm'
+                            ? 'machine.console.serial'
+                            : 'machine.console.text',
+                      )}
+                    </Link>
+                  ),
+                )}
+              {running && !others && (
+                <Link
+                  to={`../../journal?guest=${encodeURIComponent(guest.name)}`}
+                  relative="path"
+                  className={button}
+                >
+                  {t('machine.journal')}
+                </Link>
               )}
-            {running && !others && (
-              <Link
-                to={`../../journal?guest=${encodeURIComponent(guest.name)}`}
-                relative="path"
-                className={button}
-              >
-                {t('machine.journal')}
-              </Link>
-            )}
-            {!underway(guest) && guest.status !== 'Error' && (
-              <>
-                <Button
-                  disabled={busy || running}
-                  onClick={() => act.mutate({ action: 'start', force: false })}
-                >
-                  {t('machine.guest.start')}
-                </Button>
-                <Button
-                  disabled={busy || !running}
-                  onClick={() => act.mutate({ action: 'restart', force: false })}
-                >
-                  {t('machine.guest.restart')}
-                </Button>
-                <Button
-                  disabled={busy || !running}
-                  onClick={() => act.mutate({ action: 'stop', force: false })}
-                >
-                  {t('machine.guest.stop')}
-                </Button>
-                <Button
-                  disabled={busy || old}
-                  title={old ? t('machine.unsupported') : undefined}
-                  onClick={() => setSetting(true)}
-                >
-                  {t('machine.guest.settings')}
-                </Button>
-              </>
-            )}
-            <Button
-              tone="danger"
-              disabled={act.isPending || remove.isPending || underway(guest)}
-              onClick={() => setDeleting(true)}
-            >
-              {t('machine.guest.delete')}
-            </Button>
-          </div>
-        </div>
+              {settled && (
+                <RunButtons
+                  actions={runActions(
+                    t,
+                    { start: busy || running, restart: busy || !running, stop: busy || !running },
+                    (action) => act.mutate({ action, force: false }),
+                  )}
+                />
+              )}
+              <ActionsMenu>
+                {rename}
+                {settled && (
+                  <MenuItem
+                    icon={SlidersHorizontal}
+                    label={t('machine.guest.settings')}
+                    disabled={busy || old}
+                    hint={old ? t('machine.unsupported') : undefined}
+                    onSelect={() => setSetting(true)}
+                  />
+                )}
+                <MenuSeparator />
+                <MenuItem
+                  icon={Trash2}
+                  label={t('machine.guest.delete')}
+                  disabled={act.isPending || remove.isPending || underway(guest)}
+                  onSelect={() => setDeleting(true)}
+                />
+              </ActionsMenu>
+            </>
+          }
+        />
         {guest.error && <p className="text-sm text-danger">{guest.error}</p>}
         {guest.result && <p className="text-sm break-words whitespace-pre-wrap">{guest.result}</p>}
         {act.isPending && (
@@ -317,7 +313,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
             ? [{ id: 'containers', label: t('docker.kind.containers'), content: () => containers }]
             : []),
           { id: 'details', label: t('machine.guest.details'), content: () => details },
-          ...(underway(guest) || guest.status === 'Error'
+          ...(!settled
             ? []
             : [
                 {

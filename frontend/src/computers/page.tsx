@@ -1,5 +1,5 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Circle, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
+import { Circle, Pencil, Plus, Settings, Trash2, UserPlus } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Navigate,
@@ -25,10 +25,10 @@ import {
 } from '../containers/guest';
 import { pageOf, useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
-import { ConfirmDialog, Labelled, Modal } from '../dialogs';
+import { ConfirmDialog, Modal, Picker } from '../dialogs';
 import { formatSize } from '../explorer';
 import { Frame, PrimaryAction } from '../frame';
-import { Headed, inline, inlineField } from '../headed';
+import { Headed, inline } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Placed } from '../machines/Alerts';
@@ -39,11 +39,12 @@ import { Rename } from '../machines/Rename';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { AddressFields, drafted, type AddressDraft } from '../machines/Network';
 import { MachineSlots, type Slots } from '../machines/slots';
-import { ContextMenuArea, MenuItem } from '../menu';
+import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
+import { PageHead } from '../pageHead';
 import { usePeople } from '../people';
 import { useMenuPress } from '../press';
-import { IconButton } from '../controls';
-import { button, dangerButton, field, primaryButton, sideRow } from '../styles';
+import { Button, Check, Input, TabLinks, TextArea } from '../controls';
+import { button, sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
 import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
 import { RenameDialog } from '../watches/form';
@@ -51,7 +52,7 @@ import { WatchView } from '../watches/page';
 import { RemoveWatches } from '../watches/parts';
 import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
 import { AlarmsView } from './alarms';
-import { Cards, Congestion, described, raised, replacedBy } from './cards';
+import { Cards, Congestion, described, raised, replacedBy, StatusSaid } from './cards';
 import {
   refusalText,
   useCarriers,
@@ -88,9 +89,6 @@ import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
 import { SiteFirst, SiteSide, SiteView } from './sites';
 import { TaskbarApps, workstation } from './taskbar';
-
-const tab =
-  'rounded px-3 py-1.5 text-sm hover:bg-hover aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent';
 
 /** Infrastructure (C4): the computers the person manages, each with its machine's own pages run
  * through Ponistra and what Ponistra keeps of it. */
@@ -180,6 +178,7 @@ function Side({ listed }: { listed: Listed }) {
   const { t, formatDate, formatNumber } = useI18n();
   const deleted = useCodeDeleted();
   const taken = useTakenOver();
+  const press = useMenuPress();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const linked = listed.computers.some((computer) => computer.connected);
@@ -380,38 +379,53 @@ function Side({ listed }: { listed: Listed }) {
         <section aria-label={t('computers.codes')} className="flex flex-col gap-0.5">
           <SideHeading>{t('computers.codes')}</SideHeading>
           {listed.codes.map((code) => (
-            <div key={code.id} className="flex items-center gap-2 px-2 py-1 text-sm">
-              <span className="flex-1 truncate font-mono">…{code.hint}</span>
-              <span className="text-xs text-muted">{formatDate(code.expires_at)}</span>
-              <IconButton
-                label={t('computers.code.delete')}
-                onClick={() => deleted.mutate(code.id)}
-              >
-                <Trash2 size={14} aria-hidden />
-              </IconButton>
-            </div>
+            <ContextMenuArea
+              key={code.id}
+              items={
+                <MenuItem
+                  icon={Trash2}
+                  label={t('computers.code.delete')}
+                  disabled={deleted.isPending}
+                  onSelect={() => deleted.mutate(code.id)}
+                />
+              }
+            >
+              <div {...press} tabIndex={0} className={`${sideRow} select-none`}>
+                <span className="flex-1 truncate font-mono">…{code.hint}</span>
+                <span className="text-xs text-muted">{formatDate(code.expires_at)}</span>
+              </div>
+            </ContextMenuArea>
           ))}
+          {deleted.error && (
+            <p role="alert" className="px-2 text-sm text-danger">
+              {refusalText(deleted.error, t)}
+            </p>
+          )}
         </section>
       )}
       {listed.orphaned.length > 0 && (
         <section aria-label={t('computers.orphaned')} className="flex flex-col gap-0.5">
           <SideHeading>{t('computers.orphaned')}</SideHeading>
           {listed.orphaned.map((computer) => (
-            <div key={computer.id} className="flex items-center gap-2 px-2 py-1 text-sm">
-              <span className="flex-1 truncate">{computer.title}</span>
-              <button
-                type="button"
-                className={button}
-                disabled={taken.isPending}
-                onClick={() =>
-                  taken.mutate(computer.id, {
-                    onSuccess: () => navigate(`/computers/${computer.id}/system`),
-                  })
-                }
-              >
-                {t('computers.takeOver')}
-              </button>
-            </div>
+            <ContextMenuArea
+              key={computer.id}
+              items={
+                <MenuItem
+                  icon={UserPlus}
+                  label={t('computers.takeOver')}
+                  disabled={taken.isPending}
+                  onSelect={() =>
+                    taken.mutate(computer.id, {
+                      onSuccess: () => navigate(`/computers/${computer.id}/system`),
+                    })
+                  }
+                />
+              }
+            >
+              <div {...press} tabIndex={0} className={`${sideRow} select-none`}>
+                <span className="flex-1 truncate">{computer.title}</span>
+              </div>
+            </ContextMenuArea>
           ))}
           {taken.error && (
             <p role="alert" className="px-2 text-sm text-danger">
@@ -428,16 +442,15 @@ function OfficeTaskbar({ listed }: { listed: Listed }) {
   const { t } = useI18n();
   const saved = useOfficeTaskbar();
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      <Headed heading={t('computers.taskbar.office')}>
-        <TaskbarApps
-          apps={listed.taskbar}
-          change={(apps) => saved.mutate(apps)}
-          pending={saved.isPending}
-          computers={listed.computers}
-        />
-        <SendResult sent={saved.data} error={saved.error} />
-      </Headed>
+    <div className="flex max-w-2xl flex-col gap-3">
+      <PageHead title={t('computers.taskbar.office')} />
+      <TaskbarApps
+        apps={listed.taskbar}
+        change={(apps) => saved.mutate(apps)}
+        pending={saved.isPending}
+        computers={listed.computers}
+      />
+      <SendResult sent={saved.data} error={saved.error} />
     </div>
   );
 }
@@ -489,14 +502,23 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes(MACHINE_ROUTES);
   const [renaming, setRenaming] = useState(false);
-  const press = useMenuPress();
+  const [removing, setRemoving] = useState(false);
   const docker = useEverywhere(detail.id, app).data?.hosts;
   const [search] = useSearchParams();
   const backups = useMatch('/computers/:id/backups') !== null;
   const cloud = useCloud(detail.id, backups, search.get('refused'), t);
   const guests = useMatch('/computers/:id/guests') !== null;
   const carriers = useCarriers(detail.id, guests).data;
+  const status = useSummary(detail.connected).data?.[detail.id]?.status;
   const quiet = useQuiet(detail.id);
+  const rename = (
+    <MenuItem
+      icon={Pencil}
+      label={t('computers.rename')}
+      disabled={!detail.connected}
+      onSelect={() => setRenaming(true)}
+    />
+  );
   const ignoring = {
     ignored: detail.ignored,
     set: (ignored: string[]) => quiet.mutate({ ignored }),
@@ -532,59 +554,52 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
       carriers,
       restart: <Alone id={detail.id} />,
       access: <Access detail={detail} listed={listed} />,
-      removal: (
-        <div className={card}>
-          <Removal detail={detail} />
-        </div>
-      ),
     }),
     [app, detail, listed, docker, carriers],
   );
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <ContextMenuArea
-          items={
+      <PageHead
+        title={detail.title}
+        state={
+          <>
+            <span className={`text-sm ${detail.connected ? 'text-accent' : 'text-muted'}`}>
+              {detail.connected
+                ? t('computers.connected')
+                : detail.seen_at
+                  ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(detail.seen_at)}`
+                  : t('computers.offline')}
+            </span>
+            {detail.replaced_by && (
+              <span className="text-sm text-danger">{replacedBy(detail.replaced_by, t)}</span>
+            )}
+          </>
+        }
+        under={status && <StatusSaid status={status} />}
+        menu={rename}
+        actions={
+          <ActionsMenu>
+            {rename}
+            <MenuSeparator />
             <MenuItem
-              icon={Pencil}
-              label={t('computers.rename')}
-              disabled={!detail.connected}
-              onSelect={() => setRenaming(true)}
+              icon={Trash2}
+              label={t('computers.remove')}
+              onSelect={() => setRemoving(true)}
             />
-          }
-        >
-          <h1 {...press} className="text-lg font-semibold select-none [-webkit-touch-callout:none]">
-            {detail.title}
-          </h1>
-        </ContextMenuArea>
-        {renaming && <TitleDialog computer={detail} onClose={() => setRenaming(false)} />}
-        <span className={`text-sm ${detail.connected ? 'text-accent' : 'text-muted'}`}>
-          {detail.connected
-            ? t('computers.connected')
-            : detail.seen_at
-              ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(detail.seen_at)}`
-              : t('computers.offline')}
-        </span>
-        {detail.replaced_by && (
-          <span className="text-sm text-danger">{replacedBy(detail.replaced_by, t)}</span>
-        )}
-      </div>
-      <nav
-        aria-label={t('machine.pages')}
-        className="flex flex-wrap gap-1 border-b border-line pb-2"
-      >
-        {/* Absolute: under the `:id/*` splat a relative link resolves against the open tab. */}
-        {MACHINE_PAGES.filter((page) => !page.base || base).map((page) => (
-          <NavLink
-            key={page.path}
-            to={`/computers/${detail.id}${page.path && `/${page.path}`}`}
-            end={page.path === ''}
-            className={tab}
-          >
-            {t(page.label)}
-          </NavLink>
-        ))}
-      </nav>
+          </ActionsMenu>
+        }
+      />
+      {renaming && <TitleDialog computer={detail} onClose={() => setRenaming(false)} />}
+      {removing && <RemoveDialog computer={detail} onClose={() => setRemoving(false)} />}
+      <TabLinks
+        label={t('machine.pages')}
+        // Absolute: under the `:id/*` splat a relative link resolves against the open tab.
+        links={MACHINE_PAGES.filter((page) => !page.base || base).map((page) => ({
+          to: `/computers/${detail.id}${page.path && `/${page.path}`}`,
+          end: page.path === '',
+          label: t(page.label),
+        }))}
+      />
       <MachineSlots value={{ ...slots, cloud, ignoring, site }}>
         <Placed base={`/computers/${detail.id}`}>{pages}</Placed>
       </MachineSlots>
@@ -651,6 +666,8 @@ function PeopleList({ detail, people }: { detail: Detail; people: People }) {
   const everyone = usePeople();
   const added = usePersonAdded(detail.id, people);
   const removed = usePersonRemoved(detail.id, people);
+  const press = useMenuPress();
+  const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState('');
   const listed: Person[] = detail[people];
   const words = PEOPLE[people];
@@ -658,53 +675,62 @@ function PeopleList({ detail, people }: { detail: Detail; people: People }) {
     (person) => !listed.some((each) => each.id === person.id),
   );
   const failed = added.error ?? removed.error;
+  const close = () => {
+    added.reset();
+    setChosen('');
+    setAdding(false);
+  };
   const add = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen) added.mutate(Number(chosen), { onSuccess: () => setChosen('') });
+    if (chosen) added.mutate(Number(chosen), { onSuccess: close });
   };
   return (
-    <Headed heading={t(words.heading)}>
+    <Headed
+      heading={t(words.heading)}
+      action={
+        !adding && (
+          <Button disabled={others.length === 0} onClick={() => setAdding(true)}>
+            {t(words.add)}
+          </Button>
+        )
+      }
+    >
+      {adding && (
+        <form onSubmit={add} className={inline}>
+          <Picker
+            label={t(words.add)}
+            value={chosen}
+            options={[
+              ['', ''],
+              ...others.map((person): [string, string] => [String(person.id), person.name]),
+            ]}
+            onChange={setChosen}
+          />
+          <Button onClick={close}>{t('tree.cancel')}</Button>
+          <Button type="submit" tone="primary" disabled={!chosen || added.isPending}>
+            {t('computers.manager.addButton')}
+          </Button>
+        </form>
+      )}
       <ul className="flex flex-col gap-1 text-sm">
         {listed.map((person) => (
-          <li key={person.id} className="flex items-center gap-2">
-            <span className="flex-1 truncate">
+          <ContextMenuArea
+            key={person.id}
+            items={
+              <MenuItem
+                icon={Trash2}
+                label={t(words.remove)}
+                disabled={(words.keepsOne && listed.length === 1) || removed.isPending}
+                onSelect={() => removed.mutate(person.id)}
+              />
+            }
+          >
+            <li {...press} tabIndex={0} className="truncate rounded px-2 py-1 select-none">
               {person.name} <span className="text-muted">{person.email}</span>
-            </span>
-            <IconButton
-              label={`${t(words.remove)}: ${person.name}`}
-              title={t(words.remove)}
-              disabled={(words.keepsOne && listed.length === 1) || removed.isPending}
-              onClick={() => removed.mutate(person.id)}
-            >
-              <Trash2 size={14} aria-hidden />
-            </IconButton>
-          </li>
+            </li>
+          </ContextMenuArea>
         ))}
       </ul>
-      <form onSubmit={add} className={inline}>
-        <div className={inlineField}>
-          <Labelled label={t(words.add)}>
-            {(labelled) => (
-              <select
-                id={labelled}
-                value={chosen}
-                onChange={(event) => setChosen(event.target.value)}
-                className={field}
-              >
-                <option value="" />
-                {others.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Labelled>
-        </div>
-        <button type="submit" className={button} disabled={!chosen || added.isPending}>
-          {t('computers.manager.addButton')}
-        </button>
-      </form>
       {failed && (
         <p role="alert" className="text-sm text-danger">
           {refusalText(failed, t)}
@@ -725,14 +751,9 @@ function Workstation({ detail, listed }: { detail: Detail; listed: Listed }) {
       <Headed
         heading={t('computers.taskbar')}
         action={
-          <button
-            type="button"
-            className={button}
-            disabled={changed.isPending}
-            onClick={() => taskbar(own ? null : listed.taskbar)}
-          >
+          <Button disabled={changed.isPending} onClick={() => taskbar(own ? null : listed.taskbar)}>
             {t(own ? 'computers.taskbar.followOffice' : 'computers.taskbar.own')}
-          </button>
+          </Button>
         }
       >
         {own ? (
@@ -799,14 +820,9 @@ function SecretPart({ detail, secret, at }: { detail: Detail; secret: Secret; at
       action={
         at &&
         !opened.data && (
-          <button
-            type="button"
-            className={button}
-            disabled={opened.isPending}
-            onClick={() => opened.mutate(secret)}
-          >
+          <Button disabled={opened.isPending} onClick={() => opened.mutate(secret)}>
             {t('computers.secret.show')}
-          </button>
+          </Button>
         )
       }
     >
@@ -856,23 +872,6 @@ function TitleDialog({ computer, onClose }: { computer: Computer; onClose: () =>
       renamed={useTitled(computer.id, t)}
       onClose={onClose}
     />
-  );
-}
-
-function Removal({ detail }: { detail: Detail }) {
-  const { t } = useI18n();
-  const [asking, setAsking] = useState(false);
-  return (
-    <Headed
-      heading={t('computers.remove')}
-      action={
-        <button type="button" className={dangerButton} onClick={() => setAsking(true)}>
-          {t('computers.remove.button')}
-        </button>
-      }
-    >
-      {asking && <RemoveDialog computer={detail} onClose={() => setAsking(false)} />}
-    </Headed>
   );
 }
 
@@ -937,13 +936,13 @@ function AddDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal heading={t('computers.add')} wide onClose={onClose}>
       {!made && (
-        <Choice
+        <Picker
           label={t('watches.machine')}
           value={system}
-          change={setSystem}
+          onChange={setSystem}
           options={[
-            ['os', 'watches.machine.os'],
-            ['other', 'watches.machine.other'],
+            ['os', t('watches.machine.os')],
+            ['other', t('watches.machine.other')],
           ]}
         />
       )}
@@ -1012,42 +1011,41 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Choice
+        <Picker
           label={t('computers.install.role')}
           value={answers.role}
-          change={(value) => set('role', value)}
+          onChange={(value) => set('role', value)}
           options={[
-            ['workstation', 'computers.install.role.workstation'],
-            ['server', 'computers.install.role.server'],
+            ['workstation', t('computers.install.role.workstation')],
+            ['server', t('computers.install.role.server')],
           ]}
         />
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">{t('computers.install.hostname')}</span>
-          <input
+          <Input
             value={answers.hostname}
             onChange={(event) => set('hostname', event.target.value)}
             placeholder={t('computers.install.hostname.auto')}
             pattern="[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?"
-            className={field}
           />
         </label>
-        <Choice
+        <Picker
           label={t('computers.install.language')}
           value={answers.language}
-          change={(value) => set('language', value)}
+          onChange={(value) => set('language', value)}
           options={[
-            ['hr', 'computers.install.language.hr'],
-            ['en', 'computers.install.language.en'],
+            ['hr', t('computers.install.language.hr')],
+            ['en', t('computers.install.language.en')],
           ]}
         />
-        <Choice
+        <Picker
           label={t('computers.install.keyboard')}
           value={answers.keyboard}
-          change={(value) => set('keyboard', value)}
+          onChange={(value) => set('keyboard', value)}
           options={[
-            ['', 'computers.install.keyboard.language'],
-            ['hr', 'computers.install.keyboard.hr'],
-            ['us', 'computers.install.keyboard.us'],
+            ['', t('computers.install.keyboard.language')],
+            ['hr', t('computers.install.keyboard.hr')],
+            ['us', t('computers.install.keyboard.us')],
           ]}
         />
         <div className="sm:col-span-2">
@@ -1066,17 +1064,16 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
           <>
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('computers.install.wifi')}</span>
-              <input
+              <Input
                 value={answers.wifi}
                 onChange={(event) => set('wifi', event.target.value)}
                 maxLength={32}
-                className={field}
               />
             </label>
             {answers.wifi && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-muted">{t('computers.install.wifiPassword')}</span>
-                <input
+                <Input
                   type="password"
                   value={answers.wifi_password}
                   onChange={(event) => set('wifi_password', event.target.value)}
@@ -1084,7 +1081,6 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
                   maxLength={64}
                   required
                   autoComplete="off"
-                  className={field}
                 />
               </label>
             )}
@@ -1092,7 +1088,7 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
         )}
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">{t('computers.install.password')}</span>
-          <input
+          <Input
             type="password"
             value={answers.password}
             onChange={(event) => set('password', event.target.value)}
@@ -1100,42 +1096,37 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
             maxLength={128}
             required
             autoComplete="new-password"
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">{t('computers.install.passwordAgain')}</span>
-          <input
+          <Input
             type="password"
             value={again}
             onChange={(event) => setAgain(event.target.value)}
             required
             autoComplete="new-password"
             aria-invalid={differ && again !== ''}
-            className={field}
           />
         </label>
       </div>
       {answers.role === 'server' && (
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">{t('computers.install.sshKey')}</span>
-          <textarea
+          <TextArea
             value={keys}
             onChange={(event) => setKeys(event.target.value)}
             rows={3}
             placeholder="ssh-ed25519 AAAA… / https://github.com/…keys"
-            className={`${field} font-mono`}
+            className="font-mono"
           />
         </label>
       )}
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={answers.erase}
-          onChange={(event) => set('erase', event.target.checked)}
-        />
-        {t('computers.install.erase')}
-      </label>
+      <Check
+        label={t('computers.install.erase')}
+        checked={answers.erase}
+        onChange={(checked) => set('erase', checked)}
+      />
       {differ && again !== '' && (
         <p role="alert" className="text-sm text-danger">
           {t('computers.install.passwordDiffers')}
@@ -1147,50 +1138,12 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" className={button} onClick={onClose}>
-          {t('tree.cancel')}
-        </button>
-        <button
-          type="submit"
-          className={primaryButton}
-          disabled={install.isPending || differ || unaddressed}
-        >
+        <Button onClick={onClose}>{t('tree.cancel')}</Button>
+        <Button type="submit" tone="primary" disabled={install.isPending || differ || unaddressed}>
           {t('computers.install.make')}
-        </button>
+        </Button>
       </div>
     </form>
-  );
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  change,
-  options,
-}: {
-  label: string;
-  value: T;
-  change: (value: T) => void;
-  options: [T, MessageKey][];
-}) {
-  const { t } = useI18n();
-  return (
-    <Labelled label={label}>
-      {(labelled) => (
-        <select
-          id={labelled}
-          value={value}
-          onChange={(event) => change(event.target.value as T)}
-          className={field}
-        >
-          {options.map(([option, word]) => (
-            <option key={option} value={option}>
-              {t(word)}
-            </option>
-          ))}
-        </select>
-      )}
-    </Labelled>
   );
 }
 
@@ -1216,9 +1169,9 @@ function Ready({ made, onClose }: { made: Made; onClose: () => void }) {
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={primaryButton} onClick={() => saved(made.conf)}>
+        <Button tone="primary" onClick={() => saved(made.conf)}>
           {t('computers.install.download')}
-        </button>
+        </Button>
         <span className="text-muted">{t('computers.install.onStick')}</span>
       </div>
       {sticks.data && (
@@ -1243,9 +1196,7 @@ function Ready({ made, onClose }: { made: Made; onClose: () => void }) {
         </p>
       )}
       <div className="flex justify-end">
-        <button type="button" className={button} onClick={onClose}>
-          {t('computers.close')}
-        </button>
+        <Button onClick={onClose}>{t('computers.close')}</Button>
       </div>
     </div>
   );

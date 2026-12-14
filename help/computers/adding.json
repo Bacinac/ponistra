@@ -4,8 +4,8 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/computers/page.tsx#Asked": "ab13cdd5892e",
-    "frontend/src/computers/page.tsx#Ready": "481838da7b4b",
+    "frontend/src/computers/page.tsx#Asked": "91979a566b77",
+    "frontend/src/computers/page.tsx#Ready": "e83fc0ab2785",
     "backend/apps/computers/install.py#answers": "40cc4276e81d",
     "backend/apps/computers/install.py#install": "ba2d0dd6a438",
     "backend/apps/computers/install.py#sticks": "94f751910e6d",

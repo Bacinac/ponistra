@@ -1,6 +1,6 @@
 import { FileText, Pause, Pencil, Play, Trash2, Zap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
@@ -9,8 +9,8 @@ import { useI18n } from '../i18n';
 import { Load } from '../machines/Load';
 import { shown } from '../machines/names';
 import { Rename } from '../machines/Rename';
-import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
-import { useMenuPress } from '../press';
+import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
+import { PageHead, runActions, RunButtons } from '../pageHead';
 import { Fact, Facts, table, useFormats } from '../machines/parts';
 import { BackLink, Button, Tabs } from '../controls';
 import { button } from '../styles';
@@ -67,8 +67,6 @@ function Parts({ host, container }: { host: string; container: Detail }) {
   const renamed = useDockerChange((title: string) =>
     rename(host, 'container', container.name, title),
   );
-  const press = useMenuPress();
-  const tab = useSearchParams()[0].get('tab') ?? undefined;
   const { state } = container;
   const running = state === 'running';
   const paused = state === 'paused';
@@ -76,85 +74,72 @@ function Parts({ host, container }: { host: string; container: Detail }) {
   const busy = acted.isPending || removed.isPending;
   const failure = acted.error ?? removed.error;
   const run = (action: string) => () => acted.mutate(action);
+  const renameItem = (
+    <MenuItem icon={Pencil} label={t('computers.rename')} onSelect={() => setRenaming(true)} />
+  );
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <ContextMenuArea
-            items={
-              <MenuItem
-                icon={Pencil}
-                label={t('computers.rename')}
-                onSelect={() => setRenaming(true)}
-              />
-            }
-          >
-            <h2
-              {...press}
-              className="flex items-center gap-3 text-lg font-semibold select-none [-webkit-touch-callout:none]"
-            >
-              <span className="truncate">{shown(container)}</span>
-              <StateLabel container={container} />
-            </h2>
-          </ContextMenuArea>
-          {renaming && (
-            <Rename
-              title={container.title ?? ''}
-              name={container.name}
-              renamed={renamed}
-              said={(error) => dockerError(error, t)}
-              onClose={() => setRenaming(false)}
+      <PageHead
+        title={shown(container)}
+        state={<StateLabel container={container} />}
+        under={[container.project, container.image].filter(Boolean).join(' · ')}
+        menu={renameItem}
+        actions={
+          <>
+            <Button disabled={!running} onClick={() => setOpen({ type: 'shell', container })}>
+              {t('docker.shell')}
+            </Button>
+            <RunButtons
+              actions={runActions(
+                t,
+                { start: busy || alive, restart: busy || !alive, stop: busy || !alive },
+                (action) => acted.mutate(action),
+              )}
             />
-          )}
-          <p className="truncate text-sm text-muted">
-            {[container.project, container.image].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={!running} onClick={() => setOpen({ type: 'shell', container })}>
-            {t('docker.shell')}
-          </Button>
-          <Button disabled={busy || alive} onClick={run('start')}>
-            {t('docker.start')}
-          </Button>
-          <Button disabled={busy || !alive} onClick={run('restart')}>
-            {t('docker.restart')}
-          </Button>
-          <Button disabled={busy || !alive} onClick={run('stop')}>
-            {t('docker.stop')}
-          </Button>
-          <ActionsMenu>
-            {paused ? (
+            <ActionsMenu>
+              {renameItem}
+              <MenuSeparator />
+              {paused ? (
+                <MenuItem
+                  icon={Play}
+                  label={t('docker.unpause')}
+                  disabled={busy}
+                  onSelect={run('unpause')}
+                />
+              ) : (
+                <MenuItem
+                  icon={Pause}
+                  label={t('docker.pause')}
+                  disabled={busy || !running}
+                  onSelect={run('pause')}
+                />
+              )}
               <MenuItem
-                icon={Play}
-                label={t('docker.unpause')}
-                disabled={busy}
-                onSelect={run('unpause')}
+                icon={Zap}
+                label={t('docker.kill')}
+                disabled={busy || !alive}
+                onSelect={() => setAsking('kill')}
               />
-            ) : (
+              <MenuSeparator />
               <MenuItem
-                icon={Pause}
-                label={t('docker.pause')}
-                disabled={busy || !running}
-                onSelect={run('pause')}
+                icon={Trash2}
+                label={t('docker.remove')}
+                disabled={busy || alive}
+                onSelect={() => setAsking('remove')}
               />
-            )}
-            <MenuItem
-              icon={Zap}
-              label={t('docker.kill')}
-              disabled={busy || !alive}
-              onSelect={() => setAsking('kill')}
-            />
-            <MenuSeparator />
-            <MenuItem
-              icon={Trash2}
-              label={t('docker.remove')}
-              disabled={busy || alive}
-              onSelect={() => setAsking('remove')}
-            />
-          </ActionsMenu>
-        </div>
-      </div>
+            </ActionsMenu>
+          </>
+        }
+      />
+      {renaming && (
+        <Rename
+          title={container.title ?? ''}
+          name={container.name}
+          renamed={renamed}
+          said={(error) => dockerError(error, t)}
+          onClose={() => setRenaming(false)}
+        />
+      )}
       {failure && (
         <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(failure, t)}</p>
       )}
@@ -164,9 +149,7 @@ function Parts({ host, container }: { host: string; container: Detail }) {
         </section>
       )}
       <Tabs
-        key={tab}
         label={shown(container)}
-        initial={tab}
         tabs={[
           {
             id: 'logs',

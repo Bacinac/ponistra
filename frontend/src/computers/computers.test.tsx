@@ -50,14 +50,15 @@ const office = [
 const quiet = {
   causes: [],
   cpu: 12.5,
-  memory: 40,
+  memory: { used: 4e9, total: 10e9 },
   network: 2048,
-  disk: { name: '/var', share: 30, full: false },
+  disk: { name: '/var', used: 30e9, size: 100e9, share: 30, full: false },
   history: { cpu: [10, 12.5], memory: [39, 40], network: [1024, 2048] },
   guests: null,
   backup: null,
   copies: null,
   alone: '',
+  status: [],
 };
 
 const desk = {
@@ -114,11 +115,57 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
   await user.click(screen.getByRole('button', { name: 'Prikaži' }));
   expect(await screen.findByText('5555')).toBeTruthy();
 
+  await user.click(await screen.findByRole('button', { name: 'Novi upravitelj' }));
   await user.selectOptions(await screen.findByLabelText('Novi upravitelj'), 'Ana Horvat');
   await user.click(screen.getByRole('button', { name: 'Dodaj' }));
   await waitFor(() => expect(added).toEqual([{ user: 2 }]));
-  const last = screen.getByRole('button', { name: 'Ukloni upravitelja: Ivo Bošković' });
-  expect((last as HTMLButtonElement).disabled).toBe(true);
+  const managers = within(screen.getByRole('region', { name: 'Upravitelji' }));
+  fireEvent.contextMenu(managers.getByText(/Ivo Bošković/));
+  const last = await screen.findByRole('menuitem', { name: 'Ukloni upravitelja' });
+  expect(last.getAttribute('aria-disabled')).toBe('true');
+});
+
+test("a waiting code and a computer without managers carry their actions in the row's menu", async () => {
+  const calls: string[] = [];
+  serve({
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'GET /api/computers': () => ({
+      computers: [],
+      orphaned: [{ ...computer, id: OLD, title: 'Skladište' }],
+      codes: [
+        {
+          id: 9,
+          hint: '7Q4K',
+          made_at: '2026-12-14T10:00:00Z',
+          expires_at: '2026-12-15T10:00:00Z',
+        },
+      ],
+      can_add: false,
+      order: [],
+      taskbar: office,
+    }),
+    'DELETE /api/computers/codes/:id': (_request, params) => {
+      calls.push(`delete ${params.id}`);
+      return new Response(null, { status: 204 });
+    },
+    'POST /api/computers/:id/take': (_request, params) => {
+      calls.push(`take ${params.id}`);
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { user } = open('/computers');
+
+  const codes = within(await screen.findByRole('region', { name: 'Kodovi koji čekaju' }));
+  expect(codes.queryByRole('button')).toBeNull();
+  fireEvent.contextMenu(codes.getByText('…7Q4K'));
+  await user.click(await screen.findByRole('menuitem', { name: 'Obriši kod' }));
+  await waitFor(() => expect(calls).toEqual(['delete 9']));
+
+  const orphaned = within(screen.getByRole('region', { name: 'Bez upravitelja' }));
+  expect(orphaned.queryByRole('button')).toBeNull();
+  fireEvent.contextMenu(orphaned.getByText('Skladište'));
+  await user.click(await screen.findByRole('menuitem', { name: 'Preuzmi' }));
+  await waitFor(() => expect(calls).toEqual(['delete 9', `take ${OLD}`]));
 });
 
 test('an administrator makes a stick: the answers, then the code and install.conf to save', async () => {
@@ -292,7 +339,8 @@ test('the list says what each computer is and what slows it; removing it offers 
   expect(await within(side).findByText('Ponistra OS 0.3.4 · stabilni')).toBeTruthy();
   expect(await within(side).findByText('Zagušeno')).toBeTruthy();
 
-  await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
+  await user.click((await screen.findAllByRole('button', { name: 'Radnje' }))[0]);
+  await user.click(await screen.findByRole('menuitem', { name: 'Ukloni iz Ponistre' }));
   const dialog = await screen.findByRole('alertdialog');
   expect(within(dialog).getByText(/jedina kopija/)).toBeTruthy();
   await user.click(within(dialog).getByRole('button', { name: 'Otvori ključ' }));
@@ -340,6 +388,7 @@ test("a manager names a workstation's users and gives it a taskbar of its own", 
   });
   const { user } = open(`/computers/${ID}/system`);
 
+  await user.click(await screen.findByRole('button', { name: 'Novi korisnik' }));
   const newUser = await screen.findByRole('combobox', { name: 'Novi korisnik' });
   await within(newUser).findByRole('option', { name: 'Ana Horvat' });
   await user.selectOptions(newUser, 'Ana Horvat');
@@ -423,7 +472,8 @@ test('removing the last computer from its page leaves an empty list, not a refus
   });
   const { user } = open(`/computers/${ID}/system`);
 
-  await user.click(await screen.findByRole('button', { name: 'Ukloni' }));
+  await user.click((await screen.findAllByRole('button', { name: 'Radnje' }))[0]);
+  await user.click(await screen.findByRole('menuitem', { name: 'Ukloni iz Ponistre' }));
   const dialog = await screen.findByRole('alertdialog');
   await user.click(within(dialog).getByRole('button', { name: 'Ukloni' }));
   expect(await screen.findByText('Nema računala kojima upravljate.')).toBeTruthy();
@@ -562,6 +612,12 @@ test('the first page shows what cannot wait, then a line for every computer and 
         guests: { running: 2, total: 3 },
         backup: { set: true, last: hoursAgo(3), failed: 1 },
         alone: 'disconnected',
+        status: [
+          { part: 'alone', count: 1 },
+          { part: 'critical', count: 1 },
+          { part: 'warning', count: 2 },
+          { part: 'down', count: 1 },
+        ],
         copies: {
           standby: 1,
           last: hoursAgo(2),
@@ -585,6 +641,11 @@ test('the first page shows what cannot wait, then a line for every computer and 
         { host: 'nas', name: 'nas', failed: [], counts: { total: 4, running: 4, failed: 0 } },
       ],
     }),
+    'GET /api/computers/c/agent/v1/alerts': () => [],
+    'GET /api/computers/c/agent/v1/machine': () => ({}),
+    'GET /api/computers/c/agent/v1/hardware': () => ({ disks: [], pools: [] }),
+    'GET /api/computers/c/agent/v1/tasks': () => [],
+    'GET /api/computers/c/agent/v1/guests/web/updates': () => ({}),
   });
   open('/computers', { is_admin: true });
 
@@ -598,17 +659,18 @@ test('the first page shows what cannot wait, then a line for every computer and 
     'blagajna',
   ]);
   const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
+  // Each in the line a fault has everywhere; a failed backup is told by the machine's own alert.
+  await urgent.findAllByRole('button', { name: 'Zanemari' });
   expect(urgent.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
-    'cvorsda fails SMART',
-    'cvorGuest web waits for a restart',
-    'cvorFrom an older agent',
-    'cvorSigurnosna kopija: Neuspjelo: 1',
-    'cvorPričuvna instalacija nije spojena.',
-    'cvorVodi drugo računalo: web → pair-b',
-    'cvorVodi kopije: files',
-    'cvorZadržan web (the copy has run on pair-b)',
-    'dvorNije povezano',
-    'cvor / dokKontejneri koji ne rade: Baza',
+    expect.stringMatching(/^Kritičnocvor · sda fails SMART\d/),
+    expect.stringMatching(/^Upozorenjecvor · Guest web waits for a restart\d.*Zanemari$/),
+    expect.stringMatching(/^Upozorenjecvor · From an older agent\d.*Zanemari$/),
+    'Kritičnocvor · Pričuvna instalacija nije spojena.',
+    'Upozorenjecvor · Vodi drugo računalo: web → pair-b',
+    'Upozorenjecvor · Vodi kopije: files',
+    'Upozorenjecvor · Zadržan web (the copy has run on pair-b)',
+    expect.stringMatching(/^Kritičnodvor · Nije povezano26\. stu 2026\./),
+    'Kritičnocvor / dok · Kontejneri koji ne rade: Baza',
   ]);
   // A line opens the page its fault is settled on, the overview where the agent names no kind.
   expect(
@@ -618,9 +680,9 @@ test('the first page shows what cannot wait, then a line for every computer and 
       .map((each) => within(each).getAllByRole('link')[0].getAttribute('href')),
   ).toEqual([
     '/computers/c/storage',
-    '/computers/c/guests/web',
+    '/computers/c/guests/web?tab=details',
     '/computers/c',
-    '/computers/c/backups',
+    '/health',
   ]);
   expect(urgent.getByRole('link', { name: 'Baza' }).getAttribute('href')).toBe(
     '/computers/containers/c/dok/c/baza',
@@ -630,8 +692,19 @@ test('the first page shows what cannot wait, then a line for every computer and 
   expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
   expect(tile(cvor, /^Gosti\s*2 \/ 3/).getAttribute('href')).toBe('/computers/c/guests');
   expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata/)).toBeTruthy();
+  expect(tile(cvor, /^Memorija\s*4,00 \/ 10,00 GB/)).toBeTruthy();
+  expect(tile(cvor, /^Disk\s*30,00 \/ 100,00 GB/).getAttribute('href')).toBe(
+    '/computers/c/storage',
+  );
+
+  expect(
+    within(cvor).getByText(
+      'Ponistra ne bi radila bez njega · Kritična upozorenja: 1 · Upozorenja: 2 · Gosti koji ne rade: 1',
+    ),
+  ).toBeTruthy();
 
   const arhiva = screen.getByRole('article', { name: 'arhiva' });
+  expect(within(arhiva).getByText('Sve radi')).toBeTruthy();
   expect(tile(arhiva, /^Procesor\s*—/)).toBeTruthy();
   expect(tile(arhiva, /^Gosti\s*—/)).toBeTruthy();
   const dvor = screen.getByRole('article', { name: 'dvor' });
@@ -688,6 +761,8 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
   const copies = await screen.findByRole('region', { name: 'Pričuvne kopije na ovom računalu' });
   expect(within(copies).getByText('Mail')).toBeTruthy();
   expect(within(copies).queryByRole('button', { name: 'Pokreni pričuvu' })).toBeNull();
+  // The head of the computer's page says how it stands in one line.
+  expect(await screen.findByText('Sve radi')).toBeTruthy();
 });
 
 test('the guests that carry Ponistra stand first, in a group of their own, with their roles', async () => {

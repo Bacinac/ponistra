@@ -1,17 +1,18 @@
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { ClearedAlerts } from './Alerts';
-import { useHealth, useMachine, type Machine } from './api';
+import { useMachine, type Machine } from './api';
 import { Image } from './Image';
 import { Interfaces } from './Interfaces';
-import { card, Fact, Facts, Failure, HealthPill, Loaded, useFormats } from './parts';
+import { card, Fact, Facts, Loaded, useFormats } from './parts';
 import { Ponistra, RenameMachine } from './Ponistra';
 import { useRestart } from './Restart';
 import { Sensors } from './Sensors';
 import { useSlots } from './slots';
 import { Tasks } from './Tasks';
-import { Button } from '../controls';
+import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 
 /** The machine itself: what it is and what it runs beside how warm it is, its link to Ponistra and
  * who may manage it, then what was done on it. A desktop, which has no page of its network, shows
@@ -20,7 +21,7 @@ import { Button } from '../controls';
 export function System() {
   const { t } = useI18n();
   const machine = useMachine();
-  const { access, removal } = useSlots();
+  const { access } = useSlots();
   return (
     <div className="@container flex flex-col gap-4">
       <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
@@ -61,7 +62,6 @@ export function System() {
           <ClearedAlerts />
         </>
       )}
-      {removal}
     </div>
   );
 }
@@ -77,7 +77,6 @@ const filled = (value: string | undefined) => !!value && !UNFILLED.test(value.tr
 function MachinePart({ machine }: { machine: Machine }) {
   const { t } = useI18n();
   const format = useFormats();
-  const health = useHealth();
   const [renaming, setRenaming] = useState(false);
   const restart = useRestart(machine);
   const { hardware, security } = machine;
@@ -92,10 +91,19 @@ function MachinePart({ machine }: { machine: Machine }) {
       <Headed
         heading={t('machine.machine')}
         action={
-          <div className="flex flex-wrap gap-2">
-            {restart.button}
-            <Button onClick={() => setRenaming(true)}>{t('machine.rename')}</Button>
-          </div>
+          <ActionsMenu>
+            <MenuItem
+              icon={Pencil}
+              label={t('machine.rename')}
+              onSelect={() => setRenaming(true)}
+            />
+            {restart.item && (
+              <>
+                <MenuSeparator />
+                {restart.item}
+              </>
+            )}
+          </ActionsMenu>
         }
       >
         {restart.said}
@@ -103,13 +111,6 @@ function MachinePart({ machine }: { machine: Machine }) {
           <RenameMachine current={machine.hostname} onClose={() => setRenaming(false)} />
         )}
         <Facts>
-          <Fact label="machine.health">
-            {health.data ? (
-              <HealthPill state={health.data.state} />
-            ) : (
-              <Failure error={health.error} />
-            )}
-          </Fact>
           <Fact label="machine.hostname">{machine.hostname}</Fact>
           <Fact label="machine.bootedAt">{format.date(machine.booted_at)}</Fact>
           <Fact label="machine.hardware">

@@ -5,7 +5,6 @@ import {
   underway,
   unsupported,
   useGuests,
-  useHealth,
   useHistory,
   useMachine,
   useGuestUsage,
@@ -15,7 +14,7 @@ import {
 import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
 import { shown as shownAs } from './names';
-import { card, Fact, Facts, Failure, HealthPill, Loaded, Pill, useFormats } from './parts';
+import { card, Fact, Facts, Failure, Loaded, Pill, useFormats, useGuestWords } from './parts';
 import { Sampled } from './Pressure';
 import { Outdated } from './Resources';
 import { useSlots } from './slots';
@@ -33,10 +32,7 @@ export function Overview() {
       <Loaded query={machine}>
         {({ hardware, os }) => (
           <>
-            <div className="flex flex-wrap gap-4 empty:hidden *:min-w-72 *:flex-1">
-              <Alerts />
-              <Faults />
-            </div>
+            <Alerts />
             {os.variant === 'base' && <Allotted />}
             <section aria-label={t('machine.page.pressure')}>
               <Sampled query={history}>
@@ -101,44 +97,6 @@ function Allotted() {
   );
 }
 
-function Faults() {
-  const { t } = useI18n();
-  const health = useHealth();
-  if (!health.data) return <Failure error={health.error} />;
-  const { state, faults, failed_units: units } = health.data;
-  if (state === 'green' && faults.length === 0 && units.length === 0) return null;
-  return (
-    <section className={card} aria-label={t('machine.health')}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{t('machine.health')}</h2>
-        <HealthPill state={state} />
-      </div>
-      {faults.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
-          {faults.map((fault) => (
-            <li key={fault.name}>
-              <span className="font-medium">{fault.name}</span>
-              <span className="text-muted"> · {fault.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {units.length > 0 && (
-        <div className="flex flex-col gap-1 text-sm">
-          <h3 className="text-muted">{t('machine.health.failedUnits')}</h3>
-          <ul className="flex flex-wrap gap-1.5">
-            {units.map((unit) => (
-              <li key={unit}>
-                <Pill tone="bad">{unit}</Pill>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-}
-
 /** Whether a guest should run and does not: one that does not start with the machine was stopped
  * on purpose, and one a restore replaced only waits to be deleted. */
 function down(guest: Guest): boolean {
@@ -148,6 +106,7 @@ function down(guest: Guest): boolean {
 
 function DownGuests() {
   const { t } = useI18n();
+  const words = useGuestWords();
   const guests = useGuests();
   const standbys = useStandbys();
   if (!guests.data) return <Failure error={guests.error} />;
@@ -167,7 +126,7 @@ function DownGuests() {
               >
                 {shownAs(guest)}
               </Link>
-              <Pill tone={statusTone(guest)}>{guest.status}</Pill>
+              <Pill tone={statusTone(guest)}>{words.status(guest.status)}</Pill>
               {held && <Held reason={held} />}
               {guest.error && <span className="text-danger">{guest.error}</span>}
             </li>

@@ -2,13 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { getFreshJson } from '../api';
-import { Labelled } from '../dialogs';
+import { Picker } from '../dialogs';
 import { inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { MODULES } from '../modules';
-import { IconButton } from '../controls';
-import { button, field, primaryButton } from '../styles';
+import { Button, IconButton, Input } from '../controls';
 import { refusalText, type App, type AppKind, type Computer } from './data';
 
 /** What the machine's taskbar holds at most (ponistra-os `agent/API.md`, Taskbar). */
@@ -114,14 +113,9 @@ export function TaskbarApps({
         />
       ) : (
         <div>
-          <button
-            type="button"
-            className={button}
-            disabled={pending || apps.length >= MOST}
-            onClick={() => setAdding(true)}
-          >
+          <Button disabled={pending || apps.length >= MOST} onClick={() => setAdding(true)}>
             {t('computers.app.add')}
-          </button>
+          </Button>
         </div>
       )}
     </>
@@ -182,20 +176,20 @@ function Adding({
   };
   return (
     <form onSubmit={submit} className={inline}>
-      <Pick
+      <Picker
         label={t('computers.app.kind')}
         value={kind}
-        change={(value) => setKind(value as AppKind)}
+        onChange={setKind}
         options={KINDS.filter(([each]) => each !== 'player' || !player).map(([each, word]) => [
           each,
           t(word),
         ])}
       />
       {kind === 'ponistra-path' && (
-        <Pick
+        <Picker
           label={t('computers.app.page')}
           value={page}
-          change={setPage}
+          onChange={setPage}
           options={MODULES.map((each) => [
             each.id,
             each.id === 'today' ? 'Ponistra' : t(`rail.${each.id}` as MessageKey),
@@ -204,19 +198,19 @@ function Adding({
       )}
       {kind === 'guest' && (
         <>
-          <Pick
+          <Picker
             label={t('computers.app.server')}
             value={host}
-            change={(value) => {
+            onChange={(value) => {
               setHost(value);
               setGuest('');
             }}
             options={servers.map((each) => [each.id, each.title])}
           />
-          <Pick
+          <Picker
             label={t('computers.app.guest')}
             value={guest}
-            change={setGuest}
+            onChange={setGuest}
             options={[
               ['', ''],
               ...(guests.data ?? []).map((each): [string, string] => [each.name, each.name]),
@@ -228,76 +222,35 @@ function Adding({
         <>
           <label className={inlineField}>
             <span className="text-muted">{t('computers.app.name')}</span>
-            <input
+            <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
               maxLength={40}
-              className={field}
             />
           </label>
           <label className={inlineField}>
             <span className="text-muted">{t('computers.app.address')}</span>
-            <input
+            <Input
               type="url"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               required
               pattern="https://.+"
               placeholder="https://"
-              className={field}
             />
           </label>
         </>
       )}
-      <button type="button" className={button} onClick={done}>
-        {t('tree.cancel')}
-      </button>
-      <button
-        type="submit"
-        className={primaryButton}
-        disabled={kind === 'guest' && (!host || !guest)}
-      >
+      <Button onClick={done}>{t('tree.cancel')}</Button>
+      <Button type="submit" tone="primary" disabled={kind === 'guest' && (!host || !guest)}>
         {t('computers.app.addButton')}
-      </button>
+      </Button>
       {guests.error && (
         <p role="alert" className="basis-full text-sm text-danger">
           {refusalText(guests.error, t)}
         </p>
       )}
     </form>
-  );
-}
-
-function Pick({
-  label,
-  value,
-  change,
-  options,
-}: {
-  label: string;
-  value: string;
-  change: (value: string) => void;
-  options: [string, string][];
-}) {
-  return (
-    <div className={inlineField}>
-      <Labelled label={label}>
-        {(labelled) => (
-          <select
-            id={labelled}
-            value={value}
-            onChange={(event) => change(event.target.value)}
-            className={field}
-          >
-            {options.map(([option, word]) => (
-              <option key={option} value={option}>
-                {word}
-              </option>
-            ))}
-          </select>
-        )}
-      </Labelled>
-    </div>
   );
 }

@@ -6,7 +6,7 @@
 
 ### What the computer is
 
-1. Open {t:machine.page.system}. {t:machine.machine} gives its {t:machine.hostname} and when it {t:machine.bootedAt}; {t:machine.rename} changes the hostname.
+1. Open {t:machine.page.system}. {t:machine.machine} gives its {t:machine.hostname} and when it {t:machine.bootedAt}; {t:tree.actions} (⋯) beside it holds {t:machine.rename}, which changes the hostname, and {t:machine.restart}.
 2. {t:machine.hardware} gives its {t:machine.serial}, {t:machine.cpu}, memory, {t:machine.secureBoot} ({t:machine.secureBoot.on}, {t:machine.secureBoot.off} or {t:machine.secureBoot.legacy}) and {t:machine.tpm}, or {t:machine.tpm.none}.
 3. {t:machine.temperatures} shows the processor's and each disk's, with a chart of the last day. {t:machine.sensors} lists each {t:machine.sensor} with its {t:machine.temperature} and the {t:machine.critical} one. A laptop also shows {t:machine.batteries}: each {t:machine.battery} with its {t:machine.battery.charge}, {t:machine.battery.health} and {t:machine.battery.cycles}. A computer with a UPS also shows {t:machine.ups}: whether it runs {t:machine.ups.power.mains}, {t:machine.ups.power.battery} or {t:machine.ups.power.none} and since when, and each UPS with its {t:machine.ups.charge}, the time {t:machine.ups.runtime} in minutes and its {t:machine.ups.load}, marked {t:machine.ups.charging}, {t:machine.ups.low}, {t:machine.ups.replaceBattery} or {t:machine.ups.overload}.
 4. {t:machine.alerts} cleared in the last 30 days are listed under {t:machine.alerts.cleared}.
@@ -20,14 +20,14 @@
 
 ### Restarting a server
 
-1. Press {t:machine.restart}. The confirmation names the server and says: {t:machine.restart.text} On the server Ponistra runs on, while the standby installation cannot take over, it also says {t:computers.restart.alone}
+1. Press {t:tree.actions} (⋯) beside {t:machine.machine} and choose {t:machine.restart}. The confirmation names the server and says: {t:machine.restart.text} On the server Ponistra runs on, while the standby installation cannot take over, it also says {t:computers.restart.alone}
 2. Press {t:machine.restart.confirm}. The page says: {t:machine.restart.started}
 
 ### The link to Ponistra
 
 1. Under {t:machine.ponistra} is the link's state: {t:machine.ponistra.state.notEnrolled}, {t:machine.ponistra.state.connecting}, {t:machine.ponistra.state.connected}, {t:machine.ponistra.state.offline} or {t:machine.ponistra.state.revoked}, {t:machine.ponistra.since} when. Beside it are the {t:machine.ponistra.url}, when it was {t:machine.ponistra.enrolledAt} and its {t:machine.ponistra.error}.
 2. To join, press {t:machine.ponistra.enroll}, enter the {t:machine.ponistra.url} and the {t:machine.ponistra.code} made in Infra, and confirm.
-3. {t:machine.ponistra.leave} ends the link. The confirmation says: {t:machine.ponistra.leaveText}
+3. {t:machine.ponistra.leave}, in {t:tree.actions} (⋯) beside {t:machine.ponistra}, ends the link. The confirmation says: {t:machine.ponistra.leaveText}
 
 ### A server without Ponistra
 

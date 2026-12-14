@@ -12,13 +12,14 @@ import {
 import { ApiError } from '../api';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
-import { Headed, inline, inlineField } from '../headed';
+import { Headed, inline } from '../headed';
+import { PageHead } from '../pageHead';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
 import { Pill, table, useFormats } from '../machines/parts';
-import { Tabs, type Tab } from '../controls';
-import { button, field, primaryButton, sideRow } from '../styles';
+import { Button, Check, Input, Select, Tabs, TextArea, type Tab } from '../controls';
+import { sideRow } from '../styles';
 import {
   computerApi,
   refusalText,
@@ -153,14 +154,9 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
     <Headed
       heading={t('sites.internet')}
       action={
-        <button
-          type="button"
-          className={button}
-          disabled={tested.isPending}
-          onClick={() => tested.mutate()}
-        >
+        <Button disabled={tested.isPending} onClick={() => tested.mutate()}>
           {t(tested.isPending ? 'sites.internet.testing' : 'sites.internet.test')}
-        </button>
+        </Button>
       }
     >
       {outdated.length > 0 && (
@@ -317,65 +313,69 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   const refused = behind.filter((each) => each.error);
   return (
     <div className="flex flex-col gap-8">
-      <section aria-label={t('sites.one')} className="max-w-3xl">
-        <Headed heading={site ? site.name : t('sites.add')}>
-          {site && (
-            <p className="text-xs text-muted">
-              {t('sites.revision')} {formatNumber(site.revision)} · {formatDate(site.changed_at)}
-            </p>
-          )}
-          {!site && (
-            <div className={inline}>
-              <Kept label={t('sites.name')} value={draft.name} onCommit={(name) => put({ name })} />
-            </div>
-          )}
-          {taken.length > 0 && (
-            <p role="alert" className="text-sm text-danger">
-              {t('sites.addressTaken')}: {taken.join(', ')}
-            </p>
-          )}
-          {failed instanceof Error && <Refusal error={failed} />}
-          {follows.length > 0 && (
-            <div role="status" className="text-sm">
-              <p className="text-muted">{t('sites.followed')}</p>
-              <ul>
-                {follows.map((each) => (
-                  <li key={each}>{each}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {site && site.unpointed.length > 0 && (
-            <div role="alert" className="text-sm text-danger">
-              <p>{t('sites.unpointed')}</p>
-              <ul>
-                {site.unpointed.map((each) => (
-                  <li key={each.name}>
-                    {each.name}:{' '}
-                    {each.error === 'elsewhere' ? t('sites.unpointed.elsewhere') : each.error}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {waiting.length > 0 && (
-            <p role="status" className="text-sm text-muted">
-              {t('sites.waiting')}: {waiting.map((each) => nameOf(each.computer)).join(', ')}
-            </p>
-          )}
-          {refused.length > 0 && (
-            <div role="alert" className="text-sm text-danger">
-              <p>{t('sites.refused')}</p>
-              <ul>
-                {refused.map((each) => (
-                  <li key={each.computer}>
-                    {nameOf(each.computer)}: {each.error}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Headed>
+      <section aria-label={t('sites.one')} className="flex max-w-3xl flex-col gap-3">
+        <PageHead
+          title={site ? site.name : t('sites.add')}
+          under={
+            site &&
+            `${t('sites.revision')} ${formatNumber(site.revision)} · ${formatDate(site.changed_at)}`
+          }
+        />
+        {!site && (
+          <Kept
+            label={t('sites.name')}
+            value={draft.name}
+            opened
+            onCommit={(name) => put({ name })}
+            onCancel={() => void navigate('/computers/sites')}
+          />
+        )}
+        {taken.length > 0 && (
+          <p role="alert" className="text-sm text-danger">
+            {t('sites.addressTaken')}: {taken.join(', ')}
+          </p>
+        )}
+        {failed instanceof Error && <Refusal error={failed} />}
+        {follows.length > 0 && (
+          <div role="status" className="text-sm">
+            <p className="text-muted">{t('sites.followed')}</p>
+            <ul>
+              {follows.map((each) => (
+                <li key={each}>{each}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {site && site.unpointed.length > 0 && (
+          <div role="alert" className="text-sm text-danger">
+            <p>{t('sites.unpointed')}</p>
+            <ul>
+              {site.unpointed.map((each) => (
+                <li key={each.name}>
+                  {each.name}:{' '}
+                  {each.error === 'elsewhere' ? t('sites.unpointed.elsewhere') : each.error}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {waiting.length > 0 && (
+          <p role="status" className="text-sm text-muted">
+            {t('sites.waiting')}: {waiting.map((each) => nameOf(each.computer)).join(', ')}
+          </p>
+        )}
+        {refused.length > 0 && (
+          <div role="alert" className="text-sm text-danger">
+            <p>{t('sites.refused')}</p>
+            <ul>
+              {refused.map((each) => (
+                <li key={each.computer}>
+                  {nameOf(each.computer)}: {each.error}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
       {site && (
         <Tabs
@@ -387,13 +387,11 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               label: t('sites.tab.network'),
               content: () => (
                 <>
-                  <div className={inline}>
-                    <Kept
-                      label={t('sites.name')}
-                      value={draft.name}
-                      onCommit={(name) => put({ name })}
-                    />
-                  </div>
+                  <Kept
+                    label={t('sites.name')}
+                    value={draft.name}
+                    onCommit={(name) => put({ name })}
+                  />
                   <Check
                     label={t('sites.ipv6')}
                     checked={draft.ipv6}
@@ -417,18 +415,16 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               label: `${t('sites.tab.publishing')} ${formatNumber(draft.services.length + draft.forwards.length)}`,
               content: () => (
                 <>
-                  <div className={inline}>
-                    <Kept
-                      label={t('sites.zone')}
-                      value={draft.zone}
-                      onCommit={(zone) => put({ zone })}
-                    />
-                    <Kept
-                      label={t('sites.email')}
-                      value={draft.email}
-                      onCommit={(email) => put({ email })}
-                    />
-                  </div>
+                  <Kept
+                    label={t('sites.zone')}
+                    value={draft.zone}
+                    onCommit={(zone) => put({ zone })}
+                  />
+                  <Kept
+                    label={t('sites.email')}
+                    value={draft.email}
+                    onCommit={(email) => put({ email })}
+                  />
                   <Tunnel draft={draft} set={set} />
                   <Services draft={draft} set={set} />
                   <Forwards draft={draft} set={set} />
@@ -441,17 +437,18 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               label: t('sites.tab.dns'),
               content: () => (
                 <>
-                  <div className={inline}>
-                    <Kept
-                      label={t('sites.domain')}
-                      value={draft.domain}
-                      onCommit={(domain) => put({ domain })}
-                    />
-                  </div>
+                  <Kept
+                    label={t('sites.domain')}
+                    value={draft.domain}
+                    onCommit={(domain) => put({ domain })}
+                  />
                   <Records draft={draft} set={set} />
-                  <Headed heading={t('sites.blocked')}>
-                    <Blocked value={draft.blocked} onCommit={(blocked) => put({ blocked })} />
-                  </Headed>
+                  <Kept
+                    label={t('sites.blocked')}
+                    value={draft.blocked.join('\n')}
+                    lines
+                    onCommit={(blocked) => put({ blocked: blocked ? blocked.split('\n') : [] })}
+                  />
                 </>
               ),
             },
@@ -578,10 +575,10 @@ function Connectors({ site }: { site: Site }) {
     <Headed
       heading={t('sites.connectors')}
       action={
-        <button type="button" className={button} onClick={() => setEdited({})}>
+        <Button onClick={() => setEdited({})}>
           <Plus size={16} aria-hidden />
           {t('sites.connector.add')}
-        </button>
+        </Button>
       }
     >
       {site.connectors.length > 0 && (
@@ -700,12 +697,10 @@ function ConnectorDialog({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className={button} onClick={onClose}>
-            {t('tree.cancel')}
-          </button>
-          <button
+          <Button onClick={onClose}>{t('tree.cancel')}</Button>
+          <Button
             type="submit"
-            className={primaryButton}
+            tone="primary"
             disabled={
               saved.isPending ||
               !address ||
@@ -714,7 +709,7 @@ function ConnectorDialog({
             }
           >
             {t('sites.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -769,7 +764,6 @@ function Text({
   label,
   value,
   onChange,
-  onCommit,
   options,
   secret,
   invalid,
@@ -779,8 +773,6 @@ function Text({
   value: string;
   disabled?: boolean;
   onChange: (value: string) => void;
-  /** Called as the field is left or Enter is pressed in it. */
-  onCommit?: () => void;
   /** Marked as not taken as it stands. */
   invalid?: boolean;
   /** What the field offers while typed into, each a value and what it is. */
@@ -790,122 +782,135 @@ function Text({
 }) {
   const list = useId();
   return (
-    <label className={inlineField}>
-      <span className="text-muted">{label}</span>
-      <input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={onCommit}
-        onKeyDown={
-          onCommit
-            ? (event) => {
-                if (event.key === 'Enter') onCommit();
-              }
-            : undefined
-        }
-        onFocus={secret ? (event) => event.target.select() : undefined}
-        type={secret ? 'password' : undefined}
-        disabled={disabled}
-        list={options ? list : undefined}
-        autoComplete="off"
-        spellCheck={false}
-        aria-invalid={invalid || undefined}
-        className={`${field} aria-invalid:border-danger aria-invalid:text-danger`}
-      />
-      {options && (
-        <datalist id={list}>
-          {options.map(([option, text]) => (
-            <option key={option} value={option}>
-              {text}
-            </option>
-          ))}
-        </datalist>
+    <Labelled label={label}>
+      {(id) => (
+        <>
+          <Input
+            id={id}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onFocus={secret ? (event) => event.target.select() : undefined}
+            type={secret ? 'password' : undefined}
+            disabled={disabled}
+            list={options ? list : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={invalid || undefined}
+          />
+          {options && (
+            <datalist id={list}>
+              {options.map(([option, text]) => (
+                <option key={option} value={option}>
+                  {text}
+                </option>
+              ))}
+            </datalist>
+          )}
+        </>
       )}
-    </label>
+    </Labelled>
   );
 }
 
-/** A field of the site saved as it is left or Enter is pressed, never on the way. */
+/** A field of the site as it stands, changed in a row of its own and saved only on Save. */
 function Kept({
   label,
   value,
   onCommit,
+  lines,
+  opened = false,
+  onCancel,
 }: {
   label: string;
   value: string;
   onCommit: (value: string) => void;
+  /** Several values, one to a line. */
+  lines?: boolean;
+  /** Open from the start, as a new site's name is. */
+  opened?: boolean;
+  onCancel?: () => void;
 }) {
-  const [typed, setTyped] = useState(value);
-  const [was, setWas] = useState(value);
-  if (value !== was) {
-    setWas(value);
-    setTyped(value);
-  }
-  return (
-    <Text
-      label={label}
-      value={typed}
-      onChange={setTyped}
-      onCommit={() => {
-        if (typed.trim() !== value) onCommit(typed.trim());
-      }}
-    />
-  );
-}
-
-function Blocked({ value, onCommit }: { value: string[]; onCommit: (value: string[]) => void }) {
   const { t } = useI18n();
-  const joined = value.join('\n');
-  const [typed, setTyped] = useState(joined);
-  const [was, setWas] = useState(joined);
-  if (joined !== was) {
-    setWas(joined);
-    setTyped(joined);
-  }
-  return (
-    <textarea
-      aria-label={t('sites.blocked')}
-      value={typed}
-      onChange={(event) => setTyped(event.target.value)}
-      onBlur={() => {
-        const now = typed
+  const [open, setOpen] = useState(opened);
+  const [typed, setTyped] = useState(value);
+  const close = () => {
+    setOpen(false);
+    onCancel?.();
+  };
+  const tidy = (given: string) =>
+    lines
+      ? given
           .split('\n')
           .map((each) => each.trim())
-          .filter(Boolean);
-        if (now.join('\n') !== joined) onCommit(now);
-        else setTyped(joined);
-      }}
-      rows={Math.min(Math.max(typed.split('\n').length + 1, 2), 12)}
-      className={`${field} font-mono text-sm`}
-    />
-  );
-}
-
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
+          .filter(Boolean)
+          .join('\n')
+      : given.trim();
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
-    </label>
+    <Headed
+      heading={label}
+      action={
+        !open && (
+          <Button
+            onClick={() => {
+              setTyped(value);
+              setOpen(true);
+            }}
+          >
+            {t('sites.edit')}
+          </Button>
+        )
+      }
+    >
+      {open ? (
+        <form
+          className={lines ? 'flex flex-col gap-2' : inline}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const now = tidy(typed);
+            if (now !== value) onCommit(now);
+            setOpen(false);
+          }}
+        >
+          {lines ? (
+            <TextArea
+              aria-label={label}
+              value={typed}
+              autoFocus
+              onChange={(event) => setTyped(event.target.value)}
+              rows={Math.min(Math.max(typed.split('\n').length + 1, 2), 12)}
+              className="font-mono text-sm"
+            />
+          ) : (
+            <Input
+              aria-label={label}
+              value={typed}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setTyped(event.target.value)}
+              className="min-w-48 flex-1"
+            />
+          )}
+          <div className="flex justify-end gap-2">
+            <Button onClick={close}>{t('tree.cancel')}</Button>
+            <Button type="submit" tone="primary" disabled={tidy(typed) === value}>
+              {t('sites.save')}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        value && (
+          <p className={`text-sm whitespace-pre-line ${lines ? 'font-mono' : ''}`}>{value}</p>
+        )
+      )}
+    </Headed>
   );
 }
 
 /** What an item's dialog holds while edited: every value as typed. */
 type Values = Record<string, string | boolean>;
 
-type Input = { key: string; label: string; invalid?: boolean; disabled?: boolean } & (
+type Field = { key: string; label: string; invalid?: boolean; disabled?: boolean } & (
   | { kind: 'text'; options?: readonly (readonly [string, string])[]; secret?: boolean }
   | { kind: 'check' }
   | { kind: 'choice'; options: readonly (readonly [string, string])[] }
@@ -925,7 +930,7 @@ interface Kind<T> {
   title: MessageKey;
   add: MessageKey;
   /** The fields shown for the values as they stand, a group of them sharing one row. */
-  inputs: (values: Values) => (Input | Input[])[];
+  inputs: (values: Values) => (Field | Field[])[];
   /** The values once `key` changed, defaults filled in where a field is still empty. */
   filled?: (values: Values, key: string) => Values;
   blank: () => Values;
@@ -1094,10 +1099,10 @@ function Items<T extends object>({
     <Headed
       heading={t(kind.title)}
       action={
-        <button type="button" className={button} disabled={disabled} onClick={() => setEdited({})}>
+        <Button disabled={disabled} onClick={() => setEdited({})}>
           <Plus size={16} aria-hidden />
           {t(kind.add)}
-        </button>
+        </Button>
       }
     >
       {items.length > 0 && (
@@ -1210,7 +1215,7 @@ function ItemDialog<T>({
     .flat()
     .some((input) => input.invalid);
   const unchanged = item !== undefined && same(values, opened);
-  const fieldOf = (input: Input) => {
+  const fieldOf = (input: Field) => {
     const value = String(values[input.key] ?? '');
     const change = (given: string) => set(input.key, given);
     switch (input.kind) {
@@ -1326,12 +1331,10 @@ function ItemDialog<T>({
         })}
         {failed instanceof Error && <Refusal error={failed} />}
         <div className="flex justify-end gap-2">
-          <button type="button" className={button} onClick={onClose}>
-            {t('tree.cancel')}
-          </button>
-          <button type="submit" className={primaryButton} disabled={invalid || unchanged || saving}>
+          <Button onClick={onClose}>{t('tree.cancel')}</Button>
+          <Button type="submit" tone="primary" disabled={invalid || unchanged || saving}>
             {t(item ? 'sites.save' : 'sites.addItem')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -1555,7 +1558,7 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
     add: 'sites.segment.add',
     inputs: (values) => {
       const subnet = text(values, 'subnet');
-      const host = (key: string, label: string, offsets: number[]): Input => {
+      const host = (key: string, label: string, offsets: number[]): Field => {
         const value = text(values, key);
         return {
           key,
@@ -1827,7 +1830,7 @@ function fixedInput(
   own: string,
   label: string,
   t: (key: MessageKey) => string,
-): Input {
+): Field {
   const free = freeOn(draft, segment, own);
   if (free === null) {
     const subnet = draft.segments.find((each) => each.name === segment)?.subnet ?? '';
@@ -2053,15 +2056,10 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
       <Headed
         heading={t('sites.devices')}
         action={
-          <button
-            type="button"
-            className={button}
-            disabled={draft.segments.length === 0}
-            onClick={() => setAdding({})}
-          >
+          <Button disabled={draft.segments.length === 0} onClick={() => setAdding({})}>
             <Plus size={16} aria-hidden />
             {t('sites.device.add')}
-          </button>
+          </Button>
         }
       >
         {draft.devices.length > 0 && (
@@ -2137,7 +2135,8 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                     />
                   </td>
                   <td>
-                    <select
+                    <Select
+                      density="small"
                       aria-label={`${t('sites.segment')}: ${device.name}`}
                       value={device.segment}
                       disabled={device.from_guest}
@@ -2152,21 +2151,23 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                             : free.includes(device.address);
                         edit(device, { segment, address: kept ? device.address : '' });
                       }}
-                      className={cellField}
+                      className="w-full min-w-0"
                     >
                       {segmentChoices(draft).map(([value, label]) => (
                         <option key={value} value={value}>
                           {label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
-                  <td className="text-center">
-                    <input
-                      type="checkbox"
-                      aria-label={`${t('sites.everywhere')}: ${device.name}`}
+                  <td>
+                    <Check
+                      className="justify-center"
+                      label={
+                        <span className="sr-only">{`${t('sites.everywhere')}: ${device.name}`}</span>
+                      }
                       checked={device.everywhere}
-                      onChange={(event) => edit(device, { everywhere: event.target.checked })}
+                      onChange={(everywhere) => edit(device, { everywhere })}
                     />
                   </td>
                   <td className="pr-0! text-right whitespace-nowrap">
@@ -2215,25 +2216,23 @@ function FixedCell({
     );
   if (input.kind !== 'choice') return null;
   return (
-    <select
+    <Select
+      density="small"
       aria-label={label}
       aria-invalid={invalid || undefined}
       disabled={disabled}
       value={device.address}
       onChange={(event) => onCommit(event.target.value)}
-      className={`${cellField} aria-invalid:text-danger`}
+      className="w-full min-w-0"
     >
       {input.options.map(([value, text]) => (
         <option key={value} value={value}>
           {text}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
-
-const cellField =
-  'w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-1 text-ink hover:border-line focus:border-control focus:bg-surface';
 
 /** A cell's text, taken when it is left or Enter is pressed, so a half typed address or name
  * renames nothing on the way. */
@@ -2261,7 +2260,8 @@ function CellText({
     if (now !== value) onCommit(now);
   };
   return (
-    <input
+    <Input
+      density="small"
       aria-label={label}
       value={typed}
       onChange={(event) => setTyped(event.target.value)}
@@ -2275,7 +2275,7 @@ function CellText({
       }}
       aria-invalid={invalid || undefined}
       disabled={disabled}
-      className={`${cellField} aria-invalid:border-danger aria-invalid:text-danger`}
+      className="w-full min-w-0"
     />
   );
 }

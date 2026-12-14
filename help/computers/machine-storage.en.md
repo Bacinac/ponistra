@@ -16,7 +16,7 @@
 3. In an opened pool, under {t:machine.pool.scrubEvery}, choose {t:machine.scrub.every.monthly} or {t:machine.scrub.every.quarterly}; {t:machine.scrub.now} starts a scrub at once.
 4. To replace a disk of a pool, a right click or a long press on the disk in the opened pool offers {t:machine.pool.replace}, which names the {t:machine.pool.replaced}; a disk that failed or went missing shows its state in the pool and the button beside it. Choose the {t:machine.pool.newDisk} among the disks in no pool, at least as large as the one it replaces, and tick {t:machine.pool.wipe} when it held anything before. The pool then rebuilds its data onto the new disk, which {t:machine.pool.resilver} follows with its progress; the old disk leaves the pool once it ends, and both stand marked {t:machine.pool.replacing} until then.
 5. An opened pool shows under {t:machine.pool.filling} how it filled day by day, its {t:machine.pool.used} space as a line, and the day it will be full at that pace ({t:machine.pool.fullAt}), or that it is {t:machine.pool.notFilling}. When that day is less than a month away, the date stands on the pool's row as well. A computer with an older Ponistra OS says instead: {t:machine.pool.outdated}
-6. {t:machine.filesystems} show each mounted file system with its {t:machine.size}, what is used and what is free.
+6. {t:machine.filesystems} show each mounted file system with its {t:machine.size}, what is used and what is free in GB, with a bar of how full it is.
 
 ## How it works
 

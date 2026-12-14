@@ -18,12 +18,12 @@
     "sites.map.held"
   ],
   "describes": {
-    "frontend/src/computers/sites.tsx#Editor": "a994a69b8305",
-    "frontend/src/computers/sites.tsx#Items": "0702654c563b",
+    "frontend/src/computers/sites.tsx#Editor": "866458a64469",
+    "frontend/src/computers/sites.tsx#Items": "4c35e669b084",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "8eaf492db231",
-    "frontend/src/computers/sites.tsx#Segments": "eeec93f8e84c",
-    "frontend/src/computers/sites.tsx#Devices": "65dd9bc5b8e2",
+    "frontend/src/computers/sites.tsx#Segments": "1ccfd8a04dda",
+    "frontend/src/computers/sites.tsx#Devices": "fdf47a0789eb",
     "frontend/src/computers/sites.tsx#Services": "de51285513e1",
     "backend/apps/network/sites.py#checked": "829ed27b43dc",
     "backend/apps/network/sites.py#spread": "0a4174d30ac4",
@@ -37,7 +37,7 @@
     "backend/apps/network/acting.py": "6b0d61c1bbd8",
     "frontend/src/computers/sites.tsx#SiteSide": "83a7a2f6e647",
     "frontend/src/computers/sites.tsx#SiteFirst": "51764a7f2ac4",
-    "frontend/src/computers/sites.tsx#Internet": "a242c7b052d4",
+    "frontend/src/computers/sites.tsx#Internet": "297d37da50c8",
     "backend/apps/network/internet.py": "6126e3f0e47b",
     "backend/apps/network/views.py#site_internet": "e5f1c8cd1d7e"
   }

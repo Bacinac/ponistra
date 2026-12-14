@@ -26,6 +26,20 @@ globalThis.matchMedia ??= ((query: string) => ({
 type Answer = { status?: number; body?: unknown; headers?: Record<string, string> };
 type Route = (init: RequestInit) => Answer;
 
+/** Opens the ⋯ menu of the page that holds `name`, once the page shows it, and gives its item. */
+function menuItem(name: string | RegExp) {
+  const user = userEvent.setup();
+  return waitFor(async () => {
+    for (const actions of screen.getAllByRole('button', { name: 'Actions' })) {
+      await user.click(actions);
+      const item = screen.queryByRole('menuitem', { name });
+      if (item) return item;
+      await user.keyboard('{Escape}');
+    }
+    throw new Error(`No menu holds ${String(name)}`);
+  });
+}
+
 const machine = (variant: 'base' | 'desktop') => ({
   hostname: 'office-pc',
   machine_id: 'm',
@@ -103,9 +117,6 @@ function open(path = '/', slots: Slots = {}) {
 const signedIn = (variant: 'base' | 'desktop') => ({
   'GET /api/session': { body: { name: 'admin', via: 'local' } },
   'GET /api/v1/machine': { body: machine(variant) },
-  'GET /api/v1/machine/health': {
-    body: { state: 'red', failed_units: ['incus.service'], faults: [] },
-  },
   'GET /api/v1/health': { body: { status: 'ok', version: '0.9.1' } },
   'GET /api/v1/alerts': {
     body: [
@@ -115,6 +126,15 @@ const signedIn = (variant: 'base' | 'desktop') => ({
         subject: 'sda',
         severity: 'critical',
         text: 'sda fails SMART',
+        raised_at: '2026-11-25T09:00:00Z',
+      },
+      {
+        id: 'units',
+        kind: 'units',
+        subject: '',
+        severity: 'warning',
+        text: 'Failed: incus.service',
+        said: { hr: 'Neuspjele usluge: incus.service', en: 'Failed services: incus.service' },
         raised_at: '2026-11-25T09:00:00Z',
       },
     ],
@@ -218,8 +238,8 @@ test('the overview shows what is wrong; the desktop has no guests and its interf
   });
   const router = open('/');
   expect(await screen.findByText('sda fails SMART')).toBeTruthy();
-  expect(await screen.findByText('incus.service')).toBeTruthy();
-  expect(screen.getByText('Fault')).toBeTruthy();
+  expect(await screen.findByText('Failed services: incus.service')).toBeTruthy();
+  expect(screen.queryByText('State of the machine')).toBeNull();
   await waitFor(() => expect(pageNames()).toEqual(['Overview', 'Storage', 'System', 'Journal']));
   expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
   expect(calls.some((call) => call.path === '/api/v1/guests')).toBe(false);
@@ -234,7 +254,6 @@ test('a healthy server shows its load, which opens in full, and only the guests 
   const user = userEvent.setup();
   stub({
     ...signedIn('base'),
-    'GET /api/v1/machine/health': { body: { state: 'green', failed_units: [], faults: [] } },
     'GET /api/v1/alerts': { body: [] },
     'GET /api/v1/pressure/history': {
       body: { step: 60, points: [sample('2026-11-25T09:00:00Z'), sample('2026-11-25T09:01:00Z')] },
@@ -824,7 +843,7 @@ test('a copy that ran is deleted only on a second, explicit confirmation sent wi
       init.body ? { body: {} } : { status: 409, body: { error: refusal } },
   });
   open('/guests/dida');
-  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await user.click(await menuItem('Delete'));
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }),
   );
@@ -849,7 +868,7 @@ test('an agent that does not tell whether a copy ran is named outdated before de
     'GET /api/v1/tasks': { body: [] },
   });
   open('/guests/dida');
-  await user.click(await screen.findByRole('button', { name: 'Delete' }));
+  await user.click(await menuItem('Delete'));
   const dialog = await screen.findByRole('alertdialog');
   expect(within(dialog).getByRole('alert').textContent).toContain('Update it before deleting.');
 });
@@ -892,7 +911,8 @@ test('the machine enrolls in a Ponistra with its code, warns of a key left behin
     'disabled',
     false,
   );
-  expect(screen.getByRole('button', { name: 'Leave Ponistra' })).toBeTruthy();
+  expect(await menuItem('Leave Ponistra')).toBeTruthy();
+  await user.keyboard('{Escape}');
   await user.click(await screen.findByRole('button', { name: 'Switch to test' }));
   await waitFor(() =>
     expect(calls.find((call) => call.path === '/api/v1/image/channel')?.body).toEqual({
@@ -1029,9 +1049,9 @@ test('guests stand by kind with what they run, their owner and their last copy',
   open('/guests');
   const group = async (name: string) => within(await screen.findByRole('rowgroup', { name }));
   const services = await group('Services');
-  expect(services.getByText('lxc · Docker host')).toBeTruthy();
+  expect(services.getByText('Container · Docker host')).toBeTruthy();
   const workspaces = await group('Workspaces');
-  expect(workspaces.getByText('lxc · Ubuntu desktop · ana@office.example')).toBeTruthy();
+  expect(workspaces.getByText('Container · Ubuntu desktop · ana@office.example')).toBeTruthy();
   expect((await workspaces.findByText(/Failed/)).getAttribute('title')).toBe(
     'repository unreachable',
   );
@@ -1249,8 +1269,8 @@ test('what is copied is added, edited one by one or together, and removed from i
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-  fireEvent.click(copied.getByRole('link', { name: 'web' }), { ctrlKey: true });
-  fireEvent.click(copied.getByRole('link', { name: 'desk-1' }));
+  fireEvent.click(copied.getByRole('link', { name: 'Web' }), { ctrlKey: true });
+  fireEvent.click(copied.getByRole('link', { name: 'Desk-1' }));
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
   dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
@@ -1376,7 +1396,7 @@ test('a pool opens to the disks that carry it and its scrub, a disk in no pool s
   });
   open('/storage');
   const pool = await screen.findByRole('button', { name: 'Tank' });
-  expect(screen.getByText('1,000 GB')).toBeTruthy();
+  expect(screen.getByText('1,000.00')).toBeTruthy();
   expect(screen.getByText('sdb')).toBeTruthy();
   expect(screen.queryByText('sda')).toBeNull();
   await user.click(pool);
@@ -1527,7 +1547,7 @@ test("a pool's missing disk is replaced by a free one large enough, and the pool
   open('/storage');
   await user.click(await screen.findByRole('button', { name: 'Tank' }));
   expect(await screen.findByText('1234567890')).toBeTruthy();
-  expect(screen.getByText('UNAVAIL')).toBeTruthy();
+  expect(screen.getByText('Unavailable')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Replace disk' }));
   const dialog = await screen.findByRole('dialog');
   const choice = within(dialog).getByLabelText('New disk') as HTMLSelectElement;
@@ -2023,7 +2043,7 @@ test('a server restarts once asked, by name; a refusal or an older image is no r
     cleanup();
     stub({ ...signedIn('base'), 'POST /api/v1/machine/restart': answer });
     open('/system');
-    await user.click(await screen.findByRole('button', { name: 'Restart server' }));
+    await user.click(await menuItem('Restart server'));
     const dialog = await screen.findByRole('alertdialog', { name: 'Restart server: office-pc' });
     await user.click(within(dialog).getByRole('button', { name: 'Restart' }));
   };
@@ -2038,8 +2058,8 @@ test('a server restarts once asked, by name; a refusal or an older image is no r
   cleanup();
   stub(signedIn('desktop'));
   open('/system');
-  await screen.findByRole('button', { name: 'Change hostname' });
-  expect(screen.queryByRole('button', { name: 'Restart server' })).toBeNull();
+  await menuItem('Change hostname');
+  expect(screen.queryByRole('menuitem', { name: 'Restart server' })).toBeNull();
 });
 
 test("a guest's settings send only what changed, and a running VM's restart where the agent says it must", async () => {
@@ -2085,13 +2105,11 @@ test("a guest's settings send only what changed, and a running VM's restart wher
   const router = open('/guests');
   const user = userEvent.setup();
   const apps = within(await screen.findByRole('rowgroup', { name: 'Apps' }));
-  expect(apps.getByText('vm · Debian')).toBeTruthy();
-  expect(apps.getByText('/ 2 cores')).toBeTruthy();
+  expect(apps.getByText('Virtual machine · Debian')).toBeTruthy();
   expect(screen.queryByText(/Imported notes/)).toBeNull();
   expect(apps.queryByRole('button', { name: 'Start' })).toBeNull();
   expect(apps.getByRole('button', { name: 'Stop' })).toBeTruthy();
   const services = within(screen.getByRole('rowgroup', { name: 'Services' }));
-  expect(services.getByText('/ 4 cores (0-3)')).toBeTruthy();
   expect(services.queryByRole('button', { name: 'Stop' })).toBeNull();
   await user.click(services.getByRole('button', { name: 'Start' }));
   expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/guests/db/start', body: {} });
@@ -2102,7 +2120,7 @@ test("a guest's settings send only what changed, and a running VM's restart wher
   await user.click(await screen.findByRole('button', { name: 'Turn on' }));
   expect(await screen.findByRole('button', { name: 'Turn off' })).toBeTruthy();
 
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  await user.click(await menuItem('Settings'));
   let dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
   await user.selectOptions(dialog.getByLabelText('Group'), '');
@@ -2129,7 +2147,7 @@ test("a guest's settings send only what changed, and a running VM's restart wher
 
   await router.navigate('/guests/db');
   expect(await screen.findByText('4 cores (0-3) · guarantee 1 · cap 2')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  await user.click(await menuItem('Settings'));
   dialog = within(await screen.findByRole('dialog'));
   const cpu = within(dialog.getByRole('group', { name: 'Processor' }));
   const pinned = cpu.getByLabelText<HTMLInputElement>('Pinned cores');
@@ -2172,7 +2190,7 @@ test("an older agent's guests stay listed, and where their resources would be it
   expect(screen.getByText('2.00')).toBeTruthy();
 
   await router.navigate('/guests/web');
-  await user.click(await screen.findByRole('button', { name: 'Settings' }));
+  await user.click(await menuItem('Settings'));
   const dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole('alert').textContent).toBe(outdated);
   expect(dialog.queryByLabelText('Cores')).toBeNull();
@@ -2242,7 +2260,7 @@ test('a fault leads to the page it is settled on and stands above it with what c
   const user = userEvent.setup();
   const all = within(await screen.findByRole('region', { name: 'Alerts' }));
   const href = (name: RegExp) => all.getByRole('link', { name }).getAttribute('href');
-  expect(href(/^Guest web waits/)).toBe('/guests/web');
+  expect(href(/^Guest web waits/)).toBe('/guests/web?tab=details');
   expect(href(/^No backup rule/)).toBe('/backups');
   expect(href(/^A restart applies/)).toBe('/system');
   expect((await all.findByRole('link', { name: 'Set up backups' })).getAttribute('href')).toBe(
@@ -2504,7 +2522,7 @@ test("a guest's memory without the cache stands beside its cap, on its page and 
       'without cache 1.00 GB / 2.00 GB · with cache 1.80 GB · guarantee 0.00 GB',
     ),
   );
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  await user.click(await menuItem('Settings'));
   const dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByText(/1\.00 GB \/ 2\.00 GB/)).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
@@ -2557,7 +2575,7 @@ test("a guest's load draws its memory without the cache against its cap, with a 
   expect(lines(chart)).toEqual([2, 2]);
   expect(chart.querySelectorAll('polyline')[1].getAttribute('points')).toMatch(/^(\S+) \1$/);
   expect(chart.textContent).toContain('2.00 GB');
-  expect(chart.closest('div.rounded-lg')!.textContent).toContain(
+  expect(chart.closest('.rounded-lg')!.textContent).toContain(
     'Memory without cache1.20 GB/ 2.00 GB',
   );
   fireEvent.pointerMove(chart, { clientX: 0 });
@@ -2579,7 +2597,7 @@ test("an older agent's guest keeps its memory with the cache in the load, beside
   open('/guests/web');
   const chart = await screen.findByRole('img', { name: 'Memory' });
   expect(lines(chart)).toEqual([3]);
-  expect(chart.closest('div.rounded-lg')!.textContent).toContain('Memory8.00 GB/ 2.00 GB');
+  expect(chart.closest('.rounded-lg')!.textContent).toContain('Memory8.00 GB/ 2.00 GB');
   expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent)).toContain(
     'Update Ponistra OS on this computer to see the memory without the file cache.',
   );
@@ -2642,7 +2660,7 @@ test('a machine says beside its restart and its update why it should stay, and g
   await posted('/image/channel', { channel: 'test', force: true });
   await user.click(screen.getByRole('button', { name: 'Check for updates' }));
   await posted('/image/check');
-  await user.click(screen.getByRole('button', { name: 'Restart server' }));
+  await user.click(await menuItem('Restart server'));
   const restart = within(await screen.findByRole('alertdialog', { name: /^Restart server/ }));
   expect(restart.getByText(network)).toBeTruthy();
   expect(
@@ -2662,7 +2680,7 @@ test('a machine says beside its restart and its update why it should stay, and g
   await user.click(await screen.findByRole('button', { name: 'Update' }));
   await posted('/image/update');
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Restart server' })).toHaveProperty('disabled', false);
+  expect((await menuItem('Restart server')).getAttribute('aria-disabled')).toBeNull();
 });
 
 test('a machine on which something runs has no restart until it is over, and says what runs', async () => {
@@ -2670,7 +2688,8 @@ test('a machine on which something runs has no restart until it is over, and say
   stub(system([{ kind: 'busy', text: 'a backup is running' }, oldCopy]));
   open('/system');
   await waitFor(() => expect(alerts()).toContain('a backup is running'));
-  expect(screen.getByRole('button', { name: 'Restart server' })).toHaveProperty('disabled', true);
+  expect((await menuItem('Restart server')).getAttribute('aria-disabled')).toBe('true');
+  await user.keyboard('{Escape}');
   // An image is held back by the pair alone.
   await user.click(screen.getByRole('button', { name: 'Update' }));
   await posted('/image/update');
@@ -2687,7 +2706,7 @@ test('an older agent, which does not say why it would not restart, restarts and 
   );
   await user.click(screen.getByRole('button', { name: 'Update' }));
   await posted('/image/update');
-  expect(screen.getByRole('button', { name: 'Restart server' })).toHaveProperty('disabled', false);
+  expect((await menuItem('Restart server')).getAttribute('aria-disabled')).toBeNull();
   cleanup();
 
   // Alone or without a pair there is no other side it could say anything of.

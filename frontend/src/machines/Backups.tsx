@@ -13,6 +13,7 @@ import {
   useBackup,
   useBackupDisks,
   useCopies,
+  useGuests,
   useMachine,
   useMachineApi,
   useMachineWrite,
@@ -24,7 +25,8 @@ import {
 } from './api';
 import { RuleForm, useTestEvery } from './BackupRule';
 import { CoveredList, DatasetName, Exception } from './Covered';
-import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { shown } from './names';
+import { amount, card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
 import { Button, Input } from '../controls';
@@ -48,6 +50,31 @@ export function useKeeps() {
           : part;
       })
       .join(' · ');
+}
+
+/** What a guest goes by, from its own name: the name people gave it where this machine has the
+ * guest, else its own with a capital. */
+export function useGuestShown() {
+  const guests = useGuests().data;
+  return (name: string) => shown(guests?.find((each) => each.name === name) ?? { name });
+}
+
+const EVERY = /^(\d+)([hd])$/;
+
+/** How often a guest or a dataset is copied, as its machine writes it: `never`, hours as `6h`,
+ * days as `3d`, and empty or `1d` for the rule's nightly copy. */
+export function useEvery() {
+  const { t, formatNumber } = useI18n();
+  return (value: string) => {
+    if (value === 'never') return t('machine.backup.never');
+    if (value === '' || value === '1d') return t('machine.backup.nightly');
+    const [, count, unit] = EVERY.exec(value) ?? [];
+    if (!count) return value;
+    return t(unit === 'h' ? 'machine.backup.hours' : 'machine.backup.days').replace(
+      '{n}',
+      formatNumber(Number(count)),
+    );
+  };
 }
 
 /** A guest's last copy in a word: failed, when, or why it waits; nothing while the machine has
@@ -324,12 +351,11 @@ function Password() {
   );
 }
 
-export function Policy({ value, exception }: { value: string; exception: boolean }) {
+export function Policy({ said, exception }: { said: string; exception: boolean }) {
   const { t } = useI18n();
-  const keeps = useKeeps();
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span>{keeps(value) || '—'}</span>
+      <span>{said || '—'}</span>
       {exception && <Pill tone="quiet">{t('machine.backup.exception')}</Pill>}
     </span>
   );
@@ -339,6 +365,8 @@ export function Policy({ value, exception }: { value: string; exception: boolean
 export function GuestBackup({ guest }: { guest: Guest }) {
   const { t } = useI18n();
   const format = useFormats();
+  const keeps = useKeeps();
+  const every = useEvery();
   const backup = useBackup();
   const [excepting, setExcepting] = useState(false);
   const test = useMachineWrite((api) => api.send('POST', '/v1/backup/test', { guest: guest.name }));
@@ -372,10 +400,13 @@ export function GuestBackup({ guest }: { guest: Guest }) {
             {coverage && (
               <Facts>
                 <Fact label="machine.backup.snapshots">
-                  <Policy value={coverage.snapshots} exception={coverage.snapshots_exception} />
+                  <Policy
+                    said={keeps(coverage.snapshots)}
+                    exception={coverage.snapshots_exception}
+                  />
                 </Fact>
                 <Fact label="machine.backup.every">
-                  <Policy value={coverage.backup} exception={coverage.backup_exception} />
+                  <Policy said={every(coverage.backup)} exception={coverage.backup_exception} />
                 </Fact>
                 <Fact label="machine.backup.last">
                   <LastCopy coverage={coverage} ruled={!!status.rule} tested={false} />
@@ -417,6 +448,7 @@ export function GuestBackup({ guest }: { guest: Guest }) {
 function CopyList({ guest }: { guest?: string }) {
   const { t, formatNumber } = useI18n();
   const format = useFormats();
+  const guestShown = useGuestShown();
   const copies = useCopies(guest ? { guest } : {});
   const choice = useChoice((copies.data ?? []).map((copy) => copy.id));
   const [restoring, setRestoring] = useState<Copy | null>(null);
@@ -466,7 +498,7 @@ function CopyList({ guest }: { guest?: string }) {
                     <th>{t('machine.backup.copy')}</th>
                     {!guest && <th>{t('machine.backup.of')}</th>}
                     <th>{t('machine.backup.host')}</th>
-                    <th>{t('machine.size')}</th>
+                    <th className="text-right!">{t('machine.size')} GB</th>
                     <th>
                       <span className="sr-only">{t('machine.actions')}</span>
                     </th>
@@ -493,9 +525,17 @@ function CopyList({ guest }: { guest?: string }) {
                       )}
                       <span className="block font-mono text-xs text-muted">{copy.id}</span>
                     </td>
-                    {!guest && <td>{copy.guest ?? <DatasetName name={copy.dataset ?? ''} />}</td>}
+                    {!guest && (
+                      <td>
+                        {copy.guest ? (
+                          guestShown(copy.guest)
+                        ) : (
+                          <DatasetName name={copy.dataset ?? ''} />
+                        )}
+                      </td>
+                    )}
                     <td>{copy.host}</td>
-                    <td className="tabular-nums">{format.space(copy.bytes)}</td>
+                    <td className={amount}>{format.gb(copy.bytes)}</td>
                     <td className="pr-0! text-right whitespace-nowrap">
                       {!choosing && <ActionButtons actions={actionsOf([copy])} />}
                     </td>

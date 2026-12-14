@@ -34,8 +34,9 @@ TEXT = 160
 # What each module holds unread for a user, registered as the app starts; their sum is the count
 # on the installed app's icon, which a notice carries for a browser with no window of the app open.
 UNREAD: list[Callable[[int], int]] = []
-# Each source of faults' texts by language and kind, which `health.faults` registers.
-FAULTS: dict[str, dict[str, dict[str, str]]] = {}
+# Each source of faults' texts by language and kind, which `health.faults` registers: a text
+# filled from the fault's detail, or what words the detail itself in that language.
+FAULTS: dict[str, dict[str, dict[str, str | Callable[[dict], str]]]] = {}
 WORDS = {
     "hr": {
         "calls": "{name} vas zove",
@@ -192,7 +193,8 @@ def unread(user: int) -> int:
 def wrong(source: str, kind: str, detail: dict, language: str) -> str:
     """What is wrong, as the fault's source words it."""
     texts = FAULTS[source]
-    return texts.get(language, texts["hr"])[kind].format(**detail)
+    said = texts.get(language, texts["hr"])[kind]
+    return said(detail) if callable(said) else said.format(**detail)
 
 
 def faulty(data: dict, language: str) -> tuple[str, str]:

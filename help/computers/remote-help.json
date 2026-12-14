@@ -19,7 +19,7 @@
     "meeting.help.sharing"
   ],
   "describes": {
-    "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "279123ad52af",
+    "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "2ff8ed32a819",
     "frontend/src/helpCall.tsx#HelpCall": "25fdfb5007de"
   }
 }

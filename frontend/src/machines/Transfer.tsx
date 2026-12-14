@@ -3,7 +3,7 @@ import { Cancel, Close, Labelled, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { useGuests, useMachineWrite } from './api';
 import { shown } from './names';
-import { Failure, useFormats } from './parts';
+import { Failure, useFormats, useGuestWords } from './parts';
 import { Button, Check, Input } from '../controls';
 
 /** Guests moving between machines by Incus's migration: the receiving machine gives a token,
@@ -57,6 +57,7 @@ export function Receive({ onClose }: { onClose: () => void }) {
 
 export function Send({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
+  const words = useGuestWords();
   const guests = useGuests();
   const [token, setToken] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -103,7 +104,8 @@ export function Send({ onClose }: { onClose: () => void }) {
               key={guest.name}
               label={
                 <>
-                  {shown(guest)} <span className="text-xs text-muted">{guest.status}</span>
+                  {shown(guest)}{' '}
+                  <span className="text-xs text-muted">{words.status(guest.status)}</span>
                 </>
               }
               checked={chosen.includes(guest.name)}

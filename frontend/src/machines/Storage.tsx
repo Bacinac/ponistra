@@ -29,7 +29,7 @@ function Filesystems() {
               <thead>
                 <tr>
                   <th>{t('machine.data.name')}</th>
-                  <th className="text-right!">{t('machine.size')}</th>
+                  <th className="text-right!">{t('machine.size')} GB</th>
                   <SpaceHead />
                 </tr>
               </thead>
@@ -37,7 +37,7 @@ function Filesystems() {
                 {filesystems.map((each) => (
                   <tr key={each.path}>
                     <td className="font-mono text-xs">{each.path}</td>
-                    <td className={amount}>{format.gigabytes(each.size)}</td>
+                    <td className={amount}>{format.gb(each.size)}</td>
                     <Space label={each.path} used={each.size - each.avail} free={each.avail} />
                   </tr>
                 ))}

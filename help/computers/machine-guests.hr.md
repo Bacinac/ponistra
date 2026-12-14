@@ -9,7 +9,7 @@
 1. Otvorite {t:machine.page.guests}. Gosti stoje u skupinama {t:machine.recipes.workspaces}, {t:machine.recipes.apps}, {t:machine.recipes.services} i {t:machine.recipes.build}; bez njih stranica kaže {t:machine.guests.none}
    U Ponistri koja radi kao par glavne i pričuvne instalacije, gosti koji je nose stoje prvi, u skupini {t:machine.guests.ponistra}, a uz stanje svaki nosi svoju ulogu: {t:machine.guest.role.primary} je gost koji drži adresu para, {t:machine.guest.role.standby} gost na adresi pričuvne instalacije. Uloga se mijenja sama kad pričuva preuzme ili se glavna vrati, bez osvježavanja stranice. Na vlastitoj stranici poslužitelja, bez Ponistre, te skupine nema.
 2. Ispod imena gosta piše što na njemu radi i, za radno okruženje, čije je. Stupac {t:machine.state} pokazuje radi li; gost kojeg je netko zaustavio žut je, a gost kojeg je zamijenilo vraćanje kaže {t:machine.guest.replacedAt} s datumom.
-3. Stupac {t:machine.addresses} pokazuje prve dvije adrese na kojima se gost dohvaća, bez adresa Dockerovih mreža; ostale se vide kad pokazivač stane iznad. Stupac {t:machine.resource.cpu} kaže u postocima koliko su zauzete gostove jezgre, a iza kose crte koliko ih ima i, kad je vezan, koje (`4 jezgre (0-3)`); {t:machine.resource.memory} koliko troši od svog stropa, oboje u GB; {t:machine.chart.network} što upravo šalje i prima, u MB/s; a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
+3. Stupac {t:machine.addresses} pokazuje prve dvije adrese na kojima se gost dohvaća, bez adresa Dockerovih mreža; ostale se vide kad pokazivač stane iznad. Stupac {t:machine.resource.cpu} kaže u postocima koliko su zauzete gostove jezgre, a koliko ih ima stoji pod {t:machine.guest.details}; {t:machine.resource.memory} koliko troši od svog stropa, oboje u GB; {t:machine.chart.network} što upravo šalje i prima, u MB/s; a u Ponistri {t:docker.kind.containers} koliko njegovih Docker kontejnera radi. Stupac {t:machine.backup.last} kaže kad je gost zadnji put kopiran, {t:machine.backup.failed} ili {t:machine.backup.waiting}.
 4. Na kraju retka gosta, i na desni klik, su {t:machine.guest.start}, odnosno {t:machine.guest.restart} i {t:machine.guest.stop} dok radi. Za više gostiju odjednom dugo pritisnite gosta ili ga pritisnite uz {k:Mod}, dodajte ostale iz bilo koje skupine i odaberite radnju na traci izbora. Desni klik ili dugi pritisak na jednog gosta nudi i {t:computers.rename}: gost tada nosi naziv po želji, a s praznim poljem opet svoj tehnički naziv, s velikim početnim slovom.
 5. Pritisnite ime gosta da otvorite [njegovu stranicu](help:computers/machine-guest).
 
@@ -20,7 +20,7 @@
 3. Odaberite razred ({t:machine.guest.class}): {t:machine.class.production}, {t:machine.class.work} ili {t:machine.class.build}. Razred određuje koliko se često gost kopira.
 4. Promijenite procesor, memoriju i {t:machine.disk} ako ono što daje recept nije dovoljno.
 5. Ispunite ono što recept traži. Slika se bira kroz {t:machine.iso.choose}, žičani priključak kroz {t:machine.port.choose}, izbor kroz {t:machine.choice.choose}.
-6. Za radno okruženje upišite vlasnika ({t:machine.guest.owner}): {t:machine.guest.ownerRule}
+6. Za radno okruženje upišite vlasnika ({t:machine.guest.owner}): račun ili e-adresu računa Ponistre; prazno polje znači vaš račun. Konzolu i datoteke gosta otvara samo vlasnik.
 7. Pod {t:machine.network} ostavite {t:machine.network.recipe}, odnosno {t:machine.network.nat} za recept bez vlastite mreže, ili odaberite {t:machine.network.lan} ili drugu mrežu poslužitelja; odaberite ili upišite {t:machine.network.vlan} ako gost pripada nekom; na {t:machine.network.lan} to je jedan od onih koje nudi poslužitelj.
 8. Ispod obrasca recept kaže što njegov vatrozid propušta ({t:machine.recipe.opens}), ili: {t:machine.recipe.opensAll}
 9. Pritisnite {t:machine.guest.create}. Gost se pokazuje kao da se izrađuje, a zatim se pokreće.
@@ -36,7 +36,7 @@
 ### Instalacijske slike
 
 1. Pritisnite {t:tree.actions} (⋯) uz {t:machine.guest.new} i odaberite {t:machine.isos}. Pritisnite {t:machine.iso.upload} i odaberite ISO datoteku. {t:machine.iso.sending} pokazuje dokle je stigla.
-2. Tablica pokazuje stupce {t:machine.iso}, {t:machine.size} i {t:machine.iso.added}; bez slika kaže {t:machine.isos.none}
+2. Tablica pokazuje stupce {t:machine.iso}, {t:machine.size} u GB i {t:machine.iso.added}; bez slika kaže {t:machine.isos.none}
 3. Pod {t:machine.actions}, {t:machine.iso.delete} pita {t:machine.iso.deleteHeading} i uklanja je nakon potvrde.
 
 ### Uvoz iz Proxmoxa

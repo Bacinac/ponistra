@@ -15,7 +15,7 @@ import {
   type Snapshot,
 } from './api';
 import { shown } from './names';
-import { Failure, Loaded, table, useFormats } from './parts';
+import { amount, Failure, Loaded, table, useFormats } from './parts';
 import { Button, Input } from '../controls';
 
 type Asked = { snapshot: Snapshot; what: 'restore' | 'copy' } | { snapshots: Snapshot[] };
@@ -93,7 +93,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                     <th>{t('machine.snapshot')}</th>
                     <th>{t('machine.snapshot.createdAt')}</th>
                     <th>{t('machine.snapshot.expiresAt')}</th>
-                    <th>{t('machine.size')}</th>
+                    <th className="text-right!">{t('machine.size')} GB</th>
                     <th>
                       <span className="sr-only">{t('machine.actions')}</span>
                     </th>
@@ -126,7 +126,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                     </td>
                     <td>{format.date(snapshot.created_at)}</td>
                     <td>{format.date(snapshot.expires_at)}</td>
-                    <td className="tabular-nums">{format.space(snapshot.size)}</td>
+                    <td className={amount}>{format.gb(snapshot.size)}</td>
                     <td className="pr-0! text-right whitespace-nowrap">
                       {!choosing && <ActionButtons actions={actionsOf([snapshot])} />}
                     </td>
@@ -268,7 +268,9 @@ export function CopySnapshot({
           )}
         </Labelled>
         {name !== '' && !valid && (
-          <p className="-mt-2 text-xs text-muted">{t('machine.guest.nameRule')}</p>
+          <p role="alert" className="-mt-2 text-xs text-danger">
+            {t('machine.guest.nameRule')}
+          </p>
         )}
         {copy.isPending && (
           <p role="status" className="text-sm text-muted">

@@ -39,7 +39,7 @@ U kvaru su kontejneri koji se stalno ponovno pokreću, koji su neispravni ili u 
 
 ### Stranica kontejnera
 
-1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.shell}, {t:docker.start}, {t:docker.restart} i {t:docker.stop}, kao na stranici gosta; izbornik do njih ima {t:docker.pause} ili {t:docker.unpause}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner. {t:computers.rename} je i ovdje na desnom kliku ili dugom pritisku na naziv; Dockerov naziv stoji pod {t:machine.guest.details} kao {t:machine.name.technical}.
+1. Pritisnite naziv kontejnera. Uz naziv je njegovo stanje, a gumbi su {t:docker.shell}, {t:docker.start}, {t:docker.restart} i {t:docker.stop}, kao na stranici gosta; izbornik do njih ima {t:docker.pause} ili {t:docker.unpause}, {t:docker.kill} i {t:docker.remove}. {t:docker.kill} ga prekida odmah, bez čekanja da dovrši posao, i najprije traži potvrdu. Ukloniti se može samo zaustavljeni kontejner. {t:computers.rename} je i ovdje, u tom izborniku i na desnom kliku ili dugom pritisku na naziv; Dockerov naziv stoji pod {t:machine.guest.details} kao {t:machine.name.technical}.
 2. Grafovi pokazuju koliko je trošio zadnji dan.
 3. {t:docker.logs} pokazuje zadnjih 500 redaka zapisa i dopisuje nove dok je otvoren.
 4. {t:machine.guest.details} navodi {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} i, za kontejner koji je završio, {t:docker.exitCode}.

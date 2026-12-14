@@ -27,6 +27,7 @@ export interface Alert {
   subject?: string;
   severity: Severity;
   text: string;
+  said?: { hr: string; en: string } | null;
   raised_at: string;
   cleared_at?: string | null;
 }
@@ -109,16 +110,22 @@ export interface Copies {
 export interface Summary {
   causes: Cause[] | null;
   cpu: number | null;
-  memory: number | null;
+  /** In bytes. */
+  memory: { used: number; total: number } | null;
   network: number | null;
-  disk: { name: string; share: number; full: boolean } | null;
+  /** The fullest disk, `used` and `size` in bytes. */
+  disk: { name: string; used: number; size: number; share: number; full: boolean } | null;
   history: { cpu: number[] | null; memory: number[] | null; network: number[] | null };
   guests: { running: number; total: number } | null;
   backup: { set: boolean; last: string | null; failed: number } | null;
   copies: Copies | null;
   /** Why Ponistra, run on this server, would go down with it; empty while its standby takes over. */
   alone: StandbyProblem | '' | null;
+  /** The computer's state in one line, the gravest first; empty while all of it is well. */
+  status: { part: StatusPart; count: number }[];
 }
+
+export type StatusPart = 'alone' | 'critical' | 'warning' | 'down';
 
 export interface Sent {
   unsent: string[];

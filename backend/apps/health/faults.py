@@ -80,7 +80,10 @@ SOURCES: dict[str, Source] = {}
 
 
 def source(
-    name: str, read: Read, words: dict[str, dict[str, str]], every: timedelta = MINUTE
+    name: str,
+    read: Read,
+    words: dict[str, dict[str, str | Callable[[dict], str]]],
+    every: timedelta = MINUTE,
 ) -> None:
     """Registers a module's faults, from its app's `ready`: `read` gives all that is wrong now,
     `words` the text of each kind in each language."""

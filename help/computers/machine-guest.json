@@ -8,13 +8,13 @@
   "quiet": [],
   "describes": {
     "frontend/src/machines/Guest.tsx#Guest": "ac6219d29239",
-    "frontend/src/machines/Guest.tsx#GuestParts": "2b77cfa4ad09",
+    "frontend/src/machines/Guest.tsx#GuestParts": "ee9b2271cdfb",
     "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",
     "frontend/src/machines/GuestSettings.tsx#GuestSettings": "847551b7c23a",
     "frontend/src/machines/GuestSettings.tsx#UpdatesState": "7947d5625ef4",
     "frontend/src/machines/Resources.tsx#ResourceFields": "8beda44a0fe1",
     "frontend/src/machines/Console.tsx#Console": "62c4e5656c74",
-    "frontend/src/machines/Console.tsx#Text": "4738e5308807",
+    "frontend/src/machines/Console.tsx#Text": "97b740705fa3",
     "frontend/src/machines/Console.tsx#Screen": "e089db08071a",
     "frontend/src/machines/Firewall.tsx#Firewall": "36beb7c4be44",
     "frontend/src/machines/Firewall.tsx#FirewallForm": "79694aa9bbe5"

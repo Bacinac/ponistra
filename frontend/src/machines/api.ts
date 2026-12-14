@@ -142,14 +142,6 @@ export interface Machine {
   security: { secure_boot: boolean | null; tpm: string };
 }
 
-export type HealthState = 'checking' | 'green' | 'red' | 'waiting';
-
-export interface Health {
-  state: HealthState;
-  failed_units: string[];
-  faults: { name: string; text: string }[];
-}
-
 export interface Stall {
   avg10: number;
   avg60: number;
@@ -575,7 +567,10 @@ export interface Alert {
   kind: string;
   subject: string;
   severity: 'warning' | 'critical';
+  /** The machine's own words, by which an ignored alert is matched. */
   text: string;
+  /** What Ponistra says of it in each language; absent when the agent sent no detail. */
+  said?: { hr: string; en: string } | null;
   raised_at: string;
   cleared_at?: string;
 }
@@ -935,11 +930,6 @@ const WATCH = 2000;
 const MINUTE = 60_000;
 
 export const useMachine = () => useMachineQuery<Machine>('/v1/machine');
-
-export const useHealth = () =>
-  useMachineQuery<Health>('/v1/machine/health', {
-    refetchInterval: (query) => (query.state.data?.state === 'checking' ? WATCH : MINUTE),
-  });
 
 export const useResources = () =>
   useMachineQuery<Resources>('/v1/resources', { refetchInterval: MINUTE });

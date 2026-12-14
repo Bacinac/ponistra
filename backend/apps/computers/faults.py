@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.core.asyncdb import database
 from apps.health.faults import CRITICAL, Fault, Held, administrators, dropped, woken
 
-from . import alerts, holding, link, seat, watching
+from . import alerts, holding, link, seat, watching, wording
 from .models import Computer, Manager
 
 log = getLogger(__name__)
@@ -23,7 +23,7 @@ WORDS = {
     "hr": {
         "link": "Poslužitelj nije dostupan",
         "guest": "Gost ne radi: {guest}",
-        "alert": "{text}",
+        "alert": lambda detail: wording.worded(detail, "hr"),
         "watch": "Poslužitelj ne prima što treba nadzirati: {error}",
         "hold": "Poslužitelj ne odgađa svoje promjene dok traje sastanak: {error}",
         "unheld": (
@@ -34,7 +34,7 @@ WORDS = {
     "en": {
         "link": "The server cannot be reached",
         "guest": "A guest is down: {guest}",
-        "alert": "{text}",
+        "alert": lambda detail: wording.worded(detail, "en"),
         "watch": "The server does not take what it is to watch: {error}",
         "hold": "The server does not hold back its changes while a meeting runs: {error}",
         "unheld": (
@@ -268,7 +268,8 @@ async def _of(
             users,
             name=computer.title,
             severity=each["severity"],
-            detail={"text": each["text"]},
+            # The alert as the machine sent it, worded as it is told; one kept before only its text.
+            detail={key: each[key] for key in ("text", "kind", "subject", "detail") if key in each},
             url=f"/computers/{computer.pk}",
         )
         for each in alerts.heard(computer)

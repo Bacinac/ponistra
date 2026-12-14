@@ -113,7 +113,6 @@ function Text({
   const { t } = useI18n();
   const api = useMachineApi();
   const host = useRef<HTMLDivElement>(null);
-  const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     const element = host.current!;
@@ -143,15 +142,11 @@ function Text({
         if (gone) return;
         socket = new WebSocket(socketUrl(api, opened.path), 'binary');
         socket.binaryType = 'arraybuffer';
-        socket.onopen = () => {
-          setConnected(true);
-          terminal.focus();
-        };
+        socket.onopen = () => terminal.focus();
         socket.onmessage = (event) => {
           if (event.data instanceof ArrayBuffer) terminal.write(new Uint8Array(event.data));
         };
         socket.onclose = (event) => {
-          setConnected(false);
           if (gone) return;
           setOutcome({
             kind: 'ended',
@@ -181,14 +176,11 @@ function Text({
   }, [api, guest, force, setOutcome]);
 
   return (
-    <>
-      {connected && <p className="text-xs text-muted">{t('machine.console.enter')}</p>}
-      <div
-        ref={host}
-        aria-label={t('machine.console.text')}
-        className="h-[70dvh] min-h-64 overflow-hidden rounded border border-line bg-raised p-1 font-mono"
-      />
-    </>
+    <div
+      ref={host}
+      aria-label={t('machine.console.text')}
+      className="h-[70dvh] min-h-64 overflow-hidden rounded border border-line bg-raised p-1 font-mono"
+    />
   );
 }
 

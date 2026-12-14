@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { render, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { expect, test } from 'vitest';
 import {
   Button,
@@ -57,4 +58,20 @@ test('a button of an icon alone is as wide as it is tall', () => {
   const classes = container.querySelector('button')!.className.split(' ');
   expect(classes).toContain('min-w-10');
   expect(classes).toContain('sm:min-w-8');
+});
+
+test('the tab open is the one the address names, and choosing one names it there', async () => {
+  const tabs = [
+    { id: 'details', label: 'Details', content: () => 'details here' },
+    { id: 'backup', label: 'Backup', content: () => 'backup here' },
+  ];
+  const router = createMemoryRouter(
+    [{ path: '/guest', element: <Tabs label="Guest" tabs={tabs} /> }],
+    { initialEntries: ['/guest?tab=backup'] },
+  );
+  const page = within(render(<RouterProvider router={router} />).container);
+  expect(page.getByRole('tabpanel').textContent).toBe('backup here');
+  await userEvent.setup().click(page.getByRole('tab', { name: 'Details' }));
+  expect(page.getByRole('tabpanel').textContent).toBe('details here');
+  expect(router.state.location.search).toBe('?tab=details');
 });

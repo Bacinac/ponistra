@@ -50,9 +50,9 @@ const line = (counts: object, failed: object[] = []) => ({
   counts,
   failed,
   cpu: 12.5,
-  memory: 40,
+  memory: { used: 4e9, total: 10e9 },
   network: 2048,
-  disk: { name: '/srv', share: 61 },
+  disk: { name: '/srv', used: 61e9, size: 100e9, share: 61 },
   history: { cpu: [10, 12.5], memory: [40, 40], network: [0, 2048] },
 });
 
@@ -76,7 +76,7 @@ test('Every Docker host is one line of what its containers take, one that cannot
   const host = await screen.findByRole('article', { name: 'Poslužitelj' });
   const down = screen.getByRole('article', { name: 'ured / dok' });
   expect(within(down).getByText('Docker na domaćinu nije pokrenut.')).toBeTruthy();
-  for (const shown of ['12,5 %', '40 %', '61 %', '8 / 9'])
+  for (const shown of ['12,5 %', '4,00 / 10,00 GB', '61,00 / 100,00 GB', '8 / 9'])
     expect(within(host).getByText(shown)).toBeTruthy();
   expect(within(host).getByRole('link', { name: 'Poslužitelj' }).getAttribute('href')).toBe(
     `/computers/containers/${NAS}`,

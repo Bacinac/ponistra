@@ -1,8 +1,10 @@
+import { Unlink } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
+import { ActionsMenu, MenuItem } from '../menu';
 import type { MessageKey } from '../i18n/hr';
 import {
   GUEST_NAME,
@@ -17,7 +19,17 @@ import {
   type PonistraLink,
 } from './api';
 import { NewGuest } from './NewGuest';
-import { card, Fact, Facts, Failure, Loaded, Pill, useFormats, type Tone } from './parts';
+import {
+  card,
+  Fact,
+  Facts,
+  Failure,
+  Loaded,
+  Pill,
+  useFormats,
+  useGuestWords,
+  type Tone,
+} from './parts';
 import { Button, Input } from '../controls';
 
 const TONES: Record<LinkState, Tone> = {
@@ -71,9 +83,14 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
       action={
         local &&
         (enrolled ? (
-          <Button tone="danger" disabled={leave.isPending} onClick={() => setLeaving(true)}>
-            {t('machine.ponistra.leave')}
-          </Button>
+          <ActionsMenu>
+            <MenuItem
+              icon={Unlink}
+              label={t('machine.ponistra.leave')}
+              disabled={leave.isPending}
+              onSelect={() => setLeaving(true)}
+            />
+          </ActionsMenu>
         ) : (
           !joinable && (
             <Button tone="primary" onClick={() => setEnrolling(link.url ?? '')}>
@@ -144,6 +161,7 @@ const PONISTRA_RECIPE = 'ponistra';
  * Ponistra itself. */
 function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boolean }) {
   const { t } = useI18n();
+  const words = useGuestWords();
   const [creating, setCreating] = useState(false);
   const made = ready ? guest?.outputs : undefined;
   const enroll = useMachineWrite((api, name: string) =>
@@ -172,7 +190,9 @@ function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boole
           >
             {guest.name}
           </Link>
-          <Pill tone={guest.status === 'Error' ? 'bad' : 'quiet'}>{guest.status}</Pill>
+          <Pill tone={guest.status === 'Error' ? 'bad' : 'quiet'}>
+            {words.status(guest.status)}
+          </Pill>
           {guest.error && <span className="text-danger">{guest.error}</span>}
         </p>
       ) : (

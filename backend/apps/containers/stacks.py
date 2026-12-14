@@ -137,8 +137,9 @@ def _usage(held: Course | None, names: list[str]) -> dict | None:
 
 
 def glance(held: Course | None) -> dict:
-    """A host's line: the shares its containers take of it, as a server's line has them; what is
-    not known is null."""
+    """A host's line, as a server's line has it: the share of the processor its containers take,
+    the memory they hold of what the host has in bytes, and the shares of both over the last
+    while; what is not known is null."""
     now = held and held.now()
     if not now:
         return {"cpu": None, "memory": None, "network": None, "disk": None, "history": None}
@@ -146,7 +147,7 @@ def glance(held: Course | None) -> dict:
     before = [each for _, each in held.over(*RECENT)]
     return {
         "cpu": _share(taken.cpu / 100, held.cpus),
-        "memory": _share(taken.memory, held.memory),
+        "memory": {"used": round(taken.memory), "total": held.memory},
         "network": round(taken.receive + taken.send),
         "disk": held.disk,
         "history": {

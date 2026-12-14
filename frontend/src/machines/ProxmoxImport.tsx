@@ -158,7 +158,9 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
           )}
         </Labelled>
         {name !== '' && !GUEST_NAME.test(name) && (
-          <p className="-mt-2 text-xs text-muted">{t('machine.guest.nameRule')}</p>
+          <p role="alert" className="-mt-2 text-xs text-danger">
+            {t('machine.guest.nameRule')}
+          </p>
         )}
         <Picker
           label={t('machine.guest.class')}

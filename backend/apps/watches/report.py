@@ -96,7 +96,16 @@ def _disks(text: str) -> list[dict]:
         _, kind, _, used, free, _, path = line.split(None, 6)
         size = int(used) + int(free)
         if kind not in VIRTUAL and size:
-            found.append({"name": path, "kind": kind, "share": _share(int(used), size)})
+            # df counts in KiB.
+            found.append(
+                {
+                    "name": path,
+                    "kind": kind,
+                    "used": int(used) * 1024,
+                    "size": size * 1024,
+                    "share": _share(int(used), size),
+                }
+            )
     return found
 
 
@@ -113,8 +122,17 @@ def _pools(text: str) -> list[dict]:
     found = []
     for line in text.splitlines():
         name, size, used, health = line.split("\t")
-        share = _share(int(used), int(size)) if size.isdigit() and int(size) else None
-        found.append({"name": name, "share": share, "ok": health == "ONLINE", "state": health})
+        known = size.isdigit() and int(size) > 0 and used.isdigit()
+        found.append(
+            {
+                "name": name,
+                "used": int(used) if known else None,
+                "size": int(size) if known else None,
+                "share": _share(int(used), int(size)) if known else None,
+                "ok": health == "ONLINE",
+                "state": health,
+            }
+        )
     return found
 
 
@@ -222,6 +240,7 @@ def read(sent: str, before: dict) -> dict:
         "cores": cpu and cpu["cores"],
         "cpu": _share(max(0, spent - idle), spent) if spent and idle is not None else None,
         "memory": memory and _share(memory["total"] - memory["available"], memory["total"]),
+        "memory_used": memory and memory["total"] - memory["available"],
         "memory_total": memory and memory["total"],
         "network": _rate(counters, was, "network"),
         "disks": disks,

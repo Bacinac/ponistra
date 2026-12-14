@@ -16,7 +16,7 @@ import {
   type Coverage,
   type DatasetCoverage,
 } from './api';
-import { LastCopy, Policy, when } from './Backups';
+import { LastCopy, Policy, useEvery, useGuestShown, useKeeps, when } from './Backups';
 import { titleOf } from './names';
 import { Failure, table, useFormats } from './parts';
 import { same } from '../same';
@@ -71,6 +71,9 @@ export function CoveredList({
 }) {
   const { t } = useI18n();
   const format = useFormats();
+  const keeps = useKeeps();
+  const every = useEvery();
+  const guestShown = useGuestShown();
   const items: Covered[] = [
     ...(status.guests ?? []).map((guest) => ({ id: `guest:${guest.guest}`, guest })),
     ...(status.datasets ?? []).map((dataset) => ({ id: `dataset:${dataset.name}`, dataset })),
@@ -146,17 +149,20 @@ export function CoveredList({
                       relative="path"
                       className="text-link hover:underline"
                     >
-                      {each.guest.guest}
+                      {guestShown(each.guest.guest)}
                     </Link>
                   </td>
                   <td>
                     <Policy
-                      value={each.guest.snapshots}
+                      said={keeps(each.guest.snapshots)}
                       exception={each.guest.snapshots_exception}
                     />
                   </td>
                   <td>
-                    <Policy value={each.guest.backup} exception={each.guest.backup_exception} />
+                    <Policy
+                      said={every(each.guest.backup)}
+                      exception={each.guest.backup_exception}
+                    />
                   </td>
                   <td>
                     <LastCopy coverage={each.guest} ruled />
@@ -177,7 +183,7 @@ export function CoveredList({
                     </LinkButton>
                   </td>
                   <td>—</td>
-                  <td>{each.dataset.interval || t('machine.backup.nightly')}</td>
+                  <td>{every(each.dataset.interval ?? '')}</td>
                   <td>
                     {each.dataset.last?.error ? (
                       <span className="text-danger" title={each.dataset.last.error}>
@@ -245,6 +251,7 @@ export function Exception({
   done?: () => void;
 }) {
   const { t, formatNumber } = useI18n();
+  const guestShown = useGuestShown();
   const [snapshots, setSnapshots] = useState(
     shared(guests.map((each) => (each.snapshots_exception ? each.snapshots : ''))),
   );
@@ -269,7 +276,7 @@ export function Exception({
   const own = (is: boolean, value: string) => (is ? '' : value);
   const about =
     guests.length === 1
-      ? guests[0].guest
+      ? guestShown(guests[0].guest)
       : `${t('machine.page.guests')}: ${formatNumber(guests.length)}`;
   return (
     <Modal heading={`${t('machine.backup.exceptionEdit')} · ${about}`} onClose={onClose}>

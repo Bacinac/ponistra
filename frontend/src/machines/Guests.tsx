@@ -1,10 +1,11 @@
-import { Disc, Download, LogIn, LogOut, Pencil, Play, RotateCw, Square } from 'lucide-react';
+import { Disc, Download, LogIn, LogOut, Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
 import { ActionsMenu, MenuItem } from '../menu';
 import { useI18n } from '../i18n';
+import { runActions } from '../pageHead';
 import {
   GROUPS,
   guestGroup,
@@ -28,10 +29,19 @@ import { LastCopy } from './Backups';
 import { Isos } from './Isos';
 import { shown as shownAs } from './names';
 import { NewGuest } from './NewGuest';
-import { Failure, Loaded, Pill, table, useFormats, type Tone } from './parts';
+import {
+  amount,
+  Failure,
+  Loaded,
+  Pill,
+  table,
+  useFormats,
+  useGuestWords,
+  type Tone,
+} from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
 import { Rename } from './Rename';
-import { Outdated, useProcessors } from './Resources';
+import { Outdated } from './Resources';
 import { useSlots, type Carrier } from './slots';
 import { Held, StandbyCopies, StandbyTargets } from './Standby';
 import { Receive, Send } from './Transfer';
@@ -153,24 +163,15 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
   const settled = (on: Guest[]) => act.isPending || on.some(underway);
   const running = (guest: Guest) => guest.status === 'Running';
   const actionsOf = (on: Guest[]): RowAction[] => [
-    {
-      icon: Play,
-      label: t('machine.guest.start'),
-      disabled: settled(on) || on.some((guest) => running(guest) || guest.status === 'Error'),
-      onSelect: () => act.mutate({ on, action: 'start' }),
-    },
-    {
-      icon: RotateCw,
-      label: t('machine.guest.restart'),
-      disabled: settled(on) || !on.every(running),
-      onSelect: () => act.mutate({ on, action: 'restart' }),
-    },
-    {
-      icon: Square,
-      label: t('machine.guest.stop'),
-      disabled: settled(on) || !on.every(running),
-      onSelect: () => act.mutate({ on, action: 'stop' }),
-    },
+    ...runActions(
+      t,
+      {
+        start: settled(on) || on.some((guest) => running(guest) || guest.status === 'Error'),
+        restart: settled(on) || !on.every(running),
+        stop: settled(on) || !on.every(running),
+      },
+      (action) => act.mutate({ on, action }),
+    ),
     {
       icon: Pencil,
       label: t('computers.rename'),
@@ -201,9 +202,9 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               <th>{t('machine.guest')}</th>
               <th>{t('machine.addresses')}</th>
               <th>{t('machine.state')}</th>
-              <th>{t('machine.resource.cpu')} %</th>
-              <th>{t('machine.resource.memory')} GB</th>
-              <th>{t('machine.chart.network')} MB/s</th>
+              <th className="text-right!">{t('machine.resource.cpu')} %</th>
+              <th className="text-right!">{t('machine.resource.memory')} GB</th>
+              <th className="text-right!">{t('machine.chart.network')} MB/s</th>
               {guestCount && <th>{t('docker.kind.containers')}</th>}
               <th>{t('machine.backup.last')}</th>
               <th />
@@ -270,7 +271,7 @@ function GuestRow({
 }) {
   const { t, formatAmount } = useI18n();
   const format = useFormats();
-  const processors = useProcessors();
+  const words = useGuestWords();
   const addresses = reachedAt(guest);
   return (
     <>
@@ -283,7 +284,9 @@ function GuestRow({
           {shownAs(guest)}
         </Link>
         <span className="block text-xs text-muted">
-          {[guest.kind, recipe?.title || guest.recipe, guest.owner].filter(Boolean).join(' · ')}
+          {[words.kind(guest.kind), recipe?.title || guest.recipe, guest.owner]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </td>
       <td className="font-mono text-xs whitespace-nowrap" title={addresses.join('\n')}>
@@ -296,7 +299,7 @@ function GuestRow({
         {addresses.length === 0 && '—'}
       </td>
       <td>
-        <Pill tone={statusTone(guest)}>{guest.status}</Pill>
+        <Pill tone={statusTone(guest)}>{words.status(guest.status)}</Pill>
         {role && (
           <>
             {' '}
@@ -311,15 +314,12 @@ function GuestRow({
           </span>
         )}
       </td>
-      <td className="whitespace-nowrap tabular-nums">
+      <td className={amount}>
         {load && guest.resources
           ? formatAmount((load.values.cpu / guest.resources.cpu.cores) * 100)
           : '—'}
-        {guest.resources && (
-          <span className="text-xs text-muted"> / {processors(guest.resources.cpu)}</span>
-        )}
       </td>
-      <td className="whitespace-nowrap tabular-nums">
+      <td className={amount}>
         {guest.memory ? formatAmount(guest.memory / 1e9) : '—'}
         {guest.resources && (
           <span className="text-xs text-muted">
@@ -328,7 +328,7 @@ function GuestRow({
           </span>
         )}
       </td>
-      <td className="whitespace-nowrap tabular-nums">
+      <td className={amount}>
         {load ? formatAmount((load.values.receive + load.values.send) / 1e6) : '—'}
       </td>
       {containers}

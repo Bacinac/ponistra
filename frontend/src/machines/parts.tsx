@@ -1,9 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { formatSize, formatSpace } from '../explorer';
-import { useI18n } from '../i18n';
+import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { HealthState } from './api';
+import type { Guest } from './api';
 
 /** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
 export const LEAST = { space: 1e8, rate: 1e5 };
@@ -14,23 +14,40 @@ export function useFormats() {
   return {
     space,
     file: (value: number) => formatSize(value, formatAmount),
-    /** A size in whole gigabytes, so that sizes in a column compare by their digits alone. */
-    gigabytes: (value: number) =>
-      value > 0 && value < 1e9 ? '< 1 GB' : `${formatNumber(Math.round(value / 1e9))} GB`,
+    /** A size in GB without its unit, for a column that names the unit in its head. */
+    gb: (value: number) => formatSpace(value, formatAmount).replace(/ GB$/, ''),
+    /** What is taken of a whole, both in GB. */
+    taken: (used: number, total: number) =>
+      `${formatAmount(used / 1e9)} / ${formatSpace(total, formatAmount)}`,
     rate: (value: number) => `${formatAmount(value / 1e6)} MB/s`,
     percent: (value: number) => `${formatNumber(Math.round(value * 10) / 10)} %`,
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),
     celsius: (value: number) => `${formatNumber(Math.round(value))} °C`,
     date: (iso: string | null | undefined) => (iso ? formatDate(iso) : '—'),
-    /** How long ago, in the largest whole unit: "5 minutes ago". */
+    /** How long ago, in the largest whole unit: "now", "5 minutes ago", "yesterday". */
     age: (iso: string | null | undefined) => {
       if (!iso) return '—';
       const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-      const ago = new Intl.RelativeTimeFormat(language, { numeric: 'always' });
+      const ago = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+      // Zero minutes would read "this minute"; zero seconds reads "now".
+      if (minutes === 0) return ago.format(0, 'second');
       if (minutes < 60) return ago.format(-minutes, 'minute');
       if (minutes < 1440) return ago.format(-Math.round(minutes / 60), 'hour');
       return ago.format(-Math.round(minutes / 1440), 'day');
     },
+  };
+}
+
+/** A guest's state and kind as its machine says them, in the page's language; a state Ponistra
+ * does not know yet stands as the machine said it. */
+export function useGuestWords() {
+  const { t } = useI18n();
+  return {
+    status: (status: string) => {
+      const key = `machine.guest.status.${status}`;
+      return isMessageKey(key) ? t(key) : status;
+    },
+    kind: (kind: Guest['kind']) => t(`machine.guest.kind.${kind}`),
   };
 }
 
@@ -80,18 +97,6 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
-const HEALTH_TONES: Record<HealthState, Tone> = {
-  green: 'ok',
-  red: 'bad',
-  checking: 'quiet',
-  waiting: 'quiet',
-};
-
-export function HealthPill({ state }: { state: HealthState }) {
-  const { t } = useI18n();
-  return <Pill tone={HEALTH_TONES[state]}>{t(`machine.health.${state}`)}</Pill>;
-}
-
 export function Facts({ children }: { children: ReactNode }) {
   return (
     <dl className="grid grid-cols-[minmax(8rem,max-content)_1fr] gap-x-6 gap-y-1.5 text-sm">
@@ -124,13 +129,16 @@ export function Meter({
   kind = 'use',
   alarmed = ALARMED[kind](share),
   said,
+  narrow,
 }: {
   share: number;
   label: string;
   kind?: 'use' | 'charge' | 'progress';
   alarmed?: boolean;
-  /** What stands for the share in its own unit. */
-  said?: string;
+  /** What stands for the share in its own unit; null where the bar alone says it. */
+  said?: string | null;
+  /** Fits a measure's tile instead of keeping a table's column from squeezing it away. */
+  narrow?: boolean;
 }) {
   const { percent } = useFormats();
   const clamped = Math.max(0, Math.min(100, share));
@@ -142,16 +150,18 @@ export function Meter({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(clamped)}
-        className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-panel"
+        className={`h-2 ${narrow ? 'min-w-0' : 'min-w-24'} flex-1 overflow-hidden rounded-full bg-panel`}
       >
         <div
           className={`h-full rounded-full ${alarmed ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${clamped}%` }}
         />
       </div>
-      <span className="w-14 shrink-0 text-right text-xs text-muted tabular-nums">
-        {said ?? percent(clamped)}
-      </span>
+      {said !== null && (
+        <span className="w-14 shrink-0 text-right text-xs text-muted tabular-nums">
+          {said ?? percent(clamped)}
+        </span>
+      )}
     </div>
   );
 }
@@ -163,9 +173,9 @@ export function SpaceHead() {
   const { t } = useI18n();
   return (
     <>
-      <th className="text-right!">{t('machine.used')}</th>
+      <th className="text-right!">{t('machine.used')} GB</th>
       <th className="w-1/3" />
-      <th className="text-right!">{t('machine.free')}</th>
+      <th className="text-right!">{t('machine.free')} GB</th>
     </>
   );
 }
@@ -175,11 +185,11 @@ export function Space({ label, used, free }: { label: string; used: number; free
   const format = useFormats();
   return (
     <>
-      <td className={amount}>{format.gigabytes(used)}</td>
+      <td className={amount}>{format.gb(used)}</td>
       <td>
-        <Meter share={used > 0 ? (used / (used + free)) * 100 : 0} label={label} />
+        <Meter share={used > 0 ? (used / (used + free)) * 100 : 0} label={label} said={null} />
       </td>
-      <td className={amount}>{format.gigabytes(free)}</td>
+      <td className={amount}>{format.gb(free)}</td>
     </>
   );
 }

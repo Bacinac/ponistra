@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
-import { Line, Lines, Measure, Tile } from '../machines/Line';
+import { Line, Lines, Measure, SpaceTile, Tile } from '../machines/Line';
 import { useFormats } from '../machines/parts';
 import { hostError, pageOf, type HostLine } from './data';
 import { hostDot } from './guest';
@@ -85,19 +85,17 @@ export function DockerLine({ host }: { host: HostLine }) {
             <Measure
               to={href}
               label={t('machine.resource.memory')}
-              value={share(host.memory)}
+              value={host.memory ? format.taken(host.memory.used, host.memory.total) : null}
               values={history?.memory}
               top={100}
             />
             {disk || !host.guest ? (
-              <Tile
+              <SpaceTile
                 to={href}
                 label={t('computers.disk')}
-                value={share(disk?.share)}
+                space={disk}
                 bad={(disk?.share ?? 0) >= 90}
-              >
-                {disk && <span className="truncate text-xs text-muted">{disk.name}</span>}
-              </Tile>
+              />
             ) : (
               <span className="hidden @min-[54rem]:block" />
             )}

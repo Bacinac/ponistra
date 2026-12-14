@@ -39,7 +39,7 @@ Failed are the containers that keep restarting, are dead or {t:docker.state.unhe
 
 ### A container's page
 
-1. Press the container's name. Beside its name is its state, and the buttons {t:docker.shell}, {t:docker.start}, {t:docker.restart} and {t:docker.stop}, as on a guest's page; the menu beside them holds {t:docker.pause} or {t:docker.unpause}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed. {t:computers.rename} is here too, on a right click or a long press on the name; Docker's own name stands under {t:machine.guest.details} as {t:machine.name.technical}.
+1. Press the container's name. Beside its name is its state, and the buttons {t:docker.shell}, {t:docker.start}, {t:docker.restart} and {t:docker.stop}, as on a guest's page; the menu beside them holds {t:docker.pause} or {t:docker.unpause}, {t:docker.kill} and {t:docker.remove}. {t:docker.kill} ends it at once, without letting it finish its work, and asks first. Only a stopped container can be removed. {t:computers.rename} is here too, in that menu and on a right click or a long press on the name; Docker's own name stands under {t:machine.guest.details} as {t:machine.name.technical}.
 2. The charts show what it took over the last day.
 3. {t:docker.logs} shows the last 500 lines of its log and adds new ones while it is open.
 4. {t:machine.guest.details} tells its {t:docker.image}, {t:docker.restarts}, {t:docker.restartPolicy}, {t:docker.health} and, for one that ended, the {t:docker.exitCode}.

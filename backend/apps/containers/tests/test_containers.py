@@ -234,6 +234,7 @@ async def test_a_stack_is_brought_up_watched_stopped_and_taken_down_on_the_host(
         disk = await remote.disk()
         await remote.close()
         assert 0 < disk["share"] < 100
+        assert 0 < disk["used"] < disk["size"]
         listed = (await browser.get(f"{base}/images")).json()
         images = listed["images"]
         assert any("ponistra/test:1" in each["tags"] and each["used"] for each in images)

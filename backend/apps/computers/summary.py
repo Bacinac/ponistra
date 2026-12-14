@@ -14,7 +14,7 @@ from apps.backups import lan, standby
 from apps.core.api import api
 from apps.core.asyncdb import database
 
-from . import link, seat
+from . import alerts, link, seat
 from .models import Computer
 
 log = logging.getLogger(__name__)
@@ -36,6 +36,8 @@ SERVER = {POOLS: list, GUESTS: list, BACKUP: dict, STANDBY: list, COPIES: list}
 DATA = "/var"
 # From this share on a disk is shown as full, as the machine's own pages draw it.
 FULL = 90
+# A guest in one of these is still being made, and does not run yet by design.
+UNDERWAY = ("Creating", "Setting up", "Importing")
 
 
 @database
@@ -107,9 +109,10 @@ def _network(now: dict) -> int:
 
 
 @_read
-def _memory(resources: dict) -> float:
+def _memory(resources: dict) -> dict:
+    """What the memory holds and what it has, in bytes, as every other page says it."""
     memory = resources["memory"]
-    return _share(memory["total"] - memory["available"], memory["total"])
+    return {"used": memory["total"] - memory["available"], "total": memory["total"]}
 
 
 def _points(history: dict) -> list[dict]:
@@ -133,19 +136,20 @@ def _network_history(history: dict) -> list[int]:
 
 @_read
 def _disk(resources: dict, pools: list) -> dict | None:
-    """The fullest of the machine's data disk and its pools."""
+    """The fullest of the machine's data disk and its pools, what it holds and has in bytes."""
     held = [
-        {"name": each["path"], "share": _share(each["size"] - each["avail"], each["size"])}
+        {"name": each["path"], "used": each["size"] - each["avail"], "size": each["size"]}
         for each in resources["filesystems"]
         if each["path"] == DATA
     ]
     held += [
-        {"name": each["name"], "share": _share(each["allocated"], each["size"])} for each in pools
+        {"name": each["name"], "used": each["allocated"], "size": each["size"]} for each in pools
     ]
     if not held:
         return None
-    fullest = max(held, key=lambda each: each["share"])
-    return {**fullest, "full": fullest["share"] >= FULL}
+    fullest = max(held, key=lambda each: each["used"] / each["size"])
+    share = _share(fullest["used"], fullest["size"])
+    return {**fullest, "share": share, "full": share >= FULL}
 
 
 @_read
@@ -200,6 +204,40 @@ def _copies(standby: list, kept: list) -> dict:
     }
 
 
+def _down(guest: dict) -> bool:
+    """Whether a guest should run and does not: one that does not start with the machine was
+    stopped on purpose, and one a restore replaced only waits to be deleted."""
+    status = guest["status"]
+    if status == "Error":
+        return True
+    return (
+        bool(guest.get("autostart"))
+        and status != "Running"
+        and status not in UNDERWAY
+        and not guest.get("replaced_at")
+    )
+
+
+@_read
+def _guests_down(guests: list) -> int:
+    return sum(_down(each) for each in guests)
+
+
+def _status(found: Computer, down: int | None, alone: str | None) -> list[dict]:
+    """The machine's state in one line, the gravest first: Ponistra that would go down with it, the
+    alerts its managers hear by level, and the guests that should run and do not; empty while
+    all of it is well. A part the machine did not say is left out."""
+    heard = alerts.heard(found)
+    critical = sum(each["severity"] == "critical" for each in heard)
+    parts = [
+        ("alone", int(bool(alone))),
+        ("critical", critical),
+        ("warning", len(heard) - critical),
+        ("down", down or 0),
+    ]
+    return [{"part": part, "count": count} for part, count in parts if count]
+
+
 @database
 def _pair() -> dict | None:
     """The address this installation's pair has and why its standby would not take over."""
@@ -230,6 +268,7 @@ async def _summed(found: Computer, account: str, pair: dict | None) -> dict:
     said = dict(zip(asked, answers, strict=True))
     now, history, resources = said[NOW], said[HISTORY], said[RESOURCES]
     cores = _cores(found.facts)
+    alone = _alone(said.get(GUESTS), pair)
     return {
         "causes": _causes(now),
         "cpu": _cpu(now, cores),
@@ -244,7 +283,8 @@ async def _summed(found: Computer, account: str, pair: dict | None) -> dict:
         "guests": _guests(said.get(GUESTS)),
         "backup": _backup(said.get(BACKUP)),
         "copies": _copies(said.get(STANDBY), said.get(COPIES)),
-        "alone": _alone(said.get(GUESTS), pair),
+        "alone": alone,
+        "status": _status(found, _guests_down(said.get(GUESTS)), alone),
     }
 
 
@@ -252,7 +292,8 @@ async def _summed(found: Computer, account: str, pair: dict | None) -> dict:
 async def summary(request):
     """Each linked computer the person manages at a glance, by its id: what slows it down this
     minute, its CPU, memory and network now and over the last 90 minutes, its fullest disk, its
-    guests, last backup and guest copies, and why Ponistra would go down with it."""
+    guests, last backup and guest copies, why Ponistra would go down with it, and its state in
+    one line."""
     linked = await _linked(request.user)
     account = link.account(request.user)
     pair = await _pair()

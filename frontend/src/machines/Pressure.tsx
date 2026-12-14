@@ -7,9 +7,12 @@ import type { MessageKey } from '../i18n/hr';
 import {
   MachineError,
   SPANS,
+  useGuests,
   useHistory,
+  useMachine,
   usePressure,
   useResources,
+  type Guest,
   type History,
   type PressureNow,
   type Resource,
@@ -19,13 +22,26 @@ import {
 } from './api';
 import { Chart } from './Chart';
 import { Outdated } from './Resources';
-import { card, Fact, Facts, Loaded, Meter, Pill, table, useFormats, LEAST } from './parts';
+import {
+  amount,
+  card,
+  Fact,
+  Facts,
+  Loaded,
+  Meter,
+  Pill,
+  table,
+  useFormats,
+  useGuestWords,
+  LEAST,
+} from './parts';
 
 /** The machine's load in full, opened from the charts of Overview. */
 export function Pressure() {
   const { t } = useI18n();
   const now = usePressure();
   const resources = useResources();
+  const cpus = useMachine().data?.hardware.cpus;
   return (
     <div className="flex flex-col gap-6">
       <BackLink to=".." relative="path">
@@ -34,7 +50,7 @@ export function Pressure() {
       {gathering(now.error) ? (
         <p className="text-sm text-muted">{t('machine.pressure.gathering')}</p>
       ) : (
-        <Loaded query={now}>{(data) => <Now now={data} />}</Loaded>
+        <Loaded query={now}>{(data) => <Now now={data} cpus={cpus} />}</Loaded>
       )}
       <Loaded query={resources}>{(data) => <ResourcesPart resources={data} />}</Loaded>
       <PressureHistory />
@@ -58,9 +74,10 @@ export function Sampled({
   return <Loaded query={query}>{(data) => children(data.points)}</Loaded>;
 }
 
-function Now({ now }: { now: PressureNow }) {
-  const { t } = useI18n();
+function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
+  const { t, formatAmount } = useI18n();
   const format = useFormats();
+  const words = useGuestWords();
   const { machine } = now;
   return (
     <>
@@ -90,7 +107,7 @@ function Now({ now }: { now: PressureNow }) {
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 text-sm">
           {(
             [
-              ['machine.measure.cpu', `${format.number(machine.cpu)} ${t('machine.cores')}`],
+              ['machine.measure.cpu', cpus ? format.percent((machine.cpu / cpus) * 100) : '—'],
               ['machine.measure.memory', format.space(machine.memory)],
               ...(machine.memory_used
                 ? ([['machine.measure.memoryUsed', format.space(machine.memory_used)]] as const)
@@ -117,10 +134,10 @@ function Now({ now }: { now: PressureNow }) {
               <thead>
                 <tr>
                   <th>{t('machine.guest')}</th>
-                  <th>{t('machine.resource.cpu')}</th>
-                  <th>{t('machine.resource.memory')}</th>
-                  <th>{t('machine.share.disk')}</th>
-                  <th>{t('machine.share.network')}</th>
+                  <th className="text-right!">{t('machine.resource.cpu')} %</th>
+                  <th className="text-right!">{t('machine.resource.memory')} GB</th>
+                  <th className="text-right!">{t('machine.share.disk')} MB/s</th>
+                  <th className="text-right!">{t('machine.share.network')} MB/s</th>
                   <th>{t('machine.limits')}</th>
                 </tr>
               </thead>
@@ -129,24 +146,27 @@ function Now({ now }: { now: PressureNow }) {
                   <tr key={guest.name}>
                     <td>
                       {guest.name}
-                      <span className="ml-2 text-xs text-muted">{guest.kind}</span>
-                    </td>
-                    <td className="tabular-nums">
-                      {format.percent(guest.share.cpu)}
-                      <span className="block text-xs text-muted">
-                        {format.number(guest.values.cpu)} {t('machine.cores')}
+                      <span className="ml-2 text-xs text-muted">
+                        {words.kind(guest.kind as Guest['kind'])}
                       </span>
                     </td>
-                    <td className="tabular-nums">
-                      {format.percent(guest.share.memory)}
-                      <span className="block text-xs text-muted">
-                        {format.space(guest.values.memory)}
-                        {!!guest.values.memory_used &&
-                          ` · ${t('machine.guest.uncached')} ${format.space(guest.values.memory_used)}`}
-                      </span>
+                    <td className={amount}>
+                      {guest.cores ? formatAmount((guest.values.cpu / guest.cores) * 100) : '—'}
                     </td>
-                    <td className="tabular-nums">{format.percent(guest.share.disk)}</td>
-                    <td className="tabular-nums">{format.percent(guest.share.network)}</td>
+                    <td className={amount}>
+                      {format.gb(guest.values.memory)}
+                      {!!guest.values.memory_used && (
+                        <span className="block text-xs text-muted">
+                          {t('machine.guest.uncached')} {format.gb(guest.values.memory_used)}
+                        </span>
+                      )}
+                    </td>
+                    <td className={amount}>
+                      {formatAmount((guest.values.read + guest.values.write) / 1e6)}
+                    </td>
+                    <td className={amount}>
+                      {formatAmount((guest.values.receive + guest.values.send) / 1e6)}
+                    </td>
                     <td className="text-xs text-muted">
                       {guest.cores !== undefined && typeof guest.memory_limit === 'number'
                         ? `${format.number(guest.cores)} ${t('machine.cores')} · ${format.space(guest.memory_limit)}`
@@ -184,17 +204,17 @@ function ResourcesPart({ resources }: { resources: Resources }) {
           {resources.load.map((each) => format.number(each)).join(' · ')}
         </Fact>
         <Fact label="machine.memory">
-          <Meter share={(used / memory.total) * 100} label={t('machine.memory')} />
-          <span className="text-xs text-muted">
-            {format.space(used)} / {format.space(memory.total)}
-          </span>
+          <Meter share={(used / memory.total) * 100} label={t('machine.memory')} said={null} />
+          <span className="text-xs text-muted">{format.taken(used, memory.total)}</span>
         </Fact>
         {memory.swap_total > 0 && (
           <Fact label="machine.swap">
-            <Meter share={(swapUsed / memory.swap_total) * 100} label={t('machine.swap')} />
-            <span className="text-xs text-muted">
-              {format.space(swapUsed)} / {format.space(memory.swap_total)}
-            </span>
+            <Meter
+              share={(swapUsed / memory.swap_total) * 100}
+              label={t('machine.swap')}
+              said={null}
+            />
+            <span className="text-xs text-muted">{format.taken(swapUsed, memory.swap_total)}</span>
           </Fact>
         )}
       </Facts>
@@ -231,12 +251,12 @@ type Measure = keyof Values;
 const CHARTS: {
   title: MessageKey;
   measures: { key: Measure; label: MessageKey }[];
-  unit: 'cores' | 'percent' | 'space' | 'rate';
+  unit: 'percent' | 'space' | 'rate';
 }[] = [
   {
     title: 'machine.measure.cpu',
     measures: [{ key: 'cpu', label: 'machine.measure.cpu' }],
-    unit: 'cores',
+    unit: 'percent',
   },
   {
     title: 'machine.chart.waiting',
@@ -287,8 +307,11 @@ export function PressureHistory({ guest }: { guest?: string }) {
   const format = useFormats();
   const [span, setSpan] = useState<Span>('90m');
   const history = useHistory(span, guest);
+  // The processor is drawn in percent of the cores the guest or the machine has.
+  const machineCores = useMachine().data?.hardware.cpus;
+  const guestCores = useGuests().data?.find((each) => each.name === guest)?.resources?.cpu.cores;
+  const cores = guest ? guestCores : machineCores;
   const units = {
-    cores: (value: number) => format.number(value),
     percent: format.percent,
     space: format.space,
     rate: format.rate,
@@ -325,7 +348,11 @@ export function PressureHistory({ guest }: { guest?: string }) {
                         values: points.map((point) =>
                           measure.key === 'memory_used'
                             ? point.values.memory_used || null
-                            : point.values[measure.key],
+                            : measure.key === 'cpu'
+                              ? cores
+                                ? (point.values.cpu / cores) * 100
+                                : null
+                              : point.values[measure.key],
                         ),
                       }))}
                     format={units[chart.unit]}

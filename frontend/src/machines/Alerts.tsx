@@ -14,7 +14,9 @@ export function Alerts({ at }: { at?: string }) {
   const { ignoring } = useSlots();
   if (!alerts.data) return <Failure error={alerts.error} />;
   const raised = alerts.data
-    .filter((alert) => !alert.cleared_at && (at === undefined || placeOf(alert) === at))
+    .filter(
+      (alert) => !alert.cleared_at && (at === undefined || placeOf(alert).split('?')[0] === at),
+    )
     .sort(
       (a, b) =>
         Number(b.severity === 'critical') - Number(a.severity === 'critical') ||

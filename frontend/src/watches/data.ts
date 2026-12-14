@@ -87,12 +87,22 @@ export interface Report {
   cores: number | null;
   cpu: number | null;
   memory: number | null;
+  /** In bytes, as `memory_total`; absent from a report read before Ponistra kept it. */
+  memory_used?: number | null;
   memory_total: number | null;
   network: number | null;
-  disk: { name: string; share: number; full: boolean } | null;
-  disks: { name: string; share: number }[] | null;
+  /** The fullest disk, `used` and `size` in bytes, null in a report read before they were kept. */
+  disk: {
+    name: string;
+    used: number | null;
+    size: number | null;
+    share: number;
+    full: boolean;
+  } | null;
+  /** `used` and `size` in bytes, absent from a report read before Ponistra kept them. */
+  disks: { name: string; used?: number; size?: number; share: number }[] | null;
   arrays: Part[] | null;
-  pools: (Part & { share: number | null })[] | null;
+  pools: (Part & { used?: number | null; size?: number | null; share: number | null })[] | null;
   units: string[] | null;
   restart: boolean | null;
   counts: Counts | null;

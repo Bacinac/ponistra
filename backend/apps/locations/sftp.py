@@ -728,11 +728,18 @@ class Sftp:
         return _entry(posixpath.basename(path), await self.link.stat(self._real(path)))
 
     async def disk(self) -> dict | None:
-        """The folder the location opens at and how full its disk is, in percent."""
+        """The folder the location opens at and what its disk holds and has, in bytes, with the
+        share that makes in percent."""
         found = await self.link.space(self.link.start)
         if not found or not found[0]:
             return None
-        return {"name": self.link.start, "share": round(100 * (1 - found[1] / found[0]), 1)}
+        size, free = found
+        return {
+            "name": self.link.start,
+            "used": size - free,
+            "size": size,
+            "share": round(100 * (1 - free / size), 1),
+        }
 
     async def described(self, path: str) -> Stat:
         real = self._real(path)

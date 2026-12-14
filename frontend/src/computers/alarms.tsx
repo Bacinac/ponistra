@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MonitorSection, TelegramSection } from '../alarms';
 import { getJson } from '../api';
+import { Button, Check, Input } from '../controls';
 import { Cancel, Modal } from '../dialogs';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
@@ -9,8 +10,8 @@ import { useI18n } from '../i18n';
 import { useAlerts, useGuests } from '../machines/api';
 import { Fault, FaultLine, Place } from '../machines/Fault';
 import { MachineSlots } from '../machines/slots';
+import { PageHead } from '../pageHead';
 import { ServerIgnore, ServerRemedy } from '../watches/faults';
-import { field, primaryButton } from '../styles';
 import { WatchList } from '../watches/page';
 import {
   refusalText,
@@ -44,8 +45,6 @@ interface Problem {
 const MACHINE_ALERT = /^([^/]+)\/alert\/(.+)$/;
 const SERVER_FAULT = /^(\d+)\/(([a-z]+):(.*))$/;
 
-const check = 'flex items-center gap-2 text-sm';
-
 function Refusal({ error }: { error: Error | null }) {
   const { t } = useI18n();
   return (
@@ -60,11 +59,13 @@ function Refusal({ error }: { error: Error | null }) {
 /** Every alarm in one place (AL8): what is wrong now, what is watched and by whom, and where it is
  * told. A manager has what their servers tell of, the rest is an administrator's. */
 export function AlarmsView({ listed }: { listed: Listed }) {
+  const { t } = useI18n();
   const servers = machinesOf(listed).flatMap(({ computer, group }) =>
     computer && group === 'servers' && !computer.replaced_by ? [computer] : [],
   );
   return (
     <div className="flex max-w-4xl flex-col gap-8">
+      <PageHead title={t('computers.alarms')} />
       <Problems />
       {listed.can_add && (
         <>
@@ -326,12 +327,11 @@ function Mark({
   return (
     <td className="min-w-36 px-3 py-2">
       <span className="flex h-5 items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={label}
+        <Check
+          label={<span className="sr-only">{label}</span>}
           checked={on}
           disabled={disabled}
-          onChange={(event) => change(event.target.checked)}
+          onChange={change}
         />
         {children}
       </span>
@@ -374,7 +374,7 @@ function AddressDialog({
           save(address.trim());
         }}
       >
-        <input
+        <Input
           aria-label={name}
           placeholder="192.168.1.10"
           value={address}
@@ -382,18 +382,17 @@ function AddressDialog({
           autoComplete="off"
           spellCheck={false}
           onChange={(event) => setAddress(event.target.value)}
-          className={field}
         />
         <Refusal error={error} />
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
+            tone="primary"
             disabled={pending || !address.trim() || address.trim() === other.address}
-            className={primaryButton}
           >
             {t('alarms.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -438,32 +437,24 @@ function Chosen({ detail }: { detail: Detail }) {
   const names = [...new Set([...own.map((guest) => guest.name), ...silent])].sort();
   return (
     <>
-      <label className={check}>
-        <input
-          type="checkbox"
-          checked={!quiet}
-          disabled={change.isPending}
-          onChange={(event) => change.mutate({ quiet: !event.target.checked })}
-        />
-        {t('computers.alarms.server')}
-      </label>
+      <Check
+        label={t('computers.alarms.server')}
+        checked={!quiet}
+        disabled={change.isPending}
+        onChange={(checked) => change.mutate({ quiet: !checked })}
+      />
       {names.map((name) => (
-        <label key={name} className={check}>
-          <input
-            type="checkbox"
-            checked={!silent.includes(name)}
-            disabled={change.isPending}
-            onChange={(event) =>
-              change.mutate({
-                quiet_guests: event.target.checked
-                  ? silent.filter((each) => each !== name)
-                  : [...silent, name],
-              })
-            }
-          />
-          {t('computers.alarms.guest')}{' '}
-          {shown(own.find((guest) => guest.name === name) ?? { name })}
-        </label>
+        <Check
+          key={name}
+          label={`${t('computers.alarms.guest')} ${shown(own.find((guest) => guest.name === name) ?? { name })}`}
+          checked={!silent.includes(name)}
+          disabled={change.isPending}
+          onChange={(checked) =>
+            change.mutate({
+              quiet_guests: checked ? silent.filter((each) => each !== name) : [...silent, name],
+            })
+          }
+        />
       ))}
       <Refusal error={change.error} />
     </>

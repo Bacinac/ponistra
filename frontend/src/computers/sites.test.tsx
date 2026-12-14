@@ -161,9 +161,12 @@ test('the tunnel is sent with its secret once and then only kept', async () => {
   });
   const { user } = open('/computers/sites/3', { is_admin: true });
   await user.click(await screen.findByRole('tab', { name: /^Objava/ }));
-  await user.type(screen.getByLabelText('E-adresa za certifikate'), 'a@example.org');
-  await user.tab();
+  const email = within(screen.getByRole('region', { name: 'E-adresa za certifikate' }));
+  await user.click(email.getByRole('button', { name: 'Uredi' }));
+  await user.type(email.getByRole('textbox', { name: 'E-adresa za certifikate' }), 'a@example.org');
+  await user.click(email.getByRole('button', { name: 'Spremi' }));
   await waitFor(() => expect(sent).toHaveLength(1));
+  expect(email.queryByRole('textbox')).toBeNull();
   expect(sent[0]).toMatchObject({ email: 'a@example.org', tunnel: { ...tunnel, secret: true } });
   expect(sent[0].tunnel).not.toHaveProperty('tunnel_secret');
 
@@ -197,7 +200,7 @@ test('a new site is made by its name and opens with everything else', async () =
     },
   });
   const { user } = open('/computers/sites/new', { is_admin: true });
-  const name = await screen.findByLabelText('Naziv');
+  const name = await screen.findByRole('textbox', { name: 'Naziv' });
   expect(screen.queryByRole('tab')).toBeNull();
   await user.type(name, 'Ured{Enter}');
   await waitFor(() => expect(sent).toHaveLength(1));

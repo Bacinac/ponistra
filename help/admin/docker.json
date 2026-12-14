@@ -48,13 +48,14 @@
     "docker.started",
     "docker.strays",
     "docker.user",
-    "docker.workingDir"
+    "docker.workingDir",
+    "computers.failed"
   ],
   "describes": {
     "frontend/src/containers/admin.tsx#DockerHostsSection": "85a3d240eea3",
     "frontend/src/containers/aside.tsx#ContainersAside": "3d0c332eab97",
-    "frontend/src/containers/all.tsx#ContainersView": "c3f5e63981ef",
-    "frontend/src/containers/host.tsx#DockerHostView": "45861c06d2b5",
+    "frontend/src/containers/all.tsx#ContainersView": "e32d8c00ad5e",
+    "frontend/src/containers/host.tsx#DockerHostView": "f6a2fd316c6f",
     "frontend/src/containers/panels.tsx#OutputDialog": "65ba508a54c7",
     "backend/apps/containers/views.py#hosts": "a660658de7c2",
     "backend/apps/containers/views.py#pruned": "45a24ed570f1",
@@ -68,7 +69,7 @@
     "backend/apps/containers/views.py#everywhere": "c8d622fa5827",
     "backend/apps/containers/engine.py#failed": "0f7578aba0fd",
     "frontend/src/containers/container.tsx#ContainerView": "3322d0485b00",
-    "frontend/src/containers/container.tsx#Parts": "8672165bf9b0",
+    "frontend/src/containers/container.tsx#Parts": "3459a002bcfc",
     "frontend/src/containers/stacks.tsx#Stacks": "f19b1f54eee8",
     "frontend/src/containers/stacks.tsx#StackLine": "49256b28d6e1",
     "backend/apps/containers/stacks.py#grouped": "5e32561ef821",

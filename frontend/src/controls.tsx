@@ -1,6 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
 import {
-  useState,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -9,7 +8,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { Link, type LinkProps } from 'react-router';
+import { Link, NavLink, useSearchParams, type LinkProps } from 'react-router';
 import { button, compactField, dangerButton, field, primaryButton, smallField } from './styles';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
@@ -176,28 +175,38 @@ export interface Tab {
   content: () => ReactNode;
 }
 
-/** The details of one thing, one kind at a time, the first open. */
+const TAB = join(
+  'shrink-0 rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-selected:bg-selected aria-selected:font-semibold aria-selected:text-accent aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent',
+  TOUCH,
+);
+const TAB_ROW = 'flex gap-1 overflow-x-auto border-b border-line pb-2';
+
+/** The details of one thing, one kind at a time: the one `?tab=` names, else `initial`, else the
+ * first. Choosing one replaces the address, so Back leaves the page instead of the tab. */
 export function Tabs({ label, tabs, initial }: { label: string; tabs: Tab[]; initial?: string }) {
-  const [chosen, setChosen] = useState<string | null>(initial ?? null);
+  const [params, setParams] = useSearchParams();
+  const chosen = params.get('tab') ?? initial;
   const open = tabs.find((each) => each.id === chosen) ?? tabs[0];
+  const choose = (id: string) =>
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        next.set('tab', id);
+        return next;
+      },
+      { replace: true },
+    );
   return (
     <div className="flex flex-col gap-3">
-      <div
-        role="tablist"
-        aria-label={label}
-        className="flex gap-1 overflow-x-auto border-b border-line pb-2"
-      >
+      <div role="tablist" aria-label={label} className={TAB_ROW}>
         {tabs.map((each) => (
           <button
             key={each.id}
             type="button"
             role="tab"
             aria-selected={each === open}
-            onClick={() => setChosen(each.id)}
-            className={join(
-              'shrink-0 rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-selected:bg-selected aria-selected:font-semibold aria-selected:text-accent',
-              TOUCH,
-            )}
+            onClick={() => choose(each.id)}
+            className={TAB}
           >
             {each.label}
           </button>
@@ -210,8 +219,31 @@ export function Tabs({ label, tabs, initial }: { label: string; tabs: Tab[]; ini
   );
 }
 
+/** Pages of one thing as tabs in one row, which slides sideways where it does not fit; `className`
+ * places the row where it stands in a bar of its own. */
+export function TabLinks({
+  label,
+  links,
+  className = TAB_ROW,
+}: {
+  label: string;
+  links: { to: string; label: string; end?: boolean }[];
+  className?: string;
+}) {
+  return (
+    <nav aria-label={label} className={className}>
+      {links.map((each) => (
+        <NavLink key={each.to} to={each.to} end={each.end} className={TAB}>
+          {each.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 const DENSITIES = { normal: field, compact: compactField, small: smallField };
 type Density = keyof typeof DENSITIES;
+const INVALID = 'aria-invalid:border-danger aria-invalid:text-danger';
 
 /** A field of text, a number, a date or a secret; a check or a choice is `Check` or `Radio`. */
 export function Input({
@@ -223,14 +255,14 @@ export function Input({
   density?: Density;
   ref?: Ref<HTMLInputElement>;
 }) {
-  return <input className={join(DENSITIES[density], TOUCH, className)} {...rest} />;
+  return <input className={join(DENSITIES[density], TOUCH, INVALID, className)} {...rest} />;
 }
 
 export function TextArea({
   className,
   ...rest
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
-  return <textarea className={join(field, TOUCH, className)} {...rest} />;
+  return <textarea className={join(field, TOUCH, INVALID, className)} {...rest} />;
 }
 
 export function Select({
@@ -238,7 +270,7 @@ export function Select({
   className,
   ...rest
 }: SelectHTMLAttributes<HTMLSelectElement> & { density?: Density; ref?: Ref<HTMLSelectElement> }) {
-  return <select className={join(DENSITIES[density], TOUCH, className)} {...rest} />;
+  return <select className={join(DENSITIES[density], TOUCH, INVALID, className)} {...rest} />;
 }
 
 type Box = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & {

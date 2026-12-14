@@ -5,7 +5,7 @@ import { Close, ConfirmDialog, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { ISO_NAME, useIsos, useMachineApi, useMachineWrite } from './api';
 import { useFilePicker } from '../upload';
-import { Failure, Loaded, Meter, table, useFormats } from './parts';
+import { amount, Failure, Loaded, Meter, table, useFormats } from './parts';
 import { Button, IconButton } from '../controls';
 
 /** The installation images guests are made from (a recipe's `iso` input), sent to the machine
@@ -68,7 +68,7 @@ export function Isos({ onClose }: { onClose: () => void }) {
               <thead>
                 <tr>
                   <th>{t('machine.iso')}</th>
-                  <th>{t('machine.size')}</th>
+                  <th className="text-right!">{t('machine.size')} GB</th>
                   <th>{t('machine.iso.added')}</th>
                   <th>
                     <span className="sr-only">{t('machine.actions')}</span>
@@ -79,7 +79,7 @@ export function Isos({ onClose }: { onClose: () => void }) {
                 {data.map((iso) => (
                   <tr key={iso.name}>
                     <td className="font-mono text-xs">{iso.name}</td>
-                    <td className="tabular-nums">{format.space(iso.size)}</td>
+                    <td className={amount}>{format.gb(iso.size)}</td>
                     <td>{format.date(iso.created_at)}</td>
                     <td className="text-right">
                       <IconButton

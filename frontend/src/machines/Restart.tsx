@@ -1,7 +1,9 @@
+import { RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../controls';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
+import { MenuItem } from '../menu';
 import {
   MachineError,
   useMachineWrite,
@@ -49,8 +51,8 @@ export function RestartForced({ reasons }: { reasons: RestartReason[] }) {
   );
 }
 
-/** The restart of the server in two parts, so that each stands where its place has room: the
- * button with the question it asks, and what came of it. */
+/** The restart of the server in two parts, so that each stands where its place has room: its
+ * button or a menu's item, and the question it asks with what came of it. */
 export function useRestart(machine: Machine) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
@@ -69,12 +71,23 @@ export function useRestart(machine: Machine) {
     restart.error instanceof MachineError && restart.error.status === 404
       ? new Error(t('machine.restart.unsupported'))
       : restart.error;
+  const disabled = restart.isPending || restarting || busy;
   return {
     button: base && (
+      <Button disabled={disabled} onClick={() => setAsking(true)}>
+        {t('machine.restart')}
+      </Button>
+    ),
+    item: base && (
+      <MenuItem
+        icon={RotateCw}
+        label={t('machine.restart')}
+        disabled={disabled}
+        onSelect={() => setAsking(true)}
+      />
+    ),
+    said: (
       <>
-        <Button disabled={restart.isPending || restarting || busy} onClick={() => setAsking(true)}>
-          {t('machine.restart')}
-        </Button>
         {asking && (
           <ConfirmDialog
             heading={`${t('machine.restart')}: ${machine.hostname}`}
@@ -87,10 +100,6 @@ export function useRestart(machine: Machine) {
             <RestartForced reasons={reasons} />
           </ConfirmDialog>
         )}
-      </>
-    ),
-    said: (
-      <>
         {restarting && (
           <p role="status" className="text-sm">
             {t('machine.restart.started')}
