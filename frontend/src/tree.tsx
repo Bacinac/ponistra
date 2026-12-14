@@ -687,6 +687,7 @@ export function Breadcrumbs({
   // longest; the padding inside the clip keeps the steps' focus outlines.
   const step = `text-muted hover:text-ink ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`;
   const chevron = `shrink-0 text-muted ${compact ? 'hidden sm:block' : ''}`;
+  const whole = compact ? 'truncate' : 'min-w-0 break-words';
   return (
     <nav
       aria-label={t('tree.location')}
@@ -703,9 +704,9 @@ export function Breadcrumbs({
                   <button
                     type="button"
                     aria-current="page"
-                    className="flex min-w-0 items-center gap-1 rounded px-1 font-semibold hover:bg-hover"
+                    className="flex min-w-0 items-center gap-1 rounded px-1 text-left font-semibold hover:bg-hover"
                   >
-                    <span className="truncate">{crumb.title}</span>
+                    <span className={whole}>{crumb.title}</span>
                     <ChevronDown size={14} aria-hidden className="shrink-0 text-muted" />
                   </button>
                 }
@@ -713,7 +714,7 @@ export function Breadcrumbs({
                 {menu}
               </Menu>
             ) : (
-              <span aria-current="page" className="truncate font-semibold">
+              <span aria-current="page" className={`font-semibold ${whole}`}>
                 {crumb.title}
               </span>
             )

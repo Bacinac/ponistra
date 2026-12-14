@@ -968,6 +968,8 @@ interface Chrome {
 
 interface Slots {
   crumbs: HTMLElement | null;
+  /** Whether the page's path stands whole in a row of its own, below the header's controls. */
+  below: boolean;
   actions: HTMLElement | null;
   side: HTMLElement | null;
   panel: HTMLElement | null;
@@ -978,6 +980,61 @@ interface Slots {
 }
 
 const SlotsContext = createContext<Slots | null>(null);
+
+/**
+ * Whether the path is wider than the room beside the header's other controls, on a wide
+ * screen; it then stands whole in a row of its own below them. Its width is taken from an
+ * untruncated copy, and the room is counted from the other controls rather than read off the
+ * path's own box, which changes with the answer, so the path does not jump between the two.
+ */
+function useOverflowing(
+  head: HTMLElement | null,
+  beside: HTMLElement | null,
+  under: HTMLElement | null,
+): boolean {
+  const [overflowing, setOverflowing] = useState(false);
+  useLayoutEffect(() => {
+    if (!head || !beside || !under) return;
+    const wide = window.matchMedia(WIDE);
+    const measure = () => {
+      const trail = beside.firstElementChild ?? under.firstElementChild;
+      if (!wide.matches || !(trail instanceof HTMLElement)) return setOverflowing(false);
+      const copy = trail.cloneNode(true) as HTMLElement;
+      copy.inert = true;
+      copy.style.cssText = 'position:absolute;visibility:hidden;width:max-content;flex-wrap:nowrap';
+      head.append(copy);
+      const natural = copy.offsetWidth;
+      copy.remove();
+      changes.takeRecords();
+      const style = getComputedStyle(head);
+      const gap = parseFloat(style.columnGap) || 0;
+      let room = head.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      for (const child of head.children)
+        if (child !== beside && child instanceof HTMLElement && child.offsetWidth > 0)
+          room -= child.offsetWidth + gap;
+      setOverflowing(natural > room);
+    };
+    const sizes = new ResizeObserver(measure);
+    const watch = () => {
+      sizes.disconnect();
+      sizes.observe(head);
+      for (const child of head.children) sizes.observe(child);
+      measure();
+    };
+    const changes = new MutationObserver(watch);
+    const seen = { childList: true, subtree: true, characterData: true };
+    changes.observe(head, seen);
+    changes.observe(under, seen);
+    wide.addEventListener('change', measure);
+    watch();
+    return () => {
+      wide.removeEventListener('change', measure);
+      changes.disconnect();
+      sizes.disconnect();
+    };
+  }, [head, beside, under]);
+  return overflowing;
+}
 
 function same(a: Chrome, b: Chrome): boolean {
   return (
@@ -1199,11 +1256,6 @@ function NextUp() {
   );
 }
 
-/** The header, folder column and drawer every page shares. They stay mounted while pages come
-    and go, so what is typed into the search box survives a page that is still loading. The page
-    itself never scrolls, only the panes in it: an absolute element deep in a scrolled list, whose
-    pane is not positioned, is placed against the shell and clipped there instead of lengthening
-    the page. */
 /** What only a member of the installation is watched for: the note's key and what waits unread. */
 function Member() {
   useNoteShortcut();
@@ -1211,9 +1263,15 @@ function Member() {
   return null;
 }
 
+/** The header, folder column and drawer every page shares. They stay mounted while pages come
+    and go, so what is typed into the search box survives a page that is still loading. The page
+    itself never scrolls, only the panes in it: an absolute element deep in a scrolled list, whose
+    pane is not positioned, is placed against the shell and clipped there instead of lengthening
+    the page. */
 export function Shell({ children, alone = false }: { children: ReactNode; alone?: boolean }) {
   const { t } = useI18n();
   const visitor = useVisitor();
+  const wide = useWide();
   useHelpKey();
   useFollowed();
   useKeeper();
@@ -1226,7 +1284,12 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
     drawn: true,
     here: undefined,
   });
-  const [crumbs, setCrumbs] = useState<HTMLElement | null>(null);
+  const [head, setHead] = useState<HTMLElement | null>(null);
+  const [beside, setBeside] = useState<HTMLElement | null>(null);
+  const [under, setUnder] = useState<HTMLElement | null>(null);
+  const whole = useOverflowing(head, beside, under);
+  const crumbs = whole || !wide ? under : beside;
+  const below = crumbs === under;
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
@@ -1237,8 +1300,8 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
     [],
   );
   const slots = useMemo(
-    () => ({ crumbs, actions, side, panel, drawer, report, alone }),
-    [crumbs, actions, side, panel, drawer, report, alone],
+    () => ({ crumbs, below, actions, side, panel, drawer, report, alone }),
+    [crumbs, below, actions, side, panel, drawer, report, alone],
   );
 
   if (alone) {
@@ -1253,33 +1316,38 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 onDragOver={refuseStrayFiles}
                 className="relative flex h-dvh flex-col overflow-clip bg-panel text-ink"
               >
-                <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-2 md:h-12 md:flex-nowrap md:border-b-0">
-                  {visitor ? <BrandIcon /> : <ModulesMenu />}
-                  {chrome.drawn && (
-                    <IconButton
-                      label={t('frame.folders')}
-                      onClick={() => setDrawerAt(key)}
-                      className="md:hidden"
-                    >
-                      <MenuIcon size={18} />
-                    </IconButton>
-                  )}
-                  <div className="h-12 flex-1 md:hidden" />
-                  <div
-                    ref={setCrumbs}
-                    className="order-last min-w-0 basis-full px-1 pb-2 empty:hidden md:order-none md:basis-auto md:flex-1 md:px-0 md:pb-0 md:empty:block"
-                  />
-                  <div ref={setActions} className="flex shrink-0 items-center gap-2 empty:hidden" />
-                  <HelpButton />
-                  <UserMenu />
-                  <IconButton
-                    label={t('device.close')}
-                    onClick={visitor ? () => void closeOpened() : () => window.close()}
-                    className="shrink-0"
+                <div className="shrink-0 border-b border-line md:border-b-0">
+                  <header
+                    ref={setHead}
+                    className="relative flex flex-wrap items-center gap-x-2 gap-y-2 px-2"
                   >
-                    <X size={18} aria-hidden />
-                  </IconButton>
-                </header>
+                    {visitor ? <BrandIcon /> : <ModulesMenu />}
+                    {chrome.drawn && (
+                      <IconButton
+                        label={t('frame.folders')}
+                        onClick={() => setDrawerAt(key)}
+                        className="md:hidden"
+                      >
+                        <MenuIcon size={18} />
+                      </IconButton>
+                    )}
+                    <div ref={setBeside} className="h-12 min-w-0 flex-1" />
+                    <div
+                      ref={setActions}
+                      className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
+                    />
+                    <HelpButton />
+                    <UserMenu />
+                    <IconButton
+                      label={t('device.close')}
+                      onClick={visitor ? () => void closeOpened() : () => window.close()}
+                      className="shrink-0"
+                    >
+                      <X size={18} aria-hidden />
+                    </IconButton>
+                  </header>
+                  <div ref={setUnder} className="px-3 pb-2 empty:hidden" />
+                </div>
                 <div className="flex min-h-0 flex-1">
                   <div
                     style={foldersStyle}
@@ -1344,30 +1412,39 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 className={`hidden md:flex ${SIDE_SEPARATOR}`}
               />
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header className="relative flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-2 md:h-12 md:flex-nowrap md:border-b-0">
-                  <NavLink to="/" title={t('rail.today')} className="shrink-0 rounded-lg md:hidden">
-                    <BrandIcon />
-                  </NavLink>
-                  {chrome.drawn && (
-                    <IconButton
-                      label={t('frame.folders')}
-                      onClick={() => setDrawerAt(key)}
-                      className={chrome.sided ? undefined : 'md:hidden'}
+                <div className="shrink-0 border-b border-line md:border-b-0">
+                  <header
+                    ref={setHead}
+                    className="relative flex flex-wrap items-center gap-x-2 gap-y-2 px-2"
+                  >
+                    <NavLink
+                      to="/"
+                      title={t('rail.today')}
+                      className="shrink-0 rounded-lg md:hidden"
                     >
-                      <MenuIcon size={18} />
-                    </IconButton>
-                  )}
-                  <div className="h-12 flex-1 md:hidden" />
-                  <div
-                    ref={setCrumbs}
-                    className="order-last min-w-0 basis-full px-1 pb-2 empty:hidden md:order-none md:basis-auto md:flex-1 md:px-0 md:pb-0 md:empty:block"
-                  />
-                  <div ref={setActions} className="flex shrink-0 items-center gap-2 empty:hidden" />
-                  {chrome.searchable && !visitor && <SearchBox here={chrome.here} />}
-                  {!visitor && <VoiceButton />}
-                  <HelpButton />
-                  <UserMenu />
-                </header>
+                      <BrandIcon />
+                    </NavLink>
+                    {chrome.drawn && (
+                      <IconButton
+                        label={t('frame.folders')}
+                        onClick={() => setDrawerAt(key)}
+                        className={chrome.sided ? undefined : 'md:hidden'}
+                      >
+                        <MenuIcon size={18} />
+                      </IconButton>
+                    )}
+                    <div ref={setBeside} className="h-12 min-w-0 flex-1" />
+                    <div
+                      ref={setActions}
+                      className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
+                    />
+                    {chrome.searchable && !visitor && <SearchBox here={chrome.here} />}
+                    {!visitor && <VoiceButton />}
+                    <HelpButton />
+                    <UserMenu />
+                  </header>
+                  <div ref={setUnder} className="px-3 pb-2 empty:hidden" />
+                </div>
                 <div className="flex min-h-0 flex-1 md:pr-2 md:pb-2">
                   <main className="min-w-0 flex-1 overflow-y-auto bg-surface p-4 md:rounded-2xl md:shadow-sm">
                     {children}
@@ -1481,46 +1558,47 @@ export function Frame({
   const tree = folders && !slots.alone && (
     <FolderTree path={path ?? []} root={root} moveTo={moveTo} moving={move.error} />
   );
+  const trail = (compact: boolean) =>
+    title ? (
+      <div
+        className={`flex min-w-0 items-center gap-1 ${compact ? '-m-1 overflow-hidden p-1 whitespace-nowrap' : 'flex-wrap'}`}
+      >
+        {up && (
+          <>
+            <Link
+              to={MODULES.find((module) => module.id === up)!.to}
+              title={t(`rail.${up}`)}
+              className={`text-muted hover:text-ink ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`}
+            >
+              {t(`rail.${up}`)}
+            </Link>
+            <ChevronRight
+              size={14}
+              aria-hidden
+              className={`shrink-0 text-muted ${compact ? 'hidden sm:block' : ''}`}
+            />
+          </>
+        )}
+        <h1 className={`font-semibold ${compact ? 'truncate' : 'min-w-0 break-words'}`}>{title}</h1>
+      </div>
+    ) : (
+      path && (
+        <Breadcrumbs
+          compact={compact}
+          alone={(wide && folders && !side) || slots.alone}
+          path={path}
+          root={root}
+          after={after}
+          menu={menu}
+          moveTo={moveTo}
+        />
+      )
+    );
   const into = (slot: HTMLElement | null, content: ReactNode) =>
     slot && createPortal(content, slot);
   return (
     <>
-      {into(
-        slots.crumbs,
-        title ? (
-          <div className="-m-1 flex min-w-0 items-center gap-1 overflow-hidden p-1 whitespace-nowrap">
-            {up && (
-              <>
-                <Link
-                  to={MODULES.find((module) => module.id === up)!.to}
-                  title={t(`rail.${up}`)}
-                  className="hidden min-w-10 shrink-100 truncate text-muted hover:text-ink sm:inline"
-                >
-                  {t(`rail.${up}`)}
-                </Link>
-                <ChevronRight
-                  size={14}
-                  aria-hidden
-                  className="hidden shrink-0 text-muted sm:block"
-                />
-              </>
-            )}
-            <h1 className="truncate font-semibold">{title}</h1>
-          </div>
-        ) : (
-          path && (
-            <Breadcrumbs
-              compact
-              alone={(wide && folders && !side) || slots.alone}
-              path={path}
-              root={root}
-              after={after}
-              menu={menu}
-              moveTo={moveTo}
-            />
-          )
-        ),
-      )}
+      {into(slots.crumbs, trail(!slots.below))}
       {into(
         slots.actions,
         <>

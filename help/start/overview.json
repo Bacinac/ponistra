@@ -8,12 +8,12 @@
     "chat.unread"
   ],
   "describes": {
-    "frontend/src/frame.tsx#Shell": "87f0c042b404",
+    "frontend/src/frame.tsx#Shell": "12dd027b255f",
     "frontend/src/frame.tsx#Rail": "e06cf2290906",
-    "frontend/src/frame.tsx#NextUp": "8651bfd3ccee",
+    "frontend/src/frame.tsx#NextUp": "3101d861dfaf",
     "frontend/src/frame.tsx#UserMenu": "2bd641352eab",
     "frontend/src/frame.tsx#FolderTree": "cebe4955f062",
-    "frontend/src/frame.tsx#Frame": "0758ff07cb11",
+    "frontend/src/frame.tsx#Frame": "b1fff49b0a7b",
     "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
     "frontend/src/split.tsx#Splitter": "4e0f68188d22",
     "frontend/src/split.tsx#useWidth": "fce6f8d49e32",
