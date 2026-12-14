@@ -1,0 +1,8 @@
+#!/bin/sh
+# Claude Code takes the token out of the environment of the shell it opens, so a `claude` a chat
+# starts there would run on the workspace's own sign-in; this one runs on the chat's account.
+if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ] && [ -n "$PONISTRA_CHAT_ACCOUNT" ]; then
+	CLAUDE_CODE_OAUTH_TOKEN=$(/usr/local/bin/node /etc/ponistra/token.mjs "$PONISTRA_CHAT_ACCOUNT") || exit 1
+	export CLAUDE_CODE_OAUTH_TOKEN
+fi
+exec "$HOME/.local/bin/claude" "$@"

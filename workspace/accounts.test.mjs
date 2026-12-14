@@ -1,6 +1,7 @@
 // The accounts this service keeps and the limits a turn tells of each, over a home of its own.
 // Run: node --test workspace/
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -136,4 +137,17 @@ test('a chat kept to an account runs on it whichever one chats run on, until it 
   removed('bbbb2222');
   assert.equal(accountOf(chat), 'aaaa1111');
   assert.deepEqual(accountsOf().map(({ id }) => id), ['aaaa1111']);
+});
+
+test("a chat's shell gets the token of the chat's account, and nothing for an account no longer kept", () => {
+  writeFileSync(STORE, JSON.stringify({ accounts: [{ id: 'shell001', name: 'Shell', token: TOKEN('s') }], active: 'shell001' }));
+  const run = (id) =>
+    spawnSync(process.execPath, [join(import.meta.dirname, 'token.mjs'), id], { env: { ...process.env, HOME }, encoding: 'utf8' });
+  const kept = run('shell001');
+  assert.equal(kept.status, 0);
+  assert.equal(kept.stdout, TOKEN('s'));
+  const gone = run('gone0001');
+  assert.equal(gone.status, 1);
+  assert.equal(gone.stdout, '');
+  assert.match(gone.stderr, /no longer kept in Projects/);
 });

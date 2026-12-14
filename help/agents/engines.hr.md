@@ -35,7 +35,7 @@ Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projeka
 
 Prijavu čuva sam pogon u radnom prostoru, svojim službenim alatom (`claude auth login`, prijava Codexa, `agy acp --login`); Ponistra prenosi samo kôd ili adresu koju zalijepite i tokene pogona ne drži.
 
-Račun za Claude prijavljuje se tokenom koji `claude setup-token` izda za godinu dana. Prijava teče u zasebnoj privremenoj mapi, pa prijavu vlasnika u radnom prostoru ne dira, a token radni prostor drži samo kod sebe, u datoteci koju čita samo on, i daje ga razgovoru pri pokretanju. Ponistra tokene ne vidi.
+Račun za Claude prijavljuje se tokenom koji `claude setup-token` izda za godinu dana. Prijava teče u zasebnoj privremenoj mapi, pa prijavu vlasnika u radnom prostoru ne dira, a token radni prostor drži samo kod sebe, u datoteci koju čita samo on, i daje ga razgovoru pri pokretanju. I `claude` koji razgovor pokrene u svojoj ljusci, primjerice `claude -p` neke skripte, radi na računu razgovora, a ne na prijavi vlasnika. Ponistra tokene ne vidi.
 
 Kad postoji barem jedan račun, Ponistra po svakom mjerenju odlučuje na kojemu razgovori rade, ovim redom:
 

@@ -47,6 +47,9 @@ COPY compose.mjs /etc/ponistra/
 RUN printf '#!/bin/sh\nexec /usr/local/bin/node /etc/ponistra/compose.mjs "$@"\n' \
 		> /usr/local/libexec/docker/cli-plugins/docker-compose \
 	&& chmod +x /usr/local/libexec/docker/cli-plugins/docker-compose
+# A chat's shell runs `claude` on the chat's account (shell/claude).
+COPY token.mjs /etc/ponistra/
+COPY shell/claude /etc/ponistra/shell/claude
 COPY managed-settings.json /etc/claude-code/managed-settings.json
 COPY start.sh /usr/local/bin/start
 USER 1000:1000

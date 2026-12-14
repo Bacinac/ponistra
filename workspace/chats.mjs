@@ -16,6 +16,7 @@ import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs'
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
 const BINARY = join(homedir(), '.local', 'bin', 'claude');
+const SHELL_BIN = '/etc/ponistra/shell';
 const SESSION = /^[0-9a-f-]{36}$/;
 const ENDED_WITHIN = 10 * 1000;
 // What Claude Code exits with when ended by SIGTERM, as this service ends it.
@@ -356,8 +357,13 @@ const heard = (session, line) => {
 };
 
 // The child keeps no variable of this service's own: a shell it opens would pass them on. It has
-// the token of the account it runs on, or none, to run on Claude Code's own sign-in.
-const environment = (account) => ({ ...environmentOf(account), ...ENV });
+// the token of the account it runs on, or none, to run on Claude Code's own sign-in. Claude Code
+// takes the token out of its shell, so the shell gets the account's id and a `claude` before the
+// installed one that runs on it (shell/claude).
+const environment = (account) => {
+  const env = { ...environmentOf(account), ...ENV };
+  return account ? { ...env, PONISTRA_CHAT_ACCOUNT: account, PATH: `${SHELL_BIN}:${env.PATH ?? ''}` } : env;
+};
 
 // ACP's MCP servers as Claude Code's --mcp-config has them, which win over the owner's own of the
 // same name, so that Ponistra's server reaches each session with that session's own mark.

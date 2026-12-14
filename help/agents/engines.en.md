@@ -35,7 +35,7 @@ Which accounts the chats may run on is set in the side bar of Projects: each acc
 
 The engine keeps its sign-in itself in the workspace, with its official tool (`claude auth login`, Codex's sign-in, `agy acp --login`); Ponistra only carries the code or address you paste and holds none of the engine's tokens.
 
-A Claude account signs in with the token `claude setup-token` issues for a year. The sign-in runs in a temporary folder of its own, so it leaves the owner's sign-in in the workspace alone, and the workspace keeps the token to itself, in a file only it reads, and gives it to a chat as it starts. Ponistra never sees the tokens.
+A Claude account signs in with the token `claude setup-token` issues for a year. The sign-in runs in a temporary folder of its own, so it leaves the owner's sign-in in the workspace alone, and the workspace keeps the token to itself, in a file only it reads, and gives it to a chat as it starts. A `claude` the chat starts in its shell, say a script's `claude -p`, runs on the chat's account too, not on the owner's own sign-in. Ponistra never sees the tokens.
 
 With at least one account, Ponistra decides after every measure which one the chats run on, in this order:
 

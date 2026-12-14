@@ -9,7 +9,7 @@
     "frontend/src/workspaceEngines.tsx#EngineAccounts": "ab83524e3d93",
     "frontend/src/workspaceEngines.tsx#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
-    "workspace/chats.mjs": "f9e140ad0145",
+    "workspace/chats.mjs": "9d0154d226c4",
     "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "f7a30db8ba29",
     "frontend/src/workspaceLimits.tsx#AccountLimits": "abe7bd1bb073",
     "backend/apps/workspace/accounts.py": "b461f586e4a1",
