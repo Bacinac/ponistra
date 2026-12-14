@@ -673,13 +673,6 @@ SAID = {
         "machine": _values(1, 50, 100, 20),
         "causes": [{"resource": "cpu", "level": "busy", "text": "CPU waits"}],
     },
-    "/v1/pressure/history?span=90m": {
-        "step": 60,
-        "points": [
-            {"at": "2026-12-07T09:00:00Z", "values": _values(2, 40, 5, 5)},
-            {"at": "2026-12-07T09:01:00Z", "values": _values(1, 50, 100, 20)},
-        ],
-    },
     "/v1/resources": {
         "memory": {"total": 200, "available": 50},
         "filesystems": [
@@ -743,25 +736,13 @@ async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_n
     async with create_task_group() as tg:
         agent = await _linked(made["token"], tg, CORES)
         assert (await _answered(agent, 200))["path"] == "/v1/site"
-        raised = {"raised_at": "2026-12-14T08:00:00Z"}
-        await sync_to_async(Computer.objects.update)(
-            alerts=[
-                {"id": "disk:sda", "severity": "critical", "text": "sda fails", **raised},
-                {"id": "scrub:tank", "severity": "warning", "text": "no scrub", **raised},
-                {"id": "units", "severity": "warning", "text": "Failed: x", **raised},
-                {"id": "pool:tank", "severity": "warning", "text": "was", **raised}
-                | {"cleared_at": "2026-12-14T09:00:00Z"},
-            ],
-            ignored={"units": "Failed: x"},
-        )
         assert await _summary(browser, agent, SAID, tg) == {
             "causes": [{"resource": "cpu", "level": "busy", "text": "CPU waits"}],
             "cpu": 25.0,
             "memory": {"used": 150, "total": 200},
             "network": 120,
             "disk": {"name": "tank", "used": 625, "size": 1000, "share": 62.5, "full": False},
-            "history": {"cpu": [50.0, 25.0], "memory": [20.0, 25.0], "network": [10, 120]},
-            "guests": {"running": 1, "total": 2},
+            "guests": {"running": 1, "total": 2, "down": 1},
             "backup": {"set": True, "last": "2026-10-25T01:45:00+01:00", "failed": 1},
             "copies": {
                 "standby": 2,
@@ -772,12 +753,6 @@ async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_n
                 "held": [{"guest": "db", "why": "it ran on b"}],
             },
             "alone": None,
-            # What the managers ignore or what cleared is left out.
-            "status": [
-                {"part": "critical", "count": 1},
-                {"part": "warning", "count": 1},
-                {"part": "down", "count": 1},
-            ],
         }
 
         # Nothing of the pools, so nothing of the fullest disk; a guest of an unknown shape.
@@ -788,12 +763,10 @@ async def test_the_summary_says_how_a_computer_stands_and_null_for_what_it_did_n
             "memory": {"used": 150, "total": 200},
             "network": None,
             "disk": None,
-            "history": {"cpu": None, "memory": None, "network": None},
             "guests": None,
             "backup": None,
             "copies": None,
             "alone": None,
-            "status": [{"part": "critical", "count": 1}, {"part": "warning", "count": 1}],
         }
         agent.close()
 

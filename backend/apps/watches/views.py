@@ -91,14 +91,6 @@ def _set(watch: Watch, given: dict) -> None:
             tunnels.placed(watch)
 
 
-def _course(watch: Watch) -> dict:
-    samples = list(watch.samples.filter(at__gte=timezone.now() - heard.COURSE))
-    return {
-        each: [value for sample in samples if (value := getattr(sample, each)) is not None]
-        for each in ("cpu", "memory", "network")
-    }
-
-
 def _points(watch: Watch) -> list[dict]:
     """The server's load as a Ponistra OS machine's charts draw it, memory in bytes."""
     total = (watch.report or {}).get("memory_total")
@@ -165,7 +157,6 @@ def _server(watch: Watch) -> dict:
     if read:
         containers = read.pop("containers")
         read["disk"] = _disk(read)
-        read["history"] = _course(watch)
         read["counts"] = None if containers is None else _counts(containers)
         read["dockers"] = _dockers(containers or [])
     now = timezone.now()

@@ -397,7 +397,7 @@ def test_a_server_posts_its_state_and_the_next_report_measures_it(client, admin)
     assert (root["user"], root["running"], root["cpu"], root["memory"]) == ("", 1, 0.5, 512 << 10)
     assert (ts["user"], ts["total"], ts["cpu"], ts["memory"]) == ("ts", 1, 25.0, 3 << 29)
     assert [each["name"] for each in ts["containers"]] == ["web"]
-    assert read["history"]["cpu"] == [30.0]
+    assert "history" not in read
     assert "counters" not in read
 
 

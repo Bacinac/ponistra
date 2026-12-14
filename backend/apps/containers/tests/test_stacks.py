@@ -57,7 +57,7 @@ def test_a_host_shows_the_shares_its_containers_take_and_nothing_once_the_sample
         {"used": 500, "total": 1000},
         10,
     )
-    assert shown["history"]["cpu"] == [50]
+    assert "history" not in shown
     courses["a"] = _course("a", (9_000, {"x": Taken(100, 250)}))
     assert stacks.glance(course.course("a"))["cpu"] is None
 

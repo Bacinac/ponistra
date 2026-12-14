@@ -7,7 +7,7 @@ import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { TabLinks } from '../controls';
 import { stateWord } from '../machines/Disks';
-import { Line, Measure, SpaceTile, StateDot, Tile } from '../machines/Line';
+import { Line, SpaceTile, StateDot, Tile } from '../machines/Line';
 import { Load } from '../machines/Load';
 import { amount, Fact, Facts, Pill, Space, SpaceHead, table, useFormats } from '../machines/parts';
 import { FilesystemTable } from '../machines/Storage';
@@ -129,27 +129,22 @@ export function ServerLine({ server }: { server: Server }) {
 function Measures({ report, to }: { report: Report; to?: string }) {
   const { t, formatNumber } = useI18n();
   const format = useFormats();
-  const share = (value: number | null) => (value === null ? null : format.percent(value));
-  const { disk, history, counts } = report;
+  const { disk, counts } = report;
   return (
     <>
-      <Measure
+      <Tile
         to={to}
         label={t('machine.resource.cpu')}
-        value={share(report.cpu)}
-        values={history.cpu}
-        top={100}
+        value={report.cpu === null ? null : format.share(report.cpu)}
       />
-      <Measure
+      <Tile
         to={to}
         label={t('machine.resource.memory')}
         value={
           report.memory_used == null || report.memory_total === null
             ? null
-            : format.taken(report.memory_used, report.memory_total)
+            : format.takenOf(report.memory_used, report.memory_total)
         }
-        values={history.memory}
-        top={100}
       />
       <SpaceTile
         to={to}
@@ -161,20 +156,19 @@ function Measures({ report, to }: { report: Report; to?: string }) {
         }
         bad={disk?.full}
       />
-      <Measure
+      <Tile
         to={to}
         label={t('machine.chart.network')}
-        value={report.network === null ? null : format.rate(report.network)}
-        values={history.network}
+        value={report.network === null ? null : format.mbps(report.network)}
       />
-      {counts && (
-        <Tile
-          to={to}
-          label={t('docker.kind.containers')}
-          value={`${formatNumber(counts.running)} / ${formatNumber(counts.total)}`}
-          bad={counts.failed > 0}
-        />
-      )}
+      <Tile
+        to={to}
+        label={t('docker.kind.containers')}
+        value={counts ? `${formatNumber(counts.running)} / ${formatNumber(counts.total)}` : null}
+        bad={!!counts && counts.failed > 0}
+      />
+      <Tile label={t('machine.guests')} value={null} />
+      <Tile label={t('computers.backup')} value={null} />
     </>
   );
 }

@@ -32,12 +32,11 @@ export interface Reached extends Partial<DockerHost> {
   history: Point[];
 }
 
-/** What containers take now, `cpu` in percent of the whole host, and took lately. */
+/** What containers take now, `cpu` in percent of the whole host. */
 export interface Usage {
   cpu: number;
   memory: number;
   network: number;
-  history: { cpu: number[]; memory: number[] };
 }
 
 export interface Counts {
@@ -241,7 +240,6 @@ export interface HostLine {
   memory?: { used: number; total: number } | null;
   network?: number | null;
   disk?: HostDisk | null;
-  history?: { cpu: number[]; memory: number[]; network: number[] } | null;
   error?: string;
   detail?: string;
 }

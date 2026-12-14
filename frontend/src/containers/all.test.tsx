@@ -53,7 +53,6 @@ const line = (counts: object, failed: object[] = []) => ({
   memory: { used: 4e9, total: 10e9 },
   network: 2048,
   disk: { name: '/srv', used: 61e9, size: 100e9, share: 61 },
-  history: { cpu: [10, 12.5], memory: [40, 40], network: [0, 2048] },
 });
 
 test('Every Docker host is one line of what its containers take, one that cannot be reached with its error, the hosts set up below', async () => {
@@ -76,7 +75,7 @@ test('Every Docker host is one line of what its containers take, one that cannot
   const host = await screen.findByRole('article', { name: 'Poslužitelj' });
   const down = screen.getByRole('article', { name: 'ured / dok' });
   expect(within(down).getByText('Docker na domaćinu nije pokrenut.')).toBeTruthy();
-  for (const shown of ['12,5 %', '4 / 10 GB', '61 / 100 GB', '8 / 9'])
+  for (const shown of ['12,5', '4 / 10', '61 / 100', '8 / 9'])
     expect(within(host).getByText(shown)).toBeTruthy();
   expect(within(host).getByRole('link', { name: 'Poslužitelj' }).getAttribute('href')).toBe(
     `/computers/containers/${NAS}`,
@@ -99,7 +98,7 @@ test('A host shows a line for each stack with its failed containers, all of them
           strays: ['other'],
           verbs: ['up', 'pull', 'restart', 'stop', 'down'],
           counts: { total: 2, running: 1, failed: 1 },
-          usage: { cpu: 3, memory: 2048, network: 0, history: { cpu: [1, 3], memory: [1, 2] } },
+          usage: { cpu: 3, memory: 2048, network: 0 },
           containers: [web, other],
         },
       ],

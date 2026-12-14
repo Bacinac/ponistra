@@ -28,8 +28,7 @@ COMPOSED = ["up", "pull", "restart", "stop", "down"]
 # container is in to be meant by it.
 ONE_BY_ONE = {"start": False, "restart": True, "stop": True}
 
-# The course beside a number, and the charts of a host or a container.
-RECENT = 90, 45
+# The charts of a host or a container.
 DAY = 24 * 60, 240
 
 
@@ -119,42 +118,30 @@ def _measures(given: Taken, held: Course) -> dict:
 
 
 def _usage(held: Course | None, names: list[str]) -> dict | None:
-    """What the containers take now and took lately; None while nothing tells."""
+    """What the containers take now; None while nothing tells."""
     now = held and held.now()
     if not now or not any(name in now.places for name in names):
         return None
     taken = _measures(now.taken(names), held)
-    before = [_measures(each, held) for _, each in held.over(*RECENT, names)]
     return {
         "cpu": taken["cpu"],
         "memory": taken["memory"],
         "network": taken["receive"] + taken["send"],
-        "history": {
-            "cpu": [each["cpu"] for each in before],
-            "memory": [each["memory"] for each in before],
-        },
     }
 
 
 def glance(held: Course | None) -> dict:
     """A host's line, as a server's line has it: the share of the processor its containers take,
-    the memory they hold of what the host has in bytes, and the shares of both over the last
-    while; what is not known is null."""
+    the memory they hold of what the host has in bytes; what is not known is null."""
     now = held and held.now()
     if not now:
-        return {"cpu": None, "memory": None, "network": None, "disk": None, "history": None}
+        return {"cpu": None, "memory": None, "network": None, "disk": None}
     taken = now.taken()
-    before = [each for _, each in held.over(*RECENT)]
     return {
         "cpu": _share(taken.cpu / 100, held.cpus),
         "memory": {"used": round(taken.memory), "total": held.memory},
         "network": round(taken.receive + taken.send),
         "disk": held.disk,
-        "history": {
-            "cpu": [_share(each.cpu / 100, held.cpus) for each in before],
-            "memory": [_share(each.memory, held.memory) for each in before],
-            "network": [round(each.receive + each.send) for each in before],
-        },
     }
 
 

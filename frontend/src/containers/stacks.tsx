@@ -12,7 +12,7 @@ import { Link } from 'react-router';
 import { Loading } from '../frame';
 import { Unfold } from '../headed';
 import { useI18n } from '../i18n';
-import { Line, Lines, Measure, Tile, type Dot } from '../machines/Line';
+import { Line, Lines, Tile, type Dot } from '../machines/Line';
 import { shown } from '../machines/names';
 import { useFormats } from '../machines/parts';
 import { Rename } from '../machines/Rename';
@@ -57,27 +57,15 @@ function Action({
   );
 }
 
-/** The least processor share, in percent of the host, drawn over the whole height: below it a
- * container at rest would look busy. */
-const IDLE = 5;
-
 /** What containers take, in the columns of every line of Docker. */
 function Taken({ usage }: { usage: Usage | null | undefined }) {
   const { t } = useI18n();
   const format = useFormats();
   return (
     <>
-      <Measure
-        label={t('machine.resource.cpu')}
-        value={usage ? format.percent(usage.cpu) : null}
-        values={usage?.history.cpu}
-        top={Math.max(IDLE, ...(usage?.history.cpu ?? []))}
-      />
-      <Tile
-        label={t('machine.resource.memory')}
-        value={usage ? format.space(usage.memory) : null}
-      />
-      <Tile label={t('machine.chart.network')} value={usage ? format.rate(usage.network) : null} />
+      <Tile label={t('machine.resource.cpu')} value={usage ? format.share(usage.cpu) : null} />
+      <Tile label={t('machine.resource.memory')} value={usage ? format.gb(usage.memory) : null} />
+      <Tile label={t('machine.chart.network')} value={usage ? format.mbps(usage.network) : null} />
     </>
   );
 }
@@ -327,9 +315,9 @@ export function Stacks({ host }: { host: string }): ReactNode {
       <Lines
         actions
         heads={[
-          t('machine.resource.cpu'),
-          t('machine.resource.memory'),
-          t('machine.chart.network'),
+          `${t('machine.resource.cpu')} %`,
+          `${t('machine.resource.memory')} GB`,
+          `${t('machine.chart.network')} MB/s`,
           t('docker.kind.containers'),
         ]}
       >

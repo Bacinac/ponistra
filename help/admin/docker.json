@@ -70,7 +70,7 @@
     "backend/apps/containers/engine.py#failed": "0f7578aba0fd",
     "frontend/src/containers/container.tsx#ContainerView": "3322d0485b00",
     "frontend/src/containers/container.tsx#Parts": "3459a002bcfc",
-    "frontend/src/containers/stacks.tsx#Stacks": "f19b1f54eee8",
+    "frontend/src/containers/stacks.tsx#Stacks": "1ba2d3f3545f",
     "frontend/src/containers/stacks.tsx#StackLine": "49256b28d6e1",
     "backend/apps/containers/stacks.py#grouped": "5e32561ef821",
     "backend/apps/containers/stacks.py#composed": "55f49012ab9d",

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
-import { Line, Lines, Measure, SpaceTile, Tile } from '../machines/Line';
+import { Line, Lines, SpaceTile, Tile } from '../machines/Line';
 import { useFormats } from '../machines/parts';
 import { hostError, pageOf, type HostLine } from './data';
 import { hostDot } from './guest';
@@ -35,10 +35,10 @@ export function ServerLines({ children }: { children: ReactNode }) {
   return (
     <Lines
       heads={[
-        t('machine.resource.cpu'),
-        t('machine.resource.memory'),
-        t('computers.disk'),
-        t('machine.chart.network'),
+        `${t('machine.resource.cpu')} %`,
+        `${t('machine.resource.memory')} GB`,
+        `${t('computers.disk.fullest')} GB`,
+        `${t('machine.chart.network')} MB/s`,
         t('docker.kind.containers'),
         t('machine.guests'),
         t('computers.backup'),
@@ -54,9 +54,7 @@ export function DockerLine({ host }: { host: HostLine }) {
   const { t } = useI18n();
   const format = useFormats();
   const href = pageOf(host.host);
-  const { history, disk } = host;
-  const share = (value: number | null | undefined) =>
-    value == null ? null : format.percent(value);
+  const { disk } = host;
   return (
     <div className="rounded-lg border border-line bg-raised">
       <Line
@@ -75,37 +73,30 @@ export function DockerLine({ host }: { host: HostLine }) {
           <p className="col-span-full text-sm text-stopped">{t('docker.hostStopped')}</p>
         ) : host.counts ? (
           <>
-            <Measure
+            <Tile
               to={href}
               label={t('machine.resource.cpu')}
-              value={share(host.cpu)}
-              values={history?.cpu}
-              top={100}
+              value={host.cpu == null ? null : format.share(host.cpu)}
             />
-            <Measure
+            <Tile
               to={href}
               label={t('machine.resource.memory')}
-              value={host.memory ? format.taken(host.memory.used, host.memory.total) : null}
-              values={history?.memory}
-              top={100}
+              value={host.memory ? format.takenOf(host.memory.used, host.memory.total) : null}
             />
-            {disk || !host.guest ? (
-              <SpaceTile
-                to={href}
-                label={t('computers.disk')}
-                space={disk}
-                bad={(disk?.share ?? 0) >= 90}
-              />
-            ) : (
-              <span className="hidden @min-[54rem]:block" />
-            )}
-            <Measure
+            <SpaceTile
+              to={href}
+              label={t('computers.disk')}
+              space={disk}
+              bad={(disk?.share ?? 0) >= 90}
+            />
+            <Tile
               to={href}
               label={t('machine.chart.network')}
-              value={host.network == null ? null : format.rate(host.network)}
-              values={history?.network}
+              value={host.network == null ? null : format.mbps(host.network)}
             />
             <ContainersTile to={href} hosts={[host]} />
+            <Tile label={t('machine.guests')} value={null} />
+            <Tile label={t('computers.backup')} value={null} />
           </>
         ) : (
           <p className="col-span-full text-sm whitespace-pre-wrap text-danger">

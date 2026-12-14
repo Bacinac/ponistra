@@ -107,7 +107,6 @@ export interface Report {
   restart: boolean | null;
   counts: Counts | null;
   dockers: Docker[];
-  history: { cpu: number[]; memory: number[]; network: number[] };
 }
 
 /** `listening` says the server's `ponistra-server listen` waits for commands, `outdated` that

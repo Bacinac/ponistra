@@ -2,8 +2,7 @@ import { Circle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
-import { Sparkline } from './Chart';
-import { Meter, useFormats } from './parts';
+import { useFormats } from './parts';
 
 export type Dot = 'on' | 'off' | 'stopped' | 'bad';
 
@@ -24,7 +23,8 @@ const NAMED = '@min-[54rem]:grid-cols-[minmax(11rem,1fr)_minmax(0,4fr)]';
 const ACTED = '@min-[54rem]:grid-cols-[minmax(11rem,1fr)_minmax(0,2.5fr)_9rem]';
 const COLUMNS = {
   4: 'grid-cols-2 @lg:grid-cols-4 @min-[54rem]:grid-cols-[1fr_1fr_1fr_2fr]',
-  7: 'grid-cols-2 @lg:grid-cols-4 @min-[54rem]:grid-cols-7',
+  // The third column holds a pool's used / total, the longest value of a line.
+  7: 'grid-cols-2 @lg:grid-cols-4 @min-[54rem]:grid-cols-[1fr_1fr_1.6fr_1fr_1fr_1fr_1fr]',
 };
 
 /** Lines under one heading, which names their measures once; where the lines have no room for one
@@ -130,7 +130,7 @@ export function Tile({
   );
 }
 
-/** A space, of a disk or a pool: what it holds of what it has in GB, how full as a bar, and
+/** A space, of a disk or a pool: what it holds of what it has, in the GB its column names, and
  * its name. */
 export function SpaceTile({
   to,
@@ -148,42 +148,10 @@ export function SpaceTile({
     <Tile
       to={to}
       label={label}
-      value={space ? format.taken(space.used, space.size) : null}
+      value={space ? format.takenOf(space.used, space.size) : null}
       bad={bad}
     >
-      {space && (
-        <>
-          <Meter
-            share={space.size ? (space.used / space.size) * 100 : 0}
-            label={`${label} ${space.name}`}
-            said={null}
-            narrow
-          />
-          <span className="truncate text-xs text-muted">{space.name}</span>
-        </>
-      )}
-    </Tile>
-  );
-}
-
-/** A measure with its recent course below. */
-export function Measure({
-  values,
-  top,
-  ...tile
-}: {
-  to?: string;
-  label: string;
-  value: string | null;
-  values: number[] | null | undefined;
-  top?: number;
-}) {
-  const { t } = useI18n();
-  return (
-    <Tile {...tile}>
-      {values && (
-        <Sparkline values={values} label={`${tile.label}, ${t('computers.course')}`} top={top} />
-      )}
+      {space && <span className="truncate text-xs text-muted">{space.name}</span>}
     </Tile>
   );
 }

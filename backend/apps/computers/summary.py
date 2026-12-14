@@ -14,7 +14,7 @@ from apps.backups import lan, standby
 from apps.core.api import api
 from apps.core.asyncdb import database
 
-from . import alerts, link, seat
+from . import link, seat
 from .models import Computer
 
 log = logging.getLogger(__name__)
@@ -22,14 +22,13 @@ log = logging.getLogger(__name__)
 # How long the page waits for one answer of a machine before it shows none.
 WAIT = 10
 NOW = "/v1/pressure"
-HISTORY = "/v1/pressure/history?span=90m"
 RESOURCES = "/v1/resources"
 POOLS = "/v1/pools"
 GUESTS = "/v1/guests"
 BACKUP = "/v1/backup"
 STANDBY = "/v1/transfer/standby"
 COPIES = "/v1/transfer/copies"
-EVERY = {NOW: dict, HISTORY: dict, RESOURCES: dict}
+EVERY = {NOW: dict, RESOURCES: dict}
 # A workstation has no pools, guests or backups, and answers these 404.
 SERVER = {POOLS: list, GUESTS: list, BACKUP: dict, STANDBY: list, COPIES: list}
 # `/boot` is left out: small and nearly full by design, and the machine alerts on it.
@@ -115,25 +114,6 @@ def _memory(resources: dict) -> dict:
     return {"used": memory["total"] - memory["available"], "total": memory["total"]}
 
 
-def _points(history: dict) -> list[dict]:
-    return [each["values"] for each in history["points"] or []]
-
-
-@_read
-def _cpu_history(history: dict, cores: int) -> list[float]:
-    return [_share(each["cpu"], cores) for each in _points(history)]
-
-
-@_read
-def _memory_history(history: dict, resources: dict) -> list[float]:
-    return [_share(each["memory"], resources["memory"]["total"]) for each in _points(history)]
-
-
-@_read
-def _network_history(history: dict) -> list[int]:
-    return [_traffic(each) for each in _points(history)]
-
-
 @_read
 def _disk(resources: dict, pools: list) -> dict | None:
     """The fullest of the machine's data disk and its pools, what it holds and has in bytes."""
@@ -155,13 +135,17 @@ def _disk(resources: dict, pools: list) -> dict | None:
 @_read
 def _guests(guests: list) -> dict:
     """The guests that are the machine's to run: neither one a restore put aside nor another
-    machine's copy, unless it runs."""
+    machine's copy, unless it runs; and those of them that should run and do not."""
     running = sum(each["status"] == "Running" for each in guests)
     stopped = sum(
         each["status"] != "Running" and not each.get("replaced_at") and not each.get("standby_copy")
         for each in guests
     )
-    return {"running": running, "total": running + stopped}
+    return {
+        "running": running,
+        "total": running + stopped,
+        "down": sum(_down(each) for each in guests),
+    }
 
 
 @_read
@@ -218,26 +202,6 @@ def _down(guest: dict) -> bool:
     )
 
 
-@_read
-def _guests_down(guests: list) -> int:
-    return sum(_down(each) for each in guests)
-
-
-def _status(found: Computer, down: int | None, alone: str | None) -> list[dict]:
-    """The machine's state in one line, the gravest first: Ponistra that would go down with it, the
-    alerts its managers hear by level, and the guests that should run and do not; empty while
-    all of it is well. A part the machine did not say is left out."""
-    heard = alerts.heard(found)
-    critical = sum(each["severity"] == "critical" for each in heard)
-    parts = [
-        ("alone", int(bool(alone))),
-        ("critical", critical),
-        ("warning", len(heard) - critical),
-        ("down", down or 0),
-    ]
-    return [{"part": part, "count": count} for part, count in parts if count]
-
-
 @database
 def _pair() -> dict | None:
     """The address this installation's pair has and why its standby would not take over."""
@@ -266,34 +230,27 @@ async def _summed(found: Computer, account: str, pair: dict | None) -> dict:
         *(_said(found, path, account, kind) for path, kind in asked.items())
     )
     said = dict(zip(asked, answers, strict=True))
-    now, history, resources = said[NOW], said[HISTORY], said[RESOURCES]
+    now, resources = said[NOW], said[RESOURCES]
     cores = _cores(found.facts)
-    alone = _alone(said.get(GUESTS), pair)
     return {
         "causes": _causes(now),
         "cpu": _cpu(now, cores),
         "memory": _memory(resources),
         "network": _network(now),
         "disk": _disk(resources, [] if workstation else said[POOLS]),
-        "history": {
-            "cpu": _cpu_history(history, cores),
-            "memory": _memory_history(history, resources),
-            "network": _network_history(history),
-        },
         "guests": _guests(said.get(GUESTS)),
         "backup": _backup(said.get(BACKUP)),
         "copies": _copies(said.get(STANDBY), said.get(COPIES)),
-        "alone": alone,
-        "status": _status(found, _guests_down(said.get(GUESTS)), alone),
+        "alone": _alone(said.get(GUESTS), pair),
     }
 
 
 @api("GET")
 async def summary(request):
     """Each linked computer the person manages at a glance, by its id: what slows it down this
-    minute, its CPU, memory and network now and over the last 90 minutes, its fullest disk, its
-    guests, last backup and guest copies, why Ponistra would go down with it, and its state in
-    one line."""
+    minute, its CPU, memory and network now, its fullest disk, its
+    guests with those down, last backup and guest copies, and why Ponistra would go down with
+    it."""
     linked = await _linked(request.user)
     account = link.account(request.user)
     pair = await _pair()

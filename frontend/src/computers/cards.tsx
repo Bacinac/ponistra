@@ -7,7 +7,7 @@ import { type Language, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { Alert } from '../machines/api';
 import { Fault, FaultLine, Place, placeOf } from '../machines/Fault';
-import { Line, Measure, SpaceTile, Tile } from '../machines/Line';
+import { Line, SpaceTile, Tile } from '../machines/Line';
 import { card, Pill, useFormats } from '../machines/parts';
 import { MachineSlots } from '../machines/slots';
 import { ServerFaultActions } from '../watches/faults';
@@ -65,21 +65,6 @@ export function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
       <Pill tone={congested ? 'bad' : 'quiet'}>
         {t(congested ? 'machine.pressure.congested' : 'machine.pressure.busy')}
       </Pill>
-    </span>
-  );
-}
-
-/** A computer's state in one line, as its summary says it. */
-export function StatusSaid({ status }: { status: Summary['status'] }) {
-  const { t, formatNumber } = useI18n();
-  if (status.length === 0) return <span>{t('computers.status.well')}</span>;
-  return (
-    <span className="text-danger">
-      {status
-        .map((each) =>
-          t(`computers.status.${each.part}`).replace('{count}', formatNumber(each.count)),
-        )
-        .join(' · ')}
     </span>
   );
 }
@@ -324,16 +309,7 @@ function ComputerLine({
             <Congestion causes={summary?.causes} />
           </>
         }
-        detail={
-          <>
-            {summary && (
-              <span className="block truncate">
-                <StatusSaid status={summary.status} />
-              </span>
-            )}
-            <span className="block truncate">{described(computer, t)}</span>
-          </>
-        }
+        detail={described(computer, t)}
       >
         {!computer.connected ? (
           <p className="col-span-full text-sm text-muted">
@@ -364,57 +340,54 @@ function Measured({
 }) {
   const { t, formatNumber } = useI18n();
   const format = useFormats();
-  const { history, disk, guests, backup } = summary;
+  const { disk, guests, backup } = summary;
   const load = `${href}/pressure`;
-  const share = (value: number | null) => (value === null ? null : format.percent(value));
+  const server = !workstation(computer);
   return (
     <>
-      <Measure
+      <Tile
         to={load}
         label={t('machine.resource.cpu')}
-        value={share(summary.cpu)}
-        values={history.cpu}
-        top={100}
+        value={summary.cpu === null ? null : format.share(summary.cpu)}
       />
-      <Measure
+      <Tile
         to={load}
         label={t('machine.resource.memory')}
-        value={summary.memory && format.taken(summary.memory.used, summary.memory.total)}
-        values={history.memory}
-        top={100}
+        value={summary.memory && format.takenOf(summary.memory.used, summary.memory.total)}
       />
       <SpaceTile to={`${href}/storage`} label={t('computers.disk')} space={disk} bad={disk?.full} />
-      <Measure
+      <Tile
         to={load}
         label={t('machine.chart.network')}
-        value={summary.network === null ? null : format.rate(summary.network)}
-        values={history.network}
+        value={summary.network === null ? null : format.mbps(summary.network)}
       />
       {hosts.length > 0 ? (
         <ContainersTile to={`${href}/guests`} hosts={hosts} />
       ) : (
-        <span className="hidden @min-[54rem]:block" />
+        <Tile label={t('docker.kind.containers')} value={null} />
       )}
-      {!workstation(computer) && (
-        <>
-          <Tile
-            to={`${href}/guests`}
-            label={t('machine.guests')}
-            value={guests && `${formatNumber(guests.running)} / ${formatNumber(guests.total)}`}
-          />
-          <Tile
-            to={`${href}/backups`}
-            label={t('computers.backup')}
-            value={
-              backup &&
-              (backup.last
-                ? format.age(backup.last)
-                : t(backup.set ? 'computers.backup.none' : 'computers.backup.unset'))
-            }
-            bad={Boolean(backup?.failed)}
-          />
-        </>
-      )}
+      <Tile
+        to={server ? `${href}/guests` : undefined}
+        label={t('machine.guests')}
+        value={
+          server && guests
+            ? `${formatNumber(guests.running)} / ${formatNumber(guests.total)}`
+            : null
+        }
+        bad={Boolean(guests?.down)}
+      />
+      <Tile
+        to={server ? `${href}/backups` : undefined}
+        label={t('computers.backup')}
+        value={
+          server && backup
+            ? backup.last
+              ? format.age(backup.last)
+              : t(backup.set ? 'computers.backup.none' : 'computers.backup.unset')
+            : null
+        }
+        bad={Boolean(backup?.failed)}
+      />
     </>
   );
 }

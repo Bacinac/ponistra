@@ -11,6 +11,14 @@ export const LEAST = { space: 1e8, rate: 1e5 };
 export function useFormats() {
   const { formatNumber, formatAmount, formatDate, language } = useI18n();
   const space = (value: number) => formatSpace(value, formatAmount);
+  const takenOf = (used: number, total: number) => {
+    const places = total >= 1e11 ? 0 : total >= 1e10 ? 1 : 2;
+    const gb = (value: number) =>
+      formatNumber(Math.round((value / 1e9) * 10 ** places) / 10 ** places);
+    return `${gb(used)} / ${gb(total)}`;
+  };
+  const mbps = (value: number) => formatAmount(value / 1e6);
+  const share = (value: number) => formatNumber(Math.round(value * 10) / 10);
   return {
     space,
     file: (value: number) => formatSize(value, formatAmount),
@@ -18,14 +26,15 @@ export function useFormats() {
     gb: (value: number) => formatSpace(value, formatAmount).replace(/ GB$/, ''),
     /** What is taken of a whole, both in GB, with as many decimals as the whole's size needs:
      * none from 100 GB, so a line of a large pool fits its column. */
-    taken: (used: number, total: number) => {
-      const places = total >= 1e11 ? 0 : total >= 1e10 ? 1 : 2;
-      const gb = (value: number) =>
-        formatNumber(Math.round((value / 1e9) * 10 ** places) / 10 ** places);
-      return `${gb(used)} / ${gb(total)} GB`;
-    },
-    rate: (value: number) => `${formatAmount(value / 1e6)} MB/s`,
-    percent: (value: number) => `${formatNumber(Math.round(value * 10) / 10)} %`,
+    taken: (used: number, total: number) => `${takenOf(used, total)} GB`,
+    /** As `taken`, for a column that names GB in its head. */
+    takenOf,
+    rate: (value: number) => `${mbps(value)} MB/s`,
+    /** A rate in MB/s without its unit, for a column that names it in its head. */
+    mbps,
+    percent: (value: number) => `${share(value)} %`,
+    /** A percentage without its sign, for a column that names it in its head. */
+    share,
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),
     celsius: (value: number) => `${formatNumber(Math.round(value))} °C`,
     date: (iso: string | null | undefined) => (iso ? formatDate(iso) : '—'),

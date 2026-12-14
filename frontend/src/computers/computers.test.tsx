@@ -53,12 +53,10 @@ const quiet = {
   memory: { used: 4e9, total: 10e9 },
   network: 2048,
   disk: { name: '/var', used: 30e9, size: 100e9, share: 30, full: false },
-  history: { cpu: [10, 12.5], memory: [39, 40], network: [1024, 2048] },
   guests: null,
   backup: null,
   copies: null,
   alone: '',
-  status: [],
 };
 
 const desk = {
@@ -606,18 +604,12 @@ test('the first page shows what cannot wait, then a line for every computer and 
       taskbar: office,
     }),
     'GET /api/computers/summary': () => ({
-      a: { ...quiet, cpu: null, history: { ...quiet.history, cpu: null } },
+      a: { ...quiet, cpu: null },
       c: {
         ...quiet,
-        guests: { running: 2, total: 3 },
+        guests: { running: 2, total: 3, down: 1 },
         backup: { set: true, last: hoursAgo(3), failed: 1 },
         alone: 'disconnected',
-        status: [
-          { part: 'alone', count: 1 },
-          { part: 'critical', count: 1 },
-          { part: 'warning', count: 2 },
-          { part: 'down', count: 1 },
-        ],
         copies: {
           standby: 1,
           last: hoursAgo(2),
@@ -692,17 +684,16 @@ test('the first page shows what cannot wait, then a line for every computer and 
   expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
   expect(tile(cvor, /^Gosti\s*2 \/ 3/).getAttribute('href')).toBe('/computers/c/guests');
   expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata/)).toBeTruthy();
-  expect(tile(cvor, /^Memorija\s*4 \/ 10 GB/)).toBeTruthy();
-  expect(tile(cvor, /^Disk\s*30 \/ 100 GB/).getAttribute('href')).toBe('/computers/c/storage');
+  expect(tile(cvor, /^Memorija\s*4 \/ 10$/)).toBeTruthy();
+  expect(tile(cvor, /^Disk\s*30 \/ 100/).getAttribute('href')).toBe('/computers/c/storage');
 
-  expect(
-    within(cvor).getByText(
-      'Ponistra ne bi radila bez njega · Kritična upozorenja: 1 · Upozorenja: 2 · Gosti koji ne rade: 1',
-    ),
-  ).toBeTruthy();
+  // A guest that should run and does not turns the count red; the alerts stand above the lines.
+  expect(within(tile(cvor, /^Gosti\s*2 \/ 3/)).getByText('2 / 3').className).toContain(
+    'text-danger',
+  );
 
   const arhiva = screen.getByRole('article', { name: 'arhiva' });
-  expect(within(arhiva).getByText('Sve radi')).toBeTruthy();
+  expect(within(arhiva).queryByText('Sve radi')).toBeNull();
   expect(tile(arhiva, /^Procesor\s*—/)).toBeTruthy();
   expect(tile(arhiva, /^Gosti\s*—/)).toBeTruthy();
   const dvor = screen.getByRole('article', { name: 'dvor' });
