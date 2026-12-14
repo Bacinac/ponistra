@@ -24,7 +24,7 @@ Claude Code može raditi na više pretplata, svaka na svom računu, a radni pros
 4. Zalijepite kôd koji stranica pokaže u {t:workspace.engines.address} i pritisnite {t:workspace.engines.finish}. Račun stoji u popisu.
 5. Na izborniku retka ({t:tree.actions}) {t:workspace.accounts.makeStandard} određuje račun na kojemu razgovori rade kad nema razloga za drugi, a {t:workspace.accounts.remove} ga uklanja kad potvrdite pitanje {t:workspace.accounts.removeTitle} Račun tada {t:workspace.accounts.removeWarning} Dok nijedan račun nije dodan, piše {t:workspace.accounts.none} Uz račun stoji {t:workspace.accounts.active} kad razgovori rade na njemu i {t:workspace.accounts.standard} za zadani.
 
-Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projekata: ime svakog računa iznad njegovih limita je gumb koji ga isključuje i ponovno uključuje. Dok su uključeni svi, izbor je prepušten pravilu; među nekoliko uključenih pravilo bira samo među njima, a jedini uključeni drži sve razgovore na sebi. Zadnji uključeni račun ne može se isključiti.
+Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projekata: ime svakog računa iznad njegovih limita je gumb koji ga isključuje i ponovno uključuje, a limiti isključenog stoje prigušeno. Dok su uključeni svi, izbor je prepušten pravilu; među nekoliko uključenih pravilo bira samo među njima, a jedini uključeni drži sve razgovore na sebi. Zadnji uključeni račun ne može se isključiti.
 
 ### Potrošnja u bočnoj traci
 

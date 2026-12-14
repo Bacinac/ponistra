@@ -69,7 +69,7 @@ export interface Account {
 }
 
 /** The cells of one window in a grid whose columns end in its meter, share and reset. */
-function Window({ limit }: { limit: Limit }) {
+function Window({ limit, dim = false }: { limit: Limit; dim?: boolean }) {
   const { t, formatNumber } = useI18n();
   const when = useWhen();
   const label = limit.kind === 'model' ? (limit.name ?? '') : t(NAMED[limit.kind]);
@@ -79,9 +79,10 @@ function Window({ limit }: { limit: Limit }) {
     formatNumber(Math.round(limit.percent)),
   );
   const resets = t('workspace.limits.resets').replace('{when}', when(limit.resets));
+  const faded = dim ? 'opacity-40' : '';
   return (
     <>
-      <span title={label} className="truncate leading-4 text-muted">
+      <span title={label} className={`truncate leading-4 text-muted ${faded}`}>
         {label}
       </span>
       <span
@@ -91,7 +92,7 @@ function Window({ limit }: { limit: Limit }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuetext={`${percent}, ${resets}`}
-        className="h-1.5 min-w-6 rounded bg-line"
+        className={`h-1.5 min-w-6 rounded bg-line ${faded}`}
       >
         <span
           className={`block h-1.5 rounded ${near ? 'bg-danger' : 'bg-accent'}`}
@@ -99,11 +100,11 @@ function Window({ limit }: { limit: Limit }) {
         />
       </span>
       <span
-        className={`text-right leading-4 tabular-nums ${near ? 'font-semibold text-danger' : ''}`}
+        className={`text-right leading-4 tabular-nums ${near ? 'font-semibold text-danger' : ''} ${faded}`}
       >
         {percent}
       </span>
-      <span className="text-right leading-4 whitespace-nowrap text-muted tabular-nums">
+      <span className={`text-right leading-4 whitespace-nowrap text-muted tabular-nums ${faded}`}>
         {when(limit.resets)}
       </span>
     </>
@@ -250,7 +251,7 @@ export function AccountLimits({
                 </button>
               </h4>
               {windows.map((limit) => (
-                <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} />
+                <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} dim={account.off} />
               ))}
               {(error || windows.length === 0) && (
                 <span

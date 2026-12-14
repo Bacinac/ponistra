@@ -24,7 +24,7 @@ Claude Code can run on several plans, each on its own account, and the workspace
 4. Paste the code the page shows into {t:workspace.engines.address} and press {t:workspace.engines.finish}. The account stands in the list.
 5. In the row's menu ({t:tree.actions}), {t:workspace.accounts.makeStandard} sets the account the chats run on when there is no reason for another, and {t:workspace.accounts.remove} removes it once you answer the question {t:workspace.accounts.removeTitle} The account then {t:workspace.accounts.removeWarning} While no account has been added, it says {t:workspace.accounts.none} Beside an account stands {t:workspace.accounts.active} while the chats run on it and {t:workspace.accounts.standard} for the default.
 
-Which accounts the chats may run on is set in the side bar of Projects: each account's name above its limits is a button that switches it off and on again. While all are on, the rule chooses; among several left on it chooses only among them, and the only one on holds every chat on it. The last account on cannot be switched off.
+Which accounts the chats may run on is set in the side bar of Projects: each account's name above its limits is a button that switches it off and on again, and the limits of one switched off stand faded. While all are on, the rule chooses; among several left on it chooses only among them, and the only one on holds every chat on it. The last account on cannot be switched off.
 
 ### Usage in the side bar
 

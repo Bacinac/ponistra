@@ -191,7 +191,7 @@ test("an account's name heads its windows, each by a name to read and none for a
   expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('seven_day_harbour');
 });
 
-test('the owner switches an account off and on by its name, but never the last one left on', async () => {
+test('the owner switches an account off and on by its name, but never the last one left on, and one off shows faded', async () => {
   const chose = vi.fn();
   const { rerender } = render(
     <I18nProvider>
@@ -221,7 +221,14 @@ test('the owner switches an account off and on by its name, but never the last o
     </I18nProvider>,
   );
   expect(screen.getByRole('button', { name: 'Ultra' }).getAttribute('aria-pressed')).toBe('false');
-  expect(screen.getAllByRole('meter')).toHaveLength(4);
+  const meters = screen.getAllByRole('meter');
+  expect(meters).toHaveLength(4);
+  expect(meters.map((meter) => meter.classList.contains('opacity-40'))).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
   expect((screen.getByRole('button', { name: 'Max' }) as HTMLButtonElement).disabled).toBe(true);
   await userEvent.click(screen.getByRole('button', { name: 'Ultra' }));
   expect(chose).toHaveBeenLastCalledWith({ key: 'aaaa0001', off: false });
