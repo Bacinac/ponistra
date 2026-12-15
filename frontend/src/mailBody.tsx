@@ -4,7 +4,7 @@ const FRAME_POLICY =
   "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src data:";
 /* Inside the message's own frame, which none of the interface's styles reach. */
 const FRAME_STYLE =
-  'html{font:14px/1.5 system-ui,sans-serif;overflow-wrap:break-word}body{margin:0;padding:16px}img{max-width:100%}img:not([src]){visibility:hidden}';
+  'html{font:14px/1.5 system-ui,sans-serif;overflow-wrap:break-word}body{margin:0;padding:16px}img{max-width:100%;height:auto}img:not([src]){visibility:hidden}';
 
 /** The message's HTML in a frame of its own: nothing in it runs, it reaches no other server (its
     images from elsewhere come through ours once the reader lets them in), and it keeps the light
