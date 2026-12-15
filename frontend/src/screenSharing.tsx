@@ -34,12 +34,14 @@ import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage, nodeHref, useBoards, useFavourites, useRecent } from './tree';
 import { useLinks } from './linksData';
 import { IconButton } from './controls';
+import { SCREEN } from './videoQuality';
 
 export type Surface = 'browser' | 'window' | 'monitor';
 
 /** The kind chosen first in the browser's picker, which still offers the others; a tab shared is
     swapped for another from that tab's own bar, and the meeting's own tab is never offered. */
 export const sharedAs = (surface: Surface): ScreenShareCaptureOptions => ({
+  ...SCREEN,
   video: { displaySurface: surface },
   selfBrowserSurface: 'exclude',
   surfaceSwitching: 'include',

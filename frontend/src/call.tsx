@@ -12,7 +12,6 @@ import {
   RoomEvent,
   Track,
   type TrackPublication,
-  VideoPresets,
 } from 'livekit-client';
 import {
   MessageSquare,
@@ -65,6 +64,7 @@ import {
 import { useHeldRelease } from './release';
 import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { CAMERA, ROOM_VIDEO } from './videoQuality';
 
 type Stage = 'before' | 'inside' | 'left' | 'dropped';
 
@@ -120,7 +120,7 @@ async function taken(choices: CallChoices): Promise<Own> {
   const [audio, video] = await Promise.allSettled([
     createLocalAudioTrack({ ...soundOf(choices), deviceId: keptDevice('audioinput') }),
     createLocalVideoTrack({
-      resolution: VideoPresets.h720.resolution,
+      resolution: CAMERA,
       deviceId: keptDevice('videoinput'),
     }),
   ]);
@@ -204,13 +204,12 @@ export default function Call({
         : await postJson<Joining>(`/api/meetings/${id}/join`);
       // What was turned off before joining is turned on later as a new track of the device chosen.
       const made = new Room({
-        adaptiveStream: true,
-        dynacast: true,
+        ...ROOM_VIDEO,
         audioCaptureDefaults: { deviceId: await own?.audio?.getDeviceId(false), ...sound },
         audioOutput: { deviceId: keptDevice('audiooutput')?.ideal },
         videoCaptureDefaults: {
           deviceId: await own?.video?.getDeviceId(false),
-          resolution: VideoPresets.h720.resolution,
+          resolution: CAMERA,
         },
       });
       made.on(RoomEvent.Disconnected, (reason) => {

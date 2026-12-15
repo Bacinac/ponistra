@@ -7,6 +7,7 @@ import type { Joining } from './guest';
 import { useI18n } from './i18n';
 import type { Shown } from './MeetingPage';
 import { button, dangerButton, primaryButton } from './styles';
+import { ROOM_VIDEO, SCREEN } from './videoQuality';
 
 /** The machine's end of the help (ponistra-os `agent/API.md`, Seat → Remote help, The bridge):
     the help lasts while it is open, and nothing is shared without it. */
@@ -72,6 +73,7 @@ class Helping {
     const { token } = await postJson<Joining>(`/api/meetings/${this.meeting}/join`);
     if (!this.open) return;
     const room = new Room({
+      ...ROOM_VIDEO,
       audioCaptureDefaults: { deviceId: keptDevice('audioinput')?.ideal },
       audioOutput: { deviceId: keptDevice('audiooutput')?.ideal },
     });
@@ -106,7 +108,10 @@ class Helping {
     if (!room || !this.open) return;
     this.changed('asking');
     try {
-      const shared = await room.localParticipant.setScreenShareEnabled(true, { audio: false });
+      const shared = await room.localParticipant.setScreenShareEnabled(true, {
+        ...SCREEN,
+        audio: false,
+      });
       if (!this.open) {
         await room.localParticipant.setScreenShareEnabled(false);
         return;
