@@ -14,7 +14,7 @@ The chats run on Claude Code (Anthropic), Codex (OpenAI) or Antigravity (Google)
 2. Find the project. {t:workspace.general} is the workspace as a whole, for chats that belong to no single project.
 3. Press the {t:workspace.newChat} icon right of the project's name (its name shows when the mouse rests on it).
 4. The form opens in the chat's place (on a phone in place of the list), the cursor already in its field. In the field {t:workspace.newChatText} type the first message, or press {t:speech.dictate} and say it. Images are added as in a message on the page.
-5. Below the field stands the {t:workspace.model} the chat will start on, the one it would get anyway. To start it on another, press it and choose one; the chat answers on it from its first message, and a model chosen with {t:workspace.startWhen} waits with the command until it starts. When Codex or Antigravity is signed in besides Claude Code, the menu offers the engines: point at an engine and choose its model, and the button then bears the engine's and the model's name.
+5. Below the field stands the {t:workspace.model} the chat will start on, the one it would get anyway: the {t:workspace.defaults.chat} from [Engines](help:agents/engines). To start it on another, press it and choose one; the chat answers on it from its first message, and a model chosen with {t:workspace.startWhen} waits with the command until it starts. When Codex or Antigravity is signed in besides Claude Code, the menu offers the engines: point at an engine and choose its model, and the button then bears the engine's and the model's name.
 6. Press {t:workspace.startChat} or Enter, as in a message on the page; until the workspace answers, the button spins and another press sends nothing. The chat starts in the workspace and shows in the form's place. To start it later, press {t:workspace.startWhen} (the section Starting on a condition).
 
 ### Back to a chat
@@ -66,9 +66,9 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
 ### A new round
 
 1. On the {t:rail.projects} page press the {t:workspace.newRound} icon right of the project's name.
-2. The form opens in the chat's place. In the field {t:workspace.newRoundText} type what the round should do, or press {t:speech.dictate} below the field and say it. The field may stay empty: the coordinator then takes the next steps from the project's plan. The coordinator's {t:workspace.model} is chosen below the field, as in a new chat.
+2. The form opens in the chat's place. In the field {t:workspace.newRoundText} type what the round should do, or press {t:speech.dictate} below the field and say it. The field may stay empty: the coordinator then takes the next steps from the project's plan. The coordinator's {t:workspace.model} is chosen below the field, as in a new chat; the {t:workspace.defaults.coordinator} from [Engines](help:agents/engines) is offered.
 3. Press {t:workspace.openRound} or Enter. The workspace starts a coordinator with the message “nastavi: …” and shows it in the form's place.
-4. The coordinator divides the work into chats and chooses the model they run on; without one they run on the workspace's own. The round appears on the page, and beside each chat not yet sent stands its task: press the chat to read it.
+4. The coordinator divides the work into chats and chooses the model they run on; without one they run on the {t:workspace.defaults.chat} from [Engines](help:agents/engines). The round appears on the page, and beside each chat not yet sent stands its task: press the chat to read it.
 
 ### A round of chats
 

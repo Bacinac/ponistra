@@ -63,7 +63,7 @@ import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
 import { type Account, AccountLimits, type Host, Limits, Machine } from './workspaceLimits';
-import { type Engine, refusedText, shownLimits, STANDARD } from './workspaceEngines';
+import { type Defaults, type Engine, refusedText, shownLimits, STANDARD } from './workspaceEngines';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
@@ -249,6 +249,7 @@ interface Listed {
   projects: Project[];
   restart: Restart | null;
   models: Model[];
+  defaults: Defaults;
   engines: Engine[];
   /** The engines whose plan's limits their owner took out of the side bar. */
   hidden: string[];
@@ -1157,6 +1158,7 @@ function NewChat({
   round,
   prompt = '',
   models,
+  defaults,
   engines,
   onStarted,
   onClose,
@@ -1166,13 +1168,17 @@ function NewChat({
   round: boolean;
   prompt?: string;
   models: Model[];
+  defaults: Defaults;
   engines: Engine[];
   onStarted: (session: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const [said, setSaid] = useState(prompt);
-  const standard = models.find((model) => model.engine === STANDARD && model.standard);
+  const claude = models.filter((model) => model.engine === STANDARD);
+  const preset = round ? defaults.coordinator : defaults.chat;
+  const standard =
+    claude.find((model) => model.value === preset) ?? claude.find((model) => model.standard);
   const [model, setModel] = useState<Model | null>(null);
   const chosen = model ?? standard;
   const engine = engines.find((each) => each.name === chosen?.engine);
@@ -1192,7 +1198,7 @@ function NewChat({
         folder,
         text: round ? (text ? `nastavi: ${text}` : 'nastavi') : text,
         ...(pictures.items.length && { images: pictures.given() }),
-        ...(chosen && chosen !== standard && { model: chosen.value }),
+        ...(chosen && (chosen !== standard || round) && { model: chosen.value }),
         ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
         ...(when && { when }),
       },
@@ -2925,6 +2931,7 @@ function Pult({
   projects,
   restart,
   models,
+  defaults,
   engines,
   hidden,
   accounts,
@@ -2935,6 +2942,7 @@ function Pult({
   projects: Project[];
   restart: Restart | null;
   models: Model[];
+  defaults: Defaults;
   engines: Engine[];
   hidden: string[];
   accounts: Account[];
@@ -3239,6 +3247,7 @@ function Pult({
           round={begun.round}
           prompt={begun.prompt}
           models={models}
+          defaults={defaults}
           engines={engines}
           onStarted={(session) => {
             setStarting(null);
@@ -3488,6 +3497,7 @@ function listed(given: Listed): Listed {
   return {
     restart: given.restart ?? null,
     models: given.models ?? [],
+    defaults: given.defaults ?? { chat: null, coordinator: null },
     engines: given.engines ?? [],
     hidden: given.hidden ?? [],
     accounts: given.accounts ?? [],

@@ -6,14 +6,16 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/workspaceEngines.tsx#EngineAccounts": "ab83524e3d93",
+    "frontend/src/workspaceEngines.tsx#EngineAccounts": "318eaf65e477",
     "frontend/src/workspaceEngines.tsx#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
     "workspace/chats.mjs": "9d0154d226c4",
-    "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "f7a30db8ba29",
+    "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "3a57bbf4d021",
     "frontend/src/workspaceLimits.tsx#AccountLimits": "abe7bd1bb073",
     "backend/apps/workspace/accounts.py": "b461f586e4a1",
     "backend/apps/workspace/views.py#account": "2ea7ffb5cc3b",
-    "workspace/accounts.mjs": "c1d92aee4106"
+    "workspace/accounts.mjs": "c1d92aee4106",
+    "frontend/src/workspaceEngines.tsx#DefaultModels": "95c73c5c3a16",
+    "backend/apps/workspace/views.py#defaults": "e5346b71c981"
   }
 }

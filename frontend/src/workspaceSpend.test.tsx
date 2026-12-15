@@ -20,6 +20,7 @@ const MONTH = {
   days: [],
   projects: [{ project: 'alpha', ...TOKENS, worth: 30 }],
   models: [],
+  defaults: { chat: null, coordinator: null },
   rounds: [],
   chats: [],
   actions: [],

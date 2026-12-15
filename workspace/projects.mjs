@@ -101,6 +101,8 @@ import {
   signIn,
   spent,
   STANDARD,
+  defaultsChosen,
+  defaultsOf,
   withdraw,
   interrupt,
   measured,
@@ -1029,6 +1031,7 @@ const projects = () => {
     restart: restartOf(live, scripts),
     usage: usageOf(),
     models: modelsOf(),
+    defaults: defaultsOf(),
     engines: enginesOf(),
     ...accountsListed(),
     host: hostOf(ROOT),
@@ -2538,6 +2541,9 @@ createServer(async (request, response) => {
       return answer(200, await memoryAnswered(request, path, address, bodyOf));
     }
     if (AGENTS.test(path)) return answer(200, await agentsAnswered(request, path));
+    if (request.method === 'POST' && path === '/ponistra/defaults') {
+      return answer(200, defaultsChosen(await bodyOf(request)));
+    }
     if (request.method === 'POST' && path === '/ponistra/commands') {
       return answer(200, await ordered(await bodyOf(request, COMMAND_BODY)));
     }

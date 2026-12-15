@@ -586,6 +586,29 @@ def test_the_owner_hides_an_engines_limits_and_shows_them_again(owner, workspace
     assert owner.get("/api/workspace/projects").json()["hidden"] == ["antigravity"]
 
 
+def test_the_owner_chooses_the_default_models_the_workspace_keeps(owner, workspace):
+    workspace.answer = (200, {"chat": "opus", "coordinator": None})
+    chosen = owner.post("/api/workspace/defaults", {"chat": "opus", "coordinator": None}, JSON)
+    assert (chosen.status_code, chosen.json()) == (200, {"chat": "opus", "coordinator": None})
+    [asked] = workspace.asked
+    assert (asked.method, asked.url.path) == ("POST", "/ponistra/defaults")
+    assert json.loads(asked.content) == {"chat": "opus", "coordinator": None}
+
+
+@pytest.mark.parametrize("given", [{}, {"chat": ""}, {"coordinator": 5}, {"chat": "a b"}])
+def test_only_a_model_or_none_is_a_default(owner, workspace, given):
+    refused = owner.post("/api/workspace/defaults", given, JSON)
+    assert (refused.status_code, refused.json()) == (400, {"error": "invalid_model"})
+    assert workspace.asked == []
+
+
+def test_nobody_but_the_owner_chooses_the_default_models(api, settings, workspace):
+    settings.WORKSPACE = "owner@example.com"
+    refused = api.post("/api/workspace/defaults", {"chat": "opus"}, JSON)
+    assert refused.status_code == 403
+    assert workspace.asked == []
+
+
 @pytest.mark.parametrize(
     ("given", "error"),
     [

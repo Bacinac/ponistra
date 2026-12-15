@@ -280,6 +280,22 @@ async def engines(request):
     return HttpResponse(status=204)
 
 
+@api("POST")
+async def defaults(request):
+    """The models Claude's chats and rounds' coordinators start on when nobody chose one, each a
+    model Claude offers or null for Claude Code's own (PJ30); the workspace keeps them."""
+    if not owns(request.user):
+        return JsonResponse({"error": "not_the_owner"}, status=403)
+    given = body(request)
+    chosen = {}
+    for role in ("chat", "coordinator"):
+        if role in given:
+            chosen[role] = None if given[role] is None else _model(given[role])
+    if not chosen:
+        raise Refused(400, "invalid_model")
+    return JsonResponse(await remote.asked("POST", "defaults", chosen))
+
+
 @api("GET")
 async def chat(request, session):
     """What was said in a chat of the workspace, its owner's and the agent's words and the tools

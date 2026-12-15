@@ -38,6 +38,10 @@ const BRIDGE = fileURLToPath(new URL('./mcp-stdio.mjs', import.meta.url));
 // the same through Claude Code's hooks for an engine that announces `heard`).
 const HEARD = join(homedir(), '.claude', 'ponistra-heard');
 const HEARD_MESSAGE = 500;
+// The models Claude's chats start on when nobody chose one (PJ30): {chat, coordinator}, each a
+// model Claude offers or null for Claude Code's own.
+const DEFAULTS = join(homedir(), '.claude', 'ponistra-defaults.json');
+const ROLES = ['chat', 'coordinator'];
 const SESSION = /^[0-9a-f-]{36}$/;
 const MEASURED_EVERY = 5 * 60 * 1000;
 const MEASURED_AFTER_TURN = 60 * 1000;
@@ -428,6 +432,7 @@ export const begun = async (session, folder, text, images = [], model = null, na
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
   if (account !== null && kind.name !== STANDARD) throw new Refusal(400, 'invalid_account');
+  if (model === null && kind.name === STANDARD) model = defaultsOf().chat;
   const engine = await engineOf(kind.name);
   const mark = marked();
   let answer;
@@ -541,6 +546,27 @@ const learned = (name, configOptions) => {
 /** The models a chat may run on, each with its engine, as the engines name them; an engine's
     are empty until it was first asked. */
 export const modelsOf = () => [...ENGINES.keys()].flatMap((name) => (models.get(name) ?? []).map((model) => ({ engine: name, ...model })));
+
+/** The models Claude's chats and rounds' coordinators start on unless chosen, null for Claude
+    Code's own. */
+export const defaultsOf = () => {
+  const kept = readJson(DEFAULTS) ?? {};
+  return Object.fromEntries(ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null]));
+};
+
+/** The owner's choice of the default models, each one Claude offers or null. */
+export const defaultsChosen = (given) => {
+  const chosen = defaultsOf();
+  for (const role of ROLES) {
+    if (!(role in (given ?? {}))) continue;
+    const model = given[role];
+    if (model !== null && (typeof model !== 'string' || !offered(STANDARD, model))) throw new Refusal(400, 'invalid_model');
+    chosen[role] = model;
+  }
+  writeJson(DEFAULTS, chosen);
+  changed();
+  return chosen;
+};
 
 const offered = (name, model) => (models.get(name) ?? []).some(({ value }) => value === model);
 

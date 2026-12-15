@@ -5,7 +5,7 @@
 // what they were told. Run: node --test workspace/
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -257,6 +257,16 @@ test('Codex signs in through the browser, by the address the browser was sent ba
   );
   // The models were asked by a session closed at once, which is no chat of the owner's.
   assert.ok(told().some((each) => each.method === 'session/close'));
+});
+
+test('The default models are kept, each a model Claude offers or none', () => {
+  assert.deepEqual(chats.defaultsOf(), { chat: null, coordinator: null });
+  assert.throws(() => chats.defaultsChosen({ chat: 'nobody-offers' }), { status: 400, message: 'invalid_model' });
+  assert.throws(() => chats.defaultsChosen({ coordinator: 5 }), { status: 400, message: 'invalid_model' });
+  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), { chat: null, coordinator: null });
+  writeFileSync(join(HOME, '.claude', 'ponistra-defaults.json'), JSON.stringify({ chat: 'opus', coordinator: 7 }));
+  assert.deepEqual(chats.defaultsOf(), { chat: 'opus', coordinator: null });
+  rmSync(join(HOME, '.claude', 'ponistra-defaults.json'));
 });
 
 test('Claude signs in by its own login, with the code the sign-in page shows', async () => {

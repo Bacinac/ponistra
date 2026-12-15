@@ -233,6 +233,7 @@ urlpatterns = [
     path("api/workspace/projects", workspace.projects),
     path("api/workspace/engines", workspace.engines),
     path("api/workspace/account", workspace.account),
+    path("api/workspace/defaults", workspace.defaults),
     path("api/workspace/commands", workspace.commands),
     path("api/workspace/chats/<str:session>", workspace.chat),
     path("api/workspace/files", workspace.files),

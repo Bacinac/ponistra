@@ -53,11 +53,28 @@ interface Adding {
   refused: string | null;
 }
 
+/** The models Claude's chats and rounds' coordinators start on unless chosen, null for Claude
+    Code's own (PJ30). */
+export interface Defaults {
+  chat: string | null;
+  coordinator: string | null;
+}
+
+/** A model a chat may run on, as the workspace lists it. */
+interface Model {
+  engine: string;
+  value: string;
+  name: string;
+  standard?: boolean;
+}
+
 interface Accounts {
   engines: Engine[];
   hidden: string[];
   accounts: Account[];
   adding: Adding | null;
+  models: Model[];
+  defaults: Defaults;
 }
 
 interface Signed {
@@ -70,11 +87,13 @@ function useAccounts() {
     queryKey: ACCOUNTS,
     queryFn: () =>
       getJson<Partial<Accounts>>('/api/workspace/projects').then(
-        ({ engines, hidden, accounts, adding }): Accounts => ({
+        ({ engines, hidden, accounts, adding, models, defaults }): Accounts => ({
           engines: engines ?? [],
           hidden: hidden ?? [],
           accounts: accounts ?? [],
           adding: adding ?? null,
+          models: models ?? [],
+          defaults: defaults ?? { chat: null, coordinator: null },
         }),
       ),
   });
@@ -458,6 +477,48 @@ function ClaudeAccounts({ accounts, adding }: Pick<Accounts, 'accounts' | 'addin
   );
 }
 
+const ROLES = [
+  ['chat', 'workspace.defaults.chat'],
+  ['coordinator', 'workspace.defaults.coordinator'],
+] as const;
+
+/** The Claude models new chats and rounds' coordinators start on unless chosen (PJ30). */
+function DefaultModels({ models, defaults }: Pick<Accounts, 'models' | 'defaults'>) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const claude = models.filter((model) => model.engine === STANDARD);
+  const standard = claude.find((model) => model.standard)?.value ?? '';
+  const chosen = useMutation({
+    mutationFn: (asked: Partial<Defaults>) => postJson<Defaults>('/api/workspace/defaults', asked),
+    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
+  });
+  if (!claude.length) return null;
+  return (
+    <Headed heading={t('workspace.defaults')}>
+      <div className="flex flex-col gap-2">
+        {ROLES.map(([role, label]) => (
+          <label key={role} className={inlineField}>
+            {t(label)}
+            <select
+              value={defaults[role] ?? standard}
+              disabled={chosen.isPending}
+              onChange={(event) => chosen.mutate({ [role]: event.target.value })}
+              className={compactField}
+            >
+              {claude.map((model) => (
+                <option key={model.value} value={model.value}>
+                  {model.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      {chosen.isError && <p className="text-sm text-danger">{errorMessage(chosen.error, t)}</p>}
+    </Headed>
+  );
+}
+
 /** Settings → Engines: the engines' accounts, each added by its own sign-in, and whether its plan's
     limits stand in the side bar of Projects (SA9). */
 export function EngineAccounts() {
@@ -475,6 +536,7 @@ export function EngineAccounts() {
       {accounts.data.engines.some((engine) => engine.name === STANDARD && engine.installed) && (
         <ClaudeAccounts {...accounts.data} />
       )}
+      <DefaultModels {...accounts.data} />
     </div>
   );
 }

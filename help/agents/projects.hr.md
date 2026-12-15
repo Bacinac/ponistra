@@ -14,7 +14,7 @@ Razgovore vodi Claude Code (Anthropic), Codex (OpenAI) ili Antigravity (Google).
 2. Pronađite projekt. {t:workspace.general} je radni prostor kao cjelina, za razgovore koji ne pripadaju jednom projektu.
 3. Pritisnite ikonu {t:workspace.newChat} desno od imena projekta (naziv se pokaže kad mišem prijeđete preko nje).
 4. Obrazac se otvara na mjestu razgovora (na telefonu umjesto popisa), s pokazivačem već u polju. U polje {t:workspace.newChatText} upišite prvu poruku ili pritisnite {t:speech.dictate} i izgovorite je. Slike dodajete kao u poruci na stranici.
-5. Ispod polja stoji {t:workspace.model} na kojemu će razgovor krenuti, onaj koji bi razgovor i inače dobio. Da krene na drugom, pritisnite ga i odaberite drugi; razgovor na njemu odgovara već na prvu poruku, a model odabran uz {t:workspace.startWhen} čeka s naredbom do pokretanja. Kad je uz Claude Code prijavljen i Codex ili Antigravity, izbornik nudi pogone: pokažite pogon i odaberite njegov model, a gumb tada nosi ime pogona i modela.
+5. Ispod polja stoji {t:workspace.model} na kojemu će razgovor krenuti, onaj koji bi razgovor i inače dobio: model iz {t:workspace.defaults.chat} u [Pogonima](help:agents/engines). Da krene na drugom, pritisnite ga i odaberite drugi; razgovor na njemu odgovara već na prvu poruku, a model odabran uz {t:workspace.startWhen} čeka s naredbom do pokretanja. Kad je uz Claude Code prijavljen i Codex ili Antigravity, izbornik nudi pogone: pokažite pogon i odaberite njegov model, a gumb tada nosi ime pogona i modela.
 6. Pritisnite {t:workspace.startChat} ili Enter, kao u poruci na stranici; dok radni prostor ne odgovori, gumb se vrti i novi pritisak ne šalje ništa. Razgovor počinje u radnom prostoru i pokaže se na mjestu obrasca. Da počne kasnije, pritisnite {t:workspace.startWhen} (odjeljak Pokretanje na uvjet).
 
 ### Povratak u razgovor
@@ -66,9 +66,9 @@ Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgo
 ### Novi krug
 
 1. Na stranici {t:rail.projects} pritisnite ikonu {t:workspace.newRound} desno od imena projekta.
-2. Obrazac se otvara na mjestu razgovora. U polje {t:workspace.newRoundText} upišite što krug treba napraviti, ili pritisnite {t:speech.dictate} ispod polja i izgovorite to. Polje smije ostati prazno: koordinator tada uzima sljedeće korake iz plana projekta. {t:workspace.model} koordinatora birate ispod polja, kao u novom razgovoru.
+2. Obrazac se otvara na mjestu razgovora. U polje {t:workspace.newRoundText} upišite što krug treba napraviti, ili pritisnite {t:speech.dictate} ispod polja i izgovorite to. Polje smije ostati prazno: koordinator tada uzima sljedeće korake iz plana projekta. {t:workspace.model} koordinatora birate ispod polja, kao u novom razgovoru; ponuđen je model iz {t:workspace.defaults.coordinator} u [Pogonima](help:agents/engines).
 3. Pritisnite {t:workspace.openRound} ili Enter. Radni prostor pokreće koordinatora s porukom „nastavi: …” i pokaže ga na mjestu obrasca.
-4. Koordinator podijeli posao na razgovore i odabere model na kojem rade; bez njega rade na zadanom modelu radnog prostora. Krug se pojavi na stranici, a uz svaki još neposlan razgovor stoji njegov zadatak: pritisnite razgovor da ga pročitate.
+4. Koordinator podijeli posao na razgovore i odabere model na kojem rade; bez njega rade na modelu model iz {t:workspace.defaults.chat} u [Pogonima](help:agents/engines). Krug se pojavi na stranici, a uz svaki još neposlan razgovor stoji njegov zadatak: pritisnite razgovor da ga pročitate.
 
 ### Krug razgovora
 
