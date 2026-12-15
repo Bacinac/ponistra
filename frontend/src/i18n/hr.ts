@@ -1325,7 +1325,6 @@ export const hr = {
   'workspace.changes': 'Izmijenjene datoteke i retci koji još nisu commitani',
   'workspace.context': 'Kontekst chata u tokenima',
   'workspace.contextLarge': 'Kontekst chata u tokenima: velik, svaki sljedeći korak skup',
-  'workspace.gate.browser': 'Preglednik',
   'workspace.gate.night': 'Noćni run',
   'workspace.gate.failed': 'pao',
   'workspace.gate.older': 'nije zadnji push',

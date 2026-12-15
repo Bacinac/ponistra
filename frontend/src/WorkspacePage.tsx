@@ -209,7 +209,6 @@ interface Run {
 interface Gate {
   checked: { tree: string; at: string } | null;
   pushed: { commit: string; tree: string; at: string } | null;
-  browser: Run | null;
   night: (Run & { failed: number | null }) | null;
 }
 
@@ -706,38 +705,25 @@ function Measures({ context, changes }: { context: number | null; changes: Chang
   );
 }
 
-/** A run of the gate that failed, as a red line under its project: what is green or still running
-    asks nothing of anyone. */
+/** The night's run of the gate, once it failed, as a red line under its project: what is green or
+    still running asks nothing of anyone. */
 function StatusLine({ project }: { project: Project }) {
   const { t, formatNumber } = useI18n();
   const when = useWhen();
-  const { gate } = project;
-  const failed = (
-    [
-      ['workspace.gate.browser', gate?.browser],
-      ['workspace.gate.night', gate?.night],
-    ] as const
-  ).filter(([, run]) => run?.outcome === 'failed');
-  if (!failed.length) return null;
+  const night = project.gate?.night;
+  if (night?.outcome !== 'failed') return null;
   return (
-    <ul className="mt-0.5 px-2 text-xs text-danger">
-      {failed.map(([label, run]) => (
-        <li key={label} className="truncate">
-          {[
-            t(label),
-            t('workspace.gate.failed'),
-            run &&
-              'failed' in run &&
-              typeof run.failed === 'number' &&
-              `(${formatNumber(run.failed)})`,
-            when(run!.at),
-            !run!.pushed && `· ${t('workspace.gate.older')}`,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </li>
-      ))}
-    </ul>
+    <p className="mt-0.5 truncate px-2 text-xs text-danger">
+      {[
+        t('workspace.gate.night'),
+        t('workspace.gate.failed'),
+        typeof night.failed === 'number' && `(${formatNumber(night.failed)})`,
+        when(night.at),
+        !night.pushed && `· ${t('workspace.gate.older')}`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    </p>
   );
 }
 

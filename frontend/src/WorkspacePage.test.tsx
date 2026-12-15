@@ -74,13 +74,12 @@ const CHAT = {
 const GATE = {
   checked: { tree: 'b'.repeat(40), at: '2026-11-11T15:25:00Z' },
   pushed: { commit: 'c'.repeat(40), tree: 'b'.repeat(40), at: '2026-11-11T15:29:00Z' },
-  browser: { tree: 'b'.repeat(40), outcome: 'failed', at: '2026-11-11T15:39:00Z', pushed: true },
   night: {
     tree: 'a'.repeat(40),
-    outcome: 'passed',
+    outcome: 'failed',
     at: '2026-11-11T02:56:00Z',
     pushed: false,
-    failed: null,
+    failed: 3,
   },
 };
 
@@ -832,10 +831,9 @@ test('a project shows only the run of its gate that failed, and what each chat h
   served();
   const { user } = open('/workspace', OWNER);
   const alpha = await screen.findByRole('region', { name: 'Alpha' });
-  const failed = within(alpha).getByText(/^Preglednik pao /);
-  expect(failed.closest('ul')?.className).toContain('text-danger');
+  const failed = within(alpha).getByText(/^Noćni run pao \(3\) .* · nije zadnji push$/);
+  expect(failed.className).toContain('text-danger');
   expect(within(alpha).queryByText(/^Push /)).toBeNull();
-  expect(within(alpha).queryByText(/Noćni run/)).toBeNull();
   await user.click(within(alpha).getByRole('button', { name: /Alpha/, expanded: false }));
   within(within(alpha).getByRole('button', { name: /Popravak izvoza/ })).getByText('81k');
   const large = within(within(alpha).getByRole('button', { name: /Kod → Krugovi/ })).getByText(
@@ -875,7 +873,7 @@ test('a check or a release running holds every restart, and the dialog names it'
       restart: {
         ...IDLE,
         working: [AT_WORK],
-        scripts: [{ script: 'check-full', kind: 'browser', project: 'alpha' }],
+        scripts: [{ script: 'check-full', kind: 'night', project: 'alpha' }],
       },
     }),
   });

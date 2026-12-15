@@ -35,7 +35,7 @@ place=ponistra-check
 repo=$place/ponistra.git
 state=$place/$name.state
 shots=$place/$name.shots
-appended="passed full browser corpus"
+appended="passed full corpus"
 
 # tar over ssh, not rsync, which neither 210 nor the workspace container has.
 bring_back() {
@@ -95,7 +95,7 @@ cp "$(git rev-parse --git-path index)" "$run/index"
 GIT_INDEX_FILE="$run/index" git add -A
 tree=$(GIT_INDEX_FILE="$run/index" git write-tree)
 parents=
-for base in $(for file in passed full browser; do tail -n 30 "$store/$file" 2>/dev/null; done | cut -d ' ' -f 1 | sort -u); do
+for base in $(for file in passed full; do tail -n 30 "$store/$file" 2>/dev/null; done | cut -d ' ' -f 1 | sort -u); do
   if [ "$base" = "$tree" ] || ! git cat-file -e "$base^{tree}" 2>/dev/null; then continue; fi
   parents="$parents -p $(git commit-tree "$base" -m base </dev/null)"
 done

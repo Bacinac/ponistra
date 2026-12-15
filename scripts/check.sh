@@ -3,18 +3,17 @@
 # images (PONISTRA_TARGET=dev) and thrown away after. No CI exists; this is it.
 #
 #   scripts/check.sh            what a push waits for: the static checks of the side it touched and
-#                               the pytest and vitest tests that ran the functions it changed since a
-#                               tree they passed on, as the full runs noted them (scripts/select.py);
-#                               nothing for a tree that passed them, in whichever worktree
-#   scripts/check.sh --browser  the browser's tests the change since the last tree they passed on
-#                               reaches; run after each push by scripts/check-full.sh --browser
+#                               the pytest, vitest and browser tests that ran the functions it
+#                               changed since a tree they passed on, as the full runs noted them
+#                               (scripts/select.py); nothing for a tree that passed them, in
+#                               whichever worktree
 #   scripts/check.sh --full     everything, noting those files anew and what failed in
 #                               .git/ponistra-check/failed.json, and the help's pictures; each night
 #   scripts/check.sh --shots [name]  only the help's pictures, or those whose name holds `name`
 #
 # A run that cannot choose (nothing noted or passed yet, a change every test stands on) runs every
-# test of its kind. The outcomes of the last two kinds are kept, a line a tree, in
-# .git/ponistra-check/full and browser; a push names those that failed. The trees a push's checks
+# test of its kind. The outcomes of the full runs are kept, a line a tree, in
+# .git/ponistra-check/full; a push names the last if it failed. The trees a push's checks
 # passed on are kept in .git/ponistra-check/passed, the fingerprints Excel's corpus passed on in
 # corpus, and how long each phase took in <mode>.log.
 set -eu
@@ -24,9 +23,9 @@ mode=${1:-}
 mode=${mode#--}
 case $mode in
 "") mode=push ;;
-browser | full | shots) ;;
+full | shots) ;;
 *)
-  echo "usage: scripts/check.sh [--browser | --full | --shots [name]]" >&2
+  echo "usage: scripts/check.sh [--full | --shots [name]]" >&2
   exit 2
   ;;
 esac
@@ -97,28 +96,22 @@ cp "$(git rev-parse --git-path index)" "$run/index"
 GIT_INDEX_FILE="$run/index" git add -A
 tree=$(GIT_INDEX_FILE="$run/index" git write-tree)
 
-# The last tree each kind of test passed on: a full run's lines `tested` once all but the
-# browser's passed, `passed` once the browser's did too.
-since() {
-  cat "$store/full" "$store/browser" 2>/dev/null | grep -E "^[0-9a-f]+ ($1) " | sort -s -k 3,4 | tail -n 1 | cut -d ' ' -f 1
-}
 case $mode in
 push)
-  for kind in full browser; do
-    last=$(tail -n 1 "$store/$kind" 2>/dev/null || true)
-    case $last in
-    *" failed "*)
-      [ "$kind" = full ] && grep -q '"stages": \[\]' "$store/failed.json" 2>/dev/null ||
-        echo "check: the last $kind run failed ($last): $record/$kind.log, $record/$kind-results" >&2
-      ;;
-    esac
-  done
+  last=$(tail -n 1 "$store/full" 2>/dev/null || true)
+  case $last in
+  *" failed "*)
+    grep -q '"stages": \[\]' "$store/failed.json" 2>/dev/null ||
+      echo "check: the last full run failed ($last): $record/full.log, $record/full-results" >&2
+    ;;
+  esac
   if grep -q "^$tree " "$store/passed" 2>/dev/null; then
     echo "check: this tree has passed these checks already"
     exit 0
   fi
-  # The base is the tree passed on nearest this one: the full run's or one a push's checks passed on.
-  base=$(since 'passed|tested')
+  # The base is the tree passed on nearest this one: the full run's, `tested` once all but the
+  # browser's tests passed, or one a push's checks passed on.
+  base=$(grep -E '^[0-9a-f]+ (passed|tested) ' "$store/full" 2>/dev/null | tail -n 1 | cut -d ' ' -f 1 || true)
   nearest=$([ -z "$base" ] || git diff --name-only "$base" "$tree" | wc -l)
   for own in $(tail -n 30 "$store/passed" 2>/dev/null | cut -d ' ' -f 1); do
     git cat-file -e "$own" 2>/dev/null || continue
@@ -129,7 +122,6 @@ push)
     fi
   done
   ;;
-browser) base=$(since passed) ;;
 full | shots) base= ;;
 esac
 if [ "$mode" != full ] && [ "$base" = "$tree" ]; then
@@ -157,11 +149,11 @@ selector() {
   docker compose run --rm --no-deps -T --entrypoint python -v "$PWD:/tree:ro" backend /tree/scripts/select.py "$@"
 }
 
-# The night's failures of one kind, once a check that ran them passed, no longer count against
+# The night's failures of the kinds named, once a check that ran them passed, no longer count against
 # the night (failed.json, read by the Projects page); a full run writing anew meanwhile wins.
 clear_night() {
   [ -f "$run/failed.json" ] || return 0
-  selector cleared "$1"
+  selector cleared "$@"
   [ -f "$run/failed.cleared.json" ] || return 0
   if cmp -s "$run/failed.json" "$store/failed.json"; then
     mv "$run/failed.cleared.json" "$store/failed.json"
@@ -173,7 +165,7 @@ git ls-tree -r "$tree" -- backend >"$run/blobs"
 [ ! -f "$store/failed.json" ] || cp "$store/failed.json" "$run/failed.json"
 [ ! -f "$store/corpus" ] || cp "$store/corpus" "$run/corpus.sealed"
 everything=
-if [ "$mode" = push ] || [ "$mode" = browser ]; then
+if [ "$mode" = push ]; then
   if [ ! -s "$store/map.json" ]; then
     everything="no full run has noted what its tests run"
   elif ! git cat-file -e "$base" 2>/dev/null; then
@@ -297,28 +289,10 @@ full)
     exit 1
   fi
   ;;
-browser)
-  if [ -n "$everything" ]; then
-    echo "check: every browser test, as $everything"
-    E2E=all
-  else
-    echo "check: $(wc -l <"$run/changed") files changed since the browser's tests last passed; they reach $E2E"
-  fi
-  if [ "$E2E" != 0 ]; then
-    timed stack stack backend frontend printer livekit
-    if [ "$E2E" = all ]; then
-      timed browser browser
-    else
-      # shellcheck disable=SC2046
-      timed browser browser $(cat "$run/e2e.txt")
-    fi
-    clear_night e2e
-  fi
-  ;;
 push)
   if [ -n "$everything" ]; then
-    echo "check: every test but the browser's, as $everything"
-    BACKEND=1 FRONTEND=1 WORKSPACE=1 STACK=0 PYTEST=all VITEST=all CORPUS=all LANGUAGES=all FINGERPRINT=-
+    echo "check: every test, as $everything"
+    BACKEND=1 FRONTEND=1 WORKSPACE=1 STACK=0 PYTEST=all VITEST=all E2E=all CORPUS=all LANGUAGES=all FINGERPRINT=-
     select=
     : >"$run/vitest.txt"
   else
@@ -326,7 +300,7 @@ push)
     corpus="the corpus $CORPUS"
     [ "$CORPUS" = 0 ] || corpus="$corpus in $LANGUAGES"
     [ "$FINGERPRINT" = - ] || [ "$CORPUS" != 0 ] || corpus="the corpus none, as it passed on this fingerprint"
-    echo "check: $(wc -l <"$run/changed") files changed since the tree these tests passed on; they reach pytest $PYTEST, $corpus, vitest $VITEST"
+    echo "check: $(wc -l <"$run/changed") files changed since the tree these tests passed on; they reach pytest $PYTEST, $corpus, vitest $VITEST, browser $E2E"
     select=/map/pytest.txt
   fi
   timed help docker compose run --rm --no-deps -T --entrypoint python -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/tree:ro" backend /tree/scripts/help.py check
@@ -343,7 +317,7 @@ push)
   if [ "$WORKSPACE" = 1 ]; then
     timed workspace workspace_tests
   fi
-  if [ "$PYTEST" != 0 ] || [ "$CORPUS" != 0 ] || [ "$STACK" = 1 ]; then
+  if [ "$PYTEST" != 0 ] || [ "$CORPUS" != 0 ] || [ "$E2E" != 0 ] || [ "$STACK" = 1 ]; then
     # The stack a full run notes them in: they reach the meetings' server and the printer.
     timed stack stack backend frontend printer livekit
   fi
@@ -357,7 +331,13 @@ push)
       backend pytest -q -n "${PONISTRA_CHECK_PYTEST:-3}" --dist loadgroup $ignore || [ "$?" = 5 ]
     [ "$CORPUS" = 0 ] || [ "$FINGERPRINT" = - ] || echo "$FINGERPRINT $ICU $LANGUAGES $(now)" >>"$store/corpus"
   fi
-  clear_night pytest
+  if [ "$E2E" = all ]; then
+    timed browser browser
+  elif [ "$E2E" != 0 ]; then
+    # shellcheck disable=SC2046
+    timed browser browser $(cat "$run/e2e.txt")
+  fi
+  clear_night pytest e2e
   echo "$tree $(now)" >>"$store/passed"
   exit 0
   ;;

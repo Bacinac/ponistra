@@ -1331,7 +1331,6 @@ export const en: Record<MessageKey, string> = {
   'workspace.changes': 'Files and lines changed and not yet committed',
   'workspace.context': 'The chat’s context in tokens',
   'workspace.contextLarge': 'The chat’s context in tokens: large, every next step costly',
-  'workspace.gate.browser': 'Browser',
   'workspace.gate.night': 'Nightly run',
   'workspace.gate.failed': 'failed',
   'workspace.gate.older': 'not the last push',

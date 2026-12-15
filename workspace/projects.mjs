@@ -182,7 +182,7 @@ const TOOL = 120;
 const tabLabel = (title) => (title.length > 25 ? `${title.substring(0, 24)}…` : title);
 const CHECKS = join('.git', 'ponistra-check');
 // The files whose change moves what the page shows of a gate.
-const GATE_FILES = new Set(['passed', 'pushed', 'browser', 'full', 'failed.json']);
+const GATE_FILES = new Set(['passed', 'pushed', 'full', 'failed.json']);
 const OUTCOME = /^([0-9a-f]{40}) (passed|failed) (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$/;
 // What a project asks of a chat of its own (PJ27), `<topic>.json` {text, account, model}, written
 // whole (under another name, then renamed) by the project's own code into its tree.
@@ -921,7 +921,7 @@ const scriptsOf = (all) => {
     const at = argv.findIndex((arg) => Object.hasOwn(SCRIPTS, arg.split('/').at(-1)));
     if (at < 0 || !/(^|\/)(ba)?sh$/.test(argv[0] ?? '')) continue;
     const script = SCRIPTS[argv[at].split('/').at(-1)];
-    const kind = script === 'release' ? 'release' : argv.includes('--browser') ? 'browser' : 'night';
+    const kind = script === 'release' ? 'release' : 'night';
     found.set(`${cwd} ${kind}`, { script, kind, cwd });
   }
   return [...found.values()];
@@ -969,8 +969,8 @@ const outcomeOf = (file) => {
 
 const changedAt = (file) => (existsSync(file) ? statSync(file).mtimeMs : 0);
 
-// How the project's gate last went: the check before a push, what was pushed, the browser's tests
-// after it and the night's run of everything.
+// How the project's gate last went: the check before a push, what was pushed and the night's run of
+// everything.
 const gateOf = (path) => {
   const store = join(path, CHECKS);
   if (!existsSync(store)) return null;
@@ -1003,7 +1003,6 @@ const gateOf = (path) => {
   return {
     checked: checked ? { tree: checked[1], at: zagreb(checked[2]) } : null,
     pushed,
-    browser: ran('browser'),
     night,
   };
 };

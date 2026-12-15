@@ -14,7 +14,7 @@ browser). A change inside one reaches the tests that ran it. A change to a value
 no test ran under its name (an arrow handed to memo), reaches what uses it, in its file and in the
 files importing it, until it meets functions tests ran; a change at the top level of a file, or a
 trail that ends without one, reaches every test that ran the file. A key more than half the
-browser's tests ran is the shell, and reaches only a few tests of what everyone does (SMOKE).
+browser's tests ran is the shell, and reaches every browser test.
 
 A change runs what its reach is: the backend's settings or image, every pytest test; the
 frontend's image or build, every vitest test; compose, a stack that starts; a route, the tests
@@ -70,15 +70,6 @@ UNBORNE = re.compile(
     r"backend/apps/(?!engine/|content/)[^/]+/migrations/.*|backend/apps/core/checkmap\.py"
 )
 POSTGRES = re.compile(r"^\s*image:\s*(postgres:\S+)", re.M)
-# What everyone does, run after a push in place of every browser test the shell reaches: by spec
-# and the start of the test's title.
-SMOKE = {
-    "tests/navigation.spec.ts": "the day starts at Today",
-    "tests/editor.spec.ts": "two windows edit one document",
-    "tests/tables.spec.ts": "a formula is written in its cell",
-    "tests/mail.spec.ts": "an account is connected through its server settings",
-    "tests/import.spec.ts": "an imported workbook is listed as a spreadsheet",
-}
 # What reads every app's models at once, so that a migration in any app runs it: by file and test.
 EVERY_MODEL = {
     "apps/users/tests/test_personal.py": (
@@ -417,19 +408,6 @@ def naming(key: str, index: tuple[dict, dict]) -> dict[str, set[int]]:
     return {}
 
 
-def smoke() -> set[str]:
-    found = set()
-    for spec, title in SMOKE.items():
-        lines = text(f"e2e/{spec}").splitlines()
-        line = next(
-            (n for n, line in enumerate(lines, 1) if TS_TEST.match(line) and title in line), None
-        )
-        if line is None:
-            sys.exit(f"select: no test of {spec} starts with {title!r} (SMOKE)")
-        found.add(f"{spec}:{line}")
-    return found
-
-
 def night_failures(moved: set[str]) -> tuple[set[str], set[str]]:
     """The tests the last full run failed (failed.json) that are still in the tree, so that a
     check passing them clears the night's red: a browser test by its line, or by its whole spec
@@ -450,20 +428,22 @@ def night_failures(moved: set[str]) -> tuple[set[str], set[str]]:
 
 
 def cleared() -> None:
-    """failed.json without the night's failures of one kind, after a check that ran each of them
-    still in the tree passed: their stage leaves `stages` once nothing of it is left. A stage that
-    names no tests (the help's pictures) leaves once a run of all of it passed."""
-    kind = sys.argv[2]
-    stage = {"pytest": "pytest", "e2e": "browser"}.get(kind, kind)
+    """failed.json without the night's failures of the kinds named, after a check that ran each of
+    them still in the tree passed: their stage leaves `stages` once nothing of it is left. A stage
+    that names no tests (the help's pictures) leaves once a run of all of it passed."""
     night = json.loads((RUN / "failed.json").read_text())
-    if kind in ("pytest", "e2e"):
-        if not night.get(kind):
-            return
-        night[kind] = []
-    elif stage not in night["stages"]:
-        return
-    night["stages"] = [each for each in night["stages"] if each != stage]
-    (RUN / "failed.cleared.json").write_text(json.dumps(night, indent=1) + "\n")
+    before = json.dumps(night)
+    for kind in sys.argv[2:]:
+        stage = {"pytest": "pytest", "e2e": "browser"}.get(kind, kind)
+        if kind in ("pytest", "e2e"):
+            if not night.get(kind):
+                continue
+            night[kind] = []
+        elif stage not in night["stages"]:
+            continue
+        night["stages"] = [each for each in night["stages"] if each != stage]
+    if json.dumps(night) != before:
+        (RUN / "failed.cleared.json").write_text(json.dumps(night, indent=1) + "\n")
 
 
 def every_model() -> set[str]:
@@ -743,11 +723,9 @@ def plan() -> None:
     pytest |= night_pytest - night_corpus
     e2e |= night_e2e
 
-    shell = SHELL in e2e
+    every_e2e = every_e2e or SHELL in e2e
     e2e.discard(SHELL)
     e2e = {test.split(":")[0] if test.split(":")[0] in moved else test for test in e2e} | edited
-    if shell:
-        e2e |= smoke()
     whole_specs = {test for test in e2e if ":" not in test}
     write(
         full=everything,

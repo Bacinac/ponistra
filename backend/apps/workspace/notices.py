@@ -1,7 +1,7 @@
 """What the workspace's owner hears on their devices while away from it (KR3, KR11): a chat of a
 round waiting on their decision, a round's coordinator answering or asking for their input, a round
-whose chats have all finished, a round consolidated and waiting for its push, a browser or night
-check that failed, and a weekly limit of the plan running out or spending credits (KR21). Each is
+whose chats have all finished, a round consolidated and waiting for its push, a night check that
+failed, and a weekly limit of the plan running out or spending credits (KR21). Each is
 read from what the workspace lists when it says that changed, against what it showed before, so
 that each reaches the owner once. Whether a chat of a round has finished or waits on its owner is
 what it reported to its round, whichever engine runs it (SA8). A round whose chats have all
@@ -29,7 +29,6 @@ from .views import sent
 HEARD = {"stop": "said", "notification": "asks"}
 # The coordinator's skill reads this as the round consolidating itself (`objedini`, Sam od sebe).
 AUTO = "objedini sam od sebe"
-CHECKS = ("browser", "night")
 # The share of a weekly window of the plan at which its owner hears that it runs out.
 LIMITED = 80
 WEEKLY = {"week", "model"}
@@ -96,14 +95,12 @@ def compared(before: dict, projects: list[dict]) -> tuple[dict, list[tuple[dict,
                 if round["id"] not in before.get("ready", []):
                     event = {"event": "ready", "project": name, "round": round["id"]}
                     told.append((event, _tag(round["id"])))
-        for check in CHECKS:
-            run = (project.get("gate") or {}).get(check)
-            if not run or run["outcome"] != "failed":
-                continue
-            key, ran = f"{project['path']} {check}", f"{run['tree']} {run['at']}"
+        run = (project.get("gate") or {}).get("night")
+        if run and run["outcome"] == "failed":
+            key, ran = f"{project['path']} night", f"{run['tree']} {run['at']}"
             shown["failed"][key] = ran
             if before.get("failed", {}).get(key) != ran:
-                event = {"event": check, "project": name, "failed": run.get("failed")}
+                event = {"event": "night", "project": name, "failed": run.get("failed")}
                 told.append((event, _tag(key)))
     for round, name in before.get("rounds", {}).items():
         if round not in shown["rounds"]:

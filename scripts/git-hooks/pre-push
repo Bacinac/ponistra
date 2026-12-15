@@ -23,5 +23,5 @@ pushed=$(printf '%s\n' "$refs" | while read -r _ local remote _; do
   esac
 done | tail -n 1)
 "$ROOT/scripts/check.sh" </dev/null || exit
-# The browser's tests the push reaches run after it, without holding it.
-[ -z "$pushed" ] || setsid "$ROOT/scripts/check-full.sh" --browser "$pushed" </dev/null >/dev/null 2>&1 &
+# What main last took, against which the Projects page tells a night's failure of an older tree.
+[ -z "$pushed" ] || git rev-parse --verify "$pushed^{commit}" >"$(git rev-parse --path-format=absolute --git-common-dir)/ponistra-check/pushed"

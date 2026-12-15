@@ -147,7 +147,7 @@ def test_a_round_gone_from_the_list_was_consolidated():
 def test_a_failed_check_is_told_once_per_run_and_a_passed_one_never():
     def gate(outcome, at, failed=None):
         night = {"tree": TREE, "outcome": outcome, "at": at, "pushed": True, "failed": failed}
-        return {"checked": None, "pushed": None, "browser": None, "night": night, "running": []}
+        return {"checked": None, "pushed": None, "night": night, "running": []}
 
     failed = listed(rounds=False, gate=gate("failed", "2026-11-11T02:30:00Z", 3))
     assert events({}, failed) == [{"event": "night", "project": "ponistra", "failed": 3}]
@@ -417,9 +417,9 @@ def test_nobody_hears_of_a_workspace_without_its_owner(owner, settings):
             ("Credits are being spent", "Fable"),
         ),
         (
-            {"event": "browser", "project": "ponistra", "failed": None},
-            ("Provjera u pregledniku nije prošla", "ponistra"),
-            ("The browser check failed", "ponistra"),
+            {"event": "night", "project": "ponistra", "failed": None},
+            ("Noćna provjera nije prošla", "ponistra"),
+            ("The night check failed", "ponistra"),
         ),
     ],
 )
