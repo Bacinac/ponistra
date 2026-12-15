@@ -311,13 +311,15 @@ def importers_of(path: str) -> dict[str, set[str]]:
 
 
 def climbed(path: str, found: dict, importers: dict[str, set[str]]) -> set[str]:
-    """What `found` holds for the file or, where it holds nothing, for the files importing it."""
+    """What `found` holds for the file or, where it holds nothing, for the files importing it.
+    An importer every test loads is no reach to the shell: loading the file runs nothing that
+    changed in it, and what breaks its loading breaks pytest's and the stack's start."""
     tests: set[str] = set()
     seen, waiting = {path}, [path]
     while waiting:
         file = waiting.pop()
         if file in found:
-            tests.update(found[file])
+            tests.update(set(found[file]) - ({SHELL} if file != path else set()))
             continue
         above = importers.get(file, set()) - seen
         seen |= above
