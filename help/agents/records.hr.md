@@ -75,16 +75,16 @@ Zapis ima razred. Činjenica stoji kao jedan redak u kazalu. Tijek sesije ne upi
 
 Upute koje su se uvezle iz datoteke `CLAUDE.md` ostaju jedan zapis i izdaju se cijele dok se ne razlože u pojedinačna pravila. Redoslijed u svakom sloju određuju prioritet, razred, koliko su ga agenti koristili u zadnjih 90 dana i dan kad je zapis zadnji put potvrđen, pa je tekst isti dok se ništa ne promijeni. Korištenje je zapis među pogocima alata `memory_search` ili pročitan cijeli alatom `memory_read`; datoteke i upute koje čita svaka sesija ne broje se. Korištenje se broji po potencijama broja dva, pa ga jedno korištenje više rijetko pomakne, i nikad ne podigne zapis iznad većeg prioriteta ili razreda. Kad pravila sloja padaju u više razina prioriteta, svaka razina stoji pod svojim naslovom: Hard limits, Working rules i Further rules.
 
-Svaki sloj ima proračun tokena: opće upute 4.000, domaćin 2.500, projekt 7.500, kazalo 1.500 i izvod iz plana 800. Pravila preko proračuna se ne režu, nego se izdavanje odbija dok se pravila ne skrate. Kazalo uzima onoliko redaka koliko stane i na kraju kaže koliko ih je još.
+Svaki sloj ima proračun tokena: opće upute 4.000, domaćin 2.500, projekt 7.500, i kazalo 1.500. Pravila preko proračuna se ne režu, nego se izdavanje odbija dok se pravila ne skrate. Kazalo uzima onoliko redaka koliko stane i na kraju kaže koliko ih je još.
 
 Opće upute izdaju se u dvije datoteke pokraj globalnog `CLAUDE.md` radnog prostora: `CLAUDE.md` za Claude i `AGENTS.md` za Codex i Antigravity, Googleov CLI, isti zapisi s riječima svakog alata. Radni prostor usmjeri `~/.codex/AGENTS.md` i `~/.gemini/AGENTS.md` na taj `AGENTS.md`, osim ako ondje već stoji vlasnikova datoteka.
 
 Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne uređuju ručno:
 
 - `CLAUDE.md` i `AGENTS.md` u gitu nose samo javna pravila projekta.
-- `CLAUDE.local.md` nosi interna pravila, kazalo činjenica i izvod iz plana.
+- `CLAUDE.local.md` nosi interna pravila, kazalo činjenica i gdje stoji plan.
 - `AGENTS.override.md` nosi sve slojeve u jednoj datoteci do 32 KiB, jer Codex čita jednu datoteku po mapi.
-- `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, izvod iz plana i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
+- `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, gdje stoji plan i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
 - `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu iz projekta i njegova domaćina, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
 
 Pravila na temu za sve, a među njima i vještine, izdaju se jednom u dom, gdje svaki pogon čita vještine za svaku mapu: `~/.claude/skills` za Claude Code, `~/.agents/skills` za Codex i `~/.gemini/config/skills` za Antigravityjev CLI, svaki s riječima svog alata. Vještina zadržava svoje ime, a svako drugo pravilo dobiva prefiks `memory-`; datoteke vještine stoje pokraj njezina `SKILL.md`, a one u Markdownu također s riječima alata. Mapa ondje je Ponistrina dok njezin `SKILL.md` kaže da je izdan iz baze, i samo se takva mapa ili njezine datoteke ikad mijenjaju ili brišu. Vlasnikova mapa istog imena ostaje kakva jest i izdavanje je tada imenuje porukom `skills_kept`, osim ako ju je uvoz uzeo i otad se nije promijenila: tada se zamijeni.
@@ -95,7 +95,7 @@ Svaka mapa koju stranica {t:rail.projects} navodi ima svoj opseg: korijen radnog
 
 Projekt bez mape u radnom prostoru, arhivirani, ne dobiva datoteke: uključen, njegovi zapisi stoje samo u bazi.
 
-Izvod iz plana čita se s ploče plana projekta: što je u radu, sljedeći koraci i odluke koje čekaju vlasnika. Stanje ostaje na ploči i ne prepisuje se u memoriju.
+Od plana datoteke nose samo naslov i adresu ploče plana projekta te da se stanje, koraci i otvorene odluke čitaju ondje. Ništa s ploče ne prepisuje se u njih, jer bi datoteka napisana kad se promijeni memorija i dalje govorila ono što ploča više ne govori.
 
 Tajni zapisi nikad ne ulaze u datoteke. Zapis dodijeljen pojedinim agentima dobivaju samo ti agenti, i to samo kroz alate. Zamijenjeni zapis i zapis kojemu je istekla valjanost ne ulaze nigdje.
 

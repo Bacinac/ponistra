@@ -113,27 +113,27 @@ def test_the_index_takes_what_its_budget_holds_and_counts_the_rest(owner, scopes
     assert "more, found with the `memory_search` tool" in shown
 
 
-def test_the_plan_is_read_from_its_board_and_never_copied(api, upload, owner, scopes):
+def test_the_plan_names_its_board_and_copies_nothing_of_it(api, upload, owner, scopes):
     _, project = scopes
     node = board(api, upload)
     project.plan_id = node
     project.save()
-    for key, data in {
-        "MB-3": {"ref": "MB3", "title": "Izdavanje", "stage": "wip", "order": 3},
-        "MB-4": {"ref": "MB4", "title": "Prijedlozi", "stage": "todo", "order": 4},
-        "MB-1": {"ref": "MB1", "title": "Shema", "stage": "prod", "order": 1},
-    }.items():
-        BoardEntry.objects.create(node_id=node, collection="steps", key=key, data=data)
+    BoardEntry.objects.create(
+        node_id=node, collection="meta", key="status", data={"summary": "Prod 1.0.1"}
+    )
+    BoardEntry.objects.create(
+        node_id=node, collection="steps", key="MB-3", data={"ref": "MB3", "title": "Izdavanje"}
+    )
     BoardEntry.objects.create(
         node_id=node, collection="decisions", key="mb4", data={"open": True, "title": "Pravila?"}
     )
 
-    shown = published.plan(owner, project, 800)
+    shown = published.plan(owner, project)
 
-    assert "Under way:\n- MB3 Izdavanje (wip)" in shown
-    assert "Next:\n- MB4 Prijedlozi" in shown
-    assert "Waiting for the owner:\n- Pravila?" in shown
-    assert "Shema" not in shown
+    assert shown.startswith("## Plan\n\n")
+    assert "`read_board_data`, `meta/status`" in shown
+    for copied in ("Prod 1.0.1", "Izdavanje", "Pravila?"):
+        assert copied not in shown
 
 
 def test_files_are_written_only_where_git_ignores_the_local_ones_and_only_when_changed(

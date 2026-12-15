@@ -75,16 +75,16 @@ A record has a grade. A fact stands as one line in the index. The course of a se
 
 Instructions imported from a `CLAUDE.md` file stay one record and are published whole until they are taken apart into rules of their own. The order within each layer follows the priority, the grade, how often agents used the record in the last 90 days and the day it was last found true, so the text stays the same while nothing changes. A use is the record among the hits of `memory_search` or read whole with `memory_read`; files and prompts every session reads count nothing. Use counts by powers of two, so one more use rarely moves a record, and it never lifts a record above a higher priority or grade. Where a layer's rules fall into more than one tier of priority, each tier stands under its own heading: Hard limits, Working rules and Further rules.
 
-Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, the index 1,500 and the excerpt of the plan 800. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
+Each layer has a budget of tokens: the general instructions 4,000, the host 2,500, the project 7,500, and the index 1,500. Rules over their budget are never cut; publishing is refused until they are shortened. The index takes as many lines as fit and ends by saying how many more there are.
 
 The general instructions are published as two files beside the workspace's global `CLAUDE.md`: `CLAUDE.md` for Claude and `AGENTS.md` for Codex and Antigravity, Google's CLI, the same records in each tool's words. The workspace points `~/.codex/AGENTS.md` and `~/.gemini/AGENTS.md` at that `AGENTS.md`, unless a file of the owner's already stands there.
 
 A project gets five files, each saying it was published from the database and is never edited by hand:
 
 - `CLAUDE.md` and `AGENTS.md` in git carry only the project's public rules.
-- `CLAUDE.local.md` carries the internal rules, the index of facts and the excerpt of the plan.
+- `CLAUDE.local.md` carries the internal rules, the index of facts and where the plan stands.
 - `AGENTS.override.md` carries every layer in one file of at most 32 KiB, as Codex reads one file a folder.
-- `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, the excerpt of the plan and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
+- `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, where the plan stands and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
 - `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic of the project and its host, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
 
 The rules of a topic for everything, skills among them, are published once into the home, where each engine reads the skills of every folder: `~/.claude/skills` for Claude Code, `~/.agents/skills` for Codex and `~/.gemini/config/skills` for Antigravity's CLI, each in its tool's words. A skill keeps its own name, every other rule the prefix `memory-`; a skill's files stand beside its `SKILL.md`, those of Markdown in the tool's words too. A folder there is Ponistra's while its `SKILL.md` says it was published from the database, and only such a folder or its files are ever changed or removed. A folder of the owner's own of the same name stays as it is and publishing then names it with `skills_kept`, unless the import took it and it has not changed since: then it is replaced.
@@ -95,7 +95,7 @@ Each folder the {t:rail.projects} page lists has its scope: the workspace's root
 
 A project without a folder in the workspace, one archived, gets no files: switched on, its records stand in the database alone.
 
-The excerpt of the plan is read from the project's plan board: what is under way, the next steps and the decisions waiting for the owner. The state stays on the board and is not copied into the memory.
+Of the plan the files carry only the title and address of the project's plan board, and that its status, steps and open decisions are read there. Nothing of the board is copied into them, as a file written when the memory changes would go on saying what the board no longer does.
 
 Secret records never reach the files. A record given to some agents reaches only those agents, and only through the tools. A replaced record and one whose validity ended reach nothing.
 

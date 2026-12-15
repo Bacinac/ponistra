@@ -26,7 +26,7 @@ from .records import ranked
 
 BYTES_PER_TOKEN = 4
 # Tokens each layer may take: about what each holds now, so that it grows only by curation.
-BUDGETS = {"general": 4000, "host": 2500, "project": 7500, "index": 1500, "plan": 800}
+BUDGETS = {"general": 4000, "host": 2500, "project": 7500, "index": 1500}
 # Codex stops reading a project's instructions once they reach `project_doc_max_bytes`.
 CODEX_MOST = 32 * 1024
 # Antigravity, Google's CLI, reads a project's AGENTS.md and skills as Codex does, and beside them
@@ -81,8 +81,6 @@ SLUG = re.compile(r"[^a-z0-9]+")
 # Agent Skills hold a skill's name to 64 characters and its description to 1,024.
 SKILL_NAME = 64
 SKILL_SAID = 1024
-WORKING = ("wip", "local", "staging", "blocked")
-NEXT = 8
 TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
 TIER_TITLES = [title for _, title in TIERS]
 # The workspace's name for the files every session reads, wherever the owner keeps them: Claude
@@ -211,56 +209,21 @@ def index(records: list[Record], tool: str, most: int, head: str | None = None) 
     return head + "".join(lines)
 
 
-def plan(owner, scope: Scope, most: int) -> str:
-    """What the scope's plan says now: its status, the steps under way, the next ones and the
-    decisions waiting for its owner. The plan stays on its board; this is read from it."""
+def plan(owner, scope: Scope) -> str:
+    """Where the scope's plan stands: its board's title and address, and that its status, steps
+    and decisions are read there. Nothing of the board is copied, as a file written when the
+    memory changes would go on saying what the board no longer does."""
     if scope.plan_id is None:
         return ""
     try:
         node, _ = live(owner, scope.plan_id, Role.READ)
     except Refused:
         return f"## Plan\n\nThe plan of `{scope.key}` cannot be read.\n"
-    address = url_of(node.kind, node.pk)
-    status = next(
-        (entry.data for entry in node.board_entries.filter(collection="meta", key="status")), {}
+    return (
+        f"## Plan\n\n{node.title}: {url_of(node.kind, node.pk)}\n\n"
+        "Read its status, steps and open decisions on the board "
+        "(`read_board_data`, `meta/status`).\n"
     )
-    tracks = {entry.key: entry.data for entry in node.board_entries.filter(collection="tracks")}
-    groups = {entry.key: entry.data for entry in node.board_entries.filter(collection="groups")}
-
-    def placed(step: dict) -> tuple:
-        group = groups.get(step.get("group"), {})
-        track = tracks.get(group.get("track") or step.get("track"), {})
-        return (track.get("order", 0), group.get("order", 0), step.get("order", 0))
-
-    steps = sorted(
-        (entry.data for entry in node.board_entries.filter(collection="steps")), key=placed
-    )
-    lines = [f"## Plan\n\n{node.title}: {address}\n"]
-    if status.get("summary"):
-        lines.append(f"\n{status['summary']}\n")
-    working = [step for step in steps if step.get("stage") in WORKING]
-    waiting = [step for step in steps if step.get("stage") == "todo"][:NEXT]
-    decisions = [
-        entry.data
-        for entry in node.board_entries.filter(collection="decisions")
-        if entry.data.get("open")
-    ]
-    for title, shown in (
-        (
-            "Under way",
-            [f"{step.get('ref')} {step.get('title')} ({step.get('stage')})" for step in working],
-        ),
-        ("Next", [f"{step.get('ref')} {step.get('title')}" for step in waiting]),
-        ("Waiting for the owner", [decision.get("title", "") for decision in decisions]),
-    ):
-        if not shown:
-            continue
-        block = f"\n{title}:\n" + "".join(f"- {line}\n" for line in shown)
-        if tokens_of("".join(lines) + block) > most:
-            lines.append(f"\n{title}: on the plan.\n")
-            continue
-        lines.append(block)
-    return "".join(lines)
 
 
 def _within(scopes: list[Scope | None]) -> Q:
@@ -360,7 +323,7 @@ def targets(owner, scope: Scope | None) -> list[Target]:
     rules(mine, "project", "claude")
     public = [record for record in mine if record.sensitivity == Record.Sensitivity.PUBLIC]
     internal = [record for record in mine if record.sensitivity != Record.Sensitivity.PUBLIC]
-    planned = plan(owner, scope, BUDGETS["plan"])
+    planned = plan(owner, scope)
     made = [
         Target(
             scope.folder, file, tool, HEADER.format(**TOOLS[tool]) + rules(public, "project", tool)
@@ -418,7 +381,7 @@ def folded(
     )
     if tokens_of(text) > most:
         raise OverBudget("rules", tokens_of(text), most)
-    planned = plan(owner, scope, BUDGETS["plan"]) if planned is None else planned
+    planned = plan(owner, scope) if planned is None else planned
     if planned and tokens_of(text + planned) <= most:
         text = _joined(text, planned)
     layers = [scope, host, None] if host else [scope, None]
