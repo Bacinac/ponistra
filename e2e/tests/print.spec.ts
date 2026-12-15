@@ -81,7 +81,7 @@ test('the print lays every tab on its own paper, numbering the pages through the
   await page.getByRole('menuitem', { name: 'Fusnota', exact: true }).click();
   await page.keyboard.type('Prema ponudi');
   await page.keyboard.press('Escape');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Postavke stranice…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Postavke stranice' });
   await dialog.getByLabel('Ova kartica').selectOption({ label: 'Ima vlastite postavke' });
@@ -96,13 +96,13 @@ test('the print lays every tab on its own paper, numbering the pages through the
   });
   await page.reload();
   await expect(editor.getByText('Popis opreme')).toBeVisible();
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Ispis…' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-print-dialog', 'shown');
   await expect(page.getByText('Priprema ispisa…')).toHaveCount(0);
 
   const download = page.waitForEvent('download');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();
   await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
   const saved = await download;
@@ -157,7 +157,7 @@ test('a section on other paper stands on pages of its own, its header the one be
   const papers = page.locator('.ponistra-paper');
   await expect(papers).toHaveCount(2);
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Postavke stranice…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Postavke stranice' });
   const source = dialog.getByLabel('Ovaj odjeljak');
@@ -208,7 +208,7 @@ test('a section on other paper stands on pages of its own, its header the one be
   await expect(editor.getByText('Ugovor', { exact: true })).toBeVisible();
 
   const download = page.waitForEvent('download');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();
   await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
   const pdf = await readFile((await (await download).path())!);

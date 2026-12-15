@@ -305,7 +305,7 @@ test('the page setup turns the page and narrows its margins, never past room for
   const paper = page.locator('.ponistra-paper').first();
   await expect(paper).toBeVisible();
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Postavke stranice…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Postavke stranice' });
   await expect(dialog.getByLabel('Ova kartica')).toHaveCount(0);

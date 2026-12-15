@@ -13,7 +13,7 @@ test('the theme and styles dialog restyles the document for everyone', async ({
   const first = editor.locator('p').first();
   await expect(first).toHaveCSS('font-family', /^"?Inter"?,/);
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Tema i stilovi…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Tema i stilovi' });
   await dialog.getByLabel('Font teksta', { exact: true }).selectOption('IBM Plex Serif');

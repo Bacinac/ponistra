@@ -185,7 +185,7 @@ test('a document on its pages, its rulers among them, meets WCAG 2.2 AA', async 
 
 test('a document’s menu and its dialog of theme and styles meet WCAG 2.2 AA', async ({ page }) => {
   await page.goto(await newDocument(page, 'Stilovi', 'text'));
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await expect(page.getByRole('menu')).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await page.getByRole('menuitem', { name: 'Tema i stilovi…' }).click();
@@ -199,7 +199,7 @@ test('a show and its presenter’s window meet WCAG 2.2 AA', async ({ page }) =>
   await page.keyboard.type('# Uvod');
   await page.keyboard.press('Enter');
   await page.keyboard.type('# Cijene');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Izlaži od početka' }).click();
   const show = page.getByRole('dialog', { name: 'Izlaganje' });
   await expect(show.getByText('Uvod')).toBeInViewport();

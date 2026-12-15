@@ -20,7 +20,7 @@ test('headings number by the styles, on through the tabs, and start again where 
   await expect(prices).toHaveText('Cijene');
   await expect(editor.locator('[data-number]')).toHaveCount(0);
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Tema i stilovi…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Tema i stilovi' });
   await dialog.getByRole('checkbox', { name: 'Numeriraj naslove (1., 1.1., 1.1.1.)' }).check();

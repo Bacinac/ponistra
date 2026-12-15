@@ -155,9 +155,15 @@ test('the theme and language chosen go with the account to a browser that never 
   await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   // A change made before the window listens is told to no one.
-  const listening = other
-    .waitForEvent('websocket', (socket) => socket.url().endsWith('/api/live'))
-    .then((socket) => socket.waitForEvent('framereceived'));
+  // React's StrictMode in the dev build opens a socket and closes it at once before the one it keeps.
+  const listening = other.waitForEvent('websocket', (socket) =>
+    socket.url().endsWith('/api/live')
+      ? socket.waitForEvent('framereceived').then(
+          () => true,
+          () => false,
+        )
+      : false,
+  );
   await other.reload();
   await listening;
   await choose('Theme', 'Light');
@@ -179,7 +185,7 @@ test('menus, dialogs and editor keep the active theme', async ({ page }) => {
       'true',
     );
     await page.keyboard.press('Control+b');
-    await page.locator('header button[aria-current="page"]').click();
+    await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
     await page.getByRole('menuitem', { name: 'Tema i stilovi…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Tema i stilovi' });
     await expect(dialog).toBeVisible();

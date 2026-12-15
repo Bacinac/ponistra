@@ -33,7 +33,7 @@ function streams(pdf: Buffer): string {
 
 async function saved(page: Page, format: string): Promise<Buffer> {
   const download = page.waitForEvent('download');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();
   await page.getByRole('menuitem', { name: format, exact: true }).click();
   return readFile((await (await download).path())!);

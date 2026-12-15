@@ -340,7 +340,7 @@ test('a Word file becomes a document, each section on paper of its own, with its
   await expect(editor.locator('h1')).toHaveText(['Ugovor o djelu', 'Prilog']);
   await expect(reported).toHaveCount(0);
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Ponovno uvezi iz izvorne datoteke' }).click();
   await page
     .getByRole('alertdialog')
@@ -353,7 +353,7 @@ test('a Word file becomes a document, each section on paper of its own, with its
   await landscape();
 
   const saved = page.waitForEvent('download');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();
   await expect(page.getByRole('menuitem', { name: /makronaredbama/ })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Word (.docx)' }).click();
@@ -602,7 +602,7 @@ test('a spreadsheet becomes a document of a tab for each sheet, its table named 
   ]);
 
   const saved = page.waitForEvent('download');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();
   await expect(page.getByRole('menuitem', { name: /makronaredbama/ })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Excel (.xlsx)' }).click();
@@ -698,7 +698,7 @@ test('a document goes into PONISTRA’s own file and comes back whole, and a cop
   const editor = page.locator('.ProseMirror');
   await expect(editor.locator('.ponistra-comment')).toHaveText('100 €');
 
-  const title = page.locator('header button[aria-current="page"]');
+  const title = page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]');
   const download = page.waitForEvent('download');
   await title.click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();

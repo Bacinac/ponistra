@@ -133,7 +133,7 @@ test('the Slides view lays each slide in its layout’s boxes, shrinks text to f
   await expect(editor.getByText('Cijene')).toHaveAttribute('data-layout', 'title');
 
   const download = page.waitForEvent('download');
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Spremi kao' }).click();
   await page.getByRole('menuitem', { name: 'PowerPoint (.pptx)' }).click();
   const saved = await download;
@@ -218,7 +218,7 @@ test('a show runs every tab’s slides on the whole screen, its presenter’s wi
   await showView(page, 'Slajdovi');
   await expect(page.locator('.ponistra-slide-head')).toHaveText('4');
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Izlaži od početka' }).click();
   const show = page.getByRole('dialog', { name: 'Izlaganje' });
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
@@ -293,7 +293,7 @@ test('a show runs what was written in this browser before the server has receive
   await page.keyboard.press('Enter');
   await page.keyboard.type('# Cijene');
 
-  await page.locator('header button[aria-current="page"]').click();
+  await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Izlaži od početka' }).click();
   const show = page.getByRole('dialog', { name: 'Izlaganje' });
   await expect(show.getByText('Uvod')).toBeInViewport();

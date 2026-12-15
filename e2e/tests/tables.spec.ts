@@ -364,7 +364,7 @@ test('a document reads its tables in the language chosen from its menu', async (
   const date = cellAt(page.locator('.ponistra-table'), 'A1');
   await expect(date).toHaveText('15.12.2025');
   const choose = async () => {
-    await page.locator('header button[aria-current="page"]').click();
+    await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
     await page.getByRole('menuitem', { name: 'Jezik dokumenta' }).click();
   };
   await choose();
