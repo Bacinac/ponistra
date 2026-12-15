@@ -732,8 +732,6 @@ function UserMenu() {
   const navigate = useNavigate();
   const user = useSession().data?.user;
   const logout = useLogout();
-  const goToProjects = useGoToProjects();
-  const computers = useHasComputers(user ? !user.visitor : false);
   const [about, setAbout] = useState(false);
   if (!user) return null;
   const name = user.name || t('log.outsider');
@@ -772,21 +770,6 @@ function UserMenu() {
           {user.workspace && <PageThemeMenu page="projects" icon={FolderKanban} />}
           <PageThemeMenu page="meetings" icon={Video} />
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
-          {user.workspace && (
-            <DropdownMenu.Item className={`${menuItem} md:hidden`} onSelect={goToProjects}>
-              <FolderKanban size={16} aria-hidden className="text-muted" />
-              {t('rail.projects')}
-            </DropdownMenu.Item>
-          )}
-          {computers && (
-            <DropdownMenu.Item
-              className={`${menuItem} md:hidden`}
-              onSelect={() => navigate('/computers')}
-            >
-              <MonitorCog size={16} aria-hidden className="text-muted" />
-              {t('rail.computers')}
-            </DropdownMenu.Item>
-          )}
           {!user.visitor && (
             <DropdownMenu.Item className={menuItem} onSelect={() => navigate('/settings')}>
               <Settings size={16} aria-hidden className="text-muted" />
@@ -1203,7 +1186,7 @@ function Rail({ className }: { className: string }) {
           icon={FolderKanban}
           label={t('rail.projects')}
           current={pathname === '/workspace'}
-          className="hidden md:flex"
+          className="flex"
           onClick={(event) => {
             event.preventDefault();
             goToProjects();
@@ -1216,7 +1199,7 @@ function Rail({ className }: { className: string }) {
           icon={MonitorCog}
           label={t('rail.computers')}
           current={pathname === '/computers' || pathname.startsWith('/computers/')}
-          className="hidden md:flex"
+          className="flex"
         />
       )}
       <div className="mt-auto hidden flex-col items-center gap-2 md:flex">

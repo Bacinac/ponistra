@@ -9,9 +9,9 @@
   ],
   "describes": {
     "frontend/src/frame.tsx#Shell": "12dd027b255f",
-    "frontend/src/frame.tsx#Rail": "e06cf2290906",
+    "frontend/src/frame.tsx#Rail": "48748346f2cc",
     "frontend/src/frame.tsx#NextUp": "3101d861dfaf",
-    "frontend/src/frame.tsx#UserMenu": "2bd641352eab",
+    "frontend/src/frame.tsx#UserMenu": "cd8b4288fc1a",
     "frontend/src/frame.tsx#FolderTree": "cebe4955f062",
     "frontend/src/frame.tsx#Frame": "b1fff49b0a7b",
     "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
