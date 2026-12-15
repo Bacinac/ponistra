@@ -1,6 +1,15 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Activity, Eye, EyeOff, RotateCw, ShieldCheck, Square } from 'lucide-react';
+import {
+  Activity,
+  CircleAlert,
+  Eye,
+  EyeOff,
+  RotateCw,
+  ShieldCheck,
+  Square,
+  TriangleAlert,
+} from 'lucide-react';
 import { Button } from '../controls';
 import { useI18n } from '../i18n';
 import { MenuItem, RowActions } from '../menu';
@@ -22,7 +31,7 @@ import {
   type Machine,
 } from './api';
 import { useUpdatesSwitch } from './GuestSettings';
-import { Failure, Pill, useFormats } from './parts';
+import { Failure, useFormats } from './parts';
 import { useRestart } from './Restart';
 import { useSlots, type Ignoring } from './slots';
 
@@ -97,12 +106,15 @@ export function FaultLine({
 }) {
   const { t } = useI18n();
   const format = useFormats();
+  const grave = t(critical ? 'machine.alert.critical' : 'machine.alert.warning');
+  const Icon = critical ? CircleAlert : TriangleAlert;
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 text-sm">
-      <Pill tone={critical && !until ? 'bad' : 'quiet'}>
-        {t(critical ? 'machine.alert.critical' : 'machine.alert.warning')}
-      </Pill>
-      <span>
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 text-sm">
+      <span title={grave} className="flex h-5 items-center">
+        <Icon size={16} aria-hidden className={critical && !until ? 'text-danger' : 'text-muted'} />
+        <span className="sr-only">{grave}</span>
+      </span>
+      <span className="flex min-w-0 flex-col">
         {to?.startsWith('#') ? (
           <a href={to} className="hover:underline">
             {text}
@@ -115,7 +127,7 @@ export function FaultLine({
           <span className={until ? 'text-muted' : ''}>{text}</span>
         )}
         {since && (
-          <span className="ml-2 text-xs whitespace-nowrap text-muted">
+          <span className="text-xs text-muted">
             {format.date(since)}
             {until && ` – ${format.date(until)}`}
           </span>
