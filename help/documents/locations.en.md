@@ -44,7 +44,7 @@ A connection with a tunnel reaches its server only through it, never straight, a
 
 In {t:rail.files} a connection stands under the device of a site's network at its address or by the device's name, with the site's name above. One through a tunnel stands under the tunnel's name, and one on no known device under the name of the server it names. Once a connection lies on a device, a computer or a guest, it stays there while that one does not answer at the address, and a changed server, port, server gone through or tunnel forgets it.
 
-To find what a device takes, the site's computer tries ports 445 and 22 at the device's fixed address, all devices at once and each for at most three seconds; the answer stands ten minutes, and a change of the site's network asks again. A device without a fixed address on the site's network is not offered.
+To find what a device takes, the site's computer tries ports 445 and 22 at the device's fixed address, all devices at once and each for at most three seconds; the answer stands ten minutes, and a change of the site's network asks again. A device without a fixed address on the site's network is not offered, nor one at the address of a computer you manage or of one of its guests, whose files open under the computer, nor a switch or access point the site's equipment management system reads.
 
 A computer you manage and its guests are not connections: their files are in {t:rail.files} under the computer through its link, so a connection to the address of one of them is refused, saying {t:error.location_on_machine} Beside it, {t:locations.openMachine} leads to that computer's or guest's files.
 

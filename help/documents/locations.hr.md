@@ -44,7 +44,7 @@ Veza s tunelom do poslužitelja dolazi samo kroz njega, nikad izravno, a ime pos
 
 U {t:rail.files} veza stoji pod uređajem mreže lokacije na svojoj adresi ili pod imenom uređaja, s imenom lokacije iznad. Veza kroz tunel stoji pod imenom tunela, a veza ni na jednom poznatom uređaju pod imenom poslužitelja koji navodi. Kad jednom legne na uređaj, računalo ili gosta, ondje ostaje i dok se taj na adresi ne javlja, a izmijenjeni poslužitelj, port, poslužitelj za prolaz ili tunel to mjesto zaboravljaju.
 
-Što uređaj prima, računalo lokacije provjerava pokušajem na portove 445 i 22 na nepromjenjivoj adresi uređaja, sve uređaje odjednom i svaki najviše tri sekunde; odgovor vrijedi deset minuta, a izmjena mreže lokacije pita ponovno. Uređaj bez nepromjenjive adrese u mreži lokacije ne nudi se.
+Što uređaj prima, računalo lokacije provjerava pokušajem na portove 445 i 22 na nepromjenjivoj adresi uređaja, sve uređaje odjednom i svaki najviše tri sekunde; odgovor vrijedi deset minuta, a izmjena mreže lokacije pita ponovno. Ne nudi se uređaj bez nepromjenjive adrese u mreži lokacije, ni uređaj na adresi računala kojim upravljate ili nekog od njegovih gostiju, čije se datoteke otvaraju pod računalom, ni switch ili pristupna točka koju čita sustav za upravljanje opremom lokacije.
 
 Računalo kojim upravljate i njegovi gosti nisu veze: njihove su datoteke u {t:rail.files} pod računalom, kroz njegovu vezu s Ponistrom, pa se veza na adresu nekog od njih odbija porukom {t:error.location_on_machine} Uz nju {t:locations.openMachine} vodi do datoteka tog računala ili gosta.
 

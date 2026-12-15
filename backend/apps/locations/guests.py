@@ -149,6 +149,11 @@ async def _claimed(user) -> tuple[list[dict], dict[str, list[tuple[dict, dict, s
     return computers, claimed
 
 
+async def addresses(user) -> set[str]:
+    """The addresses of the machines the user manages and of their guests."""
+    return set((await _claimed(user))[1])
+
+
 async def placed(user) -> dict:
     """`listed`, each machine and guest naming the user's locations that lie on it and, for the
     workspace's owner, whether the workspace runs on it, and the devices of the sites' networks

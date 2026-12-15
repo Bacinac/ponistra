@@ -15,8 +15,8 @@ from apps.core.api import Refused
 from apps.files.sources import source
 from apps.locations import devices
 from apps.locations.models import Location
-from apps.network import sites
-from apps.network.models import Site
+from apps.network import equipment, sites
+from apps.network.models import Connector, Site
 from apps.users.models import User
 
 from .test_locations import on_server, target, tunnel
@@ -263,6 +263,47 @@ def test_an_administrator_is_offered_the_devices_that_take_smb_or_sftp(api, monk
     assert asked == []
     api.get("/api/locations/offers?again=1")
     assert len(asked) == 3
+
+
+def test_no_managed_machine_guest_or_site_equipment_is_offered(api, machine, agent, monkeypatch):
+    switch = {"name": "switch", "title": "", "mac": "aa:bb:cc:dd:ee:03", "address": "10.0.1.2"}
+    web = {"name": "web", "title": "", "mac": "aa:bb:cc:dd:ee:04", "address": "10.0.0.5"}
+    house = site(NAS, switch, web)
+    Connector.objects.create(site=house, vendor="unifi", address="https://10.0.1.3:443")
+    read = [
+        equipment.Reading(
+            devices=[
+                equipment.Device(
+                    mac=switch["mac"],
+                    kind="switch",
+                    name="",
+                    model="",
+                    address="",
+                    online=True,
+                    uplink=None,
+                )
+            ],
+            clients=[],
+        )
+    ]
+
+    async def site_read(connectors):
+        return read[0]
+
+    async def probed(computers, target, account):
+        return {"answers": True}
+
+    monkeypatch.setattr(equipment, "site_read", site_read)
+    monkeypatch.setattr(sites, "probed", probed)
+    monkeypatch.setattr(devices, "_probes", {})
+    monkeypatch.setattr(devices, "_gear", {})
+    User.objects.filter(pk=api.user.pk).update(is_staff=True)
+    offered = [each["mac"] for each in api.get("/api/locations/offers").json()["devices"]]
+    assert offered == [NAS["mac"]]
+    # The connector answers not: the switch it read last stays out.
+    read[0] = None
+    offered = [each["mac"] for each in api.get("/api/locations/offers?again=1").json()["devices"]]
+    assert offered == [NAS["mac"]]
 
 
 def test_only_the_workspaces_owner_is_told_where_it_runs(api, machine, agent, settings):

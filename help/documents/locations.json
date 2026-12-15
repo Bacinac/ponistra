@@ -21,7 +21,7 @@
     "backend/apps/locations/sftp.py#_config": "8772979ceb6a",
     "frontend/src/locations.tsx#AddLocation": "2d26cc803a3a",
     "frontend/src/locations.tsx#LocationMenu": "a8be5894ba92",
-    "backend/apps/locations/devices.py#offers": "10dd972e9330",
+    "backend/apps/locations/devices.py#offers": "8626d0d33438",
     "backend/apps/locations/views.py#_elsewhere": "f1947938218e",
     "backend/apps/locations/guests.py#placed": "14caae95e806"
   }
