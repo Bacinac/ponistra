@@ -10,7 +10,7 @@ from apps.core.api import Refused
 from apps.documents import ipp, raster
 from apps.documents.tests.unrastered import urf
 from apps.network import printers
-from apps.network.models import Site
+from apps.network.models import Printer, Site
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -26,6 +26,7 @@ PDF_PRINTER = {
     "document-format-supported": ["application/pdf", "image/pwg-raster"],
     "sides-supported": ["one-sided", "two-sided-long-edge"],
 }
+MAC = "aa:00:00:00:00:01"
 TAGS = {"job-state": ipp.ENUM, "job-id": ipp.INTEGER}
 
 
@@ -103,9 +104,9 @@ def site():
         name="Home",
         model={
             "devices": [
-                {"name": "printer", "title": "Printer", "address": "127.0.0.1"},
-                {"name": "tv", "title": "TV", "address": "127.0.0.2"},
-                {"name": "phone", "title": "Phone", "address": ""},
+                {"name": "printer", "title": "Printer", "mac": MAC, "address": "127.0.0.1"},
+                {"name": "tv", "title": "TV", "mac": "aa:00:00:00:00:02", "address": "127.0.0.2"},
+                {"name": "phone", "title": "Phone", "mac": "aa:00:00:00:00:03", "address": ""},
             ]
         },
     )
@@ -148,6 +149,30 @@ def test_the_sites_printers_are_the_devices_that_answer_ipp(printer, site):
     ]
     assert async_to_sync(printers.listed)() == found
     assert printer.asked == 1
+
+
+def test_a_printer_that_stops_answering_is_a_fault_until_it_answers(printer, site, monkeypatch):
+    monkeypatch.setattr("apps.health.faults.administrators", lambda: [1])
+    assert async_to_sync(printers.faults)() == []
+    assert list(Printer.objects.values_list("site", "mac")) == [(site.pk, MAC)]
+    answering = ipp.PORT
+    monkeypatch.setattr(ipp, "PORT", 9)
+    [fault] = async_to_sync(printers.faults)()
+    assert (fault.key, fault.kind, fault.severity, fault.name, list(fault.users), fault.url) == (
+        f"{site.pk}/{MAC}",
+        "printer_offline",
+        "critical",
+        "Printer",
+        [1],
+        f"/computers/sites/{site.pk}",
+    )
+    monkeypatch.setattr(ipp, "PORT", answering)
+    assert async_to_sync(printers.faults)() == []
+    # The device is taken off the site's network: the printer is forgotten.
+    site.model["devices"] = site.model["devices"][1:]
+    site.save()
+    assert async_to_sync(printers.faults)() == []
+    assert not Printer.objects.exists()
 
 
 def test_a_printer_is_asked_for_by_a_device_with_an_address(site):

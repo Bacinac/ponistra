@@ -1,6 +1,7 @@
 """The sites' printers (F4-9): the devices of a site's network that answer IPP with a format a
 document can be made into, found by asking each device with a fixed address, and a document
-handed to one of them and followed until it is printed."""
+handed to one of them and followed until it is printed. A device once found a printer is
+remembered, and one that stops answering is a fault until it answers again."""
 
 import asyncio
 import io
@@ -8,14 +9,16 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from datetime import timedelta
 
 import pikepdf
 
 from apps.core.api import Refused
-from apps.core.asyncdb import waited
+from apps.core.asyncdb import database, waited
 from apps.documents import ipp, raster
 
-from .devices import known
+from .devices import Device, known
+from .models import Printer as Remembered
 from .models import Site
 
 log = logging.getLogger(__name__)
@@ -109,23 +112,49 @@ class Printer:
     site: str
     address: str
     made: Made
+    site_id: int
+    mac: str
 
 
 _seen: dict = {"key": None, "at": 0.0, "printers": []}
 
 
-async def _asked(id: str, title: str, site: str, address: str) -> Printer | None:
+async def _reaches(address: str) -> bool:
     try:
         _, writer = await asyncio.wait_for(asyncio.open_connection(address, ipp.PORT), REACH)
     except OSError, TimeoutError:
-        return None
+        return False
     writer.close()
+    return True
+
+
+async def _asked(device: Device) -> Printer | None:
+    if not await _reaches(device.address):
+        return None
     try:
-        said = await waited(lambda: ipp.attributes(address, ASKED))
+        said = await waited(lambda: ipp.attributes(device.address, ASKED))
     except ipp.Unreached, ipp.Refused:
         return None
     found = made(said)
-    return None if found is None else Printer(id, title, site, address, found)
+    if found is None:
+        return None
+    return Printer(
+        f"{device.site}:{device.name}",
+        device.title or device.name,
+        device.site_name,
+        device.address,
+        found,
+        device.site,
+        device.mac,
+    )
+
+
+@database
+def _remember(printers: list[Printer]) -> None:
+    Remembered.objects.bulk_create(
+        [Remembered(site_id=each.site_id, mac=each.mac) for each in printers],
+        ignore_conflicts=True,
+    )
 
 
 async def listed() -> list[dict]:
@@ -133,21 +162,12 @@ async def listed() -> list[dict]:
     devices = [each for each in await known() if each.address and each.name]
     key = sorted({(each.site, each.revision) for each in devices})
     if _seen["key"] != key or time.monotonic() - _seen["at"] > KEPT:
-        answered = await asyncio.gather(
-            *(
-                _asked(
-                    f"{each.site}:{each.name}",
-                    each.title or each.name,
-                    each.site_name,
-                    each.address,
-                )
-                for each in devices
-            )
-        )
+        answered = [each for each in await asyncio.gather(*map(_asked, devices)) if each]
+        await _remember(answered)
         _seen.update(
             key=key,
             at=time.monotonic(),
-            printers=sorted((each for each in answered if each), key=lambda each: each.title),
+            printers=sorted(answered, key=lambda each: each.title),
         )
     return [
         {"id": each.id, "title": each.title, "site": each.site, "two_sided": each.made.two_sided}
@@ -262,3 +282,56 @@ def printed(
     log.info("Printed %d pages ×%d on %s (%s) as job %d", pages, copies, printer, address, sent)
     _followed(address, sent, user)
     return pages * copies
+
+
+SOURCE = "network_printers"
+GRACE = timedelta(minutes=5)
+WORDS = {
+    "hr": {"printer_offline": "Pisač {name} ne javlja se na mreži."},
+    "en": {"printer_offline": "The printer {name} does not answer on the network."},
+}
+
+
+@database
+def _known_printers() -> tuple[list[Remembered], list[int]]:
+    from apps.health.faults import administrators
+
+    return list(Remembered.objects.all()), administrators()
+
+
+@database
+def _forget(gone: list[int]) -> None:
+    Remembered.objects.filter(pk__in=gone).delete()
+
+
+async def faults():
+    """The remembered printers that do not answer, for `health`; looking over the sites' devices
+    as the printing menu does finds new ones, and one no longer a device with an address is
+    forgotten."""
+    from apps.health.faults import CRITICAL, Fault
+
+    await listed()
+    devices = {(each.site, each.mac): each for each in await known() if each.address}
+    remembered, told = await _known_printers()
+    gone = [each.pk for each in remembered if (each.site_id, each.mac) not in devices]
+    if gone:
+        await _forget(gone)
+    present = [
+        (each, devices[each.site_id, each.mac])
+        for each in remembered
+        if (each.site_id, each.mac) in devices
+    ]
+    answers = await asyncio.gather(*(_reaches(device.address) for _, device in present))
+    return [
+        Fault(
+            key=f"{device.site}/{device.mac}",
+            kind="printer_offline",
+            users=told,
+            severity=CRITICAL,
+            name=device.title or device.name,
+            url=f"/computers/sites/{device.site}",
+            grace=GRACE,
+        )
+        for (_, device), answered in zip(present, answers, strict=True)
+        if not answered
+    ]

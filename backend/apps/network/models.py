@@ -135,6 +135,21 @@ class Speed(models.Model):
         return f"{self.site_id}@{self.at:%Y-%m-%d %H:%M}"
 
 
+class Printer(models.Model):
+    """A device of a site's network once found answering as a printer, by its MAC, so that one
+    gone from the network is still known for one (F4-9)."""
+
+    site = models.ForeignKey(Site, on_delete=models.DB_CASCADE, related_name="printers")
+    mac = models.CharField(max_length=17)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [models.UniqueConstraint(fields=["site", "mac"], name="one_printer_per_mac")]
+
+    def __str__(self) -> str:
+        return f"{self.site_id}/{self.mac}"
+
+
 class Connector(models.Model):
     """A site's link to the system its maker manages switches and access points with (MR4), one
     per controller, read and driven through its API with a secret sealed with the installation's
