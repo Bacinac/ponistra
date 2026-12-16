@@ -75,7 +75,7 @@ test('Every Docker host is one line of what its containers take, one that cannot
   const host = await screen.findByRole('article', { name: 'Poslužitelj' });
   const down = screen.getByRole('article', { name: 'ured / dok' });
   expect(within(down).getByText('Docker na domaćinu nije pokrenut.')).toBeTruthy();
-  for (const shown of ['12,5', '4 / 10', '61 / 100', '8 / 9'])
+  for (const shown of ['12,5', '4,0 / 10,0', '61,0 / 100,0', '8 / 9'])
     expect(within(host).getByText(shown)).toBeTruthy();
   expect(within(host).getByRole('link', { name: 'Poslužitelj' }).getAttribute('href')).toBe(
     `/computers/containers/${NAS}`,

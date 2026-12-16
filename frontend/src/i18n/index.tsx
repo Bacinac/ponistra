@@ -45,6 +45,8 @@ interface I18n {
   formatNumber: (value: number) => string;
   /** A sum of money, always to the cent. */
   formatAmount: (value: number) => string;
+  /** A measure always to one decimal, so a column of them lines up. */
+  formatTenths: (value: number) => string;
   /** A calendar month, given as YYYY-MM. */
   formatMonth: (month: string) => string;
   /** A time of day, as a clock shows it. */
@@ -145,6 +147,10 @@ function Translated({
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
+    const tenths = new Intl.NumberFormat(LOCALES[language], {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
     const month = new Intl.DateTimeFormat(LOCALES[language], { month: 'long', year: 'numeric' });
     const time = new Intl.DateTimeFormat(LOCALES[language], { timeStyle: 'short' });
     const day = new Intl.DateTimeFormat(LOCALES[language], {
@@ -170,6 +176,7 @@ function Translated({
       formatSecond: (iso) => second.format(new Date(iso)),
       formatNumber: (value) => number.format(value),
       formatAmount: (value) => amount.format(value),
+      formatTenths: (value) => tenths.format(value),
       formatMonth: (given) => {
         const [year, at] = given.split('-').map(Number);
         return month.format(new Date(year, at - 1, 1));

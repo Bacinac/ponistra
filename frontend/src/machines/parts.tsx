@@ -9,23 +9,18 @@ import type { Guest } from './api';
 export const LEAST = { space: 1e8, rate: 1e5 };
 
 export function useFormats() {
-  const { formatNumber, formatAmount, formatDate, language } = useI18n();
+  const { formatNumber, formatAmount, formatTenths, formatDate, language } = useI18n();
   const space = (value: number) => formatSpace(value, formatAmount);
-  const takenOf = (used: number, total: number) => {
-    const places = total >= 1e11 ? 0 : total >= 1e10 ? 1 : 2;
-    const gb = (value: number) =>
-      formatNumber(Math.round((value / 1e9) * 10 ** places) / 10 ** places);
-    return `${gb(used)} / ${gb(total)}`;
-  };
+  const takenOf = (used: number, total: number) =>
+    `${formatTenths(used / 1e9)} / ${formatTenths(total / 1e9)}`;
   const mbps = (value: number) => formatAmount(value / 1e6);
-  const share = (value: number) => formatNumber(Math.round(value * 10) / 10);
+  const share = (value: number) => formatTenths(value);
   return {
     space,
     file: (value: number) => formatSize(value, formatAmount),
     /** A size in GB without its unit, for a column that names the unit in its head. */
     gb: (value: number) => formatSpace(value, formatAmount).replace(/ GB$/, ''),
-    /** What is taken of a whole, both in GB, with as many decimals as the whole's size needs:
-     * none from 100 GB, so a line of a large pool fits its column. */
+    /** What is taken of a whole, both in GB to one decimal. */
     taken: (used: number, total: number) => `${takenOf(used, total)} GB`,
     /** As `taken`, for a column that names GB in its head. */
     takenOf,
@@ -33,6 +28,8 @@ export function useFormats() {
     /** A rate in MB/s without its unit, for a column that names it in its head. */
     mbps,
     percent: (value: number) => `${share(value)} %`,
+    /** A percentage a device counts in whole steps, as SMART and ZFS give theirs. */
+    wholePercent: (value: number) => `${formatNumber(Math.round(value))} %`,
     /** A percentage without its sign, for a column that names it in its head. */
     share,
     number: (value: number) => formatNumber(Math.round(value * 100) / 100),

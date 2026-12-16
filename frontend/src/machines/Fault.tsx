@@ -528,10 +528,10 @@ function DiskAbout({ disk }: { disk: Disk }) {
     disk.model,
     smart.available_spare !== undefined &&
       t('machine.disk.spare')
-        .replace('{value}', format.percent(smart.available_spare))
-        .replace('{threshold}', format.percent(smart.available_spare_threshold ?? 0)),
+        .replace('{value}', format.wholePercent(smart.available_spare))
+        .replace('{threshold}', format.wholePercent(smart.available_spare_threshold ?? 0)),
     smart.percent_used !== undefined &&
-      `${format.percent(smart.percent_used)} ${t('machine.disk.used')}`,
+      `${format.wholePercent(smart.percent_used)} ${t('machine.disk.used')}`,
     ...counts,
     test &&
       [

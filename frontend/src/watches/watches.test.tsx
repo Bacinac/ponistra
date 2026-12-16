@@ -255,7 +255,7 @@ test('A server without Ponistra OS is a line like the others, and its page tells
   });
   const user = show('/computers');
   const line = await screen.findByRole('article', { name: 'Daleki' });
-  for (const shown of ['12,5', '0,43 / 1,07', '96 / 100', '1 / 1'])
+  for (const shown of ['12,5', '0,4 / 1,1', '96,0 / 100,0', '1 / 1'])
     expect(within(line).getByText(shown)).toBeTruthy();
   expect(screen.getByText('Disk se puni · / · 96 %')).toBeTruthy();
   await user.click(within(line).getByRole('link', { name: 'Daleki' }));

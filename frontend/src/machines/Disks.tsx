@@ -295,7 +295,7 @@ function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
         )}
         <span>
           <span className="text-muted">{t('machine.pool.fragmentation')}</span>{' '}
-          {format.percent(pool.fragmentation)}
+          {format.wholePercent(pool.fragmentation)}
         </span>
         {state?.resilver && (
           <span className="flex items-center gap-2">
@@ -394,7 +394,7 @@ export function useDiskAbout() {
       smart.temperature !== undefined && format.celsius(smart.temperature),
       smart.power_on_hours !== undefined && `${format.number(smart.power_on_hours)} h`,
       smart.percent_used !== undefined &&
-        `${format.percent(smart.percent_used)} ${t('machine.disk.used')}`,
+        `${format.wholePercent(smart.percent_used)} ${t('machine.disk.used')}`,
     ].filter(Boolean);
 }
 

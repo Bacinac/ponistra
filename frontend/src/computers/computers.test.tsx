@@ -684,8 +684,8 @@ test('the first page shows what cannot wait, then a line for every computer and 
   expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
   expect(tile(cvor, /^Gosti\s*2 \/ 3/).getAttribute('href')).toBe('/computers/c/guests');
   expect(tile(cvor, /^Sigurnosna kopija\s*prije 3 sata/)).toBeTruthy();
-  expect(tile(cvor, /^Memorija\s*4 \/ 10$/)).toBeTruthy();
-  expect(tile(cvor, /^Disk\s*30 \/ 100/).getAttribute('href')).toBe('/computers/c/storage');
+  expect(tile(cvor, /^Memorija\s*4,0 \/ 10,0$/)).toBeTruthy();
+  expect(tile(cvor, /^Disk\s*30,0 \/ 100,0/).getAttribute('href')).toBe('/computers/c/storage');
 
   // A guest that should run and does not turns the count red; the alerts stand above the lines.
   expect(within(tile(cvor, /^Gosti\s*2 \/ 3/)).getByText('2 / 3').className).toContain(

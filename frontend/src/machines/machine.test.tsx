@@ -306,7 +306,7 @@ test('a healthy server shows its load, which opens in full, and only the guests 
   expect(screen.queryByRole('region', { name: 'State of the machine' })).toBeNull();
   const load = within(screen.getByRole('region', { name: 'Load' }));
   expect(load.getAllByRole('link')).toHaveLength(4);
-  await user.click(load.getByRole('link', { name: 'Processor · 25 %' }));
+  await user.click(load.getByRole('link', { name: 'Processor · 25.0 %' }));
   expect(router.state.location.pathname).toBe('/pressure');
   await user.click(await screen.findByRole('link', { name: '← Overview' }));
   expect(router.state.location.pathname).toBe('/');
