@@ -2966,7 +2966,7 @@ test('a fault of a disk, a pool, a port or a restore test offers what can be don
   open('/storage');
   const placed = within(await screen.findByRole('region', { name: 'Alerts' }));
   await placed.findByText(/90 % spare left, failing below 10 %/);
-  placed.getByText(/4 media errors since .* rising since .*, from 1/);
+  placed.getByText(/4 media errors, rising since .*, from 1/);
   placed.getByText(/Self-test short: passed 10 h of operation ago/);
 
   cleanup();

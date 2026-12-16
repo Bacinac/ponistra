@@ -194,7 +194,7 @@ export const hr = {
   'machine.disk.mediaErrors': 'grešaka medija',
   'machine.disk.reallocated': 'premještenih sektora',
   'machine.disk.pending': 'sektora na čekanju',
-  'machine.disk.since': 'od',
+  'machine.disk.unchanged': 'bez promjene od {since}',
   'machine.disk.rose': 'zadnji rast',
   'machine.disk.rising': 'raste od {since}, s {from}',
   'machine.disk.spare': 'pričuva {value}, kvar ispod {threshold}',
@@ -211,6 +211,7 @@ export const hr = {
   'machine.disk.selfTest.state.aborted': 'zaustavljena',
   'machine.disk.selfTest.state.interrupted': 'prekinuta',
   'machine.disk.selfTest.ago': 'prije {hours} h rada',
+  'machine.disk.selfTest.lastHour': 'u zadnjem satu rada',
   'machine.disk.selfTest.outdated':
     'Ažurirajte Ponistra OS na ovom računalu za samoprovjeru diska.',
   'machine.smart.passed': 'Prošao',

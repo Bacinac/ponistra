@@ -514,19 +514,14 @@ function DiskAbout({ disk }: { disk: Disk }) {
       reallocated_sectors: 'machine.disk.reallocated',
       pending_sectors: 'machine.disk.pending',
     } as const;
-    return [
-      `${format.number(each.value)} ${t(named[each.count])}`,
-      `${t('machine.disk.since')} ${format.date(each.since)}`,
-      each.rising_since &&
-        t('machine.disk.rising')
+    const now = each.rising_since
+      ? t('machine.disk.rising')
           .replace('{since}', format.date(each.rising_since))
-          .replace('{from}', format.number(each.rose_from ?? 0)),
-      !each.rising_since &&
-        each.rose_at &&
-        `${t('machine.disk.rose')} ${format.date(each.rose_at)}`,
-    ]
-      .filter(Boolean)
-      .join(' ');
+          .replace('{from}', format.number(each.rose_from ?? 0))
+      : each.rose_at
+        ? `${t('machine.disk.rose')} ${format.date(each.rose_at)}`
+        : t('machine.disk.unchanged').replace('{since}', format.date(each.since));
+    return `${format.number(each.value)} ${t(named[each.count])}, ${now}`;
   });
   const said = [
     disk.model,
@@ -547,10 +542,12 @@ function DiskAbout({ disk }: { disk: Disk }) {
         test.state !== 'running' &&
           test.power_on_hours !== undefined &&
           smart.power_on_hours !== undefined &&
-          t('machine.disk.selfTest.ago').replace(
-            '{hours}',
-            format.number(Math.max(0, smart.power_on_hours - test.power_on_hours)),
-          ),
+          (smart.power_on_hours > test.power_on_hours
+            ? t('machine.disk.selfTest.ago').replace(
+                '{hours}',
+                format.number(smart.power_on_hours - test.power_on_hours),
+              )
+            : t('machine.disk.selfTest.lastHour')),
       ]
         .filter(Boolean)
         .join(' '),

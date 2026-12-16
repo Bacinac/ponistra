@@ -195,7 +195,7 @@ export const en: Record<MessageKey, string> = {
   'machine.disk.mediaErrors': 'media errors',
   'machine.disk.reallocated': 'reallocated sectors',
   'machine.disk.pending': 'pending sectors',
-  'machine.disk.since': 'since',
+  'machine.disk.unchanged': 'unchanged since {since}',
   'machine.disk.rose': 'last rose',
   'machine.disk.rising': 'rising since {since}, from {from}',
   'machine.disk.spare': '{value} spare left, failing below {threshold}',
@@ -212,6 +212,7 @@ export const en: Record<MessageKey, string> = {
   'machine.disk.selfTest.state.aborted': 'stopped',
   'machine.disk.selfTest.state.interrupted': 'interrupted',
   'machine.disk.selfTest.ago': '{hours} h of operation ago',
+  'machine.disk.selfTest.lastHour': 'in the last hour of operation',
   'machine.disk.selfTest.outdated':
     'Update Ponistra OS on this computer to run a disk’s self-test.',
   'machine.smart.passed': 'Passed',
