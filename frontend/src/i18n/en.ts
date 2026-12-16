@@ -2953,6 +2953,8 @@ export const en: Record<MessageKey, string> = {
   'error.collecting_unconverted': 'This item has no amount to convert.',
   'error.collecting_unrated':
     "The European Central Bank has no rate for the currency of one of the items. Enter that item's amount by hand and send the month again.",
+  'error.collecting_unfiled':
+    "One of the month's bills has no file. The month goes by itself once you put that bill's file in the month's folder.",
   'error.collecting_invalid_since':
     'The date the collection takes messages from cannot be in the future.',
   'error.collecting_invalid_day': 'The day of the month must be between 1 and 28.',

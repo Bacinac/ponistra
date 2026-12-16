@@ -2941,6 +2941,8 @@ export const hr = {
   'error.collecting_unconverted': 'Ova stavka nema iznos koji bi se preračunao.',
   'error.collecting_unrated':
     'Za valutu jedne od stavki nema tečaja Europske središnje banke. Upišite iznos te stavke rukom i pošaljite mjesec ponovno.',
+  'error.collecting_unfiled':
+    'Jedan od računa mjeseca nema datoteku. Mjesec se šalje sam čim račun tog iznosa stavite u mapu mjeseca.',
   'error.collecting_invalid_since':
     'Datum od kojeg zbirka uzima poruke ne smije biti u budućnosti.',
   'error.collecting_invalid_day': 'Dan u mjesecu mora biti između 1 i 28.',

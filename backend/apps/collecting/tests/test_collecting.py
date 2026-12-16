@@ -14,7 +14,7 @@ from apps.ai import installation, model
 from apps.ai.tests.recorded import Recorded, message, used
 from apps.blobs import store
 from apps.collecting import converting, delivering, months, tabling, taking
-from apps.collecting.models import Collection, Item, Month
+from apps.collecting.models import UNFILED, Collection, Item, Month
 from apps.content import blocks
 from apps.core import sealed
 from apps.documents.models import Node
@@ -622,6 +622,42 @@ def test_a_file_put_in_a_months_folder_joins_the_bill_of_its_amount(
     taking.forget(bill.collection_id)
     drained()
     assert Item.objects.count() == 2
+
+
+def test_a_bill_without_its_file_holds_the_month_until_its_file_joins_it(
+    browser, account, inbox, monkeypatch, owner
+):
+    monkeypatch.setattr(installation, "enabled", lambda: True)
+    funded = {"bill": True, "supplier": "OpenAI", "amount": "15.05", "currency": "USD"}
+    monkeypatch.setattr(
+        model,
+        "answer",
+        Recorded(
+            message("tool_use", used("u1", "bill", {**funded, "date": "2026-10-15"})),
+            message("tool_use", used("u2", "bill", {**funded, "date": "2026-10-15"})),
+        ),
+    )
+    monkeypatch.setattr(converting, "converted", lambda item: True)
+    mail(account, inbox, "Your account has been funded", "noreply@ai.example", at(2026, 10, 15))
+    made(
+        browser,
+        recognise=True,
+        consent="once",
+        attached=False,
+        senders=["ai.example"],
+        words=["funded"],
+    )
+    Collection.objects.update(created_at=at(2026, 10, 1))
+    drained()
+    delivering.delivered(delivering.due(at(2026, 11, 11, 10)))
+    month = Month.objects.get()
+    assert (month.failed, month.delivered_at, month.unsent) == (UNFILED, None, None)
+    filed(months.folder_for(month), owner, "Invoice-0023", "Total $15.05")
+    taking.forget(month.collection_id)
+    drained()
+    month.refresh_from_db()
+    assert (month.failed, month.asked_at is not None) == ("", True)
+    assert delivering.due() == month
 
 
 def test_a_bill_without_its_file_is_told_by_the_message_that_brought_it():

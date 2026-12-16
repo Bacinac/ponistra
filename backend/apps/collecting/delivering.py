@@ -21,7 +21,7 @@ from apps.mail import views as mail
 from apps.mail.models import Account, Unsent
 
 from . import converting, months, tabling
-from .models import Collection, Item, Month
+from .models import UNFILED, Collection, Item, Month
 
 log = getLogger(__name__)
 
@@ -149,6 +149,10 @@ def delivered(month: Month) -> None:
         return
     if not all(converting.converted(item) for item in items):
         Month.objects.filter(pk=month.pk).update(failed=UNRATED, asked_at=None)
+        months.touched(collection.pk)
+        return
+    if any(not item.files for item in items):
+        Month.objects.filter(pk=month.pk).update(failed=UNFILED, asked_at=None)
         months.touched(collection.pk)
         return
     title = f"{collection.name} {month.month:%Y-%m}"

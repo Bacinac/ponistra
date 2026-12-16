@@ -62,6 +62,10 @@ class Collection(models.Model):
         return self.name
 
 
+# A month held back for a bill without its file, sent on once each bill has one.
+UNFILED = "collecting_unfiled"
+
+
 class Month(models.Model):
     """A collection's month by the date its messages came: the folder its files are in, the
     table made of them, and the message that took them to whom the collection sends them."""

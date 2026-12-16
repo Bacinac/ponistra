@@ -18,17 +18,18 @@ from apps.actions.models import ActionRun
 from apps.ai import model
 from apps.ai.installation import Unavailable
 from apps.blobs import previews, store
+from apps.core.asyncdb import notify
 from apps.documents.models import Node
 from apps.documents.views import created
 from apps.imports.placed import named
-from apps.mail import sorting
+from apps.mail import sending, sorting
 from apps.mail.models import Attachment, Message, Role
 from apps.push import notices
 from apps.push.models import Notice
 from apps.search import extraction
 
 from . import converting, months, recognising
-from .models import Collection, Item
+from .models import UNFILED, Collection, Item, Month
 
 log = getLogger(__name__)
 
@@ -298,6 +299,15 @@ def _matching(item: Item, found: dict) -> Item | None:
     )
 
 
+def _filed(month: int) -> None:
+    """Sends on a month held back for a bill without its file once each of its bills has one."""
+    unfiled = Item.objects.filter(month_id=month, state=Item.State.KEPT, files=[])
+    held = Month.objects.filter(pk=month, failed=UNFILED, delivered_at=None)
+    if held.exists() and not unfiled.exists():
+        held.update(failed="", asked_at=timezone.now())
+        transaction.on_commit(lambda: notify(sending.LATER))
+
+
 def _told(item: Item) -> None:
     """Tells the owner a bill came without a file, once, by the message that says where to
     fetch it."""
@@ -364,6 +374,7 @@ def read(item: Item) -> None:
         if node is not None and (bill := _matching(item, found)) is not None:
             Item.objects.filter(pk=bill.pk).update(files=[*bill.files, str(node.pk)])
             item.delete()
+            _filed(bill.month_id)
             months.touched(collection.pk)
             return
         ids = placed(item, files, found) if message is not None else [str(node.pk)]
