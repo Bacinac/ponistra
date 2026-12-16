@@ -237,6 +237,20 @@ SAID = [
         "The restore test of guest web from copy ab12 failed at 14 Dec 2026 03:00: no boot",
     ),
     (
+        "backup-repository",
+        "",
+        {"step": "check", "at": "2026-12-16T04:08:06Z", "error": "damaged"},
+        "Provjera repozitorija kopija nije uspjela 16.12.2026. 05:08: damaged",
+        "The check of the backup repository failed at 16 Dec 2026 05:08: damaged",
+    ),
+    (
+        "backup-repository",
+        "",
+        {"step": "prune", "at": "2026-12-16T04:08:06Z", "error": "lock"},
+        "Uklanjanje starih kopija iz repozitorija nije uspjelo 16.12.2026. 05:08: lock",
+        "Removing old copies from the backup repository failed at 16 Dec 2026 05:08: lock",
+    ),
+    (
         "standby",
         "web",
         {

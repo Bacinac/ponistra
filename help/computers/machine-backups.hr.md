@@ -52,6 +52,8 @@ Lozinka kopija otvara kopije i kad poslužitelja više nema; upisani poslužitel
 
 Proba vraćanja vraća najnoviju kopiju gosta u privremenog gosta kojeg nijedan popis ne pokazuje, bez mreže i bez uređaja gosta iz kojeg je došla, pokrene ga i opet obriše. Kontejner prolazi ako i 30 sekundi kasnije radi; virtualni stroj ako se Incusov agent u njemu javi unutar 5 minuta, a inače ako tada još radi, što dokazuje da mu se disk pokreće, ali ne i ono što poslužuje. Poslužitelj proba jednog po jednog gosta, prvo onog koji je najdulje bez probe, u šest sati od {t:machine.backup.at}.
 
+Jednom tjedno poslužitelj resticom provjerava strukturu repozitorija. Neuspjela provjera podiže kritično upozorenje na poslužitelju, jer se kopije možda neće moći vratiti, a neuspjelo uklanjanje starih kopija upozorenje; svako stoji dok isti korak, ili kasnija provjera, ne uspije.
+
 Vraćanje nikad ne prepisuje: gost se vraća pod novim nazivom, zaustavljen, datoteka na isto mjesto, a ono što je ondje stajalo dobiva novo ime. Brisanje kopije uklanja iz repozitorija podatke koje drži samo ta kopija.
 
 ## Ograničenja

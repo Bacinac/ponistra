@@ -48,6 +48,7 @@ export function placeOf({ kind, subject }: { kind?: string; subject?: string }):
     case 'backup-test':
       return subject ? `guests/${encodeURIComponent(subject)}?tab=backup` : 'guests';
     case 'backup':
+    case 'backup-repository':
       return 'backups';
     case 'disk':
     case 'pool':

@@ -102,6 +102,10 @@ WORDS = {
         "every.h": "svakih {n} h",
         "every.d": "svakih {n} dana",
         "backup-test": "Proba vraćanja gosta {name} iz kopije {copy} nije uspjela {at}: {error}",
+        "backup-repository.check": "Provjera repozitorija kopija nije uspjela {at}: {error}",
+        "backup-repository.prune": (
+            "Uklanjanje starih kopija iz repozitorija nije uspjelo {at}: {error}"
+        ),
         "standby.held": "Zaustavljen kao zaštićeni gost: {held}",
         "standby.error": "Pričuvna kopija na {target} ne uspijeva: {error}",
         "standby.from": "Pričuvna kopija na {target} je od {from}",
@@ -222,6 +226,10 @@ WORDS = {
         "every.h": "every {n} h",
         "every.d": "every {n} days",
         "backup-test": "The restore test of guest {name} from copy {copy} failed at {at}: {error}",
+        "backup-repository.check": "The check of the backup repository failed at {at}: {error}",
+        "backup-repository.prune": (
+            "Removing old copies from the backup repository failed at {at}: {error}"
+        ),
         "standby.held": "Stopped as a protected guest: {held}",
         "standby.error": "The standby copy on {target} fails: {error}",
         "standby.from": "The standby copy on {target} is from {from}",
@@ -448,6 +456,10 @@ def _tested(w: _Words, subject: str, d: dict) -> str:
     )
 
 
+def _upkept(w: _Words, subject: str, d: dict) -> str:
+    return w.say(f"backup-repository.{d['step']}", at=w.time(d["at"]), error=d["error"])
+
+
 def _standby(w: _Words, subject: str, d: dict) -> str:
     if d["how"] == "copy":
         if "since" not in d:
@@ -549,6 +561,7 @@ KINDS: dict[str, Callable[[_Words, str, dict], str]] = {
     "carrier": _carrier,
     "backup": _backup,
     "backup-test": _tested,
+    "backup-repository": _upkept,
     "standby": _standby,
     "replication": _replication,
     "ups": _ups,
