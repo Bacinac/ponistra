@@ -2943,7 +2943,7 @@ test('a fault of a disk, a pool, a port or a restore test offers what can be don
   expect((await all.findByRole('link', { name: 'Change the network' })).getAttribute('href')).toBe(
     '/network?port=eno1',
   );
-  expect(all.queryByText(/90 % spare left/)).toBeNull();
+  await all.findByText(/Self-test short: passed 10 h of operation ago/);
   await user.click(await menuItem('Long self-test'));
   await user.click(all.getByRole('button', { name: 'Scrub now' }));
   await user.click(all.getByRole('button', { name: 'Test restore' }));

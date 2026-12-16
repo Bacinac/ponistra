@@ -156,7 +156,7 @@ export function Fault({ alert, of }: { alert: Alert; of?: string }) {
       until={alert.cleared_at}
       actions={raised ? <Actions alert={alert} /> : undefined}
     >
-      {raised && alert.kind === 'disk' && place === at && <DiskBelow subject={alert.subject} />}
+      {raised && alert.kind === 'disk' && <DiskBelow subject={alert.subject} />}
     </FaultLine>
   );
 }
@@ -486,7 +486,7 @@ function DiskCell({
   );
 }
 
-/** Under a disk's alert on its own page: what its SMART says, or that its Ponistra OS cannot
+/** Under a disk's alert wherever it stands: what its SMART says, or that its Ponistra OS cannot
  * test it. */
 function DiskBelow({ subject }: { subject: string }) {
   const { t } = useI18n();
