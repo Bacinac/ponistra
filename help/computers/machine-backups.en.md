@@ -50,7 +50,7 @@ One rule copies every guest from its first start, without adding it. How often c
 
 The backup password opens the copies even once the server is gone; an enrolled server hands it to Ponistra itself, where it is among the computer's secrets.
 
-A restore test restores a guest's newest copy into a temporary guest that no list shows, without network and without the devices of the guest it came from, starts it and deletes it again. A container passes when it still runs 30 seconds later; a virtual machine when Incus' agent in it answers within 5 minutes, or else when it still runs then, which proves that its disk starts but not what it serves. The server tries one guest at a time, the one tried longest ago first, in the six hours from {t:machine.backup.at}.
+A restore test restores a guest's newest copy into a temporary guest that no list shows, without network and without the devices of the guest it came from, starts it and deletes it again. A container passes when it still runs 30 seconds later; a virtual machine when Incus' agent in it answers within 5 minutes, or else when it still runs then, which proves that its disk starts but not what it serves. The server tries one guest at a time, the one tried longest ago first, in the six hours from {t:machine.backup.at}. A copy that does not fit in the default pool with a fifth to spare is restored into a temporary pool on the machine's ZFS pool with the most room, deleted with the test.
 
 Once a week the server checks the repository's structure with restic. A failed check raises a critical alert on the server, since its copies may not restore, and a failed removal of old copies a warning; each stands until that step, or a later check, succeeds.
 

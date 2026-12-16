@@ -50,7 +50,7 @@ Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Ko
 
 Lozinka kopija otvara kopije i kad poslužitelja više nema; upisani poslužitelj sam je predaje Ponistri, gdje je među tajnama računala.
 
-Proba vraćanja vraća najnoviju kopiju gosta u privremenog gosta kojeg nijedan popis ne pokazuje, bez mreže i bez uređaja gosta iz kojeg je došla, pokrene ga i opet obriše. Kontejner prolazi ako i 30 sekundi kasnije radi; virtualni stroj ako se Incusov agent u njemu javi unutar 5 minuta, a inače ako tada još radi, što dokazuje da mu se disk pokreće, ali ne i ono što poslužuje. Poslužitelj proba jednog po jednog gosta, prvo onog koji je najdulje bez probe, u šest sati od {t:machine.backup.at}.
+Proba vraćanja vraća najnoviju kopiju gosta u privremenog gosta kojeg nijedan popis ne pokazuje, bez mreže i bez uređaja gosta iz kojeg je došla, pokrene ga i opet obriše. Kontejner prolazi ako i 30 sekundi kasnije radi; virtualni stroj ako se Incusov agent u njemu javi unutar 5 minuta, a inače ako tada još radi, što dokazuje da mu se disk pokreće, ali ne i ono što poslužuje. Poslužitelj proba jednog po jednog gosta, prvo onog koji je najdulje bez probe, u šest sati od {t:machine.backup.at}. Kopija koja ne stane u zadani pool s petinom viška vraća se u privremeni pool na ZFS poolu računala koji ima najviše mjesta, a briše se s probom.
 
 Jednom tjedno poslužitelj resticom provjerava strukturu repozitorija. Neuspjela provjera podiže kritično upozorenje na poslužitelju, jer se kopije možda neće moći vratiti, a neuspjelo uklanjanje starih kopija upozorenje; svako stoji dok isti korak, ili kasnija provjera, ne uspije.
 
