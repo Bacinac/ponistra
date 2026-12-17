@@ -2,7 +2,9 @@ from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.contrib.postgres.search import SearchVectorField
 from django.db import models
-from django.db.models.functions import Coalesce
+from django.db.models import F
+from django.db.models.fields.json import KT
+from django.db.models.functions import Coalesce, Lower
 
 from apps.access.models import Role as AccessRole
 from apps.search.text import Folded, MailWords, TranslationWords
@@ -357,6 +359,9 @@ class Message(models.Model):
                 name="mail_reaction_waiting",
             ),
             models.Index(fields=["fingerprint", "date"], name="mail_message_fingerprint"),
+            models.Index(
+                "owner", Lower(KT("sender__address")), F("date").desc(), name="mail_message_sender"
+            ),
             GinIndex(fields=["words"], name="mail_message_words"),
             GinIndex(OpClass(Folded("subject"), name="gin_trgm_ops"), name="mail_subject_trigrams"),
         ]

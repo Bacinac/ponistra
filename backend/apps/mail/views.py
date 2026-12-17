@@ -1367,7 +1367,7 @@ async def translated_reply(request, pk):
         raise Refused(400, "invalid_html")
     heading = _heading(data)
     found = await database(loaded)(request.user, pk)
-    into = translating.language_of(found)
+    into = await database(translating.language_of)(found)
     if into is None or into == mine:
         raise Refused(409, "unknown_language")
     consent = await _let_out(request.person, data.get("consent"))

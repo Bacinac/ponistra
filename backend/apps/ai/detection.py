@@ -10,6 +10,14 @@ from lingua import IsoCode639_1, Language, LanguageDetectorBuilder
 SAME = {"bs": "hr", "sr": "hr"}
 SAMPLE = 1000
 SURE = 0.5
+# Over a text in two languages the detector's confidence still names one, often a third that
+# fits neither part (an English template around a few Croatian words read as Norwegian at
+# 0.999). So the text is cut into the parts the detector tells apart, whose languages it mixes
+# up among CLOSE ones and names worse than its confidence over a whole text does. A text of one
+# group is named by that confidence; in a mixed one the group that holds MOST of the letters
+# leads, and which language of the group it is the confidence over its parts tells, at SURE.
+CLOSE = [{"hr", "sl", "mk"}, {"nb", "nn", "da", "sv"}, {"cs", "sk"}, {"id", "ms"}, {"af", "nl"}]
+MOST = 0.6
 # What a text carries besides its words: links, addresses, the long tokens that track a
 # newsletter's reader and the invisible characters that pad its preview. Left in, they outweigh
 # a short text's words and turn the detector to a language nobody wrote.
@@ -38,14 +46,39 @@ def name_of(code: str) -> str:
     return Language.from_iso_code_639_1(IsoCode639_1.from_str(code)).name.title()
 
 
+def _group(code: str) -> frozenset:
+    return frozenset(next((group for group in CLOSE if code in group), {code}))
+
+
+def _sums(found) -> dict[str, float]:
+    sums: dict[str, float] = {}
+    for each in found:
+        code = _code(each.language)
+        sums[code] = sums.get(code, 0) + each.value
+    return sums
+
+
 def language_in(text: str) -> str | None:
     """The language of the text's start, or None where too little of it or too mixed to tell."""
     sample = NOISE.sub(lambda found: found[1] or " ", text)[:SAMPLE]
     if len(LETTER.findall(sample)) < 2:
         return None
-    sums: dict[str, float] = {}
-    for found in _detector().compute_language_confidence_values(sample):
-        code = _code(found.language)
-        sums[code] = sums.get(code, 0) + found.value
-    best = max(sums, key=sums.__getitem__, default=None)
-    return best if best and sums[best] >= SURE else None
+    detector = _detector()
+    parts = [
+        (sample[part.start_index : part.end_index], _group(_code(part.language)))
+        for part in detector.detect_multiple_languages_of(sample)
+    ]
+    letters: dict[frozenset, int] = {}
+    for text, group in parts:
+        letters[group] = letters.get(group, 0) + len(LETTER.findall(text))
+    if len(letters) <= 1:
+        sums = _sums(detector.compute_language_confidence_values(sample))
+        best = max(sums, key=sums.__getitem__, default=None)
+        return best if best and sums[best] >= SURE else None
+    leading = max(letters, key=letters.__getitem__)
+    if letters[leading] < MOST * sum(letters.values()):
+        return None
+    own = " ".join(text for text, group in parts if group == leading)
+    sums = _sums(detector.compute_language_confidence_values(own))
+    best = max(leading, key=lambda code: sums.get(code, 0))
+    return best if sums.get(best, 0) >= SURE else None

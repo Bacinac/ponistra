@@ -31,7 +31,7 @@ Poruke i PDF datoteke na jeziku koji ne čitate Claude prevodi na jezik sučelja
 
 ## Kako radi
 
-Ponistra sama prepoznaje jezik poruke ili PDF-a i nudi prijevod samo kad taj jezik nije među jezicima koje čitate. Dok jezike ne odaberete, čitate jezik sučelja. Prijevod poruke Claude piše odlomak po odlomak, pa izgled, slike i poveznice ostaju. Prevedena poruka čuva se, pa se kod sljedećeg otvaranja ne prevodi ponovno.
+Ponistra sama prepoznaje jezik poruke ili PDF-a i nudi prijevod samo kad taj jezik nije među jezicima koje čitate. Pritom zanemaruje retke i početak predmeta koje pošiljatelj ponavlja u svojim porukama, poput predloška obavijesti ili potpisa. Tekst u kojem nijedan jezik nema jasnu većinu, ili kojeg je premalo, ostaje bez jezika, pa se ne prevodi sam. Dok jezike ne odaberete, čitate jezik sučelja. Prijevod poruke Claude piše odlomak po odlomak, pa izgled, slike i poveznice ostaju. Prevedena poruka čuva se, pa se kod sljedećeg otvaranja ne prevodi ponovno.
 
 Kod prvog prijevoda poruke otvara se dijalog {t:ai.consent.heading} s izborom {t:ai.consent.once} ili {t:translation.consent.always}. Uz drugi izbor poruke na jeziku koji ne čitate prevode se čim ih otvorite, a odgovori bez pitanja; to mijenjate u postavkama, pod {t:consents.title}.
 

@@ -75,10 +75,39 @@ def opened(account, folder, subject: str, text: str) -> Message:
             "de",
         ),
         ("", "12345 — 678", None),
+        (
+            "[Support] Reply from reporter on #68: Samo sugestija",
+            "ana@example.com (Primjer d.o.o.) replied to ticket #68:\n\nOdlično je!\nsuper!\n\n"
+            "Open the ticket in TaskStreamer under Support to continue the thread.",
+            None,
+        ),
+        (
+            "Račun",
+            "Bok Ivo,\nnedostaje račun OpenAI 15.11.2026. Molim te i njega pošalji.\nHvala\n"
+            "This e-mail is intended solely for the addressee(s).",
+            "hr",
+        ),
     ],
 )
 def test_code_knows_the_language_a_message_is_written_in(subject, text, language):
     assert translating.language_of(Message(subject=subject, text=text)) == language
+
+
+def test_the_senders_template_is_left_out_of_the_language_a_message_is_written_in(account, folder):
+    def reply(number: int, words: str) -> Message:
+        return opened(
+            account,
+            folder,
+            f"[Support] Reply from reporter on #{number}: {words.splitlines()[0]}",
+            f"Ana replied to ticket #{number}:\n\n{words}\n\n"
+            "Open the ticket in TaskStreamer under Support to continue the thread.",
+        )
+
+    reply(60, "Hvala")
+    reply(61, "Može")
+    reply(62, "Riješeno")
+    assert translating.language_of(reply(68, "Odlično je!\nsuper!")) is None
+    assert translating.language_of(reply(69, CROATIAN)) == "hr"
 
 
 def test_a_block_keeps_its_links_formatting_images_and_line_breaks():

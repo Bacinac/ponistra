@@ -5,10 +5,13 @@ block, and code puts them back, so its layout, images and links stay."""
 import hashlib
 import html
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 from django.db import IntegrityError
+from django.db.models.fields.json import KT
+from django.db.models.functions import Lower
 
 from apps.actions import runs
 from apps.actions.models import ActionRun
@@ -27,6 +30,11 @@ MODEL = "claude-sonnet-5-5"
 LONGEST = 60_000
 CONTEXT = 4000
 QUOTED = re.compile(r"^\s*>", re.M)
+# A line or a subject's start the sender wrote in this many of their latest messages is their
+# template, which tells nothing of the language the message itself is in.
+REPEATED = 3
+LATEST = 30
+DIGITS = re.compile(r"\d+")
 # What HTML lays out as one space outside <pre>, which keeps each line as it is.
 SPACE = re.compile(r"[ \t\r\n\f]+")
 
@@ -88,15 +96,66 @@ TRANSLATION = Choice(
 )
 
 
+def _own_lines(text: str) -> list[str]:
+    """The text's lines without those it quotes."""
+    return [line for line in text.splitlines() if not QUOTED.match(line)]
+
+
 def _own(message: Message) -> str:
     """The message's text without the lines it quotes."""
-    return "\n".join(line for line in message.text.splitlines() if not QUOTED.match(line))
+    return "\n".join(_own_lines(message.text))
+
+
+def _shape(text: str) -> str:
+    return DIGITS.sub("#", text.strip().casefold())
+
+
+def _latest(message: Message) -> list[tuple[str, str]]:
+    """The subjects and texts of the sender's latest other messages to the same owner."""
+    address = (message.sender or {}).get("address")
+    if message.pk is None or not address:
+        return []
+    return list(
+        Message.objects.annotate(address=Lower(KT("sender__address")))
+        .filter(owner_id=message.owner_id, address=address.lower())
+        .exclude(pk=message.pk)
+        .order_by("-date")
+        .values_list("subject", "text")[:LATEST]
+    )
+
+
+def _shared(one: list[str], other: list[str]) -> int:
+    """How many words the two start with alike."""
+    for at, (word, another) in enumerate(zip(one, other, strict=False)):
+        if word != another:
+            return at
+    return min(len(one), len(other))
+
+
+def _subject(subject: str, subjects: list[str]) -> str:
+    """The subject without the start it shares with the sender's template."""
+    words = subject.split()
+    shaped = [_shape(word) for word in words]
+    shared = sorted(
+        (_shared(shaped, [_shape(word) for word in each.split()]) for each in subjects),
+        reverse=True,
+    )
+    cut = shared[REPEATED - 1] if len(shared) >= REPEATED else 0
+    return " ".join(words[cut:])
 
 
 def language_of(message: Message) -> str | None:
     """The language the message is written in, as code reads its subject and the start of its
-    own text, or None where too little of it or too mixed to tell."""
-    return language_in(f"{message.subject}\n{_own(message)}")
+    own text without the sender's template, or None where too little of it or too mixed to
+    tell."""
+    latest = _latest(message)
+    seen = Counter(
+        line for _, text in latest for line in {_shape(each) for each in _own_lines(text)}
+    )
+    template = {line for line, count in seen.items() if line and count >= REPEATED}
+    own = [line for line in _own_lines(message.text) if _shape(line) not in template]
+    subject = _subject(message.subject, [each for each, _ in latest])
+    return language_in("\n".join([subject, *own]))
 
 
 @dataclass
