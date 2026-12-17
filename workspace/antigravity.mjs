@@ -161,9 +161,9 @@ export const antigravity = {
   name: 'antigravity',
   title: 'Antigravity',
   vendor: 'Google',
-  // Its auto mode needs a sandbox of its own (a user namespace, mounts and a new /proc) that the
-  // workspace's container does not allow, and agy then refuses every session asked for in it.
-  mode: 'accept-edits',
+  // Its auto mode runs each command in a sandbox of its own, which needs the workspace container's
+  // seccomp, AppArmor and /proc masking off (compose.yaml); without them agy refuses every session.
+  mode: 'auto',
   installed,
   install,
   connect,

@@ -469,8 +469,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    # Antigravity's auto mode runs each command in a sandbox of its own (a user namespace, mounts
+    # and a new /proc), which Docker's seccomp and AppArmor profiles and its /proc masking forbid.
     security_opt:
       - no-new-privileges=true
+      - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
     cap_drop:
       - ALL
     restart: unless-stopped
