@@ -86,7 +86,7 @@ process.stdin.on('data', (part) => {
     appendFileSync(join(LOG, 'codex-acp.jsonl'), JSON.stringify(message) + '\\n');
     const { id, method, params } = message;
     const answer = (result) => out({ id, result });
-    if (id === 9002 && !method) {
+    if ((id === 9002 || id === 9006) && !method) {
       const [session, turn] = [...turns].at(-1);
       turns.delete(session);
       out({ id: turn, result: { stopReason: 'end_turn' } });
@@ -114,7 +114,16 @@ process.stdin.on('data', (part) => {
         turns.set(params.sessionId, id);
         const offered = [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: 'Deny', kind: 'reject_once' }];
         out({ id: 9001, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't2', name: 'mcp_ponistra_read_board_data', title: 'Run mcp_ponistra_read_board_data', kind: 'other' }, options: offered } });
+        out({ id: 9003, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't4', name: 'call_mcp_tool', title: 'MCP Tool memory_read', kind: 'execute', rawInput: { ServerName: 'ponistra', ToolName: 'memory_read' } }, options: offered } });
+        out({ id: 9004, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't5', name: 'call_mcp_tool', title: 'MCP Tool memory_search', kind: 'execute', args: { ServerName: 'ponistra_e369eff0', ToolName: 'memory_search' } }, options: offered } });
+        out({ id: 9005, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't6', name: 'list_resources', title: 'List resources', kind: 'read', rawInput: { ServerName: 'ponistra_e369eff0' } }, options: offered } });
         out({ id: 9002, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't3', name: 'run_command', title: 'Run rm -rf build', kind: 'execute' }, options: offered } });
+        continue;
+      }
+      if (text === 'other-mcp') {
+        turns.set(params.sessionId, id);
+        const offered = [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: 'Deny', kind: 'reject_once' }];
+        out({ id: 9006, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't7', name: 'call_mcp_tool', title: 'MCP Tool delete_all', kind: 'execute', rawInput: { ServerName: 'ponistra_other', ToolName: 'delete_all' } }, options: offered } });
         continue;
       }
       if (text === 'wait') { writeFileSync(kept(params.sessionId), JSON.stringify(said)); setTimeout(() => answer({ stopReason: 'end_turn' }), 300); continue; }
@@ -350,10 +359,18 @@ test("Ponistra's own tools run without asking, and any other tool still waits on
   begun.push(chat.session);
   await until(() => chats.askedOf(chat.session));
   assert.equal(chats.askedOf(chat.session).waitingFor, 'Run rm -rf build');
-  assert.deepEqual(told().find((each) => each.id === 9001 && !each.method).result, { outcome: { outcome: 'selected', optionId: 'allow' } });
+  for (const requestId of [9001, 9003, 9004, 9005])
+    assert.deepEqual(told().find((each) => each.id === requestId && !each.method).result, { outcome: { outcome: 'selected', optionId: 'allow' } });
   chats.answer(chat.session, false);
   await until(() => !hosted(chat.session).answering);
   assert.equal(told().find((each) => each.id === 9002 && !each.method).result.outcome.optionId, 'deny');
+
+  chats.say(chat, 'other-mcp');
+  await until(() => chats.askedOf(chat.session));
+  assert.equal(chats.askedOf(chat.session).waitingFor, 'MCP Tool delete_all');
+  chats.answer(chat.session, false);
+  await until(() => !hosted(chat.session).answering);
+  assert.equal(told().find((each) => each.id === 9006 && !each.method).result.outcome.optionId, 'deny');
 });
 
 test('a recorded chat started again is told anew, keeping the name its owner gave it', async () => {

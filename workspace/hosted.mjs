@@ -247,17 +247,33 @@ const updated = ({ sessionId, update }) => {
   }
 };
 
-// Ponistra's own tools as an engine names them (`mcp_ponistra_…` in Antigravity), allowed without
-// asking: they act with the owner's rights, a draft waits for the owner and nothing deletes, as
-// Claude Code's auto mode lets them run. An engine whose own mode allows them never asks.
+// Ponistra's own tools as an engine names them: `mcp_ponistra_…` / `mcp__ponistra__…` when tools
+// are eager, or Antigravity 1.6+'s lazy `call_mcp_tool` / `list_resources` / `read_resource` whose
+// server is `ponistra` (or `ponistra_<hex>` when agy disambiguates per-session headers). Allowed
+// without asking: they act with the owner's rights, a draft waits for the owner and nothing
+// deletes, as Claude Code's auto mode lets them run. An engine whose own mode allows them never asks.
 const OWN_TOOL = new RegExp(`^mcp_{1,2}${SERVER}_{1,2}`);
+const OWN_SERVER = new RegExp(`^${SERVER}(?:_[0-9a-f]+)?$`);
+const LAZY_MCP = new Set(['call_mcp_tool', 'list_resources', 'read_resource']);
+
+const ownServerIn = (input) => {
+  if (!input || typeof input !== 'object') return false;
+  const server = input.ServerName ?? input.serverName ?? input.server_name;
+  return typeof server === 'string' && OWN_SERVER.test(server);
+};
+
+const ownTool = (toolCall) => {
+  const name = toolCall?.name ?? '';
+  if (OWN_TOOL.test(name)) return true;
+  return LAZY_MCP.has(name) && (ownServerIn(toolCall?.rawInput) || ownServerIn(toolCall?.args));
+};
 
 // A tool waits on the owner: Yes picks the engine's option to allow it once, No to refuse it once,
 // with the owner's words beside it.
 const permission = ({ sessionId, toolCall, options }, signal) => {
   const chat = hosted.get(sessionId);
   if (!chat) return { outcome: { outcome: 'cancelled' } };
-  const allowed = OWN_TOOL.test(toolCall?.name ?? '') && options.find((each) => each.kind === 'allow_once');
+  const allowed = ownTool(toolCall) && options.find((each) => each.kind === 'allow_once');
   if (allowed) return { outcome: { outcome: 'selected', optionId: allowed.optionId } };
   return new Promise((resolve) => {
     const answer = (yes, answers, words) => {
