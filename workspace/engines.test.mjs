@@ -1,6 +1,6 @@
 // The chats this service runs on an engine of its own process (SA4), as Codex runs: signed in by
 // its own flow in the browser, its models and limits read before any chat, a chat on the session
-// the engine names, recorded from what the engine tells, its messages held while it works, and
+// the engine names, recorded from what the engine tells, its messages during a turn, and
 // told anew when it starts again. Over stand-ins for `codex-acp` and `codex app-server` that keep
 // what they were told. Run: node --test workspace/
 import assert from 'node:assert/strict';
@@ -95,7 +95,7 @@ process.stdin.on('data', (part) => {
       continue;
     }
     if (method === 'initialize')
-      answer({ protocolVersion: 1, agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, sessionCapabilities: { list: {}, resume: {}, close: {} } }, agentInfo: { name: 'codex-acp', version: '0.16.0' }, authMethods: [] });
+      answer({ protocolVersion: 1, _meta: process.argv.includes('acp') ? {} : { steering: { supported: true } }, agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, sessionCapabilities: { list: {}, resume: {}, close: {} } }, agentInfo: { name: 'codex-acp', version: '2.16.1' }, authMethods: [] });
     else if (method === 'session/new' || method === 'session/load' || method === 'session/resume') {
       if (!existsSync(${JSON.stringify(SIGNED)})) { out({ id, error: { code: -32000, message: 'Authentication required' } }); continue; }
       const sessionId = method === 'session/new' ? randomUUID() : params.sessionId;
@@ -109,6 +109,20 @@ process.stdin.on('data', (part) => {
       // A model thinks at its own default once chosen, as Codex's does.
       if (params.configId === 'model') session.reasoning_effort = 'medium';
       answer({ configOptions: options(session.mode, session.model, session.reasoning_effort) });
+    } else if (method === '_session/steering') {
+      const { sessionId, prompt, _meta } = params;
+      if (_meta?.steering?.idleBehavior !== 'promptRequired') throw new Error('an untracked turn');
+      if (!turns.has(sessionId)) { answer({ outcome: 'promptRequired' }); continue; }
+      const text = prompt[0].text;
+      if (text === 'failed') { out({ id, error: { code: -32603, message: 'lost' } }); continue; }
+      if (text === 'late') {
+        out({ id: turns.get(sessionId), result: { stopReason: 'end_turn' } });
+        turns.delete(sessionId);
+        setTimeout(() => answer({ outcome: 'promptRequired' }), 20);
+        continue;
+      }
+      answer({ outcome: 'injected' });
+      setTimeout(() => update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'answer ' + text } }), 10);
     } else if (method === 'session/prompt') {
       const text = params.prompt.find((block) => block.type === 'text')?.text ?? '';
       const said = existsSync(kept(params.sessionId)) ? JSON.parse(readFileSync(kept(params.sessionId), 'utf8')) : [];
@@ -197,7 +211,7 @@ process.stdin.on('data', (part) => {
 
 const told = () =>
   existsSync(join(LOG, 'codex-acp.jsonl'))
-    ? readFileSync(join(LOG, 'codex-acp.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    ? readFileSync(join(LOG, 'codex-acp.jsonl'), 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line))
     : [];
 
 const until = async (what, within = 5000) => {
@@ -374,12 +388,55 @@ test("a chat thinks at its model's default effort, at the one its owner chooses,
   assert.deepEqual(chats.defaultsOf().efforts, {});
 });
 
-test('a message to Codex while it works waits for its turn to end, and may be withdrawn till then', async () => {
+test('Codex takes a question and its picture and shows its answer inside the same running turn', async () => {
+  const chat = await chats.begun(randomUUID(), FOLDER, 'slow', [], null, 'codex');
+  begun.push(chat.session);
+  await chats.say(chat, 'which?', [{ media_type: 'image/png', data: 'QQ==' }], 50);
+  await until(() => chats.speaking(chat.session)?.text === 'answer which?');
+  assert.equal(hosted(chat.session).spoken, 1);
+  assert.equal(chat.timing.size, 0);
+  assert.equal(hosted(chat.session).answering, true);
+  await assert.rejects(chats.withdraw(chat.session, 50), { message: 'already_read' });
+  const requests = told().filter((each) => each.params?.sessionId === chat.session);
+  assert.equal(requests.filter(({ method }) => method === 'session/prompt').length, 1);
+  assert.equal(requests.find(({ method }) => method === '_session/steering').params.prompt[1].data, 'QQ==');
+  await assert.rejects(chats.say(chat, 'failed', [], 54), /lost/);
+  assert.equal(chat.timing.size, 0);
+  chats.interrupt(chat.session);
+  await until(() => !hosted(chat.session).answering);
+  assert.equal(chats.speaking(chat.session), null);
+  assert.deepEqual(recordLines(chat.session).flatMap((line) => line.message?.content[0]?.text ?? []), ['slow', 'which?', 'answer which?', '[Request interrupted by user]']);
+});
+
+test('Antigravity without steering holds one question and withdraws another before delivery', async () => {
+  symlinkSync(join(BIN, 'codex-acp'), join(BIN, 'agy'));
+  const chat = await chats.begun(randomUUID(), FOLDER, 'wait', [], null, 'antigravity');
+  begun.push(chat.session);
+  chats.say(chat, 'which?', [], 71);
+  chats.say(chat, 'withdraw', [], 72);
+  await chats.withdraw(chat.session, 72);
+  assert.equal(chat.held.length, 1);
+  await until(() => !hosted(chat.session).answering);
+  const requests = told().filter((each) => each.params?.sessionId === chat.session);
+  assert.ok(!requests.some(({ method }) => method === '_session/steering'));
+  assert.deepEqual(requests.filter(({ method }) => method === 'session/prompt').map(({ params }) => params.prompt[0].text), ['wait', 'which?']);
+  assert.equal(chat.timing.size, 0);
+});
+
+test('a turn ending during delivery starts exactly one new turn for the missed message', async () => {
+  const chat = await chats.begun(randomUUID(), FOLDER, 'slow', [], null, 'codex');
+  begun.push(chat.session);
+  await Promise.all([chats.say(chat, 'late', [], 60), chats.say(chat, 'after', [], 61)]);
+  await until(() => !hosted(chat.session).answering);
+  assert.deepEqual(recordLines(chat.session).filter((line) => line.type === 'user').map((line) => line.message.content[0].text), ['slow', 'late', 'after']);
+});
+
+test('when steering requires a new turn a message waits and may be withdrawn till then', async () => {
   const prompted = (session) => told().filter((each) => each.method === 'session/prompt' && each.params.sessionId === session).map(({ params }) => params.prompt[0].text);
   const chat = await chats.begun(randomUUID(), FOLDER, 'wait', [], null, 'codex');
   begun.push(chat.session);
-  chats.say(chat, 'second', [], 51);
-  chats.say(chat, 'third', [], 52);
+  await chats.say(chat, 'second', [], 51);
+  await chats.say(chat, 'third', [], 52);
   await chats.withdraw(chat.session, 52);
   await assert.rejects(chats.withdraw(chat.session, 52), { status: 409, message: 'already_read' });
   await until(() => prompted(chat.session).length > 0);

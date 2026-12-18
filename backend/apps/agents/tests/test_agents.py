@@ -126,7 +126,7 @@ class Agent:
             },
         )
 
-    async def call(self, tool: str, **arguments) -> dict:
+    async def call(self, tool: str, /, **arguments) -> dict:
         response = await self.rpc("tools/call", {"name": tool, "arguments": arguments})
         assert response.status_code == 200, response.text
         result = response.json()["result"]
@@ -528,6 +528,13 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     assert "- izdanje `[ponistra/deploy]`" in prompt["prompt"]
     assert "ponistra/project-gate" in prompt["prompt"]
     assert "samo-codex" not in prompt["prompt"]
+    focused = await doors.call("memory_prompt", scope="ponistra", tool="antigravity", query="vrata")
+    assert "project-gate" in focused["prompt"] and "samo-codex" not in focused["prompt"]
+    assert await doors.call("memory_health", scope="ponistra") == {
+        "records": 2,
+        "skills": 0,
+        "issues": [],
+    }
     assert "over_budget" in await doors.refused("memory_prompt", scope="ponistra", budget=5)
 
     await doors.call(

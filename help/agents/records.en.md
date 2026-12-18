@@ -8,7 +8,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 1. Connect the agent to Ponistra (see [Connecting an outside agent](help:agents/connecting)).
 2. An agent that reads files, such as Claude Code, Codex or Antigravity, finds the project's instructions in the project's folder and asks for nothing.
-3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude` or `codex`) and how many tokens they may take. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool.
+3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude`, `codex` or `antigravity`) and how many tokens they may take. With task keywords in `query`, the index shows only matching topics and facts, in order of relevance. Always-on rules stay complete. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool.
 
 ### Skills
 
@@ -20,7 +20,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 ### Finding and reading records
 
-1. The agent finds records by their words with the `memory_search` tool, in the whole memory or in one project.
+1. The agent finds records by their words with the `memory_search` tool, in the whole memory or in one project. The `memory_health` tool checks for missing or duplicate hooks, conflicting skill names and unresolved links in active records the agent can read for the project, its host and general instructions. It leaves records and their ranking unchanged.
 2. Each hit carries its project, its name, its line in the index and the passage where the words were found.
 3. The agent reads a whole record with the `memory_read` tool, by project and name.
 
@@ -83,7 +83,7 @@ A project gets five files, each saying it was published from the database and is
 
 - `CLAUDE.md` and `AGENTS.md` in git carry only the project's public rules.
 - `CLAUDE.local.md` carries the internal rules, the index of facts and where the plan stands.
-- `AGENTS.override.md` carries every layer in one file of at most 32 KiB, as Codex reads one file a folder.
+- `AGENTS.override.md` gives Codex the host and project rules, the plan link and the index in up to 32 KiB. It includes general instructions only when Ponistra does not publish them in the home folder.
 - `.agents/rules/memory.md` carries for Antigravity, beside the project's `AGENTS.md`, the host's rules, the project's internal rules, where the plan stands and the index of facts, in one file of at most 24,000 bytes, as Antigravity cuts each rule file there and reads nothing above the project's folder.
 - `.claude/skills/memory-<name>/SKILL.md` and `.agents/skills/memory-<name>/SKILL.md` carry each rule of a topic of the project and its host, the same text for Claude and for Codex, whose skills Antigravity reads too. The skill of a rule no longer of a topic is removed.
 

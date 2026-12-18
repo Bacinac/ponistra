@@ -22,10 +22,13 @@ from .published import (
     OverBudget,
     _given,
     _topics,
+    _within,
     auto_memory,
-    prompt,
+    folded,
+    plan,
     published,
     publishes,
+    skill_name,
     targets,
     tokens_of,
 )
@@ -50,14 +53,17 @@ def _where(record: Record) -> str:
     return record.scope.key if record.scope_id else GENERAL
 
 
+def _matching(given, query: str):
+    asked = SearchQuery(query[:500], search_type="websearch", config=CONFIG)
+    return given.filter(words=asked).annotate(weight=SearchRank(F("words"), asked)), asked
+
+
 def found(owner, agent_id: int | None, query: str, scope: str | None, limit: int) -> list[dict]:
     """The records whose words match the query, best first, each with the passage it matched."""
-    asked = SearchQuery(query[:500], search_type="websearch", config=CONFIG)
-    given = _given(owner.pk, agent_id, LOCAL).filter(words=asked)
+    given, asked = _matching(_given(owner.pk, agent_id, LOCAL), query)
     if scope is not None:
         given = given.filter(scope=scope_of(owner, scope))
     hits = given.annotate(
-        weight=SearchRank(F("words"), asked),
         passage=SearchHeadline("body", asked, config=CONFIG, max_words=30, min_words=12),
     ).order_by("-weight", "name")[: max(1, min(limit, MOST))]
     used(owner.pk, [hit.pk for hit in hits], "served")
@@ -129,6 +135,40 @@ def skills(owner, agent_id: int | None, scope_key: str | None) -> list[dict]:
         }
         for record in _topics(_given(owner.pk, agent_id, LOCAL), layers)
     ]
+
+
+def health(owner, agent_id: int | None, scope_key: str) -> dict:
+    """Mechanical findings on visible records only. Reading them here never raises their rank."""
+    scope = scope_of(owner, scope_key)
+    layers = [scope, scope.host, None] if scope and scope.host else [scope, None]
+    visible = _given(owner.pk, agent_id, LOCAL)
+    records = (
+        visible.filter(_within(layers))
+        .defer("body", "files", "words")
+        .prefetch_related("links")
+        .order_by("scope_id", "name")
+    )
+    issues = []
+    hooks = {}
+    skills = {}
+    for record in records:
+        key = f"{_where(record)}/{record.name}"
+        hook = " ".join(record.hook.casefold().split())
+        if not hook:
+            issues.append({"record": key, "issue": "missing_hook"})
+        elif hook in hooks:
+            issues.append({"record": key, "issue": "same_hook", "other": hooks[hook]})
+        else:
+            hooks[hook] = key
+        if record.grade == Record.Grade.RULE and record.load == Record.Load.TOPIC:
+            name = skill_name(record)
+            if name in skills:
+                issues.append({"record": key, "issue": "same_skill", "other": skills[name]})
+            skills[name] = key
+        for link in record.links.all():
+            if link.target_id is None:
+                issues.append({"record": key, "issue": "unresolved_link", "link": link.name})
+    return {"records": len(records), "skills": len(skills), "issues": issues}
 
 
 def written(
@@ -252,16 +292,30 @@ def taken_away(owner, agent: str, scope_key: str | None, name: str, reason: str)
     return {"scope": _where_of(scope), "name": name} | entry.republished(owner, scope)
 
 
-def prompted(owner, agent_id: int | None, scope_key: str, tool: str, budget: int | None) -> dict:
+def prompted(
+    owner,
+    agent_id: int | None,
+    scope_key: str,
+    tool: str,
+    budget: int | None,
+    query: str = "",
+) -> dict:
     """The prompt an agent of the owner's starts from in a project, within its budget of tokens."""
+    if tool == "antigravity":
+        tool = "codex"
     if tool not in TOOLS:
         raise Refused(400, "invalid_tool")
     scope = scope_of(owner, scope_key)
     if scope is None:
         raise Refused(400, "invalid_scope")
     most = budget if budget and budget > 0 else CODEX_MOST // BYTES_PER_TOKEN
+    given = _given(owner.pk, agent_id, LOCAL)
+    matches = None
+    if query.strip():
+        hits, _ = _matching(given.filter(_within([scope, scope.host, None])), query)
+        matches = dict(hits.values_list("pk", "weight"))
     try:
-        text = prompt(owner, scope, tool, agent_id, most)
+        text = folded(scope, tool, given, most, plan(owner, scope), matches)
     except OverBudget as over:
         raise Refused(409, f"over_budget: {over}") from None
     return {"prompt": text, "tokens": tokens_of(text)}

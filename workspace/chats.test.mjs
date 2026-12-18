@@ -74,7 +74,7 @@ process.stdin.on('data', (part) => {
           { question: 'Go on?', header: 'Next', options: [{ label: 'Yes', description: 'go on' }, { label: 'No', description: 'stop' }], multiSelect: false },
           { question: 'Where?', header: 'Place', options: [{ label: 'Here', description: '' }], multiSelect: false },
         ] } } });
-      } else if (text !== 'slow' && message.message.content.length) {
+      } else if (text !== 'slow' && text !== 'unread' && message.message.content.length) {
         out({ type: 'assistant', message: { content: [{ type: 'text', text: 'heard ' + text }] } });
         ended();
       }
@@ -103,7 +103,7 @@ symlinkSync(BINARY, COMMAND);
 
 const told = (session) =>
   existsSync(join(LOG, `${session}.jsonl`))
-    ? readFileSync(join(LOG, `${session}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    ? readFileSync(join(LOG, `${session}.jsonl`), 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line))
     : [];
 
 const until = async (what, within = 5000) => {
@@ -267,13 +267,24 @@ test('a stop ends the turn and what it waited on', async () => {
   assert.throws(() => chats.interrupt(randomUUID()), { status: 409, message: 'not_hosted' });
 });
 
+test('Claude receives a question through its live queue during a running turn', async () => {
+  const { session, chat } = await start('slow');
+  await until(() => told(session).some((each) => each.type === 'user'));
+  chats.say(chat, 'which?', [], 73);
+  await until(() => !hosted(session).answering);
+  assert.deepEqual(told(session).filter((each) => each.type === 'user').map((each) => each.message.content[0].text), ['slow', 'which?']);
+  assert.equal(hosted(session).spoken, 1);
+  assert.equal(chat.timing.size, 0);
+});
+
 test('a message not yet read is withdrawn by the command that carried it', async () => {
   const { session, chat } = await start('slow');
-  chats.say(chat, 'second', [], 41);
-  const second = await until(() => told(session).find((each) => each.message?.content?.[0]?.text === 'second'));
+  chats.say(chat, 'unread', [], 41);
+  const second = await until(() => told(session).find((each) => each.message?.content?.[0]?.text === 'unread'));
   await chats.withdraw(session, 41);
   const asked = told(session).find((each) => each.request?.subtype === 'cancel_async_message');
   assert.equal(asked.request.message_uuid, second.uuid);
+  assert.equal(chat.timing.size, 0);
   await assert.rejects(chats.withdraw(session, 41), { status: 409, message: 'already_read' });
 });
 

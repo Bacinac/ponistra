@@ -135,7 +135,9 @@ def prompt(request):
     except ValueError:
         raise Refused(400, "invalid_number") from None
     scope, tool = request.GET.get("scope", ""), request.GET.get("tool", "claude")
-    return JsonResponse(recall.prompted(request.user, agent, scope, tool, budget))
+    return JsonResponse(
+        recall.prompted(request.user, agent, scope, tool, budget, request.GET.get("query", ""))
+    )
 
 
 @api("GET")

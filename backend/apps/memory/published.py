@@ -188,7 +188,8 @@ def index(records: list[Record], tool: str, most: int, head: str | None = None) 
         return ""
     words = TOOLS[tool]
     head = head or (
-        f"## Memory\n\nRead a record with {words['read']}, find others with {words['search']}.\n\n"
+        f"## Memory\n\nUse {words['search']} with task keywords to find relevant records "
+        f"beyond this index. Read only the ones you need with {words['read']}.\n\n"
     )
     more = f"- … {{}} more, found with {words['search']}\n"
     widest = more.format(len(records))
@@ -247,10 +248,10 @@ def _topics(given, scopes: list[Scope | None]) -> list[Record]:
     return [record for record in found if kept.get(skill_name(record)) is record]
 
 
-def skill_name(record: Record, home: bool = False) -> str:
+def skill_name(record: Record) -> str:
     """A skill's folder: a skill of everything by its own name, as its owner calls it, every
     other with the prefix a project's .gitignore names."""
-    if home and record.kind == SKILL:
+    if record.scope_id is None and record.kind == SKILL:
         return record.name
     return (PREFIX + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
 
@@ -309,7 +310,7 @@ def targets(owner, scope: Scope | None) -> list[Target]:
         ]
         for record in _topics(files, [None]):
             for skills, tool in HOME_SKILLS:
-                made += _skill_files(HOME, skills, tool, record, skill_name(record, home=True))
+                made += _skill_files(HOME, skills, tool, record, skill_name(record))
         return made
     if not scope.folder:
         return []
@@ -348,11 +349,22 @@ def targets(owner, scope: Scope | None) -> list[Target]:
             scope.folder,
             "AGENTS.override.md",
             "codex",
-            folded(owner, scope, "codex", files, CODEX_MOST // BYTES_PER_TOKEN, planned),
+            beside(
+                scope,
+                files,
+                mine,
+                planned,
+                general=not publishes(owner.pk, None),
+            ),
         )
     )
     made.append(
-        Target(scope.folder, ANTIGRAVITY_RULES, "codex", beside(scope, files, internal, planned))
+        Target(
+            scope.folder,
+            ANTIGRAVITY_RULES,
+            "codex",
+            beside(scope, files, internal, planned, antigravity=True),
+        )
     )
     for record in _topics(files, [scope, scope.host] if scope.host else [scope]):
         for tool, skills in SKILLS.items():
@@ -360,19 +372,8 @@ def targets(owner, scope: Scope | None) -> list[Target]:
     return made
 
 
-def folded(
-    owner,
-    scope: Scope,
-    tool: str,
-    given,
-    most: int,
-    planned: str | None = None,
-    topics: bool = False,
-) -> str:
-    """Every layer in one text, as a tool that reads one file or an agent that asks for its
-    prompt is given them: the rules for everything, the host's and the project's, then the plan,
-    for an agent without skills the rules of each topic, and the facts of all three in what the
-    budget leaves."""
+def folded(scope: Scope, tool: str, given, most: int, planned: str, matches=None) -> str:
+    """A standalone prompt includes every layer, even where a local engine reads several files."""
     host = scope.host
     text = HEADER.format(**TOOLS[tool]) + _joined(
         rules(_rules(given, None), "general", tool),
@@ -381,43 +382,54 @@ def folded(
     )
     if tokens_of(text) > most:
         raise OverBudget("rules", tokens_of(text), most)
-    planned = plan(owner, scope) if planned is None else planned
-    if planned and tokens_of(text + planned) <= most:
+    if planned and tokens_of(_joined(text, planned)) <= most:
         text = _joined(text, planned)
     layers = [scope, host, None] if host else [scope, None]
-    if topics:
-        head = f"## Rules by topic\n\nRead the one a task needs with {TOOLS[tool]['read']}.\n\n"
-        listed = index(_topics(given, layers), tool, most - tokens_of(text) - 1, head)
-        text = _joined(text, listed)
+
+    def relevant(records):
+        if matches is None:
+            return records
+        return sorted(
+            (record for record in records if record.pk in matches),
+            key=lambda record: -matches[record.pk],
+        )
+
+    head = f"## Rules by topic\n\nRead the one a task needs with {TOOLS[tool]['read']}.\n\n"
+    topics = relevant(_topics(given, layers))
+    text = _joined(text, index(topics, tool, most - tokens_of(text) - 1, head))
     left = most - tokens_of(text) - 1
-    return _joined(text, index(_facts(given, layers), tool, left)) if left > 0 else text
+    return _joined(text, index(relevant(_facts(given, layers)), tool, left)) if left > 0 else text
 
 
-def beside(scope: Scope, given, internal: list[Record], planned: str) -> str:
-    """What Antigravity reads beside the project's AGENTS.md and its global one: the host's rules
-    and the project's that stay on the machine, then the plan and the facts of every layer in what
-    is left of its file."""
+def beside(
+    scope: Scope,
+    given,
+    project: list[Record],
+    planned: str,
+    *,
+    general: bool = False,
+    antigravity: bool = False,
+) -> str:
+    """Codex reads the override instead of AGENTS.md. Antigravity reads both its local rule
+    and AGENTS.md. Both read the general layer in their home once it is published there."""
     host = scope.host
+    most = ANTIGRAVITY_MOST if antigravity else CODEX_MOST // BYTES_PER_TOKEN
     text = (
-        ANTIGRAVITY_FRONT
+        (ANTIGRAVITY_FRONT if antigravity else "")
         + HEADER.format(**TOOLS["codex"])
         + _joined(
+            rules(_rules(given, None), "general", "codex") if general else "",
             rules(_rules(given, host), "host", "codex") if host else "",
-            rules(internal, "project", "codex"),
+            rules(project, "project", "codex"),
         )
     )
-    if tokens_of(text) > ANTIGRAVITY_MOST:
-        raise OverBudget("rules", tokens_of(text), ANTIGRAVITY_MOST)
-    if planned and tokens_of(text + planned) <= ANTIGRAVITY_MOST:
+    if tokens_of(text) > most:
+        raise OverBudget("rules", tokens_of(text), most)
+    if planned and tokens_of(_joined(text, planned)) <= most:
         text = _joined(text, planned)
-    layers = [scope, host, None] if host else [scope, None]
-    left = ANTIGRAVITY_MOST - tokens_of(text) - 1
+    layers = [scope] + ([host] if host else []) + ([None] if general else [])
+    left = min(BUDGETS["index"], most - tokens_of(text) - 1)
     return _joined(text, index(_facts(given, layers), "codex", left)) if left > 0 else text
-
-
-def prompt(owner, scope: Scope, tool: str, agent_id: int | None, most: int) -> str:
-    """The prompt for an agent of the owner's: every layer it may read, within `most` tokens."""
-    return folded(owner, scope, tool, _given(owner.pk, agent_id, LOCAL), most, topics=True)
 
 
 def _ignored(folder: str) -> None:

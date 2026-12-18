@@ -1256,6 +1256,15 @@ async def list_skills(scope: str | None = None) -> dict[str, Any]:
 
 
 @server.tool()
+async def memory_health(scope: str) -> dict[str, Any]:
+    """Checks the active memory visible to this agent for a project, its host and general
+    records (or just `general`). Reports missing or repeated hooks, unresolved links and
+    conflicting skill names without changing records or usage. A match needs review."""
+    grant = await _signed()
+    return await call(recall.health, grant.user, grant.client_id, scope)
+
+
+@server.tool()
 async def memory_write(
     scope: str,
     name: str,
@@ -1336,15 +1345,16 @@ async def memory_remove(scope: str, name: str, reason: str) -> dict[str, Any]:
 
 @server.tool()
 async def memory_prompt(
-    scope: str, tool: str = "claude", budget: int | None = None
+    scope: str, tool: str = "claude", budget: int | None = None, query: str = ""
 ) -> dict[str, Any]:
     """The instructions an agent working in a project (its key) starts from, as the user's
     memory gives them to this agent: the rules for everything, the project's host and the
     project, then its plan and the index of facts, within `budget` tokens (8192 by default), in
-    the words of `tool` (`claude` or `codex`). The rules are never cut: over the budget, it is
-    refused."""
+    the words of `tool` (`claude`, `codex` or `antigravity`). Optional `query` (task keywords
+    as in memory_search) selects and ranks only the topic and fact indexes. Always-on rules
+    are never cut. A budget too small for them is refused."""
     grant = await _signed()
-    return await call(recall.prompted, grant.user, grant.client_id, scope, tool, budget)
+    return await call(recall.prompted, grant.user, grant.client_id, scope, tool, budget, query)
 
 
 # The header by which a chat Projects runs names itself to these tools: a mark of its own the

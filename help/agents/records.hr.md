@@ -8,7 +8,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 
 1. Povežite agenta s Ponistrom (vidi [Povezivanje vanjskog agenta](help:agents/connecting)).
 2. Agent koji čita datoteke, poput Claude Codea, Codexa ili Antigravityja, upute projekta nalazi u mapi projekta i ne traži ništa.
-3. Agent koji ne čita mapu projekta traži upute alatom `memory_prompt`, s ključem projekta, alatom za koji su pisane (`claude` ili `codex`) i brojem tokena koliko smije potrošiti. Pravila na temu tada dobiva kao popis sažetaka i čita ih alatom `memory_read`.
+3. Agent koji ne čita mapu projekta traži upute alatom `memory_prompt`, s ključem projekta, alatom za koji su pisane (`claude`, `codex` ili `antigravity`) i brojem tokena koliko smije potrošiti. U polju `query` može navesti ključne riječi zadatka. Tada se u kazalu prikazuju samo povezane teme i činjenice, poredane prema podudarnosti. Obvezna pravila ostaju cijela. Pravila na temu tada dobiva kao popis sažetaka i čita ih alatom `memory_read`.
 
 ### Vještine
 
@@ -20,7 +20,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 
 ### Traženje i čitanje zapisa
 
-1. Agent alatom `memory_search` traži zapise po riječima, u cijeloj memoriji ili u jednom projektu.
+1. Agent alatom `memory_search` traži zapise po riječima, u cijeloj memoriji ili u jednom projektu. Alatom `memory_health` provjerava nedostaju li sažeci, ponavljaju li se sažeci ili imena vještina i vode li poveznice do zapisa. Provjera obuhvaća dostupne aktivne zapise projekta, domaćina i opće upute. Ne mijenja zapise ni njihov poredak.
 2. Svaki pogodak nosi projekt, ime, redak iz kazala i odlomak u kojem su riječi nađene.
 3. Cijeli zapis agent čita alatom `memory_read`, po projektu i imenu.
 
@@ -83,7 +83,7 @@ Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne ure�
 
 - `CLAUDE.md` i `AGENTS.md` u gitu nose samo javna pravila projekta.
 - `CLAUDE.local.md` nosi interna pravila, kazalo činjenica i gdje stoji plan.
-- `AGENTS.override.md` nosi sve slojeve u jednoj datoteci do 32 KiB, jer Codex čita jednu datoteku po mapi.
+- `AGENTS.override.md` za Codex nosi pravila domaćina i projekta, poveznicu na plan i kazalo do ukupno 32 KiB. Opće upute dodaju se samo ako ih Ponistra ne izdaje u kućnoj mapi.
 - `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, gdje stoji plan i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
 - `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu iz projekta i njegova domaćina, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
 

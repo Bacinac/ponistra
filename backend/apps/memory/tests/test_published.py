@@ -71,6 +71,62 @@ def test_a_project_keeps_its_public_rules_in_git_and_the_rest_beside_them(owner,
     assert _texts(owner, project) == texts
 
 
+def test_each_engine_reads_each_published_layer_once(owner, scopes):
+    host, project = scopes
+    General.objects.create(owner=owner, published=True)
+    for scope, label in ((None, "common"), (host, "machine"), (project, "local")):
+        _rule(owner, scope, label, f"rule-{label}")
+        _fact(owner, scope, f"{label}-fact", f"hook-{label}")
+    _rule(owner, project, "open", "rule-public", sensitivity="public")
+    home, parent, here = (_texts(owner, scope) for scope in (None, host, project))
+    for text in (
+        home["CLAUDE.md"] + parent["CLAUDE.md"] + here["CLAUDE.md"] + here["CLAUDE.local.md"],
+        home["AGENTS.md"] + here["AGENTS.override.md"],
+        home["AGENTS.md"] + here["AGENTS.md"] + here[".agents/rules/memory.md"],
+        recall.prompted(owner, None, "ponistra", "codex", None)["prompt"],
+    ):
+        for label in ("common", "machine", "local"):
+            assert text.count(f"rule-{label}") == text.count(f"hook-{label}") == 1
+        assert text.count("rule-public") == 1
+
+
+@pytest.mark.parametrize("tool", ["claude", "codex", "antigravity"])
+def test_task_keywords_only_filter_the_index(owner, scopes, tool):
+    host, project = scopes
+    _rule(owner, None, "common", "Required regardless of task.")
+    _rule(owner, host, "disks", "Storage layout", load="topic")
+    _rule(owner, project, "other", "Other topic", load="topic")
+    _fact(owner, project, "storage", "Storage location")
+    _fact(owner, project, "private", "Storage secret", sensitivity="secret")
+    _fact(owner, project, "irrelevant", "Anything else", priority=100)
+
+    text = recall.prompted(owner, None, "ponistra", tool, 500, "storage")["prompt"]
+    assert "Required regardless" in text
+    assert "Storage layout" in text and "Storage location" in text
+    assert all(word not in text for word in ("secret", "Anything", "Other topic"))
+    empty = recall.prompted(owner, None, "ponistra", tool, 500, "unrelated")["prompt"]
+    assert "Required regardless" in empty and "Storage" not in empty
+
+
+def test_health_checks_visible_layers_without_changing_records_or_rank(owner, scopes):
+    host, project = scopes
+    _rule(owner, host, "disk", "Disk space", load="topic")
+    _rule(owner, project, "disk", "Disk  SPACE", load="topic")
+    _fact(owner, project, "empty", "")
+    _fact(owner, None, "secret", "Disk space", sensitivity="secret")
+    linked(owner.pk, [_fact(owner, project, "reference", "See [[nowhere]]")])
+    report = recall.health(owner, None, "ponistra")
+    assert report["records"] == 4 and report["skills"] == 1
+    assert {issue["issue"] for issue in report["issues"]} == {
+        "same_hook",
+        "same_skill",
+        "missing_hook",
+        "unresolved_link",
+    }
+    assert recall.health(owner, None, "general")["records"] == 0
+    assert not published.ranked(project.records.all())[0].uses.exists()
+
+
 def test_rules_over_their_budget_are_refused_and_never_cut(owner, scopes):
     _, project = scopes
     _rule(owner, project, "long", "riječ " * 7000)

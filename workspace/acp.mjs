@@ -7,7 +7,7 @@
 // of them in `agentCapabilities._meta.ponistra`:
 //
 //   queue      it takes a prompt while a turn runs and reads it next, as Claude Code does; without it
-//              Ponistra holds the prompt until the turn ends
+//              Ponistra holds the prompt unless the engine advertises _meta.steering.supported
 //   withdraw   `_ponistra/withdraw` {sessionId, messageId} → {withdrawn}: takes back a prompt it holds
 //              unread, named by `_meta.ponistra.messageId` of its `session/prompt`
 //   limits     `_ponistra/limits` {} → {models, windows, credits, error}: the plan's limits and the
@@ -32,6 +32,7 @@ export const METHODS = {
   loadSession: 'session/load',
   closeSession: 'session/close',
   prompt: 'session/prompt',
+  steer: '_session/steering',
   cancel: 'session/cancel',
   setConfigOption: 'session/set_config_option',
   setTitle: 'session/set_title',
@@ -288,6 +289,7 @@ export class Engine {
     });
     if (answer?.protocolVersion !== PROTOCOL_VERSION) throw new RpcError(CODES.invalidRequest, `protocol ${answer?.protocolVersion} is not ${PROTOCOL_VERSION}`);
     this.capabilities = answer.agentCapabilities ?? {};
+    this.steering = answer._meta?.steering?.supported === true;
     this.info = answer.agentInfo ?? null;
     return this;
   }
@@ -372,6 +374,14 @@ export class Engine {
   /** A turn: resolves with ACP's stop reason once the engine ends it. */
   prompt(sessionId, prompt, messageId = null) {
     return this.request(METHODS.prompt, { sessionId, prompt, ...(messageId && { _meta: { ponistra: { messageId } } }) });
+  }
+
+  // The adapter must never start a turn of its own. Only session/prompt tracks its end here.
+  async steer(sessionId, prompt) {
+    const result = await this.request(METHODS.steer, { sessionId, prompt, _meta: { steering: { idleBehavior: 'promptRequired' } } });
+    if (result?.outcome === 'injected') return true;
+    if (result?.outcome === 'promptRequired') return false;
+    throw new RpcError(CODES.internal, 'unknown steering outcome');
   }
 
   cancel(sessionId) {

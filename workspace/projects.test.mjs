@@ -139,7 +139,7 @@ const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'ut
 const markOf = (session) => readJson(HOSTED)?.find((each) => each.session === session)?.mark;
 const told = (session) =>
   existsSync(join(LOG, `${session}.jsonl`))
-    ? readFileSync(join(LOG, `${session}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    ? readFileSync(join(LOG, `${session}.jsonl`), 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line))
     : [];
 const saidTo = (session) =>
   told(session)
@@ -632,4 +632,42 @@ test('a call that names an account begins its chat on that account and keeps it 
   assert.equal(await until(() => readJson(join(calls, 'gaps.refused'))?.error), 'no_account');
   assert.ok(!saidTo(pinned).includes('nowhere'));
   for (const [at, session] of [pinned, free].entries()) await asked('POST', 'commands', { id: 910 + at, kind: 'archive', session });
+});
+
+test('the open chat shows a steered answer before the job ends, once even after a refresh', async () => {
+  const bin = join(HOME, '.local/bin');
+  const adapter = join(HOME, '.local/lib/node_modules/@agentclientprotocol/codex-acp');
+  mkdirSync(adapter, { recursive: true });
+  writeFileSync(join(adapter, 'package.json'), '{"version":"2.16.1"}');
+  writeFileSync(join(bin, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'codex-acp'), `#!${process.execPath}
+const sessionId = require('node:crypto').randomUUID();
+const out = (message) => console.log(JSON.stringify({ jsonrpc: '2.0', ...message }));
+let turn;
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method } = JSON.parse(line);
+  if (method === 'initialize') out({ id, result: { protocolVersion: 1, _meta: { steering: { supported: true } } } });
+  if (method === 'session/new') out({ id, result: { sessionId } });
+  if (method === 'session/prompt') turn = id;
+  if (method === '_session/steering') {
+    out({ id, result: { outcome: 'injected' } });
+    setTimeout(() => out({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'still running' } } } }), 20);
+  }
+  if (method === 'session/cancel') out({ id: turn, result: { stopReason: 'cancelled' } });
+});
+`, { mode: 0o755 });
+  const result = await asked('POST', 'commands', { id: 8801, kind: 'chat', folder: FOLDER, engine: 'codex', text: 'work' });
+  assert.equal(result.status, 200);
+  const session = result.body.session;
+  const question = { id: 8802, kind: 'say', session, text: 'status?' };
+  assert.equal((await asked('POST', 'commands', question)).body.state, 'done');
+  const latest = async () => (await asked('GET', 'chats/' + session)).body;
+  await until(async () => (await latest()).said?.at(-1)?.text === 'still running');
+  const page = await latest();
+  assert.equal(page.state, 'working');
+  assert.deepEqual(page.said.map(({ text }) => text), ['work', 'status?', 'still running']);
+  assert.deepEqual((await asked('GET', 'chats/' + session + '?before=0')).body.said, []);
+  await asked('POST', 'commands', { id: 8803, kind: 'stop', session });
+  await until(async () => (await latest()).state === 'idle');
+  assert.equal((await latest()).said.filter(({ text }) => text === 'still running').length, 1);
 });

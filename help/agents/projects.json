@@ -42,6 +42,9 @@
     "workspace.away"
   ],
   "describes": {
+    "workspace/hosted.mjs": "8d33c097650d",
+    "workspace/acp.mjs": "fe6f3d0752f0",
+    "workspace/recorded.mjs": "e0938d528a8f",
     "frontend/src/WorkspacePage.tsx#WorkspacePage": "8585ace9b638",
     "frontend/src/workspace.ts#useStartChat": "2cba355a5026",
     "backend/apps/workspace/views.py#projects": "ca9f682c8194",
@@ -55,7 +58,7 @@
     "frontend/src/WorkspacePage.tsx#Measures": "258bb7917cdf",
     "frontend/src/WorkspacePage.tsx#RestartButton": "27aaa0373adc",
     "backend/apps/workspace/views.py#_plans": "64447366bd5f",
-    "workspace/projects.mjs": "0ddc108d550d",
+    "workspace/projects.mjs": "d8da37288b82",
     "frontend/src/WorkspacePage.tsx#RoundOffers": "2714e38fe4f0",
     "frontend/src/WorkspacePage.tsx#RoundHead": "bf3d09067a3e",
     "frontend/src/WorkspacePage.tsx#Pult": "00750e2f02ef",

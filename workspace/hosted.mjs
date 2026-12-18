@@ -89,6 +89,9 @@ class Chat {
     // during a turn, each sent once the turn before it ends.
     this.prompts = 0;
     this.held = [];
+    this.turn = null;
+    this.spoken = 0;
+    this.timing = new Map();
     // Each message written to it by the command that carried it, which it may still withdraw.
     this.queued = new Map();
     // What it says in a turn Ponistra asked of it (`written`), its words after its last tool.
@@ -103,6 +106,13 @@ class Chat {
   /** From a message written to it until it ends the turn that message began. */
   get answering() {
     return this.prompts > 0 || this.held.length > 0;
+  }
+
+  delivered(id, route) {
+    const sample = this.timing.get(id);
+    if (!sample) return;
+    sample.delivered = true;
+    console.log(`${this.engine} command ${sample.command} ${route} after ${Math.round(performance.now() - sample.start)} ms`);
   }
 
   waits(asked, reply) {
@@ -240,11 +250,24 @@ const updated = ({ sessionId, update }) => {
     chat.configOptions = update.configOptions;
     if (chat.record) chat.record.model = modelIn(update.configOptions) ?? chat.record.model;
   }
+  const text = update?.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string'
+    ? update.content.text : '';
+  const starting = chat && text.trim() && !record?.partial?.text.trim();
   record?.heard(update);
+  if (chat?.timing.size && text.trim()) {
+    for (const [id, sample] of chat.timing) {
+      if (!sample.delivered) continue;
+      console.log(`${chat.engine} command ${sample.command} next assistant text after ${Math.round(performance.now() - sample.start)} ms`);
+      chat.timing.delete(id);
+    }
+  }
+  if (starting) {
+    chat.spoken++;
+    changed();
+  }
   if (chat && chat.writing !== null) {
     if (update?.sessionUpdate === 'tool_call') chat.writing = '';
-    else if (update?.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text' && typeof update.content.text === 'string')
-      chat.writing += update.content.text;
+    else if (text) chat.writing += text;
   }
 };
 
@@ -346,7 +369,34 @@ const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
   });
 };
 
-// A turn of the chat. An engine that reads no message during a turn is given it once the turn ends.
+// Deliver in order even when the previous input found the turn already over. A failed
+// request may actually have landed, so only an explicit promptRequired permits a resend.
+const steer = (chat, engine, prompt, messageId) => {
+  const turn = chat.turn;
+  const entry = { prompt, messageId, sending: true };
+  chat.held.push(entry);
+  const delivery = turn.delivery.then(async () => {
+    if (!chat.held.includes(entry) || hosted.get(chat.session) !== chat) throw new Refusal(409, 'cancelled');
+    if (turn !== chat.turn || chat.held[0] !== entry) {
+      entry.sending = false;
+      return;
+    }
+    try {
+      if (!(await engine.steer(chat.session, prompt))) {
+        if (!chat.held.includes(entry)) throw new Refusal(409, 'cancelled');
+        entry.sending = false;
+      } else {
+        chat.delivered(messageId, 'accepted in turn');
+        chat.record?.said(prompt);
+      }
+    } finally {
+      if (entry.sending && chat.held[0] === entry) chat.held.shift();
+    }
+  });
+  turn.delivery = delivery.catch(() => chat.timing.delete(messageId));
+  return delivery;
+};
+
 // A message the chat takes in, and the reason its turn ended, null for one held until the turn
 // before it ends.
 const sent = (chat, prompt, messageId) => {
@@ -358,10 +408,17 @@ const sent = (chat, prompt, messageId) => {
   }
   if (chat.prompts === 0) chat.account = chat.engine === STANDARD ? accountOf(chat.session) : null;
   chat.prompts++;
+  chat.delivered(messageId, chat.prompts > 1 ? 'sent to queue' : 'sent in new turn');
   chat.limited = null;
   chat.record?.said(prompt);
+  const turn = engine.steering ? { delivery: Promise.resolve() } : null;
+  chat.turn = turn;
   return engine
     .prompt(chat.session, prompt, messageId)
+    .finally(() => {
+      chat.turn = null;
+      return turn?.delivery;
+    })
     .then((answer) => {
       if (answer?._meta?.ponistra?.limited === true) chat.limited = { at: new Date().toISOString(), account: accountOf(chat.session) };
       chat.record?.ended(answer?.stopReason);
@@ -376,6 +433,10 @@ const sent = (chat, prompt, messageId) => {
     .finally(() => {
       chat.prompts--;
       const next = hosted.has(chat.session) ? chat.held.shift() : null;
+      if (!chat.prompts) {
+        for (const [id, sample] of chat.timing) if (sample.delivered) chat.timing.delete(id);
+        if (!next) chat.queued.clear();
+      }
       if (next) sent(chat, next.prompt, next.messageId);
       changed();
       if (Date.now() - measuredAt > MEASURED_AFTER_TURN) void measured();
@@ -490,8 +551,13 @@ export const say = (chat, text, images = [], command = null) => {
     return;
   }
   const messageId = randomUUID();
-  sent(chat, contentOf(text, images), messageId);
-  if (command !== null) chat.queued.set(command, messageId);
+  const prompt = contentOf(text, images);
+  if (command !== null) {
+    chat.queued.set(command, messageId);
+    if (chat.answering) chat.timing.set(messageId, { command, start: performance.now() });
+  }
+  if (command !== null && chat.turn && chat.writing === null) return steer(chat, runningOn(chat), prompt, messageId);
+  sent(chat, prompt, messageId);
 };
 
 /** What the chat at rest writes when Ponistra asks it something of its own, as its last words of
@@ -513,9 +579,10 @@ export const withdraw = async (session, command) => {
   const messageId = chat?.queued.get(command);
   if (!messageId) throw new Refusal(409, 'already_read');
   const held = chat.held.findIndex((each) => each.messageId === messageId);
-  if (held >= 0) chat.held.splice(held, 1);
+  if (held >= 0 && !chat.held[held].sending) chat.held.splice(held, 1);
   else if (!(await runningOn(chat)?.withdraw(session, messageId))) throw new Refusal(409, 'already_read');
   chat.queued.delete(command);
+  chat.timing.delete(messageId);
   changed();
 };
 
@@ -540,6 +607,8 @@ export const interrupt = (session) => {
   const chat = hosted.get(session);
   if (!chat) throw new Refusal(409, 'not_hosted');
   chat.held = [];
+  chat.turn = null;
+  chat.timing.clear();
   runningOn(chat)?.cancel(session);
   if (chat.asked) chat.answered().cancel();
 };
@@ -691,12 +760,15 @@ export const askedOf = (session) => hosted.get(session)?.asked ?? null;
 
 export const isHosted = (session) => hosted.has(session);
 
+export const speaking = (session) => hosted.get(session)?.record?.partial ?? null;
+
 /** The chats this service runs: what each waits on, whether it is in the middle of a turn, which
     the register learns only once the process has registered and read the message, and the account
     that turn runs on, null at rest. */
 export const hostedChats = () =>
-  [...hosted.values()].map(({ session, folder, asked, answering, model, engine, account, configOptions }) => ({
+  [...hosted.values()].map(({ session, folder, asked, answering, model, engine, account, configOptions, spoken }) => ({
     session,
+    spoken,
     folder,
     asked,
     answering,

@@ -99,6 +99,7 @@ import {
   rename,
   resumed,
   say,
+  speaking,
   signedIn,
   signIn,
   spent,
@@ -1387,7 +1388,7 @@ const carry = async (command) => {
     if (command.kind === 'rename') rename(chat, command.text);
     else if (command.kind === 'model') choose(chat, command.text);
     else if (command.kind === 'effort') effortChosen(chat, command.text);
-    else say(chat, command.text, command.images ?? [], command.id);
+    else await say(chat, command.text, command.images ?? [], command.id);
     settle(command, 'done');
   } catch (error) {
     if (!(error instanceof Refusal)) console.error(`the command ${command.id} failed`, error);
@@ -2048,7 +2049,7 @@ const carriedOut = async (given) => {
     const said = waiting?.kind === 'say' && (waiting.state === 'sent' || waiting.state === 'done');
     const held = waiting?.state === 'waiting' && (waiting.kind === 'chat' || waiting.kind === 'restart');
     if (!said && !held) throw new Refusal(404, 'no_condition');
-    if (said && waiting.state === 'done') await withdraw(waiting.session, waiting.id);
+    if (said && (waiting.state === 'done' || carrying.has(waiting.id))) await withdraw(waiting.session, waiting.id);
     settle(waiting, 'failed', 'cancelled');
     command = { ...command, folder: waiting.folder, text, state: 'done' };
   } else if (kind === 'say' || kind === 'rename' || kind === 'model' || kind === 'effort') {
@@ -2159,6 +2160,11 @@ const chatAt = (id, place = {}) => {
   if (!transcript || !existsSync(transcript)) throw new Refusal(404, 'no_chat');
   const size = statSync(transcript).size;
   const page = pageOf(transcript, size, place);
+  const partial = place.before === undefined && speaking(id);
+  if (partial) {
+    const text = plain(partial.text);
+    if (text) page.said.push({ ...partial, text });
+  }
   // A question still waiting stands in the chat's own form for its answer, not twice.
   if (live?.questions && page.said.at(-1)?.asking) page.said.pop();
   page.said = page.said.map(({ asking, ...each }) => each);
@@ -2370,7 +2376,7 @@ const shown = (live) =>
     { ...usageOf(), at: null },
     modelsOf(),
     enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
-    hostedChats().map(({ session, model, effort }) => [session, model, effort]),
+    hostedChats().map(({ session, model, effort, spoken }) => [session, model, effort, spoken]),
     accountsListed(),
     treesRead,
   ]);

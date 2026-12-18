@@ -67,6 +67,10 @@ export class Record {
     return this.loading ?? this.file;
   }
 
+  get partial() {
+    return !this.loading && this.telling?.role === 'assistant' ? this.telling : null;
+  }
+
   write(entry) {
     appendFileSync(this.writing, `${JSON.stringify({ ...entry, sessionId: this.session, timestamp: entry.timestamp ?? now() })}\n`);
   }
@@ -111,7 +115,7 @@ export class Record {
       case 'agent_message_chunk': {
         const role = update.sessionUpdate === 'user_message_chunk' ? 'user' : 'assistant';
         if (this.telling?.role !== role) this.flush();
-        this.telling ??= { role, text: '' };
+        this.telling ??= { role, text: '', at: now() };
         this.telling.text += textOf(update.content);
         return;
       }
