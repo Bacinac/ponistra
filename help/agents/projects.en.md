@@ -186,7 +186,7 @@ A round is a set of chats in one project that the coordinator opened at once, ea
 - {t:workspace.state.background}: the agent finished its turn, but a command it started in the background, such as a check or another Claude Code, still runs.
 - {t:workspace.state.waiting}: the agent waits for your answer or permission. Hold the pointer over the mark to see what it waits for.
 - {t:workspace.state.idle}: the agent has finished and waits for the next message.
-- {t:workspace.state.done}: a chat of a round at rest said with Ponistra's tool `report_to_round` that its task is done. What it reported stands under its row.
+- {t:workspace.state.done}: a chat of a round at rest said with Ponistra's tool `report_to_round` that its task is done. What it reported stands under its row. Two minutes after it reported and went quiet the workspace stops it, so a round that takes long holds no chat that only waits, and a restart of the workspace does not start it again; it stays in its round, and a message from you or its coordinator starts it anew.
 - {t:workspace.state.unreported}: a chat of a round at rest has not said where its task stands. Each chat of a round is told with its task to report when it is done or needs your decision, whichever engine runs it; one that reported it waits for your decision shows {t:workspace.state.waiting}, with what it waits for under its row. Once it works again, it shows its work until it rests.
 - {t:workspace.state.closed}: the chat runs neither in the workspace nor in a terminal.
 - {t:workspace.state.cut}: the chat stopped before it answered, as a restart of the workspace, an error or {t:workspace.stop} cut its step short. It is not done until it answers.

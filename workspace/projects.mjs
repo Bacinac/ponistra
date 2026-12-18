@@ -1116,6 +1116,29 @@ const led = () => {
   }
 };
 
+// A chat of an open round that reported its task done and has rested a while no longer runs, so a
+// long round holds no process for it and a restart does not start it again; the round keeps it on
+// the page with its report, and a message to it (send_message) starts it anew.
+const ending = new Set();
+const rested = (live) => {
+  const settled = Date.now() - SETTLED;
+  for (const { round } of roundFiles()) {
+    if (round.closed || !round.started) continue;
+    for (const chat of round.chats) {
+      const id = chat?.sessionId;
+      if (chat?.report?.state !== 'done' || !(Date.parse(chat.report.at) < settled)) continue;
+      if (ending.has(id) || !isHosted(id) || live.get(id)?.state !== 'idle' || askedOf(id)) continue;
+      const transcript = transcriptOf(keptAt(round.folder, id), id);
+      if (existsSync(transcript) && statSync(transcript).mtimeMs > settled) continue;
+      ending.add(id);
+      console.log(`the chat ${id} of ${round.round} is done: ending it`);
+      ended(id)
+        .catch((error) => console.error(`the done chat ${id} of ${round.round} did not end`, error))
+        .finally(() => ending.delete(id));
+    }
+  }
+};
+
 // What a restart of the workspace cut short in a round goes on once it runs again: each chat of an
 // open round started, and its coordinator until it says it has done the round, unless its owner
 // stopped it or the weekly limit holds it.
@@ -2393,6 +2416,7 @@ const tell = async () => {
     for (const command of deferred()) void carry(command);
     restartedWhenQuiet();
     const live = running();
+    rested(live);
     now = shown(live);
     moved = commandFiles().filter((command) => reported.get(command.id) !== movedTo(command));
   } catch (error) {
@@ -2498,6 +2522,7 @@ followMemory();
 setInterval(() => {
   try {
     if (awaited()) waiting ??= setTimeout(tell, QUIET);
+    rested(running());
     called();
     restartedWhenQuiet();
   } catch (error) {

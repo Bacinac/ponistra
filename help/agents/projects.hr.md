@@ -186,7 +186,7 @@ Krug je skup razgovora u jednom projektu koje je koordinator otvorio odjednom, s
 - {t:workspace.state.background}: agent je završio potez, ali naredba koju je pokrenuo u pozadini, recimo provjera ili drugi Claude Code, još radi.
 - {t:workspace.state.waiting}: agent čeka vaš odgovor ili dopuštenje. Ako zadržite pokazivač na oznaci, piše što čeka.
 - {t:workspace.state.idle}: agent je završio i čeka sljedeću poruku.
-- {t:workspace.state.done}: razgovor kruga koji miruje javio je Ponistrinim alatom `report_to_round` da mu je zadatak gotov. Što je javio, stoji ispod njegova retka.
+- {t:workspace.state.done}: razgovor kruga koji miruje javio je Ponistrinim alatom `report_to_round` da mu je zadatak gotov. Što je javio, stoji ispod njegova retka. Dvije minute nakon što je javio i utihnuo radni prostor ga zaustavlja, pa krug koji dugo traje ne drži razgovor koji samo čeka, a ponovno pokretanje radnog prostora ga ne pokreće iznova; ostaje u svom krugu, a vaša poruka ili poruka njegova koordinatora ponovno ga pokreće.
 - {t:workspace.state.unreported}: razgovor kruga koji miruje nije javio dokle mu je zadatak. Svaki razgovor kruga uz zadatak dobije uputu da javi kad je gotov ili kad mu treba vaša odluka, na kojem god pogonu radio; onaj koji je javio da čeka vašu odluku pokazuje {t:workspace.state.waiting}, a ispod retka što čeka. Kad ponovno radi, pokazuje rad dok ne stane.
 - {t:workspace.state.closed}: razgovor ne radi ni u radnom prostoru ni u terminalu.
 - {t:workspace.state.cut}: razgovor je stao prije nego što je odgovorio, jer mu je korak prekinuo restart radnog prostora, greška ili {t:workspace.stop}. Nije gotov dok ne odgovori.

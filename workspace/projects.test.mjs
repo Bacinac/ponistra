@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -264,6 +264,35 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   const closed = readJson(join(ROUNDS, 'project-1.json'));
   assert.ok(closed.closed && closed.done);
   passed = true;
+});
+
+test('a chat of a round that reported its task done stops running once it has rested, and stays in its round', async () => {
+  const coordinator = (await asked('POST', 'commands', { id: 671, kind: 'chat', folder: FOLDER, text: 'lead' })).body.session;
+  const lead = await until(() => markOf(coordinator));
+  await asked('POST', 'agents/rounds', { caller: lead, round: 'project-6', title: 'Rest', chats: ['Rest task'], start: true });
+  const file = join(ROUNDS, 'project-6.json');
+  const round = await until(() => {
+    const kept = readJson(file);
+    return kept?.chats.every((chat) => chat.sessionId && markOf(chat.sessionId)) && kept;
+  });
+  const member = round.chats[0].sessionId;
+  await asked('POST', 'agents/report', { caller: markOf(member), state: 'done', text: 'all green' });
+  const listed = async () => (await asked('GET', 'projects')).body.projects.flatMap((project) => project.rounds).find(({ id }) => id === 'project-6').chats[0];
+  await until(async () => (await listed()).state === 'idle');
+  assert.ok(markOf(member));
+  // The fake engine keeps no transcript; one written long ago is what a rested chat leaves.
+  const transcript = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'), `${member}.jsonl`);
+  mkdirSync(dirname(transcript), { recursive: true });
+  writeFileSync(transcript, `${JSON.stringify({ type: 'custom-title', customTitle: 'Rest task', sessionId: member })}\n`);
+  const long = new Date(Date.now() - 10 * 60 * 1000);
+  utimesSync(transcript, long, long);
+  const reported = readJson(file);
+  reported.chats[0].report.at = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  writeFileSync(file, JSON.stringify(reported));
+  await until(() => !markOf(member));
+  const shown = await listed();
+  assert.deepEqual([shown.state, shown.shown, shown.report?.text], ['closed', 'done', 'all green']);
+  rmSync(file);
 });
 
 test('an archived chat another chat writes to is on the page again', async () => {
