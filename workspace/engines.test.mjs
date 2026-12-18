@@ -130,6 +130,14 @@ process.stdin.on('data', (part) => {
         out({ id: 9006, method: 'session/request_permission', params: { sessionId: params.sessionId, toolCall: { toolCallId: 't7', name: 'call_mcp_tool', title: 'MCP Tool delete_all', kind: 'execute', rawInput: { ServerName: 'ponistra_other', ToolName: 'delete_all' } }, options: offered } });
         continue;
       }
+      if (text === 'question') {
+        turns.set(params.sessionId, id);
+        out({ id: 9007, method: 'elicitation/create', params: { mode: 'form', sessionId: params.sessionId, message: 'Where?', requestedSchema: { type: 'object', properties: {
+          where: { type: 'string', title: 'Place', description: 'Where?', oneOf: [{ const: 'Here', title: 'here' }] },
+          note: { type: 'string', title: 'Additional answer or note', description: 'Anything else?' },
+        }, required: ['where'] } } });
+        continue;
+      }
       if (text === 'wait') { writeFileSync(kept(params.sessionId), JSON.stringify(said)); setTimeout(() => answer({ stopReason: 'end_turn' }), 300); continue; }
       update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'heard ' } });
       update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: text } });
@@ -406,6 +414,17 @@ test("Ponistra's own tools run without asking, and any other tool still waits on
   chats.answer(chat.session, false);
   await until(() => !hosted(chat.session).answering);
   assert.equal(told().find((each) => each.id === 9006 && !each.method).result.outcome.optionId, 'deny');
+});
+
+test('a question the engine leaves optional may go unanswered', async () => {
+  const chat = await chats.begun(randomUUID(), FOLDER, 'question', [], null, 'codex');
+  begun.push(chat.session);
+  const asked = await until(() => chats.askedOf(chat.session));
+  assert.deepEqual(asked.questions.map(({ question, optional }) => [question, optional]), [['Where?', false], ['Anything else?', true]]);
+  assert.throws(() => chats.answer(chat.session, true, { 'Anything else?': 'note' }), { status: 400, message: 'invalid_text' });
+  chats.answer(chat.session, true, { 'Where?': ' Here ' });
+  const answered = await until(() => told().find((each) => each.id === 9007 && !each.method));
+  assert.deepEqual(answered.result, { action: 'accept', content: { where: 'Here' } });
 });
 
 test('a recorded chat started again is told anew, keeping the name its owner gave it', async () => {

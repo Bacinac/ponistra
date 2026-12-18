@@ -41,7 +41,7 @@ The chats run on Claude Code (Anthropic), Codex (OpenAI) or Antigravity (Google)
 3. To a permission, press {t:workspace.yes} or {t:workspace.no}.
 4. A chat asking you questions with offered answers has no buttons there, but a red mark with the number of its questions (Questions for you: 2). Click the chat or the mark and the questions appear in the conversation, each on its own: a heading, the question and a button for each offered answer, its description below it.
 5. Press an answer to each question. Where more than one answer may be chosen, each press turns one on or off. Instead of an offered answer you can type your own into the field {t:workspace.ownAnswer} below the question.
-6. Once every question has an answer, press {t:workspace.sendAnswers}. The question then stays in the conversation as the agent's words, with its heading and the offered answers, and your answer below it.
+6. Once every question that needs one has an answer, press {t:workspace.sendAnswers}. A question the engine leaves optional, as Codex leaves its field for a further answer or note, may stay unanswered. The question then stays in the conversation as the agent's words, with its heading and the offered answers, and your answer below it.
 
 The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also stand in the conversation when a waiting chat is selected.
 
@@ -119,7 +119,7 @@ Going to {t:rail.projects} again brings that same window forward rather than ope
 
 1. On the {t:rail.projects} page press the {t:workspace.terminal.open} icon to the right of the project's name.
 2. If you have not confirmed who you are in the last 8 hours, confirm it.
-3. The terminal opens in the chat's place, in the project's folder. Type commands as in any terminal; Ctrl+C stops a command and Ctrl+V pastes. A right click also pastes the clipboard's text, and when something in the terminal is selected, copies the selection.
+3. The terminal opens in the chat's place, in the project's folder. Once you pick a chat of another project, the terminal is that project's. Type commands as in any terminal; Ctrl+C stops a command and Ctrl+V pastes. A right click also pastes the clipboard's text, and when something in the terminal is selected, copies the selection.
 4. The {t:workspace.view.terminal} button at the top (on a phone in the {t:workspace.view.more} menu) brings the terminal back while you look at a chat or the memory; a command in it keeps running meanwhile.
 5. {t:workspace.terminal.close} at the right above the terminal closes it and ends the shell with everything started in it.
 

@@ -316,21 +316,21 @@ const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
   const chat = hosted.get(sessionId);
   if (mode !== 'form' || !chat) return { action: 'decline' };
   const fields = Object.entries(requestedSchema?.properties ?? {});
-  const questions = fields.map(([, field]) => questionOf(field));
+  const required = Array.isArray(requestedSchema?.required) ? requestedSchema.required : [];
+  const questions = fields.map(([key, field]) => ({ ...questionOf(field), optional: !required.includes(key) }));
   return new Promise((resolve) => {
     const answer = (yes, answers, words) => {
-      const asked = questions.map(({ question }) => question);
-      if (words) answers = Object.fromEntries(asked.map((question) => [question, words]));
+      if (words) answers = Object.fromEntries(questions.filter(({ optional }) => !optional).map(({ question }) => [question, words]));
       if (!answers) throw new Refusal(409, 'questions');
-      if (asked.some((question) => typeof answers[question] !== 'string' || !answers[question].trim()))
-        throw new Refusal(400, 'invalid_text');
+      const givenTo = ({ question }) => (typeof answers[question] === 'string' ? answers[question].trim() : '');
+      if (questions.some((asked) => !asked.optional && !givenTo(asked))) throw new Refusal(400, 'invalid_text');
       chat.answered();
       resolve({
         action: 'accept',
         content: Object.fromEntries(
-          fields.map(([key, field], at) => {
-            const given = answers[asked[at]].trim();
-            return [key, field?.type === 'array' ? [given] : given];
+          fields.flatMap(([key, field], at) => {
+            const given = givenTo(questions[at]);
+            return given ? [[key, field?.type === 'array' ? [given] : given]] : [];
           }),
         ),
       });

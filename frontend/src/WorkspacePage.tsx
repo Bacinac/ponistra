@@ -115,6 +115,7 @@ interface Question {
   header: string;
   options: { label: string; description: string }[];
   multiSelect: boolean;
+  optional?: boolean;
 }
 
 interface Chat {
@@ -1856,7 +1857,7 @@ function answered(text: string): string {
 }
 
 /** The questions a waiting chat asks, each with its choices to press, or the owner's own words,
- * sent once each has its answer. */
+ * sent once each the engine requires has its answer. */
 function Questions({ session, questions }: { session: string; questions: Question[] }) {
   const { t } = useI18n();
   const answering = useCommand();
@@ -1864,7 +1865,7 @@ function Questions({ session, questions }: { session: string; questions: Questio
   const [own, setOwn] = useState<Record<string, string>>({});
   const answerOf = (asked: Question) =>
     own[asked.question]?.trim() || (chosen[asked.question] ?? []).join(', ');
-  const ready = questions.every((asked) => answerOf(asked));
+  const ready = questions.every((asked) => asked.optional || answerOf(asked));
   const choose = (asked: Question, label: string) => {
     const was = chosen[asked.question] ?? [];
     const now = asked.multiSelect
@@ -1882,7 +1883,9 @@ function Questions({ session, questions }: { session: string; questions: Questio
         event.preventDefault();
         if (!ready) return;
         const answers = Object.fromEntries(
-          questions.map((asked) => [asked.question, answerOf(asked)]),
+          questions
+            .map((asked) => [asked.question, answerOf(asked)])
+            .filter(([, answer]) => answer),
         );
         answering.mutate({ kind: 'answer', session, text: JSON.stringify(answers) });
       }}
@@ -3078,6 +3081,16 @@ function Pult({
   const chosen: Viewed | null =
     known.get(picked ?? latest(projects) ?? '') ??
     (past && past.id === picked ? pastOf(past) : null);
+  // The terminal is the open chat's project's; a project's shell outlives the panel (Terminal.tsx).
+  const chatProject = chosen ? (known.get(chosen.id)?.project ?? null) : null;
+  const chatFolder = chatProject?.path ?? null;
+  const chatProjectName = chatProject ? named(chatProject.name ?? '') : '';
+  useEffect(() => {
+    if (chatFolder === null) return;
+    setTerminal((now) =>
+      now && now.folder !== chatFolder ? { folder: chatFolder, name: chatProjectName } : now,
+    );
+  }, [chatFolder, chatProjectName]);
   const waiting = [...known.values()].filter((chat) => chat.state === 'waiting').length;
   const listed = commands.data?.commands ?? [];
   const proposals = useMemoryWaiting();

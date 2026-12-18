@@ -240,6 +240,7 @@ test('questions are answered each on its own, or all by the owner’s words', as
       { label: 'No', description: 'stop' },
     ],
     multiSelect: false,
+    optional: false,
   });
   assert.throws(() => chats.answer(session, true), { status: 409, message: 'questions' });
   assert.throws(() => chats.answer(session, true, { 'Go on?': 'Yes' }), { status: 400, message: 'invalid_text' });

@@ -3,6 +3,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { open, serve } from './testing';
 
+vi.mock('./Terminal', () => ({
+  TerminalPanel: ({ name }: { name: string }) => <p>{`Terminal: ${name}`}</p>,
+}));
+
 const MEMBER = {
   name: null,
   hosted: false,
@@ -1545,6 +1549,71 @@ test('a chat asking questions is marked atop the list and answered one question 
       },
     ]),
   );
+});
+
+test('a question the engine leaves optional may go unanswered', async () => {
+  const asked: Asked[] = [];
+  const [general, alpha] = PROJECTS.projects;
+  const questioned = {
+    ...ROUND,
+    chats: ROUND.chats.map((chat) =>
+      chat.id === 'two'
+        ? {
+            ...chat,
+            waitingFor: 'AskUserQuestion',
+            questions: [ASKED[0], { ...ASKED[1], optional: true }],
+          }
+        : chat,
+    ),
+  };
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [general, { ...alpha, rounds: [questioned] }],
+    }),
+  });
+  const { user } = open('/workspace?chat=two', OWNER);
+  const chat = await screen.findByRole('region', { name: 'Razgovor' });
+  const send = await within(chat).findByRole('button', { name: 'Pošalji odgovore' });
+  expect(send).toHaveProperty('disabled', true);
+  const push = within(chat).getByRole('group', { name: /Pushati sada\?/ });
+  await user.click(within(push).getByRole('button', { name: /Pushaj/ }));
+  await user.click(send);
+  await waitFor(() =>
+    expect(asked).toEqual([
+      {
+        kind: 'answer',
+        session: 'two',
+        text: JSON.stringify({ 'Pushati [sada](https://example.org/p/1)?': 'Pushaj' }),
+      },
+    ]),
+  );
+});
+
+test("the terminal is the open chat's project's", async () => {
+  const [general, alpha] = PROJECTS.projects;
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [
+        {
+          ...general,
+          chats: [{ ...CHAT, id: 'home', title: 'Kućni poslovi', at: AT, open: true }],
+        },
+        alpha,
+      ],
+    }),
+  });
+  const { user } = open('/workspace?chat=busy', OWNER);
+  const inAlpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.click(within(inAlpha).getByRole('button', { name: 'Otvori terminal' }));
+  await screen.findByText('Terminal: Alpha');
+  const inGeneral = screen.getByRole('region', { name: 'Općenito' });
+  await user.click(within(inGeneral).getByRole('button', { name: /Kućni poslovi/ }));
+  await user.click(screen.getByRole('button', { name: 'Terminal' }));
+  await screen.findByText('Terminal: Općenito');
+  expect(screen.queryByText('Terminal: Alpha')).toBeNull();
 });
 
 test('a notification of a waiting chat opens that chat', async () => {

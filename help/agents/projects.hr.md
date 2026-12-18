@@ -41,7 +41,7 @@ Razgovore vodi Claude Code (Anthropic), Codex (OpenAI) ili Antigravity (Google).
 3. Na dopuštenje pritisnite {t:workspace.yes} ili {t:workspace.no}.
 4. Razgovor koji vam postavlja pitanja s ponuđenim odgovorima ondje nema gumba, nego crvenu oznaku s brojem pitanja (Pitanja za vas: 2). Kliknite razgovor ili oznaku i pitanja se pojave u razgovoru, svako za sebe: naslov, pitanje i po jedan gumb za svaki ponuđeni odgovor, s njegovim opisom ispod.
 5. Na svako pitanje pritisnite odgovor. Gdje se smije odabrati više odgovora, svaki pritisak uključuje ili isključuje jedan. Umjesto ponuđenog odgovora možete upisati svoj u polje {t:workspace.ownAnswer} ispod pitanja.
-6. Kad svako pitanje ima odgovor, pritisnite {t:workspace.sendAnswers}. Pitanje zatim ostaje u razgovoru kao riječi agenta, s naslovom i ponuđenim odgovorima, a ispod njega vaš odgovor.
+6. Kad svako pitanje koje ga traži ima odgovor, pritisnite {t:workspace.sendAnswers}. Pitanje koje pogon ostavlja neobaveznim, kao što Codex ostavlja svoje polje za dodatni odgovor ili napomenu, može ostati bez odgovora. Pitanje zatim ostaje u razgovoru kao riječi agenta, s naslovom i ponuđenim odgovorima, a ispod njega vaš odgovor.
 
 Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgovoru kad je odabran razgovor koji čeka.
 
@@ -119,7 +119,7 @@ Ponovni odlazak na {t:rail.projects} dovodi taj isti prozor u prvi plan, umjesto
 
 1. Na stranici {t:rail.projects} pritisnite ikonu {t:workspace.terminal.open} desno od imena projekta.
 2. Ako u zadnjih 8 sati niste potvrdili tko ste, potvrdite to.
-3. Terminal se otvara na mjestu razgovora, u mapi projekta. Tipkajte naredbe kao u svakom terminalu; Ctrl+C prekida naredbu, a Ctrl+V lijepi. I desni klik lijepi tekst iz međuspremnika, a kad je u terminalu nešto označeno, kopira označeno.
+3. Terminal se otvara na mjestu razgovora, u mapi projekta. Čim odaberete razgovor drugog projekta, terminal je tog projekta. Tipkajte naredbe kao u svakom terminalu; Ctrl+C prekida naredbu, a Ctrl+V lijepi. I desni klik lijepi tekst iz međuspremnika, a kad je u terminalu nešto označeno, kopira označeno.
 4. Gumb {t:workspace.view.terminal} na vrhu (na telefonu u izborniku {t:workspace.view.more}) vraća terminal dok gledate razgovor ili memoriju; naredba u njemu za to vrijeme radi dalje.
 5. {t:workspace.terminal.close} desno iznad terminala zatvara ga i završava ljusku sa svime što je u njoj pokrenuto.
 
