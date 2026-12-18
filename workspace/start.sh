@@ -15,8 +15,12 @@ if [ ! -x "$HOME/.local/bin/claude" ]; then
 fi
 # Codex and its ACP adapter do not update themselves: once the owner has signed in to Codex, each
 # start brings them to their latest releases before any chat of theirs starts again.
+# Zed's adapter, deprecated for ACP's own, holds the same command name, so it leaves first.
 if [ -x "$HOME/.local/bin/codex-acp" ]; then
-	npm install --global --prefix "$HOME/.local" --no-audit --no-fund @openai/codex@latest @zed-industries/codex-acp@latest >/dev/null \
+	if [ -d "$HOME/.local/lib/node_modules/@zed-industries/codex-acp" ]; then
+		npm uninstall --global --prefix "$HOME/.local" --no-audit --no-fund @zed-industries/codex-acp >/dev/null
+	fi
+	npm install --global --prefix "$HOME/.local" --no-audit --no-fund @openai/codex@latest @agentclientprotocol/codex-acp@latest >/dev/null \
 		|| echo "start: Codex did not update; its chats run on the release already installed" >&2
 fi
 [ $# -gt 0 ] || set -- "$HOME"

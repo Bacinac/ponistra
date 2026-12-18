@@ -1,4 +1,4 @@
-// The Codex engine (SA4): OpenAI's Codex CLI and Zed's `codex-acp`, both Apache 2.0, put into the
+// The Codex engine (SA4): OpenAI's Codex CLI and ACP's `codex-acp`, both Apache 2.0, put into the
 // owner's home by npm when the owner first signs in, and updated by start.sh. A chat runs in
 // `codex-acp`, which speaks ACP on its stdio; the account, its plan's limits and the sign-in are
 // Codex's own `codex app-server`, asked by a process of its own that ends once nothing waits on it.
@@ -15,8 +15,8 @@ import { refused, spawned } from './acp.mjs';
 
 const PREFIX = join(homedir(), '.local');
 const BIN = join(PREFIX, 'bin');
-const PACKAGES = ['@openai/codex', '@zed-industries/codex-acp'];
-const ADAPTER = '@zed-industries/codex-acp';
+const PACKAGES = ['@openai/codex', '@agentclientprotocol/codex-acp'];
+const ADAPTER = '@agentclientprotocol/codex-acp';
 const INSTALL_WITHIN = 10 * 60 * 1000;
 const ASKED_WITHIN = 30 * 1000;
 const SIGN_IN_WITHIN = 15 * 60 * 1000;
@@ -25,7 +25,11 @@ const IDLE = 60 * 1000;
 const CALLBACK = { hosts: new Set(['127.0.0.1', 'localhost']), port: '1455', path: '/auth/callback' };
 const WINDOWS = { 300: 'session', 10080: 'week' };
 
-const env = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
+// The adapter would otherwise run the Codex release bundled with it, not the one start.sh updates.
+const env = () => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_'))),
+  CODEX_PATH: join(BIN, 'codex'),
+});
 
 /** The version of `codex-acp` in the home, undefined while it is not there. */
 const installed = () => {
@@ -252,9 +256,9 @@ export const codex = {
   name: 'codex',
   title: 'Codex',
   vendor: 'OpenAI',
-  // Codex's preset that edits the workspace and runs commands, asking only past it, as Claude
-  // Code's auto mode does.
-  mode: 'auto',
+  // Codex's preset that edits the workspace and runs commands, asking only for what its own review
+  // finds unsafe, as Claude Code's auto mode does.
+  mode: 'agent',
   installed,
   install,
   connect,

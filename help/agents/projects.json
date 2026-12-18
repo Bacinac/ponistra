@@ -84,7 +84,7 @@
     "backend/apps/workspace/views.py#worked": "a357db49a901",
     "backend/apps/workspace/views.py#hours": "af06d97e26f6",
     "workspace/worked.mjs": "78d37e311301",
-    "workspace/start.sh": "6b104a334c35",
+    "workspace/start.sh": "d1aa8aabb59b",
     "frontend/src/workspaceWhen.tsx#StartWhen": "3272858a1aba",
     "frontend/src/workspaceWhen.tsx#useWhenText": "3a6fcda156f3",
     "frontend/src/codeEditor.tsx#CodeEditor": "2adca8592f6e",

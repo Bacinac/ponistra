@@ -15,11 +15,11 @@ process.env.HOME = HOME;
 const FOLDER = join(HOME, 'project');
 const LOG = join(HOME, 'log');
 const BIN = join(HOME, '.local/bin');
-const ADAPTER = join(HOME, '.local/lib/node_modules/@zed-industries/codex-acp');
+const ADAPTER = join(HOME, '.local/lib/node_modules/@agentclientprotocol/codex-acp');
 const SIGNED = join(HOME, 'signed');
 const SESSIONS = join(HOME, '.claude', 'sessions');
 for (const folder of [FOLDER, LOG, BIN, ADAPTER, SESSIONS, join(HOME, '.local/share/claude/versions')]) mkdirSync(folder, { recursive: true });
-writeFileSync(join(ADAPTER, 'package.json'), JSON.stringify({ version: '0.16.0' }));
+writeFileSync(join(ADAPTER, 'package.json'), JSON.stringify({ version: '2.16.1' }));
 writeFileSync(join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { ponistra: { type: 'http', url: 'https://ponistra.example/api/mcp', headers: { Authorization: 'Bearer owner' } } } }));
 
 // Claude Code only as far as measuring it goes: it is the engine the service starts with.
@@ -69,7 +69,7 @@ const { join } = require('node:path');
 const LOG = ${JSON.stringify(LOG)};
 const out = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n');
 const options = (mode, model) => [
-  { id: 'mode', name: 'Approval Preset', category: 'mode', type: 'select', currentValue: mode, options: [{ value: 'read-only', name: 'Read Only' }, { value: 'auto', name: 'Default' }] },
+  { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: mode, options: [{ value: 'read-only', name: 'Read-only' }, { value: 'workspace-write', name: 'Workspace access' }, { value: 'agent', name: 'Auto review' }] },
   { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: model, options: [{ value: 'gpt-a', name: 'GPT-A' }, { value: 'gpt-b', name: 'GPT-B' }] },
 ];
 const sessions = new Map();
@@ -313,7 +313,7 @@ test('a chat on Codex runs on the session Codex names, in its auto preset, and i
   const set = told().filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session);
   assert.deepEqual(set.map(({ params }) => [params.configId, params.value]), [
     ['model', 'gpt-b'],
-    ['mode', 'auto'],
+    ['mode', 'agent'],
   ]);
   const lines = recordLines(chat.session);
   assert.deepEqual(lines.find((each) => each.type === 'user').message.content, [{ type: 'text', text: 'hello' }]);
@@ -390,5 +390,5 @@ test('a recorded chat started again is told anew, keeping the name its owner gav
   );
   assert.equal(lines.findLast((each) => each.type === 'custom-title').customTitle, 'Named');
   const set = told().filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session);
-  assert.equal(set.at(-1).params.value, 'auto');
+  assert.equal(set.at(-1).params.value, 'agent');
 });
