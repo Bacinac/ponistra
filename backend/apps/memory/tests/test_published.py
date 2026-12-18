@@ -158,6 +158,25 @@ def test_rules_stand_under_the_tier_of_their_priority_once_they_fall_into_more_t
     ]
 
 
+def test_links_resolve_published_skills_and_qualified_names_only_for_their_reader(owner, scopes):
+    host, project = scopes
+    _rule(owner, project, "gate", "Run checks", load="topic")
+    _fact(owner, host, "log", "Local log")
+    _fact(owner, host, "private", "Restricted", sensitivity="secret")
+    _fact(owner, project, "log", "Another log")
+    source = _fact(owner, project, "links", "[[memory-gate]] [[docker/log]] [[private]]")
+    linked(owner.pk, [source])
+    read = recall.read(owner, None, "ponistra", "links")
+    assert {link["name"]: link["to"] for link in read["links"]} == {
+        "memory-gate": "ponistra/gate",
+        "docker/log": "docker/log",
+        "private": None,
+    }
+    assert recall.health(owner, None, "ponistra")["issues"] == [
+        {"record": "ponistra/links", "issue": "unresolved_link", "link": "private"}
+    ]
+
+
 def test_the_index_takes_what_its_budget_holds_and_counts_the_rest(owner, scopes):
     _, project = scopes
     for number in range(40):

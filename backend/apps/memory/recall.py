@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
 from django.db import transaction
-from django.db.models import Count, F, Max, Q, Sum
+from django.db.models import Count, F, Max, Prefetch, Q, Sum
 from django.utils import timezone
 
 from apps.core.api import Refused
@@ -28,11 +28,10 @@ from .published import (
     plan,
     published,
     publishes,
-    skill_name,
     targets,
     tokens_of,
 )
-from .records import USED_DAYS, fields_of, ranked, used
+from .records import USED_DAYS, fields_of, ranked, skill_name, used
 from .scopes import found as folders_found
 from .scopes import named
 
@@ -88,10 +87,10 @@ def read(
     owner, agent_id: int | None, scope: str | None, name: str, file: str | None = None
 ) -> dict:
     """A record whole, a skill's files named with their size; with `file`, that file's text."""
+    visible = _given(owner.pk, agent_id, LOCAL)
     record = (
-        _given(owner.pk, agent_id, LOCAL)
-        .filter(scope=scope_of(owner, scope), name=name)
-        .prefetch_related("links__target__scope")
+        visible.filter(scope=scope_of(owner, scope), name=name)
+        .prefetch_related(Prefetch("links__target", queryset=visible.only("name", "scope")))
         .first()
     )
     if record is None:
@@ -145,7 +144,7 @@ def health(owner, agent_id: int | None, scope_key: str) -> dict:
     records = (
         visible.filter(_within(layers))
         .defer("body", "files", "words")
-        .prefetch_related("links")
+        .prefetch_related(Prefetch("links__target", queryset=visible.only("name", "scope")))
         .order_by("scope_id", "name")
     )
     issues = []
@@ -166,7 +165,7 @@ def health(owner, agent_id: int | None, scope_key: str) -> dict:
                 issues.append({"record": key, "issue": "same_skill", "other": skills[name]})
             skills[name] = key
         for link in record.links.all():
-            if link.target_id is None:
+            if link.target is None:
                 issues.append({"record": key, "issue": "unresolved_link", "link": link.name})
     return {"records": len(records), "skills": len(skills), "issues": issues}
 

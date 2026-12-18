@@ -7,8 +7,11 @@ from datetime import date, timedelta
 from django.db.models import F, Sum
 from django.utils import timezone
 
-from .models import Imported, Link, Record, Revision, Use
+from .models import SKILL, Imported, Link, Record, Revision, Use
 
+PREFIX = "memory-"
+SKILL_NAME = 64
+SLUG = re.compile(r"[^a-z0-9]+")
 LINK = re.compile(r"\[\[([^\[\]\n|]+?)\]\]")
 
 FIELDS = (
@@ -132,6 +135,14 @@ def _descending(day: str) -> tuple:
     return tuple(-int(part) for part in day.split("-"))
 
 
+def skill_name(record: Record) -> str:
+    """A skill's folder: a skill of everything by its own name, as its owner calls it, every
+    other with the prefix a project's .gitignore names."""
+    if record.scope_id is None and record.kind == SKILL:
+        return record.name
+    return (PREFIX + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
+
+
 def linked(owner_id: int, records: list[Record]) -> None:
     """Each of these records' links as its body names them, then every link of the owner's
     without a target found where it can be: in the record's own scope, among those for
@@ -143,8 +154,15 @@ def linked(owner_id: int, records: list[Record]) -> None:
         for record in records
         for name in dict.fromkeys(found.strip() for found in LINK.findall(record.body))
     )
-    rows = list(Record.objects.filter(owner_id=owner_id).values("pk", "scope", "name"))
+    owned = Record.objects.filter(owner_id=owner_id)
+    rows = list(owned.values("pk", "scope", "scope__key", "name"))
     by_place = {(each["scope"], each["name"]): each["pk"] for each in rows}
+    qualified = {f"{each['scope__key'] or 'general'}/{each['name']}": each["pk"] for each in rows}
+    skills: dict[tuple[int | None, str], list[int]] = {}
+    for skill in owned.filter(
+        grade=Record.Grade.RULE, load=Record.Load.TOPIC, replaced_by__isnull=True
+    ).only("scope", "kind", "name"):
+        skills.setdefault((skill.scope_id, skill_name(skill)), []).append(skill.pk)
     by_name: dict[str, list[int]] = {}
     for each in rows:
         by_name.setdefault(each["name"], []).append(each["pk"])
@@ -160,9 +178,12 @@ def linked(owner_id: int, records: list[Record]) -> None:
     ):
         scope = link.source.scope_id
         named = by_name.get(link.name, [])
+        local = skills.get((scope, link.name), [])
         target = (
             by_place.get((scope, link.name))
+            or qualified.get(link.name)
             or by_place.get((None, link.name))
+            or (local[0] if len(local) == 1 else None)
             or (named[0] if len(named) == 1 else None)
             or by_stem.get((scope, link.name))
         )

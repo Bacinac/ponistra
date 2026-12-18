@@ -15,7 +15,7 @@ from apps.search.text import Folded
 
 from .models import SKILL, Imported, Record, Scope, Unwritten
 from .published import OverBudget, published, publishes
-from .records import fields_of, linked, removed, revised
+from .records import SKILL_NAME, fields_of, linked, removed, revised
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,6 @@ HOOK = 300
 CAUSE = 300
 BODY = 256 * 1024
 # Agent Skills hold a skill's name to 64 characters and its description to 1,024.
-SKILL_NAME = 64
 SKILL_HOOK = 1024
 SKILL_FILES = 64
 SKILL_BYTES = 1024 * 1024

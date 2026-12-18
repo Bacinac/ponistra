@@ -22,7 +22,7 @@ from apps.documents.views import live
 from apps.workspace.remote import FILES_PASSED, asked, put
 
 from .models import SKILL, General, Imported, Record, Scope
-from .records import ranked
+from .records import PREFIX, ranked, skill_name
 
 BYTES_PER_TOKEN = 4
 # Tokens each layer may take: about what each holds now, so that it grows only by curation.
@@ -60,7 +60,6 @@ TOOLS = {
 WORD = re.compile(r"\{\{(\w+)\}\}")
 LOCAL = {Record.Sensitivity.PUBLIC, Record.Sensitivity.INTERNAL}
 SKILLS = {"claude": ".claude/skills", "codex": ".agents/skills"}
-PREFIX = "memory-"
 IGNORED = (
     "CLAUDE.local.md",
     "AGENTS.override.md",
@@ -77,9 +76,7 @@ HOME_SKILLS = (
     (".agents/skills", "codex"),
     (".gemini/config/skills", "codex"),
 )
-SLUG = re.compile(r"[^a-z0-9]+")
 # Agent Skills hold a skill's name to 64 characters and its description to 1,024.
-SKILL_NAME = 64
 SKILL_SAID = 1024
 TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
 TIER_TITLES = [title for _, title in TIERS]
@@ -246,14 +243,6 @@ def _topics(given, scopes: list[Scope | None]) -> list[Record]:
     for record in sorted(found, key=lambda record: order[record.scope_id]):
         kept.setdefault(skill_name(record), record)
     return [record for record in found if kept.get(skill_name(record)) is record]
-
-
-def skill_name(record: Record) -> str:
-    """A skill's folder: a skill of everything by its own name, as its owner calls it, every
-    other with the prefix a project's .gitignore names."""
-    if record.scope_id is None and record.kind == SKILL:
-        return record.name
-    return (PREFIX + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
 
 
 def skill(record: Record, tool: str, name: str) -> str:
