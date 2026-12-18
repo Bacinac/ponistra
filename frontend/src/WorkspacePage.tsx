@@ -130,6 +130,7 @@ interface Chat {
   questions?: Question[] | null;
   context: number | null;
   model: string | null;
+  effort?: string | null;
   engine?: string;
   changes: Changes | null;
   coordinator: string | null;
@@ -151,6 +152,15 @@ interface Model {
   name: string;
   resolved: string;
   standard?: boolean;
+  /** The efforts it may think at, as its engine names them, and the one its chats start at. */
+  efforts?: Effort[];
+  effort?: string | null;
+}
+
+/** An effort a model may think at: its engine's word for it and the name it shows. */
+interface Effort {
+  value: string;
+  name: string;
 }
 
 /** What a chat last said through its hooks: that it answered, or that it waits on its owner. */
@@ -176,6 +186,7 @@ interface Member {
   at: string | null;
   context: number | null;
   model: string | null;
+  effort?: string | null;
   engine?: string;
   changes: Changes | null;
   heard: Heard | null;
@@ -269,6 +280,7 @@ type Kind =
   | 'answer'
   | 'rename'
   | 'model'
+  | 'effort'
   | 'close'
   | 'open'
   | 'archive'
@@ -363,6 +375,7 @@ interface Known {
   waitingFor: string | null;
   questions?: Question[] | null;
   model: string | null;
+  effort?: string | null;
   engine: string;
 }
 
@@ -381,6 +394,7 @@ function pastOf({ id, title, engine }: Link): Viewed {
     hosted: false,
     waitingFor: null,
     model: null,
+    effort: null,
     engine,
   };
 }
@@ -2484,7 +2498,9 @@ function Conversation({
                     ? `${t('tree.rename')}: ${command.text}`
                     : command.kind === 'model'
                       ? `${t('workspace.model')}: ${models.find((model) => model.value === command.text)?.name ?? command.text}`
-                      : command.text}{' '}
+                      : command.kind === 'effort'
+                        ? `${t('workspace.effort')}: ${command.text}`
+                        : command.text}{' '}
               <span className={PROGRESS[command.state].look}>
                 {command.state === 'failed' && command.error
                   ? codeText(command.error, t)
@@ -2551,6 +2567,7 @@ function Conversation({
             ))}
             <div className="ml-auto flex items-center gap-2">
               <ModelChoice chat={chat} models={models} />
+              <EffortChoice chat={chat} models={models} />
               {AT_WORK.has(chat.state) && (
                 <button
                   type="button"
@@ -2600,6 +2617,42 @@ function ModelChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
       disabled={command.isPending || away}
       onChange={(model) => command.mutate({ kind: 'model', session: chat.id, text: model.value })}
     />
+  );
+}
+
+/** The effort the chat thinks at, of those its model offers, which a click changes for its next
+    answer; none is shown for a model that offers no choice. */
+function EffortChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
+  const { t } = useI18n();
+  const command = useCommand();
+  const away = useContext(Away) !== null;
+  const own = models.filter((model) => model.engine === chat.engine);
+  const current =
+    own.find((model) => model.resolved === chat.model) ?? own.find((model) => model.standard);
+  const efforts = current?.efforts ?? [];
+  if (!efforts.length) return null;
+  const value = chat.effort ?? current?.effort ?? '';
+  const name = efforts.find((effort) => effort.value === value)?.name ?? t('workspace.effort.own');
+  return (
+    <Menu
+      trigger={
+        <button
+          type="button"
+          disabled={command.isPending || away}
+          aria-label={`${t('workspace.effort')}: ${name}`}
+          className={small}
+        >
+          {name}
+          <ChevronDown size={12} aria-hidden />
+        </button>
+      }
+    >
+      <MenuChoices
+        value={value}
+        choices={efforts.map((effort) => ({ value: effort.value, label: effort.name }))}
+        onChange={(next) => command.mutate({ kind: 'effort', session: chat.id, text: next })}
+      />
+    </Menu>
   );
 }
 
@@ -2764,6 +2817,7 @@ function knownOf(projects: Project[]): Map<string, Known> {
           waitingFor: member.waitingFor,
           questions: member.questions ?? null,
           model: member.model ?? null,
+          effort: member.effort ?? null,
           engine: member.engine ?? STANDARD,
         });
       }
@@ -2782,6 +2836,7 @@ function knownOf(projects: Project[]): Map<string, Known> {
         waitingFor: chat.waitingFor,
         questions: chat.questions ?? null,
         model: chat.model,
+        effort: chat.effort ?? null,
         engine: chat.engine ?? STANDARD,
       });
     }
@@ -3506,6 +3561,7 @@ function listed(given: Listed): Listed {
         waitingFor: chat.waitingFor ?? null,
         context: chat.context ?? null,
         model: chat.model ?? null,
+        effort: chat.effort ?? null,
         changes: chat.changes ?? null,
       })),
     })),

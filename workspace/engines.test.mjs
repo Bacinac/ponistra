@@ -68,9 +68,11 @@ const { randomUUID } = require('node:crypto');
 const { join } = require('node:path');
 const LOG = ${JSON.stringify(LOG)};
 const out = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n');
-const options = (mode, model) => [
-  { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: mode, options: [{ value: 'read-only', name: 'Read-only' }, { value: 'workspace-write', name: 'Workspace access' }, { value: 'agent', name: 'Auto review' }] },
+const EFFORTS = { 'gpt-a': ['low', 'medium', 'high'], 'gpt-b': ['low', 'medium', 'high', 'xhigh'] };
+const options = (mode, model, effort = 'medium') => [
+  { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: mode, options: [{ group: 'sandbox-modes', name: 'Sandbox Modes', options: [{ value: 'read-only', name: 'Read-only' }, { value: 'workspace-write', name: 'Workspace access' }, { value: 'agent', name: 'Auto review' }] }] },
   { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: model, options: [{ value: 'gpt-a', name: 'GPT-A' }, { value: 'gpt-b', name: 'GPT-B' }] },
+  { id: 'reasoning_effort', name: 'Reasoning effort', category: 'thought_level', type: 'select', currentValue: effort, options: EFFORTS[model].map((value) => ({ value, name: value[0].toUpperCase() + value.slice(1) })) },
 ];
 const sessions = new Map();
 const kept = (id) => join(LOG, 'codex-' + id + '.json');
@@ -97,14 +99,16 @@ process.stdin.on('data', (part) => {
     else if (method === 'session/new' || method === 'session/load' || method === 'session/resume') {
       if (!existsSync(${JSON.stringify(SIGNED)})) { out({ id, error: { code: -32000, message: 'Authentication required' } }); continue; }
       const sessionId = method === 'session/new' ? randomUUID() : params.sessionId;
-      sessions.set(sessionId, { mode: 'read-only', model: 'gpt-a' });
+      sessions.set(sessionId, { mode: 'read-only', model: 'gpt-a', reasoning_effort: 'medium' });
       if (method === 'session/load' && existsSync(kept(sessionId)))
         for (const [kind, text] of JSON.parse(readFileSync(kept(sessionId), 'utf8'))) update(sessionId, { sessionUpdate: kind, content: { type: 'text', text } });
       answer({ ...(method === 'session/new' && { sessionId }), configOptions: options('read-only', 'gpt-a') });
     } else if (method === 'session/set_config_option') {
       const session = sessions.get(params.sessionId);
       session[params.configId] = params.value;
-      answer({ configOptions: options(session.mode, session.model) });
+      // A model thinks at its own default once chosen, as Codex's does.
+      if (params.configId === 'model') session.reasoning_effort = 'medium';
+      answer({ configOptions: options(session.mode, session.model, session.reasoning_effort) });
     } else if (method === 'session/prompt') {
       const text = params.prompt.find((block) => block.type === 'text')?.text ?? '';
       const said = existsSync(kept(params.sessionId)) ? JSON.parse(readFileSync(kept(params.sessionId), 'utf8')) : [];
@@ -269,12 +273,12 @@ test('Codex signs in through the browser, by the address the browser was sent ba
 });
 
 test('The default models are kept, each a model Claude offers or none', () => {
-  assert.deepEqual(chats.defaultsOf(), { chat: null, coordinator: null });
+  assert.deepEqual(chats.defaultsOf(), { chat: null, coordinator: null, efforts: {} });
   assert.throws(() => chats.defaultsChosen({ chat: 'nobody-offers' }), { status: 400, message: 'invalid_model' });
   assert.throws(() => chats.defaultsChosen({ coordinator: 5 }), { status: 400, message: 'invalid_model' });
-  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), { chat: null, coordinator: null });
-  writeFileSync(join(HOME, '.claude', 'ponistra-defaults.json'), JSON.stringify({ chat: 'opus', coordinator: 7 }));
-  assert.deepEqual(chats.defaultsOf(), { chat: 'opus', coordinator: null });
+  assert.deepEqual(chats.defaultsChosen({ coordinator: null }), { chat: null, coordinator: null, efforts: {} });
+  writeFileSync(join(HOME, '.claude', 'ponistra-defaults.json'), JSON.stringify({ chat: 'opus', coordinator: 7, efforts: { 'claude/opus': 'high', 'claude/fable': 3 } }));
+  assert.deepEqual(chats.defaultsOf(), { chat: 'opus', coordinator: null, efforts: { 'claude/opus': 'high' } });
   rmSync(join(HOME, '.claude', 'ponistra-defaults.json'));
 });
 
@@ -327,8 +331,39 @@ test('a chat on Codex runs on the session Codex names, in its auto preset, and i
   assert.deepEqual([end.message.stop_reason, end.message.usage], ['end_turn', { input_tokens: 1234 }]);
   assert.equal(chats.engineFound(FOLDER, chat.session), 'codex');
   const { mark: _mark, ...kept } = JSON.parse(readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8')).find((each) => each.session === chat.session);
-  assert.deepEqual(kept, { session: chat.session, folder: FOLDER, model: 'gpt-b', engine: 'codex' });
+  assert.deepEqual(kept, { session: chat.session, folder: FOLDER, model: 'gpt-b', effort: null, engine: 'codex' });
   assert.throws(() => chats.choose(chat, 'opus'), { status: 400, message: 'invalid_model' });
+});
+
+test("a chat thinks at its model's default effort, at the one its owner chooses, and keeps it on another model that offers it", async () => {
+  const efforts = (model) => chats.modelsOf().find((each) => each.engine === 'codex' && each.value === model)?.efforts.map(({ value }) => value);
+  await until(() => efforts('gpt-a')?.length && efforts('gpt-b')?.length);
+  assert.deepEqual([efforts('gpt-a'), efforts('gpt-b')], [['low', 'medium', 'high'], ['low', 'medium', 'high', 'xhigh']]);
+  assert.throws(() => chats.defaultsChosen({ efforts: { 'codex/gpt-a': 'xhigh' } }), { status: 400, message: 'invalid_effort' });
+  assert.throws(() => chats.defaultsChosen({ efforts: { 'nobody/gpt-a': 'low' } }), { status: 400, message: 'invalid_effort' });
+  chats.defaultsChosen({ efforts: { 'codex/gpt-b': 'xhigh' } });
+  assert.equal(chats.modelsOf().find((each) => each.engine === 'codex' && each.value === 'gpt-b').effort, 'xhigh');
+  const chat = await chats.begun(randomUUID(), FOLDER, 'hello', [], 'gpt-b', 'codex');
+  begun.push(chat.session);
+  await until(() => hosted(chat.session) && !hosted(chat.session).answering);
+  const set = () =>
+    told()
+      .filter((each) => each.method === 'session/set_config_option' && each.params.sessionId === chat.session)
+      .map(({ params }) => [params.configId, params.value]);
+  assert.deepEqual(set(), [['model', 'gpt-b'], ['mode', 'agent'], ['reasoning_effort', 'xhigh']]);
+  assert.equal(hosted(chat.session).effort, 'xhigh');
+  assert.throws(() => chats.effortChosen(chat, 'ultra'), { status: 400, message: 'invalid_effort' });
+  chats.effortChosen(chat, 'high');
+  await until(() => hosted(chat.session).effort === 'high');
+  // gpt-a offers the chat's own effort too, so the chat keeps it there.
+  chats.choose(chat, 'gpt-a');
+  await until(() => set().length === 6);
+  assert.deepEqual(set().slice(3), [['reasoning_effort', 'high'], ['model', 'gpt-a'], ['reasoning_effort', 'high']]);
+  await until(() => hosted(chat.session).effort === 'high' && hosted(chat.session).model === 'gpt-a');
+  const { mark: _mark, ...kept } = JSON.parse(readFileSync(join(HOME, '.claude', 'ponistra-hosted.json'), 'utf8')).find((each) => each.session === chat.session);
+  assert.deepEqual(kept, { session: chat.session, folder: FOLDER, model: 'gpt-a', effort: 'high', engine: 'codex' });
+  chats.defaultsChosen({ efforts: { 'codex/gpt-b': null } });
+  assert.deepEqual(chats.defaultsOf().efforts, {});
 });
 
 test('a message to Codex while it works waits for its turn to end, and may be withdrawn till then', async () => {

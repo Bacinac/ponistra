@@ -23,6 +23,7 @@ const ENDED_WITHIN = 10 * 1000;
 const ENDED_BY_US = 143;
 const TOOL = 120;
 const WITHDRAW_WAIT = 5000;
+const EFFORT_WAIT = 10 * 1000;
 // The panel's own start (Claude Code's extension), without its debugging.
 const ARGS = [
   '--output-format', 'stream-json',
@@ -175,6 +176,7 @@ class Session {
     this.id = id;
     this.folder = folder;
     this.model = model;
+    this.effort = null;
     this.servers = servers;
     this.child = null;
     this.account = null;
@@ -221,9 +223,12 @@ let models = [];
 
 const update = (session, update) => client?.notify(METHODS.update, { sessionId: session.id, update });
 
+// The session's effort as ACP's thought level, of those its model offers; null until one is set
+// here, Claude Code then thinking at its settings' own.
 const configOptionsOf = (session) => {
   if (!models.length) return null;
   const standard = models.find((model) => model.standard)?.value ?? models[0].value;
+  const efforts = models.find(({ value }) => value === (session.model ?? standard))?.efforts ?? [];
   return [
     {
       id: 'model',
@@ -233,6 +238,9 @@ const configOptionsOf = (session) => {
       currentValue: session.model ?? standard,
       options: models.map(({ value, name }) => ({ value, name })),
     },
+    ...(efforts.length
+      ? [{ id: 'effort', name: 'Effort', category: 'thought_level', type: 'select', currentValue: session.effort ?? null, options: efforts }]
+      : []),
   ];
 };
 
@@ -382,8 +390,8 @@ const mcpConfigOf = (servers) => {
 
 // The session's process on the account it is kept to, else the one chats run on now.
 const run = (session, fresh) => {
-  const { id, folder, model, servers } = session;
-  const chosen = model ? [`--model=${model}`] : [];
+  const { id, folder, model, effort, servers } = session;
+  const chosen = [...(model ? [`--model=${model}`] : []), ...(effort ? [`--effort=${effort}`] : [])];
   const account = accountOf(id);
   const child = spawn(agent(), [...ARGS, ...chosen, ...mcpConfigOf(servers), fresh ? `--session-id=${id}` : `--resume=${id}`], {
     cwd: folder,
@@ -424,8 +432,9 @@ const run = (session, fresh) => {
   });
 };
 
-const started = (id, folder, fresh, model = null, servers = []) => {
+const started = (id, folder, fresh, model = null, servers = [], effort = null) => {
   const session = new Session(id, folder, model, servers);
+  session.effort = effort;
   sessions.set(id, session);
   run(session, fresh);
   return session;
@@ -505,9 +514,12 @@ const modelsFrom = (response) => {
   const standard = given.find(({ value }) => value === 'default')?.resolvedModel;
   return given
     .filter(({ value }) => typeof value === 'string' && value !== 'default' && !value.startsWith('claude-'))
-    .map(({ value, displayName, resolvedModel }) => {
+    .map(({ value, displayName, resolvedModel, supportedEffortLevels }) => {
       const resolved = String(resolvedModel ?? value);
-      return { value, name: String(displayName ?? value), resolved, standard: resolved === standard };
+      const efforts = (Array.isArray(supportedEffortLevels) ? supportedEffortLevels : [])
+        .filter((level) => typeof level === 'string' && level)
+        .map((level) => ({ value: level, name: level[0].toUpperCase() + level.slice(1) }));
+      return { value, name: String(displayName ?? value), resolved, standard: resolved === standard, efforts };
     });
 };
 
@@ -650,23 +662,23 @@ const initialize = () => {
 };
 
 const newSession = ({ cwd, mcpServers, _meta }) => {
-  const { sessionId = randomUUID(), model = null } = _meta?.ponistra ?? {};
+  const { sessionId = randomUUID(), model = null, effort = null } = _meta?.ponistra ?? {};
   if (!SESSION.test(sessionId)) throw refused('invalid_session');
   if (sessions.has(sessionId)) throw refused('already_hosted');
-  const session = started(sessionId, cwd, true, model, mcpServers);
+  const session = started(sessionId, cwd, true, model, mcpServers, effort);
   return { sessionId, configOptions: configOptionsOf(session) };
 };
 
 // A session resumed here is taken over from wherever it runs idle; asked not to take over, it is
 // refused while it runs anywhere.
 const resumeSession = async ({ sessionId, cwd, mcpServers, _meta }) => {
-  const { model = null, takeOver = true } = _meta?.ponistra ?? {};
+  const { model = null, effort = null, takeOver = true } = _meta?.ponistra ?? {};
   if (!SESSION.test(sessionId ?? '')) throw refused('invalid_session');
   if (!sessions.has(sessionId)) {
     if (!takeOver && registered().has(sessionId)) throw refused('running_elsewhere');
     if (!(await freed(sessionId))) throw refused('working_elsewhere');
   }
-  const session = sessions.get(sessionId) ?? started(sessionId, cwd, false, model, mcpServers);
+  const session = sessions.get(sessionId) ?? started(sessionId, cwd, false, model, mcpServers, effort);
   return { configOptions: configOptionsOf(session) };
 };
 
@@ -716,7 +728,13 @@ const withdraw = async ({ sessionId, messageId }) => {
 
 const setConfigOption = async ({ sessionId, configId, value }) => {
   const session = sessionOf(sessionId);
-  if (configId !== 'model' || typeof value !== 'string') throw refused('invalid_option');
+  if ((configId !== 'model' && configId !== 'effort') || typeof value !== 'string') throw refused('invalid_option');
+  if (configId === 'effort') {
+    const response = await session.controlled(session.choosing, 'effort', { subtype: 'apply_flag_settings', settings: { effortLevel: value } }, EFFORT_WAIT);
+    if (response?.subtype !== 'success') throw refused(`effort_refused: ${response?.error ?? 'unanswered'}`);
+    session.effort = value;
+    return { configOptions: configOptionsOf(session) };
+  }
   const response = await session.controlled(session.choosing, 'model', { subtype: 'set_model', model: value });
   if (response?.subtype !== 'success') throw refused(`model_refused: ${response?.error ?? 'unanswered'}`);
   session.model = value;

@@ -32,6 +32,7 @@ class Command(models.Model):
         ANSWER = "answer"
         RENAME = "rename"
         MODEL = "model"
+        EFFORT = "effort"
         CLOSE = "close"
         ARCHIVE = "archive"
         RESTART = "restart"

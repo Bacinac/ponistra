@@ -58,14 +58,18 @@ interface Adding {
 export interface Defaults {
   chat: string | null;
   coordinator: string | null;
+  /** The effort each model thinks at unless a chat's owner chose one, by `<engine>/<model>`. */
+  efforts?: Record<string, string>;
 }
 
-/** A model a chat may run on, as the workspace lists it. */
+/** A model a chat may run on, as the workspace lists it, with the efforts it may think at. */
 interface Model {
   engine: string;
   value: string;
   name: string;
   standard?: boolean;
+  efforts?: { value: string; name: string }[];
+  effort?: string | null;
 }
 
 interface Accounts {
@@ -519,6 +523,55 @@ function DefaultModels({ models, defaults }: Pick<Accounts, 'models' | 'defaults
   );
 }
 
+/** The effort each model of a signed-in engine thinks at unless a chat's owner chooses one; none
+    leaves it at its engine's own. */
+function DefaultEfforts({ engines, models }: Pick<Accounts, 'engines' | 'models'>) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const chosen = useMutation({
+    mutationFn: (efforts: Record<string, string | null>) =>
+      postJson<Defaults>('/api/workspace/defaults', { efforts }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
+  });
+  const offered = engines
+    .filter((engine) => engine.signedIn)
+    .map((engine) => ({
+      engine,
+      models: models.filter((model) => model.engine === engine.name && model.efforts?.length),
+    }))
+    .filter(({ models }) => models.length);
+  if (!offered.length) return null;
+  return (
+    <Headed heading={t('workspace.defaults.effort')}>
+      <div className="flex flex-col gap-2">
+        {offered.flatMap(({ engine, models }) =>
+          models.map((model) => (
+            <label key={`${engine.name}/${model.value}`} className={inlineField}>
+              {offered.length > 1 ? `${engine.title} · ${model.name}` : model.name}
+              <select
+                value={model.effort ?? ''}
+                disabled={chosen.isPending}
+                onChange={(event) =>
+                  chosen.mutate({ [`${engine.name}/${model.value}`]: event.target.value || null })
+                }
+                className={compactField}
+              >
+                <option value="">{t('workspace.effort.own')}</option>
+                {model.efforts?.map((effort) => (
+                  <option key={effort.value} value={effort.value}>
+                    {effort.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )),
+        )}
+      </div>
+      {chosen.isError && <p className="text-sm text-danger">{errorMessage(chosen.error, t)}</p>}
+    </Headed>
+  );
+}
+
 /** Settings → Engines: the engines' accounts, each added by its own sign-in, and whether its plan's
     limits stand in the side bar of Projects (SA9). */
 export function EngineAccounts() {
@@ -537,6 +590,7 @@ export function EngineAccounts() {
         <ClaudeAccounts {...accounts.data} />
       )}
       <DefaultModels {...accounts.data} />
+      <DefaultEfforts {...accounts.data} />
     </div>
   );
 }

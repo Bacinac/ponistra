@@ -86,6 +86,8 @@ import {
   begun,
   choose,
   chosenOf,
+  effortChosen,
+  effortOf,
   ended,
   engineFound,
   enginesOf,
@@ -152,8 +154,10 @@ const ASKED = { consolidate: 'objedini', push: 'pushaj' };
 // How a restart goes while chats work: once they finish, or at once.
 const RESTARTS = new Set(['finish', 'force']);
 // What goes into a chat's process, which waits while the chat works in a terminal.
-const CARRIED = new Set(['say', 'rename', 'model', ...Object.keys(ASKED)]);
+const CARRIED = new Set(['say', 'rename', 'model', 'effort', ...Object.keys(ASKED)]);
 const KINDS = new Set([...CARRIED, 'chat', 'answer', 'close', 'archive', 'start', 'auto', 'restart', 'stop', 'move', 'cancel', 'signin', 'account']);
+// An effort as engines name theirs (`high`, `xhigh`), which the chat's engine then checks.
+const EFFORT = /^[a-z][a-z0-9_-]{0,19}$/;
 const HOUR = 60 * 60 * 1000;
 // What Claude Code writes as a compaction begins, the hook that announced it among it.
 const COMPACTION_WRITES = 5000;
@@ -727,6 +731,7 @@ const chatOf = (path, id, live, led, kept = new Set()) => {
     questions: session?.questions ?? null,
     context: contextOf(lines),
     model: modelOf(id, lines),
+    effort: effortOf(id),
     changes: session ? changesOf(path, transcript) : null,
     coordinator: led.get(id) ?? null,
     done: session ? (doneBy().get(id) ?? null) : null,
@@ -811,7 +816,7 @@ const memberOf = (given, live, id, prompt) => {
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
   if (typeof id !== 'string' || !SESSION.test(id))
-    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, changes: null, heard: null };
+    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, effort: null, changes: null, heard: null };
   const folder = keptAt(given, id);
   const transcript = transcriptOf(folder, id);
   const stat = existsSync(transcript) ? statSync(transcript) : null;
@@ -823,6 +828,7 @@ const memberOf = (given, live, id, prompt) => {
     engine: engineFound(folder, id),
     context: contextOf(lines),
     model: modelOf(id, lines),
+    effort: effortOf(id),
     changes: changesOf(folder, transcript),
     heard: heardOf(id, lines),
   };
@@ -1357,6 +1363,7 @@ const carry = async (command) => {
     if (!chat || readJson(commandAt(command.id))?.state !== 'sent') return;
     if (command.kind === 'rename') rename(chat, command.text);
     else if (command.kind === 'model') choose(chat, command.text);
+    else if (command.kind === 'effort') effortChosen(chat, command.text);
     else say(chat, command.text, command.images ?? [], command.id);
     settle(command, 'done');
   } catch (error) {
@@ -2021,11 +2028,12 @@ const carriedOut = async (given) => {
     if (said && waiting.state === 'done') await withdraw(waiting.session, waiting.id);
     settle(waiting, 'failed', 'cancelled');
     command = { ...command, folder: waiting.folder, text, state: 'done' };
-  } else if (kind === 'say' || kind === 'rename' || kind === 'model') {
+  } else if (kind === 'say' || kind === 'rename' || kind === 'model' || kind === 'effort') {
     const session = sessionGiven(given.session);
     const folder = folderOf(session, live);
     if (kind === 'rename') titleGiven(text);
     if (kind === 'model' && modelGiven(text || null, engineFound(folder, session)) === null) throw new Refusal(400, 'invalid_model');
+    if (kind === 'effort' && !EFFORT.test(text)) throw new Refusal(400, 'invalid_effort');
     if (!text) throw new Refusal(400, 'invalid_text');
     command = { ...command, folder, session, text, images: kind === 'say' ? imagesGiven(given.images) : [] };
     if (kind === 'say') undone(session);
@@ -2339,7 +2347,7 @@ const shown = (live) =>
     { ...usageOf(), at: null },
     modelsOf(),
     enginesOf().map(({ name, installed, signedIn, plan, usage, signing, refused }) => [name, installed, signedIn, plan, usage?.windows, usage?.error, signing, refused]),
-    hostedChats().map(({ session, model }) => [session, model]),
+    hostedChats().map(({ session, model, effort }) => [session, model, effort]),
     accountsListed(),
     treesRead,
   ]);

@@ -1104,6 +1104,46 @@ test('the chat shows its model, and a click on it chooses another for its next a
   await waitFor(() => expect(asked).toEqual([{ kind: 'model', session: 'lead', text: 'sonnet' }]));
 });
 
+test('the chat shows the effort it thinks at, and a click on it chooses another its model offers', async () => {
+  const asked: Asked[] = [];
+  const efforts = [
+    { value: 'high', name: 'High' },
+    { value: 'max', name: 'Max' },
+  ];
+  const models = [
+    {
+      engine: 'claude',
+      value: 'opus',
+      name: 'Opus 5.5',
+      resolved: 'claude-opus-5-5',
+      efforts,
+      effort: 'high',
+    },
+    {
+      engine: 'claude',
+      value: 'haiku',
+      name: 'Haiku 5.5',
+      resolved: 'claude-haiku-5-5',
+      efforts: [],
+    },
+  ];
+  const lead = { ...ROUND.coordinator, model: 'claude-opus-5-5', effort: null };
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      models,
+      projects: [{ ...PROJECTS.projects[1], rounds: [{ ...ROUND, coordinator: lead }] }],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const chat = await screen.findByRole('region', { name: 'Razgovor' });
+  await user.click(await within(chat).findByRole('button', { name: 'Razina razmišljanja: High' }));
+  expect(screen.getByRole('menuitemradio', { name: 'High' })).toHaveProperty('ariaChecked', 'true');
+  await user.click(screen.getByRole('menuitemradio', { name: 'Max' }));
+  await waitFor(() => expect(asked).toEqual([{ kind: 'effort', session: 'lead', text: 'max' }]));
+});
+
 const ENGINE = {
   installed: true,
   signedIn: true,

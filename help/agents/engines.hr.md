@@ -36,6 +36,11 @@ Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projeka
 1. Pod {t:workspace.defaults} odaberite {t:workspace.defaults.chat} i {t:workspace.defaults.coordinator} među modelima koje Claude Code nudi. Izbor se sprema odmah.
 2. Novi razgovor bez odabranog modela kreće na modelu za razgovore, a koordinator novog kruga na modelu za koordinatore. Isto vrijedi za razgovore kruga kojima koordinator nije zadao model, za zakazane razgovore i za razgovore koje projekt pozove bez modela.
 
+### Zadana razina razmišljanja
+
+1. Pod {t:workspace.defaults.effort} stoji svaki model prijavljenog pogona koji nudi izbor, s razinama razmišljanja koje podržava, pod imenima koja im daje pogon. Odaberite jednu, ili {t:workspace.effort.own} da model radi na razini koju pogon sam odabere. Izbor se sprema odmah.
+2. Novi razgovor, koordinator kruga, predani razgovor i razgovor kojemu promijenite model rade na zadanoj razini modela na kojemu rade, osim ako je razgovoru u njegovom prikazu odabrana vlastita razina koju model nudi.
+
 ## Kako radi
 
 Prijavu čuva sam pogon u radnom prostoru, svojim službenim alatom (`claude auth login`, prijava Codexa, `agy acp --login`); Ponistra prenosi samo kôd ili adresu koju zalijepite i tokene pogona ne drži.

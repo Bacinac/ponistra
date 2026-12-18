@@ -36,6 +36,11 @@ Which accounts the chats may run on is set in the side bar of Projects: each acc
 1. Under {t:workspace.defaults} choose the {t:workspace.defaults.chat} and the {t:workspace.defaults.coordinator} among the models Claude Code offers. The choice is saved at once.
 2. A new chat with no model chosen starts on the model for chats, and a new round's coordinator on the model for coordinators. The same holds for a round's chats whose coordinator named no model, for scheduled chats and for chats a project calls without a model.
 
+### Default effort
+
+1. Under {t:workspace.defaults.effort} every model of a signed-in engine that offers a choice stands with the efforts it may think at, by the names its engine gives them. Choose one, or {t:workspace.effort.own} to leave the model at what its engine chooses. The choice is saved at once.
+2. A new chat, a round's coordinator, a handed-over chat and a chat given another model think at the default effort of the model they run on, unless the chat's own effort was chosen in its conversation and the model offers it.
+
 ## How it works
 
 The engine keeps its sign-in itself in the workspace, with its official tool (`claude auth login`, Codex's sign-in, `agy acp --login`); Ponistra only carries the code or address you paste and holds none of the engine's tokens.

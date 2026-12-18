@@ -214,3 +214,54 @@ test('the engines are a page of Settings only for the owner of a workspace', asy
   const pages = await screen.findByRole('navigation', { name: 'Postavke' });
   expect(within(pages).queryByRole('link', { name: 'Pogoni' })).toBeNull();
 });
+
+test("each model's default effort is chosen among those it offers, or left at its engine's own", async () => {
+  const asked: Asked[] = [];
+  const efforts = [
+    { value: 'medium', name: 'Medium' },
+    { value: 'xhigh', name: 'Xhigh' },
+  ];
+  let astra: string | null = null;
+  serve({
+    'GET /api/workspace/projects': () => ({
+      projects: [],
+      engines: [CLAUDE, { ...CODEX, signedIn: true }],
+      hidden: [],
+      models: [
+        {
+          engine: 'claude',
+          value: 'opus',
+          name: 'Opus 5.5',
+          standard: true,
+          efforts: [],
+          effort: null,
+        },
+        { engine: 'codex', value: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', efforts, effort: astra },
+      ],
+      defaults: { chat: null, coordinator: null, efforts: {} },
+    }),
+    'POST /api/workspace/defaults': async (request: Request) => {
+      const given = (await request.json()) as { efforts: Record<string, string | null> };
+      asked.push(given);
+      astra = given.efforts['codex/gpt-6.3-astra'];
+      return { chat: null, coordinator: null, efforts: {} };
+    },
+  });
+  const { user } = open('/settings/engines', OWNER);
+  const section = (
+    await screen.findByRole('heading', { name: 'Zadana razina razmišljanja' })
+  ).closest('section')!;
+  const astraEffort = within(section).getByRole<HTMLSelectElement>('combobox', {
+    name: 'GPT-6.3 Astra',
+  });
+  expect(within(section).queryByRole('combobox', { name: /Opus/ })).toBeNull();
+  expect(astraEffort.value).toBe('');
+  await user.selectOptions(astraEffort, 'xhigh');
+  await waitFor(() => expect(astraEffort.value).toBe('xhigh'));
+  await user.selectOptions(astraEffort, '');
+  await waitFor(() => expect(astraEffort.value).toBe(''));
+  expect(asked).toEqual([
+    { efforts: { 'codex/gpt-6.3-astra': 'xhigh' } },
+    { efforts: { 'codex/gpt-6.3-astra': null } },
+  ]);
+});

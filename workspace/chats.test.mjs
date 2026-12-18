@@ -42,8 +42,8 @@ if (named) {
 const out = (message) => process.stdout.write(JSON.stringify(message) + '\\n');
 const usage = { five_hour: { utilization: 12, resets_at: '2026-12-04T03:00:00.123Z' }, seven_day: { utilization: 40, resets_at: '2026-12-08T09:00:00.456Z' } };
 const models = [
-  { value: 'default', displayName: 'Default', resolvedModel: 'claude-opus-5-5' },
-  { value: 'opus', displayName: 'Opus', resolvedModel: 'claude-opus-5-5' },
+  { value: 'default', displayName: 'Default', resolvedModel: 'claude-opus-5-5', supportedEffortLevels: ['low', 'high', 'max'] },
+  { value: 'opus', displayName: 'Opus', resolvedModel: 'claude-opus-5-5', supportedEffortLevels: ['low', 'high', 'max'] },
   { value: 'haiku', displayName: 'Haiku', resolvedModel: 'claude-haiku-5-5' },
 ];
 let asking = null;
@@ -85,7 +85,7 @@ process.stdin.on('data', (part) => {
       if (asking) out({ type: 'control_cancel_request', request_id: asking });
       asking = null;
       ended();
-    } else if (subtype === 'set_model' || subtype === 'rename_session') {
+    } else if (subtype === 'set_model' || subtype === 'rename_session' || subtype === 'apply_flag_settings') {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {} } });
     } else if (subtype === 'cancel_async_message') {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { cancelled: true } } });
@@ -168,7 +168,7 @@ test('a new chat starts on its session with its first message and ends its turn'
   assert.deepEqual(message.message.content, [{ type: 'text', text: 'hello' }]);
   await until(() => hosted(session) && !hosted(session).answering);
   const { mark, ...kept } = JSON.parse(readFileSync(HOSTED, 'utf8')).find((each) => each.session === session);
-  assert.deepEqual(kept, { session, folder: FOLDER, model: null, engine: 'claude' });
+  assert.deepEqual(kept, { session, folder: FOLDER, model: null, effort: null, engine: 'claude' });
   assert.match(mark, /^[A-Za-z0-9_-]{43}$/);
   assert.ok(!args.some((each) => each.startsWith('--mcp-config')));
 });
@@ -274,6 +274,24 @@ test('a message not yet read is withdrawn by the command that carried it', async
   const asked = told(session).find((each) => each.request?.subtype === 'cancel_async_message');
   assert.equal(asked.request.message_uuid, second.uuid);
   await assert.rejects(chats.withdraw(session, 41), { status: 409, message: 'already_read' });
+});
+
+test("a chat starts at its model's default effort, and its owner changes it while it runs", async () => {
+  assert.deepEqual(
+    chats.modelsOf().find(({ value }) => value === 'opus').efforts,
+    [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }, { value: 'max', name: 'Max' }],
+  );
+  assert.deepEqual(chats.modelsOf().find(({ value }) => value === 'haiku').efforts, []);
+  chats.defaultsChosen({ efforts: { 'claude/opus': 'high' } });
+  const { session, chat } = await start('hello', 'opus');
+  await until(() => hosted(session) && !hosted(session).answering);
+  assert.ok(told(session)[0].args.includes('--effort=high'));
+  assert.equal(hosted(session).effort, 'high');
+  chats.effortChosen(chat, 'max');
+  await until(() => hosted(session).effort === 'max');
+  assert.ok(told(session).some((each) => each.request?.subtype === 'apply_flag_settings' && each.request.settings.effortLevel === 'max'));
+  assert.throws(() => chats.effortChosen(chat, 'xhigh'), { status: 400, message: 'invalid_effort' });
+  chats.defaultsChosen({ efforts: { 'claude/opus': null } });
 });
 
 test('a chat is given another model, renamed, and images go along', async () => {

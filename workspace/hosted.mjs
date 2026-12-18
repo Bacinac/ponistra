@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from '
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contentOf, Engine, modelIn, modelsIn, reasonOf } from './acp.mjs';
+import { contentOf, Engine, effortIn, effortsIn, modelIn, modelsIn, reasonOf } from './acp.mjs';
 import { accountOf, accountsOf, activated, activeAccount, add, addingOf, cancelled, finish, limitsOf, pinned, removed, unpinned } from './accounts.mjs';
 import { antigravity } from './antigravity.mjs';
 import { accountMoved, claude } from './chats.mjs';
@@ -78,8 +78,9 @@ class Chat {
     this.mark = mark;
     this.engine = engine;
     this.record = record;
-    // The model the owner chose for it here, which a start after a restart keeps.
+    // The model and the effort the owner chose for it here, which a start after a restart keeps.
     this.model = model;
+    this.effort = null;
     this.configOptions = configOptions ?? null;
     // What it waits on, {at, waitingFor, questions}, and how the owner's answer reaches the engine.
     this.asked = null;
@@ -185,7 +186,7 @@ const runningOn = (chat) => connections.get(chat.engine)?.engine ?? null;
 const kept = () =>
   writeJson(
     HOSTED,
-    [...hosted.values()].map(({ session, folder, model, mark, engine }) => ({ session, folder, model, mark, engine })),
+    [...hosted.values()].map(({ session, folder, model, effort, mark, engine }) => ({ session, folder, model, effort, mark, engine })),
   );
 
 const MARK = /^[A-Za-z0-9_-]{43}$/;
@@ -381,8 +382,9 @@ const sent = (chat, prompt, messageId) => {
     });
 };
 
-const adopted = (session, folder, model, configOptions, mark, engine, record) => {
+const adopted = (session, folder, model, configOptions, mark, engine, record, effort = null) => {
   const chat = hosted.get(session) ?? new Chat(session, folder, model, configOptions, mark, engine, record);
+  if (effort !== null) chat.effort = effort;
   if (record) record.model = modelIn(configOptions) ?? model ?? record.model;
   if (configOptions) learned(engine, configOptions);
   hosted.set(session, chat);
@@ -393,10 +395,10 @@ const adopted = (session, folder, model, configOptions, mark, engine, record) =>
 
 // A chat started again on its engine: Claude's taken over from where it runs idle, a recorded
 // one told anew, so that its record holds what was said wherever it went on.
-const restarted = async (name, session, folder, { model = null, takeOver = true, mark }) => {
+const restarted = async (name, session, folder, { model = null, effort = null, takeOver = true, mark }) => {
   const kind = kindOf(name);
   const engine = await engineOf(kind.name);
-  const options = { model, mode: kind.mode, mcpServers: serversFor(engine, mark) };
+  const options = { model, mode: kind.mode, effort: effortFor(kind.name, effort), mcpServers: serversFor(engine, mark) };
   if (!recorded(kind.name) || engine.capabilities?.loadSession !== true)
     return { answer: await engine.resumeSession(session, folder, { ...options, takeOver }), record: recorded(kind.name) ? new Record(kind.name, folder, session) : null };
   const record = new Record(kind.name, folder, session);
@@ -454,7 +456,7 @@ export const begun = async (session, folder, text, images = [], model = null, na
   let answer;
   try {
     if (account !== null) pinned(session, account);
-    answer = await engine.newSession(folder, { sessionId: session, model, mode: kind.mode, mcpServers: serversFor(engine, mark) });
+    answer = await engine.newSession(folder, { sessionId: session, model, mode: kind.mode, effort: effortFor(kind.name), mcpServers: serversFor(engine, mark) });
   } catch (error) {
     unpinned(session);
     throw refusalOf(error);
@@ -553,7 +555,13 @@ const learned = (name, configOptions) => {
   const before = models.get(name) ?? [];
   // The model a session starts on is the engine's own only while the owner chose none.
   const standard = before.find((model) => model.standard)?.value ?? modelIn(configOptions);
-  const now = found.map((model) => ({ ...model, standard: model.value === standard }));
+  // An engine tells the efforts of the model a session runs on only, so the others' are kept.
+  const current = modelIn(configOptions);
+  const now = found.map((model) => ({
+    ...model,
+    standard: model.value === standard,
+    efforts: model.value === current ? effortsIn(configOptions) : (before.find(({ value }) => value === model.value)?.efforts ?? []),
+  }));
   if (JSON.stringify(now) === JSON.stringify(before)) return;
   models.set(name, now);
   changed();
@@ -561,13 +569,37 @@ const learned = (name, configOptions) => {
 
 /** The models a chat may run on, each with its engine, as the engines name them; an engine's
     are empty until it was first asked. */
-export const modelsOf = () => [...ENGINES.keys()].flatMap((name) => (models.get(name) ?? []).map((model) => ({ engine: name, ...model })));
+export const modelsOf = () => {
+  const { efforts } = defaultsOf();
+  return [...ENGINES.keys()].flatMap((name) =>
+    (models.get(name) ?? []).map((model) => ({ engine: name, ...model, efforts: model.efforts ?? [], effort: efforts[effortKey(name, model.value)] ?? null })),
+  );
+};
+
+const effortKey = (engine, model) => `${engine}/${model}`;
+
+const standardOf = (name) => (models.get(name) ?? []).find((model) => model.standard)?.value ?? null;
+
+const effortOffered = (name, model, effort) =>
+  (models.get(name) ?? []).find(({ value }) => value === model)?.efforts?.some(({ value }) => value === effort) ?? false;
+
+/** The effort a session on the engine thinks at on a model: the one its owner chose for the chat
+    where that model offers it, else the owner's default for the model, else the engine's own. */
+const effortFor = (name, chosen = null) => (model) => {
+  const on = model ?? standardOf(name);
+  if (on === null) return null;
+  if (chosen && effortOffered(name, on, chosen)) return chosen;
+  return defaultsOf().efforts[effortKey(name, on)] ?? null;
+};
 
 /** The models Claude's chats and rounds' coordinators start on unless chosen, null for Claude
     Code's own. */
 export const defaultsOf = () => {
   const kept = readJson(DEFAULTS) ?? {};
-  return Object.fromEntries(ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null]));
+  const efforts = Object.fromEntries(
+    Object.entries(kept.efforts && typeof kept.efforts === 'object' ? kept.efforts : {}).filter(([, level]) => typeof level === 'string'),
+  );
+  return { ...Object.fromEntries(ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null])), efforts };
 };
 
 /** The owner's choice of the default models, each one Claude offers or null. */
@@ -579,6 +611,16 @@ export const defaultsChosen = (given) => {
     if (model !== null && (typeof model !== 'string' || !offered(STANDARD, model))) throw new Refusal(400, 'invalid_model');
     chosen[role] = model;
   }
+  // The effort each model thinks at unless a chat's owner chose one, by `<engine>/<model>`; null
+  // leaves the model at its engine's own.
+  for (const [key, level] of Object.entries(given?.efforts ?? {})) {
+    const at = key.indexOf('/');
+    const name = key.slice(0, at);
+    if (at < 1 || !ENGINES.has(name) || (level !== null && (typeof level !== 'string' || !effortOffered(name, key.slice(at + 1), level))))
+      throw new Refusal(400, 'invalid_effort');
+    if (level === null) delete chosen.efforts[key];
+    else chosen.efforts[key] = level;
+  }
   writeJson(DEFAULTS, chosen);
   changed();
   return chosen;
@@ -588,19 +630,42 @@ const offered = (name, model) => (models.get(name) ?? []).some(({ value }) => va
 
 export const choose = (chat, model) => {
   if (!offered(chat.engine, model)) throw new Refusal(400, 'invalid_model');
-  runningOn(chat)
+  const engine = runningOn(chat);
+  engine
     .setModel(chat.session, model, chat.configOptions)
+    .then(async (answer) => {
+      chat.model = model;
+      chat.configOptions = answer?.configOptions ?? chat.configOptions;
+      if (chat.record) chat.record.model = model;
+      // The new model thinks at the effort chosen for the chat where it offers it, else at its own
+      // default, as it would have started.
+      const effort = effortFor(chat.engine, chat.effort)(model);
+      if (effort && effortIn(chat.configOptions) !== effort && effortsIn(chat.configOptions).some(({ value }) => value === effort))
+        chat.configOptions = (await engine.setEffort(chat.session, effort, chat.configOptions))?.configOptions ?? chat.configOptions;
+      kept();
+      changed();
+    })
+    .catch((error) => console.error(`the chat ${chat.session} did not take the model ${model}: ${error.message}`));
+};
+
+/** The effort the chat thinks at from its next answer on, of those its model offers. */
+export const effortChosen = (chat, effort) => {
+  if (!effortsIn(chat.configOptions).some(({ value }) => value === effort)) throw new Refusal(400, 'invalid_effort');
+  runningOn(chat)
+    .setEffort(chat.session, effort, chat.configOptions)
     .then(
       (answer) => {
-        chat.model = model;
+        chat.effort = effort;
         chat.configOptions = answer?.configOptions ?? chat.configOptions;
-        if (chat.record) chat.record.model = model;
         kept();
         changed();
       },
-      (error) => console.error(`the chat ${chat.session} did not take the model ${model}: ${error.message}`),
+      (error) => console.error(`the chat ${chat.session} did not take the effort ${effort}: ${error.message}`),
     );
 };
+
+/** The effort a chat run here thinks at, null where its engine's own is not told. */
+export const effortOf = (session) => effortIn(hosted.get(session)?.configOptions);
 
 /** The model a chat run here was given by its owner, by the name the engine answers with. */
 export const chosenOf = (session) => {
@@ -630,12 +695,13 @@ export const isHosted = (session) => hosted.has(session);
     the register learns only once the process has registered and read the message, and the account
     that turn runs on, null at rest. */
 export const hostedChats = () =>
-  [...hosted.values()].map(({ session, folder, asked, answering, model, engine, account }) => ({
+  [...hosted.values()].map(({ session, folder, asked, answering, model, engine, account, configOptions }) => ({
     session,
     folder,
     asked,
     answering,
     model,
+    effort: effortIn(configOptions),
     engine,
     account: answering ? account : null,
   }));
@@ -768,7 +834,17 @@ const modelsAsked = async (name) => {
   const engine = await engineOf(name);
   const answer = await engine.newSession(homedir(), { mode: kindOf(name).mode });
   learned(name, answer.configOptions);
-  await engine.close(answer.sessionId).catch(() => {});
+  // Each model tells its efforts once the session runs on it.
+  let options = answer.configOptions;
+  try {
+    for (const { value } of modelsIn(options)) {
+      if (value === modelIn(options)) continue;
+      options = (await engine.setModel(answer.sessionId, value, options))?.configOptions ?? options;
+      learned(name, options);
+    }
+  } finally {
+    await engine.close(answer.sessionId).catch(() => {});
+  }
 };
 
 const measureOther = async (kind) => {
@@ -853,14 +929,15 @@ export const resumed = (onChange) => {
   changed = onChange;
   connectionOf(STANDARD);
   const before = readJson(HOSTED) ?? [];
-  const starting = before.flatMap(({ session, folder, model, mark: was, engine }) => {
+  const starting = before.flatMap(({ session, folder, model, effort, mark: was, engine }) => {
     if (typeof session !== 'string' || !SESSION.test(session) || typeof folder !== 'string' || !existsSync(folder)) return [];
     const name = ENGINES.has(engine) ? engine : STANDARD;
     const chosen = typeof model === 'string' ? model : null;
+    const thinking = typeof effort === 'string' ? effort : null;
     const mark = MARK.test(was ?? '') ? was : marked();
     return [
-      restarted(name, session, folder, { model: chosen, takeOver: false, mark })
-        .then(({ answer, record }) => adopted(session, folder, chosen, answer?.configOptions, mark, name, record))
+      restarted(name, session, folder, { model: chosen, effort: thinking, takeOver: false, mark })
+        .then(({ answer, record }) => adopted(session, folder, chosen, answer?.configOptions, mark, name, record, thinking))
         .catch((error) => {
           if (reasonOf(error) !== 'running_elsewhere') console.error(`the chat ${session} was not started again`, error);
         }),

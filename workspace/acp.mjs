@@ -238,6 +238,29 @@ export const modelIn = (configOptions) => {
   return typeof current === 'string' ? current : null;
 };
 
+// The effort a session starts at, where the engine takes it so (Claude Code, as it starts); any
+// other engine is given it as an option once the session is there.
+const effortAsked = (effort, model) => {
+  const level = typeof effort === 'function' ? effort(model) : effort;
+  return level ? { effort: level } : {};
+};
+
+// An option's choices, flat: ACP lets an engine group them.
+const choicesOf = (option) =>
+  (option?.options ?? []).flatMap((each) => (Array.isArray(each?.options) ? each.options : [each]));
+
+/** The efforts the session's model may think at, as the engine names them. */
+export const effortsIn = (configOptions) =>
+  choicesOf(optionOf(configOptions, 'thought_level'))
+    .filter(({ value }) => typeof value === 'string' && value)
+    .map(({ value, name }) => ({ value, name: String(name ?? value) }));
+
+/** The effort a session's options say it thinks at. */
+export const effortIn = (configOptions) => {
+  const current = optionOf(configOptions, 'thought_level')?.currentValue;
+  return typeof current === 'string' ? current : null;
+};
+
 // ACP's refusal of an engine not signed in carries no reason of Ponistra's.
 const signedOut = (error) =>
   error instanceof RpcError && error.code === CODES.refused && error.data?.reason === undefined ? refused('not_signed_in') : error;
@@ -290,43 +313,52 @@ export class Engine {
   }
 
   /** A new session, on the model and in the mode asked for; its options as they then stand. */
-  async newSession(cwd, { sessionId = null, model = null, mode = null, mcpServers = [] } = {}) {
+  async newSession(cwd, { sessionId = null, model = null, mode = null, effort = null, mcpServers = [] } = {}) {
     const answer = await this.request(METHODS.newSession, {
       cwd,
       mcpServers,
-      _meta: { ponistra: { ...(sessionId && { sessionId }), ...(model && { model }) } },
+      _meta: { ponistra: { ...(sessionId && { sessionId }), ...(model && { model }), ...effortAsked(effort, model) } },
     });
-    return { ...answer, configOptions: await this.configured(answer.sessionId, answer.configOptions, { model, mode }) };
+    return { ...answer, configOptions: await this.configured(answer.sessionId, answer.configOptions, { model, mode }, effort) };
   }
 
-  async resumeSession(sessionId, cwd, { model = null, mode = null, takeOver = true, mcpServers = [] } = {}) {
+  async resumeSession(sessionId, cwd, { model = null, mode = null, effort = null, takeOver = true, mcpServers = [] } = {}) {
     if (!this.sessionServes('resume')) throw refused('no_resume');
     const answer = await this.request(METHODS.resumeSession, {
       sessionId,
       cwd,
       mcpServers,
-      _meta: { ponistra: { takeOver, ...(model && { model }) } },
+      _meta: { ponistra: { takeOver, ...(model && { model }), ...effortAsked(effort, model) } },
     });
-    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }) };
+    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }, effort) };
   }
 
   /** A session started again with what was said in it told anew through `session/update`. */
-  async loadSession(sessionId, cwd, { model = null, mode = null, mcpServers = [] } = {}) {
+  async loadSession(sessionId, cwd, { model = null, mode = null, effort = null, mcpServers = [] } = {}) {
     if (this.capabilities?.loadSession !== true) throw refused('no_load');
     const answer = await this.request(METHODS.loadSession, { sessionId, cwd, mcpServers });
-    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }) };
+    return { ...answer, configOptions: await this.configured(sessionId, answer?.configOptions, { model, mode }, effort) };
   }
 
   // An engine that left the model or the mode asked for unset, or set its own anew on a resume, is
-  // given them as ACP sets an option.
-  async configured(sessionId, configOptions, wanted) {
+  // given them as ACP sets an option. The effort is asked of the model the session ends up on, as
+  // each model thinks at efforts of its own.
+  async configured(sessionId, configOptions, wanted, effort = null) {
     let options = configOptions ?? null;
-    for (const [category, value] of Object.entries(wanted)) {
+    const set = async (category, value) => {
       const option = optionOf(options, category);
       if (value && option && option.currentValue !== value)
         options = (await this.setConfigOption(sessionId, option.id, value))?.configOptions ?? options;
-    }
+    };
+    for (const [category, value] of Object.entries(wanted)) await set(category, value);
+    const level = typeof effort === 'function' ? effort(modelIn(options)) : effort;
+    if (level && effortsIn(options).some(({ value }) => value === level)) await set('thought_level', level);
     return options;
+  }
+
+  /** The session's effort, of those its model offers. */
+  setEffort(sessionId, effort, configOptions = null) {
+    return this.setConfigOption(sessionId, optionOf(configOptions, 'thought_level')?.id ?? 'effort', effort);
   }
 
   setModel(sessionId, model, configOptions = null) {
