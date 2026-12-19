@@ -10,7 +10,10 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 2. An account with an authenticator app then asks for the {t:authenticator.code}; {t:auth.back} returns to the password.
 3. Ponistra opens in its window, already signed in as you.
 
-If the sign-in screen offers {t:seat.person.guest}, select it to open a guest session without a Ponistra account.
+### Guest browsing
+
+1. If the sign-in screen offers {t:seat.person.guest}, select it to open the browser without a password. Guests have no control over the workstation in Ponistra. Apps on the taskbar may ask you to sign in separately.
+2. Select {t:auth.signOut} on the taskbar when you finish. The workstation clears the guest browser profile and downloaded files when the session ends, including after an automatic sign-out.
 
 ### The taskbar
 
