@@ -263,6 +263,34 @@ def test_round_worker_is_scoped_to_the_coordinator_and_needs_workspace_support(o
     assert "worker" not in json.loads(workspace.asked[-1].content)
 
 
+def test_only_the_owner_can_store_and_start_an_engine_favorite(api, settings, workspace):
+    settings.WORKSPACE = "owner@example.com"
+    change = {"favorite": {"action": "pin", "folder": "/work/alpha", "id": None}}
+    assert api.post("/api/workspace/defaults", change, JSON).status_code == 403
+    assert workspace.asked == []
+
+
+def test_a_favorite_uses_the_linked_workspace_and_checks_the_two_roles(owner, workspace):
+    url = "/api/workspace/defaults"
+    role = {"engine": "codex", "model": "sample", "effort": "high"}
+    pair = {"action": "save", "name": "Deep", "coordinator": role, "worker": role}
+    response = owner.post(url, {"favorite": pair}, JSON)
+    assert response.status_code == 409
+    assert response.json()["error"] == "round_favorites_unavailable"
+    assert [r.method for r in workspace.asked] == ["GET"]
+    workspace.answer = (200, {"roundFavorites": True, "state": "done", "session": SESSION})
+    assert owner.post(url, {"favorite": pair}, JSON).status_code == 200
+    assert json.loads(workspace.asked[-1].content) == {"favorite": pair}
+    bad = {**pair, "worker": {**role, "effort": "bad!"}}
+    assert owner.post(url, {"favorite": bad}, JSON).status_code == 400
+    given = {"kind": "chat", "folder": "/work/alpha", "text": "nastavi", "favorite": SESSION}
+    commands = "/api/workspace/commands"
+    assert owner.post(commands, {**given, "model": "other"}, JSON).status_code == 400
+    command = owner.post(commands, given, JSON).json()
+    assert command["session"] == SESSION
+    assert json.loads(workspace.asked[-1].content)["favorite"] == SESSION
+
+
 def test_a_message_the_workspace_took_back_is_cancelled_at_once(owner, workspace):
     workspace.answer = (200, {"state": "done"})
     said = owner.post(

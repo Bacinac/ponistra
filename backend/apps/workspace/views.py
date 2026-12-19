@@ -284,6 +284,50 @@ async def engines(request):
     return HttpResponse(status=204)
 
 
+def _favorite_id(value) -> str:
+    if not isinstance(value, str) or not SESSION.fullmatch(value):
+        raise Refused(400, "invalid_favorite")
+    return value
+
+
+def _role(choice) -> dict:
+    if (
+        not isinstance(choice, dict)
+        or not {"engine", "model"} <= choice.keys()
+        or choice.keys() - {"engine", "model", "effort"}
+    ):
+        raise Refused(400, "invalid_worker")
+    role = {"engine": _engine(choice["engine"]), "model": _model(choice["model"])}
+    if choice.get("effort") is not None:
+        role["effort"] = _effort(choice["effort"])
+    return role
+
+
+def _favorite(change) -> dict:
+    if not isinstance(change, dict):
+        raise Refused(400, "invalid_favorite")
+    action = change.get("action")
+    if action == "save":
+        name = change.get("name")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64:
+            raise Refused(400, "invalid_favorite")
+        return {
+            "action": action,
+            "name": name.strip(),
+            "coordinator": _role(change.get("coordinator")),
+            "worker": _role(change.get("worker")),
+        }
+    if action == "pin" and "id" in change:
+        return {
+            "action": action,
+            "folder": remote.placed(change)["folder"],
+            "id": None if change["id"] is None else _favorite_id(change["id"]),
+        }
+    if action == "remove":
+        return {"action": action, "id": _favorite_id(change.get("id"))}
+    raise Refused(400, "invalid_favorite")
+
+
 @api("POST")
 async def defaults(request):
     """The models Claude's chats and rounds' coordinators start on when nobody chose one, each a
@@ -292,6 +336,11 @@ async def defaults(request):
     if not owns(request.user):
         return JsonResponse({"error": "not_the_owner"}, status=403)
     given = body(request)
+    if "favorite" in given:
+        change = _favorite(given["favorite"])
+        await remote.require_favorites()
+        result = await remote.asked("POST", "defaults", {"favorite": change}, passed={400, 409})
+        return JsonResponse(result)
     chosen = {}
     for role in ("chat", "coordinator"):
         if role in given:
@@ -848,18 +897,18 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
             carried["model"] = _model(given["model"])
         if given.get("engine") is not None:
             carried["engine"] = _engine(given["engine"])
+        if "favorite" in given:
+            if "from" in carried or given.keys() & {"engine", "model", "worker", "effort"}:
+                raise Refused(400, "invalid_favorite")
+            carried["favorite"] = _favorite_id(given["favorite"])
+        if "effort" in given:
+            if "from" in carried or not carried.get("model"):
+                raise Refused(400, "invalid_effort")
+            carried["effort"] = _effort(given["effort"])
         if "worker" in given:
-            worker = given["worker"]
-            if (
-                "from" in carried
-                or not isinstance(worker, dict)
-                or set(worker) != {"engine", "model"}
-            ):
+            if "from" in carried:
                 raise Refused(400, "invalid_worker")
-            carried["worker"] = {
-                "engine": _engine(worker["engine"]),
-                "model": _model(worker["model"]),
-            }
+            carried["worker"] = _role(given["worker"])
     elif kind == Kind.SIGNIN:
         fields["text"] = _engine(given.get("text"))
         named = given.get("account")

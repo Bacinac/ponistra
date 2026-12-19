@@ -41,6 +41,10 @@ Na kojima računima razgovori smiju raditi, određuje se u bočnoj traci Projeka
 1. Pod {t:workspace.defaults.effort} stoji svaki model prijavljenog pogona koji nudi izbor, s razinama razmišljanja koje podržava, pod imenima koja im daje pogon. Odaberite jednu, ili {t:workspace.effort.own} da model radi na razini koju pogon sam odabere. Izbor se sprema odmah.
 2. Novi razgovor, koordinator kruga, predani razgovor i razgovor kojemu promijenite model rade na zadanoj razini modela na kojemu rade, osim ako je razgovoru u njegovom prikazu odabrana vlastita razina koju model nudi.
 
+### Osobni favoriti
+
+U [Projektima](help:agents/projects) spremite modele i razine razmišljanja za obje uloge pod jednim nazivom. Pod {t:workspace.favorites} vidite spremljene kombinacije i projekte u kojima su zadane. Za uklanjanje favorita koji koristi projekt otvorite novi krug u tom projektu i pritisnite {t:workspace.unpinProject}. Zatim u postavkama pogona pritisnite gumb za uklanjanje uz naziv favorita. Povijest i izmjerena potrošnja ostaju sačuvane.
+
 ## Kako radi
 
 Prijavu čuva sam pogon u radnom prostoru, svojim službenim alatom (`claude auth login`, prijava Codexa, `agy acp --login`); Ponistra prenosi samo kôd ili adresu koju zalijepite i tokene pogona ne drži.

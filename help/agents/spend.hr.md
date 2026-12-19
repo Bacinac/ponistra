@@ -21,6 +21,10 @@ U analizi projekta:
 
 Dok ništa nije izmjereno, stoji {t:workspace.spend.none}
 
+### Potrošnja po favoritu
+
+U [Projektima](help:agents/projects) uz naziv projekta otvorite {t:workspace.roundHistory}. Potrošnja po favoritu temelji se na ukupnim brojačima pojedine sesije Codexa i na odgovorima Claude Codea. Unos iz predmemorije već je uključen u ulaz. Pod {t:workspace.roleCounts} provjerite broj pokrenutih razgovora. Stupac {t:workspace.tokenTotal} zbraja ulaz i izlaz. Uz {t:workspace.missingCounts} provjerite koliko razgovora nije ušlo u taj zbroj. Oznaka {t:workspace.changedRoles} prati razgovore kojima ste promijenili model ili razinu, a potrošnja ostaje uz početni favorit. Zauzeće konteksta i postotak iskorištene pretplate zasebne su mjere.
+
 ## Kako radi
 
 Tokene broji radni prostor iz istih zapisa razgovora iz kojih mjeri [vrijeme rada](help:agents/projects), svake minute: za svaki odgovor modela koliko je pročitao kao novi ulaz, koliko je napisao, koliko je pročitao iz cachea i koliko je u njega upisao. Jedan odgovor Claude Code zapisuje u više redaka s istim brojevima, pa se svaki broji jednom; i odgovor koji je zapis presjekao napola broji se jednom. Pomoćni agenti koje je razgovor pokrenuo broje se pod tim razgovorom. Razgovor koji je u krugu broji se i pod tim krugom, od trenutka kad je u njemu. Ponistra tokene drži u svojoj bazi po satu i modelu, s oznakom dokle je koji zapis pročitan, pa ponovno čitanje ništa ne broji dvaput, a izbrojeno ostaje i kad se zapis razgovora obriše. Prvi put radni prostor pročita sve zapise koje još ima od početka, pa potrošnja stoji i za razgovore od prije.

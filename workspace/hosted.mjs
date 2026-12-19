@@ -15,6 +15,7 @@ import { accountOf, accountsOf, activated, activeAccount, add, addingOf, cancell
 import { antigravity } from './antigravity.mjs';
 import { accountMoved, claude } from './chats.mjs';
 import { codex } from './codex.mjs';
+import { favoriteRole, measureFavorite } from './worked.mjs';
 import { Record, recordFound } from './recorded.mjs';
 
 // The engines by name, the first the one a chat runs on unless its owner chooses another. Each
@@ -439,6 +440,7 @@ const sent = (chat, prompt, messageId) => {
     })
     .finally(() => {
       chat.prompts--;
+      void measureFavorite(chat.session, changed);
       const next = hosted.has(chat.session) ? chat.held.shift() : null;
       if (!chat.prompts) {
         for (const [id, sample] of chat.timing) if (sample.delivered) chat.timing.delete(id);
@@ -451,6 +453,13 @@ const sent = (chat, prompt, messageId) => {
 };
 
 const adopted = (session, folder, model, configOptions, mark, engine, record, effort = null) => {
+  const role = favoriteRole(session);
+  if (role) {
+    if (record && modelIn(configOptions) !== role.model) throw new Refusal(409, 'model_unconfirmed');
+    if (role.effort && effortIn(configOptions) !== role.effort) throw new Refusal(409, 'effort_unconfirmed');
+    model = role.model;
+    effort = role.effort;
+  }
   const chat = hosted.get(session) ?? new Chat(session, folder, model, configOptions, mark, engine, record);
   if (effort !== null) chat.effort = effort;
   if (record) record.model = modelIn(configOptions) ?? model ?? record.model;
@@ -466,7 +475,12 @@ const adopted = (session, folder, model, configOptions, mark, engine, record, ef
 const restarted = async (name, session, folder, { model = null, effort = null, takeOver = true, mark }) => {
   const kind = kindOf(name);
   const engine = await engineOf(kind.name);
-  const options = { model, mode: kind.mode, effort: effortFor(kind.name, effort), mcpServers: serversFor(engine, mark) };
+  const role = favoriteRole(session);
+  const options = {
+    model: role?.model ?? model, mode: kind.mode,
+    effort: role ? role.effort : effortFor(kind.name, effort),
+    mcpServers: serversFor(engine, mark),
+  };
   if (!recorded(kind.name) || engine.capabilities?.loadSession !== true)
     return { answer: await engine.resumeSession(session, folder, { ...options, takeOver }), record: recorded(kind.name) ? new Record(kind.name, folder, session) : null };
   const record = new Record(kind.name, folder, session);
@@ -513,7 +527,7 @@ export const takenOver = async (session, folder) => {
     they chose or else on the engine's own. Claude takes the session asked for; another engine
     names its own, which the chat returned bears. A chat of Claude's begun for an account is kept
     to it. */
-export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null, beforePrompt = null, failed = null) => {
+export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null, beforePrompt = null, failed = null, effort = undefined) => {
   if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
@@ -524,7 +538,7 @@ export const begun = async (session, folder, text, images = [], model = null, na
   let answer;
   try {
     if (account !== null) pinned(session, account);
-    answer = await engine.newSession(folder, { sessionId: session, model, mode: kind.mode, effort: effortFor(kind.name), mcpServers: serversFor(engine, mark) });
+    answer = await engine.newSession(folder, { sessionId: session, model, mode: kind.mode, effort: effort === undefined ? effortFor(kind.name) : effort, mcpServers: serversFor(engine, mark) });
   } catch (error) {
     unpinned(session);
     throw refusalOf(error);
@@ -532,12 +546,15 @@ export const begun = async (session, folder, text, images = [], model = null, na
   const named = answer.sessionId;
   if (typeof named !== 'string' || !SESSION.test(named) || (!recorded(kind.name) && named !== session))
     throw new Error(`the engine ${kind.name} named the chat ${session} ${named}`);
-  if (recorded(kind.name) && model !== null && modelIn(answer.configOptions) !== model) {
+  const wrongModel = recorded(kind.name) && model !== null && modelIn(answer.configOptions) !== model;
+  const wrongEffort = effort != null && effortIn(answer.configOptions) !== effort;
+  if (wrongModel || wrongEffort) {
     if (engine.sessionServes('close')) await engine.close(named).catch((error) => console.error(`the refused chat ${named} did not close`, error));
-    throw new Refusal(409, 'model_unconfirmed');
+    unpinned(session);
+    throw new Refusal(409, wrongModel ? 'model_unconfirmed' : 'effort_unconfirmed');
   }
   const record = recorded(kind.name) ? new Record(kind.name, folder, named) : null;
-  const chat = adopted(named, folder, model, answer.configOptions, mark, kind.name, record);
+  const chat = adopted(named, folder, model, answer.configOptions, mark, kind.name, record, effort ?? null);
   try {
     beforePrompt?.(chat);
     const turn = sent(chat, contentOf(text, images), randomUUID());
@@ -688,12 +705,14 @@ export const defaultsOf = () => {
   const efforts = Object.fromEntries(
     Object.entries(kept.efforts && typeof kept.efforts === 'object' ? kept.efforts : {}).filter(([, level]) => typeof level === 'string'),
   );
-  return { ...Object.fromEntries(ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null])), efforts };
+  const roles = Object.fromEntries(ROLES.map((role) => [role, typeof kept[role] === 'string' ? kept[role] : null]));
+  const saved = Array.isArray(kept.favorites) ? { favorites: kept.favorites, projectFavorites: kept.projectFavorites ?? {} } : {};
+  return { ...roles, efforts, ...saved };
 };
 
 /** The owner's choice of the default models, each one Claude offers or null. */
-export const defaultsChosen = (given) => {
-  const chosen = defaultsOf();
+export const defaultsChosen = (given, saved = {}) => {
+  const chosen = { ...defaultsOf(), ...saved };
   for (const role of ROLES) {
     if (!(role in (given ?? {}))) continue;
     const model = given[role];

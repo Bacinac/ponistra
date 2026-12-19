@@ -215,6 +215,37 @@ test('the engines are a page of Settings only for the owner of a workspace', asy
   expect(within(pages).queryByRole('link', { name: 'Pogoni' })).toBeNull();
 });
 
+test('removing a favorite in settings leaves a pinned one in place', async () => {
+  const role = { engine: 'codex', model: 'sample', effort: 'medium' };
+  const saved = { id: 'free', name: 'Rapid', coordinator: role, worker: role };
+  const changes: unknown[] = [];
+  serve({
+    'GET /api/workspace/projects': () => ({
+      projects: [],
+      engines: [CLAUDE],
+      models: [],
+      defaults: {
+        chat: null,
+        coordinator: null,
+        favorites: [saved, { ...saved, id: 'busy', name: 'Focus' }],
+        projectFavorites: { '/work/alpha': 'busy' },
+      },
+    }),
+    'POST /api/workspace/defaults': async (request: Request) => {
+      changes.push(await request.json());
+      return {};
+    },
+  });
+  const { user } = open('/settings/engines', OWNER);
+  const pinned = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Ukloni Focus iz favorita',
+  });
+  expect(pinned.disabled).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Ukloni Rapid iz favorita' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ukloni' }));
+  await waitFor(() => expect(changes).toEqual([{ favorite: { action: 'remove', id: 'free' } }]));
+});
+
 test("each model's default effort is chosen among those it offers, or left at its engine's own", async () => {
   const asked: Asked[] = [];
   const efforts = [

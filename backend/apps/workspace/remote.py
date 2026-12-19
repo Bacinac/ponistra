@@ -100,11 +100,21 @@ async def asked(
     return answer.json()
 
 
+async def require_favorites() -> None:
+    capabilities = await asked("GET", "projects", params={"capabilities": 1})
+    if capabilities.get("roundFavorites") is not True:
+        raise Refused(409, "round_favorites_unavailable")
+
+
 async def commanded(path: str, payload: dict, passed: set[int] = PASSED) -> dict:
     """What the workspace answers a command; one it gave no answer to in time is told apart from
     one that never reached it."""
     # A previous workspace accepts the request but silently starts Claude workers.
-    if (path == "commands" and "worker" in payload) or (
+    if path == "commands" and (
+        "favorite" in payload or "effort" in payload or "effort" in (payload.get("worker") or {})
+    ):
+        await require_favorites()
+    elif (path == "commands" and "worker" in payload) or (
         path == "agents/rounds" and ("engine" in payload or "workers" in payload)
     ):
         capabilities = await asked("GET", "projects", params={"capabilities": 1})

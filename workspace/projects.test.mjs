@@ -650,7 +650,7 @@ const options = (currentValue, effort = 'medium') => [
   { id: 'model', category: 'model', type: 'select', currentValue,
     options: ['gpt-a', 'gpt-b', 'gpt-6.3-astra', 'unavailable'].map((value) => ({ value, name: value })) },
   { id: 'reasoning_effort', category: 'thought_level', type: 'select', currentValue: effort,
-    options: ['medium', 'high', 'max'].map((value) => ({ value, name: value })) },
+    options: ['medium', 'high', 'max', 'refused'].map((value) => ({ value, name: value })) },
 ];
 const out = (message) => console.log(JSON.stringify({ jsonrpc: '2.0', ...message }));
 let turn;
@@ -661,7 +661,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   if (method === 'session/new') out({ id, result: { sessionId: randomUUID(), configOptions: options('gpt-a') } });
   if (method === 'session/resume') out({ id, result: { configOptions: options('gpt-a') } });
   if (method === 'session/set_config_option') out({ id, result: { configOptions: params.configId === 'reasoning_effort'
-    ? options('gpt-6.3-astra', params.value) : options(params.value === 'unavailable' ? 'gpt-a' : params.value) } });
+    ? options('gpt-6.3-astra', params.value === 'refused' ? 'medium' : params.value) : options(params.value === 'unavailable' ? 'gpt-a' : params.value) } });
   if (method === 'session/prompt') {
     if (params.prompt[0]?.text?.startsWith('reject this')) out({ id, error: { code: -32603, message: 'private refusal' } });
     else turn = id;
@@ -695,7 +695,7 @@ test('the open chat shows a steered answer before the job ends, once even after 
 
 test('round assignments respect the owner per session, mixed workers, engine ids and refusal', async () => {
   installCodex();
-  assert.deepEqual((await asked('GET', 'projects?capabilities=1')).body, { roundWorkers: true });
+  assert.deepEqual((await asked('GET', 'projects?capabilities=1')).body, { roundWorkers: true, roundFavorites: true });
   const start = (id, fields) => asked('POST', 'commands', { id, kind: 'chat', folder: FOLDER, text: 'divide', ...fields });
   await start(8900, { engine: 'codex' });
   const worker = { engine: 'codex', model: 'gpt-b' };
@@ -803,6 +803,79 @@ test('a skill writing a round directly respects an all-Astra coordinator and rec
   assert.equal(history.find(({ id }) => id === round).assignments[1].observedModel, selection.model);
   assert.ok(!JSON.stringify(history).includes('Check the desktop'));
   assert.ok(!listed.filter((project) => project.path !== FOLDER).some((project) => project.roundHistory.some(({ id }) => id === round)));
+});
+
+test('a favorite selects both efforts without changing another project and keeps usage once per session', async () => {
+  installCodex();
+  const base = { engine: 'codex', model: 'gpt-6.3-astra' };
+  const chat = { kind: 'chat', folder: FOLDER, text: 'divide' };
+  const start = (id, fields) => asked('POST', 'commands', { ...chat, id, ...fields });
+  await start(9600, { engine: 'codex' });
+  await start(9601, base);
+  const edit = (favorite) => asked('POST', 'defaults', { favorite });
+  const pick = { action: 'save', name: 'Deep', coordinator: { ...base, effort: 'max' }, worker: { ...base, effort: 'high' } };
+  const saved = await edit(pick);
+  assert.equal(saved.status, 200);
+  const id = saved.body.id;
+  assert.ok(id);
+  assert.equal((await edit(pick)).body.error, 'favorite_exists');
+  assert.equal((await edit({ ...pick, name: 'Bad', worker: { ...base, effort: 'unknown' } })).body.error, 'invalid_effort');
+  assert.equal((await edit({ action: 'pin', folder: '/unknown', id })).body.error, 'invalid_folder');
+  assert.equal((await edit({ action: 'pin', folder: FOLDER, id })).status, 200);
+  assert.equal((await edit({ action: 'remove', id })).body.error, 'favorite_in_use');
+  const get = async () => (await asked('GET', 'projects')).body;
+  await asked('POST', 'defaults', { coordinator: null });
+  assert.deepEqual((await get()).defaults.projectFavorites, { [FOLDER]: id });
+  assert.equal((await get()).defaults.favorites[0].name, 'Deep');
+  const reply = await start(9602, { favorite: id });
+  assert.equal(reply.status, 200);
+  const coordinator = reply.body.session;
+  const round = 'favorite-roles';
+  const file = join(ROUNDS, round + '.json');
+  const open = await asked('POST', 'agents/rounds', {
+    caller: markOf(coordinator), round, title: 'Sample', start: true, model: 'opus', chats: ['check'],
+  });
+  assert.equal(open.status, 200);
+  const rows = await until(() => {
+    const { assignments } = readJson(file);
+    return assignments[1].status === 'started' && assignments;
+  });
+  assert.deepEqual(rows.map(({ effort }) => effort), ['max', 'high']);
+  assert.equal(readJson(file).favorite, 'Deep');
+  assert.equal((await start(9603, { ...base, effort: 'unknown' })).body.error, 'invalid_effort');
+  const projects = (await get()).projects;
+  const project = projects.find((each) => each.path === FOLDER);
+  assert.equal(project.favoriteUsage[0].sessions, 2);
+  assert.equal(project.favoriteUsage[0].missing, 2);
+  assert.deepEqual(projects.find((each) => each.path === ROOT).favoriteUsage, []);
+  const directory = join(HOME, '.codex/sessions/2026/01/02');
+  mkdirSync(directory, { recursive: true });
+  const count = (input, cached, output) => JSON.stringify({
+    type: 'event_msg', payload: { type: 'token_count', info: {
+      total_token_usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output },
+    } },
+  });
+  const log = (session) => join(directory, 'rollout-date-' + session + '.jsonl');
+  writeFileSync(log(rows[1].session), [count(50, 20, 1), count(100, 30, 5), count(100, 30, 5), ''].join('\n'));
+  await asked('POST', 'commands', { kind: 'stop', id: 9604, session: rows[1].session });
+  const usage = async () => (await get()).projects.find((each) => each.path === FOLDER).favoriteUsage[0];
+  const measured = await until(async () => {
+    const item = await usage();
+    return item.worker && item;
+  });
+  assert.deepEqual([measured.input, measured.cached, measured.output, measured.worker, measured.missing], [100, 30, 5, 105, 1]);
+  const scheduled = await start(9606, { favorite: id, when: { on: 'time', at: new Date(Date.now() + 1000).toISOString() } });
+  assert.equal(scheduled.body.state, 'waiting');
+  const queued = readJson(join(COMMANDS, '9606.json'));
+  assert.equal(queued.effort, 'max');
+  assert.equal(queued.worker.effort, 'high');
+  const denied = await start(9607, { ...base, effort: 'refused' });
+  assert.equal(denied.body.error, 'effort_unconfirmed');
+  assert.equal((await edit({ action: 'pin', folder: FOLDER, id: null })).status, 200);
+  assert.equal((await edit({ action: 'remove', id })).status, 200);
+  assert.equal((await start(9605, { favorite: id })).body.error, 'favorite_missing');
+  assert.equal((await usage()).worker, 105);
+  assert.equal((await asked('POST', 'agents/round', { caller: markOf(coordinator), round, mark: 'close' })).status, 200);
 });
 
 test('a scheduled coordinator keeps its worker choice across a workspace restart', async () => {

@@ -1212,6 +1212,150 @@ const TWO_ENGINES = {
   engines: [CLAUDE, CODEX],
 };
 
+const favoriteModel = {
+  engine: 'codex',
+  value: 'sample',
+  name: 'Sample',
+  resolved: 'sample',
+  standard: true,
+  efforts: [
+    { value: 'medium', name: 'Medium' },
+    { value: 'high', name: 'High' },
+  ],
+};
+const favoriteRole = { engine: 'codex', model: 'sample' };
+const favoritePair = {
+  id: 'selection',
+  name: 'Focus',
+  coordinator: { ...favoriteRole, effort: 'high' },
+  worker: { ...favoriteRole, effort: 'medium' },
+};
+
+test('a favorite saves the two efforts and is pinned to one project, separate from a single chat', async () => {
+  const commands: Asked[] = [];
+  const writes: unknown[] = [];
+  let saved = false;
+  let pinned = false;
+  served({
+    ...commanded(commands),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      roundWorkers: true,
+      roundFavorites: true,
+      engines: [CODEX],
+      models: [favoriteModel],
+      defaults: {
+        chat: null,
+        coordinator: null,
+        favorites: saved ? [favoritePair] : [],
+        projectFavorites: pinned ? { '/work/alpha': 'selection' } : {},
+      },
+    }),
+    'POST /api/workspace/defaults': async (request: Request) => {
+      const body = await request.json();
+      writes.push(body);
+      if (body.favorite.action === 'save') saved = true;
+      if (body.favorite.action === 'pin') pinned = !!body.favorite.id;
+      return favoritePair;
+    },
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = within(await screen.findByRole('region', { name: 'Alpha' }));
+  await user.click(alpha.getByRole('button', { name: 'Novi krug' }));
+  const form = within(screen.getByRole('region', { name: 'Novi krug' }));
+  await user.click(form.getByRole('button', { name: 'Izvođači: Odabire koordinator' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Isti model kao koordinator' }));
+  await user.selectOptions(
+    form.getByRole('combobox', { name: 'Razina razmišljanja koordinatora' }),
+    'high',
+  );
+  await user.selectOptions(
+    form.getByRole('combobox', { name: 'Razina razmišljanja izvođača' }),
+    'medium',
+  );
+  await user.click(form.getByRole('button', { name: 'Spremi u favorite' }));
+  const name = within(screen.getByRole('dialog'));
+  await user.type(name.getByRole('textbox'), 'Focus');
+  await user.click(name.getByRole('button', { name: 'Spremi' }));
+  await user.click(await form.findByRole('button', { name: 'Koristi za ovaj projekt' }));
+  await form.findByRole('button', { name: 'Ukloni zadani odabir projekta' });
+  expect(writes).toEqual([
+    {
+      favorite: {
+        action: 'save',
+        name: 'Focus',
+        coordinator: favoritePair.coordinator,
+        worker: favoritePair.worker,
+      },
+    },
+    { favorite: { action: 'pin', folder: '/work/alpha', id: 'selection' } },
+  ]);
+  await user.click(alpha.getByRole('button', { name: 'Novi chat' }));
+  expect(screen.queryByRole('combobox', { name: 'Favoriti' })).toBeNull();
+  await user.click(alpha.getByRole('button', { name: 'Novi krug' }));
+  const again = within(screen.getByRole('region', { name: 'Novi krug' }));
+  expect(again.getByRole<HTMLSelectElement>('combobox', { name: 'Favoriti' }).value).toBe(
+    'selection',
+  );
+  await user.click(again.getByRole('button', { name: 'Otvori koordinatora' }));
+  await waitFor(() =>
+    expect(commands).toEqual([
+      { kind: 'chat', folder: '/work/alpha', text: 'nastavi', favorite: 'selection' },
+    ]),
+  );
+});
+
+test('missing models block the pinned favorite and measured tokens remain visible after deletion', async () => {
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      roundWorkers: true,
+      roundFavorites: true,
+      engines: [CLAUDE],
+      models: OFFERED,
+      defaults: {
+        chat: null,
+        coordinator: null,
+        favorites: [favoritePair],
+        projectFavorites: { '/work/alpha': 'selection' },
+      },
+      projects: PROJECTS.projects.map((p) =>
+        p.name === 'alpha'
+          ? {
+              ...p,
+              rounds: [],
+              favoriteUsage: [
+                {
+                  favorite: { ...favoritePair, id: 'archived', name: 'Prior' },
+                  sessions: 3,
+                  missing: 1,
+                  changed: 0,
+                  coordinator: 70,
+                  worker: 35,
+                  input: 100,
+                  cached: 30,
+                  output: 5,
+                  total: 105,
+                },
+              ],
+            }
+          : p,
+      ),
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = within(await screen.findByRole('region', { name: 'Alpha' }));
+  await user.click(alpha.getByRole('button', { name: 'Novi krug' }));
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Otvori koordinatora' }).disabled,
+  ).toBe(true);
+  await user.click(alpha.getByRole('button', { name: 'Povijest krugova' }));
+  const table = within(await screen.findByRole('table', { name: 'Tokeni po favoritu' }));
+  table.getByText('Prior');
+  table.getByText('105');
+  table.getByText(/Sesije bez očitanja · 1/);
+});
+
 test('all-Astra follows the chosen coordinator and sends a worker selection only for this round', async () => {
   const asked: Asked[] = [];
   const pair = { engine: 'codex', model: 'gpt-6.3-astra' };

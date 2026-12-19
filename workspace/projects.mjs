@@ -122,7 +122,7 @@ import { hostOf } from './host.mjs';
 import { FILES, filesAnswered } from './files.mjs';
 import { followMemory, MEMORY, memoryAnswered } from './memory.mjs';
 import { TERMINAL, upgraded } from './terminal.mjs';
-import { followWork } from './worked.mjs';
+import { favoriteChanged, favoriteUsage, followWork, measureFavorite, trackFavorite } from './worked.mjs';
 
 const ROOT = process.env.PONISTRA_ROOT;
 const TOKEN = process.env.PONISTRA_WORKSPACE_TOKEN;
@@ -141,6 +141,7 @@ const workerOf = (session) => {
 };
 const rememberWorker = (worker, chat) => {
   if (worker) writeJson(workerFile(chat.session), worker);
+  if (worker?.favorite) trackFavorite(chat, worker.favorite, 'coordinator', projectAt(chat.folder));
 };
 const COMMANDS = join(AGENT, 'ponistra-commands');
 const HEARD = join(AGENT, 'ponistra-heard');
@@ -931,6 +932,7 @@ const roundsOf = (live, pending) =>
       done: round.done ?? null,
       auto: round.auto !== false,
       assignments: round.assignments ?? [],
+      favorite: round.favorite,
       asked: wordOf(id, pending),
       finished: Boolean(round.started) && chats.length > 0 && chats.every((chat) => chat.report?.state === 'done'),
       coordinator: memberOf(round.folder, live, round.coordinator, null),
@@ -1056,6 +1058,7 @@ const projects = () => {
   const live = running();
   const rounds = roundsOf(live, deferred());
   const history = new Map();
+  const spend = favoriteUsage();
   const scripts = scriptsOf(processes());
   // A chat of a round is shown with its round alone.
   const known = folders();
@@ -1066,14 +1069,14 @@ const projects = () => {
     const path = projectAt(round.folder, known);
     const group = history.get(path) ?? [];
     if (group.length >= 30) continue;
-    group.push({ id, title: round.title, closed: round.closed, assignments: round.assignments });
+    group.push({ id, title: round.title, favorite: round.favorite, closed: round.closed, assignments: round.assignments });
     history.set(path, group);
   }
   const entry = (name, path) => {
     const own = rounds.filter((round) => projectAt(round.folder, known) === path).map(({ folder, ...round }) => round);
     const held = new Set(own.flatMap((round) => [round.coordinator, ...round.chats]).map((member) => member.id));
     const roundHistory = history.get(path) ?? [];
-    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, held), rounds: own, roundHistory };
+    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, held), rounds: own, roundHistory, favoriteUsage: spend.get(path) ?? [] };
   };
   const found = known.map(({ name, path }) => entry(name, path));
   return {
@@ -1084,6 +1087,7 @@ const projects = () => {
     defaults: defaultsOf(),
     engines: enginesOf(),
     roundWorkers: true,
+    roundFavorites: true,
     ...accountsListed(),
     host: hostOf(ROOT),
   };
@@ -1136,6 +1140,8 @@ const launch = (file, round, index) => {
     if (!entry || entry.created !== assignment.created) throw new Refusal(409, 'round_closed');
     if (current.closed || entry.status !== 'starting') throw new Refusal(409, 'round_closed');
     const now = new Date().toISOString();
+    const favorite = current.chats[index].worker?.favorite;
+    if (favorite) trackFavorite(chat, favorite, 'worker', projectAt(current.folder));
     current.chats[index].sessionId = chat.session;
     Object.assign(entry, { session: chat.session, status: 'started', started: now, updated: now, observedModel: observedOf(chat.session), effort: effortOf(chat.session) });
     writeJson(file, current);
@@ -1149,7 +1155,7 @@ const launch = (file, round, index) => {
     writeJson(file, current);
   };
   const prompt = `${round.chats[index].prompt.trim()}\n\n${REPORTING}`;
-  begun(randomUUID(), round.folder, prompt, [], assignment.model, assignment.engine, null, attached, (chat) => failed('prompt_failed', chat.session))
+  begun(randomUUID(), round.folder, prompt, [], assignment.model, assignment.engine, null, attached, (chat) => failed('prompt_failed', chat.session), assignment.requestedEffort)
     .catch((error) => {
       console.error(`a chat of ${round.round} did not start`, error);
       failed(error instanceof Refusal && /^[a-z_]{1,48}$/.test(error.message) ? error.message : 'start_failed');
@@ -1185,6 +1191,7 @@ const led = () => {
       round.assignments = [entry];
       try {
         const owner = workerOf(session);
+        if (owner?.favorite) round.favorite = owner.favorite.name;
         for (const [index, chat] of round.chats.entries()) {
           chat.worker = owner ?? chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null };
           round.assignments.push(assignmentOf(index, chat.worker, now));
@@ -1292,7 +1299,7 @@ const archivedRounds = () => (historyCache ??= storedRounds(HISTORY));
 const retired = ({ id, file, round }) => {
   const { folder, title, closed, assignments } = round;
   if (assignments) {
-    writeJson(join(HISTORY, `${id}.json`), { folder, title, closed, assignments });
+    writeJson(join(HISTORY, `${id}.json`), { folder, title, closed, assignments, favorite: round.favorite });
     historyCache = null;
   }
   rmSync(file, { force: true });
@@ -1480,6 +1487,53 @@ const workerGiven = (choice) => {
   return { engine, model: modelGiven(choice.model, engine) };
 };
 
+const roleGiven = (choice) => {
+  const role = workerGiven(choice);
+  if (!role.model) throw new Refusal(400, 'invalid_model');
+  const model = modelsOf().find((each) => each.engine === role.engine && each.value === role.model);
+  const effort = Object.hasOwn(choice, 'effort') ? choice.effort : (model.effort ?? null);
+  if (effort !== null && !model.efforts?.some((each) => each.value === effort)) throw new Refusal(400, 'invalid_effort');
+  return { ...role, effort };
+};
+
+const favoriteOf = (id) => {
+  const saved = defaultsOf().favorites?.find((each) => each.id === id);
+  if (!saved) throw new Refusal(409, 'favorite_missing');
+  return { ...saved, coordinator: roleGiven(saved.coordinator), worker: roleGiven(saved.worker) };
+};
+
+const chooseDefaults = (given) => {
+  if (!Object.hasOwn(given ?? {}, 'favorite')) return defaultsChosen(given);
+  const change = given.favorite;
+  const { favorites = [], projectFavorites = {} } = defaultsOf();
+  const id = change?.id;
+  if (change?.action === 'save') {
+    const name = typeof change.name === 'string' ? change.name.trim() : '';
+    if (!name || name.length > 64 || /[\x00-\x1f]/.test(name)) throw new Refusal(400, 'invalid_favorite');
+    if (favorites.some((item) => item.name.toLowerCase() === name.toLowerCase())) throw new Refusal(409, 'favorite_exists');
+    const coordinator = roleGiven(change.coordinator);
+    const worker = roleGiven(change.worker);
+    const saved = { id: randomUUID(), name, coordinator, worker };
+    favorites.push(saved);
+    defaultsChosen({}, { favorites, projectFavorites });
+    return saved;
+  }
+  if (id !== null && !favorites.some((item) => item.id === id)) throw new Refusal(409, 'favorite_missing');
+  if (change?.action === 'pin') {
+    const folder = change.folder;
+    if (!knownFolders().includes(folder)) throw new Refusal(400, 'invalid_folder');
+    if (id === null) delete projectFavorites[folder];
+    else {
+      favoriteOf(id);
+      projectFavorites[folder] = id;
+    }
+  } else if (change?.action === 'remove' && id) {
+    if (Object.values(projectFavorites).includes(id)) throw new Refusal(409, 'favorite_in_use');
+    favorites.splice(favorites.findIndex((item) => item.id === id), 1);
+  } else throw new Refusal(400, 'invalid_favorite');
+  return defaultsChosen({}, { favorites, projectFavorites });
+};
+
 const titleGiven = (text) => {
   if (!text || text.length > TITLE || text.includes('\n')) throw new Refusal(400, 'invalid_text');
   return text;
@@ -1605,6 +1659,7 @@ const handOver = async (command) => {
     const place = placeIn(from);
     const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD, null, (next) => {
       rememberWorker(command.worker, next);
+      if (command.worker?.favorite) favoriteChanged(next.session);
       succeeded(from, next.session, title);
     });
     writeJson(HANDOVERS, [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(-KEPT_HANDOVERS));
@@ -1780,6 +1835,7 @@ const messaged = (given) => {
 };
 
 const modelChanged = (chat) => {
+  favoriteChanged(chat.session);
   const at = new Date().toISOString();
   for (const { file, round } of roundFiles()) {
     if (round.dismissed || (round.closed && (round.coordinator !== chat.session || round.done))) continue;
@@ -1799,7 +1855,7 @@ const modelChanged = (chat) => {
 const assignmentOf = (index, choice, now, session = null) => ({
   role: index === null ? 'coordinator' : 'worker',
   index, session, engine: choice.engine, model: choice.model, observedModel: session ? observedOf(session) : null,
-  effort: session ? effortOf(session) : null,
+  effort: session ? effortOf(session) : null, ...(choice.effort !== undefined && { requestedEffort: choice.effort }),
   created: now, updated: now, started: session ? now : null, status: session ? 'started' : 'pending', error: null,
 });
 
@@ -1860,6 +1916,7 @@ const roundOpened = (given) => {
   const now = new Date().toISOString();
   const round = { round: id, title, folder: caller.folder, coordinator: caller.session, created: now, started: given.start === true ? now : null, closed: null, chats };
   round.engine = engine;
+  if (owner?.favorite) round.favorite = owner.favorite.name;
   const coordinator = assignmentOf(null, caller, now, caller.session);
   recordStatus(round, coordinator, 'started', now);
   round.assignments = [coordinator, ...chats.map((chat, index) => assignmentOf(index, chat.worker, now))];
@@ -2086,7 +2143,7 @@ const awaited = () => {
       : null;
     if (next) writeJson(commandAt(command.id), next);
     else settle({ ...command, session, sessions }, 'done');
-    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD, null, (chat) => rememberWorker(command.worker, chat)).then(
+    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD, null, (chat) => rememberWorker(command.worker, chat), null, command.effort).then(
       (chat) => {
         if (chat.session === session) return;
         // An engine that names its own session: the command names that one.
@@ -2247,16 +2304,23 @@ const carriedOut = async (given) => {
     if (!knownFolders().includes(given.folder)) throw new Refusal(404, 'no_project');
     if (!text) throw new Refusal(400, 'invalid_text');
     const images = imagesGiven(given.images);
-    const engine = engineGiven(given.engine);
-    const model = modelGiven(given.model, engine);
-    if (given.worker != null) command.worker = workerGiven(given.worker);
+    const favorite = given.favorite == null ? null : favoriteOf(given.favorite);
+    const engine = favorite?.coordinator.engine ?? engineGiven(given.engine);
+    const model = favorite?.coordinator.model ?? modelGiven(given.model, engine);
+    if (favorite) {
+      command.worker = { ...favorite.worker, favorite };
+      command.effort = favorite.coordinator.effort;
+    } else {
+      if (given.worker != null) command.worker = given.worker.effort == null ? workerGiven(given.worker) : roleGiven(given.worker);
+      if (given.effort != null) command.effort = roleGiven({ engine, model, effort: given.effort }).effort;
+    }
     if (given.when != null) {
       const when = whenGiven(given.when, now, true);
       command = { ...command, folder: given.folder, text, images, model, engine, when, sessions: [], paused: [], state: 'waiting' };
       writeJson(commandAt(id), command);
       return { state: 'waiting', error: null, session: null };
     }
-    const chat = await begun(randomUUID(), given.folder, text, images, model, engine, null, (next) => rememberWorker(command.worker, next));
+    const chat = await begun(randomUUID(), given.folder, text, images, model, engine, null, (next) => rememberWorker(command.worker, next), null, command.effort);
     command = { ...command, folder: given.folder, session: chat.session, text, images, model, engine, state: 'done' };
   } else if (kind === 'signin' && (given.account !== undefined || given.cancel === true || (typeof given.address === 'string' && accountsListed().adding?.url))) {
     if (engineGiven(text) !== STANDARD) throw new Refusal(400, 'invalid_engine');
@@ -2781,6 +2845,7 @@ followWork(() => {
     for (const session of [round.coordinator, ...round.chats.map((chat) => chat?.sessionId)])
       if (SESSION.test(session ?? '')) rounds.set(session, id);
   const live = running();
+  for (const session of live.keys()) void measureFavorite(session, () => { waiting ??= setTimeout(tell, QUIET); });
   const names = new Map([...live].filter(([, each]) => each.name).map(([id, each]) => [id, each.name]));
   return { archived: archivedList(), held: new Set([...live.keys(), ...inRounds.filter(Boolean)]), rounds, names };
 });
@@ -2800,7 +2865,7 @@ createServer(async (request, response) => {
   try {
     if (path.startsWith('/ponistra/') && !allowed(request.headers.authorization)) return answer(403, { error: 'refused' });
     if (request.method === 'GET' && path === '/ponistra/projects') {
-      if (address.searchParams.get('capabilities') === '1') return answer(200, { roundWorkers: true });
+      if (address.searchParams.get('capabilities') === '1') return answer(200, { roundWorkers: true, roundFavorites: true });
       if (address.searchParams.has('measured')) await measured();
       return answer(200, projects());
     }
@@ -2816,7 +2881,7 @@ createServer(async (request, response) => {
     }
     if (AGENTS.test(path)) return answer(200, await agentsAnswered(request, path));
     if (request.method === 'POST' && path === '/ponistra/defaults') {
-      return answer(200, defaultsChosen(await bodyOf(request)));
+      return answer(200, chooseDefaults(await bodyOf(request)));
     }
     if (request.method === 'POST' && path === '/ponistra/commands') {
       return answer(200, await ordered(await bodyOf(request, COMMAND_BODY)));

@@ -27,6 +27,9 @@ import {
   MessageSquarePlus,
   Monitor,
   PictureInPicture2,
+  Pin,
+  PinOff,
+  Star,
   Play,
   RotateCw,
   Send,
@@ -64,12 +67,21 @@ import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
 import { type Account, AccountLimits, type Host, Limits, Machine } from './workspaceLimits';
-import { type Defaults, type Engine, refusedText, shownLimits, STANDARD } from './workspaceEngines';
+import {
+  type Defaults,
+  type Engine,
+  type RoleChoice,
+  type RoundFavorite,
+  roleLabel,
+  refusedText,
+  shownLimits,
+  STANDARD,
+} from './workspaceEngines';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
 import { ChoiceList, type ChoiceRow, type RowAction, useChoice } from './choice';
-import { button, dangerButton, field, primaryButton } from './styles';
+import { button, compactField, dangerButton, field, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
 import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
@@ -220,6 +232,7 @@ interface Assignment {
 }
 
 interface PastRound {
+  favorite?: string;
   id: string;
   title: string;
   closed: string;
@@ -239,6 +252,7 @@ const ASSIGNMENT_STATES = {
 } as const;
 
 interface Round {
+  favorite?: string;
   assignments?: Assignment[];
   id: string;
   created: string | null;
@@ -281,6 +295,7 @@ interface Project {
   chats: Chat[];
   rounds: Round[];
   roundHistory?: PastRound[];
+  favoriteUsage?: FavoriteUsage[];
   aside: boolean;
 }
 
@@ -303,6 +318,7 @@ interface Restart {
 
 interface Listed {
   roundWorkers?: boolean;
+  roundFavorites?: boolean;
   projects: Project[];
   restart: Restart | null;
   models: Model[];
@@ -366,7 +382,9 @@ interface Asked {
   when?: When;
   engine?: string;
   model?: string;
-  worker?: { engine: string; model: string };
+  worker?: RoleChoice;
+  favorite?: string;
+  effort?: string;
   /** The chat a new one goes on from (SA10). */
   from?: string;
 }
@@ -1095,6 +1113,85 @@ function roleOf(row: Assignment, t: (key: MessageKey) => string) {
     : `${t('workspace.worker')} ${row.index + 1}`;
 }
 
+interface FavoriteUsage {
+  favorite: RoundFavorite;
+  sessions: number;
+  missing: number;
+  changed: number;
+  input: number;
+  cached: number;
+  output: number;
+  coordinator: number | null;
+  worker: number | null;
+  total: number;
+}
+
+function FavoriteSpend({ usage }: { usage: FavoriteUsage[] }) {
+  const { t, formatNumber } = useI18n();
+  const columns = [
+    ['total', 'workspace.tokenTotal'],
+    ['coordinator', 'workspace.coordinator'],
+    ['worker', 'workspace.workers'],
+    ['input', 'workspace.spend.input'],
+    ['cached', 'workspace.spend.cacheRead'],
+    ['output', 'workspace.spend.output'],
+  ] as const;
+  return (
+    <div className="overflow-x-auto pb-3">
+      <table className="w-full text-right text-xs tabular-nums">
+        <caption className="mb-2 text-left text-sm font-semibold">
+          {t('workspace.favoriteTokens')}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" className="text-left">
+              {t('workspace.favorites')}
+            </th>
+            {columns.map(([key, label]) => (
+              <th key={key} scope="col" className="px-2">
+                {t(label)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {usage.map((row) => (
+            <tr key={row.favorite.id} className="border-t border-line">
+              <th scope="row" className="min-w-40 py-2 text-left font-normal">
+                <strong>{row.favorite.name}</strong>
+                <div className="text-muted">
+                  {t('workspace.coordinator')} · {roleLabel(row.favorite.coordinator)}
+                </div>
+                <div className="text-muted">
+                  {t('workspace.workers')} · {roleLabel(row.favorite.worker)}
+                </div>
+                <div className="text-muted">
+                  {t('workspace.roleCounts')} · {formatNumber(row.sessions)}
+                </div>
+                {row.missing > 0 && (
+                  <div className="text-danger">
+                    {t('workspace.missingCounts')} · {formatNumber(row.missing)}
+                  </div>
+                )}
+                {row.changed > 0 && (
+                  <div className="text-muted">
+                    {t('workspace.changedRoles')} · {formatNumber(row.changed)}
+                  </div>
+                )}
+              </th>
+              {columns.map(([key]) => (
+                <td key={key} className="whitespace-nowrap px-2">
+                  {row.missing === row.sessions || row[key] == null ? '—' : formatNumber(row[key])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RoundHistory({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t, formatDay, formatTime } = useI18n();
   const stamp = (value: string) => {
@@ -1107,6 +1204,7 @@ function RoundHistory({ project, onClose }: { project: Project; onClose: () => v
           {
             id: round.id,
             title: round.coordinator.title,
+            favorite: round.favorite,
             assignments: round.assignments,
             closed: null,
           },
@@ -1120,10 +1218,14 @@ function RoundHistory({ project, onClose }: { project: Project; onClose: () => v
       onClose={onClose}
     >
       <div className="divide-y divide-line overflow-y-auto text-sm">
+        {!!project.favoriteUsage?.length && <FavoriteSpend usage={project.favoriteUsage} />}
         {[...open, ...(project.roundHistory ?? [])].map((round, i) => (
           <details key={round.id} className="py-2" open={i === 0}>
             <summary className="cursor-pointer font-semibold">
               {round.title || round.id}
+              {round.favorite && (
+                <span className="ml-2 text-xs font-normal text-muted">{round.favorite}</span>
+              )}
               {round.closed && (
                 <span className="ml-2 text-xs font-normal text-muted">{stamp(round.closed)}</span>
               )}
@@ -1316,6 +1418,7 @@ function NewChat({
   round,
   prompt = '',
   roundWorkers,
+  roundFavorites,
   models,
   defaults,
   engines,
@@ -1327,6 +1430,7 @@ function NewChat({
   round: boolean;
   prompt?: string;
   roundWorkers: boolean;
+  roundFavorites: boolean;
   models: Model[];
   defaults: Defaults;
   engines: Engine[];
@@ -1342,9 +1446,52 @@ function NewChat({
   const [model, setModel] = useState<Model | null>(null);
   const [worker, setWorker] = useState<Model | 'same' | null>(null);
   const roles = round && roundWorkers;
-  const chosen =
-    model ?? standard ?? (roles ? (models.find((each) => each.standard) ?? models[0]) : undefined);
-  const selectedWorker = worker === 'same' ? chosen : worker;
+  const canSave = roles && roundFavorites;
+  const pinned = canSave ? defaults.projectFavorites?.[folder] : undefined;
+  const favorites = defaults.favorites ?? [];
+  const [picked, setPicked] = useState(pinned ?? '');
+  const active = favorites.find((item) => item.id === picked);
+  const byRole = (role: RoleChoice) =>
+    models.find((item) => item.engine === role.engine && item.value === role.model);
+  const available = (role: RoleChoice) => {
+    const item = byRole(role);
+    return !!item && (!role.effort || item.efforts?.some((each) => each.value === role.effort));
+  };
+  const missing =
+    !!picked && (!active || !available(active.coordinator) || !available(active.worker));
+  const [saving, setSaving] = useState(false);
+  const [leaderLevel, setLeaderLevel] = useState('');
+  const [workerLevel, setWorkerLevel] = useState('');
+  const level = active ? (active.coordinator.effort ?? '') : leaderLevel;
+  const otherLevel = active ? (active.worker.effort ?? '') : workerLevel;
+  const chosen = active
+    ? byRole(active.coordinator)
+    : (model ??
+      standard ??
+      (roles ? (models.find((each) => each.standard) ?? models[0]) : undefined));
+  const selectedWorker = active ? byRole(active.worker) : worker === 'same' ? chosen : worker;
+  const customize = () => {
+    if (active) {
+      setModel(chosen ?? null);
+      setWorker(selectedWorker ?? null);
+      setLeaderLevel(level);
+      setWorkerLevel(otherLevel);
+    }
+    setPicked('');
+  };
+  const role = (item: Model, effort: string): RoleChoice => ({
+    engine: item.engine,
+    model: item.value,
+    ...(effort && { effort }),
+  });
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: ['workspace'] });
+  const pin = useMutation({
+    mutationFn: (id: string | null) =>
+      postJson('/api/workspace/defaults', { favorite: { action: 'pin', folder, id } }),
+    onSuccess: refresh,
+  });
+  const pinLabel = t(picked === pinned ? 'workspace.unpinProject' : 'workspace.useForProject');
   const label = (item: Model) => {
     const engine = engines.find((each) => each.name === item.engine);
     return item.engine === STANDARD ? item.name : `${engine?.title ?? item.engine} · ${item.name}`;
@@ -1358,18 +1505,21 @@ function NewChat({
   const failed = started.data?.state === 'failed' ? started.data.error : null;
   const start = (when?: When) => {
     const text = said.trim();
-    if (!round && !text) return;
+    if (missing || (!round && !text)) return;
     started.send(
       {
         kind: 'chat',
         folder,
         text: round ? (text ? `nastavi: ${text}` : 'nastavi') : text,
         ...(pictures.items.length && { images: pictures.given() }),
-        ...(chosen && (chosen !== standard || round) && { model: chosen.value }),
-        ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
-        ...(selectedWorker && {
-          worker: { engine: selectedWorker.engine, model: selectedWorker.value },
-        }),
+        ...(picked
+          ? { favorite: picked }
+          : {
+              ...(chosen && (chosen !== standard || round) && { model: chosen.value }),
+              ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
+              ...(canSave && level && { effort: level }),
+              ...(selectedWorker && { worker: role(selectedWorker, otherLevel) }),
+            }),
         ...(when && { when }),
       },
       {
@@ -1425,6 +1575,60 @@ function NewChat({
             onClose={() => setTiming(false)}
           />
         )}
+        {canSave && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex min-w-0 items-center gap-2 text-sm">
+              <Star size={15} aria-hidden />
+              {t('workspace.favorites')}
+              <select
+                className={compactField}
+                value={picked}
+                disabled={started.isPending || pin.isPending}
+                onChange={(event) => {
+                  setPicked(event.target.value);
+                  setModel(null);
+                  setWorker(null);
+                  setLeaderLevel('');
+                  setWorkerLevel('');
+                }}
+              >
+                <option value="">{t('workspace.customRoles')}</option>
+                {picked && !active && <option value={picked}>{t('error.favorite_missing')}</option>}
+                {favorites.map((item) => (
+                  <option value={item.id} key={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {picked ? (
+              <button
+                type="button"
+                className={small}
+                disabled={pin.isPending || started.isPending || (missing && pinned !== picked)}
+                onClick={() => pin.mutate(picked === pinned ? null : picked)}
+              >
+                {picked === pinned ? (
+                  <PinOff size={14} aria-hidden />
+                ) : (
+                  <Pin size={14} aria-hidden />
+                )}
+                {pinLabel}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={small}
+                disabled={!chosen || !selectedWorker || started.isPending}
+                onClick={() => setSaving(true)}
+              >
+                {t('workspace.saveFavorite')}
+              </button>
+            )}
+            {pin.isError && <p className="text-sm text-danger">{errorMessage(pin.error, t)}</p>}
+            {missing && <p className="text-sm text-danger">{t('error.favorite_model')}</p>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <DictateButton
             onText={(text) => setSaid((now) => (now.trim() ? `${now.trimEnd()} ${text}` : text))}
@@ -1439,7 +1643,24 @@ function NewChat({
               label={roles ? t('workspace.coordinator') : undefined}
               name={label(chosen)}
               disabled={started.isPending}
-              onChange={setModel}
+              onChange={(next) => {
+                customize();
+                setModel(next);
+                setLeaderLevel('');
+                if (!active && worker === 'same') setWorkerLevel('');
+              }}
+            />
+          )}
+          {canSave && chosen && (
+            <RoleEffort
+              model={chosen}
+              label={t('workspace.coordinatorEffort')}
+              effort={level}
+              disabled={started.isPending}
+              onChange={(next) => {
+                customize();
+                setLeaderLevel(next);
+              }}
             />
           )}
           {roles && chosen && (
@@ -1447,27 +1668,51 @@ function NewChat({
               models={models}
               engines={engines}
               engine={selectedWorker?.engine ?? chosen.engine}
-              value={worker && worker !== 'same' ? worker.value : ''}
+              value={active ? active.worker.model : worker && worker !== 'same' ? worker.value : ''}
               label={t('workspace.workers')}
               name={
-                worker === 'same'
-                  ? t('workspace.sameModel')
-                  : worker
-                    ? label(worker)
-                    : t('workspace.coordinatorChooses')
+                active
+                  ? selectedWorker
+                    ? label(selectedWorker)
+                    : active.worker.model
+                  : worker === 'same'
+                    ? t('workspace.sameModel')
+                    : worker
+                      ? label(worker)
+                      : t('workspace.coordinatorChooses')
               }
               disabled={started.isPending}
-              onChange={setWorker}
+              onChange={(next) => {
+                customize();
+                setWorker(next);
+                setWorkerLevel('');
+              }}
               extra={
                 <MenuChoices
-                  value={worker === 'same' ? 'same' : worker ? '' : 'auto'}
+                  value={active ? '' : worker === 'same' ? 'same' : worker ? '' : 'auto'}
                   choices={[
                     { value: 'auto', label: t('workspace.coordinatorChooses') },
                     { value: 'same', label: t('workspace.sameModel') },
                   ]}
-                  onChange={(next) => setWorker(next === 'same' ? 'same' : null)}
+                  onChange={(next) => {
+                    customize();
+                    setWorker(next === 'same' ? 'same' : null);
+                    setWorkerLevel('');
+                  }}
                 />
               }
+            />
+          )}
+          {canSave && selectedWorker && (
+            <RoleEffort
+              model={selectedWorker}
+              label={t('workspace.workerEffort')}
+              effort={otherLevel}
+              disabled={started.isPending}
+              onChange={(next) => {
+                customize();
+                setWorkerLevel(next);
+              }}
             />
           )}
           <button type="button" onClick={onClose} className={`${button} ml-auto`}>
@@ -1476,7 +1721,7 @@ function NewChat({
           <button
             type="button"
             onClick={() => setTiming(true)}
-            disabled={started.isPending || !pictures.ready || (!round && !said.trim())}
+            disabled={missing || started.isPending || !pictures.ready || (!round && !said.trim())}
             className={button}
           >
             <CalendarClock size={16} aria-hidden />
@@ -1484,7 +1729,7 @@ function NewChat({
           </button>
           <button
             type="submit"
-            disabled={started.isPending || !pictures.ready || (!round && !said.trim())}
+            disabled={missing || started.isPending || !pictures.ready || (!round && !said.trim())}
             className={primaryButton}
           >
             {started.isPending ? (
@@ -1498,6 +1743,30 @@ function NewChat({
           </button>
         </div>
       </form>
+      {saving && chosen && selectedWorker && (
+        <NameDialog
+          heading={t('workspace.saveFavorite')}
+          submitLabel={t('tree.save')}
+          maxLength={64}
+          onSubmit={async (name) => {
+            const saved = await postJson<RoundFavorite>('/api/workspace/defaults', {
+              favorite: {
+                action: 'save',
+                name,
+                coordinator: role(chosen, level),
+                worker: role(selectedWorker, otherLevel),
+              },
+            });
+            await refresh();
+            return saved;
+          }}
+          onDone={(saved) => {
+            setPicked(saved.id);
+            setSaving(false);
+          }}
+          onClose={() => setSaving(false)}
+        />
+      )}
     </section>
   );
 }
@@ -1594,7 +1863,9 @@ function ProjectSection({
   const [archived, setArchived] = useState(false);
   const [history, setHistory] = useState(false);
   const hasHistory =
-    project.roundHistory?.length || project.rounds.some((round) => round.assignments?.length);
+    project.favoriteUsage?.length ||
+    project.roundHistory?.length ||
+    project.rounds.some((round) => round.assignments?.length);
   const name = titled(project) ?? t('workspace.general');
   const pushed = useCommand();
   const asked = useCommand();
@@ -2839,6 +3110,46 @@ function ModelChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
 
 /** The effort the chat thinks at, of those its model offers, which a click changes for its next
     answer; none is shown for a model that offers no choice. */
+function RoleEffort({
+  label,
+  model,
+  effort,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  model: Model;
+  effort: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useI18n();
+  if (!model.efforts?.length) return null;
+  return (
+    <label className="inline-flex items-center gap-1">
+      <Brain size={14} aria-hidden />
+      <select
+        aria-label={label}
+        disabled={disabled}
+        className={compactField}
+        value={effort}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">
+          {model.effort
+            ? t('workspace.defaults.effort') + ' · ' + model.effort
+            : t('workspace.effort.own')}
+        </option>
+        {model.efforts.map((item) => (
+          <option value={item.value} key={item.value}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function EffortChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
   const { t } = useI18n();
   const command = useCommand();
@@ -3194,6 +3505,7 @@ const TerminalPanel = lazily(() => import('./Terminal'), 'TerminalPanel');
 function Pult({
   projects,
   roundWorkers = false,
+  roundFavorites = false,
   restart,
   models,
   defaults,
@@ -3206,6 +3518,7 @@ function Pult({
 }: {
   projects: Project[];
   roundWorkers?: boolean;
+  roundFavorites?: boolean;
   restart: Restart | null;
   models: Model[];
   defaults: Defaults;
@@ -3522,6 +3835,7 @@ function Pult({
           name={begun.name}
           round={begun.round}
           roundWorkers={roundWorkers}
+          roundFavorites={roundFavorites}
           prompt={begun.prompt}
           models={models}
           defaults={defaults}
@@ -3774,6 +4088,7 @@ function listed(given: Listed): Listed {
   return {
     restart: given.restart ?? null,
     roundWorkers: given.roundWorkers === true,
+    roundFavorites: given.roundFavorites === true,
     models: given.models ?? [],
     defaults: given.defaults ?? { chat: null, coordinator: null },
     engines: given.engines ?? [],

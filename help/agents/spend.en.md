@@ -21,6 +21,10 @@ In a project's analysis:
 
 While nothing has been measured, it says {t:workspace.spend.none}
 
+### Usage by favorite
+
+In [Projects](help:agents/projects), open {t:workspace.roundHistory} beside a project. Usage by favorite comes from cumulative Codex session counters and Claude Code answer records. Input includes cached reads. Check {t:workspace.roleCounts} for the number of chats started. {t:workspace.tokenTotal} adds input and output. {t:workspace.missingCounts} shows how many chats the total omits. {t:workspace.changedRoles} flags changes of model or effort during a chat. Its usage stays with the original favorite. Context size and subscription limits are separate measures.
+
 ## How it works
 
 The workspace counts the tokens from the same chat transcripts it measures the [time worked](help:agents/projects) from, every minute: for each answer of the model how much it read as new input, how much it wrote, how much it read from the cache and how much it wrote into it. Claude Code writes one answer in several lines carrying the same numbers, so each counts once; an answer the transcript cut in half counts once too. Helper agents a chat started count under that chat. A chat in a round counts under that round as well, from the moment it is in it. Ponistra keeps the tokens in its database by hour and model, with a mark of how far each transcript was read, so reading again counts nothing twice, and what was counted stays when the transcript is deleted. The first time, the workspace reads every transcript it still has from the start, so the spend shows for earlier chats too.

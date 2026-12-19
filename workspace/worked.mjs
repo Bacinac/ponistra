@@ -30,7 +30,8 @@
 // the spend reads as what each commit cost.
 
 import { execFileSync } from 'node:child_process';
-import { closeSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { codexLog, codexTokens } from './codex.mjs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -159,8 +160,8 @@ export const stretchesOf = (moments) => {
 
 // What the whole lines from a place in a transcript hold, and where the last of them ends; `last`
 // is the answer counted last before that place.
-export const readFrom = async (file, from, size, last = null) => {
-  const { take, result } = finding(last, from === 0);
+export const readFrom = async (file, from, size, last = null, reading = null) => {
+  const { take, result } = reading ?? finding(last, from === 0);
   const descriptor = openSync(file, 'r');
   let at = from;
   let read = from;
@@ -175,7 +176,7 @@ export const readFrom = async (file, from, size, last = null) => {
       let start = 0;
       for (let end = buffer.indexOf(10, start); end !== -1; end = buffer.indexOf(10, start)) {
         const line = buffer.subarray(start, end);
-        if (line.includes(STAMP) || line.includes(TITLED)) {
+        if (reading ? line.includes('"token_count"') : line.includes(STAMP) || line.includes(TITLED)) {
           const entry = parsedOf(line);
           if (entry) take(entry);
         }
@@ -233,9 +234,10 @@ const told = async (method, payload) => {
 };
 
 // A folder's transcripts: each chat's own, and its agents', which belong to it.
-const transcriptsIn = (folder) => {
+const transcriptsIn = (folder, only = null) => {
   const found = [];
-  for (const name of readdirSync(folder)) {
+  for (const name of only ? [only + '.jsonl'] : readdirSync(folder)) {
+    if (only && !existsSync(join(folder, name))) continue;
     const session = name.match(TRANSCRIPT)?.[1];
     if (session) found.push({ session, chat: session, file: join(folder, name), own: true });
   }
@@ -253,6 +255,125 @@ const transcriptsIn = (folder) => {
     }
   }
   return found;
+};
+
+// A session can take part in several rounds. Count its native meter once and keep
+// the original selection, even after its project switches to another favorite.
+const USAGE = join(homedir(), '.claude', 'ponistra-favorite-usage.json');
+const meters = new Map(existsSync(USAGE) ? JSON.parse(readFileSync(USAGE, 'utf8')) : []);
+const saveMeters = () => {
+  const temp = `${USAGE}.${process.pid}`;
+  writeFileSync(temp, JSON.stringify([...meters]), { mode: 0o600 });
+  renameSync(temp, USAGE);
+};
+
+export const trackFavorite = (chat, favorite, role, project) => {
+  const { session, folder, engine } = chat;
+  if (meters.has(session)) throw new Error('session already metered');
+  meters.set(session, { favorite, project, folder, engine, role, files: {}, tokens: null });
+  saveMeters();
+};
+
+const nativeTokens = async (session, meter) => {
+  const { files, engine, folder } = meter;
+  if (engine === 'codex') {
+    const file = codexLog(session);
+    if (!file || !existsSync(file)) return meter.tokens;
+    const size = statSync(file).size;
+    const from = files.read <= size ? files.read : 0;
+    let tokens = from ? meter.tokens : null;
+    const reading = {
+      take: (event) => { tokens = codexTokens(event) ?? tokens; },
+      result: () => ({}),
+    };
+    if (size > from) files.read = (await readFrom(file, from, size, null, reading)).read;
+    return tokens;
+  }
+  if (engine !== 'claude') return null;
+  const directory = join(KEPT, namespaceOf(folder));
+  if (!existsSync(directory)) return meter.tokens;
+  for (const item of transcriptsIn(directory, session)) {
+    const size = statSync(item.file).size;
+    const previous = files[item.session];
+    const totals = previous && previous.read <= size ? previous : { read: 0, input: 0, cached: 0, output: 0, counted: false };
+    if (size === totals.read) continue;
+    const { read, spent, last } = await readFrom(item.file, totals.read, size, totals.last);
+    for (const each of spent) {
+      totals.input += each.input + each.cache_read + each.cache_write;
+      totals.cached += each.cache_read;
+      totals.output += each.output;
+      totals.counted = true;
+    }
+    files[item.session] = { ...totals, read, last };
+  }
+  const sources = Object.values(files).filter((each) => each.counted);
+  return sources.length ? sources.reduce(addTokens, emptyTokens()) : null;
+};
+
+const emptyTokens = () => ({ input: 0, cached: 0, output: 0 });
+const addTokens = (to, from) => {
+  for (const key of ['input', 'cached', 'output']) to[key] += from[key];
+  return to;
+};
+
+const measuring = new Map();
+export const measureFavorite = (session, changed) => {
+  const meter = meters.get(session);
+  if (!meter) return;
+  const pending = measuring.get(session) ?? Promise.resolve();
+  const next = pending.then(async () => {
+    const before = JSON.stringify(meter);
+    try {
+      meter.tokens = await nativeTokens(session, meter);
+      delete meter.error;
+    } catch (error) {
+      meter.error = true;
+      console.error(`the token count for ${session} could not be read`, error);
+    }
+    if (before !== JSON.stringify(meter)) {
+      saveMeters();
+      changed();
+    }
+  }).catch((error) => console.error(`the token count for ${session} could not be stored`, error)).finally(() => {
+    if (measuring.get(session) === next) measuring.delete(session);
+  });
+  measuring.set(session, next);
+  return next;
+};
+
+export const favoriteRole = (session) => {
+  const meter = meters.get(session);
+  return meter && !meter.changed ? meter.favorite[meter.role] : null;
+};
+
+export const favoriteChanged = (session) => {
+  const meter = meters.get(session);
+  if (meter && !meter.changed) {
+    meter.changed = true;
+    saveMeters();
+  }
+};
+
+export const favoriteUsage = () => {
+  const projects = new Map();
+  for (const meter of meters.values()) {
+    const { project, favorite, role, tokens } = meter;
+    if (!projects.has(project)) projects.set(project, new Map());
+    const groups = projects.get(project);
+    if (!groups.has(favorite.id)) groups.set(favorite.id, {
+      favorite, sessions: 0, missing: 0, changed: 0, coordinator: null, worker: null, total: 0, ...emptyTokens(),
+    });
+    const usage = groups.get(favorite.id);
+    usage.sessions++;
+    if (meter.changed) usage.changed++;
+    if (!tokens || meter.error) usage.missing++;
+    else {
+      addTokens(usage, tokens);
+      usage[role] = (usage[role] ?? 0) + tokens.input + tokens.output;
+      usage.total += tokens.input + tokens.output;
+    }
+  }
+  return new Map([...projects].map(([project, groups]) => [project, [...groups.values()]]));
 };
 
 // The folders of transcripts Claude Code keeps, none in a home where it has not run yet.

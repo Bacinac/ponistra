@@ -53,9 +53,26 @@ interface Adding {
   refused: string | null;
 }
 
-/** The models Claude's chats and rounds' coordinators start on unless chosen, null for Claude
-    Code's own (PJ30). */
+export interface RoleChoice {
+  engine: string;
+  model: string;
+  effort?: string | null;
+}
+
+export interface RoundFavorite {
+  id: string;
+  name: string;
+  coordinator: RoleChoice;
+  worker: RoleChoice;
+}
+
+export function roleLabel(role: RoleChoice) {
+  return [role.engine, role.model, role.effort].filter(Boolean).join(' · ');
+}
+
 export interface Defaults {
+  favorites?: RoundFavorite[];
+  projectFavorites?: Record<string, string>;
   chat: string | null;
   coordinator: string | null;
   /** The effort each model thinks at unless a chat's owner chose one, by `<engine>/<model>`. */
@@ -481,6 +498,68 @@ function ClaudeAccounts({ accounts, adding }: Pick<Accounts, 'accounts' | 'addin
   );
 }
 
+function SavedFavorites({ defaults }: Pick<Accounts, 'defaults'>) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const [removing, setRemoving] = useState<RoundFavorite | null>(null);
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      postJson('/api/workspace/defaults', { favorite: { action: 'remove', id } }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['workspace'] }),
+  });
+  if (!defaults.favorites?.length) return null;
+  return (
+    <Headed heading={t('workspace.favorites')}>
+      <ul className="divide-y divide-line">
+        {defaults.favorites.map((saved) => {
+          const pinned = Object.entries(defaults.projectFavorites ?? {})
+            .filter(([, id]) => id === saved.id)
+            .map(([folder]) => folder.split('/').at(-1));
+          const label = t('workspace.removeFavorite').replace('{name}', saved.name);
+          return (
+            <li key={saved.id} className="flex items-center gap-3 py-2 text-sm">
+              <Star size={16} aria-hidden />
+              <div className="min-w-0 flex-1 break-words">
+                <strong>{saved.name}</strong>
+                {pinned.length > 0 && (
+                  <span className="ml-2 text-xs text-muted">{pinned.join(', ')}</span>
+                )}
+                <div>
+                  {t('workspace.coordinator')} · {roleLabel(saved.coordinator)}
+                </div>
+                <div>
+                  {t('workspace.workers')} · {roleLabel(saved.worker)}
+                </div>
+              </div>
+              <button
+                type="button"
+                className={button}
+                aria-label={label}
+                title={label}
+                disabled={!!pinned.length || remove.isPending}
+                onClick={() => setRemoving(saved)}
+              >
+                <Trash2 size={16} aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {remove.isError && <p className="text-sm text-danger">{errorMessage(remove.error, t)}</p>}
+      {removing && (
+        <ConfirmDialog
+          heading={t('workspace.removeFavorite').replace('{name}', removing.name)}
+          confirmLabel={t('workspace.accounts.remove')}
+          onConfirm={() => remove.mutate(removing.id)}
+          onClose={() => setRemoving(null)}
+        >
+          <strong>{removing.name}</strong>
+        </ConfirmDialog>
+      )}
+    </Headed>
+  );
+}
+
 const ROLES = [
   ['chat', 'workspace.defaults.chat'],
   ['coordinator', 'workspace.defaults.coordinator'],
@@ -589,6 +668,7 @@ export function EngineAccounts() {
       {accounts.data.engines.some((engine) => engine.name === STANDARD && engine.installed) && (
         <ClaudeAccounts {...accounts.data} />
       )}
+      <SavedFavorites defaults={accounts.data.defaults} />
       <DefaultModels {...accounts.data} />
       <DefaultEfforts {...accounts.data} />
     </div>

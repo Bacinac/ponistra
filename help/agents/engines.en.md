@@ -41,6 +41,10 @@ Which accounts the chats may run on is set in the side bar of Projects: each acc
 1. Under {t:workspace.defaults.effort} every model of a signed-in engine that offers a choice stands with the efforts it may think at, by the names its engine gives them. Choose one, or {t:workspace.effort.own} to leave the model at what its engine chooses. The choice is saved at once.
 2. A new chat, a round's coordinator, a handed-over chat and a chat given another model think at the default effort of the model they run on, unless the chat's own effort was chosen in its conversation and the model offers it.
 
+### Personal favorites
+
+Save both roles and their effort levels under one name in [Projects](help:agents/projects). Under {t:workspace.favorites}, each combination lists the projects that use it by default. To remove a favorite in use, open the new round form in each of those projects and press {t:workspace.unpinProject}. Then press the button to remove the favorite beside its name in the engine settings. The history and measured usage are retained.
+
 ## How it works
 
 The engine keeps its sign-in itself in the workspace, with its official tool (`claude auth login`, Codex's sign-in, `agy acp --login`); Ponistra only carries the code or address you paste and holds none of the engine's tokens.

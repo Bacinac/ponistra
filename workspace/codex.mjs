@@ -8,7 +8,7 @@
 // the browser was sent to, and the workspace calls it there. Ponistra keeps none of it: Codex
 // writes its own ~/.codex/auth.json.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { refused, spawned } from './acp.mjs';
@@ -251,6 +251,29 @@ const signedIn = async (address) => {
 
 /** What a sign-in waits on, while one does. */
 const signingIn = () => Boolean(server?.signing);
+
+// The ACP context gauge shrinks on compaction. Only the native session's cumulative
+// counters measure traffic. Cached input is included in input, as is reasoning in output.
+const sessionLogs = new Map();
+export const codexLog = (session) => {
+  const root = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
+  if (!sessionLogs.has(session) && existsSync(root)) {
+    for (const file of readdirSync(root, { recursive: true })) {
+      const match = /rollout-.*-([0-9a-f-]{36})\.jsonl$/.exec(file);
+      if (match) sessionLogs.set(match[1], join(root, file));
+    }
+  }
+  return sessionLogs.get(session);
+};
+
+export const codexTokens = (entry) => {
+  if (entry?.type !== 'event_msg' || entry.payload?.type !== 'token_count') return null;
+  const usage = entry.payload.info?.total_token_usage;
+  if (!usage) return null;
+  const { input_tokens: input, cached_input_tokens: cached, output_tokens: output } = usage;
+  if (![input, cached, output].every((n) => Number.isSafeInteger(n) && n >= 0) || cached > input) return null;
+  return { input, cached, output };
+};
 
 export const codex = {
   name: 'codex',

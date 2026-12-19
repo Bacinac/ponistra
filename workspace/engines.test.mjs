@@ -248,6 +248,44 @@ const recordLines = (session) =>
     .split('\n')
     .map((line) => JSON.parse(line));
 
+test('favorite usage counts each Claude answer and its agents once, even across a restart', async () => {
+  const meter = await import('./worked.mjs');
+  const role = { model: 'sample', engine: 'claude', effort: 'high' };
+  const favorite = { id: randomUUID(), name: 'Deep', worker: role, coordinator: role };
+  const session = randomUUID();
+  const chat = { engine: role.engine, folder: FOLDER, session };
+  meter.trackFavorite(chat, favorite, 'coordinator', FOLDER);
+  const namespace = FOLDER.replace(/[^a-zA-Z0-9]/g, '-');
+  const directory = join(HOME, '.claude/projects', namespace);
+  const agents = join(directory, session, 'subagents');
+  mkdirSync(agents, { recursive: true });
+  const reply = (id) => JSON.stringify({
+    type: 'assistant', timestamp: new Date().toISOString(),
+    message: { id, model: role.model, usage: { input_tokens: 40, cache_creation_input_tokens: 10, cache_read_input_tokens: 20, output_tokens: 4 } },
+  }) + '\n';
+  const file = join(directory, session + '.jsonl');
+  writeFileSync(file, reply('one') + reply('one'));
+  writeFileSync(join(agents, 'agent-123.jsonl'), reply('nested'));
+  const check = () => meter.measureFavorite(session, () => {});
+  await check();
+  const totals = (source) => source.favoriteUsage().get(FOLDER).find((row) => row.favorite.id === favorite.id);
+  assert.equal(totals(meter).total, 148);
+  writeFileSync(file, reply('one') + reply('two'), { flag: 'a' });
+  await check();
+  await check();
+  assert.equal(totals(meter).total, 222);
+  assert.equal(totals(meter).cached, 60);
+  assert.equal(totals(meter).coordinator, 222);
+  assert.equal(totals(meter).worker, null);
+  const again = await import('./worked.mjs?again');
+  await again.measureFavorite(session, () => {});
+  assert.equal(totals(again).total, 222);
+  assert.deepEqual(again.favoriteRole(session), role);
+  meter.favoriteChanged(session);
+  assert.equal(meter.favoriteRole(session), null);
+  assert.equal(totals(meter).changed, 1);
+});
+
 test('an engine not signed in is said so, and refuses a chat by name', async () => {
   const codex = codexOf();
   assert.equal(codex.installed, true);
