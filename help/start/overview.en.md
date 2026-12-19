@@ -1,6 +1,6 @@
 # The application frame
 
-Every page of Ponistra has the same frame: the bar of modules, the header with the search and the account menu, and the left column beside the content.
+In the browser, Ponistra shows the bar of modules, the header with the search and the account menu, and the left column beside the content.
 
 ## How to use it
 
@@ -8,7 +8,7 @@ Every page of Ponistra has the same frame: the bar of modules, the header with t
 
 ### Modules
 
-1. On the bar of modules ({t:rail.label}) choose {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} or {t:rail.files}. On a wide screen the bar is along the left edge, on a phone along the bottom, where {t:rail.calendar} is left out: it opens from {t:rail.calendar} beside the day's schedule on {t:rail.today}. The page's title, or a document's whole path, stands in the header beside its buttons while it fits there, and otherwise whole in a row of its own below them, as it always does on a phone.
+1. On the bar of modules ({t:rail.label}) choose {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} or {t:rail.files}. On a wide screen the bar is along the left edge, on a phone along the bottom, where {t:rail.calendar} is left out: it opens from {t:rail.calendar} beside the day's schedule on {t:rail.today}. The page's title, or a document's whole path, stands in the header beside its buttons while it fits there, and otherwise whole in a row of its own below them, as it always does on a phone. On Ponistra OS Desktop, use {t:rail.files} on the taskbar when it is pinned there.
 2. The Ponistra logo at the top of the bar leads to {t:rail.today}.
 3. A page that belongs to a module, as {t:rail.contacts} belongs to {t:rail.chat}, has the module's name before its title in the header, which takes you back to it.
 4. If you own a code workspace, the bar also holds {t:rail.projects}, [a page of projects and chats](help:agents/projects).

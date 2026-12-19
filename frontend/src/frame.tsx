@@ -2,6 +2,8 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { type UseQueryResult } from '@tanstack/react-query';
 import {
+  ArrowLeft,
+  FolderTree as FilesIcon,
   Building2,
   ChevronRight,
   Folder,
@@ -72,6 +74,8 @@ import { SearchBox } from './search';
 import { VoiceButton } from './voice';
 import { useGoToProjects } from './workspace';
 import { useHasComputers } from './computers/data';
+import { useDesktop } from './desktop';
+import type { Tabs } from './filesPage';
 import { MODULES, type Module } from './modules';
 import { openLinks } from './linksWindow';
 import { lazily } from './lazily';
@@ -1102,12 +1106,13 @@ function RailItem({
   className: string;
   onClick?: (event: MouseEvent) => void;
 }) {
+  const desktop = useDesktop();
   return (
     <Link
       to={to}
       onClick={onClick}
       aria-current={current ? 'page' : undefined}
-      className={`${railItem} ${className} hover:bg-hover hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink`}
+      className={`${railItem} ${className} ${desktop && current ? 'md:shadow-[inset_3px_0_var(--accent)]' : ''} hover:bg-hover hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink`}
     >
       <span className="relative">
         <Icon size={20} aria-hidden />
@@ -1147,6 +1152,7 @@ function Rail({ className }: { className: string }) {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const here = moduleAt(pathname);
+  const desktop = useDesktop();
   const { mail, chat } = useWaiting();
   const owner = Boolean(useSession().data?.user?.workspace);
   const goToProjects = useGoToProjects();
@@ -1169,7 +1175,7 @@ function Rail({ className }: { className: string }) {
           <Brand compact />
         </span>
       </NavLink>
-      {MODULES.map(({ id, icon, to }) => (
+      {MODULES.filter(({ id }) => desktop !== 'main' || id !== 'files').map(({ id, icon, to }) => (
         <RailItem
           key={id}
           to={to}
@@ -1246,6 +1252,13 @@ function Member() {
   return null;
 }
 
+export const WindowTabs = createContext<[Tabs, Dispatch<SetStateAction<Tabs>>] | null>(null);
+
+function DesktopTabs({ children }: { children: ReactNode }) {
+  const tabs = useState<Tabs>({ tabs: [], current: 0 });
+  return <WindowTabs value={tabs}>{children}</WindowTabs>;
+}
+
 /** The header, folder column and drawer every page shares. They stay mounted while pages come
     and go, so what is typed into the search box survives a page that is still loading. The page
     itself never scrolls, only the panes in it: an absolute element deep in a scrolled list, whose
@@ -1258,7 +1271,12 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
   useHelpKey();
   useFollowed();
   useKeeper();
-  const { key } = useLocation();
+  const { key, pathname } = useLocation();
+  const desktop = useDesktop();
+  const files = desktop === 'files' && !visitor;
+  const navigate = useNavigate();
+  const userId = useSession().data?.user?.id;
+
   const expansion = useState<Record<string, boolean>>({});
   const [drawerAt, setDrawerAt] = useState<string | null>(null);
   const [chrome, setChrome] = useState<Chrome>({
@@ -1373,7 +1391,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
               onDragOver={refuseStrayFiles}
               className="relative flex h-dvh flex-col overflow-clip bg-panel text-ink md:flex-row"
             >
-              {!visitor && (
+              {!visitor && !files && (
                 <Rail
                   className={`order-last md:order-first md:flex ${chrome.sided ? 'hidden' : 'flex'}`}
                 />
@@ -1382,7 +1400,17 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 style={foldersStyle}
                 className="hidden w-(--folders) max-w-[30%] shrink-0 flex-col md:flex"
               >
-                <div className="h-12 shrink-0" />
+                {files ? (
+                  <Link
+                    to="/files"
+                    className="flex h-12 shrink-0 items-center gap-2 px-4 font-semibold hover:bg-hover"
+                  >
+                    <FilesIcon size={18} aria-hidden className="text-accent" />
+                    {t('rail.files')}
+                  </Link>
+                ) : (
+                  <div className="h-12 shrink-0" />
+                )}
                 <div ref={setSide} className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2" />
                 <div className="shrink-0 px-4 pb-3">
                   <Signature />
@@ -1400,12 +1428,33 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                     ref={setHead}
                     className="relative flex flex-wrap items-center gap-x-2 gap-y-2 px-2"
                   >
+                    {desktop &&
+                      !visitor &&
+                      (files ? pathname !== '/files' : moduleAt(pathname) === 'files') && (
+                        <IconButton
+                          label={t('frame.back')}
+                          onClick={() => {
+                            if (
+                              history.state?.idx ||
+                              (history.state?.idx == null && key !== 'default')
+                            )
+                              void navigate(-1);
+                            else void navigate(files ? '/files' : '/', { replace: true });
+                          }}
+                        >
+                          <ArrowLeft size={18} aria-hidden />
+                        </IconButton>
+                      )}
                     <NavLink
-                      to="/"
-                      title={t('rail.today')}
+                      to={files ? '/files' : '/'}
+                      title={t(files ? 'rail.files' : 'rail.today')}
                       className="shrink-0 rounded-lg md:hidden"
                     >
-                      <BrandIcon />
+                      {files ? (
+                        <FilesIcon size={18} aria-hidden className="text-accent" />
+                      ) : (
+                        <BrandIcon />
+                      )}
                     </NavLink>
                     {chrome.drawn && (
                       <IconButton
@@ -1421,16 +1470,22 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                       ref={setActions}
                       className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
                     />
-                    {chrome.searchable && !visitor && <SearchBox here={chrome.here} />}
-                    {!visitor && <VoiceButton />}
+                    {chrome.searchable && !visitor && !files && <SearchBox here={chrome.here} />}
+                    {!visitor && !files && <VoiceButton />}
                     <HelpButton />
                     <UserMenu />
                   </header>
                   <div ref={setUnder} className="px-3 pb-2 empty:hidden" />
                 </div>
                 <div className="flex min-h-0 flex-1 md:pr-2 md:pb-2">
-                  <main className="min-w-0 flex-1 overflow-y-auto bg-surface p-4 md:rounded-2xl md:shadow-sm">
-                    {children}
+                  <main
+                    className={`min-w-0 flex-1 overflow-y-auto p-4 md:rounded-2xl md:shadow-sm ${desktop && !visitor ? 'bg-raised' : 'bg-surface'}`}
+                  >
+                    {desktop && !visitor ? (
+                      <DesktopTabs key={userId}>{children}</DesktopTabs>
+                    ) : (
+                      children
+                    )}
                   </main>
                   <div ref={setPanel} className="contents" />
                 </div>

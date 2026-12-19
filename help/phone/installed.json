@@ -11,9 +11,9 @@
     "launch.elsewhere"
   ],
   "describes": {
-    "frontend/src/launch.tsx#Launches": "05f6d42cdbb1",
+    "frontend/src/launch.tsx#Launches": "a7f4612bcc86",
     "frontend/src/launch.tsx#LaunchesElsewhere": "c74d93966031",
-    "frontend/src/launch.tsx#ledTo": "af9a1d80d044",
+    "frontend/src/launch.tsx#ledTo": "b3b6cfaba710",
     "frontend/src/frame.tsx#useAppBadge": "bf6009492c30",
     "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
     "frontend/src/title.ts#useTitle": "cdc79221ca05",

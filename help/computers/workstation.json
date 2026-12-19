@@ -6,11 +6,11 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/seat/Seat.tsx#Seat": "6908229c5949",
-    "frontend/src/seat/person.tsx#SignIn": "35d9e252cf5a",
+    "frontend/src/seat/Seat.tsx#Seat": "3aa9a9c95f42",
+    "frontend/src/seat/person.tsx#SignIn": "572929d89032",
     "frontend/src/seat/person.tsx#PersonPage": "9750833e982d",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "11c2d46981da",
-    "ponistra-os:agent/API.md#Seat": "6af99ec7a270"
+    "ponistra-os:agent/API.md#Seat": "936b43314d67"
   }
 }

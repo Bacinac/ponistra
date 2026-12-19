@@ -1,6 +1,6 @@
 # Okvir aplikacije
 
-Svaka stranica Ponistre ima isti okvir: traku modula, zaglavlje s pretragom i izbornikom računa te lijevi stupac uz sadržaj.
+U pregledniku Ponistra prikazuje traku modula, zaglavlje s pretragom i izbornikom računa te lijevi stupac uz sadržaj.
 
 ## Kako se koristi
 
@@ -8,7 +8,7 @@ Svaka stranica Ponistre ima isti okvir: traku modula, zaglavlje s pretragom i iz
 
 ### Moduli
 
-1. Na traci modula ({t:rail.label}) odaberite {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} ili {t:rail.files}. Na širokom zaslonu traka je uz lijevi rub, a na mobitelu uz donji, gdje nema {t:rail.calendar}: otvara se poveznicom {t:rail.calendar} uz dnevni raspored na stranici {t:rail.today}. Naslov stranice, ili cijela putanja dokumenta, stoji u zaglavlju uz gumbe dok ondje stane, a inače cijela u zasebnom retku ispod njih, kao uvijek na mobitelu.
+1. Na traci modula ({t:rail.label}) odaberite {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} ili {t:rail.files}. Na širokom zaslonu traka je uz lijevi rub, a na mobitelu uz donji, gdje nema {t:rail.calendar}: otvara se poveznicom {t:rail.calendar} uz dnevni raspored na stranici {t:rail.today}. Naslov stranice, ili cijela putanja dokumenta, stoji u zaglavlju uz gumbe dok ondje stane, a inače cijela u zasebnom retku ispod njih, kao uvijek na mobitelu. Na Ponistra OS Desktopu s prečacem {t:rail.files} na donjoj traci odaberite taj prečac umjesto trake modula.
 2. Logo Ponistre na vrhu trake vodi na {t:rail.today}.
 3. Stranica koja pripada modulu, kao {t:rail.contacts} u modulu {t:rail.chat}, u zaglavlju ispred naslova ima naziv modula kojim se vraćate u njega.
 4. Ako ste vlasnik radnog prostora za kod, na traci je i {t:rail.projects}, [stranica s projektima i razgovorima](help:agents/projects).

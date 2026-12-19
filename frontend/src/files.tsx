@@ -1,3 +1,4 @@
+import { useDesktop } from './desktop';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -741,6 +742,7 @@ export function FileBrowser({
   const { t, formatDate, formatNumber, formatAmount } = useI18n();
   const queryClient = useQueryClient();
   const desk = useContext(DeskContext);
+  const localSearch = useDesktop() === 'files' && desk && !source.search;
   const wide = useWide();
   const [sort, setSort] = useState<Sort>(storedSort);
   const showing = source.showing?.(path) ?? false;
@@ -784,7 +786,12 @@ export function FileBrowser({
   const entries = grouped(
     sorted(
       (listed.data?.entries ?? []).filter(
-        (entry) => (hidden || !hiddenName(entry)) && !removing.includes(entry.name),
+        (entry) =>
+          (hidden || !hiddenName(entry)) &&
+          !removing.includes(entry.name) &&
+          (!localSearch ||
+            !query ||
+            shownName(entry).toLocaleLowerCase().includes(query.toLocaleLowerCase())),
       ),
       sort,
     ),
@@ -1463,7 +1470,7 @@ export function FileBrowser({
               onClick={(event) => event.stopPropagation()}
             >
               <AddressBar source={source} path={path} onGo={(to) => onGo(to)} />
-              {source.search && (
+              {(source.search || localSearch) && (
                 <SearchField
                   label={t('files.search')}
                   value={typed}

@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Settings } from 'lucide-react';
+import { Settings, UserRound, UsersRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { Brand } from '../Brand';
+import inverse from '../assets/brand/logo-inverse.svg';
+import { Clock, Wallpaper, useAppearance } from './appearance';
 import { useI18n } from '../i18n';
 import { act, SeatError, type PersonState } from './api';
 import { failure } from './failure';
@@ -22,6 +23,8 @@ export function SignIn({ guest }: { guest?: boolean }) {
   const status = useStatus();
   const networkIssue =
     status.data && status.data.cause !== 'ok' ? t(networkHeading(status.data.cause)) : null;
+  const appearance = useAppearance();
+  const [entering, setEntering] = useState(false);
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState<string | null>(null);
@@ -51,6 +54,28 @@ export function SignIn({ guest }: { guest?: boolean }) {
         ? t(refused.secondFactor ? 'authenticator.invalid' : 'auth.invalid')
         : failure(refused, t, { 503: 'seat.person.unreachable' })
       : null;
+  function back() {
+    if (busy) return;
+    if (code === null) {
+      setEntering(false);
+      setAccount('');
+    }
+    setCode(null);
+    setPassword('');
+    signIn.reset();
+    enterGuest.reset();
+  }
+  const guestButton = guest && code === null && (
+    <Button
+      type="button"
+      className="justify-center"
+      disabled={busy}
+      onClick={() => enterGuest.mutate()}
+    >
+      <UsersRound size={18} aria-hidden />
+      {t('seat.person.guest')}
+    </Button>
+  );
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -58,9 +83,15 @@ export function SignIn({ guest }: { guest?: boolean }) {
     signIn.mutate();
   };
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-8 px-6 py-8">
-      <div className="flex w-full max-w-sm items-center justify-between gap-3">
-        <Brand compact />
+    <main
+      className="seat-signin relative isolate flex min-h-dvh flex-col"
+      onKeyDown={(event) => {
+        if (entering && event.key === 'Escape') back();
+      }}
+    >
+      {appearance.data && <Wallpaper paper={appearance.data.sign_in} />}
+      <header className="relative flex items-center justify-between gap-4">
+        <img alt="Ponistra" src={inverse} className="w-[min(42vw,13rem)]" />
         <Button
           type="button"
           disabled={busy}
@@ -69,77 +100,96 @@ export function SignIn({ guest }: { guest?: boolean }) {
           <Settings size={16} aria-hidden />
           {t('seat.settings')}
         </Button>
+      </header>
+      <div className="seat-entry relative flex grow flex-col justify-center">
+        {!entering ? (
+          <>
+            <h1 className="sr-only">{t('auth.title')}</h1>
+            <Clock />
+            <div className="seat-actions flex flex-wrap gap-3">
+              <Button
+                autoFocus
+                disabled={busy}
+                onClick={() => {
+                  enterGuest.reset();
+                  setEntering(true);
+                }}
+              >
+                <UserRound size={18} aria-hidden />
+                {t('auth.signIn')}
+              </Button>
+              {guestButton}
+            </div>
+            {(message || networkIssue) && (
+              <div className="seat-warning">
+                <Problem message={message ?? networkIssue} />
+              </div>
+            )}
+          </>
+        ) : (
+          <form
+            onSubmit={submit}
+            className="flex w-full max-w-sm flex-col gap-3 rounded-2xl bg-raised p-6 text-ink shadow-xl"
+          >
+            <h1 className="text-2xl font-semibold">{t('auth.title')}</h1>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('auth.email')}
+              <Input
+                autoFocus
+                type="email"
+                autoComplete="username"
+                required
+                value={account}
+                disabled={code !== null}
+                onChange={(event) => setAccount(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('auth.password')}
+              <Input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                disabled={code !== null}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            {code !== null && (
+              <label className="flex flex-col gap-1 text-sm">
+                {t('authenticator.code')}
+                <Input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </label>
+            )}
+            <Button
+              tone="primary"
+              className="justify-center"
+              type="submit"
+              busy={signIn.isPending && t('auth.signingIn')}
+              disabled={busy}
+            >
+              {t('auth.signIn')}
+            </Button>
+            {guestButton}
+            <Button onClick={back} disabled={busy} className="justify-center">
+              {t('auth.back')}
+            </Button>
+            <Problem message={message ?? networkIssue} />
+          </form>
+        )}
+        {appearance.error && (
+          <div className="seat-warning">
+            <Unread error={appearance.error} />
+          </div>
+        )}
       </div>
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-3">
-        <h1 className="text-2xl font-semibold">{t('auth.title')}</h1>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('auth.email')}
-          <Input
-            type="email"
-            autoComplete="username"
-            required
-            value={account}
-            disabled={code !== null}
-            onChange={(event) => setAccount(event.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('auth.password')}
-          <Input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            disabled={code !== null}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        {code !== null && (
-          <label className="flex flex-col gap-1 text-sm">
-            {t('authenticator.code')}
-            <Input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              autoFocus
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-            />
-          </label>
-        )}
-        <Button
-          tone="primary"
-          className="justify-center"
-          type="submit"
-          busy={signIn.isPending && t('auth.signingIn')}
-          disabled={busy}
-        >
-          {t('auth.signIn')}
-        </Button>
-        {guest && code === null && (
-          <Button
-            type="button"
-            className="justify-center"
-            disabled={busy}
-            onClick={() => enterGuest.mutate()}
-          >
-            {t('seat.person.guest')}
-          </Button>
-        )}
-        {code !== null && (
-          <Button
-            onClick={() => {
-              setCode(null);
-              setPassword('');
-              signIn.reset();
-            }}
-            className="justify-center"
-          >
-            {t('auth.back')}
-          </Button>
-        )}
-        <Problem message={message ?? networkIssue} />
-      </form>
     </main>
   );
 }

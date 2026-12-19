@@ -12,3 +12,218 @@
 @source '../helpEmbedded.tsx';
 @source '../helpKey.tsx';
 @source '../helpParts.tsx';
+
+.seat-settings nav a {
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  gap: 0.875rem;
+  border-radius: 0.75rem;
+}
+.seat-settings nav a svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.seat-settings h1 {
+  font-size: clamp(1.65rem, 3vw, 2.1rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.seat-settings fieldset {
+  min-inline-size: 0;
+}
+.seat-paper {
+  position: relative;
+  cursor: pointer;
+}
+.seat-paper > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.seat-paper > span {
+  display: grid;
+  width: 100%;
+  gap: 0.7rem;
+}
+.seat-paper:has(:checked) {
+  color: var(--accent);
+  font-weight: 600;
+}
+.seat-paper:has(:checked) > span > span {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.seat-paper:hover > span > span {
+  border-color: var(--accent);
+}
+.seat-paper:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 7px;
+  border-radius: 0.5rem;
+}
+.seat-preview {
+  container-type: inline-size;
+}
+.seat-signin,
+.seat-preview {
+  background: var(--petrol-deep);
+  color: var(--paper);
+}
+.seat-signin {
+  padding: clamp(1.2rem, 4vh, 4rem) 5vw;
+}
+.seat-signin::before,
+.seat-preview-signin::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--petrol-deep) 87%, transparent),
+    color-mix(in srgb, var(--petrol-deep) 65%, transparent) 25%,
+    transparent 55%
+  );
+}
+.seat-signin::before {
+  z-index: -1;
+}
+.seat-signin > img {
+  z-index: -2;
+  object-position: 60% center;
+}
+.seat-entry {
+  margin-inline-start: 6.5vw;
+  padding-block: 2rem max(3rem, 10vh);
+  align-items: start;
+}
+.seat-time {
+  position: relative;
+  display: grid;
+  gap: 0.6em;
+  line-height: 1.2;
+  font-size: clamp(1.1rem, 1.35vw, 2rem);
+  font-weight: 500;
+  text-shadow: 0 2px 12px var(--shadow);
+}
+.seat-time span:first-child {
+  font-size: clamp(5rem, min(8.7vw, 18vh), 14rem);
+  font-weight: 350;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  margin-left: -0.04em;
+}
+.seat-actions {
+  margin-top: clamp(1.75rem, 4.6vh, 4rem);
+}
+.seat-actions button,
+.seat-signin header button {
+  border-radius: 0.8rem;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+  color: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--paper) 38%, transparent);
+  background: color-mix(in srgb, var(--petrol-deep) 85%, transparent);
+}
+.seat-actions button {
+  min-height: 3.25rem;
+  padding-inline: clamp(1.1rem, 1.75vw, 2.25rem);
+  font-size: clamp(1rem, 1vw, 1.35rem);
+}
+.seat-actions button:first-child {
+  background: var(--paper);
+  color: var(--petrol-deep);
+}
+.seat-actions button:hover,
+.seat-signin header button:hover {
+  background: var(--eucalyptus);
+  color: var(--petrol-deep);
+}
+.seat-signin :is(header, .seat-actions) button:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: 4px;
+}
+.seat-warning {
+  margin-top: 1rem;
+  max-width: 24rem;
+  border-radius: 0.6rem;
+  padding: 0.75rem 1rem;
+  background: var(--raised);
+  color: var(--ink);
+}
+.seat-preview-signin {
+  position: absolute;
+  inset: 0;
+  padding: 12% 11%;
+}
+.seat-preview-signin .seat-time {
+  font-size: 1.5cqw;
+}
+.seat-preview-signin .seat-time span:first-child {
+  font-size: 7.5cqw;
+}
+.seat-preview-signin div {
+  position: relative;
+  display: flex;
+  gap: 1cqw;
+  margin-top: 2cqw;
+}
+.seat-preview-signin svg {
+  height: 3cqw;
+  width: 7cqw;
+  padding: 0.6cqw;
+  border-radius: 0.5cqw;
+  background: var(--paper);
+  color: var(--petrol-deep);
+}
+.seat-preview-signin svg + svg {
+  background: var(--petrol-deep);
+  color: var(--paper);
+}
+.seat-preview-bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  gap: 1cqw;
+  background: var(--petrol-deep);
+  padding: 0.6cqw;
+}
+.seat-preview-bar svg {
+  width: 2.2cqw;
+  height: 2.2cqw;
+}
+@media (max-width: 760px) {
+  .seat-entry {
+    margin-inline-start: 0;
+  }
+  .seat-signin::before {
+    background: linear-gradient(
+      0deg,
+      var(--petrol-deep),
+      color-mix(in srgb, var(--petrol-deep) 68%, transparent) 55%,
+      color-mix(in srgb, var(--petrol-deep) 10%, transparent) 79%,
+      color-mix(in srgb, var(--petrol-deep) 72%, transparent)
+    );
+  }
+  .seat-signin > img {
+    object-position: 68% center;
+  }
+}
+
+@media (min-width: 768px) {
+  .seat-settings nav a[href='/settings/display'],
+  .seat-settings nav a[href='/settings/files'] {
+    margin-top: 0.8rem;
+    position: relative;
+  }
+  .seat-settings nav a[href='/settings/display']::before,
+  .seat-settings nav a[href='/settings/files']::before {
+    content: '';
+    position: absolute;
+    inset: -0.55rem 0.875rem auto;
+    border-top: 1px solid var(--line);
+  }
+}

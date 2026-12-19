@@ -71,3 +71,29 @@ test('the account menu opens what the app does, its author, licence and version'
   await user.click(within(about).getByRole('button', { name: 'Zatvori' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'O aplikaciji' })).toBeNull());
 });
+
+test.each(['/tasks', '/tasks?ponistraDesktop=other'])(
+  'the full rail stays available at %s',
+  async (path) => {
+    serve(PAGES);
+    open(path);
+    const rail = await screen.findByRole('navigation', { name: 'Moduli' });
+    expect(within(rail).getByRole('link', { name: 'Datoteke' }).getAttribute('href')).toBe(
+      '/files',
+    );
+  },
+);
+
+test('the desktop main rail omits Files across routes but keeps explicit file links reachable', async () => {
+  serve(PAGES);
+  const { user, router, settled } = open('/tasks?ponistraDesktop=main');
+  await settled();
+  const rail = () => within(screen.getByRole('navigation', { name: 'Moduli' }));
+  expect(rail().queryByText('Datoteke')).toBeNull();
+  expect(rail().getByText('Pošta')).toBeTruthy();
+  await router.navigate('/notes');
+  await settled();
+  expect(rail().queryByText('Datoteke')).toBeNull();
+  await user.click(await screen.findByRole('button', { name: 'Natrag' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'));
+});

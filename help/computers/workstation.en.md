@@ -6,7 +6,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 ### Signing in
 
-1. After the workstation starts, its screen asks you to {t:auth.title}. Enter your Ponistra account under {t:auth.email} and your Ponistra password under {t:auth.password}, then press {t:auth.signIn}.
+1. On the welcome screen, select {t:auth.signIn}. Enter your Ponistra account under {t:auth.email} and your Ponistra password under {t:auth.password}, then press {t:auth.signIn}.
 2. An account with an authenticator app then asks for the {t:authenticator.code}; {t:auth.back} returns to the password.
 3. Ponistra opens in its window, already signed in as you.
 
@@ -28,7 +28,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 ### The workstation's settings
 
-1. The workstation's settings ({t:seat.pages}) list {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} and {t:seat.page.updates}.
+1. The workstation's settings ({t:seat.pages}) list {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.appearance}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} and {t:seat.page.updates}.
 2. Open {t:seat.settings} on the sign-in screen for {t:seat.page.bluetooth}, {t:seat.page.keyboard} and {t:seat.page.network}. Choose {t:auth.signIn} to return. After signing in, {t:seat.settings} on the taskbar opens all the workstation's settings.
 3. {k:F1} or {t:help.title} opens the help of the page in front of you.
 
@@ -53,5 +53,6 @@ Before the workstation is joined to Ponistra it asks for no sign-in, and its loc
 ## Related
 
 - [Remote help](help:computers/remote-help)
+- [Wallpapers](help:computers/seat-appearance)
 - [Network on the workstation](help:computers/seat-network)
 - [Ponistra OS](help:computers/ponistra-os)

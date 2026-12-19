@@ -423,3 +423,43 @@ test('a folder already among the bookmarks is not offered to them again', async 
     await user.keyboard('{Escape}');
   }
 });
+
+test('the Files window keeps its navigation through folders and back', async () => {
+  serve({
+    'GET /api/files/bookmarks': () => ({ bookmarks: [] }),
+    'GET /api/files/transfers': () => ({ transfers: [] }),
+    'GET /api/locations': () => ({
+      locations: [location(NAS, 'Arhiva', 'smb', '\\\\nas\\arhiva')],
+      adds: false,
+      tunnels: [],
+    }),
+    'GET /api/locations/offers': () => ({ devices: [] }),
+    'GET /api/locations/:id/files': (request) => {
+      const path = new URL(request.url).searchParams.get('path') ?? '';
+      return {
+        path,
+        entries: (FOLDERS[path] ?? []).map((entry) => ({ ...entry, size: null, modified: null })),
+      };
+    },
+  });
+  const { user, router, settled } = open('/files?ponistraDesktop=files');
+  await settled();
+  expect(screen.queryByRole('navigation', { name: 'Moduli' })).toBeNull();
+  const main = within(screen.getByRole('main'));
+  const search = main.getByRole('searchbox', { name: 'Traži po imenu' });
+  await user.type(search, 'arh');
+  expect(main.queryByRole('link', { name: 'Moji dokumenti' })).toBeNull();
+  await user.click(await main.findByRole('link', { name: 'Arhiva' }));
+  await settled();
+  const root = router.state.location.pathname;
+  await user.click(
+    await within(screen.getByRole('navigation', { name: 'Mape' })).findByRole('link', {
+      name: 'Ponude',
+    }),
+  );
+  await waitFor(() => expect(router.state.location.search).toContain('Ponude'));
+  expect(screen.queryByRole('navigation', { name: 'Moduli' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Natrag' }));
+  await waitFor(() => expect(router.state.location.search).toBe(''));
+  expect(router.state.location.pathname).toBe(root);
+});

@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { keepAnswers } from './answers';
 import { ApiError } from './api';
+import { DesktopWindow } from './desktop';
 import App from './App';
 import { SESSION_KEY } from './auth';
 import { Confirmation } from './confirmation';
@@ -38,7 +39,9 @@ export const ROUTES = [
     element: (
       <I18nProvider>
         <Suspense fallback={<div className="min-h-dvh bg-surface" />}>
-          <App />
+          <DesktopWindow>
+            <App />
+          </DesktopWindow>
         </Suspense>
         <Confirmation />
         <Preferences />

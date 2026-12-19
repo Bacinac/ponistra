@@ -1,3 +1,5 @@
+import { useBlocker } from 'react-router';
+import { useDesktop } from './desktop';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Clock,
@@ -401,6 +403,7 @@ function ComposeForm({
   const keptAs = useRef(prefilled && !saved ? '' : JSON.stringify(written));
   const [kept, setKept] = useState<'kept' | Error | null>(null);
   const sending = useRef(false);
+  const desktop = useDesktop();
 
   /** Keeps what the user wrote as an unsent message, after whatever keeping went before it. */
   function keep(): Promise<unknown> {
@@ -584,6 +587,7 @@ function ComposeForm({
   ];
   return (
     <Modal heading={t('mail.compose')} wide onClose={close}>
+      {desktop && <ProtectDraft unsaved={JSON.stringify(written) !== keptAs.current} />}
       <form onSubmit={submit} className="flex min-h-0 flex-col gap-3">
         <Labelled label={t('mail.sender')}>
           {(id) => (
@@ -944,4 +948,18 @@ function ComposeForm({
       )}
     </Modal>
   );
+}
+
+function ProtectDraft({ unsaved }: { unsaved: boolean }) {
+  const blocker = useBlocker(true);
+  useEffect(() => {
+    if (blocker.state === 'blocked') blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+  return null;
 }

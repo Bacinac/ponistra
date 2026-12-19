@@ -6,7 +6,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 ### Prijava
 
-1. Nakon pokretanja zaslon radne stanice traži prijavu ({t:auth.title}). Upišite svoj račun u Ponistri pod {t:auth.email} i lozinku za Ponistru pod {t:auth.password}, zatim pritisnite {t:auth.signIn}.
+1. Na početnom zaslonu odaberite {t:auth.signIn}. Upišite svoj račun u Ponistri pod {t:auth.email} i lozinku za Ponistru pod {t:auth.password}, zatim pritisnite {t:auth.signIn}.
 2. Račun s aplikacijom za autentifikaciju zatim traži kod ({t:authenticator.code}); {t:auth.back} vraća na lozinku.
 3. Ponistra se otvara u svom prozoru, već prijavljena kao vi.
 
@@ -28,7 +28,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 ### Postavke radne stanice
 
-1. Postavke radne stanice ({t:seat.pages}) navode stranice {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} i {t:seat.page.updates}.
+1. Postavke radne stanice ({t:seat.pages}) navode stranice {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.appearance}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} i {t:seat.page.updates}.
 2. Na zaslonu za prijavu odaberite {t:seat.settings} za pristup stranicama {t:seat.page.bluetooth}, {t:seat.page.keyboard} i {t:seat.page.network}. Za povratak odaberite {t:auth.signIn}. Nakon prijave na programskoj traci odaberite {t:seat.settings} za sve postavke radne stanice.
 3. {k:F1} ili {t:help.title} otvara pomoć za stranicu pred vama.
 
@@ -52,6 +52,7 @@ Dok radna stanica nije spojena na Ponistru, ne traži prijavu, a zaključani zas
 
 ## Povezano
 
+- [Pozadine](help:computers/seat-appearance)
 - [Pomoć na daljinu](help:computers/remote-help)
 - [Mreža na radnoj stanici](help:computers/seat-network)
 - [Ponistra OS](help:computers/ponistra-os)

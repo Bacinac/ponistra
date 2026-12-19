@@ -5,6 +5,7 @@ import {
   LogIn,
   Monitor,
   Network,
+  Palette,
   Power,
   Printer,
   RefreshCw,
@@ -14,12 +15,13 @@ import {
 } from 'lucide-react';
 import { useEffect, type ComponentType } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, type RouteObject } from 'react-router';
-import { Brand } from '../Brand';
+import { Brand, BrandIcon } from '../Brand';
 import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { sideRow } from '../styles';
 import type { Locale } from './api';
+import { AppearancePage } from './appearance';
 import { BluetoothPage } from './bluetooth';
 import { DisplayPage } from './display';
 import { unauthorised } from './failure';
@@ -44,6 +46,7 @@ export const SEAT_PAGES: {
   { path: 'network', label: 'seat.page.network', icon: Network, page: NetworkPage },
   { path: 'bluetooth', label: 'seat.page.bluetooth', icon: Bluetooth, page: BluetoothPage },
   { path: 'display', label: 'seat.page.display', icon: Monitor, page: DisplayPage },
+  { path: 'appearance', label: 'seat.page.appearance', icon: Palette, page: AppearancePage },
   { path: 'sound', label: 'seat.page.sound', icon: Volume2, page: SoundPage },
   { path: 'power', label: 'seat.page.power', icon: Power, page: PowerPage },
   { path: 'keyboard', label: 'seat.page.keyboard', icon: Keyboard, page: LanguagePage },
@@ -100,26 +103,23 @@ export function Seat() {
     );
   }
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
+    <div className="seat-settings flex min-h-dvh flex-col bg-raised md:flex-row">
+      <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-64 md:shrink-0 md:border-r md:border-b-0">
         <div className="flex items-center justify-between gap-2 px-2">
-          <Brand compact />
+          <div className="flex items-center gap-3 text-xl font-semibold">
+            <BrandIcon />
+            {t('seat.settings')}
+          </div>
           <HelpButton />
         </div>
         <nav
           aria-label={t('seat.pages')}
-          className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap"
+          className="flex grow flex-wrap gap-1 md:flex-col md:flex-nowrap"
         >
           {beforeLogin && (
             <NavLink to="/" className={sideRow}>
               <LogIn size={16} aria-hidden className="shrink-0" />
               {t('auth.signIn')}
-            </NavLink>
-          )}
-          {signedIn && (
-            <NavLink to="/settings/person" className={sideRow}>
-              <UserRound size={16} aria-hidden className="shrink-0" />
-              <span className="truncate">{signedIn.name}</span>
             </NavLink>
           )}
           {pages.map(({ path, label, icon: Icon }) => (
@@ -128,9 +128,17 @@ export function Seat() {
               {t(label)}
             </NavLink>
           ))}
+          {signedIn && (
+            <NavLink to="/settings/person" className={sideRow + ' md:mt-auto'}>
+              <UserRound size={16} aria-hidden className="shrink-0" />
+              <span className="truncate">{signedIn.name}</span>
+            </NavLink>
+          )}
         </nav>
       </aside>
-      <main className="w-full max-w-2xl min-w-0 px-6 py-8">
+      <main
+        className={`w-full min-w-0 px-5 py-7 lg:px-10 lg:py-10 ${pathname === '/settings/appearance' ? 'max-w-6xl' : 'max-w-2xl'}`}
+      >
         <MachineLanguage />
         <Outlet />
       </main>

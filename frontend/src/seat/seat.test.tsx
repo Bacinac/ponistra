@@ -305,6 +305,7 @@ test('a printer without IPP Everywhere is refused, and the screen speaks the mac
 test('before sign-in Settings reaches the keyboard without granting access to the other pages', async () => {
   localStorage.clear();
   serve({
+    'GET /v1/seat/appearance': () => ({ sign_in: 'bacina', desktop: 'coast' }),
     'GET /v1/seat/person': () => ({ mode: 'ponistra', person: null, guest: true }),
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => LOCALE,
@@ -315,7 +316,9 @@ test('before sign-in Settings reaches the keyboard without granting access to th
       ],
     }),
   });
-  const user = show('/settings/updates');
+  const user = show('/settings/appearance');
+  expect(screen.queryByLabelText('Password')).toBeNull();
+  await user.click(await screen.findByRole('button', { name: 'Sign in' }));
   await user.type(await screen.findByLabelText('Password'), 'private');
   await user.click(screen.getByRole('button', { name: 'Settings' }));
   expect(await screen.findByRole('heading', { name: 'Bluetooth' })).toBeTruthy();
@@ -326,6 +329,7 @@ test('before sign-in Settings reaches the keyboard without granting access to th
   await user.click(screen.getByRole('link', { name: 'Language and keyboard' }));
   expect(await screen.findByRole('heading', { name: 'Language and keyboard' })).toBeTruthy();
   await user.click(screen.getByRole('link', { name: 'Sign in' }));
+  await user.click(await screen.findByRole('button', { name: 'Sign in' }));
   expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('');
   expect(screen.getByRole('button', { name: 'Guest' })).toBeTruthy();
 });
@@ -333,6 +337,7 @@ test('before sign-in Settings reaches the keyboard without granting access to th
 test('a disconnected sign-in keeps addresses in Network and opens Settings there', async () => {
   localStorage.clear();
   serve({
+    'GET /v1/seat/appearance': () => ({ sign_in: 'bacina', desktop: 'coast' }),
     'GET /v1/seat/person': () => ({ mode: 'ponistra', person: null }),
     'GET /v1/seat/network': () => NETWORK,
     'GET /v1/seat/locale': () => LOCALE,
@@ -351,6 +356,7 @@ test('Guest opens without submitting or keeping personal credentials', async () 
   localStorage.clear();
   const sent: unknown[] = [];
   serve({
+    'GET /v1/seat/appearance': () => ({ sign_in: 'bacina', desktop: 'coast' }),
     'GET /v1/seat/person': () => ({ mode: 'ponistra', person: null, guest: true }),
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => LOCALE,
@@ -361,6 +367,7 @@ test('Guest opens without submitting or keeping personal credentials', async () 
     },
   });
   const user = show();
+  await user.click(await screen.findByRole('button', { name: 'Sign in' }));
   await user.type(await screen.findByLabelText('Email'), 'ana');
   await user.type(screen.getByLabelText('Password'), 'private');
   await user.click(screen.getByRole('button', { name: 'Guest' }));
@@ -374,6 +381,7 @@ test('a joined machine opens for a Ponistra password and its second factor', asy
   const sent: unknown[] = [];
   let person: typeof ANA | null = null;
   serve({
+    'GET /v1/seat/appearance': () => ({ sign_in: 'bacina', desktop: 'coast' }),
     'GET /v1/seat/person': () => ({ mode: 'ponistra', person }),
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => LOCALE,
@@ -398,6 +406,7 @@ test('a joined machine opens for a Ponistra password and its second factor', asy
   });
   const user = show();
 
+  await user.click(await screen.findByRole('button', { name: 'Sign in' }));
   await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
   expect(screen.queryByRole('button', { name: 'Guest' })).toBeNull();
   await user.type(screen.getByLabelText('Password'), 'wrong one');
@@ -449,4 +458,34 @@ test('sound devices of one card go by their port alone', async () => {
   for (const port of ['Speaker', 'HDMI / DisplayPort 3', 'Stereo Microphone', 'Digital Microphone'])
     expect(await screen.findByRole('radio', { name: port })).toBeTruthy();
   expect(screen.queryByText(new RegExp(card))).toBeNull();
+});
+
+test('Appearance saves each screen separately, including matching wallpapers', async () => {
+  localStorage.clear();
+  let selected = { sign_in: 'bacina', desktop: 'coast' };
+  const sent: unknown[] = [];
+  serve({
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person: ANA }),
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/appearance': () => selected,
+    'PUT /v1/seat/appearance': async (request) => {
+      const change = await request.json();
+      sent.push(change);
+      selected = { ...selected, ...change };
+      return new Response(null, { status: 204 });
+    },
+  });
+  const user = show('/settings/appearance');
+  const login = within(await screen.findByRole('group', { name: 'Sign-in screen' }));
+  const desktop = within(screen.getByRole('group', { name: 'Desktop' }));
+  const coast = { name: 'Kamen i more' };
+  const lakes = { name: 'Baćinska jezera' };
+  expect(login.getByRole('radio', { ...lakes, checked: true })).toBeTruthy();
+  await user.click(login.getByRole('radio', coast));
+  expect(await login.findByRole('radio', { ...coast, checked: true })).toBeTruthy();
+  expect(desktop.getByRole('radio', { ...coast, checked: true })).toBeTruthy();
+  await user.click(desktop.getByRole('radio', lakes));
+  expect(await desktop.findByRole('radio', { ...lakes, checked: true })).toBeTruthy();
+  expect(sent).toEqual([{ sign_in: 'coast' }, { desktop: 'bacina' }]);
 });

@@ -194,3 +194,20 @@ test('a message set to leave later goes to the server with its moment and waits 
   await within(list).findByText('Ponuda kasnije');
   within(list).getByText(/Odlazni poslužitelj/);
 });
+
+test('desktop navigation leaves the open message intact even before autosave', async () => {
+  mailbox();
+  const { user, router } = open('/mail?compose&ponistraDesktop=main');
+  const message = await screen.findByRole('dialog', { name: 'Nova poruka' });
+  const subject = within(message).getByLabelText('Predmet') as HTMLInputElement;
+  await user.type(subject, 'Ponuda');
+  await router.navigate('/files');
+  expect(router.state.location.pathname).toBe('/mail');
+  expect(subject.value).toBe('Ponuda');
+  expect(message.isConnected).toBe(true);
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+  await user.click(within(message).getByRole('button', { name: 'Zatvori' }));
+  await waitFor(() => expect(message.isConnected).toBe(false));
+  await router.navigate('/files');
+  expect(router.state.location.pathname).toBe('/files');
+});

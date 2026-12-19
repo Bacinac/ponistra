@@ -12,13 +12,14 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { SearchField } from './searchField';
+import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { postJson } from './api';
 import { Cancel, Modal } from './dialogs';
 import { DeskContext, FileBrowser, type Clip, type Desk, type FileSource } from './files';
-import { Addressed, Frame, Loading, Missing } from './frame';
+import { Addressed, Frame, Loading, Missing, WindowTabs } from './frame';
 import {
   BOOKMARKS,
   offerHref,
@@ -60,7 +61,7 @@ interface Tab {
   focus: number;
 }
 
-interface Tabs {
+export interface Tabs {
   tabs: Tab[];
   current: number;
 }
@@ -104,6 +105,8 @@ function Overview(known: ReturnType<typeof useSources>) {
   const { t } = useI18n();
   const { sources, locations, seats } = known;
   const layout = useLayout(known);
+  const desktop = useContext(WindowTabs);
+  const [query, setQuery] = useState('');
   const bookmarks = useBookmarks();
   const located = (location: Location, under?: boolean): Spot => ({
     href: filesHref(sourceKey(location.id)),
@@ -118,37 +121,53 @@ function Overview(known: ReturnType<typeof useSources>) {
     name: projectName(each),
     under,
   });
-  const section = (key: string, title: string, items: Spot[]) =>
-    items.length > 0 && (
-      <section key={key} className="flex flex-col gap-1">
-        <h2 className="text-sm text-muted">{title}</h2>
-        <ul className="flex flex-col">
-          {items.map(({ href, icon: Icon, name, under, location, plain }) => {
-            const look = `flex h-10 items-center gap-3 border-b border-line pr-3 ${under ? 'pl-10' : 'pl-3'}`;
-            const inside = (
-              <>
-                <Icon size={18} aria-hidden className="shrink-0 text-muted" />
-                <span className="truncate">{name}</span>
-              </>
-            );
-            const line = plain ? (
-              <div className={look}>{inside}</div>
-            ) : (
-              <Link to={href} className={`${look} hover:bg-hover`}>
-                {inside}
-              </Link>
-            );
-            return (
-              <li key={href}>
-                {location ? <LocationMenu location={location}>{line}</LocationMenu> : line}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+  const section = (key: string, title: string, spots: Spot[]) => {
+    const items = query
+      ? spots.filter((item) =>
+          item.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+        )
+      : spots;
+    return (
+      items.length > 0 && (
+        <section key={key} className="flex flex-col gap-1">
+          <h2 className="text-sm text-muted">{title}</h2>
+          <ul className="flex flex-col">
+            {items.map(({ href, icon: Icon, name, under, location, plain }) => {
+              const look = `flex h-10 items-center gap-3 border-b border-line pr-3 ${under ? 'pl-10' : 'pl-3'}`;
+              const inside = (
+                <>
+                  <Icon size={18} aria-hidden className="shrink-0 text-muted" />
+                  <span className="truncate">{name}</span>
+                </>
+              );
+              const line = plain ? (
+                <div className={look}>{inside}</div>
+              ) : (
+                <Link to={href} className={`${look} hover:bg-hover`}>
+                  {inside}
+                </Link>
+              );
+              return (
+                <li key={href}>
+                  {location ? <LocationMenu location={location}>{line}</LocationMenu> : line}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )
     );
+  };
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
+      {desktop && (
+        <SearchField
+          label={t('files.search')}
+          value={query}
+          onChange={setQuery}
+          className="max-w-sm"
+        />
+      )}
       {section(
         'bookmarks',
         t('files.bookmarks'),
@@ -389,7 +408,11 @@ export function FilesPage() {
   const known = useSources();
   const { sources } = known;
   const placed = useHere();
-  const [tabs, setTabs] = useState<Tabs>(() => stored(TABS, { tabs: [], current: 0 }));
+  const windowTabs = useContext(WindowTabs);
+  const browserTabs = useState<Tabs>(() =>
+    windowTabs ? { tabs: [], current: 0 } : stored(TABS, { tabs: [], current: 0 }),
+  );
+  const [tabs, setTabs] = windowTabs ?? browserTabs;
   const [look, setLook] = useState(() => stored(LOOK, { view: 'list', hidden: false }));
   const [clip, setClip] = useState<Clip | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -415,7 +438,9 @@ export function FilesPage() {
       };
     });
   }, [here?.source, here?.path]);
-  useEffect(() => store(TABS, tabs), [tabs]);
+  useEffect(() => {
+    if (!windowTabs) store(TABS, tabs);
+  }, [windowTabs, tabs]);
   useEffect(() => store(LOOK, look), [look]);
 
   const goTo = (pane: Pane, replace = false) =>

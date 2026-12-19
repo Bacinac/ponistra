@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { forTheServer, ledTo, onlyPdfs } from './launch';
 
 describe('ledTo', () => {
+  it('raises a marked desktop window in place but follows an explicit folder', () => {
+    const start = 'https://ponistra.example/files?ponistraDesktop=files';
+    expect(ledTo(start, '/f/one', 'files')).toBeNull();
+    expect(ledTo('https://ponistra.example/?ponistraDesktop=main', '/mail', 'main')).toBeNull();
+    expect(ledTo(start, '/f/one')).toBe('/files?ponistraDesktop=files');
+    expect(ledTo('https://ponistra.example/f/two', '/f/one', 'files')).toBe('/f/two');
+    expect(ledTo(start + '&add=new', '/f/one', 'files')).toBe(
+      '/files?ponistraDesktop=files&add=new',
+    );
+  });
+
   it('leads to the address a launch asks for, with its query', () => {
     expect(ledTo('https://ponistra.example/mail?mailto=mailto%3Aana%40x.hr', '/d/ugovor')).toBe(
       '/mail?mailto=mailto%3Aana%40x.hr',

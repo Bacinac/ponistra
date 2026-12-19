@@ -6,7 +6,7 @@ The {t:rail.files} page gathers every source of files you reach in one tree: My 
 
 ### Opening a source
 
-1. On the module bar, press {t:rail.files}.
+1. On the module bar, press {t:rail.files}. On Ponistra OS Desktop, use {t:rail.files} on the taskbar when it is pinned there. Selecting the shortcut again brings the open window forward. In the separate window, {t:frame.back} returns to the previous page or to the list of sources if there is no previous page.
 2. With no folder open, the page lists every source as the tree has them: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([files of this computer](help:files/this-computer)), each computer you manage by its name with its locations, its [guests](help:files/guests) and, below a guest, its locations and the workspace's projects, then each site of the network by its name with its devices and the connections on them, the connections through a tunnel under the tunnel's name and the others under the server's name, and {t:files.workspace} while the workspace runs on none. With {t:locations.add} you add a [connection to a server](help:documents/locations). Press a source.
 3. In the left column, pressing a source or a folder opens it in the pane and its subfolders below it; the row of the open folder is marked, and pressing it again hides or shows its subfolders. A group such as a computer, a site or a device only opens and closes.
 4. On a phone, the {t:frame.folders} button opens the tree.

@@ -6,7 +6,7 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 
 ### Otvaranje izvora
 
-1. Na traci modula pritisnite {t:rail.files}.
+1. Na traci modula pritisnite {t:rail.files}. Na Ponistra OS Desktopu s prečacem {t:rail.files} na donjoj traci odaberite taj prečac umjesto trake modula. Ponovni odabir tog prečaca vraća već otvoren prozor. U zasebnom prozoru gumb {t:frame.back} vraća Vas na prethodnu stranicu ili na popis izvora ako prethodne stranice nema.
 2. Bez otvorene mape stranica pokazuje popis svih izvora onako kako su u stablu: {t:files.bookmarks}, {t:rail.documents} ({t:tree.root}, {t:tree.company}, {t:tree.shared}, {t:favourites.title}, {t:boards.title}), {t:files.thisComputer} ([datoteke ovog računala](help:files/this-computer)), svako računalo kojim upravljate pod svojim imenom s lokacijama, [gostima](help:files/guests) i, ispod gosta, njegovim lokacijama i projektima radnog prostora, zatim svaka lokacija mreže pod svojim imenom s uređajima i vezama na njima, veze kroz tunel pod imenom tunela, a ostale pod imenom poslužitelja, i {t:files.workspace} dok radni prostor ne radi ni na jednom. Gumbom {t:locations.add} dodajete [vezu s poslužiteljem](help:documents/locations). Pritisnite izvor.
 3. U lijevom stupcu pritisak na izvor ili mapu otvara je u panelu, a njezine podmape ispod nje; redak otvorene mape je označen, a ponovni pritisak na njega skriva ili pokazuje podmape. Skupina kao što je računalo, lokacija ili uređaj samo se otvara i zatvara.
 4. Na mobitelu stablo otvara gumb {t:frame.folders}.

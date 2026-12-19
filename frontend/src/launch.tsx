@@ -1,3 +1,4 @@
+import { useDesktop, type Role } from './desktop';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { csrfToken, postBytes, postJson } from './api';
@@ -156,9 +157,18 @@ export function useSignedOutLaunch(): SignedOutLaunch {
 
 /** Where a launch leads the window at `here`: nowhere when the window is there already, or when
  * it is the app's own start, which only brings the open window to the front. */
-export function ledTo(target: string | undefined, here: string): string | null {
+export function ledTo(
+  target: string | undefined,
+  here: string,
+  desktop: Role | null = null,
+): string | null {
   if (!target) return null;
-  const { pathname, search, hash } = new URL(target);
+  const url = new URL(target);
+  const { pathname, search, hash } = url;
+  if (desktop && url.searchParams.get('ponistraDesktop') === desktop) {
+    url.searchParams.delete('ponistraDesktop');
+    if (pathname === (desktop === 'files' ? '/files' : '/') && !url.search && !hash) return null;
+  }
   const to = pathname + search + hash;
   return to === here || to === '/' ? null : to;
 }
@@ -301,11 +311,12 @@ export function ToMain() {
 /** The main window's part: it opens what a launch asks, each file opened from the computer in a
  * window of its own, and takes what a launch into another window of the app hands it. */
 export function Launches() {
+  const desktop = useDesktop();
   const navigate = useNavigate();
   const [open, held] = useOpening();
   function opened({ target, files }: Launch) {
     if (files.length > 0) return open(files);
-    const to = ledTo(target, location.pathname + location.search + location.hash);
+    const to = ledTo(target, location.pathname + location.search + location.hash, desktop);
     if (!to) return;
     if (forTheServer(to)) location.assign(to);
     else void navigate(to);
@@ -313,6 +324,7 @@ export function Launches() {
   useLaunches(opened);
   const forwarded = useEffectEvent(opened);
   useEffect(() => {
+    if (desktop === 'files') return;
     const leading = new AbortController();
     navigator.locks
       .request(
@@ -335,7 +347,7 @@ export function Launches() {
         if (!leading.signal.aborted) throw error;
       });
     return () => leading.abort();
-  }, []);
+  }, [desktop]);
   return <LaunchBar>{held}</LaunchBar>;
 }
 
