@@ -67,9 +67,16 @@ The same {t:workspace.yes} and {t:workspace.no}, or the same questions, also sta
 ### A new round
 
 1. On the {t:rail.projects} page press the {t:workspace.newRound} icon right of the project's name.
-2. The form opens in the chat's place. In the field {t:workspace.newRoundText} type what the round should do, or press {t:speech.dictate} below the field and say it. The field may stay empty: the coordinator then takes the next steps from the project's plan. The coordinator's {t:workspace.model} is chosen below the field, as in a new chat; the {t:workspace.defaults.coordinator} from [Engines](help:agents/engines) is offered.
-3. Press {t:workspace.openRound} or Enter. The workspace starts a coordinator with the message “nastavi: …” and shows it in the form's place.
-4. The coordinator divides the work into chats and chooses the model they run on; without one they run on the {t:workspace.defaults.chat} from [Engines](help:agents/engines). The round appears on the page, and beside each chat not yet sent stands its task: press the chat to read it.
+2. Type the task in {t:workspace.newRoundText} or press {t:speech.dictate} and say it. Leave the field empty to start from the project plan.
+3. Under {t:workspace.coordinator}, choose the engine and {t:workspace.model} for the chat that divides the work. The initial choice comes from {t:workspace.defaults.coordinator} in [Engines](help:agents/engines).
+4. Under {t:workspace.workers}, choose {t:workspace.sameModel} or select an engine and model for all workers. With {t:workspace.coordinatorChooses}, the coordinator can choose for each task. If it leaves the choice open, the workspace uses its defaults.
+5. Press {t:workspace.openRound} or Enter. The coordinator opens in place of the form and divides the work into chats. Press a chat that has yet to start to read its task.
+
+### Models in a round
+
+1. Press {t:workspace.roundHistory} beside the project name.
+2. Open a round. Match {t:workspace.coordinator} and each numbered {t:workspace.worker} to the session, engine, time and state. A worker goes from {t:workspace.state.new} to {t:workspace.assignment.starting} and {t:workspace.assignment.started}. {t:workspace.assignment.replaced} marks a handoff. {t:workspace.assignment.failed} comes with the reason.
+3. Compare {t:workspace.requested} with {t:workspace.observed}. {t:workspace.unconfirmed} means the engine has yet to identify the model. The history shows {t:workspace.effort} when the engine reports it and records changes with their times.
 
 ### A round of chats
 
@@ -201,6 +208,8 @@ While the workspace does not answer, for example while its server restarts, the 
 
 When the workspace's server fails, its standby copy on the other server takes over at the same address, and the workspace answers again from that copy, as it was when it was last taken, a few minutes before the failure. What was said after that is not in the copy: those messages and answers stay in their chats, marked {t:workspace.state.lost} and greyed, and a chat begun after it stays on the list with that state, read-only. Your messages that waited for the workspace go to it all the same, and one to a chat the copy does not have fails with the reason. A chat of a round that was working carries on from the copy by itself; another chat cut off shows {t:workspace.state.cut} and carries on with a message. What the copy lacks stays on the page for a week.
 
+The worker choice belongs to the coordinator you opened. It takes precedence over a different choice in the task and leaves other projects and chats unchanged. Choosing the same model leaves the effort for each chat independent. The history shows open rounds and the 30 most recently closed rounds of this project. The saved assignment details omit the task text and report text.
+
 While the round holds unsent chats that were not started, the {t:workspace.start} button stands below the coordinator's row. When the coordinator closes the round, the round leaves the page and its chats stand indented under the coordinator. The workspace stops neither them nor the coordinator by itself, as after bringing the round together it still updates the plan and the memory, pushes, releases and restarts: once all is finished, it writes so into the round's file, and the page then offers it {t:workspace.close} while it is idle, which closes it and its round's chats. A new word you send it from the page ({t:workspace.push}, consolidation or a message) withdraws that offer until it says it is finished again. A coordinator stopped carries on with a message from the page or in a terminal.
 
 A restart makes the workspace again from its Docker Compose definition, with its newest image, and with it everything else that definition holds. It cuts off every chat; those the workspace runs it carries on with by itself, and the others carry on with a message or in a terminal. So a restart does not go by itself while a chat works or waits for you, but asks you. Only a chat the workspace runs is told to finish; a chat open in a terminal would get the message only once it stops, so the restart just waits for it. A chat waiting for you gets the message as its answer. While a {t:workspace.check} (the nightly run) or a {t:workspace.release} runs in the workspace, the dialog names them and offers no restart, forced or not. A run going outside the workspace, such as the nightly one on the server, is not cut off by a restart. A Claude Code process a chat started (`claude -p` from its command, a helper) is not a chat of its own to the workspace but that chat's work: while it runs, that chat stands as {t:workspace.state.background}, and the restart's dialog names it.
@@ -218,6 +227,12 @@ A project can also call a chat of its own, with no one at the page: its code wri
 A change in the workspace also sends its owner a push notification: a chat waits for a decision, a round is ready, a round was consolidated, the browser's or the nightly run failed, and the round's coordinator finished a step with a message or waits for your input. It also tells you when the plan's weekly limit or a model's own limit passes 80%, and when a model past its limit starts spending credits, each once per week of the limit. A chat of a round that reported it waits for your decision is told by what it reported, and its notification opens the chat. The notification of a chat or coordinator that waits for an answer or permission carries the buttons {t:workspace.yes} and {t:workspace.no}, which answer as in the chat on the page, without opening Ponistra; if the answer does not go through, the Projects page opens. Which notifications arrive is set in [Notifications](help:account/notifications).
 
 ## Limits
+
+- {t:workspace.refused.round_workers_unavailable} Check the workspace version. The worker menu appears once the workspace supports it.
+- {t:workspace.refused.invalid_worker} {t:workspace.refused.invalid_workers} Select an engine and model together. The coordinator must supply one entry per task.
+- {t:workspace.refused.invalid_engine} {t:workspace.refused.model_unconfirmed} Check the engine's sign-in and the available models.
+- {t:workspace.refused.start_failed} {t:workspace.refused.start_interrupted} Check the round history for tasks that started before you repeat a task.
+- {t:workspace.refused.prompt_failed} Open the worker's conversation and check what it completed before sending the task again.
 
 The page exists only for the owner of the code workspace.
 

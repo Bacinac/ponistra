@@ -67,9 +67,16 @@ Isti {t:workspace.yes} i {t:workspace.no}, odnosno ista pitanja, stoje i u razgo
 ### Novi krug
 
 1. Na stranici {t:rail.projects} pritisnite ikonu {t:workspace.newRound} desno od imena projekta.
-2. Obrazac se otvara na mjestu razgovora. U polje {t:workspace.newRoundText} upišite što krug treba napraviti, ili pritisnite {t:speech.dictate} ispod polja i izgovorite to. Polje smije ostati prazno: koordinator tada uzima sljedeće korake iz plana projekta. {t:workspace.model} koordinatora birate ispod polja, kao u novom razgovoru; ponuđen je model iz {t:workspace.defaults.coordinator} u [Pogonima](help:agents/engines).
-3. Pritisnite {t:workspace.openRound} ili Enter. Radni prostor pokreće koordinatora s porukom „nastavi: …” i pokaže ga na mjestu obrasca.
-4. Koordinator podijeli posao na razgovore i odabere model na kojem rade; bez njega rade na modelu model iz {t:workspace.defaults.chat} u [Pogonima](help:agents/engines). Krug se pojavi na stranici, a uz svaki još neposlan razgovor stoji njegov zadatak: pritisnite razgovor da ga pročitate.
+2. U polje {t:workspace.newRoundText} upišite zadatak ili pritisnite {t:speech.dictate} i izgovorite ga. Ako polje ostavite prazno, koordinator kreće od plana projekta.
+3. Pod {t:workspace.coordinator} odaberite pogon i {t:workspace.model} za razgovor koji dijeli posao. Početni odabir dolazi iz postavke {t:workspace.defaults.coordinator} u [Pogonima](help:agents/engines).
+4. Pod {t:workspace.workers} odaberite {t:workspace.sameModel} ili odaberite pogon i model za sve izvođače. Uz {t:workspace.coordinatorChooses} koordinator može birati za svaki zadatak. Ako izbor ostavi otvorenim, primjenjuju se zadane postavke radnog prostora.
+5. Pritisnite {t:workspace.openRound} ili Enter. Koordinator se otvara na mjestu obrasca i dijeli posao na razgovore. Pritisnite razgovor koji još nije pokrenut da biste pročitali njegov zadatak.
+
+### Modeli u krugu
+
+1. Pritisnite {t:workspace.roundHistory} uz naziv projekta.
+2. Otvorite krug. Uz uloge {t:workspace.coordinator} i {t:workspace.worker} s rednim brojem provjerite sesiju, pogon, vrijeme i stanje. Izvođač prolazi kroz stanja {t:workspace.state.new}, {t:workspace.assignment.starting} i {t:workspace.assignment.started}. Oznaka {t:workspace.assignment.replaced} prati predaju zadatka drugom razgovoru. Uz {t:workspace.assignment.failed} stoji razlog.
+3. Usporedite {t:workspace.requested} i {t:workspace.observed}. Oznaka {t:workspace.unconfirmed} znači da pogon još nije potvrdio model. Kad pogon javi {t:workspace.effort}, povijest prikazuje i tu vrijednost te vrijeme svake promjene.
 
 ### Krug razgovora
 
@@ -201,6 +208,8 @@ Dok se radni prostor ne javlja, na primjer dok se njegov poslužitelj restarta, 
 
 Kad padne poslužitelj radnog prostora, njegova topla kopija na drugom poslužitelju preuzima istu adresu, a radni prostor se ponovno javlja s te kopije, kakav je bio kad je kopija zadnji put uzeta, nekoliko minuta prije pada. Ono što je rečeno nakon toga kopija nema: te poruke i odgovori ostaju u svojim razgovorima s oznakom {t:workspace.state.lost} i posivljeni, a razgovor započet nakon toga ostaje na popisu u tom stanju, samo za čitanje. Vaše poruke koje su čekale radni prostor svejedno kreću, a poruka razgovoru kojeg kopija nema ne uspijeva, uz razlog. Razgovor kruga koji je radio sam nastavlja s kopije; drugi prekinuti razgovor pokazuje {t:workspace.state.cut} i nastavlja porukom. Ono što kopija nema ostaje na stranici tjedan dana.
 
+Odabir izvođača vezan je uz koordinatora kojeg ste otvorili. Ima prednost pred odabirom u zadatku. Ostali projekti i razgovori zadržavaju svoje postavke. Razina razmišljanja određuje se zasebno za svaki razgovor čak i kad je model isti. Povijest prikazuje otvorene krugove i posljednjih 30 zatvorenih krugova tog projekta. Zapis o dodjeli uloga izostavlja tekst zadataka i izvještaja.
+
 Dok u krugu ima neposlanih razgovora koji nisu pokrenuti, ispod retka koordinatora stoji gumb {t:workspace.start}. Kad koordinator zatvori krug, krug nestaje sa stranice, a njegovi razgovori stoje uvučeni ispod koordinatora. Radni prostor ih ne zaustavlja, kao ni koordinatora, jer on nakon spajanja još ažurira plan i memoriju, pusha, izdaje i restarta: kad sve završi, upiše to u datoteku kruga, a stranica mu tada, dok miruje, nudi {t:workspace.close}, koje zatvara i njega i razgovore njegova kruga. Nova riječ koju mu pošaljete sa stranice ({t:workspace.push}, objedinjavanje ili poruka) tu ponudu povlači dok ponovno ne javi da je gotov. Zaustavljeni koordinator nastavlja se porukom sa stranice ili u terminalu.
 
 Restart ponovno stvara radni prostor iz njegove Docker Compose definicije, s njegovom najnovijom slikom, a s njim i sve ostalo što ta definicija sadrži. Prekida sve razgovore; one koje vodi radni prostor nastavlja sam, a ostali se nastavljaju porukom ili u terminalu. Zato restart ne ide sam dok neki razgovor radi ili čeka vas, nego vas pita. Poruku da završi dobije samo razgovor koji vodi radni prostor; razgovor otvoren u terminalu dobio bi je tek kad stane, pa ga restart samo čeka. Razgovor koji vas čeka dobije tu poruku kao odgovor. Dok se u radnom prostoru vrti {t:workspace.check} (noćni run) ili {t:workspace.release}, dijalog ih navodi i ne nudi restart, ni prisilni. Run koji se vrti izvan radnog prostora, primjerice noćni na poslužitelju, restart ne prekida. Proces Claude Codea koji je pokrenuo neki razgovor (`claude -p` iz njegove naredbe, pomoćni proces) radni prostor ne vodi kao zaseban razgovor, nego kao posao tog razgovora: dok radi, taj razgovor stoji kao {t:workspace.state.background}, a dijalog restarta navodi njega.
@@ -218,6 +227,12 @@ Projekt može i sam pozvati svoj razgovor, bez ikoga na stranici: njegov kod upi
 Promjena u radnom prostoru vlasniku šalje i push obavijest: razgovor čeka odluku, krug je spreman, krug je objedinjen, pao je preglednički ili noćni run, a koordinator kruga završio je korak s porukom ili čeka vaš unos. Javlja se i kad tjedni limit pretplate ili limit pojedinog modela prijeđe 80 %, te kad model nakon svog limita počne trošiti kredite, svako jednom po tjednu limita. Razgovor kruga koji je javio da čeka vašu odluku javlja se onim što je javio, a obavijest otvara taj razgovor. Obavijest o razgovoru ili koordinatoru koji čeka odgovor ili dopuštenje nosi gumbe {t:workspace.yes} i {t:workspace.no}, koji odgovaraju kao u razgovoru na stranici, bez otvaranja Ponistre; ako odgovor ne prođe, otvara se stranica Projekti. Koje obavijesti stižu, uređuje se u [Obavijesti](help:account/notifications).
 
 ## Ograničenja
+
+- {t:workspace.refused.round_workers_unavailable} Provjerite verziju radnog prostora. Izbornik izvođača prikazuje se kad ga radni prostor podržava.
+- {t:workspace.refused.invalid_worker} {t:workspace.refused.invalid_workers} Odaberite pogon i model zajedno. Kod pojedinačnog odabira koordinator mora poslati po jedan unos za svaki zadatak.
+- {t:workspace.refused.invalid_engine} {t:workspace.refused.model_unconfirmed} Provjerite prijavu na pogon i popis dostupnih modela.
+- {t:workspace.refused.start_failed} {t:workspace.refused.start_interrupted} Prije ponavljanja zadatka provjerite u povijesti kruga koji su zadaci započeli.
+- {t:workspace.refused.prompt_failed} Otvorite razgovor izvođača i provjerite što je dovršio prije nego mu opet pošaljete zadatak.
 
 Stranica postoji samo za vlasnika radnog prostora za kod.
 

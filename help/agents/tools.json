@@ -76,7 +76,7 @@
     "backend/apps/agents/tools.py#list_collections": "36fd4f90cf4b",
     "backend/apps/agents/tools.py#list_chats": "c01fcc407e17",
     "backend/apps/agents/tools.py#send_message": "fba106510979",
-    "backend/apps/agents/tools.py#open_round": "aaf6e03cbe73",
+    "backend/apps/agents/tools.py#open_round": "7e508340651f",
     "backend/apps/agents/tools.py#mark_round": "29b9167555fe",
     "backend/apps/agents/tools.py#report_to_round": "58c0913d1cc3",
     "backend/apps/agents/tools.py#_in_workspace": "8304580105ba"
