@@ -145,7 +145,7 @@ test('a device that asks for a PIN is refused with the reason', async () => {
   const bluetooth = await screen.findByRole('region', { name: 'Devices' });
   await user.click(within(bluetooth).getByRole('button', { name: /Headset/ }));
   await user.click(within(bluetooth).getByRole('button', { name: 'Pair' }));
-  expect(await screen.findByText(/asks for a PIN/)).toBeTruthy();
+  expect(await screen.findByText(/refused pairing/)).toBeTruthy();
 });
 
 test('a screen without the session cookie says it has no access', async () => {
@@ -300,6 +300,51 @@ test('a printer without IPP Everywhere is refused, and the screen speaks the mac
   await user.type(screen.getByLabelText('Adresa pisača'), '192.0.2.40');
   await user.click(screen.getByRole('button', { name: 'Dodaj' }));
   expect(await screen.findByText(/ne podržava IPP Everywhere/)).toBeTruthy();
+});
+
+test('before sign-in Settings reaches the keyboard without granting access to the other pages', async () => {
+  localStorage.clear();
+  serve({
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person: null, guest: true }),
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/bluetooth': () => ({
+      ...BLUETOOTH,
+      devices: [
+        { ...BLUETOOTH.devices[0], name: 'Keyboard', icon: 'input-keyboard', passkey: '003157' },
+      ],
+    }),
+  });
+  const user = show('/settings/updates');
+  await user.type(await screen.findByLabelText('Password'), 'private');
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByRole('heading', { name: 'Bluetooth' })).toBeTruthy();
+  expect(await screen.findByText('003157')).toBeTruthy();
+  expect(screen.getByText('Pairing code')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Updates' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Files' })).toBeNull();
+  await user.click(screen.getByRole('link', { name: 'Language and keyboard' }));
+  expect(await screen.findByRole('heading', { name: 'Language and keyboard' })).toBeTruthy();
+  await user.click(screen.getByRole('link', { name: 'Sign in' }));
+  expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('');
+  expect(screen.getByRole('button', { name: 'Guest' })).toBeTruthy();
+});
+
+test('a disconnected sign-in keeps addresses in Network and opens Settings there', async () => {
+  localStorage.clear();
+  serve({
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person: null }),
+    'GET /v1/seat/network': () => NETWORK,
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/wifi': () => [],
+  });
+  const user = show();
+  await screen.findByRole('heading', { name: 'Sign in' });
+  expect(screen.queryByText(/enp1s0/)).toBeNull();
+  expect(screen.queryByText(/ponistra.example.org/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByText(/enp1s0/)).toBeTruthy();
+  expect(screen.getByText('ponistra.example.org')).toBeTruthy();
 });
 
 test('Guest opens without submitting or keeping personal credentials', async () => {

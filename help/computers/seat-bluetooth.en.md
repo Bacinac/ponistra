@@ -6,7 +6,7 @@
 
 1. Open {t:seat.page.bluetooth}. Under {t:seat.bluetooth.adapter} press {t:seat.bluetooth.turnOn} if it shows {t:seat.bluetooth.isOff}; {t:seat.bluetooth.turnOff} turns it off.
 2. Put the device into pairing mode, then press {t:seat.bluetooth.search}. While {t:seat.bluetooth.searching} shows, the devices in reach appear under {t:seat.bluetooth.devices}, each with its {t:seat.bluetooth.signal}. {t:seat.bluetooth.stop} ends the search.
-3. Press {t:seat.bluetooth.pair} beside the device. A paired device is marked {t:seat.bluetooth.paired} and, once in use, {t:seat.bluetooth.connected}.
+3. Select the keyboard or other device and press {t:seat.bluetooth.pair}. If a {t:seat.bluetooth.passkey} appears, type all six digits on the new keyboard and press Enter. The device shows {t:seat.bluetooth.paired} and then {t:seat.bluetooth.connected}.
 4. {t:seat.bluetooth.disconnect} and {t:seat.bluetooth.connect} drop and take back a paired device; {t:seat.bluetooth.remove} makes the workstation forget it.
 
 ## How it works

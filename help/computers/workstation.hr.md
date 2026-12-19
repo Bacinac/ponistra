@@ -29,7 +29,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 ### Postavke radne stanice
 
 1. Postavke radne stanice ({t:seat.pages}) navode stranice {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} i {t:seat.page.updates}.
-2. Otvaraju se same dok Ponistra nije dostupna, s uzrokom na stranici {t:seat.page.network}.
+2. Na zaslonu za prijavu odaberite {t:seat.settings} za pristup stranicama {t:seat.page.bluetooth}, {t:seat.page.keyboard} i {t:seat.page.network}. Za povratak odaberite {t:auth.signIn}. Nakon prijave na programskoj traci odaberite {t:seat.settings} za sve postavke radne stanice.
 3. {k:F1} ili {t:help.title} otvara pomoć za stranicu pred vama.
 
 ## Kako radi

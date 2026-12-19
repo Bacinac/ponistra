@@ -104,9 +104,16 @@ function Device({
           />
         )
       }
-      open={open}
+      open={open || Boolean(device.passkey)}
       onToggle={onToggle}
     >
+      {device.passkey && (
+        <output className="flex items-center gap-3" aria-live="polite">
+          {t('seat.bluetooth.passkey')}
+          <strong className="text-2xl tracking-widest tabular-nums">{device.passkey}</strong>
+          <kbd>Enter</kbd>
+        </output>
+      )}
       <div className="flex flex-wrap gap-2">
         {!device.paired ? (
           <Button

@@ -5977,8 +5977,8 @@ export const en: Record<MessageKey, string> = {
   'seat.bluetooth.paired': 'Paired',
   'seat.bluetooth.pair': 'Pair',
   'seat.bluetooth.pairing': 'Pairing…',
-  'seat.bluetooth.pairRefused':
-    'The device refused pairing or asks for a PIN, which this screen cannot enter.',
+  'seat.bluetooth.passkey': 'Pairing code',
+  'seat.bluetooth.pairRefused': 'The device refused pairing or the pairing timed out.',
   'seat.bluetooth.connect': 'Connect',
   'seat.bluetooth.connecting': 'Connecting…',
   'seat.bluetooth.disconnect': 'Disconnect',
@@ -5986,6 +5986,7 @@ export const en: Record<MessageKey, string> = {
   'seat.bluetooth.remove': 'Remove',
   'seat.bluetooth.removing': 'Removing…',
   'seat.loading': 'Loading…',
+  'seat.settings': 'Settings',
   'seat.pages': "The machine's settings",
   'seat.page.network': 'Network',
   'seat.page.bluetooth': 'Bluetooth',

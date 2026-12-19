@@ -40,6 +40,10 @@ const CAUSES: Record<Cause, [MessageKey, MessageKey?]> = {
   unreachable: ['seat.cause.unreachable', 'seat.cause.unreachable.text'],
 };
 
+export function networkHeading(cause: Cause): MessageKey {
+  return CAUSES[cause]?.[0] ?? 'seat.cause.unknown';
+}
+
 function host(address: string | undefined): string {
   try {
     return address ? new URL(address).host : '';
@@ -84,11 +88,11 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   }
   if (!status.data) return <p className="text-muted">{t('seat.checking')}</p>;
   const { cause, ponistra, portal_url, detail } = status.data;
-  const [heading, text] = CAUSES[cause] ?? ['seat.cause.unknown', 'seat.cause.unknown.text'];
+  const [, text] = CAUSES[cause] ?? ['seat.cause.unknown', 'seat.cause.unknown.text'];
   const links = status.data.interfaces ?? [];
   return (
     <section className="flex flex-col gap-3" aria-live="polite">
-      <h2 className="text-lg font-semibold">{t(heading)}</h2>
+      <h2 className="text-lg font-semibold">{t(networkHeading(cause))}</h2>
       {text && <p>{t(text).replace('{address}', host(ponistra) || 'Ponistra')}</p>}
       {cause === 'portal' && portal_url && (
         <a

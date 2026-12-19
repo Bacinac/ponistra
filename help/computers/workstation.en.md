@@ -29,7 +29,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 ### The workstation's settings
 
 1. The workstation's settings ({t:seat.pages}) list {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.printers}, {t:seat.page.files} and {t:seat.page.updates}.
-2. They open by themselves while Ponistra cannot be reached, with the cause under {t:seat.page.network}.
+2. Open {t:seat.settings} on the sign-in screen for {t:seat.page.bluetooth}, {t:seat.page.keyboard} and {t:seat.page.network}. Choose {t:auth.signIn} to return. After signing in, {t:seat.settings} on the taskbar opens all the workstation's settings.
 3. {k:F1} or {t:help.title} opens the help of the page in front of you.
 
 ## How it works

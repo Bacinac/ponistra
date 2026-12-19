@@ -2,6 +2,7 @@ import {
   Bluetooth,
   FolderOpen,
   Keyboard,
+  LogIn,
   Monitor,
   Network,
   Power,
@@ -12,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, type ComponentType } from 'react';
-import { Navigate, NavLink, Outlet, type RouteObject } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation, type RouteObject } from 'react-router';
 import { Brand } from '../Brand';
 import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
@@ -28,7 +29,7 @@ import { NetworkPage, useStatus } from './network';
 import { PersonPage, SignIn, usePerson } from './person';
 import { PowerPage } from './power';
 import { PrintersPage } from './printers';
-import { useSetting } from './rows';
+import { Unread, useSetting } from './rows';
 import { SoundPage } from './sound';
 import { UpdatesPage } from './updates';
 
@@ -72,9 +73,10 @@ export const SEAT_ROUTES: RouteObject[] = [
  * says `ok` and someone signed in. */
 export function Seat() {
   const { t } = useI18n();
+  const { pathname } = useLocation();
   const status = useStatus();
   const person = usePerson();
-  if (unauthorised(status.error)) {
+  if (unauthorised(status.error) || unauthorised(person.error)) {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center gap-4 px-6">
         <Brand />
@@ -83,10 +85,20 @@ export function Seat() {
       </main>
     );
   }
-  if (person.data?.mode === 'ponistra' && !person.data.person) {
-    return <SignIn guest={person.data.guest} />;
+  if (!person.data) return <Unread error={person.error} />;
+  const signedIn = person.data.person;
+  const beforeLogin = person.data.mode === 'ponistra' && !signedIn;
+  const pages = beforeLogin
+    ? SEAT_PAGES.filter(({ path }) => ['network', 'bluetooth', 'keyboard'].includes(path))
+    : SEAT_PAGES;
+  if (beforeLogin && !pages.some(({ path }) => pathname === `/settings/${path}`)) {
+    return (
+      <>
+        <MachineLanguage />
+        <SignIn guest={person.data.guest} />
+      </>
+    );
   }
-  const signedIn = person.data?.person;
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-60 md:shrink-0 md:border-r md:border-b-0">
@@ -98,13 +110,19 @@ export function Seat() {
           aria-label={t('seat.pages')}
           className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap"
         >
+          {beforeLogin && (
+            <NavLink to="/" className={sideRow}>
+              <LogIn size={16} aria-hidden className="shrink-0" />
+              {t('auth.signIn')}
+            </NavLink>
+          )}
           {signedIn && (
             <NavLink to="/settings/person" className={sideRow}>
               <UserRound size={16} aria-hidden className="shrink-0" />
               <span className="truncate">{signedIn.name}</span>
             </NavLink>
           )}
-          {SEAT_PAGES.map(({ path, label, icon: Icon }) => (
+          {pages.map(({ path, label, icon: Icon }) => (
             <NavLink key={path} to={`/settings/${path}`} className={sideRow}>
               <Icon size={16} aria-hidden className="shrink-0" />
               {t(label)}

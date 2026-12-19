@@ -6,7 +6,7 @@
 
 ### Zašto se Ponistra nije otvorila
 
-1. Dok se Ponistra ne javlja, radna stanica pokazuje svoje postavke na stranici {t:seat.page.network}. Na vrhu stoji uzrok, koji se iznova provjerava svakih nekoliko sekundi; dok prva provjera ne završi, stoji {t:seat.checking}
+1. Ako zaslon za prijavu prijavljuje poteškoće s vezom, otvorite {t:seat.settings} i odaberite {t:seat.page.network}. Radna stanica provjerava vezu svakih nekoliko sekundi. Do završetka prve provjere prikazuje se {t:seat.checking}
 2. Ispod uzroka su mrežne veze radne stanice, {t:seat.link.cable} ili {t:seat.link.wireless}, svaka sa svojom adresom ili oznakom ({t:seat.link.down}, {t:seat.link.noAddress}), te adresa Ponistre.
 3. Učinite ono što uzrok kaže:
    - {t:seat.cause.noLink}: {t:seat.cause.noLink.text}

@@ -6,7 +6,7 @@
 
 ### Why Ponistra has not opened
 
-1. While Ponistra does not answer, the workstation shows its settings at {t:seat.page.network}. At the top stands the cause, checked again every few seconds; {t:seat.checking} shows until the first check ends.
+1. If the sign-in screen reports a connection problem, open {t:seat.settings} and choose {t:seat.page.network}. The workstation checks the connection every few seconds and shows {t:seat.checking} until the first check ends.
 2. Below the cause are the workstation's network connections, {t:seat.link.cable} or {t:seat.link.wireless}, each with its address, {t:seat.link.down} or {t:seat.link.noAddress}, and the address of Ponistra.
 3. Do what the cause says:
    - {t:seat.cause.noLink}: {t:seat.cause.noLink.text}

@@ -5961,8 +5961,8 @@ export const hr = {
   'seat.bluetooth.paired': 'Upareno',
   'seat.bluetooth.pair': 'Upari',
   'seat.bluetooth.pairing': 'Uparujem…',
-  'seat.bluetooth.pairRefused':
-    'Uređaj je odbio uparivanje ili traži PIN, koji ovaj zaslon ne može upisati.',
+  'seat.bluetooth.passkey': 'Kod za uparivanje',
+  'seat.bluetooth.pairRefused': 'Uređaj je odbio uparivanje ili je vrijeme za uparivanje isteklo.',
   'seat.bluetooth.connect': 'Spoji',
   'seat.bluetooth.connecting': 'Spajam…',
   'seat.bluetooth.disconnect': 'Odspoji',
@@ -5970,6 +5970,7 @@ export const hr = {
   'seat.bluetooth.remove': 'Ukloni',
   'seat.bluetooth.removing': 'Uklanjam…',
   'seat.loading': 'Učitavam…',
+  'seat.settings': 'Postavke',
   'seat.pages': 'Postavke računala',
   'seat.page.network': 'Mreža',
   'seat.page.bluetooth': 'Bluetooth',

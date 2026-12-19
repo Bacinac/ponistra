@@ -53,6 +53,7 @@ export interface BluetoothDevice {
   trusted: boolean;
   connected: boolean;
   rssi?: number;
+  passkey?: string;
 }
 
 export interface BluetoothState {
