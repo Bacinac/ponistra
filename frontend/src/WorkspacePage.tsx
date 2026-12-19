@@ -2336,13 +2336,18 @@ function Conversation({
       },
     );
   };
+  const lastWords = said.findLast((each) => each.role === 'user' && !each.lost && each.at)?.at;
   const pending = commands
     .filter(
       (command) =>
         command.session === chat.id &&
         SENDING.includes(command.kind) &&
         command.error !== 'cancelled' &&
-        (command.state !== 'done' || (command.kind === 'say' && !readIn(command, said))),
+        (command.kind === 'say'
+          ? (command.state !== 'done' && command.state !== 'failed') ||
+            ((!lastWords || Date.parse(command.changed_at) + SKEW >= Date.parse(lastWords)) &&
+              (command.state === 'failed' || !readIn(command, said)))
+          : command.state !== 'done'),
     )
     .reverse();
   const withdraw = (command: Command) =>
@@ -2477,7 +2482,7 @@ function Conversation({
                 className={`mt-1 block text-xs ${refused(command) ? PROGRESS.failed.look : PROGRESS[command.state].look}`}
               >
                 {command.state === 'failed' && command.error
-                  ? codeText(command.error, t)
+                  ? refusedText(command.error, t)
                   : refused(command)
                     ? codeText(refused(command)!, t)
                     : t(

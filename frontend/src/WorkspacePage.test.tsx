@@ -1692,6 +1692,28 @@ test('words sent to a working chat stay in the conversation until it reads them'
   expect(within(chat).getAllByText('Čeka da je agent pročita')).toHaveLength(1);
 });
 
+test('a later user turn retires old delivery notices but keeps the queue and fresh failures', async () => {
+  const old = '2026-11-11T13:28:00Z';
+  const message = { ...COMMAND, kind: 'say', session: 'lead', created_at: old, changed_at: old };
+  const failure = { ...message, state: 'failed', error: 'not_installed' };
+  served({
+    'GET /api/workspace/commands': () => ({
+      commands: [
+        { ...failure, id: 4, text: 'nova greška', changed_at: AT },
+        { ...message, id: 3, text: 'još čeka', state: 'waiting' },
+        { ...message, id: 2, text: 'stari ispis', state: 'done' },
+        { ...failure, id: 1, text: 'stara greška' },
+      ],
+    }),
+  });
+  open('/workspace', OWNER);
+  const chat = within(await screen.findByRole('region', { name: 'Razgovor' }));
+  await chat.findByText('Krug je otvoren.');
+  await chat.findByText(/^još čeka/);
+  chat.getByText('Pogon nije instaliran u radnom prostoru.');
+  expect(chat.queryByText(/^stari ispis|^stara greška/)).toBeNull();
+});
+
 test('a lost turn from before the page read leaves words sent since it as read', async () => {
   served({
     'GET /api/workspace/chats/:session': (_request, { session }) => ({
