@@ -5996,6 +5996,7 @@ export const en: Record<MessageKey, string> = {
   'seat.page.files': 'Files',
   'seat.page.updates': 'Updates',
   'seat.page.person': 'Person',
+  'seat.person.guest': 'Guest',
   'seat.person.lock': 'Lock',
   'seat.person.nobody': 'Nobody is signed in.',
   'seat.person.unreachable': 'Ponistra cannot be reached',

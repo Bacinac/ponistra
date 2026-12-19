@@ -83,7 +83,9 @@ export function Seat() {
       </main>
     );
   }
-  if (person.data?.mode === 'ponistra' && !person.data.person) return <SignIn />;
+  if (person.data?.mode === 'ponistra' && !person.data.person) {
+    return <SignIn guest={person.data.guest} />;
+  }
   const signedIn = person.data?.person;
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">

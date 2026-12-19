@@ -5980,6 +5980,7 @@ export const hr = {
   'seat.page.files': 'Datoteke',
   'seat.page.updates': 'Ažuriranja',
   'seat.page.person': 'Osoba',
+  'seat.person.guest': 'Gost',
   'seat.person.lock': 'Zaključaj',
   'seat.person.nobody': 'Nitko nije prijavljen.',
   'seat.person.unreachable': 'Ponistra nije dostupna',

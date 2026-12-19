@@ -302,6 +302,28 @@ test('a printer without IPP Everywhere is refused, and the screen speaks the mac
   expect(await screen.findByText(/ne podržava IPP Everywhere/)).toBeTruthy();
 });
 
+test('Guest opens without submitting or keeping personal credentials', async () => {
+  localStorage.clear();
+  const sent: unknown[] = [];
+  serve({
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person: null, guest: true }),
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/wifi': () => [],
+    'POST /v1/seat/guest': async (request) => {
+      sent.push(await request.json());
+      return new Response(null, { status: 204 });
+    },
+  });
+  const user = show();
+  await user.type(await screen.findByLabelText('Email'), 'ana');
+  await user.type(screen.getByLabelText('Password'), 'private');
+  await user.click(screen.getByRole('button', { name: 'Guest' }));
+  expect(sent).toEqual([{}]);
+  expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
+});
+
 test('a joined machine opens for a Ponistra password and its second factor', async () => {
   localStorage.clear();
   const sent: unknown[] = [];
@@ -332,6 +354,7 @@ test('a joined machine opens for a Ponistra password and its second factor', asy
   const user = show();
 
   await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+  expect(screen.queryByRole('button', { name: 'Guest' })).toBeNull();
   await user.type(screen.getByLabelText('Password'), 'wrong one');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByText('Wrong email or password.')).toBeTruthy();

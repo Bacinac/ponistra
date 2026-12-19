@@ -17,7 +17,7 @@ export const usePerson = () => useSetting<PersonState>('person');
 
 /** The screen of a machine joined to a Ponistra while nobody sits at it: one Ponistra password
  * opens it, with the network beside it while Ponistra is out of reach. */
-export function SignIn() {
+export function SignIn({ guest }: { guest?: boolean }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const status = useStatus();
@@ -31,16 +31,29 @@ export function SignIn() {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: PERSON }),
   });
-  const refused = signIn.error;
+  const enterGuest = useMutation({
+    mutationFn: () => act('guest', {}),
+    onMutate: () => {
+      signIn.reset();
+      setAccount('');
+      setPassword('');
+      setCode(null);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: PERSON }),
+  });
+  const busy = signIn.isPending || enterGuest.isPending;
+  const refused = signIn.error ?? enterGuest.error;
   const asked = refused instanceof SeatError && refused.secondFactor && code === '';
   const message =
     refused && !asked
-      ? refused instanceof SeatError && refused.status === 403
+      ? signIn.error && refused instanceof SeatError && refused.status === 403
         ? t(refused.secondFactor ? 'authenticator.invalid' : 'auth.invalid')
         : failure(refused, t, { 503: 'seat.person.unreachable' })
       : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
+    enterGuest.reset();
     signIn.mutate();
   };
   return (
@@ -88,10 +101,20 @@ export function SignIn() {
           className="justify-center"
           type="submit"
           busy={signIn.isPending && t('auth.signingIn')}
-          disabled={signIn.isPending}
+          disabled={busy}
         >
           {t('auth.signIn')}
         </Button>
+        {guest && code === null && (
+          <Button
+            type="button"
+            className="justify-center"
+            disabled={busy}
+            onClick={() => enterGuest.mutate()}
+          >
+            {t('seat.person.guest')}
+          </Button>
+        )}
         {code !== null && (
           <Button
             onClick={() => {

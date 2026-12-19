@@ -174,6 +174,7 @@ export interface SeatPerson {
 export interface PersonState {
   mode: 'ponistra' | 'local';
   person: SeatPerson | null;
+  guest?: boolean;
 }
 
 /** An answer of the seat's agent other than success: its status and the reason it wrote, and
