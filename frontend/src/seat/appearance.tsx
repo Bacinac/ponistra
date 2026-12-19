@@ -62,13 +62,16 @@ export function AppearancePage() {
       {!data ? (
         <Unread error={error} />
       ) : (
-        <div className="grid min-w-0 gap-8 lg:grid-cols-2 lg:gap-0 lg:divide-x lg:divide-line">
+        <div className="grid min-w-0 gap-8 min-[60rem]:grid-cols-2 min-[60rem]:gap-0 min-[60rem]:divide-x min-[60rem]:divide-line">
           {(['sign_in', 'desktop'] as const).map((screen) => {
             const login = screen === 'sign_in';
             const Icon = login ? LogIn : Monitor;
             const name = t(login ? 'seat.appearance.signIn' : 'seat.appearance.desktop');
             return (
-              <fieldset key={screen} className="min-w-0 lg:first:pr-7 lg:last:pl-7">
+              <fieldset
+                key={screen}
+                className="min-w-0 min-[60rem]:first:pr-7 min-[60rem]:last:pl-7"
+              >
                 <legend className="mb-4 flex items-center gap-3 text-lg font-semibold">
                   <Icon size={20} aria-hidden />
                   {name}
