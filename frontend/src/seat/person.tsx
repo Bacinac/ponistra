@@ -91,7 +91,7 @@ export function SignIn({ guest }: { guest?: boolean }) {
     >
       {appearance.data && <Wallpaper paper={appearance.data.sign_in} />}
       <header className="relative flex items-center justify-between gap-4">
-        <img alt="Ponistra" src={inverse} className="w-[min(42vw,13rem)]" />
+        <img alt={t('machine.ponistra')} src={inverse} className="w-[min(42vw,13rem)]" />
         <Button
           type="button"
           disabled={busy}
