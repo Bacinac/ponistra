@@ -76,6 +76,7 @@ class Site(models.Model):
 
     name = models.CharField(max_length=150, unique=True)
     model = models.JSONField(default=dict)
+    daily_at = models.DateTimeField(null=True)
     revision = models.PositiveIntegerField(default=1)
     tunnel = models.BinaryField(default=bytes)
     pair = models.BinaryField(default=bytes)
@@ -125,6 +126,7 @@ class Speed(models.Model):
     down = models.FloatField(default=0)
     up = models.FloatField(default=0)
     latency = models.FloatField(default=0)
+    servers = models.JSONField(null=True)
     error = models.CharField(max_length=500, blank=True)
 
     class Meta:

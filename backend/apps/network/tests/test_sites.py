@@ -16,6 +16,7 @@ from apps.computers.models import Computer, Manager
 from apps.computers.tests.test_computers import administrator, enrolled
 from apps.core import sealed
 from apps.network import address, sites
+from apps.network import internet as wan
 from apps.network.models import Delivery, Dns, Site, Speed
 from apps.users.models import User
 
@@ -891,14 +892,20 @@ def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agent
     answers[(prd, "/v1/wan")] = (200, json.dumps(rate).encode())
     asked.clear()
     assert staff.get(internet).json() == {
-        "rate": {"computer": prd, "down": 2_500_000.0, "up": 400_000.0, "at": rate["at"]},
+        "rate": {
+            "computer": prd,
+            "down": 2_500_000.0,
+            "up": 400_000.0,
+            "at": rate["at"],
+            "parallel": False,
+        },
         "outdated": [],
     }
     assert {pk for pk, _, _ in asked} == {prd}
 
     answers[(prd, "/v1/wan")] = (404, b"404 page not found")
     assert staff.get(internet).json() == {"rate": None, "outdated": [prd]}
-    answers[(prd, "/v1/wan/test")] = (404, b"404 page not found")
+    answers[(prd, "/v1/wan/parallel")] = (404, b"404 page not found")
     assert staff.post(internet).json()["error"] == "computer_outdated"
 
     result = {
@@ -907,8 +914,9 @@ def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agent
         "down": 31_000_000.0,
         "up": 4_200_000.0,
         "latency_ms": 12.5,
+        "servers": ["first", "second"],
     }
-    answers[(prd, "/v1/wan/test")] = (200, json.dumps(result).encode())
+    answers[(prd, "/v1/wan/parallel")] = (200, json.dumps(result).encode())
     answer = staff.post(internet)
     assert answer.status_code == 200, answer.json()
     kept = answer.json()["speed"]
@@ -918,9 +926,10 @@ def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agent
         "down": 31_000_000.0,
         "up": 4_200_000.0,
         "latency": 12.5,
+        "servers": ["first", "second"],
         "error": "",
     }
-    answers[(prd, "/v1/wan/test")] = (502, b'{"error": "download: answered 429"}')
+    answers[(prd, "/v1/wan/parallel")] = (502, b'{"error": "download: answered 429"}')
     assert staff.post(internet).json()["speed"]["error"] == "download: answered 429"
     listed = staff.get(SITES).json()["sites"][0]["speed"]
     assert listed["error"] == "download: answered 429"
@@ -930,9 +939,17 @@ def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agent
     assert len(summary["history"]) == 1
     assert summary["history"][0]["down"] == 31_000_000
 
-    answers[(prd, "/v1/wan/test")] = (409, b'{"error": "test_running"}')
+    assert staff.patch(internet, {"daily": True}, content_type=JSON).status_code == 204
+    scheduled = Site.objects.get(pk=pk)
+    answers[(prd, "/v1/wan/parallel")] = (200, json.dumps(result).encode())
+    async_to_sync(wan.daily)(scheduled)
+    async_to_sync(wan.daily)(scheduled)
+    assert Speed.objects.filter(site_id=pk).count() == 3
+    assert staff.patch(internet, {"daily": False}, content_type=JSON).status_code == 204
+    assert Site.objects.get(pk=pk).daily_at is None
+    answers[(prd, "/v1/wan/parallel")] = (409, b'{"error": "test_running"}')
     assert staff.post(internet).json()["error"] == "test_running"
-    answers[(prd, "/v1/wan/test")] = (409, b'{"error": "no_wan"}')
+    answers[(prd, "/v1/wan/parallel")] = (409, b'{"error": "no_wan"}')
     assert staff.post(internet).json()["error"] == "no_wan"
     assert person("ana@example.com").get(internet).status_code == 403
 

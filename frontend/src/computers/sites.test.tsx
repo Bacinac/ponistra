@@ -1030,6 +1030,7 @@ test("a site's publishing tells when its domain and each certificate end", async
 test("a site's internet shows the traffic now and the last test, and tests again", async () => {
   let internet: object = { rate: null, outdated: [PRD] };
   let speed: object | null = null;
+  let daily = false;
   const ports = [...site.ports, { computer: PRD, mac: 'aa:00:00:00:00:02', role: 'wan' }];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
@@ -1041,12 +1042,23 @@ test("a site's internet shows the traffic now and the last test, and tests again
           ...site,
           ports,
           speed,
-          measurements: speed ? { down: 62_000_000, up: 4_200_000, history: [speed] } : null,
+          daily,
+          measurements: speed
+            ? {
+                down: 62_000_000,
+                up: 4_200_000,
+                history: [{ at: '2026-12-09T08:00:00Z', down: 62_000_000, up: 3_100_000 }, speed],
+              }
+            : null,
         },
       ],
       computers: [{ id: PRD, name: 'prd' }],
     }),
     'GET /api/network/sites/3/internet': () => internet,
+    'PATCH /api/network/sites/3/internet': async (request: Request) => {
+      daily = (await request.json()).daily;
+      return {};
+    },
     'POST /api/network/sites/3/internet': () => {
       speed = {
         computer: PRD,
@@ -1054,6 +1066,7 @@ test("a site's internet shows the traffic now and the last test, and tests again
         down: 31_000_000,
         up: 4_200_000,
         latency: 12.5,
+        servers: ['first', 'second'],
         error: '',
       };
       return { speed };
@@ -1067,7 +1080,13 @@ test("a site's internet shows the traffic now and the last test, and tests again
     ),
   ).toBeTruthy();
   internet = {
-    rate: { computer: PRD, down: 2_500_000, up: 400_000, at: '2026-12-10T08:00:00Z' },
+    rate: {
+      parallel: true,
+      computer: PRD,
+      down: 2_500_000,
+      up: 400_000,
+      at: '2026-12-10T08:00:00Z',
+    },
     outdated: [],
   };
   expect(await within(section).findByText('Sada 2,50 MB/s', {}, { timeout: 4000 })).toBeTruthy();
@@ -1079,8 +1098,11 @@ test("a site's internet shows the traffic now and the last test, and tests again
       /^Preuzimanje 31,00 MB\/s · Slanje 4,20 MB\/s · Latencija 12,50 ms · /,
     ),
   ).toBeTruthy();
-  expect(within(section).getByText('62,00 MB/s')).toBeTruthy();
+  expect(within(section).getByText('62,00 MB/s', { selector: 'div' })).toBeTruthy();
   expect(within(section).getByText('Povijest testova')).toBeTruthy();
+  expect(within(section).getAllByRole('meter')).toHaveLength(2);
+  await user.click(within(section).getByRole('checkbox'));
+  await waitFor(() => expect(daily).toBe(true));
 });
 
 const siteServed = (given: object, sent: Record<string, unknown>[]) => ({

@@ -10,6 +10,8 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 2. An account with an authenticator app then asks for the {t:authenticator.code}; {t:auth.back} returns to the password.
 3. Ponistra opens in its window, already signed in as you.
 
+If the sign-in screen offers {t:seat.person.guest}, select it to open a guest session without a Ponistra account.
+
 ### The taskbar
 
 1. The taskbar holds the apps Ponistra pins for this workstation, Ponistra and {t:rail.files} unless the manager chose others. Press an app to open it in a window of its own; a guest's console opens in Ponistra.

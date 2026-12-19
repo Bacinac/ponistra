@@ -31,6 +31,7 @@ import {
   useSiteSaved,
   useSiteExpiry,
   useSiteInternet,
+  useSiteDaily,
   useSiteMap,
   useSites,
   useSiteTested,
@@ -148,16 +149,17 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
   const { t, formatDate, formatAmount } = useI18n();
   const { rate } = useFormats();
   const tested = useSiteTested(site.id);
+  const daily = useSiteDaily(site.id);
   const live = useSiteInternet(site.id, tested.isPending);
   const now = live.error ? null : live.data?.rate;
-  const outdated = live.data?.outdated ?? [];
+  const outdated = now && !now.parallel ? [now.computer] : (live.data?.outdated ?? []);
   const last = site.speed;
   const history = site.measurements?.history;
   return (
     <Headed
       heading={t('sites.internet')}
       action={
-        <Button disabled={tested.isPending} onClick={() => tested.mutate()}>
+        <Button disabled={tested.isPending || !now?.parallel} onClick={() => tested.mutate()}>
           {t(tested.isPending ? 'sites.internet.testing' : 'sites.internet.test')}
         </Button>
       }
@@ -169,6 +171,13 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
       )}
       {live.error && <Refusal error={live.error} />}
       {tested.error && <Refusal error={tested.error} />}
+      {daily.error && <Refusal error={daily.error} />}
+      <Check
+        label={t('sites.internet.daily')}
+        checked={site.daily}
+        disabled={daily.isPending || (!site.daily && !now?.parallel)}
+        onChange={(value) => daily.mutate(value)}
+      />
       <div className="grid grid-cols-2 gap-4">
         {(['down', 'up'] as const).map((direction) => (
           <InternetGauge
@@ -186,7 +195,7 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
             <dd>
               {t('sites.internet.down')} {rate(last.down)} · {t('sites.internet.up')}{' '}
               {rate(last.up)} · {t('sites.internet.latency')} {formatAmount(last.latency)} ms ·{' '}
-              {formatDate(last.at)}
+              {formatDate(last.at)} · {last.servers.join(' + ')}
             </dd>
           </>
         )}
@@ -196,7 +205,7 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
           {t('sites.internet.failed')} {formatDate(last.at)}: {last.error}
         </p>
       )}
-      {history && history.length > 0 && (
+      {history && history.length > 1 && (
         <Chart
           title={t('sites.internet.history')}
           times={history.map((point) => new Date(point.at))}
@@ -258,6 +267,9 @@ function documentOf(site: Site | undefined): SiteDoc {
     connectors: _connectors,
     unpointed: _unpointed,
     delivered: _delivered,
+    speed: _speed,
+    daily: _daily,
+    measurements: _measurements,
     ...doc
   } = site;
   return doc;

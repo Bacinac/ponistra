@@ -10,6 +10,8 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 2. Račun s aplikacijom za autentifikaciju zatim traži kod ({t:authenticator.code}); {t:auth.back} vraća na lozinku.
 3. Ponistra se otvara u svom prozoru, već prijavljena kao vi.
 
+Ako je na zaslonu za prijavu dostupna mogućnost {t:seat.person.guest}, odaberite je za rad bez računa u Ponistri.
+
 ### Programska traka
 
 1. Programska traka nosi aplikacije koje Ponistra prikvači za ovu radnu stanicu: Ponistru i {t:rail.files}, osim ako je upravitelj odabrao druge. Pritisnite aplikaciju da je otvorite u vlastitom prozoru; konzola gosta otvara se u Ponistri.

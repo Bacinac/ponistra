@@ -1098,6 +1098,7 @@ export const hr = {
   'sites.internet.testing': 'Testiranje…',
   'sites.internet.now': 'Sada',
   'sites.internet.peak': 'Izmjereni maksimum',
+  'sites.internet.daily': 'Dnevni test brzine (do 150 MB)',
   'sites.internet.history': 'Povijest testova',
   'sites.internet.last': 'Zadnji test',
   'sites.internet.down': 'Preuzimanje',

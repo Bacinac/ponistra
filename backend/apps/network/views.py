@@ -242,6 +242,7 @@ def _site(
         ],
         "speed": internet.described(speed),
         "measurements": measurements,
+        "daily": found.daily_at is not None,
     }
 
 
@@ -281,7 +282,10 @@ def every_site(user) -> dict:
         held.setdefault(each.site_id, []).append(each)
     measurements = internet.measurements()
     speeds = {
-        each.site_id: each for each in Speed.objects.order_by("site_id", "-at").distinct("site_id")
+        each.site_id: each
+        for each in Speed.objects.filter(servers__isnull=False)
+        .order_by("site_id", "-at")
+        .distinct("site_id")
     }
     return {
         "sites": [
@@ -350,16 +354,21 @@ async def site(request, pk: int):
         return _invalid(error)
     connectors = await database(lambda: list(Connector.objects.filter(site=found)))()
     held = await database(lambda: list(Delivery.objects.filter(site=found)))()
-    speed = await database(lambda: Speed.objects.filter(site=found).first())()
+    speed = await database(
+        lambda: Speed.objects.filter(site=found, servers__isnull=False).first()
+    )()
     measurements = await database(internet.measurements)(found)
     return JsonResponse({"site": _site(found, connectors, held, speed, measurements.get(pk))})
 
 
-@api("GET", "POST")
+@api("GET", "POST", "PATCH")
 async def site_internet(request, pk: int):
     """The traffic the site's active router carries through its WAN now; POST tests the speed of
     the site's internet there and keeps the result, which reaches the site's page as a change."""
     found = await sites.site_of(request.user, pk)
+    if request.method == "PATCH":
+        await internet.schedule(found, body(request).get("daily"))
+        return HttpResponse(status=204)
     account = link.account(request.user)
     if request.method == "GET":
         return JsonResponse(await internet.rate(found, account))

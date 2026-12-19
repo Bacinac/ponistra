@@ -1102,6 +1102,7 @@ export const en: Record<MessageKey, string> = {
   'sites.internet.testing': 'Testing…',
   'sites.internet.now': 'Now',
   'sites.internet.peak': 'Measured maximum',
+  'sites.internet.daily': 'Daily speed test (up to 150 MB)',
   'sites.internet.history': 'Test history',
   'sites.internet.last': 'Last test',
   'sites.internet.down': 'Download',

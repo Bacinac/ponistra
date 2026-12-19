@@ -530,6 +530,7 @@ export interface Site extends SiteDoc {
   delivered: { computer: string; revision: number; error: string }[];
   /** The last test of its internet, speeds in bytes per second. */
   speed: SiteSpeed | null;
+  daily: boolean;
   measurements: {
     down: number;
     up: number;
@@ -538,6 +539,7 @@ export interface Site extends SiteDoc {
 }
 
 export interface SiteSpeed {
+  servers: string[];
   computer: string;
   at: string;
   down: number;
@@ -549,7 +551,7 @@ export interface SiteSpeed {
 /** The traffic the active router's WAN carries now, in bytes per second, and the routers whose
  * Ponistra OS is too old to tell it. */
 export interface SiteInternet {
-  rate: { computer: string; down: number; up: number; at: string } | null;
+  rate: { parallel: boolean; computer: string; down: number; up: number; at: string } | null;
   outdated: string[];
 }
 
@@ -706,6 +708,18 @@ export function useSiteExpiry(id: number) {
       queryFn: () => getFreshJson<SiteExpiry>(`/api/network/sites/${id}/expiry`),
     },
     useClient(),
+  );
+}
+
+export function useSiteDaily(id: number) {
+  const client = useClient();
+  return useMutation(
+    {
+      mutationFn: (daily: boolean) =>
+        patchJson<void>(`/api/network/sites/${id}/internet`, { daily }),
+      onSuccess: () => client.invalidateQueries({ queryKey: SITES }),
+    },
+    client,
   );
 }
 

@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n';
-import { useFormats } from '../machines/parts';
+import { Meter, useFormats } from '../machines/parts';
 import type { Site } from './data';
 
 export function InternetGauge({
@@ -15,8 +15,8 @@ export function InternetGauge({
   const { rate } = useFormats();
   const label = t(direction === 'down' ? 'sites.internet.down' : 'sites.internet.up');
   const peak = measurements?.[direction];
-  const scale = peak || 10 ** Math.ceil(Math.log10(Math.max(100_000, current ?? 0)));
-  const fraction = Math.min(1, (current ?? 0) / scale);
+  const scale = Math.max(measurements?.down ?? 0, measurements?.up ?? 0);
+  const fraction = scale ? (peak ?? 0) / scale : 0;
   const arc = 'M 16 104 A 88 88 0 0 1 192 104';
   return (
     <div className="min-w-0 text-center tabular-nums">
@@ -42,7 +42,7 @@ export function InternetGauge({
             strokeWidth="1.5"
           />
         ))}
-        {current != null ? (
+        {peak != null ? (
           <g
             className="origin-[104px_104px] fill-accent motion-safe:transition-transform motion-safe:duration-700"
             style={{ transform: `rotate(${fraction * 180}deg)` }}
@@ -52,10 +52,19 @@ export function InternetGauge({
           </g>
         ) : null}
       </svg>
+      {scale > 0 && (
+        <div className="mx-auto flex max-w-56 justify-between text-xs text-muted">
+          <span>0</span>
+          <span>{rate(scale)}</span>
+        </div>
+      )}
       <div className="text-sm text-muted">{t('sites.internet.peak')}</div>
       <div className="text-xl font-semibold text-accent">{peak != null ? rate(peak) : '—'}</div>
       <div className="text-sm">
         {t('sites.internet.now')} {current != null ? rate(current) : '—'}
+        {current != null && peak ? (
+          <Meter narrow label={label} kind="progress" share={(100 * current) / peak} said={null} />
+        ) : null}
       </div>
     </div>
   );
