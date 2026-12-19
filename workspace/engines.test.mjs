@@ -114,6 +114,7 @@ process.stdin.on('data', (part) => {
       if (_meta?.steering?.idleBehavior !== 'promptRequired') throw new Error('an untracked turn');
       if (!turns.has(sessionId)) { answer({ outcome: 'promptRequired' }); continue; }
       const text = prompt[0].text;
+      if (text === 'unsteerable') { answer({ outcome: 'promptRequired' }); continue; }
       if (text === 'failed') { out({ id, error: { code: -32603, message: 'lost' } }); continue; }
       if (text === 'late') {
         out({ id: turns.get(sessionId), result: { stopReason: 'end_turn' } });
@@ -450,8 +451,19 @@ test('when steering requires a new turn a message waits and may be withdrawn til
   chats.say(stopped, 'more');
   chats.interrupt(stopped.session);
   await until(() => !hosted(stopped.session).answering);
-  assert.deepEqual(prompted(stopped.session), ['slow']);
-  assert.equal(recordLines(stopped.session).at(-1).message.content[0].text, '[Request interrupted by user]');
+  assert.deepEqual(prompted(stopped.session), ['slow', 'more']);
+  assert.deepEqual(recordLines(stopped.session).filter((line) => line.type === 'user').map((line) => line.message.content[0].text), ['slow', '[Request interrupted by user]', 'more']);
+});
+
+test('a running turn that refuses a message is stopped, and the message starts the next turn', async () => {
+  const prompted = (session) => told().filter((each) => each.method === 'session/prompt' && each.params.sessionId === session).map(({ params }) => params.prompt[0].text);
+  const chat = await chats.begun(randomUUID(), FOLDER, 'slow', [], null, 'codex');
+  begun.push(chat.session);
+  await chats.say(chat, 'unsteerable', [], 62);
+  await until(() => !hosted(chat.session).answering);
+  assert.deepEqual(prompted(chat.session), ['slow', 'unsteerable']);
+  assert.equal(told().filter((each) => each.method === 'session/cancel' && each.params.sessionId === chat.session).length, 1);
+  assert.deepEqual(recordLines(chat.session).filter((line) => line.type === 'user').map((line) => line.message.content[0].text), ['slow', '[Request interrupted by user]', 'unsteerable']);
 });
 
 test("Ponistra's own tools run without asking, and any other tool still waits on the owner", async () => {

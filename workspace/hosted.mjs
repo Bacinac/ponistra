@@ -371,6 +371,8 @@ const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
 
 // Deliver in order even when the previous input found the turn already over. A failed
 // request may actually have landed, so only an explicit promptRequired permits a resend.
+// A turn still running that refuses the message is stopped, so that it runs no further tool
+// before the message is read: the message starts the next turn.
 const steer = (chat, engine, prompt, messageId) => {
   const turn = chat.turn;
   const entry = { prompt, messageId, sending: true };
@@ -385,6 +387,11 @@ const steer = (chat, engine, prompt, messageId) => {
       if (!(await engine.steer(chat.session, prompt))) {
         if (!chat.held.includes(entry)) throw new Refusal(409, 'cancelled');
         entry.sending = false;
+        if (turn === chat.turn) {
+          console.log(`${chat.engine} chat ${chat.session} refused a message in its running turn, which is stopped to deliver it`);
+          chat.turn = null;
+          engine.cancel(chat.session);
+        }
       } else {
         chat.delivered(messageId, 'accepted in turn');
         chat.record?.said(prompt);
@@ -601,14 +608,13 @@ export const rename = (chat, title) => {
   return engine.setTitle(chat.session, title).catch((error) => console.error(`the chat ${chat.session} was not renamed`, error));
 };
 
-/** Stops what the chat run here is doing; it waits for its next message. A chat a terminal runs
-    is stopped there, as this service cannot reach its process. */
+/** Stops what the chat run here is doing; a message it holds unread starts its next turn, else it
+    waits for its next message. A chat a terminal runs is stopped there, as this service cannot
+    reach its process. */
 export const interrupt = (session) => {
   const chat = hosted.get(session);
   if (!chat) throw new Refusal(409, 'not_hosted');
-  chat.held = [];
   chat.turn = null;
-  chat.timing.clear();
   runningOn(chat)?.cancel(session);
   if (chat.asked) chat.answered().cancel();
 };
