@@ -146,9 +146,7 @@ const saidTo = (session) =>
     .filter((each) => each.type === 'user')
     .map((each) => each.message.content.find((part) => part.type === 'text')?.text ?? '');
 
-before(async () => {
-  assert.ok(existsSync(MODULES), `the workspace's image keeps its modules in ${MODULES}`);
-  await new Promise((resolve) => ponistra.listen(0, '127.0.0.1', resolve));
+const startService = async () => {
   service = spawn(process.execPath, [join(SERVICE, 'projects.mjs')], {
     cwd: SERVICE,
     env: { ...process.env, HOME, PONISTRA_ROOT: ROOT, PONISTRA_WORKSPACE_TOKEN: TOKEN, PONISTRA_PUBLIC_URL: `http://127.0.0.1:${ponistra.address().port}` },
@@ -166,6 +164,12 @@ before(async () => {
   }).catch((error) => {
     throw new Error(`the service did not start: ${errors}`, { cause: error });
   });
+};
+
+before(async () => {
+  assert.ok(existsSync(MODULES), `the workspace's image keeps its modules in ${MODULES}`);
+  await new Promise((resolve) => ponistra.listen(0, '127.0.0.1', resolve));
+  await startService();
 });
 
 after(() => {
@@ -634,21 +638,34 @@ test('a call that names an account begins its chat on that account and keeps it 
   for (const [at, session] of [pinned, free].entries()) await asked('POST', 'commands', { id: 910 + at, kind: 'archive', session });
 });
 
-test('the open chat shows a steered answer before the job ends, once even after a refresh', async () => {
+const installCodex = () => {
   const bin = join(HOME, '.local/bin');
   const adapter = join(HOME, '.local/lib/node_modules/@agentclientprotocol/codex-acp');
   mkdirSync(adapter, { recursive: true });
   writeFileSync(join(adapter, 'package.json'), '{"version":"2.16.1"}');
   writeFileSync(join(bin, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   writeFileSync(join(bin, 'codex-acp'), `#!${process.execPath}
-const sessionId = require('node:crypto').randomUUID();
+const { randomUUID } = require('node:crypto');
+const options = (currentValue, effort = 'medium') => [
+  { id: 'model', category: 'model', type: 'select', currentValue,
+    options: ['gpt-a', 'gpt-b', 'gpt-6.3-astra', 'unavailable'].map((value) => ({ value, name: value })) },
+  { id: 'reasoning_effort', category: 'thought_level', type: 'select', currentValue: effort,
+    options: ['medium', 'high', 'max'].map((value) => ({ value, name: value })) },
+];
 const out = (message) => console.log(JSON.stringify({ jsonrpc: '2.0', ...message }));
 let turn;
 require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
-  const { id, method } = JSON.parse(line);
-  if (method === 'initialize') out({ id, result: { protocolVersion: 1, _meta: { steering: { supported: true } } } });
-  if (method === 'session/new') out({ id, result: { sessionId } });
-  if (method === 'session/prompt') turn = id;
+  const { id, method, params } = JSON.parse(line);
+  const sessionId = params?.sessionId;
+  if (method === 'initialize') out({ id, result: { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } }, _meta: { steering: { supported: true } } } });
+  if (method === 'session/new') out({ id, result: { sessionId: randomUUID(), configOptions: options('gpt-a') } });
+  if (method === 'session/resume') out({ id, result: { configOptions: options('gpt-a') } });
+  if (method === 'session/set_config_option') out({ id, result: { configOptions: params.configId === 'reasoning_effort'
+    ? options('gpt-6.3-astra', params.value) : options(params.value === 'unavailable' ? 'gpt-a' : params.value) } });
+  if (method === 'session/prompt') {
+    if (params.prompt[0]?.text?.startsWith('reject this')) out({ id, error: { code: -32603, message: 'private refusal' } });
+    else turn = id;
+  }
   if (method === '_session/steering') {
     out({ id, result: { outcome: 'injected' } });
     setTimeout(() => out({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'still running' } } } }), 20);
@@ -656,6 +673,10 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   if (method === 'session/cancel') out({ id: turn, result: { stopReason: 'cancelled' } });
 });
 `, { mode: 0o755 });
+};
+
+test('the open chat shows a steered answer before the job ends, once even after a refresh', async () => {
+  installCodex();
   const result = await asked('POST', 'commands', { id: 8801, kind: 'chat', folder: FOLDER, engine: 'codex', text: 'work' });
   assert.equal(result.status, 200);
   const session = result.body.session;
@@ -670,4 +691,144 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   await asked('POST', 'commands', { id: 8803, kind: 'stop', session });
   await until(async () => (await latest()).state === 'idle');
   assert.equal((await latest()).said.filter(({ text }) => text === 'still running').length, 1);
+});
+
+test('round assignments respect the owner per session, mixed workers, engine ids and refusal', async () => {
+  installCodex();
+  assert.deepEqual((await asked('GET', 'projects?capabilities=1')).body, { roundWorkers: true });
+  const start = (id, fields) => asked('POST', 'commands', { id, kind: 'chat', folder: FOLDER, text: 'divide', ...fields });
+  await start(8900, { engine: 'codex' });
+  const worker = { engine: 'codex', model: 'gpt-b' };
+  const leader = (await start(8901, { engine: 'codex', model: 'gpt-a', worker })).body.session;
+  const other = (await start(8902, {})).body.session;
+  assert.ok(leader && other);
+  const open = (fields) => asked('POST', 'agents/rounds', { title: 'Routing', start: true, chats: ['private one', 'private two'], ...fields });
+  const owned = { caller: markOf(leader), round: 'owned', model: 'opus' };
+  const mixed = { caller: markOf(other), round: 'mixed', model: 'opus', workers: [null, worker] };
+  assert.equal((await open({ ...mixed, workers: [worker] })).body.error, 'invalid_workers');
+  assert.equal((await open({ ...mixed, workers: [null, { ...worker, model: 'opus' }] })).body.error, 'invalid_model');
+  for (const result of await Promise.all([open(owned), open(mixed)])) assert.equal(result.status, 200);
+  assert.equal((await open({ ...owned, chats: ['private one'] })).body.error, 'round_exists');
+  assert.equal((await open({ ...mixed, workers: [worker, null] })).body.error, 'round_exists');
+  assert.equal((await open(mixed)).status, 200);
+  const ready = (name) => until(() => {
+    const round = readJson(join(ROUNDS, name + '.json'));
+    return round?.assignments.every(({ status }) => ['started', 'failed'].includes(status)) && round;
+  });
+  const all = await ready('owned');
+  const split = await ready('mixed');
+  assert.deepEqual(all.assignments.map(({ engine, model, observedModel }) => [engine, model, observedModel]), [
+    ['codex', 'gpt-a', 'gpt-a'], ['codex', 'gpt-b', 'gpt-b'], ['codex', 'gpt-b', 'gpt-b'],
+  ]);
+  assert.deepEqual(split.assignments.map(({ engine }) => engine), ['claude', 'claude', 'codex']);
+  assert.equal(split.assignments[1].observedModel, null);
+  for (const { sessionId } of all.chats) assert.ok(markOf(sessionId));
+  const switchModel = async (id, text) => {
+    await asked('POST', 'commands', { id, kind: 'model', session: all.chats[0].sessionId, text });
+    return until(() => {
+      const command = readJson(join(COMMANDS, id + '.json'));
+      return command?.state !== 'sent' && command;
+    });
+  };
+  assert.equal((await switchModel(8903, 'gpt-a')).state, 'done');
+  assert.equal((await switchModel(8904, 'unavailable')).error, 'model_unconfirmed');
+  const caller = markOf(all.chats[0].sessionId);
+  assert.equal((await asked('POST', 'agents/report', { caller, state: 'done', text: 'private report' })).status, 200);
+  await asked('POST', 'agents/round', { caller: owned.caller, round: owned.round, mark: 'close' });
+  const history = (await asked('GET', 'projects')).body.projects.find(({ path }) => path === FOLDER).roundHistory;
+  assert.equal(history.find(({ id }) => id === 'owned').assignments[1].status, 'done');
+  assert.ok(!JSON.stringify(history).includes('private'));
+  const refused = { caller: markOf(other), round: 'refused', engine: 'codex', model: 'unavailable', chats: ['private'] };
+  assert.equal((await open(refused)).status, 200);
+  const failed = (await ready('refused')).assignments[1];
+  assert.deepEqual([failed.session, failed.status, failed.error], [null, 'failed', 'model_unconfirmed']);
+  assert.equal((await open(refused)).status, 200);
+  const roster = (await asked('POST', 'agents/chats', { caller: markOf(other) })).body;
+  assert.deepEqual(roster.rounds.find(({ id }) => id === 'refused').assignments[1], failed);
+
+  const file = join(ROUNDS, 'owned.json');
+  writeFileSync(file, JSON.stringify({ ...readJson(file), dismissed: true, closed: '2021-01-01T00:00:00Z' }));
+  const archived = await until(() => readJson(join(ROUNDS, 'history', 'owned.json')));
+  assert.equal(archived.assignments[1].status, 'done');
+  assert.equal(archived.assignments[1].report.state, 'done');
+  assert.deepEqual(archived.assignments[1].models.map(({ model, observedModel }) => [model, observedModel]), [['gpt-b', 'gpt-b'], ['gpt-a', 'gpt-a']]);
+  assert.ok(!JSON.stringify(archived).includes('private'));
+
+  const rejected = { ...refused, round: 'rejected', model: 'gpt-a', chats: ['reject this'] };
+  assert.equal((await open(rejected)).status, 200);
+  const failure = await until(() => {
+    const entry = readJson(join(ROUNDS, 'rejected.json')).assignments[1];
+    return entry.status === 'failed' && entry;
+  });
+  assert.equal(failure.error, 'prompt_failed');
+  assert.ok(!JSON.stringify(failure).includes('private'));
+
+  const from = split.chats[0].sessionId;
+  const handover = await handedOver(from, 8910);
+  assert.equal(handover.state, 'done');
+  const moved = readJson(join(ROUNDS, 'mixed.json')).assignments;
+  assert.equal(moved[1].status, 'replaced');
+  assert.deepEqual([moved.at(-1).index, moved.at(-1).from, moved.at(-1).session], [0, from, handover.session]);
+});
+
+test('a skill writing a round directly respects an all-Astra coordinator and records the worker', async () => {
+  installCodex();
+  const selection = { engine: 'codex', model: 'gpt-6.3-astra' };
+  const chat = { kind: 'chat', folder: FOLDER, engine: 'codex', text: 'divide' };
+  await asked('POST', 'commands', { ...chat, id: 8930 });
+  const reply = await asked('POST', 'commands', { ...chat, id: 8931, ...selection, worker: selection });
+  assert.equal(reply.status, 200);
+  const coordinator = reply.body.session;
+  await asked('POST', 'commands', { id: 8932, kind: 'effort', session: coordinator, text: 'high' });
+  await until(() => readJson(join(COMMANDS, '8932.json'))?.state === 'done');
+  const round = 'astra-direct';
+  const file = join(ROUNDS, round + '.json');
+  const now = new Date().toISOString();
+  writeFileSync(file, JSON.stringify({
+    round, folder: FOLDER, coordinator, model: 'opus', title: 'Desktop', created: now, started: now,
+    chats: [{ prompt: 'Check the desktop', sessionId: null }],
+  }));
+  const rows = await until(() => {
+    const { assignments } = readJson(file);
+    return assignments?.[1].status === 'started' && assignments;
+  });
+  assert.deepEqual(rows.map(({ effort }) => effort), ['high', 'medium']);
+  assert.deepEqual(rows.map(({ role, engine, model, observedModel }) => [role, engine, model, observedModel]), [
+    ['coordinator', 'codex', selection.model, selection.model],
+    ['worker', 'codex', selection.model, selection.model],
+  ]);
+  assert.equal((await asked('POST', 'agents/round', { caller: markOf(coordinator), round, mark: 'close' })).status, 200);
+  const listed = (await asked('GET', 'projects')).body.projects;
+  const history = listed.find((project) => project.path === FOLDER).roundHistory;
+  assert.equal(history.find(({ id }) => id === round).assignments[1].observedModel, selection.model);
+  assert.ok(!JSON.stringify(history).includes('Check the desktop'));
+  assert.ok(!listed.filter((project) => project.path !== FOLDER).some((project) => project.roundHistory.some(({ id }) => id === round)));
+});
+
+test('a scheduled coordinator keeps its worker choice across a workspace restart', async () => {
+  installCodex();
+  const chat = { kind: 'chat', folder: FOLDER, engine: 'codex', text: 'divide' };
+  await asked('POST', 'commands', { ...chat, id: 8950 });
+  const worker = { engine: 'codex', model: 'gpt-b' };
+  const when = { on: 'time', at: new Date().toISOString() };
+  const scheduled = await asked('POST', 'commands', { ...chat, id: 8951, model: 'gpt-a', worker, when });
+  assert.equal(scheduled.body.state, 'waiting');
+  const session = await until(() => {
+    const id = readJson(join(COMMANDS, '8951.json'))?.session;
+    return markOf(id) && id;
+  });
+  const caller = markOf(session);
+  await new Promise((resolve) => {
+    service.once('exit', resolve);
+    service.kill();
+  });
+  await startService();
+  await until(async () => (await asked('POST', 'agents/chats', { caller })).status === 200);
+  const opened = await asked('POST', 'agents/rounds', { caller, round: 'scheduled', title: 'After restart', model: 'opus', chats: ['work'], start: true });
+  assert.equal(opened.status, 200);
+  const entries = await until(() => {
+    const { assignments } = readJson(join(ROUNDS, 'scheduled.json'));
+    return assignments[1].status === 'started' && assignments;
+  });
+  assert.deepEqual(entries.map(({ engine, model }) => ({ engine, model })), [{ engine: 'codex', model: 'gpt-a' }, worker]);
 });

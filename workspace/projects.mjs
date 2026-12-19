@@ -110,6 +110,8 @@ import {
   interrupt,
   measured,
   modelsOf,
+  observedOf,
+  requestedOf,
   takenOver,
   usageOf,
   written,
@@ -128,6 +130,18 @@ const TOLD = new URL('/api/workspace/changed', process.env.PONISTRA_PUBLIC_URL);
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
 const ROUNDS = join(AGENT, 'ponistra-rounds');
+const WORKERS = join(AGENT, 'ponistra-workers');
+const workerFile = (session) => join(WORKERS, `${session}.json`);
+const workerOf = (session) => {
+  const file = workerFile(session);
+  if (!existsSync(file)) return null;
+  const choice = readJson(file);
+  if (!choice?.engine || !Object.hasOwn(choice, 'model')) throw new Refusal(409, 'invalid_worker');
+  return choice;
+};
+const rememberWorker = (worker, chat) => {
+  if (worker) writeJson(workerFile(chat.session), worker);
+};
 const COMMANDS = join(AGENT, 'ponistra-commands');
 const HEARD = join(AGENT, 'ponistra-heard');
 // The chats archived, {id, label, at}: those the owner archived and every chat that stopped; a
@@ -275,15 +289,16 @@ const contextOf = (lines) => {
 
 // The model the session runs on: the one its owner last chose here, or else the one that gave its
 // last answer (Claude Code writes `<synthetic>` for an answer no model gave).
-const modelOf = (id, lines) => {
-  const chosen = chosenOf(id);
-  if (chosen) return chosen;
+const modelOf = (id, lines) => chosenOf(id) ?? answeredModel(lines);
+
+const answeredModel = (lines, since = null) => {
   for (let at = lines.length - 1; at >= 0; at--) {
     const line = lines[at];
     if (!line.includes('"type":"assistant"') || !line.includes('"model"')) continue;
     const entry = parsed(line);
+    if (since && !(Date.parse(entry?.timestamp) >= Date.parse(since))) continue;
     const model = entry?.message?.model;
-    if (typeof model === 'string' && !model.startsWith('<') && !entry.isSidechain) return model;
+    if (typeof model === 'string' && model !== 'unknown' && !model.startsWith('<') && !entry.isSidechain) return model;
   }
   return null;
 };
@@ -693,8 +708,10 @@ const keptCoordinators = () =>
 const dismissedBy = (session, archiving) => {
   const now = new Date().toISOString();
   for (const { file, round } of roundFiles())
-    if ((round.closed || archiving) && !round.dismissed && round.coordinator === session)
+    if ((round.closed || archiving) && !round.dismissed && round.coordinator === session) {
+      if (!round.closed) closeAssignments(round, now);
       writeJson(file, { ...round, closed: round.closed ?? now, dismissed: now });
+    }
 };
 
 const handovers = () => {
@@ -801,11 +818,15 @@ const chatsOf = (path, live, held) => {
   return [...chats.values()].sort((one, other) => other.at.localeCompare(one.at));
 };
 
-const roundFiles = () =>
-  readdirSync(ROUNDS)
+const HISTORY = join(ROUNDS, 'history');
+const storedRounds = (store = ROUNDS) =>
+  readdirSync(store)
     .filter((name) => name.endsWith('.json'))
-    .map((name) => ({ id: name.slice(0, -'.json'.length), file: join(ROUNDS, name) }))
-    .map((each) => ({ ...each, round: readJson(each.file) }))
+    .map((name) => ({ id: name.slice(0, -'.json'.length), file: join(store, name) }))
+    .map((each) => ({ ...each, round: readJson(each.file) }));
+
+const roundFiles = () =>
+  storedRounds()
     .filter(({ round }) => round && typeof round.folder === 'string' && Array.isArray(round.chats));
 
 const firstLine = (text) => (typeof text === 'string' ? text.trim().split('\n')[0] : '');
@@ -883,8 +904,18 @@ const reportedOn = (member, given) => {
   return { ...member, report, shown };
 };
 
+const currentWorker = (round, index) => round.assignments?.findLast((each) => each.index === index && each.status !== 'replaced');
+
 const membersOf = (round, live) =>
-  round.chats.map((chat) => reportedOn(memberOf(round.folder, live, chat?.sessionId, chat?.prompt), chat?.report));
+  round.chats.map((chat, index) => {
+    const member = memberOf(round.folder, live, chat?.sessionId, chat?.prompt);
+    const assignment = currentWorker(round, index);
+    if (!member.id && assignment) {
+      member.engine = assignment.engine;
+      member.model = assignment.model;
+    }
+    return reportedOn(member, chat?.report);
+  });
 
 const roundsOf = (live, pending) =>
   roundFiles()
@@ -899,6 +930,7 @@ const roundsOf = (live, pending) =>
       paused: round.paused ?? [],
       done: round.done ?? null,
       auto: round.auto !== false,
+      assignments: round.assignments ?? [],
       asked: wordOf(id, pending),
       finished: Boolean(round.started) && chats.length > 0 && chats.every((chat) => chat.report?.state === 'done'),
       coordinator: memberOf(round.folder, live, round.coordinator, null),
@@ -1023,13 +1055,25 @@ const projectAt = (folder, known = folders()) =>
 const projects = () => {
   const live = running();
   const rounds = roundsOf(live, deferred());
+  const history = new Map();
   const scripts = scriptsOf(processes());
   // A chat of a round is shown with its round alone.
   const known = folders();
+  const closed = [...roundFiles(), ...archivedRounds()]
+    .filter(({ round }) => round?.closed && Array.isArray(round.assignments))
+    .sort((a, b) => String(b.round.closed).localeCompare(String(a.round.closed)));
+  for (const { id, round } of closed) {
+    const path = projectAt(round.folder, known);
+    const group = history.get(path) ?? [];
+    if (group.length >= 30) continue;
+    group.push({ id, title: round.title, closed: round.closed, assignments: round.assignments });
+    history.set(path, group);
+  }
   const entry = (name, path) => {
     const own = rounds.filter((round) => projectAt(round.folder, known) === path).map(({ folder, ...round }) => round);
     const held = new Set(own.flatMap((round) => [round.coordinator, ...round.chats]).map((member) => member.id));
-    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, held), rounds: own };
+    const roundHistory = history.get(path) ?? [];
+    return { name, path, gate: gateOf(path), chats: chatsOf(path, live, held), rounds: own, roundHistory };
   };
   const found = known.map(({ name, path }) => entry(name, path));
   return {
@@ -1039,6 +1083,7 @@ const projects = () => {
     models: modelsOf(),
     defaults: defaultsOf(),
     engines: enginesOf(),
+    roundWorkers: true,
     ...accountsListed(),
     host: hostOf(ROOT),
   };
@@ -1081,8 +1126,38 @@ const named = (round) => {
   if (existsSync(transcript)) retitled(transcript, round.coordinator, name);
 };
 
-// A round's chats start once it is started, each a session named here before it starts, and end
-// once it is finished; its coordinator is named once. A finished round's chats are archived once, so
+// A provider can name its own session. Reserve the task before opening it, then bind the
+// returned id before the first prompt. Concurrent launches must reread the round on completion.
+const launch = (file, round, index) => {
+  const assignment = currentWorker(round, index);
+  const attached = (chat) => {
+    const current = readJson(file);
+    const entry = current && currentWorker(current, index);
+    if (!entry || entry.created !== assignment.created) throw new Refusal(409, 'round_closed');
+    if (current.closed || entry.status !== 'starting') throw new Refusal(409, 'round_closed');
+    const now = new Date().toISOString();
+    current.chats[index].sessionId = chat.session;
+    Object.assign(entry, { session: chat.session, status: 'started', started: now, updated: now, observedModel: observedOf(chat.session), effort: effortOf(chat.session) });
+    writeJson(file, current);
+  };
+  const failed = (error, session = null) => {
+    const current = readJson(file);
+    if (!current || current.closed) return;
+    const entry = session ? current.assignments?.find((each) => each.session === session) : currentWorker(current, index);
+    if (!entry || entry.created !== assignment.created || entry.status === 'replaced') return;
+    Object.assign(entry, { status: 'failed', error, updated: new Date().toISOString() });
+    writeJson(file, current);
+  };
+  const prompt = `${round.chats[index].prompt.trim()}\n\n${REPORTING}`;
+  begun(randomUUID(), round.folder, prompt, [], assignment.model, assignment.engine, null, attached, (chat) => failed('prompt_failed', chat.session))
+    .catch((error) => {
+      console.error(`a chat of ${round.round} did not start`, error);
+      failed(error instanceof Refusal && /^[a-z_]{1,48}$/.test(error.message) ? error.message : 'start_failed');
+    });
+};
+
+// A round's chats start once it is started and end once it is finished.
+// Its coordinator is named once. A finished round's chats are archived once, so
 // that one the owner opens again stays on the page.
 const led = () => {
   const now = new Date().toISOString();
@@ -1100,20 +1175,45 @@ const led = () => {
       writeJson(file, { ...round, ended: round.ended ?? now, archived: round.archived ?? now });
       continue;
     }
-    const starting = round.started
-      ? round.chats.filter((chat) => chat && !chat.sessionId && typeof chat.prompt === 'string' && chat.prompt.trim())
-      : [];
+    // A coordinator can also leave its round directly in ROUNDS, with a skill's default model.
+    const unassigned = !round.assignments && SESSION.test(round.coordinator ?? '') && round.chats.every((chat) => chat && !chat.sessionId);
+    if (unassigned) {
+      const session = round.coordinator;
+      const coordinator = { engine: engineFound(round.folder, session), model: requestedOf(session) };
+      const entry = assignmentOf(null, coordinator, now, session);
+      recordStatus(round, entry, 'started', now);
+      round.assignments = [entry];
+      try {
+        const owner = workerOf(session);
+        for (const [index, chat] of round.chats.entries()) {
+          chat.worker = owner ?? chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null };
+          round.assignments.push(assignmentOf(index, chat.worker, now));
+        }
+      } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        for (const index of round.chats.keys())
+          round.assignments.push({ ...assignmentOf(index, { engine: null, model: null }, now), status: 'failed', error: 'invalid_worker' });
+      }
+    }
+    const starting = [];
+    if (round.started) round.chats.forEach((chat, index) => {
+      if (!chat || chat.sessionId || typeof chat.prompt !== 'string' || !chat.prompt.trim()) return;
+      round.assignments ??= [];
+      let entry = currentWorker(round, index);
+      if (!entry) {
+        entry = assignmentOf(index, chat.worker ?? { engine: round.engine ?? STANDARD, model: round.model ?? null }, now);
+        round.assignments.push(entry);
+      }
+      if (entry.status !== 'pending') return;
+      Object.assign(entry, { status: 'starting', updated: now });
+      starting.push(index);
+    });
     const naming = !round.named;
-    if (!starting.length && !naming) continue;
-    for (const chat of starting) chat.sessionId = randomUUID();
+    if (!starting.length && !naming && !unassigned) continue;
     if (naming) round.named = now;
     writeJson(file, round);
     if (naming) named(round);
-    for (const chat of starting) {
-      begun(chat.sessionId, round.folder, `${chat.prompt.trim()}\n\n${REPORTING}`, [], round.model ?? null).catch((error) =>
-        console.error(`a chat of ${round.round} did not start`, error),
-      );
-    }
+    for (const index of starting) launch(file, round, index);
   }
 };
 
@@ -1184,12 +1284,26 @@ const settle = (command, state, error = null) => {
   return settled;
 };
 
-// A command waits no longer than this for its chat to stop working in a terminal.
+// Archived files are immutable. Avoid reading every past round again on each chat update.
+let historyCache = null;
+const archivedRounds = () => (historyCache ??= storedRounds(HISTORY));
+
+// Once the full round expires, only its assignment metadata remains outside the active set.
+const retired = ({ id, file, round }) => {
+  const { folder, title, closed, assignments } = round;
+  if (assignments) {
+    writeJson(join(HISTORY, `${id}.json`), { folder, title, closed, assignments });
+    historyCache = null;
+  }
+  rmSync(file, { force: true });
+};
+
 const swept = () => {
   const now = Date.now();
-  for (const { file, round } of roundFiles())
-    if (round.closed && (round.dismissed || !SESSION.test(round.coordinator ?? '')) && now - Date.parse(round.closed) > KEPT_CLOSED)
-      rmSync(file, { force: true });
+  for (const each of roundFiles()) {
+    const { round } = each;
+    if (finished(round) && now - Date.parse(round.closed) > KEPT_CLOSED) retired(each);
+  }
   for (const command of commandFiles()) {
     const since = now - Date.parse(command.at);
     if (command.state === 'done' || command.state === 'failed') {
@@ -1237,7 +1351,13 @@ const moved = (session, target, live) => {
   const told = [...(round.tell ?? [])];
   const said = (to, text) => SESSION.test(to ?? '') && told.push({ session: to, text });
   const name = titleIn(folder, session);
+  const now = new Date().toISOString();
+  const source = led ?? from;
+  if (source?.round.assignments?.some((each) => each.status === 'starting')) throw new Refusal(409, 'chat_working');
   let chats = round.chats;
+  const incoming = assignmentOf(chats.length, { engine: engineFound(folder, session), model: requestedOf(session) }, now, session);
+  round.assignments ??= [];
+  round.assignments.push(incoming);
   if (led) {
     // Its chats not yet begun would begin in this round's folder, on another branch than theirs.
     if (led.round.folder !== round.folder) throw new Refusal(409, 'other_project');
@@ -1248,7 +1368,12 @@ const moved = (session, target, live) => {
         : { ...chat, prompt: chat.prompt.replaceAll(led.id, target) },
     );
     chats = [...chats, { prompt: null, sessionId: session }, ...brought];
-    rmSync(led.file, { force: true });
+    for (const entry of led.round.assignments ?? []) {
+      if (entry.index !== null) round.assignments.push({ ...entry, index: round.chats.length + 1 + entry.index });
+    }
+    led.round.closed = now;
+    closeAssignments(led.round, now);
+    retired(led);
     const members = brought.map((chat) => chat?.sessionId).filter((id) => SESSION.test(id ?? ''));
     said(
       session,
@@ -1266,6 +1391,11 @@ const moved = (session, target, live) => {
   } else {
     chats = [...chats, { prompt: null, sessionId: session }];
     if (from) {
+      const index = from.round.chats.findIndex((chat) => chat?.sessionId === session);
+      for (const entry of from.round.assignments ?? []) {
+        if (entry.session === session) recordStatus(from.round, entry, 'replaced', now);
+        else if (entry.index > index) entry.index--;
+      }
       writeJson(from.file, {
         ...from.round,
         chats: from.round.chats.filter((chat) => chat?.sessionId !== session),
@@ -1344,6 +1474,12 @@ const engineGiven = (engine) => {
   return engine;
 };
 
+const workerGiven = (choice) => {
+  if (!choice || typeof choice.engine !== 'string' || !Object.hasOwn(choice, 'model')) throw new Refusal(400, 'invalid_worker');
+  const engine = engineGiven(choice.engine);
+  return { engine, model: modelGiven(choice.model, engine) };
+};
+
 const titleGiven = (text) => {
   if (!text || text.length > TITLE || text.includes('\n')) throw new Refusal(400, 'invalid_text');
   return text;
@@ -1386,8 +1522,11 @@ const carry = async (command) => {
     const chat = await takenOver(command.session, command.folder);
     if (!chat || readJson(commandAt(command.id))?.state !== 'sent') return;
     if (command.kind === 'rename') rename(chat, command.text);
-    else if (command.kind === 'model') choose(chat, command.text);
-    else if (command.kind === 'effort') effortChosen(chat, command.text);
+    else if (command.kind === 'model') await choose(chat, command.text, () => modelChanged(chat));
+    else if (command.kind === 'effort') {
+      await effortChosen(chat, command.text);
+      modelChanged(chat);
+    }
     else await say(chat, command.text, command.images ?? [], command.id);
     settle(command, 'done');
   } catch (error) {
@@ -1413,7 +1552,14 @@ const succeeded = (from, to, title) => {
     const leads = round.coordinator === from;
     const member = round.chats.some((chat) => chat?.sessionId === from);
     if (!leads && !member) continue;
-    const chats = round.chats.map((chat) => (chat?.sessionId === from ? { prompt: chat.prompt, sessionId: to } : chat));
+    const chats = round.chats.map((chat) => (chat?.sessionId === from ? { prompt: chat.prompt, sessionId: to, worker: chat.worker } : chat));
+    const previous = round.assignments?.findLast((each) => each.session === from);
+    if (previous) {
+      const now = new Date().toISOString();
+      recordStatus(round, previous, 'replaced', now);
+      const choice = { engine: engineFound(round.folder, to), model: requestedOf(to) };
+      round.assignments.push({ ...assignmentOf(previous.index, choice, now, to), from });
+    }
     const tell = [...(round.tell ?? [])];
     if (member && SESSION.test(round.coordinator ?? ''))
       tell.push({ session: round.coordinator, text: `Chat „${title}” (sesija \`${from}\`) tvog kruga \`${id}\` nastavlja se u novom chatu, sesiji \`${to}\`: od sada koordiniraš njega umjesto starog.` });
@@ -1457,9 +1603,11 @@ const handOver = async (command) => {
       ? `${opening} Njegova predaja:\n\n${handoff}\n\n${GO_ON}`
       : `${opening} Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcriptOf(folder, from)}\` (JSONL, redak po poruci): pročitaj ga od kraja koliko ti treba da znaš zadatak, što je gotovo, što nije i koji je sljedeći korak. ${GO_ON}`;
     const place = placeIn(from);
-    const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD);
+    const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD, null, (next) => {
+      rememberWorker(command.worker, next);
+      succeeded(from, next.session, title);
+    });
     writeJson(HANDOVERS, [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(-KEPT_HANDOVERS));
-    succeeded(from, chat.session, title);
     settle({ ...command, session: chat.session }, 'done');
     console.log(`the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`);
     unpaused(from);
@@ -1527,6 +1675,9 @@ const seenOf = (id, folder, live, parts) => {
     state: session?.state ?? 'closed',
     round: parts.get(id)?.round ?? null,
     role: parts.get(id)?.role ?? null,
+    engine: engineFound(keptAt(session?.cwd ?? folder, id), id),
+    model: requestedOf(id),
+    observedModel: observedOf(id),
   };
 };
 
@@ -1551,6 +1702,7 @@ const chatsSeen = (caller) => {
       done: round.done ?? null,
       auto: round.auto !== false,
       coordinator: round.coordinator ?? null,
+      assignments: round.assignments ?? [],
       chats: round.chats.map((chat) => ({
         id: chat?.sessionId ?? null,
         task: firstLine(chat?.prompt).slice(0, TOOL) || null,
@@ -1627,6 +1779,53 @@ const messaged = (given) => {
   return { to: session };
 };
 
+const modelChanged = (chat) => {
+  const at = new Date().toISOString();
+  for (const { file, round } of roundFiles()) {
+    if (round.dismissed || (round.closed && (round.coordinator !== chat.session || round.done))) continue;
+    const entry = round.assignments?.findLast((each) => each.session === chat.session && each.status !== 'replaced');
+    if (!entry) continue;
+    const observedModel = observedOf(chat.session);
+    const effort = effortOf(chat.session);
+    entry.models ??= [{ model: entry.model, observedModel: entry.observedModel, effort: entry.effort, at: entry.started }];
+    entry.models.push({ model: chat.model, observedModel, effort, at });
+    entry.observedModel = observedModel;
+    entry.effort = effort;
+    entry.updated = at;
+    writeJson(file, round);
+  }
+};
+
+const assignmentOf = (index, choice, now, session = null) => ({
+  role: index === null ? 'coordinator' : 'worker',
+  index, session, engine: choice.engine, model: choice.model, observedModel: session ? observedOf(session) : null,
+  effort: session ? effortOf(session) : null,
+  created: now, updated: now, started: session ? now : null, status: session ? 'started' : 'pending', error: null,
+});
+
+const recordStatus = (round, assignment, status, now) => {
+  if (!assignment) return;
+  assignment.status = status;
+  assignment.updated = now;
+  const { session } = assignment;
+  if (!session) return;
+  const folder = keptAt(round.folder, session);
+  const transcript = transcriptOf(folder, session);
+  const lines = existsSync(transcript) ? tailOf(transcript, statSync(transcript).size) : [];
+  const latest = assignment.models?.at(-1);
+  const observed = assignment.engine === STANDARD ? answeredModel(lines, latest?.at) : observedOf(session);
+  if (observed) {
+    assignment.observedModel = observed;
+    if (latest) latest.observedModel = observed;
+  }
+  assignment.changes = changesOf(folder, transcript) ?? assignment.changes ?? null;
+};
+
+const closeAssignments = (round, now) => {
+  for (const assignment of round.assignments ?? [])
+    if (!['failed', 'done', 'replaced'].includes(assignment.status)) recordStatus(round, assignment, 'closed', now);
+};
+
 const roundOpened = (given) => {
   const caller = callerOf(given);
   const id = given.round;
@@ -1635,18 +1834,35 @@ const roundOpened = (given) => {
   const title = textGiven(given.title, ROUND_TITLE);
   if (title.includes('\n')) throw new Refusal(400, 'invalid_text');
   if (!Array.isArray(given.chats) || !given.chats.length || given.chats.length > ROUND_CHATS) throw new Refusal(400, 'invalid_chats');
-  const chats = given.chats.map((prompt) => ({ prompt: textGiven(prompt, MESSAGE), sessionId: null }));
-  const model = modelGiven(given.model ?? null, STANDARD);
+  if (given.workers != null && (!Array.isArray(given.workers) || given.workers.length !== given.chats.length)) throw new Refusal(400, 'invalid_workers');
+  const owner = workerOf(caller.session);
+  const engine = owner?.engine ?? engineGiven(given.engine);
+  const model = owner ? owner.model : modelGiven(given.model, engine);
+  const chats = given.chats.map((prompt, index) => {
+    const choice = given.workers?.[index];
+    const worker = choice == null ? null : workerGiven(choice);
+    return { prompt: textGiven(prompt, MESSAGE), sessionId: null, worker: owner ?? worker ?? { engine, model } };
+  });
   const before = readJson(file);
   if (before) {
     // Opened again by its coordinator as it was, the round stands: the first answer was not heard.
-    const same = !before.closed && before.coordinator === caller.session && before.title === title && chats.every(({ prompt }, at) => before.chats[at]?.prompt === prompt);
+    const same = !before.closed && before.coordinator === caller.session && before.title === title &&
+      before.chats.length === chats.length && (before.engine ?? STANDARD) === engine && (before.model ?? null) === model &&
+      chats.every(({ prompt, worker }, at) => {
+        const previous = before.chats[at];
+        const chosen = previous?.worker ?? { engine: before.engine ?? STANDARD, model: before.model ?? null };
+        return previous?.prompt === prompt && worker.engine === chosen.engine && worker.model === chosen.model;
+      });
     if (!same) throw new Refusal(409, 'round_exists');
     return { round: id, started: before.started ?? null };
   }
-  if (existsSync(file)) throw new Refusal(409, 'round_exists');
+  if (existsSync(file) || existsSync(join(HISTORY, `${id}.json`))) throw new Refusal(409, 'round_exists');
   const now = new Date().toISOString();
   const round = { round: id, title, folder: caller.folder, coordinator: caller.session, created: now, started: given.start === true ? now : null, closed: null, chats };
+  round.engine = engine;
+  const coordinator = assignmentOf(null, caller, now, caller.session);
+  recordStatus(round, coordinator, 'started', now);
+  round.assignments = [coordinator, ...chats.map((chat, index) => assignmentOf(index, chat.worker, now))];
   if (given.auto === false) round.auto = false;
   if (model !== null) round.model = model;
   writeJson(file, round);
@@ -1668,8 +1884,13 @@ const roundMarked = (given) => {
   if (given.mark === 'start') {
     round.started = now;
     delete round.when;
-  } else if (given.mark === 'close') round.closed = now;
-  else round.done = now;
+  } else if (given.mark === 'close') {
+    round.closed = now;
+    closeAssignments(round, now);
+  } else {
+    round.done = now;
+    recordStatus(round, round.assignments?.find((each) => each.session === caller.session), 'done', now);
+  }
   writeJson(file, round);
   return { round: round.round, [given.mark === 'start' ? 'started' : given.mark === 'close' ? 'closed' : 'done']: now };
 };
@@ -1687,6 +1908,11 @@ const reportedBy = (given) => {
   // Said again as it was, its first answer not heard, it is told the coordinator once.
   if (last?.state === given.state && last.text === text && Date.now() - Date.parse(last.at) < REPEATED) return { round: found.id, state: last.state, at: last.at };
   const at = new Date().toISOString();
+  const assignment = round.assignments?.findLast((each) => each.session === caller.session);
+  if (assignment) {
+    assignment.report = { state: given.state, at };
+    recordStatus(round, assignment, given.state, at);
+  }
   writeJson(file, {
     ...round,
     chats: round.chats.map((chat) => (chat?.sessionId === caller.session ? { ...chat, report: { state: given.state, text, at } } : chat)),
@@ -1860,7 +2086,7 @@ const awaited = () => {
       : null;
     if (next) writeJson(commandAt(command.id), next);
     else settle({ ...command, session, sessions }, 'done');
-    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD).then(
+    begun(session, command.folder, command.text, command.images ?? [], command.model ?? null, command.engine ?? STANDARD, null, (chat) => rememberWorker(command.worker, chat)).then(
       (chat) => {
         if (chat.session === session) return;
         // An engine that names its own session: the command names that one.
@@ -2011,7 +2237,8 @@ const carriedOut = async (given) => {
     const model = modelGiven(given.model, engine);
     const folder = folderOf(from, live);
     if (handingOver.has(from) || (live.get(from)?.state ?? 'idle') !== 'idle') throw new Refusal(409, 'chat_working');
-    command = { ...command, folder, from, model, engine };
+    const worker = given.worker == null ? workerOf(from) : workerGiven(given.worker);
+    command = { ...command, folder, from, model, engine, worker };
     writeJson(commandAt(id), command);
     void handOver(command);
     return { state: 'sent', error: null, session: null };
@@ -2022,13 +2249,14 @@ const carriedOut = async (given) => {
     const images = imagesGiven(given.images);
     const engine = engineGiven(given.engine);
     const model = modelGiven(given.model, engine);
+    if (given.worker != null) command.worker = workerGiven(given.worker);
     if (given.when != null) {
       const when = whenGiven(given.when, now, true);
       command = { ...command, folder: given.folder, text, images, model, engine, when, sessions: [], paused: [], state: 'waiting' };
       writeJson(commandAt(id), command);
       return { state: 'waiting', error: null, session: null };
     }
-    const chat = await begun(randomUUID(), given.folder, text, images, model, engine);
+    const chat = await begun(randomUUID(), given.folder, text, images, model, engine, null, (next) => rememberWorker(command.worker, next));
     command = { ...command, folder: given.folder, session: chat.session, text, images, model, engine, state: 'done' };
   } else if (kind === 'signin' && (given.account !== undefined || given.cancel === true || (typeof given.address === 'string' && accountsListed().adding?.url))) {
     if (engineGiven(text) !== STANDARD) throw new Refusal(400, 'invalid_engine');
@@ -2463,7 +2691,8 @@ const followGate = (store) =>
   });
 
 mkdirSync(SESSIONS, { recursive: true });
-mkdirSync(ROUNDS, { recursive: true });
+mkdirSync(HISTORY, { recursive: true });
+mkdirSync(WORKERS, { recursive: true });
 mkdirSync(COMMANDS, { recursive: true });
 mkdirSync(HEARD, { recursive: true });
 follow(SESSIONS);
@@ -2477,6 +2706,12 @@ for (const command of commandFiles()) {
   if (command.kind === 'chat' && command.state === 'sent' && SESSION.test(command.from ?? '')) void handOver(command);
 }
 endedAway();
+for (const { file, round } of roundFiles()) {
+  const interrupted = round.assignments?.filter((each) => each.status === 'starting');
+  if (!interrupted?.length) continue;
+  for (const entry of interrupted) Object.assign(entry, { status: 'failed', error: 'start_interrupted', updated: new Date().toISOString() });
+  writeJson(file, round);
+}
 resumed(() => {
   waiting ??= setTimeout(tell, QUIET);
 });
@@ -2565,6 +2800,7 @@ createServer(async (request, response) => {
   try {
     if (path.startsWith('/ponistra/') && !allowed(request.headers.authorization)) return answer(403, { error: 'refused' });
     if (request.method === 'GET' && path === '/ponistra/projects') {
+      if (address.searchParams.get('capabilities') === '1') return answer(200, { roundWorkers: true });
       if (address.searchParams.has('measured')) await measured();
       return answer(200, projects());
     }

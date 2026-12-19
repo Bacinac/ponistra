@@ -238,6 +238,31 @@ def test_a_new_chat_keeps_the_session_the_workspace_gave_it(owner, workspace):
     assert (answer["session"], answer["state"]) == (SESSION, "done")
 
 
+def test_round_worker_is_scoped_to_the_coordinator_and_needs_workspace_support(owner, workspace):
+    pair = {"engine": "codex", "model": "gpt-6.3-astra"}
+    given = {"kind": "chat", "folder": "/work/alpha", "text": "nastavi", **pair, "worker": pair}
+    refused = owner.post("/api/workspace/commands", given, JSON).json()
+    assert (refused["state"], refused["error"]) == ("failed", "round_workers_unavailable")
+    assert [r.method for r in workspace.asked] == ["GET"]
+    workspace.answer = (200, {"roundWorkers": True, "state": "done", "session": SESSION})
+    answer = owner.post("/api/workspace/commands", given, JSON).json()
+    assert answer["session"] == SESSION
+    assert json.loads(workspace.asked[-1].content) == {**given, "id": answer["id"], "auto": False}
+    for worker, error in (
+        ({}, "invalid_worker"),
+        (None, "invalid_worker"),
+        ({**pair, "engine": "!"}, "invalid_engine"),
+        ({**pair, "model": ""}, "invalid_model"),
+    ):
+        result = owner.post("/api/workspace/commands", {**given, "worker": worker}, JSON)
+        assert (result.status_code, result.json()) == (400, {"error": error})
+    assert len(workspace.asked) == 3
+    other = {"kind": "chat", "folder": "/work/beta", "text": "nastavi"}
+    owner.post("/api/workspace/commands", other, JSON)
+    assert len(workspace.asked) == 4
+    assert "worker" not in json.loads(workspace.asked[-1].content)
+
+
 def test_a_message_the_workspace_took_back_is_cancelled_at_once(owner, workspace):
     workspace.answer = (200, {"state": "done"})
     said = owner.post(

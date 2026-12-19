@@ -103,6 +103,13 @@ async def asked(
 async def commanded(path: str, payload: dict, passed: set[int] = PASSED) -> dict:
     """What the workspace answers a command; one it gave no answer to in time is told apart from
     one that never reached it."""
+    # A previous workspace accepts the request but silently starts Claude workers.
+    if (path == "commands" and "worker" in payload) or (
+        path == "agents/rounds" and ("engine" in payload or "workers" in payload)
+    ):
+        capabilities = await asked("GET", "projects", params={"capabilities": 1})
+        if capabilities.get("roundWorkers") is not True:
+            raise Refused(409, "round_workers_unavailable")
     try:
         return await asked("POST", path, payload, passed=passed)
     except Late as late:

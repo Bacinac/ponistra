@@ -788,6 +788,9 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
 
     async def workspace(method, path, payload=None, params=None, passed=None, within=None):
         asked.append((method, path, payload))
+        if path == "projects":
+            assert params == {"capabilities": 1}
+            return {"roundWorkers": True}
         if payload.get("to") == "nobody":
             raise Refused(404, "no_chat")
         if payload.get("to") == "slow":
@@ -834,9 +837,26 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
         },
     )
 
+    explicit = {
+        "round": "ponistra-20261204-0110",
+        "title": "Models",
+        "chats": ["A", "B"],
+        "engine": "codex",
+        "model": "gpt-6.3-astra",
+        "workers": [None, {"engine": "claude", "model": "opus"}],
+    }
+    await doors.call("open_round", **explicit)
+    assert asked[-1] == (
+        "POST",
+        "agents/rounds",
+        {**explicit, "start": False, "auto": True, "caller": "mark-of-the-chat"},
+    )
+    for workers in ([None], [None, {"engine": "codex"}]):
+        invalid = {**explicit, "workers": workers}
+        assert "invalid_workers" in await doors.refused("open_round", **invalid)
     settings.WORKSPACE = "someone@example.com"
     assert "not_the_workspace_owner" in await doors.refused("list_chats")
-    assert len(asked) == 3
+    assert len(asked) == 5
 
 
 async def test_a_sign_in_for_another_resource_or_with_the_wrong_secret_is_refused(doors):

@@ -848,6 +848,18 @@ def _asked_of(user, given: dict) -> tuple[dict, dict]:
             carried["model"] = _model(given["model"])
         if given.get("engine") is not None:
             carried["engine"] = _engine(given["engine"])
+        if "worker" in given:
+            worker = given["worker"]
+            if (
+                "from" in carried
+                or not isinstance(worker, dict)
+                or set(worker) != {"engine", "model"}
+            ):
+                raise Refused(400, "invalid_worker")
+            carried["worker"] = {
+                "engine": _engine(worker["engine"]),
+                "model": _model(worker["model"]),
+            }
     elif kind == Kind.SIGNIN:
         fields["text"] = _engine(given.get("text"))
         named = given.get("account")

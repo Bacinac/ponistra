@@ -23,6 +23,7 @@ import {
   FolderTree,
   Forward,
   GitMerge,
+  History,
   MessageSquarePlus,
   Monitor,
   PictureInPicture2,
@@ -57,7 +58,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import remarkGfm from 'remark-gfm';
 import { getJson, postJson, upload } from './api';
 import { clipboardHeld, typedInto } from './clipboard';
-import { Cancel, ConfirmDialog, Modal, NameDialog } from './dialogs';
+import { Cancel, Close, ConfirmDialog, Modal, NameDialog } from './dialogs';
 import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './frame';
 import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
@@ -195,7 +196,50 @@ interface Member {
   shown: Look;
 }
 
+interface Assignment {
+  role: 'coordinator' | 'worker';
+  index: number | null;
+  session: string | null;
+  engine: string;
+  model: string | null;
+  observedModel: string | null;
+  effort?: string | null;
+  models?: {
+    at: string;
+    model: string | null;
+    observedModel: string | null;
+    effort?: string | null;
+  }[];
+  created: string;
+  started: string | null;
+  updated: string;
+  status: keyof typeof ASSIGNMENT_STATES;
+  error: string | null;
+  changes?: Changes | null;
+  from?: string;
+}
+
+interface PastRound {
+  id: string;
+  title: string;
+  closed: string;
+  assignments: Assignment[];
+}
+
+const ASSIGNMENT_STATES = {
+  pending: 'workspace.state.new',
+  starting: 'workspace.assignment.starting',
+  started: 'workspace.assignment.started',
+  failed: 'workspace.assignment.failed',
+  working: 'workspace.state.working',
+  waiting: 'workspace.state.waiting',
+  done: 'workspace.state.done',
+  replaced: 'workspace.assignment.replaced',
+  closed: 'workspace.state.closed',
+} as const;
+
 interface Round {
+  assignments?: Assignment[];
   id: string;
   created: string | null;
   started: string | null;
@@ -236,6 +280,7 @@ interface Project {
   plan: Plan | null;
   chats: Chat[];
   rounds: Round[];
+  roundHistory?: PastRound[];
   aside: boolean;
 }
 
@@ -257,6 +302,7 @@ interface Restart {
 }
 
 interface Listed {
+  roundWorkers?: boolean;
   projects: Project[];
   restart: Restart | null;
   models: Model[];
@@ -320,6 +366,7 @@ interface Asked {
   when?: When;
   engine?: string;
   model?: string;
+  worker?: { engine: string; model: string };
   /** The chat a new one goes on from (SA10). */
   from?: string;
 }
@@ -1042,6 +1089,108 @@ function MemberLine({
   );
 }
 
+function roleOf(row: Assignment, t: (key: MessageKey) => string) {
+  return row.index === null
+    ? t('workspace.coordinator')
+    : `${t('workspace.worker')} ${row.index + 1}`;
+}
+
+function RoundHistory({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { t, formatDay, formatTime } = useI18n();
+  const stamp = (value: string) => {
+    const date = new Date(value);
+    return `${formatDay(date)} · ${formatTime(date)}`;
+  };
+  const open = project.rounds.flatMap((round) =>
+    round.assignments?.length
+      ? [
+          {
+            id: round.id,
+            title: round.coordinator.title,
+            assignments: round.assignments,
+            closed: null,
+          },
+        ]
+      : [],
+  );
+  return (
+    <Modal
+      wide
+      heading={`${t('workspace.roundHistory')} · ${titled(project) ?? t('workspace.general')}`}
+      onClose={onClose}
+    >
+      <div className="divide-y divide-line overflow-y-auto text-sm">
+        {[...open, ...(project.roundHistory ?? [])].map((round, i) => (
+          <details key={round.id} className="py-2" open={i === 0}>
+            <summary className="cursor-pointer font-semibold">
+              {round.title || round.id}
+              {round.closed && (
+                <span className="ml-2 text-xs font-normal text-muted">{stamp(round.closed)}</span>
+              )}
+            </summary>
+            <div className="mb-1 mt-1 text-xs text-muted">{round.id}</div>
+            {round.assignments.map((row, at) => (
+              <div key={at} className="space-y-1 border-t border-line py-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <strong>{roleOf(row, t)}</strong>
+                  <span>{row.engine}</span>
+                  <span className={row.error ? 'text-danger' : 'text-muted'}>
+                    {t(ASSIGNMENT_STATES[row.status])}
+                  </span>
+                  <Measures context={null} changes={row.changes ?? null} />
+                </div>
+                {(
+                  row.models ?? [
+                    {
+                      model: row.model,
+                      observedModel: row.observedModel,
+                      effort: row.effort,
+                      at: row.created,
+                    },
+                  ]
+                ).map((item, index) => (
+                  <div key={index} className="grid gap-1 break-words sm:grid-cols-2">
+                    {row.models && (
+                      <time className="text-xs text-muted sm:col-span-2" dateTime={item.at}>
+                        {stamp(item.at)}
+                      </time>
+                    )}
+                    <div>
+                      <span className="text-muted">{t('workspace.requested')} </span>
+                      {item.model ?? '–'}
+                    </div>
+                    <div>
+                      <span className="text-muted">{t('workspace.observed')} </span>
+                      {item.observedModel ?? t('workspace.unconfirmed')}
+                      {item.effort && (
+                        <span className="ml-2 text-xs text-muted">
+                          {t('workspace.effort')} · {item.effort}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {row.error && <div className="text-danger">{refusedText(row.error, t)}</div>}
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                  <time dateTime={row.started ?? row.created}>
+                    {stamp(row.started ?? row.created)}
+                  </time>
+                  <ArrowRight size={12} aria-hidden />
+                  <time dateTime={row.updated}>{stamp(row.updated)}</time>
+                  {row.session && <code className="break-all">{row.session}</code>}
+                </div>
+              </div>
+            ))}
+          </details>
+        ))}
+      </div>
+      <div className="flex justify-end">
+        <Close />
+      </div>
+    </Modal>
+  );
+}
+
 /** What a round says atop its chats: what its coordinator was asked, a pause, and why a chat
     dropped on it was not moved. */
 function RoundHead({ round, refused }: { round: Round; refused: ReactNode }) {
@@ -1057,6 +1206,14 @@ function RoundHead({ round, refused }: { round: Round; refused: ReactNode }) {
         <p className="mt-1 px-2 text-sm text-danger" role="status">
           {t('workspace.paused')}
         </p>
+      )}
+      {round.assignments?.map(
+        (row, index) =>
+          row.error && (
+            <p key={index} className="mt-1 px-2 text-sm text-danger" role="alert">
+              {roleOf(row, t)} · {row.engine} · {row.model} · {refusedText(row.error, t)}
+            </p>
+          ),
       )}
       {refused}
     </>
@@ -1158,6 +1315,7 @@ function NewChat({
   name,
   round,
   prompt = '',
+  roundWorkers,
   models,
   defaults,
   engines,
@@ -1168,6 +1326,7 @@ function NewChat({
   name: string;
   round: boolean;
   prompt?: string;
+  roundWorkers: boolean;
   models: Model[];
   defaults: Defaults;
   engines: Engine[];
@@ -1181,8 +1340,15 @@ function NewChat({
   const standard =
     claude.find((model) => model.value === preset) ?? claude.find((model) => model.standard);
   const [model, setModel] = useState<Model | null>(null);
-  const chosen = model ?? standard;
-  const engine = engines.find((each) => each.name === chosen?.engine);
+  const [worker, setWorker] = useState<Model | 'same' | null>(null);
+  const roles = round && roundWorkers;
+  const chosen =
+    model ?? standard ?? (roles ? (models.find((each) => each.standard) ?? models[0]) : undefined);
+  const selectedWorker = worker === 'same' ? chosen : worker;
+  const label = (item: Model) => {
+    const engine = engines.find((each) => each.name === item.engine);
+    return item.engine === STANDARD ? item.name : `${engine?.title ?? item.engine} · ${item.name}`;
+  };
   const typed = useRef<HTMLTextAreaElement>(null);
   useEffect(() => typed.current?.focus(), []);
   const pictures = usePictures();
@@ -1201,6 +1367,9 @@ function NewChat({
         ...(pictures.items.length && { images: pictures.given() }),
         ...(chosen && (chosen !== standard || round) && { model: chosen.value }),
         ...(chosen && chosen.engine !== STANDARD && { engine: chosen.engine }),
+        ...(selectedWorker && {
+          worker: { engine: selectedWorker.engine, model: selectedWorker.value },
+        }),
         ...(when && { when }),
       },
       {
@@ -1267,13 +1436,38 @@ function NewChat({
               engines={engines}
               engine={chosen.engine}
               value={chosen.value}
-              name={
-                chosen.engine === STANDARD
-                  ? chosen.name
-                  : `${engine?.title ?? chosen.engine} · ${chosen.name}`
-              }
+              label={roles ? t('workspace.coordinator') : undefined}
+              name={label(chosen)}
               disabled={started.isPending}
               onChange={setModel}
+            />
+          )}
+          {roles && chosen && (
+            <ModelMenu
+              models={models}
+              engines={engines}
+              engine={selectedWorker?.engine ?? chosen.engine}
+              value={worker && worker !== 'same' ? worker.value : ''}
+              label={t('workspace.workers')}
+              name={
+                worker === 'same'
+                  ? t('workspace.sameModel')
+                  : worker
+                    ? label(worker)
+                    : t('workspace.coordinatorChooses')
+              }
+              disabled={started.isPending}
+              onChange={setWorker}
+              extra={
+                <MenuChoices
+                  value={worker === 'same' ? 'same' : worker ? '' : 'auto'}
+                  choices={[
+                    { value: 'auto', label: t('workspace.coordinatorChooses') },
+                    { value: 'same', label: t('workspace.sameModel') },
+                  ]}
+                  onChange={(next) => setWorker(next === 'same' ? 'same' : null)}
+                />
+              }
             />
           )}
           <button type="button" onClick={onClose} className={`${button} ml-auto`}>
@@ -1398,6 +1592,9 @@ function ProjectSection({
   const { t, formatNumber } = useI18n();
   const starting = begun?.folder === project.path ? (begun.round ? 'round' : 'chat') : null;
   const [archived, setArchived] = useState(false);
+  const [history, setHistory] = useState(false);
+  const hasHistory =
+    project.roundHistory?.length || project.rounds.some((round) => round.assignments?.length);
   const name = titled(project) ?? t('workspace.general');
   const pushed = useCommand();
   const asked = useCommand();
@@ -1638,6 +1835,17 @@ function ProjectSection({
             </h2>
           </div>
           <div className="flex h-6 shrink-0 items-center gap-1">
+            {Boolean(hasHistory) && (
+              <button
+                type="button"
+                aria-label={t('workspace.roundHistory')}
+                title={t('workspace.roundHistory')}
+                onClick={() => setHistory(true)}
+                className={`${small} shrink-0`}
+              >
+                <History size={16} aria-hidden />
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={starting === 'round'}
@@ -1681,6 +1889,7 @@ function ProjectSection({
           </div>
         </div>
       </ContextMenuArea>
+      {history && <RoundHistory project={project} onClose={() => setHistory(false)} />}
       {moved.isError && <p className="px-2 text-sm text-danger">{errorMessage(moved.error, t)}</p>}
       <StatusLine project={project} />
       {asked.isError && <p className="px-2 text-sm text-danger">{errorMessage(asked.error, t)}</p>}
@@ -2672,6 +2881,8 @@ function ModelMenu({
   engine,
   value,
   name,
+  label,
+  extra,
   disabled,
   onChange,
 }: {
@@ -2680,6 +2891,8 @@ function ModelMenu({
   engine: string;
   value: string;
   name: string | null;
+  label?: string;
+  extra?: ReactNode;
   disabled: boolean;
   onChange: (model: Model) => void;
 }) {
@@ -2703,21 +2916,23 @@ function ModelMenu({
         <button
           type="button"
           disabled={!models.length || disabled}
-          aria-label={`${t('workspace.model')}: ${name ?? '–'}`}
+          aria-label={`${label ?? t('workspace.model')}: ${name ?? '–'}`}
           className={small}
         >
+          {label && <span className="text-muted">{label}</span>}
           {name ?? '–'}
           <ChevronDown size={12} aria-hidden />
         </button>
       }
     >
+      {extra}
       {offered.length > 1
         ? offered.map((each) => (
             <MenuSub key={each.name} icon={Bot} label={each.title}>
               {choices(each.name)}
             </MenuSub>
           ))
-        : choices(engine)}
+        : choices(offered[0]?.name ?? engine)}
     </Menu>
   );
 }
@@ -2978,6 +3193,7 @@ const TerminalPanel = lazily(() => import('./Terminal'), 'TerminalPanel');
 
 function Pult({
   projects,
+  roundWorkers = false,
   restart,
   models,
   defaults,
@@ -2989,6 +3205,7 @@ function Pult({
   beside = false,
 }: {
   projects: Project[];
+  roundWorkers?: boolean;
   restart: Restart | null;
   models: Model[];
   defaults: Defaults;
@@ -3304,6 +3521,7 @@ function Pult({
           folder={begun.folder}
           name={begun.name}
           round={begun.round}
+          roundWorkers={roundWorkers}
           prompt={begun.prompt}
           models={models}
           defaults={defaults}
@@ -3555,6 +3773,7 @@ function reported(member: Member): Member {
 function listed(given: Listed): Listed {
   return {
     restart: given.restart ?? null,
+    roundWorkers: given.roundWorkers === true,
     models: given.models ?? [],
     defaults: given.defaults ?? { chat: null, coordinator: null },
     engines: given.engines ?? [],

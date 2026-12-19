@@ -1415,16 +1415,20 @@ async def open_round(
     start: bool = False,
     auto: bool = True,
     model: str | None = None,
+    engine: str | None = None,
+    workers: list[dict[str, str] | None] | None = None,
 ) -> dict[str, Any]:
     """Opens a round of chats in your project, which you coordinate: `round` its label
     (`<project>-<YYYYMMDD-HHMM>`), `title` its goal in two to four words (at most 40 characters),
-    `chats` each chat's whole task, its first message, and `model` the model each chat runs on
-    (`opus`, one Claude's engine offers), else the workspace's own. The workspace starts each chat
+    `chats` each chat's whole task. `engine` and `model` select the workers for this round, for
+    example codex and gpt-6.3-astra. `workers`, if given, has one entry per task in order: null
+    for the round selection or {"engine": "...", "model": "..."}. An explicit worker selection
+    by the owner on the coordinator takes precedence. The workspace starts each chat
     once the round is started, now with `start` or later by the owner or mark_round; with `auto`
     the round asks you to consolidate it once all its chats have finished. Opened again as it
     was, as after `workspace_slow`, it is the same round, not another: never open it under a new
     label."""
-    given = {
+    given: dict[str, Any] = {
         "round": round,
         "title": title,
         "chats": chats,
@@ -1432,6 +1436,14 @@ async def open_round(
         "auto": auto,
         "model": model,
     }
+    if engine is not None:
+        given["engine"] = engine
+    if workers is not None:
+        if len(workers) != len(chats) or any(
+            item is not None and set(item) != {"engine", "model"} for item in workers
+        ):
+            raise ToolError("invalid_workers")
+        given["workers"] = workers
     return await _in_workspace(ctx, "rounds", given)
 
 

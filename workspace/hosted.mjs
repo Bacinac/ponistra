@@ -513,7 +513,7 @@ export const takenOver = async (session, folder) => {
     they chose or else on the engine's own. Claude takes the session asked for; another engine
     names its own, which the chat returned bears. A chat of Claude's begun for an account is kept
     to it. */
-export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null) => {
+export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null, beforePrompt = null, failed = null) => {
   if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
@@ -532,9 +532,23 @@ export const begun = async (session, folder, text, images = [], model = null, na
   const named = answer.sessionId;
   if (typeof named !== 'string' || !SESSION.test(named) || (!recorded(kind.name) && named !== session))
     throw new Error(`the engine ${kind.name} named the chat ${session} ${named}`);
+  if (recorded(kind.name) && model !== null && modelIn(answer.configOptions) !== model) {
+    if (engine.sessionServes('close')) await engine.close(named).catch((error) => console.error(`the refused chat ${named} did not close`, error));
+    throw new Refusal(409, 'model_unconfirmed');
+  }
   const record = recorded(kind.name) ? new Record(kind.name, folder, named) : null;
   const chat = adopted(named, folder, model, answer.configOptions, mark, kind.name, record);
-  say(chat, text, images);
+  try {
+    beforePrompt?.(chat);
+    const turn = sent(chat, contentOf(text, images), randomUUID());
+    if (failed) void turn.then((reason) => {
+      if (reason === 'error') failed(chat);
+    });
+  } catch (error) {
+    forget(named);
+    if (engine.sessionServes('close')) await engine.close(named).catch((failure) => console.error(`the failed chat ${named} did not close`, failure));
+    throw error;
+  }
   return chat;
 };
 
@@ -703,44 +717,51 @@ export const defaultsChosen = (given) => {
 
 const offered = (name, model) => (models.get(name) ?? []).some(({ value }) => value === model);
 
-export const choose = (chat, model) => {
+export const choose = (chat, model, selected = null) => {
   if (!offered(chat.engine, model)) throw new Refusal(400, 'invalid_model');
   const engine = runningOn(chat);
-  engine
+  return engine
     .setModel(chat.session, model, chat.configOptions)
     .then(async (answer) => {
+      if (chat.record && modelIn(answer?.configOptions) !== model) throw new Refusal(409, 'model_unconfirmed');
       chat.model = model;
       chat.configOptions = answer?.configOptions ?? chat.configOptions;
       if (chat.record) chat.record.model = model;
+      kept();
+      changed();
       // The new model thinks at the effort chosen for the chat where it offers it, else at its own
       // default, as it would have started.
       const effort = effortFor(chat.engine, chat.effort)(model);
       if (effort && effortIn(chat.configOptions) !== effort && effortsIn(chat.configOptions).some(({ value }) => value === effort))
         chat.configOptions = (await engine.setEffort(chat.session, effort, chat.configOptions))?.configOptions ?? chat.configOptions;
-      kept();
+      selected?.();
       changed();
-    })
-    .catch((error) => console.error(`the chat ${chat.session} did not take the model ${model}: ${error.message}`));
+    });
 };
 
 /** The effort the chat thinks at from its next answer on, of those its model offers. */
 export const effortChosen = (chat, effort) => {
   if (!effortsIn(chat.configOptions).some(({ value }) => value === effort)) throw new Refusal(400, 'invalid_effort');
-  runningOn(chat)
+  return runningOn(chat)
     .setEffort(chat.session, effort, chat.configOptions)
-    .then(
-      (answer) => {
-        chat.effort = effort;
-        chat.configOptions = answer?.configOptions ?? chat.configOptions;
-        kept();
-        changed();
-      },
-      (error) => console.error(`the chat ${chat.session} did not take the effort ${effort}: ${error.message}`),
-    );
+    .then((answer) => {
+      if (effortIn(answer?.configOptions) !== effort) throw new Refusal(409, 'invalid_effort');
+      chat.effort = effort;
+      chat.configOptions = answer.configOptions;
+      kept();
+      changed();
+    });
 };
 
 /** The effort a chat run here thinks at, null where its engine's own is not told. */
 export const effortOf = (session) => effortIn(hosted.get(session)?.configOptions);
+
+// Claude's options echo the requested alias. Only the transcript identifies the answering model.
+export const observedOf = (session) => {
+  const chat = hosted.get(session);
+  return chat?.record ? modelIn(chat.configOptions) : null;
+};
+export const requestedOf = (session) => hosted.get(session)?.model ?? null;
 
 /** The model a chat run here was given by its owner, by the name the engine answers with. */
 export const chosenOf = (session) => {
@@ -1009,13 +1030,16 @@ export const resumed = (onChange) => {
   const before = readJson(HOSTED) ?? [];
   const starting = before.flatMap(({ session, folder, model, effort, mark: was, engine }) => {
     if (typeof session !== 'string' || !SESSION.test(session) || typeof folder !== 'string' || !existsSync(folder)) return [];
-    const name = ENGINES.has(engine) ? engine : STANDARD;
+    const name = engine ?? STANDARD;
     const chosen = typeof model === 'string' ? model : null;
     const thinking = typeof effort === 'string' ? effort : null;
     const mark = MARK.test(was ?? '') ? was : marked();
     return [
       restarted(name, session, folder, { model: chosen, effort: thinking, takeOver: false, mark })
-        .then(({ answer, record }) => adopted(session, folder, chosen, answer?.configOptions, mark, name, record, thinking))
+        .then(({ answer, record }) => {
+          if (record && chosen && modelIn(answer?.configOptions) !== chosen) throw new Refusal(409, 'model_unconfirmed');
+          return adopted(session, folder, chosen, answer?.configOptions, mark, name, record, thinking);
+        })
         .catch((error) => {
           if (reasonOf(error) !== 'running_elsewhere') console.error(`the chat ${session} was not started again`, error);
         }),

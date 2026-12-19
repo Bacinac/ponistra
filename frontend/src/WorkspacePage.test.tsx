@@ -1212,6 +1212,161 @@ const TWO_ENGINES = {
   engines: [CLAUDE, CODEX],
 };
 
+test('all-Astra follows the chosen coordinator and sends a worker selection only for this round', async () => {
+  const asked: Asked[] = [];
+  const pair = { engine: 'codex', model: 'gpt-6.3-astra' };
+  const astra = {
+    engine: pair.engine,
+    value: pair.model,
+    name: 'GPT-6.3 Astra',
+    resolved: pair.model,
+    standard: true,
+  };
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      roundWorkers: true,
+      engines: [CLAUDE, CODEX],
+      models: [...OFFERED, astra],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.click(within(alpha).getByRole('button', { name: 'Novi krug' }));
+  const form = within(screen.getByRole('region', { name: 'Novi krug' }));
+  await user.click(form.getByRole('button', { name: 'Izvođači: Odabire koordinator' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Isti model kao koordinator' }));
+  await user.click(form.getByRole('button', { name: 'Koordinator: Opus 5.5' }));
+  screen.getByRole('menuitem', { name: 'Codex' }).focus();
+  await user.keyboard('{ArrowRight}');
+  (await screen.findByRole('menuitemradio', { name: 'GPT-6.3 Astra' })).focus();
+  await user.keyboard('{Enter}');
+  await form.findByRole('button', { name: 'Koordinator: Codex · GPT-6.3 Astra' });
+  await user.click(form.getByRole('button', { name: 'Otvori koordinatora' }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      { kind: 'chat', folder: '/work/alpha', text: 'nastavi', ...pair, worker: pair },
+    ]),
+  );
+  await user.click(within(alpha).getByRole('button', { name: 'Novi chat' }));
+  const chat = within(screen.getByRole('region', { name: 'Novi chat' }));
+  expect(chat.queryByRole('button', { name: /^Izvođači/ })).toBeNull();
+  chat.getByRole('button', { name: 'Model: Opus 5.5' });
+});
+
+test('with only Codex signed in a round can choose a different worker model', async () => {
+  const asked: Asked[] = [];
+  served({
+    ...commanded(asked),
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      roundWorkers: true,
+      engines: [CODEX],
+      models: [
+        TWO_ENGINES.models[1],
+        { engine: 'codex', value: 'gpt-b', name: 'GPT B', resolved: 'gpt-b' },
+      ],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await user.click(within(alpha).getByRole('button', { name: 'Novi krug' }));
+  const form = within(screen.getByRole('region', { name: 'Novi krug' }));
+  await user.click(form.getByRole('button', { name: 'Izvođači: Odabire koordinator' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'GPT B' }));
+  await user.click(form.getByRole('button', { name: 'Otvori koordinatora' }));
+  await waitFor(() =>
+    expect(asked).toEqual([
+      {
+        kind: 'chat',
+        folder: '/work/alpha',
+        text: 'nastavi',
+        engine: 'codex',
+        model: 'gpt-a',
+        worker: { engine: 'codex', model: 'gpt-b' },
+      },
+    ]),
+  );
+});
+
+test('round history shows the role, selected and confirmed models and failed starts separately', async () => {
+  const entry = {
+    created: AT,
+    updated: AT,
+    started: AT,
+    role: 'coordinator',
+    index: null,
+    session: 'lead',
+    engine: 'codex',
+    model: 'gpt-a',
+    observedModel: 'gpt-a-stable',
+    status: 'done',
+    error: null,
+  };
+  const failed = {
+    ...entry,
+    role: 'worker',
+    index: 0,
+    session: null,
+    started: null,
+    model: 'gpt-b',
+    observedModel: null,
+    status: 'failed',
+    error: 'model_unconfirmed',
+  };
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      roundWorkers: true,
+      ...TWO_ENGINES,
+      projects: PROJECTS.projects.map((p) =>
+        p.name !== 'alpha'
+          ? p
+          : {
+              ...p,
+              rounds: [{ ...ROUND, assignments: [entry, failed] }],
+              roundHistory: [
+                {
+                  id: 'alpha-20261111-0900',
+                  title: 'Provjera',
+                  closed: AT,
+                  assignments: [
+                    {
+                      ...entry,
+                      observedModel: 'confirmed-after-switch',
+                      models: [
+                        { at: AT, model: entry.model, observedModel: entry.observedModel },
+                        {
+                          at: AT,
+                          model: 'gpt-c',
+                          observedModel: 'confirmed-after-switch',
+                          effort: 'max',
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+      ),
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const alpha = await screen.findByRole('region', { name: 'Alpha' });
+  await within(alpha).findByText(/Izvođač 1 · codex · gpt-b · Pogon nije potvrdio/);
+  await user.click(within(alpha).getByRole('button', { name: 'Povijest krugova' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  dialog.getByText('Izvođač 1');
+  dialog.getByText('Nepotvrđeno');
+  dialog.getByText('Pogon nije potvrdio traženi model.');
+  dialog.getByText('alpha-20261111-0900');
+  expect(dialog.getAllByText('gpt-a-stable')).toHaveLength(2);
+  dialog.getByText('gpt-b');
+  dialog.getByText('confirmed-after-switch');
+  dialog.getByText(/· max$/);
+});
+
 test('a chat goes on in a new one on the model chosen from its menu, each linking to the other', async () => {
   const asked: Asked[] = [];
   let handed = false;
