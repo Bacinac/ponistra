@@ -135,6 +135,7 @@ const taking = new Map();
 // The records of chats an engine is telling anew before they are hosted here.
 const loading = new Map();
 let changed = () => {};
+let mayResume = () => true;
 
 // Each engine's connection, {kind, engine, child, ready}, made once a chat or a measure needs it.
 const connections = new Map();
@@ -335,7 +336,7 @@ const questionOf = (field) => {
   };
 };
 
-// The engine asks the owner questions: each is answered on its own, or all by the owner's words.
+// Only the form's explicit answers can satisfy its required fields.
 const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
   const chat = hosted.get(sessionId);
   if (mode !== 'form' || !chat) return { action: 'decline' };
@@ -343,8 +344,7 @@ const elicitation = ({ mode, sessionId, message, requestedSchema }, signal) => {
   const required = Array.isArray(requestedSchema?.required) ? requestedSchema.required : [];
   const questions = fields.map(([key, field]) => ({ ...questionOf(field), optional: !required.includes(key) }));
   return new Promise((resolve) => {
-    const answer = (yes, answers, words) => {
-      if (words) answers = Object.fromEntries(questions.filter(({ optional }) => !optional).map(({ question }) => [question, words]));
+    const answer = (yes, answers) => {
       if (!answers) throw new Refusal(409, 'questions');
       const givenTo = ({ question }) => (typeof answers[question] === 'string' ? answers[question].trim() : '');
       if (questions.some((asked) => !asked.optional && !givenTo(asked))) throw new Refusal(400, 'invalid_text');
@@ -390,8 +390,7 @@ const steer = (chat, engine, prompt, messageId) => {
         entry.sending = false;
         if (turn === chat.turn) {
           console.log(`${chat.engine} chat ${chat.session} refused a message in its running turn, which is stopped to deliver it`);
-          chat.turn = null;
-          engine.cancel(chat.session);
+          interrupt(chat.session);
         }
       } else {
         chat.delivered(messageId, 'accepted in turn');
@@ -583,7 +582,8 @@ export const keptTo = (chat, account) => {
 /** What the owner says to the chat: an answer to what it waits on, or a message it reads next,
     which the command that carried it may withdraw until the chat takes it in. */
 export const say = (chat, text, images = [], command = null) => {
-  if (chat.asked && text) {
+  if (chat.asked && !chat.turn && (command !== null || chat.asked.questions)) interrupt(chat.session);
+  if (command === null && chat.asked && !chat.asked.questions && text) {
     chat.reply.answer(false, null, text);
     if (images.length) sent(chat, contentOf(null, images), randomUUID());
     return;
@@ -804,6 +804,8 @@ export const ended = async (session) => {
     this service rather than a panel. */
 export const askedOf = (session) => hosted.get(session)?.asked ?? null;
 
+export const answeringOwner = (session) => Boolean(hosted.get(session)?.queued.size);
+
 export const isHosted = (session) => hosted.has(session);
 
 export const speaking = (session) => hosted.get(session)?.record?.partial ?? null;
@@ -894,7 +896,7 @@ const RELIEVED = 'Pretplata opet ima mjesta. Nastavi zadatak od mjesta gdje si s
 const relieved = () => {
   const active = activeAccount();
   for (const chat of hosted.values()) {
-    if (!chat.limited || chat.prompts) continue;
+    if (!chat.limited || chat.answering || chat.asked || !mayResume(chat.session)) continue;
     const account = accountOf(chat.session);
     const usage = account === active ? stateOf(STANDARD).usage : limitsOf(account);
     const full = account === active ? spent(STANDARD) : (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
@@ -1043,7 +1045,8 @@ export const signedIn = (name, address) => {
 };
 
 /** Starts again what ran here before this service last stopped, unless it runs elsewhere now. */
-export const resumed = (onChange) => {
+export const resumed = (onChange, allowed = () => true) => {
+  mayResume = allowed;
   changed = onChange;
   connectionOf(STANDARD);
   const before = readJson(HOSTED) ?? [];
@@ -1053,16 +1056,18 @@ export const resumed = (onChange) => {
     const chosen = typeof model === 'string' ? model : null;
     const thinking = typeof effort === 'string' ? effort : null;
     const mark = MARK.test(was ?? '') ? was : marked();
-    return [
-      restarted(name, session, folder, { model: chosen, effort: thinking, takeOver: false, mark })
-        .then(({ answer, record }) => {
-          if (record && chosen && modelIn(answer?.configOptions) !== chosen) throw new Refusal(409, 'model_unconfirmed');
-          return adopted(session, folder, chosen, answer?.configOptions, mark, name, record, thinking);
-        })
-        .catch((error) => {
-          if (reasonOf(error) !== 'running_elsewhere') console.error(`the chat ${session} was not started again`, error);
-        }),
-    ];
+    const restart = restarted(name, session, folder, { model: chosen, effort: thinking, takeOver: false, mark })
+      .then(({ answer, record }) => {
+        if (record && chosen && modelIn(answer?.configOptions) !== chosen) throw new Refusal(409, 'model_unconfirmed');
+        return adopted(session, folder, chosen, answer?.configOptions, mark, name, record, thinking);
+      })
+      .catch((error) => {
+        if (reasonOf(error) !== 'running_elsewhere') console.error(`the chat ${session} was not started again`, error);
+        return null;
+      })
+      .finally(() => taking.delete(session));
+    taking.set(session, restart);
+    return [restart];
   });
   void Promise.allSettled(starting).then(kept);
   void measured();

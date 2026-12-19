@@ -528,6 +528,9 @@ test('a question the engine leaves optional may go unanswered', async () => {
   begun.push(chat.session);
   const asked = await until(() => chats.askedOf(chat.session));
   assert.deepEqual(asked.questions.map(({ question, optional }) => [question, optional]), [['Where?', false], ['Anything else?', true]]);
+  await chats.say(chat, 'why?', [{ media_type: 'image/png', data: 'QQ==' }], 80);
+  await until(() => chats.speaking(chat.session)?.text === 'answer why?');
+  assert.equal(chats.askedOf(chat.session), asked);
   assert.throws(() => chats.answer(chat.session, true, { 'Anything else?': 'note' }), { status: 400, message: 'invalid_text' });
   chats.answer(chat.session, true, { 'Where?': ' Here ' });
   const answered = await until(() => told().find((each) => each.id === 9007 && !each.method));

@@ -228,7 +228,7 @@ test('a tool waits on its owner, Yes lets it run and a word refuses it with the 
   assert.throws(() => chats.answer(session, true), { status: 409, message: 'not_waiting' });
 });
 
-test('questions are answered each on its own, or all by the owner’s words', async () => {
+test('only form answers fill in questions, and a follow-up is delivered separately', async () => {
   const { session, chat } = await start('question');
   const asked = await until(() => chats.askedOf(session));
   assert.equal(asked.waitingFor, 'Go on? (Yes / No) Where? (Here)');
@@ -251,9 +251,11 @@ test('questions are answered each on its own, or all by the owner’s words', as
 
   chats.say(chat, 'question');
   await until(() => chats.askedOf(session));
-  chats.say(chat, 'later');
-  const worded = await until(() => told(session).filter((each) => each.type === 'control_response')[1]);
-  assert.deepEqual(worded.response.response.updatedInput.answers, { 'Go on?': 'later', 'Where?': 'later' });
+  chats.say(chat, 'why?', [], 75);
+  await until(() => told(session).some((each) => each.type === 'user' && each.message.content[0].text === 'why?'));
+  await until(() => !hosted(session).answering);
+  const submitted = told(session).filter((each) => each.response?.response?.updatedInput?.answers);
+  assert.deepEqual(submitted, [answered]);
 });
 
 test('a stop ends the turn and what it waited on', async () => {

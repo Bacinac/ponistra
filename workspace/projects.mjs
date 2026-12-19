@@ -92,6 +92,7 @@ import {
   engineFound,
   enginesOf,
   hostedChats,
+  answeringOwner,
   isHosted,
   keptTo,
   markedChat,
@@ -1171,6 +1172,7 @@ const led = () => {
     if (round.closed) {
       if (!finished(round) || (round.ended && round.archived)) continue;
       const chats = round.chats.map((chat) => chat?.sessionId).filter((id) => SESSION.test(id ?? ''));
+      if (chats.some((id) => !available(id) || answeringOwner(id))) continue;
       if (!round.ended) {
         console.log(`the round ${round.round} finished: ending its chats ${chats.join(', ')}`);
         for (const id of chats)
@@ -1203,7 +1205,7 @@ const led = () => {
       }
     }
     const starting = [];
-    if (round.started) round.chats.forEach((chat, index) => {
+    if (round.started && available(round.coordinator)) round.chats.forEach((chat, index) => {
       if (!chat || chat.sessionId || typeof chat.prompt !== 'string' || !chat.prompt.trim()) return;
       round.assignments ??= [];
       let entry = currentWorker(round, index);
@@ -1235,7 +1237,7 @@ const rested = (live) => {
     for (const chat of round.chats) {
       const id = chat?.sessionId;
       if (chat?.report?.state !== 'done' || !(Date.parse(chat.report.at) < settled)) continue;
-      if (ending.has(id) || !isHosted(id) || live.get(id)?.state !== 'idle' || askedOf(id)) continue;
+      if (!available(id) || handingOver.has(id) || ending.has(id) || !isHosted(id) || live.get(id)?.state !== 'idle' || askedOf(id)) continue;
       const transcript = transcriptOf(keptAt(round.folder, id), id);
       if (existsSync(transcript) && statSync(transcript).mtimeMs > settled) continue;
       ending.add(id);
@@ -1257,15 +1259,15 @@ const continued = () => {
     if (round.closed && (round.done || round.dismissed)) continue;
     const chats = round.closed || !round.started ? [] : round.chats.map((chat) => chat?.sessionId);
     for (const id of [round.coordinator, ...chats]) {
-      if (!SESSION.test(id ?? '') || round.paused?.includes(id) || told.has(id)) continue;
+      if (!SESSION.test(id ?? '') || round.paused?.includes(id) || told.has(id) || !available(id) || !available(round.coordinator)) continue;
       const transcript = transcriptOf(keptAt(round.folder, id), id);
       if (!existsSync(transcript) || cutOf(tailOf(transcript, statSync(transcript).size)) !== 'cut') continue;
       told.add(id);
       console.log(`the chat ${id} of ${round.round} was cut short: telling it to go on`);
       takenOver(id, keptAt(round.folder, id))
         .then((chat) => {
-          if (chat) say(chat, CONTINUED);
-          else console.error(`the chat ${id} of ${round.round} works elsewhere and was not told to go on`);
+          if (ready(chat)) say(chat, CONTINUED);
+          else if (!chat) console.error(`the chat ${id} of ${round.round} works elsewhere and was not told to go on`);
         })
         .catch((error) => console.error(`the chat ${id} of ${round.round} was not told to go on`, error));
     }
@@ -1283,11 +1285,35 @@ const commandFiles = () =>
 // What waits for its chat to stop working in a terminal.
 const deferred = () => commandFiles().filter((command) => command.state === 'sent' && CARRIED.has(command.kind));
 
+// Only owner commands can change the latch. Command history expires, so persist the
+// last directive separately and ignore older deliveries, including after a restart.
+const DIRECTIVES = join(AGENT, 'ponistra-directives.json');
+const directives = existsSync(DIRECTIVES) ? JSON.parse(readFileSync(DIRECTIVES, 'utf8')) : {};
+const stops = /^(?:st+a+n+i+|stop+|zaustavi)(?=$|[\s!.,;:–—-])/iu;
+const resumes = /^(?:nastavi(?: s radom| rad| automatiku| objedinjavanje)?|resume|continue)[.!]*$/iu;
+const owner = (command) => !command.auto && ['say', 'answer', 'stop', 'push', 'consolidate'].includes(command.kind);
+const latest = new Map();
+const pendingOwner = new Map();
+const noted = (command) => {
+  const { session, kind, text, id } = command;
+  if (!owner(command) || !session || command.state === 'failed') return;
+  latest.set(session, Math.max(id, latest.get(session) ?? 0));
+  if (command.state === 'sent') pendingOwner.set(id, session);
+  if (id <= (directives[session]?.id ?? 0)) return;
+  const stopped = kind === 'stop' || (kind === 'say' && stops.test(text));
+  if (!stopped && !(kind === 'say' && resumes.test(text) && directives[session]?.stopped)) return;
+  directives[session] = { id, stopped };
+  writeJson(DIRECTIVES, directives);
+};
+const available = (session) => !directives[session]?.stopped && !pendingOwner.values().some((id) => id === session);
+const ready = (chat) => chat && !chat.answering && !chat.asked && available(chat.session) && !handingOver.has(chat.session);
+
 // What a command carried leaves behind is its outcome, not its images.
 const settle = (command, state, error = null) => {
   const { images: _images, ...kept } = command;
   const settled = { ...kept, images: command.images?.length ?? 0, state, error, at: new Date().toISOString() };
   writeJson(commandAt(command.id), settled);
+  pendingOwner.delete(command.id);
   return settled;
 };
 
@@ -1316,7 +1342,7 @@ const swept = () => {
     if (command.state === 'done' || command.state === 'failed') {
       if (since > KEPT_SETTLED && reported.get(command.id) === movedTo(command) && !command.paused?.length)
         rmSync(commandAt(command.id), { force: true });
-    } else if (command.state === 'sent' && since > UNTAKEN && !handingOver.has(command.from)) settle(command, 'failed', 'chat_busy');
+    } else if (command.state === 'sent' && since > UNTAKEN && !command.auto && !owner(command) && !handingOver.has(command.from)) settle(command, 'failed', 'chat_busy');
   }
 };
 
@@ -1434,15 +1460,16 @@ const toldOf = () => {
   for (const { id, round } of roundFiles()) {
     if (round.closed || !Array.isArray(round.tell)) continue;
     for (const session of new Set(round.tell.map((each) => each.session))) {
-      if (telling.has(session)) continue;
+      if (telling.has(session) || !available(session)) continue;
       telling.add(session);
       takenOver(session, keptAt(round.folder, session))
         .then((chat) => {
-          if (!chat || chat.asked) return;
+          if (!ready(chat)) return;
           const now = roundAt(id);
-          const texts = (now.round.tell ?? []).filter((each) => each.session === session);
-          for (const { text } of texts) say(chat, text);
-          writeJson(now.file, { ...now.round, tell: now.round.tell.filter((each) => each.session !== session) });
+          const notice = now.round.tell?.find((each) => each.session === session);
+          if (!notice || now.round.closed) return;
+          say(chat, notice.text);
+          writeJson(now.file, { ...now.round, tell: now.round.tell.filter((each) => each !== notice) });
         })
         .catch((error) => console.error(`a chat of ${id} was not told it joined`, error))
         .finally(() => telling.delete(session));
@@ -1568,20 +1595,34 @@ const folderOf = (session, live) => {
 const carrying = new Set();
 
 const carry = async (command) => {
-  if (carrying.has(command.id)) return;
+  if (carrying.has(command.id) || (command.auto && !available(command.session))) return;
   carrying.add(command.id);
   try {
     // What was asked of a round's coordinator is no longer its to do once the round has closed.
     if (command.round && roundAt(command.round).round.closed) throw new Refusal(409, 'round_closed');
     const chat = await takenOver(command.session, command.folder);
     if (!chat || readJson(commandAt(command.id))?.state !== 'sent') return;
-    if (command.kind === 'rename') rename(chat, command.text);
+    if (command.auto) {
+      if (!ready(chat)) return;
+      if (command.round) {
+        const { round } = openRound(command.round);
+        if (round.coordinator !== command.session || round.done || round.auto === false) throw new Refusal(409, 'cancelled');
+        if (command.kind === 'consolidate') {
+          const members = membersOf(round, running());
+          if (!round.started || !members.length || !members.every((member) => member.report?.state === 'done')) return;
+        }
+      }
+      say(chat, command.text);
+    } else if (command.kind === 'rename') rename(chat, command.text);
     else if (command.kind === 'model') await choose(chat, command.text, () => modelChanged(chat));
     else if (command.kind === 'effort') {
       await effortChosen(chat, command.text);
       modelChanged(chat);
     }
-    else await say(chat, command.text, command.images ?? [], command.id);
+    else {
+      if (chat.writing !== null || (command.kind === 'say' && stops.test(command.text) && chat.answering)) interrupt(chat.session);
+      await say(chat, command.text, command.images ?? [], command.id);
+    }
     settle(command, 'done');
   } catch (error) {
     if (!(error instanceof Refusal)) console.error(`the command ${command.id} failed`, error);
@@ -1637,7 +1678,11 @@ const handOver = async (command) => {
   const { from, folder } = command;
   if (handingOver.has(from)) return;
   handingOver.add(from);
+  const check = () => {
+    if (!available(from) || latest.get(from) > command.id) throw new Refusal(409, 'chat_working');
+  };
   try {
+    check();
     const was = engineFound(folder, from);
     const engine = enginesOf().find(({ name }) => name === was)?.title ?? was;
     const title = titleIn(folder, from);
@@ -1650,7 +1695,9 @@ const handOver = async (command) => {
         console.error(`the chat ${from} could not be asked for its handoff`, error);
       }
       if (chat === null) throw new Refusal(409, 'chat_working');
+      check();
       if (chat) handoff = await written(chat, HANDOFF);
+      check();
     }
     const opening = `Nastavljaš razgovor „${title}” (sesija \`${from}\`, pogon ${engine}).`;
     const told = handoff
@@ -1658,6 +1705,7 @@ const handOver = async (command) => {
       : `${opening} Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcriptOf(folder, from)}\` (JSONL, redak po poruci): pročitaj ga od kraja koliko ti treba da znaš zadatak, što je gotovo, što nije i koji je sljedeći korak. ${GO_ON}`;
     const place = placeIn(from);
     const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD, null, (next) => {
+      check();
       rememberWorker(command.worker, next);
       if (command.worker?.favorite) favoriteChanged(next.session);
       succeeded(from, next.session, title);
@@ -1665,6 +1713,7 @@ const handOver = async (command) => {
     writeJson(HANDOVERS, [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(-KEPT_HANDOVERS));
     settle({ ...command, session: chat.session }, 'done');
     console.log(`the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`);
+    if (latest.get(from) > command.id) return;
     unpaused(from);
     if (isHosted(from) || running().has(from))
       await ended(from).catch((error) => console.error(`the chat ${from} handed over was not ended`, error));
@@ -1797,17 +1846,19 @@ const lettersOf = () => {
 
 const lettered = () => {
   for (const session of new Set(lettersOf().map((letter) => letter.session))) {
-    if (lettering.has(session)) continue;
+    if (lettering.has(session) || !available(session)) continue;
     const { folder } = lettersOf().find((letter) => letter.session === session);
     lettering.add(session);
     takenOver(session, folder)
       .then((chat) => {
-        if (!chat || chat.asked) return;
+        if (!ready(chat)) return;
+        const letters = lettersOf();
+        const next = letters.find((each) => each.session === session);
+        if (!next) return;
         unarchived(session);
-        for (const letter of lettersOf().filter((each) => each.session === session)) {
-          say(chat, letter.text);
-          writeJson(LETTERS, lettersOf().filter((each) => each.id !== letter.id));
-        }
+        say(chat, next.text);
+        undone(session);
+        writeJson(LETTERS, letters.filter((each) => each !== next));
       })
       .catch((error) => {
         if (!(error instanceof Refusal && error.message === 'chat_working')) console.error(`a message to ${session} was not delivered`, error);
@@ -1821,7 +1872,6 @@ const letter = (from, session, text, live) => {
   const name = (live.get(from.session)?.name ?? titleIn(from.folder, from.session)).replaceAll('"', "'");
   const wrapped = `<cross-session-message from="${from.session}" from-name="${name}">\n${text}\n</cross-session-message>`;
   writeJson(LETTERS, [...lettersOf(), { id: randomUUID(), session, folder, text: wrapped, at: new Date().toISOString() }]);
-  undone(session);
   lettered();
 };
 
@@ -2064,11 +2114,11 @@ const pausedOf = (paused, sessions, pause, live, folder) => {
   if (!over(null))
     for (const id of paused.filter((each) => live.has(each) || isHosted(each)))
       takenOver(id, keptAt(folder, id))
-        .then((chat) => chat && say(chat, RESUMED))
+        .then((chat) => ready(chat) && say(chat, RESUMED))
         .catch((error) => console.error(`the chat ${id} was not told to go on`, error));
   const now = over(null) ? [...paused] : [];
   for (const id of sessions) {
-    if (now.includes(id) || paused.includes(id) || live.get(id)?.state !== 'working' || !isHosted(id) || !over(live.get(id).account)) continue;
+    if (!available(id) || answeringOwner(id) || now.includes(id) || paused.includes(id) || live.get(id)?.state !== 'working' || !isHosted(id) || !over(live.get(id).account)) continue;
     try {
       interrupt(id);
       now.push(id);
@@ -2123,7 +2173,7 @@ const awaited = () => {
   const at = new Date(now).toISOString();
   let moved = false;
   for (const { file, round } of roundFiles()) {
-    if (round.closed || round.started || !round.when || !holds(round.when, projectAt(round.folder), now)) continue;
+    if (!available(round.coordinator) || round.closed || round.started || !round.when || !holds(round.when, projectAt(round.folder), now)) continue;
     writeJson(file, { ...round, started: at, fired: at });
     moved = true;
   }
@@ -2211,7 +2261,7 @@ const callCarried = async (path, topic) => {
   if (there) telling.add(kept);
   try {
     const chat = there ? await takenOver(kept, keptAt(path, kept)) : null;
-    if (there && (!chat || chat.asked)) return;
+    if (there && !ready(chat)) return;
     // Read again, as its project may have written it anew meanwhile, and taken before it is carried
     // out, so that it is never carried out twice.
     const given = callGiven(file);
@@ -2293,7 +2343,7 @@ const carriedOut = async (given) => {
     const engine = engineGiven(given.engine);
     const model = modelGiven(given.model, engine);
     const folder = folderOf(from, live);
-    if (handingOver.has(from) || (live.get(from)?.state ?? 'idle') !== 'idle') throw new Refusal(409, 'chat_working');
+    if (!available(from) || handingOver.has(from) || (live.get(from)?.state ?? 'idle') !== 'idle') throw new Refusal(409, 'chat_working');
     const worker = given.worker == null ? workerOf(from) : workerGiven(given.worker);
     command = { ...command, folder, from, model, engine, worker };
     writeJson(commandAt(id), command);
@@ -2352,7 +2402,7 @@ const carriedOut = async (given) => {
     if (kind === 'effort' && !EFFORT.test(text)) throw new Refusal(400, 'invalid_effort');
     if (!text) throw new Refusal(400, 'invalid_text');
     command = { ...command, folder, session, text, images: kind === 'say' ? imagesGiven(given.images) : [] };
-    if (kind === 'say') undone(session);
+    if (kind === 'say' && !command.auto) undone(session);
     if (kind === 'rename' && !live.has(session)) {
       retitled(transcriptOf(folder, session), session, text);
       command.state = 'done';
@@ -2360,7 +2410,7 @@ const carriedOut = async (given) => {
   } else if (kind === 'push' && given.round === undefined) {
     const session = sessionGiven(given.session);
     command = { ...command, folder: folderOf(session, live), session, text: ASKED.push };
-    undone(session);
+    if (!command.auto) undone(session);
   } else if (kind === 'answer') {
     const session = sessionGiven(given.session);
     answered(session, text === 'yes', text === 'yes' || text === 'no' ? null : answersGiven(text));
@@ -2406,7 +2456,7 @@ const carriedOut = async (given) => {
     } else {
       if (wordOf(given.round, deferred())) throw new Refusal(409, 'asked');
       command = { ...command, session: round.coordinator, text: text || ASKED[kind] };
-      undone(round.coordinator);
+      if (!command.auto) undone(round.coordinator);
     }
   }
   if (kind === 'restart') {
@@ -2431,6 +2481,7 @@ const carriedOut = async (given) => {
     }
     return { state: command.state };
   }
+  noted(command);
   if (command.state === 'sent') {
     writeJson(commandAt(id), command);
     await carry(command);
@@ -2541,13 +2592,14 @@ const pendingRestart = () => commandFiles().find((command) => command.kind === '
 const FINISH =
   'Radni prostor se restarta čim svi chatovi stanu. Dovrši korak na kojem si, upiši stanje u bilješku koraka plana i stani; pozadinske naredbe završi ili zaustavi. Ništa novo ne počinji dok ti se nakon restarta ne javim.';
 
-// Each chat this service runs that works or waits on its owner is told to finish; one waiting is
-// answered with it. A chat in a terminal cannot be told, and is waited for.
+// An owner reply or question must finish before the workspace can restart.
 const toldToFinish = (working) => {
   for (const { id, project } of working) {
     if (!isHosted(id)) continue;
     takenOver(id)
-      .then((chat) => chat && say(chat, FINISH))
+      .then((chat) => {
+        if (chat && !chat.asked && !answeringOwner(id) && available(id)) say(chat, FINISH);
+      })
       .catch((error) => console.error(`the chat ${id} (${project ?? 'general'}) was not told to finish`, error));
   }
 };
@@ -2557,7 +2609,7 @@ let restarting = false;
 // A restart waiting for the chats to finish goes once none works and no script runs.
 const restartedWhenQuiet = () => {
   const command = pendingRestart();
-  if (!command || restarting) return;
+  if (!command || restarting || pendingOwner.size) return;
   const busy = restartOf(running(), scriptsOf(processes()));
   if (!busy || busy.working.length || busy.scripts.length) return;
   restarting = true;
@@ -2705,13 +2757,13 @@ const tell = async () => {
   let moved;
   try {
     swept();
+    for (const command of deferred().sort((a, b) => Number(a.auto) - Number(b.auto) || a.id - b.id)) void carry(command);
     awaited();
     led();
     culled();
     toldOf();
     lettered();
     called();
-    for (const command of deferred()) void carry(command);
     restartedWhenQuiet();
     const live = running();
     rested(live);
@@ -2765,6 +2817,10 @@ follow(COMMANDS, (name) => COMMAND.test(name ?? ''));
 follow(HEARD);
 // A restart asked of the workspace is done once it runs again, and a handoff it cut short is
 // begun again.
+for (const command of commandFiles().sort((a, b) => a.id - b.id)) noted(command);
+resumed(() => {
+  waiting ??= setTimeout(tell, QUIET);
+}, available);
 for (const command of commandFiles()) {
   if (command.kind === 'restart' && command.state === 'taken') settle(command, 'done');
   if (command.kind === 'chat' && command.state === 'sent' && SESSION.test(command.from ?? '')) void handOver(command);
@@ -2776,9 +2832,6 @@ for (const { file, round } of roundFiles()) {
   for (const entry of interrupted) Object.assign(entry, { status: 'failed', error: 'start_interrupted', updated: new Date().toISOString() });
   writeJson(file, round);
 }
-resumed(() => {
-  waiting ??= setTimeout(tell, QUIET);
-});
 continued();
 
 // A project's gate is followed from when its store first appears, which the next change reveals.

@@ -77,7 +77,8 @@ process.stdin.on('data', (part) => {
       const told = token && limits();
       if (told) out({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: {
         five_hour: { utilization: told.session, resetsAt: told.resets }, seven_day: { utilization: told.week, resetsAt: told.resets } } } });
-      if ((message.message.content.find((part) => part.type === 'text')?.text ?? '').startsWith('work long')) {
+      const text = message.message.content.find((part) => part.type === 'text')?.text ?? '';
+      if (text.startsWith('work long') || (text.startsWith('Ovaj razgovor') && existsSync(log + '.delay'))) {
         working = true;
         continue;
       }
@@ -904,4 +905,72 @@ test('a scheduled coordinator keeps its worker choice across a workspace restart
     return assignments[1].status === 'started' && assignments;
   });
   assert.deepEqual(entries.map(({ engine, model }) => ({ engine, model })), [{ engine: 'codex', model: 'gpt-a' }, worker]);
+});
+
+test('an owner question with an image supersedes a handoff in progress', async () => {
+  const from = (await asked('POST', 'commands', { id: 9201, kind: 'chat', folder: FOLDER, text: 'first' })).body.session;
+  await until(() => saidTo(from).length);
+  const kept = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(kept, { recursive: true });
+  writeFileSync(join(kept, from + '.jsonl'), '');
+  await until(async () => (await asked('GET', 'chats/' + from)).body.state === 'idle');
+  writeFileSync(join(LOG, from + '.jsonl.delay'), '');
+  assert.equal((await asked('POST', 'commands', { id: 9202, kind: 'chat', from })).body.state, 'sent');
+  await until(() => saidTo(from).length === 2);
+  const images = [{ media_type: 'image/png', data: 'QQ==' }];
+  const question = await asked('POST', 'commands', { id: 9203, kind: 'say', session: from, text: 'what is this?', images });
+  assert.equal(question.body.state, 'done');
+  await until(() => readJson(join(COMMANDS, '9202.json')).state === 'failed');
+  await until(() => saidTo(from).at(-1) === 'what is this?');
+  assert.equal(told(from).findLast((each) => each.type === 'user').message.content.find((part) => part.type === 'image').source.data, 'QQ==');
+  assert.ok(markOf(from));
+  assert.ok(!readJson(HANDOVERS)?.some((entry) => entry.from === from));
+});
+
+test('owner messages precede queued reports and consolidation, and only the owner resumes after restart', async () => {
+  const post = (id, fields) => asked('POST', 'commands', { id, ...fields });
+  const session = (await post(9301, { kind: 'chat', folder: FOLDER, text: 'work long on this' })).body.session;
+  const peer = (await post(9302, { kind: 'chat', folder: FOLDER, text: 'report' })).body.session;
+  const caller = await until(() => saidTo(peer).length && markOf(peer));
+  const round = 'priority';
+  const at = new Date().toISOString();
+  writeFileSync(join(ROUNDS, round + '.json'), JSON.stringify({
+    round, folder: FOLDER, coordinator: session, created: at, started: at, named: at,
+    chats: [{ prompt: 'report', sessionId: peer, report: { state: 'done', at, text: 'finished' } }],
+    tell: [{ session, text: 'late handoff' }],
+  }));
+  for (const text of ['nastavi', 'second report'])
+    assert.equal((await asked('POST', 'agents/message', { caller, to: session, text })).status, 200);
+  const automatic = await post(9303, { kind: 'consolidate', round, auto: true, text: 'objedini sam od sebe' });
+  assert.equal(automatic.body.state, 'sent');
+  const say = (id, text) => post(id, { kind: 'say', session, text });
+  await say(9304, 'staaaaani odmah!');
+  await until(() => saidTo(session).length >= 2);
+  assert.deepEqual(saidTo(session), ['work long on this', 'staaaaani odmah!']);
+  await new Promise((resolve) => {
+    service.once('exit', resolve);
+    service.kill();
+  });
+  // The stop must outlive the command history.
+  rmSync(join(COMMANDS, '9304.json'));
+  // A real container restart discards the old process namespace.
+  for (const name of readdirSync(SESSIONS)) rmSync(join(SESSIONS, name));
+  await startService();
+  await until(() => told(session).some((entry) => entry.args?.includes('--resume=' + session)));
+  const simulated = await post(9305, { kind: 'say', session, auto: true, text: 'nastavi' });
+  assert.equal(simulated.body.state, 'sent');
+  await say(9306, 'nastavi?');
+  await say(9307, 'što se dogodilo?');
+  await until(() => saidTo(session).includes('što se dogodilo?'));
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  assert.deepEqual(saidTo(session).slice(2), ['nastavi?', 'što se dogodilo?']);
+  assert.equal(readJson(join(COMMANDS, '9303.json')).state, 'sent');
+  await say(9308, 'Nastavi.');
+  await until(() => saidTo(session).length >= 10);
+  const messages = saidTo(session);
+  assert.equal(messages[4], 'Nastavi.');
+  assert.equal(messages.filter((text) => text === 'nastavi').length, 1);
+  assert.equal(messages.filter((text) => text === 'objedini sam od sebe').length, 1);
+  assert.equal(messages.filter((text) => text === 'late handoff').length, 1);
+  assert.deepEqual(messages.filter((text) => text.startsWith('<cross-session-message')).map((text) => text.split('\n')[1]), ['nastavi', 'second report']);
 });
