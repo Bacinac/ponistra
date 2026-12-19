@@ -5978,6 +5978,7 @@ export const en: Record<MessageKey, string> = {
   'seat.bluetooth.pair': 'Pair',
   'seat.bluetooth.pairing': 'Pairing…',
   'seat.bluetooth.passkey': 'Pairing code',
+  'seat.bluetooth.enter': 'Enter',
   'seat.bluetooth.pairRefused': 'The device refused pairing or the pairing timed out.',
   'seat.bluetooth.connect': 'Connect',
   'seat.bluetooth.connecting': 'Connecting…',

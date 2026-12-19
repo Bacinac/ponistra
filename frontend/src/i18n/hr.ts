@@ -5962,6 +5962,7 @@ export const hr = {
   'seat.bluetooth.pair': 'Upari',
   'seat.bluetooth.pairing': 'Uparujem…',
   'seat.bluetooth.passkey': 'Kod za uparivanje',
+  'seat.bluetooth.enter': 'Enter',
   'seat.bluetooth.pairRefused': 'Uređaj je odbio uparivanje ili je vrijeme za uparivanje isteklo.',
   'seat.bluetooth.connect': 'Spoji',
   'seat.bluetooth.connecting': 'Spajam…',
