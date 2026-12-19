@@ -1101,6 +1101,8 @@ export const en: Record<MessageKey, string> = {
   'sites.internet.test': 'Test',
   'sites.internet.testing': 'Testing…',
   'sites.internet.now': 'Now',
+  'sites.internet.peak': 'Measured maximum',
+  'sites.internet.history': 'Test history',
   'sites.internet.last': 'Last test',
   'sites.internet.down': 'Download',
   'sites.internet.up': 'Upload',

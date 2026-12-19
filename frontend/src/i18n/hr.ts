@@ -1097,6 +1097,8 @@ export const hr = {
   'sites.internet.test': 'Testiraj',
   'sites.internet.testing': 'Testiranje…',
   'sites.internet.now': 'Sada',
+  'sites.internet.peak': 'Izmjereni maksimum',
+  'sites.internet.history': 'Povijest testova',
   'sites.internet.last': 'Zadnji test',
   'sites.internet.down': 'Preuzimanje',
   'sites.internet.up': 'Slanje',

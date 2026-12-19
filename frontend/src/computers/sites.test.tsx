@@ -1036,7 +1036,14 @@ test("a site's internet shows the traffic now and the last test, and tests again
     'GET /api/computers': () => LIST,
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/network/sites': () => ({
-      sites: [{ ...site, ports, speed }],
+      sites: [
+        {
+          ...site,
+          ports,
+          speed,
+          measurements: speed ? { down: 62_000_000, up: 4_200_000, history: [speed] } : null,
+        },
+      ],
       computers: [{ id: PRD, name: 'prd' }],
     }),
     'GET /api/network/sites/3/internet': () => internet,
@@ -1063,20 +1070,17 @@ test("a site's internet shows the traffic now and the last test, and tests again
     rate: { computer: PRD, down: 2_500_000, up: 400_000, at: '2026-12-10T08:00:00Z' },
     outdated: [],
   };
-  expect(
-    await within(section).findByText(
-      'Preuzimanje 2,50 MB/s · Slanje 0,40 MB/s',
-      {},
-      { timeout: 4000 },
-    ),
-  ).toBeTruthy();
+  expect(await within(section).findByText('Sada 2,50 MB/s', {}, { timeout: 4000 })).toBeTruthy();
   expect(within(section).queryByRole('alert')).toBeNull();
+  expect(within(section).getByText('Sada 0,40 MB/s')).toBeTruthy();
   await user.click(within(section).getByRole('button', { name: 'Testiraj' }));
   expect(
     await within(section).findByText(
       /^Preuzimanje 31,00 MB\/s · Slanje 4,20 MB\/s · Latencija 12,50 ms · /,
     ),
   ).toBeTruthy();
+  expect(within(section).getByText('62,00 MB/s')).toBeTruthy();
+  expect(within(section).getByText('Povijest testova')).toBeTruthy();
 });
 
 const siteServed = (given: object, sent: Record<string, unknown>[]) => ({

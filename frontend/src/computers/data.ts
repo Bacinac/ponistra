@@ -530,6 +530,11 @@ export interface Site extends SiteDoc {
   delivered: { computer: string; revision: number; error: string }[];
   /** The last test of its internet, speeds in bytes per second. */
   speed: SiteSpeed | null;
+  measurements: {
+    down: number;
+    up: number;
+    history: Pick<SiteSpeed, 'down' | 'up' | 'at'>[];
+  } | null;
 }
 
 export interface SiteSpeed {
@@ -683,12 +688,12 @@ export function useSiteMap(id: number, view: SiteMapView) {
 const SITES = ['network', 'sites'];
 
 /** The WAN's traffic, read again while the page shows it. */
-export function useSiteInternet(id: number) {
+export function useSiteInternet(id: number, testing: boolean) {
   return useQuery(
     {
       queryKey: ['network', 'internet', id],
       queryFn: () => getFreshJson<SiteInternet>(`/api/network/sites/${id}/internet`),
-      refetchInterval: 2_000,
+      refetchInterval: testing ? 1_000 : 2_000,
     },
     useClient(),
   );

@@ -223,6 +223,7 @@ def _site(
     connectors: list[Connector] = (),
     held: list[Delivery] = (),
     speed: Speed | None = None,
+    measurements: dict | None = None,
 ) -> dict:
     tunnel = found.model.get("tunnel")
     revisions = {str(each.computer_id): each for each in held}
@@ -240,6 +241,7 @@ def _site(
             for each in found.model.get("machines", [])
         ],
         "speed": internet.described(speed),
+        "measurements": measurements,
     }
 
 
@@ -277,12 +279,19 @@ def every_site(user) -> dict:
     held: dict[int, list[Delivery]] = {}
     for each in Delivery.objects.all():
         held.setdefault(each.site_id, []).append(each)
+    measurements = internet.measurements()
     speeds = {
         each.site_id: each for each in Speed.objects.order_by("site_id", "-at").distinct("site_id")
     }
     return {
         "sites": [
-            _site(each, connectors.get(each.pk, []), held.get(each.pk, []), speeds.get(each.pk))
+            _site(
+                each,
+                connectors.get(each.pk, []),
+                held.get(each.pk, []),
+                speeds.get(each.pk),
+                measurements.get(each.pk),
+            )
             for each in Site.objects.all()
         ],
         "computers": _site_candidates(),
@@ -342,7 +351,8 @@ async def site(request, pk: int):
     connectors = await database(lambda: list(Connector.objects.filter(site=found)))()
     held = await database(lambda: list(Delivery.objects.filter(site=found)))()
     speed = await database(lambda: Speed.objects.filter(site=found).first())()
-    return JsonResponse({"site": _site(found, connectors, held, speed)})
+    measurements = await database(internet.measurements)(found)
+    return JsonResponse({"site": _site(found, connectors, held, speed, measurements.get(pk))})
 
 
 @api("GET", "POST")

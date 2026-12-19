@@ -1,3 +1,5 @@
+import { Chart } from '../machines/Chart';
+import { InternetGauge } from './InternetGauge';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -145,11 +147,12 @@ export function SiteSide({ heading }: { heading: ReactNode }) {
 function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string }) {
   const { t, formatDate, formatAmount } = useI18n();
   const { rate } = useFormats();
-  const live = useSiteInternet(site.id);
   const tested = useSiteTested(site.id);
-  const now = live.data?.rate;
+  const live = useSiteInternet(site.id, tested.isPending);
+  const now = live.error ? null : live.data?.rate;
   const outdated = live.data?.outdated ?? [];
   const last = site.speed;
+  const history = site.measurements?.history;
   return (
     <Headed
       heading={t('sites.internet')}
@@ -166,15 +169,17 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
       )}
       {live.error && <Refusal error={live.error} />}
       {tested.error && <Refusal error={tested.error} />}
+      <div className="grid grid-cols-2 gap-4">
+        {(['down', 'up'] as const).map((direction) => (
+          <InternetGauge
+            key={direction}
+            direction={direction}
+            current={now?.[direction]}
+            measurements={site.measurements}
+          />
+        ))}
+      </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {now && (
-          <>
-            <dt className="text-muted">{t('sites.internet.now')}</dt>
-            <dd>
-              {t('sites.internet.down')} {rate(now.down)} · {t('sites.internet.up')} {rate(now.up)}
-            </dd>
-          </>
-        )}
         {last && !last.error && (
           <>
             <dt className="text-muted">{t('sites.internet.last')}</dt>
@@ -190,6 +195,17 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
         <p role="alert" className="text-sm text-danger">
           {t('sites.internet.failed')} {formatDate(last.at)}: {last.error}
         </p>
+      )}
+      {history && history.length > 0 && (
+        <Chart
+          title={t('sites.internet.history')}
+          times={history.map((point) => new Date(point.at))}
+          format={rate}
+          series={[
+            { label: t('sites.internet.down'), values: history.map((point) => point.down) },
+            { label: t('sites.internet.up'), values: history.map((point) => point.up) },
+          ]}
+        />
       )}
     </Headed>
   );

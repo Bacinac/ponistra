@@ -925,6 +925,10 @@ def test_the_active_router_tells_the_site_s_internet_and_each_test_is_kept(agent
     listed = staff.get(SITES).json()["sites"][0]["speed"]
     assert listed["error"] == "download: answered 429"
     assert Speed.objects.filter(site_id=pk).count() == 2
+    summary = staff.get(SITES).json()["sites"][0]["measurements"]
+    assert summary["down"] == 31_000_000 and summary["up"] == 4_200_000
+    assert len(summary["history"]) == 1
+    assert summary["history"][0]["down"] == 31_000_000
 
     answers[(prd, "/v1/wan/test")] = (409, b'{"error": "test_running"}')
     assert staff.post(internet).json()["error"] == "test_running"

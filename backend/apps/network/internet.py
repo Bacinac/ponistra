@@ -4,6 +4,8 @@ other side and a machine without a WAN say `no_wan`, an older agent knows neithe
 
 import json
 
+from django.db.models import Max, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 
 from apps.computers import link, seat
@@ -106,3 +108,25 @@ async def tested(site: Site, account: str) -> Speed:
             latency=float(got.get("latency_ms", 0)),
         )
     raise Refused(409, "computer_outdated" if outdated else NO_WAN)
+
+
+def measurements(site: Site | None = None) -> dict:
+    tests = Speed.objects.filter(error="")
+    if site:
+        tests = tests.filter(site=site)
+    recent = (
+        tests.annotate(
+            position=Window(RowNumber(), partition_by="site", order_by=["-at", "-pk"]),
+            peak_down=Window(Max("down"), partition_by="site"),
+            peak_up=Window(Max("up"), partition_by="site"),
+        )
+        .filter(position__lte=30)
+        .order_by("at", "pk")
+    )
+    results = {}
+    for test in recent:
+        series = results.setdefault(
+            test.site_id, {"down": test.peak_down, "up": test.peak_up, "history": []}
+        )
+        series["history"].append({"at": test.at, "down": test.down, "up": test.up})
+    return results
