@@ -80,6 +80,7 @@ export function useRestart(machine: Machine) {
     ),
     item: base && (
       <MenuItem
+        key="restart"
         icon={RotateCw}
         label={t('machine.restart')}
         disabled={disabled}
