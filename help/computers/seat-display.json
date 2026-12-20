@@ -10,8 +10,9 @@
   ],
   "describes": {
     "frontend/src/seat/display.tsx#DisplayPage": "1900bdec243f",
-    "frontend/src/seat/display.tsx#DisplayParts": "d0259f864682",
-    "frontend/src/seat/display.tsx#Screen": "b1946d230fca",
+    "frontend/src/seat/display.tsx#DisplayParts": "7cb4f07b7799",
+    "frontend/src/seat/display.tsx#Arrangement": "bba4085106ad",
+    "frontend/src/seat/display.tsx#Screen": "3bd9607d734e",
     "frontend/src/seat/display.tsx#Keep": "7b077689f734"
   }
 }

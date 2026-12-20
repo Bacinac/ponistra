@@ -202,6 +202,52 @@ const MONITOR = {
   ],
 };
 
+test('the display map selects one screen and places it using its rotated, scaled size', async () => {
+  localStorage.clear();
+  const sent: unknown[] = [];
+  const monitor = {
+    ...MONITOR,
+    enabled: true,
+    x: 1920,
+    width: 2560,
+    height: 1440,
+    refresh: 75,
+    rotation: 90,
+    scale: 2,
+  };
+  serve({
+    'GET /v1/seat/person': () => LOCAL,
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/display': () => ({
+      outputs: [PANEL, monitor],
+      auto_rotate: 'auto',
+      pending: null,
+    }),
+    'PUT /v1/seat/display': async (request) => {
+      sent.push(await request.json());
+    },
+  });
+  const user = show('/settings/display');
+  const map = await screen.findByRole('group', { name: 'Display arrangement' });
+  expect(within(map).getByRole('button', { name: 'Laptop panel', pressed: true })).toBeTruthy();
+  within(map).getByRole('button', { name: 'Office monitor' }).focus();
+  await user.keyboard('{Enter}');
+  expect(screen.queryByLabelText('Automatic rotation')).toBeNull();
+  expect(sent).toHaveLength(0);
+  await user.selectOptions(screen.getByLabelText('Position next to Laptop panel'), 'left');
+  await expect
+    .poll(() => sent)
+    .toMatchObject([
+      {
+        outputs: [
+          { name: 'eDP-1', x: 720, y: 0 },
+          { name: 'HDMI-A-1', x: 0, y: 0 },
+        ],
+      },
+    ]);
+});
+
 test('a second screen is turned on beside the first and kept once confirmed', async () => {
   localStorage.clear();
   let pending: { expires_at: string } | null = null;
@@ -225,6 +271,9 @@ test('a second screen is turned on beside the first and kept once confirmed', as
   const monitor = await screen.findByRole('region', { name: 'Office monitor' });
   await user.click(within(monitor).getByRole('checkbox', { name: 'On' }));
   expect(await screen.findByText(/taken back in \d+ s/)).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Laptop panel' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
   await user.click(screen.getByRole('button', { name: 'Keep' }));
   await expect.poll(() => screen.queryByRole('button', { name: 'Keep' })).toBeNull();
   await expect

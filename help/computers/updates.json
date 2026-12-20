@@ -7,8 +7,8 @@
     "frontend/src/machines/Image.tsx#Image": "8e9e00841ca9",
     "frontend/src/machines/Image.tsx#ImageParts": "370371de1619",
     "frontend/src/machines/Image.tsx#RoleSwitch": "4f38f0a5a098",
-    "ponistra-os:agent/API.md#Channel": "160f2085dcf3",
-    "ponistra-os:image/base/files/usr/libexec/ponistra-os/update": "f9c322780911",
+    "ponistra-os:agent/API.md#Channel": "a1bdd5bf3f84",
+    "ponistra-os:agent/internal/image/update.go": "8bb469003887",
     "ponistra-os:image/base/files/usr/libexec/ponistra-os/trial": "d91e5c383d8d"
   }
 }

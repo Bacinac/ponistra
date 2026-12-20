@@ -4,13 +4,13 @@
 
 ## How to use it
 
-1. Open {t:seat.page.display}. Each connected screen has its own part; the laptop's own panel is the {t:seat.display.internal}.
+1. Open {t:seat.page.display}. Select an active screen in {t:seat.display.arrangement} to edit it. The laptop panel is marked {t:seat.display.internal}.
 2. Set what you need:
    - {t:seat.display.enabled} turns the screen on or off. The last screen that is on cannot be turned off.
    - {t:seat.display.resolution}, with the one the screen prefers marked {t:seat.display.preferred}, and its {t:seat.display.refresh}.
    - {t:seat.display.scale} makes text and windows larger or smaller.
    - {t:seat.display.rotate} turns the picture.
-   - With two screens or more, choose on which side of another screen this one stands: {t:seat.display.place.left}, {t:seat.display.place.right}, {t:seat.display.place.above} or {t:seat.display.place.below}.
+   - Drag a screen next to another one or choose its position using the keyboard. The options are {t:seat.display.place.left}, {t:seat.display.place.right}, {t:seat.display.place.above} or {t:seat.display.place.below}.
 3. The change shows at once and asks {t:seat.display.keepAsk} Press {t:seat.display.keep} to keep it; without it the screens go back to how they were after 20 seconds, as the count down beside the question shows.
 4. On a laptop or tablet, {t:seat.display.rotation} lets the built-in screen follow how the device is held.
 

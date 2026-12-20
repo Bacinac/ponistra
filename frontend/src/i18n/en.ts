@@ -6114,6 +6114,7 @@ export const en: Record<MessageKey, string> = {
   'seat.printers.addThis': 'Add',
   'seat.printers.adding': 'Adding…',
   'seat.display.waiting': 'The previous display change waits for its confirmation',
+  'seat.display.arrangement': 'Display arrangement',
   'seat.display.internal': 'Built-in screen',
   'seat.display.enabled': 'On',
   'seat.display.resolution': 'Resolution',

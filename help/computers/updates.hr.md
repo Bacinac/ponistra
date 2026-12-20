@@ -35,6 +35,8 @@ Računalo samo traži novu sliku svog kanala i priprema je, ali se zbog nje nika
 
 Prvo pokretanje nove slike je proba. Ako njezine provjere zdravlja padnu, računalo se ponovno pokreće, a nakon tri neuspjela pokretanja samo se vraća na prethodnu sliku i tu sliku više nikad ne priprema. Proba i njezin ishod su u zadacima i upozorenjima računala.
 
+Automatsko i ručno ažuriranje preskaču starije i jednake verzije. Pripremljena slika ili odabrani povratak ostaju na snazi do sljedećeg pokretanja.
+
 Ažuriranje mijenja samo sustav. Gosti, podaci, računi i postavke ostaju kakvi jesu.
 
 ## Ograničenja

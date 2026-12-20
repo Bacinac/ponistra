@@ -6099,6 +6099,7 @@ export const hr = {
   'seat.printers.addThis': 'Dodaj',
   'seat.printers.adding': 'Dodajem…',
   'seat.display.waiting': 'Prethodna promjena zaslona čeka potvrdu',
+  'seat.display.arrangement': 'Raspored zaslona',
   'seat.display.internal': 'Ugrađeni zaslon',
   'seat.display.enabled': 'Uključen',
   'seat.display.resolution': 'Razlučivost',

@@ -35,6 +35,8 @@ The computer looks for a new image of its channel by itself and prepares it, but
 
 The first start of a new image is a trial. If its health checks fail, the computer restarts, and after three failed starts it goes back to the previous image by itself and never prepares that image again. The trial and its outcome are in the computer's tasks and alerts.
 
+Automatic and manual updates skip older and equal versions. A prepared image or a requested rollback stays in place until the next restart.
+
 An update changes only the system. Guests, data, accounts and settings stay as they are.
 
 ## Limits
