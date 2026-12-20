@@ -22,7 +22,7 @@
 
 A scrub reads every block of the pool and checks it against its checksum, mending what a second copy can mend. It runs in the background and slows the disks while it runs. Media errors and reallocated or pending sectors are the first signs of a disk wearing out; an alert follows when they grow.
 
-The computer notes each pool's use once a day and reckons from the last 30 days when it will reach 90 %, where the pool's reserve begins. It alerts a month before that day, and critically a week before, whether or not the pool is already 80 % full.
+The computer notes each pool's use once a day and reckons from the median day of the last 30 days when it will reach 90 %, where the pool's reserve begins. A single jump, such as a new guest, does not count toward that pace. It alerts a month before that day, and critically a week before, whether or not the pool is already 80 % full.
 
 Datasets keep their settings on themselves, so they go with the pool when the pool moves to another computer.
 

@@ -22,7 +22,7 @@
 
 Provjera bazena čita svaki blok bazena i uspoređuje ga s njegovim kontrolnim zbrojem, popravljajući ono što druga kopija može popraviti. Radi u pozadini i dok traje usporava diskove. Greške medija te premješteni ili neriješeni sektori prvi su znakovi trošenja diska; kad rastu, slijedi upozorenje.
 
-Računalo jednom dnevno bilježi zauzeće svakog bazena i iz zadnjih 30 dana procjenjuje kad će zauzeće doći do 90 %, granice iznad koje bazen drži pričuvu. Upozorava mjesec dana prije toga dana, a ozbiljno tjedan dana prije, bez obzira je li bazen već pun 80 %.
+Računalo jednom dnevno bilježi zauzeće svakog bazena i iz srednjeg dana zadnjih 30 dana procjenjuje kad će zauzeće doći do 90 %, granice iznad koje bazen drži pričuvu. Pojedinačan skok, poput novog gosta, ne ulazi u taj tempo. Upozorava mjesec dana prije toga dana, a ozbiljno tjedan dana prije, bez obzira je li bazen već pun 80 %.
 
 Skupovi podataka drže svoje postavke na sebi, pa idu s bazenom kad se bazen preseli na drugo računalo.
 
