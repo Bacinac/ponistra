@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
@@ -37,6 +37,7 @@ const BLUETOOTH = {
   devices: [
     {
       id: 'd1',
+      adapter: 'hci0',
       address: 'AA:BB:CC:DD:EE:01',
       name: 'Headset',
       icon: 'audio-headset',
@@ -375,6 +376,7 @@ test('before sign-in Settings reaches the keyboard without granting access to th
   expect(screen.getByText('Pairing code')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Updates' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Files' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Mouse and touchpad' })).toBeNull();
   await user.click(screen.getByRole('link', { name: 'Language and keyboard' }));
   expect(await screen.findByRole('heading', { name: 'Language and keyboard' })).toBeTruthy();
   await user.click(screen.getByRole('link', { name: 'Sign in' }));
@@ -485,6 +487,7 @@ test('a joined machine opens for a Ponistra password and its second factor', asy
 
 test('sound devices of one card go by their port alone', async () => {
   localStorage.clear();
+  const mutes: unknown[] = [];
   const card = 'Ice Lake-LP Smart Sound Technology Audio Controller';
   const device = (id: number, port: string, chosen = false) => ({
     id,
@@ -498,15 +501,20 @@ test('sound devices of one card go by their port alone', async () => {
     'GET /v1/seat/person': () => LOCAL,
     'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
     'GET /v1/seat/locale': () => LOCALE,
+    'POST /v1/seat/audio/volume': async (r) => {
+      mutes.push(await r.json());
+    },
     'GET /v1/seat/audio': () => ({
       outputs: [device(1, 'Speaker', true), device(2, 'HDMI / DisplayPort 3 Output')],
       inputs: [device(3, 'Stereo Microphone', true), device(4, 'Digital Microphone')],
     }),
   });
-  show('/settings/sound');
+  const user = show('/settings/sound');
   for (const port of ['Speaker', 'HDMI / DisplayPort 3', 'Stereo Microphone', 'Digital Microphone'])
     expect(await screen.findByRole('radio', { name: port })).toBeTruthy();
   expect(screen.queryByText(new RegExp(card))).toBeNull();
+  await user.click(screen.getAllByRole('button', { name: 'Mute microphone' })[0]);
+  await expect.poll(() => mutes).toEqual([{ id: 3, muted: true }]);
 });
 
 test('Appearance saves each screen separately, including matching wallpapers', async () => {
@@ -537,4 +545,84 @@ test('Appearance saves each screen separately, including matching wallpapers', a
   await user.click(desktop.getByRole('radio', lakes));
   expect(await desktop.findByRole('radio', { ...lakes, checked: true })).toBeTruthy();
   expect(sent).toEqual([{ sign_in: 'coast' }, { desktop: 'bacina' }]);
+});
+
+const INPUT = {
+  mouse_speed: 50,
+  pad_speed: 45,
+  has_touchpad: true,
+  mouse_natural: false,
+  pad_natural: true,
+  left_handed: false,
+  tap: true,
+  pause_typing: true,
+  repeat_delay: 600,
+  repeat_rate: 25,
+};
+function inputPage(page: string, touchpad = true) {
+  localStorage.clear();
+  const updates: unknown[] = [];
+  const input = { ...INPUT, has_touchpad: touchpad };
+  serve({
+    'GET /v1/seat/person': () => LOCAL,
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/input': () => input,
+    'PUT /v1/seat/input': async (r) => {
+      const body = await r.json();
+      updates.push(body);
+      Object.assign(input, body);
+    },
+  });
+  return { user: show('/settings/' + page), updates };
+}
+test('mouse and touchpad edits only change the selected setting', async () => {
+  const { user, updates } = inputPage('mouse');
+  const speed = await screen.findByRole('slider', { name: 'Mouse speed' });
+  fireEvent.pointerDown(speed);
+  fireEvent.change(speed, { target: { value: '53' } });
+  expect(updates).toEqual([]);
+  fireEvent.change(speed, { target: { value: '51' } });
+  fireEvent.pointerUp(speed);
+  await expect.poll(() => updates).toEqual([{ mouse_speed: 51 }]);
+  await user.click(await screen.findByLabelText('Tap to click'));
+  await expect.poll(() => updates).toEqual([{ mouse_speed: 51 }, { tap: false }]);
+});
+test('a machine without a touchpad only offers mouse controls', async () => {
+  inputPage('mouse', false);
+  expect(await screen.findByRole('slider', { name: 'Mouse speed' })).toBeTruthy();
+  expect(screen.queryByLabelText('Tap to click')).toBeNull();
+});
+test('the keyboard test stays local and only the repeat delay is saved', async () => {
+  const { user, updates } = inputPage('keyboard');
+  await user.type(await screen.findByLabelText('Test the keyboard'), 'žćč');
+  fireEvent.change(screen.getByRole('slider', { name: 'Repeat delay' }), {
+    target: { value: '550' },
+  });
+  await expect.poll(() => updates).toEqual([{ repeat_delay: 550 }]);
+});
+test('the selected Bluetooth adapter owns the paired and nearby lists', async () => {
+  localStorage.clear();
+  serve({
+    'GET /v1/seat/person': () => LOCAL,
+    'GET /v1/seat/network': () => ({ ...NETWORK, cause: 'ok' }),
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/bluetooth': () => ({
+      adapters: [
+        ...BLUETOOTH.adapters,
+        { ...BLUETOOTH.adapters[0], id: 'hci1', address: '00:11:22:33:44:56' },
+      ],
+      devices: [
+        ...BLUETOOTH.devices,
+        { ...BLUETOOTH.devices[0], adapter: 'hci1', id: 'd2', name: 'Piano', paired: true },
+      ],
+    }),
+  });
+  const user = show('/settings/bluetooth');
+  expect(await screen.findByText('Nearby')).toBeTruthy();
+  expect(screen.queryByText('Piano')).toBeNull();
+  await user.selectOptions(screen.getByLabelText('Bluetooth adapter'), 'hci1');
+  expect(await screen.findByText('My devices')).toBeTruthy();
+  expect(screen.getByText('Piano')).toBeTruthy();
+  expect(screen.queryByText('Headset')).toBeNull();
 });

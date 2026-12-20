@@ -4,6 +4,7 @@ import {
   Keyboard,
   LogIn,
   Monitor,
+  Mouse,
   Network,
   Palette,
   Power,
@@ -29,6 +30,7 @@ import { FilesPage } from './files';
 import { LanguagePage } from './language';
 import { NetworkPage, useStatus } from './network';
 import { PersonPage, SignIn, usePerson } from './person';
+import { MousePage } from './input';
 import { PowerPage } from './power';
 import { PrintersPage } from './printers';
 import { Unread, useSetting } from './rows';
@@ -50,6 +52,7 @@ export const SEAT_PAGES: {
   { path: 'sound', label: 'seat.page.sound', icon: Volume2, page: SoundPage },
   { path: 'power', label: 'seat.page.power', icon: Power, page: PowerPage },
   { path: 'keyboard', label: 'seat.page.keyboard', icon: Keyboard, page: LanguagePage },
+  { path: 'mouse', label: 'seat.page.mouse', icon: Mouse, page: MousePage },
   { path: 'printers', label: 'seat.page.printers', icon: Printer, page: PrintersPage },
   { path: 'files', label: 'seat.page.files', icon: FolderOpen, page: FilesPage },
   { path: 'updates', label: 'seat.page.updates', icon: RefreshCw, page: UpdatesPage },

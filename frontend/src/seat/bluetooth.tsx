@@ -17,7 +17,7 @@ import {
   Watch,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import {
@@ -108,7 +108,10 @@ function Device({
       onToggle={onToggle}
     >
       {device.passkey && (
-        <output className="flex items-center gap-3" aria-live="polite">
+        <output
+          className="flex flex-wrap items-center gap-3 rounded-xl bg-selected p-3"
+          aria-live="polite"
+        >
           {t('seat.bluetooth.passkey')}
           <strong className="text-2xl tracking-widest tabular-nums">{device.passkey}</strong>
           <kbd>{t('seat.bluetooth.enter')}</kbd>
@@ -157,16 +160,25 @@ function Device({
 function Adapter({ adapter, devices }: { adapter: BluetoothAdapter; devices: BluetoothDevice[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState<string | null>(null);
-  if (!adapter.powered) return <p className="text-sm text-muted">{t('seat.bluetooth.isOff')}</p>;
+  if (!adapter.powered) return null;
+  const nearby = devices.findIndex((d) => !d.paired);
   return (
-    <ul className="flex flex-col gap-2">
-      {devices.map((device) => (
-        <Device
-          key={device.id}
-          device={device}
-          open={open === device.id}
-          onToggle={() => setOpen((shown) => (shown === device.id ? null : device.id))}
-        />
+    <ul className="seat-bluetooth flex flex-col gap-2">
+      {devices.map((device, i) => (
+        <Fragment key={device.id}>
+          {(i === 0 || i === nearby) && (
+            <li>
+              <h3 className="mt-2 text-sm font-medium text-muted">
+                {t(device.paired ? 'seat.bluetooth.saved' : 'seat.bluetooth.nearby')}
+              </h3>
+            </li>
+          )}
+          <Device
+            device={device}
+            open={open === device.id}
+            onToggle={() => setOpen((shown) => (shown === device.id ? null : device.id))}
+          />
+        </Fragment>
       ))}
       {devices.length === 0 && (
         <li className="text-sm text-muted">
@@ -214,64 +226,64 @@ function BluetoothSection() {
       </p>
     );
   }
-  const switching = control.isPending && control.variables?.path === 'bluetooth/power';
-  const searching = control.isPending && control.variables?.path === 'bluetooth/scan';
+  const devices = (state.data?.devices ?? []).filter((device) => device.adapter === adapter.id);
   return (
-    <Headed
-      heading={t('seat.bluetooth.devices')}
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          {adapters.length > 1 && (
-            <Select
-              density="compact"
-              aria-label={t('seat.bluetooth.adapter')}
-              value={adapter.id}
-              onChange={(event) => setChosen(event.target.value)}
-            >
-              {adapters.map((each) => (
-                <option key={each.id} value={each.id}>
-                  {each.address}
-                </option>
-              ))}
-            </Select>
-          )}
-          {adapter.powered && (
-            <Button
-              aria-pressed={adapter.discovering}
-              disabled={searching}
-              onClick={() =>
-                control.mutate({
-                  path: 'bluetooth/scan',
-                  body: { adapter: adapter.id, on: !adapter.discovering },
-                })
-              }
-            >
-              <BluetoothSearching
-                size={16}
-                aria-hidden
-                className={adapter.discovering ? 'animate-pulse' : ''}
-              />
-              {t(adapter.discovering ? 'seat.bluetooth.stop' : 'seat.bluetooth.search')}
-            </Button>
-          )}
+    <Headed heading={t('seat.bluetooth.devices')}>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-4">
+        <span className="flex min-w-0 grow items-center gap-3 font-medium">
+          <Bluetooth className="rounded-xl bg-selected p-2 text-accent" size={40} aria-hidden />
+          {t(adapter.powered ? 'seat.bluetooth.on' : 'seat.bluetooth.isOff')}
+        </span>
+        {adapters.length > 1 && (
+          <Select
+            density="compact"
+            aria-label={t('seat.bluetooth.adapter')}
+            value={adapter.id}
+            onChange={(event) => setChosen(event.target.value)}
+          >
+            {adapters.map((each) => (
+              <option key={each.id} value={each.id}>
+                {each.address}
+              </option>
+            ))}
+          </Select>
+        )}
+        {adapter.powered && (
           <Button
-            tone={adapter.powered ? 'plain' : 'primary'}
-            disabled={switching}
+            aria-pressed={adapter.discovering}
+            tone={adapter.discovering ? 'plain' : 'primary'}
+            disabled={control.isPending}
             onClick={() =>
               control.mutate({
-                path: 'bluetooth/power',
-                body: { adapter: adapter.id, on: !adapter.powered },
+                path: 'bluetooth/scan',
+                body: { adapter: adapter.id, on: !adapter.discovering },
               })
             }
           >
-            <Power size={16} aria-hidden />
-            {t(adapter.powered ? 'seat.bluetooth.turnOff' : 'seat.bluetooth.turnOn')}
+            <BluetoothSearching
+              size={16}
+              aria-hidden
+              className={adapter.discovering ? 'animate-pulse' : ''}
+            />
+            {t(adapter.discovering ? 'seat.bluetooth.stop' : 'seat.bluetooth.search')}
           </Button>
-        </div>
-      }
-    >
+        )}
+        <Button
+          tone={adapter.powered ? 'plain' : 'primary'}
+          disabled={control.isPending}
+          onClick={() =>
+            control.mutate({
+              path: 'bluetooth/power',
+              body: { adapter: adapter.id, on: !adapter.powered },
+            })
+          }
+        >
+          <Power size={16} aria-hidden />
+          {t(adapter.powered ? 'seat.bluetooth.turnOff' : 'seat.bluetooth.turnOn')}
+        </Button>
+      </div>
       <Problem message={control.message} />
-      <Adapter key={adapter.id} adapter={adapter} devices={state.data?.devices ?? []} />
+      <Adapter key={adapter.id} adapter={adapter} devices={devices} />
     </Headed>
   );
 }

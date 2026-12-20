@@ -1,8 +1,10 @@
-import { Headed } from '../headed';
 import { isMessageKey, languageName, useI18n } from '../i18n';
 import type { Locale } from './api';
 import { Page, Unread, useAction, useSetting } from './rows';
 import { Problem } from '../machines/parts';
+import { Headed } from '../headed';
+import { RepeatSettings } from './input';
+import { usePerson } from './person';
 import { Picker } from '../dialogs';
 
 const LOCALE = ['seat', 'locale'] as const;
@@ -19,6 +21,7 @@ export function LanguagePage() {
 
 function LocaleParts({ locale }: { locale: Locale }) {
   const { t, language } = useI18n();
+  const person = usePerson().data;
   const change = useAction(LOCALE);
   const save = (body: Partial<Locale>) => change.mutate({ path: 'locale', method: 'PUT', body });
   const layout = (keyboard: string) => {
@@ -30,19 +33,17 @@ function LocaleParts({ locale }: { locale: Locale }) {
   ];
   return (
     <>
-      <Headed heading={t('seat.locale.language')}>
-        <Picker
-          label={t('seat.locale.language')}
-          value={locale.language}
-          options={offered(locale.language, locale.languages).map(
-            (tag) => [tag, languageName(tag, language)] as const,
-          )}
-          disabled={change.isPending}
-          onChange={(chosen) => save({ language: chosen })}
-        />
-      </Headed>
       <Headed heading={t('seat.locale.keyboard')}>
         <div className="grid gap-3 sm:grid-cols-2">
+          <Picker
+            label={t('seat.locale.language')}
+            value={locale.language}
+            options={offered(locale.language, locale.languages).map(
+              (tag) => [tag, languageName(tag, language)] as const,
+            )}
+            disabled={change.isPending}
+            onChange={(chosen) => save({ language: chosen })}
+          />
           <Picker
             label={t('seat.locale.layout')}
             value={locale.keyboard}
@@ -65,6 +66,7 @@ function LocaleParts({ locale }: { locale: Locale }) {
         </div>
       </Headed>
       <Problem message={change.message} />
+      {person && (person.mode !== 'ponistra' || person.person) && <RepeatSettings />}
     </>
   );
 }

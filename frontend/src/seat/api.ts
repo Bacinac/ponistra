@@ -45,6 +45,7 @@ export interface BluetoothAdapter {
 }
 
 export interface BluetoothDevice {
+  adapter: string;
   id: string;
   address: string;
   name: string;
@@ -59,6 +60,19 @@ export interface BluetoothDevice {
 export interface BluetoothState {
   adapters: BluetoothAdapter[] | null;
   devices: BluetoothDevice[] | null;
+}
+
+export interface InputSettings {
+  mouse_speed: number;
+  mouse_natural: boolean;
+  left_handed: boolean;
+  has_touchpad: boolean;
+  pad_speed: number;
+  pad_natural: boolean;
+  tap: boolean;
+  pause_typing: boolean;
+  repeat_rate: number;
+  repeat_delay: number;
 }
 
 export interface Locale {

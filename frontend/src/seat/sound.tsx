@@ -1,17 +1,13 @@
-import { Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Headphones, Speaker, Mic, MicOff, Monitor, Volume2, VolumeX } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { Audio, AudioDevice } from './api';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread, useAction, useSetting, useSlider } from './rows';
 import { Problem } from '../machines/parts';
 import { IconButton, Radio, Slider } from '../controls';
 
 const AUDIO = ['seat', 'audio'] as const;
-
-// A slider moves through many values; the agent hears the one it rests on.
-const SETTLE = 150;
 
 const fullName = (device: AudioDevice) => device.description || device.name;
 
@@ -80,8 +76,14 @@ function Devices({
               name={names.get(device.id) ?? fullName(device)}
               group={heading}
               choose={() => change.mutate({ path: 'audio/default', body: { id: device.id } })}
+              mute={() =>
+                change.mutate({
+                  path: 'audio/volume',
+                  body: { id: device.id, muted: !device.muted },
+                })
+              }
               set={(body) =>
-                change.mutate({ path: 'audio/volume', body: { id: device.id, ...body } })
+                change.mutateAsync({ path: 'audio/volume', body: { id: device.id, ...body } })
               }
             />
           ))}
@@ -97,58 +99,58 @@ function Device({
   name,
   group,
   choose,
+  mute,
   set,
 }: {
   device: AudioDevice;
   name: string;
   group: string;
   choose: () => void;
-  set: (body: { volume?: number; muted?: boolean }) => void;
+  mute: () => void;
+  set: (body: { volume: number }) => Promise<void>;
 }) {
   const { t, formatNumber } = useI18n();
-  const [moving, setMoving] = useState<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const [heard, setHeard] = useState(device.volume);
-  if (device.volume !== heard) {
-    setHeard(device.volume);
-    setMoving(null);
-  }
-  const volume = Math.round((moving ?? device.volume) * 100);
-  const Mute = device.muted ? VolumeX : Volume2;
-  const move = (value: number) => {
-    setMoving(value / 100);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      set({ volume: value / 100 });
-    }, SETTLE);
-  };
+  const slider = useSlider(Math.round(device.volume * 100), (value) =>
+    set({ volume: value / 100 }),
+  );
+  const mic = group === 'seat.sound.inputs';
+  const DeviceIcon = mic
+    ? Mic
+    : /hdmi|displayport/i.test(fullName(device))
+      ? Monitor
+      : /head|bluez/i.test(device.name + ' ' + fullName(device))
+        ? Headphones
+        : Speaker;
+  const Mute = mic ? (device.muted ? MicOff : Mic) : device.muted ? VolumeX : Volume2;
   return (
-    <li className="flex flex-col gap-2 rounded border border-line bg-raised px-3 py-2.5">
-      <Radio
-        name={group}
-        checked={device.default}
-        onChange={choose}
-        label={<span className="block truncate">{name}</span>}
-      />
+    <li className="seat-audio flex flex-col gap-2 p-3">
+      <div className="flex items-center gap-3">
+        <DeviceIcon className="seat-port" aria-hidden />
+        <Radio
+          name={group}
+          checked={device.default}
+          onChange={choose}
+          className="min-w-0 flex-1 cursor-pointer"
+          label={<span className="block break-words font-medium">{name}</span>}
+        />
+      </div>
       <div className="flex items-center gap-2">
         <IconButton
-          label={t('seat.sound.mute')}
+          label={t(mic ? 'seat.sound.micMute' : 'seat.sound.mute')}
           aria-pressed={device.muted}
-          onClick={() => set({ muted: !device.muted })}
+          onClick={mute}
         >
           <Mute size={16} aria-hidden />
         </IconButton>
         <Slider
           min={0}
           max={100}
-          value={volume}
+          {...slider}
           aria-label={`${t('seat.sound.volume')}: ${name}`}
-          onChange={move}
           className="min-w-0 flex-1"
         />
         <span className="w-12 shrink-0 text-right text-xs text-muted tabular-nums">
-          {formatNumber(volume)} %
+          {formatNumber(slider.value)} %
         </span>
       </div>
     </li>

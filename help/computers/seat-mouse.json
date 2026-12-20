@@ -1,0 +1,13 @@
+{
+  "order": 61,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/mouse"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/seat/input.tsx#MousePage": "dfcea2438183",
+    "frontend/src/seat/input.tsx#Range": "86604ce91a3d",
+    "ponistra-os:agent/internal/seat/input.go": "84dcf40b8e44"
+  }
+}

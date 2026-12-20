@@ -4,8 +4,8 @@
 
 ## Kako se koristi
 
-1. Otvorite {t:seat.page.bluetooth}. Pod {t:seat.bluetooth.adapter} pritisnite {t:seat.bluetooth.turnOn} ako stoji {t:seat.bluetooth.isOff}; {t:seat.bluetooth.turnOff} ga isključuje.
-2. Stavite uređaj u način uparivanja, zatim pritisnite {t:seat.bluetooth.search}. Dok stoji {t:seat.bluetooth.searching} uređaji u dometu pojavljuju se pod {t:seat.bluetooth.devices}, svaki sa svojom jačinom signala ({t:seat.bluetooth.signal}). {t:seat.bluetooth.stop} završava traženje.
+1. Otvorite {t:seat.page.bluetooth}. Ako imate više adaptera, odaberite jedan pod {t:seat.bluetooth.adapter}. Kad piše {t:seat.bluetooth.isOff}, pritisnite {t:seat.bluetooth.turnOn}. Kad piše {t:seat.bluetooth.on}, možete ga isključiti tipkom {t:seat.bluetooth.turnOff}.
+2. Stavite uređaj u način uparivanja, zatim pritisnite {t:seat.bluetooth.search}. Dok stoji {t:seat.bluetooth.searching} uređaji u dometu pojavljuju se pod {t:seat.bluetooth.devices}, svaki sa svojom jačinom signala ({t:seat.bluetooth.signal}). {t:seat.bluetooth.stop} završava traženje. Upareni uređaji odabranog adaptera prikazuju se pod {t:seat.bluetooth.saved}, a ostali pod {t:seat.bluetooth.nearby}.
 3. Odaberite tipkovnicu ili drugi uređaj pa pritisnite {t:seat.bluetooth.pair}. Ako se prikaže {t:seat.bluetooth.passkey}, na novoj tipkovnici upišite svih šest znamenki i pritisnite {t:seat.bluetooth.enter}. Uz uređaj se prikazuje {t:seat.bluetooth.paired}, a nakon povezivanja {t:seat.bluetooth.connected}.
 4. {t:seat.bluetooth.disconnect} i {t:seat.bluetooth.connect} odspajaju i ponovno spajaju upareni uređaj; {t:seat.bluetooth.remove} čini da ga radna stanica zaboravi.
 

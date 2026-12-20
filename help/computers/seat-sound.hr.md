@@ -6,7 +6,7 @@
 
 1. Otvorite {t:seat.page.sound}. Pod {t:seat.sound.outputs} su zvučnici i slušalice, pod {t:seat.sound.inputs} mikrofoni.
 2. Odaberite uređaj na koji sve svira ili s kojeg sve snima; onaj u upotrebi stoji prvi.
-3. Pomaknite klizač {t:seat.sound.volume} za svaki uređaj; {t:seat.sound.mute} ga utišava.
+3. Podesite {t:seat.sound.volume} za svaki uređaj. Odaberite {t:seat.sound.mute} za izlaz ili {t:seat.sound.micMute} za ulaz. Ponovnim odabirom vraćate zvuk.
 
 ## Kako radi
 

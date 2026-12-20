@@ -6,7 +6,8 @@
   ],
   "quiet": [],
   "describes": {
+    "frontend/src/seat/input.tsx#RepeatSettings": "1b2e38198eb7",
     "frontend/src/seat/language.tsx#LanguagePage": "4a51468ac107",
-    "frontend/src/seat/language.tsx#LocaleParts": "ad302fc5d44e"
+    "frontend/src/seat/language.tsx#LocaleParts": "7acbaa4c53fe"
   }
 }

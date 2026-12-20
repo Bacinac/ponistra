@@ -6,7 +6,7 @@
 
 1. Open {t:seat.page.sound}. Under {t:seat.sound.outputs} are the speakers and headsets, under {t:seat.sound.inputs} the microphones.
 2. Choose the device everything plays to or records from; the one in use stands first.
-3. Move {t:seat.sound.volume} for each device; {t:seat.sound.mute} silences it.
+3. Adjust {t:seat.sound.volume} for each device. Select {t:seat.sound.mute} for an output or {t:seat.sound.micMute} for an input. Select it again to restore sound.
 
 ## How it works
 

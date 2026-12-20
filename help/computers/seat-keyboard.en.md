@@ -8,6 +8,7 @@
 2. Under {t:seat.locale.language} choose the language of the workstation's own screens.
 3. Under {t:seat.locale.keyboard} choose the {t:seat.locale.layout}, such as {t:seat.keyboard.hr} or {t:seat.keyboard.us}.
 4. On a touch screen, under {t:seat.locale.onScreen} choose {t:seat.locale.onScreen.auto}, which shows it while the screen is folded into a tablet, or {t:seat.locale.onScreen.off}.
+5. After sign-in, under {t:seat.input.repeat}, set {t:seat.input.delay} in milliseconds and {t:seat.input.rate} in {t:seat.input.perSecond}. Hold a key in {t:seat.input.try} to try them. The text stays in that field.
 
 ## How it works
 

@@ -268,3 +268,66 @@
     display: none;
   }
 }
+
+.seat-input-panel {
+  display: grid;
+  grid-template-columns: minmax(7rem, 27%) minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.seat-device-art {
+  display: grid;
+  min-height: 7rem;
+  min-width: 0;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: radial-gradient(var(--line) 1px, transparent 1px) center / 14px 14px var(--panel);
+  color: var(--accent);
+}
+.seat-audio,
+.seat-settings .seat-bluetooth li:has(> button[aria-expanded]) {
+  border-radius: 0.875rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 0;
+}
+.seat-audio:has(input:checked),
+.seat-settings .seat-bluetooth li:has(> button[aria-expanded='true']) {
+  background: var(--panel);
+  border-color: var(--accent);
+}
+.seat-bluetooth button[aria-expanded] > svg:first-child,
+.seat-port {
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0.55rem;
+  border-radius: 0.75rem;
+  color: var(--accent);
+  background: var(--selected);
+  flex-shrink: 0;
+}
+.seat-audio:has(input:checked) .seat-port {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.seat-settings input[type='range'] {
+  accent-color: var(--accent);
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+@media (width < 36rem) {
+  .seat-input-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .seat-device-art {
+    min-height: 4.5rem;
+  }
+  .seat-device-art svg {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
