@@ -8,7 +8,7 @@ Mail gathers the messages of all your accounts in one place, in shared folders a
 
 ### Moving between folders
 
-1. Open {t:rail.mail} on the bar of modules, or type its name into the search box.
+1. Open {t:rail.mail} on the bar of modules, or type its name into the search box. On Ponistra OS Desktop, use {t:rail.mail} on the taskbar when pinned there.
 2. In the left column choose a shared folder: {t:mail.role.inbox}, {t:mail.role.sent}, {t:mail.role.drafts}, {t:mail.role.archive}, {t:mail.role.junk} or {t:mail.role.trash}.
 3. Starred messages are under {t:favourites.title}, just below the inbox, and below them, while a message waits, [{t:mail.laterTitle}](help:mail/later). Messages you have [snoozed](help:mail/snoozing) wait in the folder {t:mail.role.snoozed}.
 4. An account's own folders are below that account's name.

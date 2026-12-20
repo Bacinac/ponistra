@@ -1,20 +1,33 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TOUCH } from './controls';
 
 /** A part of a settings page: its heading with what it does at the right, what it holds below. */
 export function Headed({
   heading,
+  icon: Icon,
   action,
   children,
 }: {
   heading: string;
+  icon?: LucideIcon;
   action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <section aria-label={heading} className="flex flex-col gap-3">
+    <section
+      aria-label={heading}
+      className={`flex flex-col gap-3 ${Icon ? 'ponistra-card p-5' : ''}`}
+    >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{heading}</h2>
+        <h2 className="ponistra-section flex min-w-0 items-center gap-3 text-base">
+          {Icon && (
+            <span className="ponistra-symbol">
+              <Icon size={19} aria-hidden />
+            </span>
+          )}
+          {heading}
+        </h2>
         {action}
       </div>
       {children}

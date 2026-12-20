@@ -9,7 +9,7 @@
     "health.standby.takeover.no"
   ],
   "describes": {
-    "frontend/src/health.tsx#StandbySection": "871af7edbaae",
+    "frontend/src/health.tsx#StandbySection": "1af9790b7737",
     "backend/apps/backups/standby.py#state": "58356f7445c1",
     "backend/apps/backups/standby.py#problem": "1435fd724d7e",
     "backend/apps/backups/standby.py#checked": "54fe4ef4febd",

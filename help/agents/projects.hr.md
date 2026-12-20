@@ -10,7 +10,7 @@ Razgovore vodi Claude Code (Anthropic), Codex (OpenAI) ili Antigravity (Google).
 
 ### Novi razgovor
 
-1. Na traci modula pritisnite {t:rail.projects}.
+1. Na traci modula pritisnite {t:rail.projects}. Ako je prečac {t:rail.projects} na programskoj traci sustava Ponistra OS Desktop, otvorite ga ondje.
 2. Pronađite projekt. {t:workspace.general} je radni prostor kao cjelina, za razgovore koji ne pripadaju jednom projektu.
 3. Pritisnite ikonu {t:workspace.newChat} desno od imena projekta (naziv se pokaže kad mišem prijeđete preko nje).
 4. Obrazac se otvara na mjestu razgovora (na telefonu umjesto popisa), s pokazivačem već u polju. U polje {t:workspace.newChatText} upišite prvu poruku ili pritisnite {t:speech.dictate} i izgovorite je. Slike dodajete kao u poruci na stranici.

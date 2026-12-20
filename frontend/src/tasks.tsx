@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCheck, ChevronRight, ListTodo, Plus, Trash2, Undo2 } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarDays,
+  CheckCheck,
+  CircleAlert,
+  ListChecks,
+  ChevronRight,
+  ListTodo,
+  Plus,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
@@ -223,7 +234,10 @@ function TaskRow({
         {(task.due || task.source) && (
           <span className="flex items-center gap-1 truncate text-xs text-muted">
             {task.due && (
-              <span className={overdue ? 'text-danger' : ''}>{formatDate(task.due)}</span>
+              <span className={`inline-flex items-center gap-1 ${overdue ? 'text-danger' : ''}`}>
+                <CalendarDays size={12} aria-hidden />
+                {formatDate(task.due)}
+              </span>
             )}
             {task.due && task.source && <span>·</span>}
             {task.source && <span className="truncate">{task.source.label}</span>}
@@ -297,7 +311,8 @@ function TaskList({
         idOf={(task) => task.id}
         choice={choice}
         label={label}
-        rowClass="gap-3 rounded px-2 py-1"
+        rowClass="gap-3 rounded-xl px-2 py-2"
+        groupProps={groupOf ? () => ({ className: 'ponistra-card p-3 sm:p-4' }) : undefined}
         boxClass=""
         groupOf={groupOf}
         groupLabel={groupLabel}
@@ -322,8 +337,16 @@ function groupOf(task: Task, today: string): Group {
 
 const GROUPS: Group[] = ['overdue', 'today', 'later', 'undated', 'done'];
 
+const GROUP_ICONS = {
+  overdue: CircleAlert,
+  today: CalendarDays,
+  later: CalendarClock,
+  undated: ListTodo,
+  done: CheckCheck,
+};
+
 function List({ tasks }: { tasks: Task[] }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const [dialog, setDialog] = useState<{ task?: Task } | null>(null);
   const [query, setQuery] = useSearchParams();
   const wanted = Number(query.get('task'));
@@ -346,19 +369,42 @@ function List({ tasks }: { tasks: Task[] }) {
       primary={<PrimaryAction icon={Plus} label={t('tasks.new')} onClick={() => setDialog({})} />}
     >
       <div className="flex w-full max-w-3xl flex-col gap-6">
-        <p className="text-sm text-muted">{t('tasks.note')}</p>
-        {tasks.length === 0 && <p className="text-sm text-muted">{t('tasks.none')}</p>}
+        {tasks.length === 0 && (
+          <p className="ponistra-card flex items-center gap-3 p-5 text-sm text-muted">
+            <span className="ponistra-symbol">
+              <ListTodo size={19} aria-hidden />
+            </span>
+            {t('tasks.none')}
+          </p>
+        )}
         {tasks.length > 0 && (
           <TaskList
             tasks={GROUPS.flatMap((group) => grouped.get(group)!)}
             label={t('tasks.title')}
             groupOf={(task) => groupOf(task, today)}
             groupLabel={(group) => t(`tasks.group.${group as Group}`)}
-            heading={(group) => (
-              <h2 className="px-2 text-xs font-semibold tracking-wide text-muted uppercase">
-                {t(`tasks.group.${group as Group}`)}
-              </h2>
-            )}
+            heading={(group) => {
+              const key = group as Group;
+              const Icon = GROUP_ICONS[key];
+              return (
+                <h2 className="ponistra-section flex items-center gap-3 border-b border-line pb-3">
+                  <span className="ponistra-symbol">
+                    <Icon
+                      size={19}
+                      aria-hidden
+                      className={key === 'overdue' ? 'text-danger' : ''}
+                    />
+                  </span>
+                  {t(`tasks.group.${key}`)}
+                  <span
+                    aria-hidden
+                    className="ml-auto rounded-full bg-selected px-2.5 py-0.5 text-xs tabular-nums"
+                  >
+                    {formatNumber(grouped.get(key)!.length)}
+                  </span>
+                </h2>
+              );
+            }}
             onOpen={(task) => setDialog({ task })}
           />
         )}
@@ -384,9 +430,12 @@ export function TasksTile() {
     (each) => !each.done && each.due !== null && each.due <= today,
   );
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+    <section aria-labelledby={heading} className="ponistra-card flex flex-col gap-2 p-4">
       <div className="flex items-center gap-2 px-2">
-        <h2 id={heading} className="font-semibold">
+        <span className="ponistra-symbol">
+          <ListChecks size={19} aria-hidden />
+        </span>
+        <h2 id={heading} className="ponistra-section">
           {t('tasks.due.title')}
         </h2>
         <IconButton label={t('tasks.new')} onClick={() => setDialog({})}>

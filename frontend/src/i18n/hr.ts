@@ -574,6 +574,7 @@ export const hr = {
   'machine.restart': 'Ponovno pokreni poslužitelj',
   'machine.restart.confirm': 'Ponovno pokreni',
   'machine.restart.text': 'Poslužitelj zaustavlja sve svoje goste i ponovno se pokreće.',
+  'computers.infrastructure': 'Infrastruktura',
   'computers.restart.alone': 'Ponistra neće raditi dok se poslužitelj ne vrati.',
   'machine.restart.started': 'Poslužitelj se ponovno pokreće.',
   'machine.restart.unsupported':
@@ -5571,8 +5572,6 @@ export const hr = {
   'today.birthday.few': 'rođendana',
   'today.birthday.many': 'rođendana',
   'tasks.title': 'Zadaci',
-  'tasks.note':
-    'Zadatak je bilješka: redak s rokom ako ga ima, dovršen kad ga označite. Nastaje iz poruke, sastanka ili retka dokumenta i vodi natrag do njega.',
   'tasks.none': 'Još nema zadataka.',
   'tasks.new': 'Novi zadatak',
   'tasks.edit': 'Uredi zadatak',

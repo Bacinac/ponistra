@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogIn, Star, Trash2 } from 'lucide-react';
+import { Bot, LogIn, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { getJson, postJson } from './api';
 import { ConfirmDialog } from './dialogs';
@@ -155,7 +155,12 @@ function SignIn({
       aria-label={engine.vendor}
       className="flex flex-col gap-2 border-b border-line pb-3 text-sm"
     >
-      <h3 className="font-medium">{engine.vendor}</h3>
+      <h3 className="ponistra-section flex items-center gap-2">
+        <span className="ponistra-symbol">
+          <Bot size={18} aria-hidden />
+        </span>
+        {engine.vendor}
+      </h3>
       {url && (
         <a href={url} target="_blank" rel="noreferrer" className="self-start text-link underline">
           {t('workspace.engines.open')}

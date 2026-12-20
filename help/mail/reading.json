@@ -13,7 +13,7 @@
     "mail.to"
   ],
   "describes": {
-    "frontend/src/mail.tsx#Reader": "e63c27cc3cba",
+    "frontend/src/mail.tsx#Reader": "d1cded6014fa",
     "frontend/src/mail.tsx#Attachments": "acfaad930023",
     "frontend/src/mail.tsx#InvitationCard": "ca6b876e219f",
     "frontend/src/mailBody.tsx#HtmlBody": "b340f39a1ff6",

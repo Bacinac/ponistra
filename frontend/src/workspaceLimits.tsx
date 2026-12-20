@@ -92,10 +92,10 @@ function Window({ limit, dim = false }: { limit: Limit; dim?: boolean }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuetext={`${percent}, ${resets}`}
-        className={`h-1.5 min-w-6 rounded bg-line ${faded}`}
+        className={`h-2 min-w-6 overflow-hidden rounded-full bg-line ${faded}`}
       >
         <span
-          className={`block h-1.5 rounded ${near ? 'bg-danger' : 'bg-accent'}`}
+          className={`block h-full rounded-full ${near ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${Math.min(100, limit.percent)}%` }}
         />
       </span>

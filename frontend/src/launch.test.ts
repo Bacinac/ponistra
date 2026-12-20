@@ -14,6 +14,24 @@ describe('ledTo', () => {
     );
   });
 
+  it.each([
+    ['mail', '/mail'],
+    ['calendar', '/calendar'],
+    ['projects', '/workspace'],
+    ['main', '/'],
+  ] as const)('keeps the active %s window on its current page', (role, path) => {
+    const start =
+      'https://ponistra.example' +
+      path +
+      '?ponistraDesktop=' +
+      role +
+      (role === 'main' ? '&ponistraPins=mail,calendar' : '');
+    expect(ledTo(start, '/notes', role)).toBeNull();
+    expect(ledTo(start + '&compose=1', '/notes', role)).toBe(
+      new URL(start).pathname + new URL(start).search + '&compose=1',
+    );
+  });
+
   it('leads to the address a launch asks for, with its query', () => {
     expect(ledTo('https://ponistra.example/mail?mailto=mailto%3Aana%40x.hr', '/d/ugovor')).toBe(
       '/mail?mailto=mailto%3Aana%40x.hr',

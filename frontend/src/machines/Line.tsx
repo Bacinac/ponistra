@@ -2,7 +2,7 @@ import { Circle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
-import { useFormats } from './parts';
+import { Meter, useFormats } from './parts';
 
 export type Dot = 'on' | 'off' | 'stopped' | 'bad';
 
@@ -75,7 +75,7 @@ export function Line({
   children?: ReactNode;
 }) {
   return (
-    <article aria-label={label} className={`py-1.5 ${LINE} ${actions ? ACTED : NAMED}`}>
+    <article aria-label={label} className={`items-center py-3 ${LINE} ${actions ? ACTED : NAMED}`}>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
           <StateDot state={state} />
@@ -94,12 +94,14 @@ export function Tile({
   to,
   label,
   value,
+  share,
   bad,
   children,
 }: {
   to?: string;
   label: string;
   value: string | null;
+  share?: number | null;
   bad?: boolean;
   children?: ReactNode;
 }) {
@@ -117,6 +119,11 @@ export function Tile({
           {value ?? '—'}
         </span>
       </span>
+      {share != null && (
+        <div aria-hidden className="mt-1">
+          <Meter narrow share={share} label={label} said={null} alarmed={!!bad} />
+        </div>
+      )}
       {children}
     </>
   );
@@ -149,6 +156,7 @@ export function SpaceTile({
       to={to}
       label={label}
       value={space ? format.takenOf(space.used, space.size) : null}
+      share={space && space.size > 0 ? (100 * space.used) / space.size : null}
       bad={bad}
     >
       {space && <span className="truncate text-xs text-muted">{space.name}</span>}

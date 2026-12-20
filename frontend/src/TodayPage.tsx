@@ -1,5 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { Cake, CalendarPlus, ChevronRight, Mail, MapPin, Star, Trash2 } from 'lucide-react';
+import {
+  Cake,
+  CalendarDays,
+  History,
+  CalendarPlus,
+  ChevronRight,
+  Mail,
+  MapPin,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { getJson } from './api';
@@ -43,8 +53,82 @@ import { correspondents, type Person, useAccounts } from './mailData';
 
 type Dialog = { type: 'new' } | { type: 'event'; occurrence: Occurrence };
 
+function Lake() {
+  const sky = useId();
+  const water = useId();
+  const light = useId();
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      className="ponistra-lake"
+      viewBox="0 0 640 164"
+      preserveAspectRatio="xMaxYMid slice"
+    >
+      <defs>
+        <linearGradient id={sky} x2="0" y2="1">
+          <stop stopColor="#a0cec9" />
+          <stop offset="1" stopColor="#ffedc5" />
+        </linearGradient>
+        <linearGradient id={water} x2="0" y2="1">
+          <stop stopColor="#97cdc2" />
+          <stop offset="1" stopColor="#357c80" />
+        </linearGradient>
+        <linearGradient id={light} x2="0" y2="1">
+          <stop stopColor="#fff3cd" />
+          <stop offset="1" stopColor="#f6daa8" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${sky})`} d="M0 0H640V100H0Z" />
+      <circle cx="430" cy="51" r="32" fill="#fff3ce" />
+      <path
+        fill="#84b4ae"
+        d="M0 48L78 25 139 40 170 31 200 39 230 27 286 48 316 38 340 44 380 36 400 48 419 51 441 61 502 36 541 42 608 27 640 42V100H0Z"
+      />
+      <path
+        fill="#508e8c"
+        d="M0 38L148 57 170 48 213 57 235 47 264 51 287 60 345 54 377 61 415 72 451 64 490 60 516 48 554 37 588 48 640 38V98H0Z"
+      />
+      <path
+        fill="#306e6d"
+        d="M0 64L158 40 209 52 235 68 288 74 320 66 354 70 401 83 460 87 504 71 541 69 599 44 640 46V99H0Z"
+      />
+      <path fill={`url(#${water})`} d="M0 85H640V164H0Z" />
+      <path fill={`url(#${light})`} opacity=".72" d="M419 85H445L472 164H397Z" />
+      <path fill="#285b54" d="M640 25Q601 32 562 59T490 83Q449 86 452 90L486 92 565 89 640 96Z" />
+      <path fill="#214f4c" d="M0 45Q149 27 232 69T375 92L339 96 272 95 205 103 0 107Z" />
+      <path fill="#79aa87" d="M0 86Q130 59 216 85T342 98L296 101 228 100 0 113Z" />
+      <path fill="#255853" d="M640 72Q601 85 579 88T528 103Q488 105 475 110L554 114 640 110Z" />
+      <path
+        fill="#163f43"
+        opacity=".34"
+        d="M360 122Q392 130 421 126L413 133 395 136 391 157 386 138 376 142 359 127Z"
+      />
+      <g fill="#173f42">
+        <path d="M324 120Q337 115 353 116Q373 105 388 111Q405 108 423 119Q407 128 372 126T324 120Z" />
+        <path d="M361 117Q356 112 362 92Q367 109 364 117M373 116Q369 101 375 82Q381 105 376 116M389 116Q383 108 390 88Q396 110 393 116M401 117Q397 110 403 99Q406 113 404 117Z" />
+      </g>
+      <path
+        fill="#89ad76"
+        d="M324 120Q342 112 366 114L376 118Q401 113 423 119Q392 117 380 121L353 117Z"
+      />
+      <path
+        stroke="#e1edcf"
+        opacity=".6"
+        strokeLinecap="round"
+        d="M390 96h33m-8 4h26m-16 5h24m-31 6h21m-7 6h30m-50 13h41m-18 7h30m-214-28h27m-6 28h84m-51-7h27m135-9h54m-31 12h17"
+      />
+      <path fill="#295750" d="M640 110Q610 120 588 119Q560 124 532 142Q489 144 451 164H640Z" />
+      <path
+        fill="#153e42"
+        d="M640 123Q608 122 578 141L575 115 570 143 565 131 559 146Q535 151 518 164H640Z"
+      />
+    </svg>
+  );
+}
+
 export function TodayPage() {
-  const { t, language, formatDay } = useI18n();
+  const { t, language, formatDay, formatNumber } = useI18n();
   const now = useNow();
   const today = dayOf(now);
   const [hidden] = useHidden();
@@ -56,10 +140,10 @@ export function TodayPage() {
   const birthdays = hidden.has(BIRTHDAYS) ? [] : (shown.data?.birthdays ?? []);
   const writable = (calendars.data?.calendars ?? []).filter((each) => !each.read_only);
   const summary = [
-    `${events.length} ${t(`today.event.${formOf(events.length, language)}`)}`,
+    `${formatNumber(events.length)} ${t(`today.event.${formOf(events.length, language)}`)}`,
     ...holidays.map((each) => each[language]),
     birthdays.length > 0
-      ? `${birthdays.length} ${t(`today.birthday.${formOf(birthdays.length, language)}`)}`
+      ? `${formatNumber(birthdays.length)} ${t(`today.birthday.${formOf(birthdays.length, language)}`)}`
       : null,
   ].filter(Boolean);
   return (
@@ -77,10 +161,13 @@ export function TodayPage() {
         )
       }
     >
-      <div className="flex w-full max-w-5xl flex-col gap-5">
-        <div>
-          <p className="text-2xl font-semibold first-letter:uppercase">{formatDay(now)}</p>
-          {shown.data && <p className="text-sm text-muted">{summary.join(' · ')}</p>}
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+        <div className="ponistra-day">
+          <Lake />
+          <div className="ponistra-date">
+            <h1 className="first-letter:uppercase">{formatDay(now)}</h1>
+            {shown.data && <p className="mt-2 text-sm font-medium">{summary.join(' · ')}</p>}
+          </div>
         </div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
@@ -182,9 +269,12 @@ function Schedule({
       () => choice.choose([]),
     );
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+    <section aria-labelledby={heading} className="ponistra-card flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2 px-2">
-        <h2 id={heading} className="font-semibold">
+        <span className="ponistra-symbol">
+          <CalendarDays size={19} aria-hidden />
+        </span>
+        <h2 id={heading} className="ponistra-section">
           {t('today.schedule')}
         </h2>
         <Link
@@ -374,9 +464,12 @@ function Waiting() {
   const choice = useChoice((waiting.data?.messages ?? []).map((message) => message.id));
   const done = () => choice.choose([]);
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+    <section aria-labelledby={heading} className="ponistra-card flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2 px-2">
-        <h2 id={heading} className="font-semibold">
+        <span className="ponistra-symbol">
+          <Mail size={19} aria-hidden />
+        </span>
+        <h2 id={heading} className="ponistra-section">
           {t('today.mail')}
         </h2>
         <Link
@@ -501,9 +594,12 @@ function Favourites() {
   if (favourites.isError) return <Failure error={favourites.error} />;
   if (favourites.data.children.length === 0) return null;
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+    <section aria-labelledby={heading} className="ponistra-card flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2 px-2">
-        <h2 id={heading} className="font-semibold">
+        <span className="ponistra-symbol">
+          <Star size={19} aria-hidden />
+        </span>
+        <h2 id={heading} className="ponistra-section">
           {t('favourites.title')}
         </h2>
         <Link
@@ -528,9 +624,12 @@ function Recent() {
   const recent = useRecent();
   const heading = useId();
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-2 rounded-xl bg-raised p-3">
+    <section aria-labelledby={heading} className="ponistra-card flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2 px-2">
-        <h2 id={heading} className="font-semibold">
+        <span className="ponistra-symbol">
+          <History size={19} aria-hidden />
+        </span>
+        <h2 id={heading} className="ponistra-section">
           {t('today.recent')}
         </h2>
         <Link

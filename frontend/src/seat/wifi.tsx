@@ -230,7 +230,7 @@ export function WifiSection() {
 
   if (devices.error && !devices.data) {
     return (
-      <Headed heading={t('seat.wifi')}>
+      <Headed icon={Wifi} heading={t('seat.wifi')}>
         <Problem message={failure(devices.error, t, { 503: 'seat.wifi.down' })} />
       </Headed>
     );
@@ -239,6 +239,7 @@ export function WifiSection() {
   const scanning = device.scanning || scan.isPending;
   return (
     <Headed
+      icon={Wifi}
       heading={t('seat.wifi')}
       action={
         <div className="flex flex-wrap items-center gap-2">

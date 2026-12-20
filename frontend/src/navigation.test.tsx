@@ -97,3 +97,28 @@ test('the desktop main rail omits Files across routes but keeps explicit file li
   await user.click(await screen.findByRole('button', { name: 'Natrag' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'));
 });
+
+test('only pinned modules leave the main window, even across navigation', async () => {
+  serve(PAGES);
+  const { router, settled } = open('/tasks?ponistraDesktop=main&ponistraPins=mail,chat,projects');
+  await settled();
+  const rail = () => within(screen.getByRole('navigation', { name: 'Moduli' }));
+  expect(rail().queryByText('Pošta')).toBeNull();
+  expect(rail().getByText('Kalendar')).toBeTruthy();
+  await router.navigate('/notes');
+  await settled();
+  expect(rail().queryByText('Pošta')).toBeNull();
+});
+test.each([
+  ['calendar', 'Kalendar', '/calendar'],
+  ['mail', 'Pošta', '/mail'],
+  ['projects', 'Projekti', '/workspace'],
+])('a separate %s window keeps its own home across links', async (role, title, home) => {
+  serve(PAGES);
+  const { settled } = open('/tasks?ponistraDesktop=' + role);
+  await settled();
+  expect(screen.queryByRole('navigation', { name: 'Moduli' })).toBeNull();
+  expect(
+    screen.getAllByRole('link', { name: title }).some((a) => a.getAttribute('href') === home),
+  ).toBe(true);
+});

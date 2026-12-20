@@ -83,7 +83,8 @@ export function Plot({
   const days = count > 1 && times[count - 1].getTime() - times[0].getTime() > 86_400_000;
   const when = (date: Date) =>
     days ? `${formatShortDay(date)} ${formatTime(date)}` : formatTime(date);
-  const ticks = count > 1 ? [0, Math.floor((count - 1) / 2), count - 1] : [0];
+  const ticks =
+    count > 2 ? [0, Math.floor((count - 1) / 2), count - 1] : times.map((_, index) => index);
 
   const pointed = (event: PointerEvent<SVGSVGElement>) => {
     const from = event.clientX - event.currentTarget.getBoundingClientRect().left - left;

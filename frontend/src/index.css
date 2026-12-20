@@ -6,6 +6,135 @@
   --column: 44rem;
 }
 
+.ponistra-rail {
+  background: light-dark(#163e46, #0d2229);
+  color: #e4f2ee;
+  scrollbar-width: thin;
+  scrollbar-color: #527378 transparent;
+}
+.ponistra-rail > a:first-child img {
+  filter: brightness(0) invert(1);
+}
+.ponistra-rail :focus-visible {
+  outline-color: #a7e6d9;
+  outline-offset: -2px;
+}
+.ponistra-rail .ponistra-destination {
+  color: #d7e8e4;
+}
+.ponistra-rail .ponistra-destination:hover {
+  background-color: #27535a;
+  color: white;
+}
+.ponistra-rail .ponistra-destination[aria-current='page'] {
+  background: #d1e8dc;
+  color: #103f46;
+  font-weight: 600;
+}
+.ponistra-rail .ponistra-destination[aria-current='page'] svg {
+  stroke-width: 2.4;
+}
+.ponistra-rail > div {
+  color: var(--ink);
+}
+@media (min-width: 48rem) {
+  .ponistra-rail {
+    overflow-y: auto;
+    gap: 0.375rem;
+  }
+  .ponistra-rail > a:first-child {
+    margin-block: 0.5rem;
+  }
+  .ponistra-shell .ponistra-pane {
+    box-shadow:
+      inset 0 0 0 1px var(--line),
+      0 4px 16px color-mix(in srgb, var(--shadow) 21%, transparent);
+  }
+  .ponistra-rail > div {
+    padding-top: 0.5rem;
+  }
+}
+@media (max-width: 47.999rem) {
+  .ponistra-rail {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+}
+.ponistra-shell header:has(> .ponistra-crumbs),
+.ponistra-wordmark {
+  min-height: 3.75rem;
+}
+.ponistra-wordmark {
+  color: var(--accent);
+}
+.ponistra-settings nav a {
+  min-height: 2.625rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.75rem;
+}
+.ponistra-settings nav a svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.ponistra-settings-body > section:not(.ponistra-card) {
+  border-block-end: 1px solid var(--line);
+  padding-block-end: 1.25rem;
+}
+
+.ponistra-day {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  min-height: 9.5rem;
+  display: flex;
+  align-items: center;
+  padding: 1.75rem;
+  background: light-dark(#e2efe6, #17363d);
+  border-radius: 1.25rem;
+  container-type: inline-size;
+}
+.ponistra-day::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, light-dark(#e2efe6, #17363d) 25%, transparent 73%);
+  z-index: -1;
+}
+.ponistra-lake {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(80%, 43rem);
+  height: 100%;
+  z-index: -2;
+  mask-image: linear-gradient(90deg, transparent 0%, black 45%);
+}
+:root[data-theme='dark'] .ponistra-lake {
+  filter: brightness(0.8) saturate(0.86);
+}
+.ponistra-day h1 {
+  font-size: clamp(1.5rem, 3.9cqw, 2.45rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+.ponistra-date {
+  max-width: 60%;
+  text-wrap: balance;
+}
+@container (max-width: 32rem) {
+  .ponistra-date {
+    max-width: 100%;
+    padding-bottom: 3.75rem;
+  }
+  .ponistra-lake {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 5.75rem;
+    mask-image: linear-gradient(transparent, black 54%);
+  }
+}
+
 .ponistra-document .ProseMirror {
   outline: none;
 }

@@ -1,3 +1,4 @@
+import { Download, PackageCheck, RefreshCw, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -35,6 +36,7 @@ function UpdatesParts({ updates }: { updates: Updates }) {
   return (
     <>
       <Headed
+        icon={PackageCheck}
         heading={t('seat.updates.image')}
         action={
           <div className="flex flex-wrap gap-2">
@@ -42,6 +44,11 @@ function UpdatesParts({ updates }: { updates: Updates }) {
               disabled={busy}
               onClick={() => start.mutate({ path: 'updates/check', body: {} })}
             >
+              <RefreshCw
+                size={16}
+                aria-hidden
+                className={running && job.action === 'check' ? 'animate-spin' : ''}
+              />
               {t('machine.image.check')}
             </Button>
             {newer && (
@@ -50,6 +57,7 @@ function UpdatesParts({ updates }: { updates: Updates }) {
                 disabled={busy}
                 onClick={() => start.mutate({ path: 'updates/stage', body: {} })}
               >
+                <Download size={16} aria-hidden />
                 {t('machine.image.update')}
               </Button>
             )}
@@ -99,6 +107,7 @@ function Restart({ busy }: { busy: boolean }) {
   const restart = useAction(UPDATES);
   return (
     <Headed
+      icon={RotateCcw}
       heading={t('seat.updates.restart')}
       action={
         !asking && (

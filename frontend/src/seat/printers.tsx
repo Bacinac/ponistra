@@ -19,6 +19,7 @@ export function PrintersPage() {
   return (
     <Page title={t('seat.page.printers')}>
       <Headed
+        icon={PrinterIcon}
         heading={t('seat.printers.installed')}
         action={
           !adding && (
@@ -137,7 +138,7 @@ function Add({ known, onDone }: { known: Printer[]; onDone: () => void }) {
     add.mutate({ path: 'printers', body: { address: address.trim() }, own });
   };
   return (
-    <div className="flex flex-col gap-3 rounded border border-line p-3">
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
       <h3 className="text-sm font-semibold">{t('seat.printers.found')}</h3>
       {found.isPending ? (
         <p className="text-sm text-muted">{t('seat.printers.searching')}</p>

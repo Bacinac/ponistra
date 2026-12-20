@@ -205,7 +205,7 @@ export function Space({ label, used, free }: { label: string; used: number; free
   );
 }
 
-export const card = 'flex flex-col gap-3 rounded-lg border border-line bg-raised p-4';
+export const card = 'ponistra-card flex min-w-0 flex-col gap-4 p-4';
 
 export const table =
   'w-full border-collapse text-sm [&_td]:py-1.5 [&_td]:pr-4 [&_th]:pb-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:font-medium [&_th]:text-muted [&_tbody_tr]:border-t [&_tbody_tr]:border-line';

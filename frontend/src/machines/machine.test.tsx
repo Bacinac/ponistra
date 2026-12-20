@@ -2618,7 +2618,7 @@ test("a guest's load draws its memory without the cache against its cap, with a 
   expect(lines(chart)).toEqual([2, 2]);
   expect(chart.querySelectorAll('polyline')[1].getAttribute('points')).toMatch(/^(\S+) \1$/);
   expect(chart.textContent).toContain('2.00 GB');
-  expect(chart.closest('.rounded-lg')!.textContent).toContain(
+  expect(chart.closest('.ponistra-card')!.textContent).toContain(
     'Memory without cache1.20 GB/ 2.00 GB',
   );
   fireEvent.pointerMove(chart, { clientX: 0 });
@@ -2630,7 +2630,7 @@ test("a guest's load draws its memory without the cache against its cap, with a 
 test("a guest's load whose last minute was not measured says so instead of zero", async () => {
   stub(guestLoad([{ memory_used: 1e9 }, { memory_used: 0 }]));
   open('/guests/web');
-  const title = await screen.findByText('Memory without cache', { selector: 'span.font-medium' });
+  const title = await screen.findByText('Memory without cache', { selector: 'span' });
   expect(title.parentElement!.textContent).toBe('Memory without cache—/ 2.00 GB');
 });
 
@@ -2640,7 +2640,7 @@ test("an older agent's guest keeps its memory with the cache in the load, beside
   open('/guests/web');
   const chart = await screen.findByRole('img', { name: 'Memory' });
   expect(lines(chart)).toEqual([3]);
-  expect(chart.closest('.rounded-lg')!.textContent).toContain('Memory8.00 GB/ 2.00 GB');
+  expect(chart.closest('.ponistra-card')!.textContent).toContain('Memory8.00 GB/ 2.00 GB');
   expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent)).toContain(
     'Update Ponistra OS on this computer to see the memory without the file cache.',
   );

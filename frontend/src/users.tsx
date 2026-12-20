@@ -604,7 +604,7 @@ function PolicySection() {
   const failure = policy.error ?? change.error;
 
   return (
-    <Headed heading={t('policy.title')}>
+    <Headed icon={Lock} heading={t('policy.title')}>
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {t('policy.passkeys')}
         <select
@@ -778,7 +778,7 @@ function Directory({ accounts }: { accounts: Accounts }) {
             ))}
           </tbody>
         </table>
-        <Headed heading={t('access.groups')}>
+        <Headed icon={Users} heading={t('access.groups')}>
           {accounts.groups.length === 0 ? (
             <p className="text-sm text-muted">{t('users.noGroups')}</p>
           ) : (

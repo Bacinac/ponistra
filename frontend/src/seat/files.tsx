@@ -1,3 +1,4 @@
+import { FolderSync, UserRound } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { EVERY, type Places } from './api';
@@ -24,7 +25,7 @@ export function FilesPage() {
       ) : !person.data ? (
         <Unread error={person.error} />
       ) : places.data ? (
-        <Headed heading={t('seat.files.remote')}>
+        <Headed icon={FolderSync} heading={t('seat.files.remote')}>
           <Check
             label={t('seat.files.allow')}
             checked={places.data.remote}
@@ -33,7 +34,8 @@ export function FilesPage() {
               change.mutate({ path: 'files/remote', method: 'PUT', body: { allow } })
             }
           />
-          <p className="text-sm">
+          <p className="flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3 text-sm break-all">
+            <UserRound size={17} aria-hidden />
             <span className="text-muted">{t('seat.files.user')} </span>
             {places.data.user || <span className="text-muted">{t('seat.files.noUser')}</span>}
           </p>

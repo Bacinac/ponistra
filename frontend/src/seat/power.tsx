@@ -1,3 +1,4 @@
+import { Laptop, Timer } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Lid, Power } from './api';
@@ -37,7 +38,7 @@ function PowerParts({ power }: { power: Power }) {
   const save = (body: Partial<Power>) => change.mutate({ path: 'power', method: 'PUT', body });
   return (
     <>
-      <Headed heading={t('seat.power.idle')}>
+      <Headed icon={Timer} heading={t('seat.power.idle')}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Picker
             label={t('seat.power.lockAfter')}
@@ -62,7 +63,7 @@ function PowerParts({ power }: { power: Power }) {
         </div>
       </Headed>
       {power.has_lid && (
-        <Headed heading={t('seat.power.lid')}>
+        <Headed icon={Laptop} heading={t('seat.power.lid')}>
           <Picker
             label={t('seat.power.lidClosed')}
             value={power.lid}

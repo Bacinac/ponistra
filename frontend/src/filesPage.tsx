@@ -129,14 +129,16 @@ function Overview(known: ReturnType<typeof useSources>) {
       : spots;
     return (
       items.length > 0 && (
-        <section key={key} className="flex flex-col gap-1">
-          <h2 className="text-sm text-muted">{title}</h2>
+        <section key={key} className="ponistra-card min-w-0 p-3 sm:p-4">
+          <h2 className="ponistra-section mb-2 truncate border-b border-line px-2 pb-3">{title}</h2>
           <ul className="flex flex-col">
             {items.map(({ href, icon: Icon, name, under, location, plain }) => {
-              const look = `flex h-10 items-center gap-3 border-b border-line pr-3 ${under ? 'pl-10' : 'pl-3'}`;
+              const look = `flex items-center gap-3 rounded-xl py-1.5 pr-2 ${under ? 'pl-9' : 'pl-2'}`;
               const inside = (
                 <>
-                  <Icon size={18} aria-hidden className="shrink-0 text-muted" />
+                  <span className="ponistra-symbol">
+                    <Icon size={18} aria-hidden />
+                  </span>
                   <span className="truncate">{name}</span>
                 </>
               );
@@ -159,13 +161,13 @@ function Overview(known: ReturnType<typeof useSources>) {
     );
   };
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-6">
+    <div className="grid w-full max-w-5xl grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-4">
       {desktop && (
         <SearchField
           label={t('files.search')}
           value={query}
           onChange={setQuery}
-          className="max-w-sm"
+          className="col-span-full w-full max-w-sm"
         />
       )}
       {section(
@@ -708,7 +710,7 @@ export function FilesPage() {
                   <section
                     key={`${index}:${pane.source}`}
                     aria-label={source?.name ?? pane.source}
-                    className={`flex min-h-0 min-w-0 flex-1 flex-col gap-2 ${twin ? `rounded-lg border p-2 ${focused ? 'border-focus' : 'border-line'}` : ''}`}
+                    className={`ponistra-card flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2 sm:p-3 ${twin && focused ? 'ring-2 ring-focus' : ''}`}
                   >
                     {!source ? (
                       <p className="text-sm text-danger">{t('error.not_found')}</p>

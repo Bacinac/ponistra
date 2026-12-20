@@ -1,4 +1,4 @@
-import { useDesktop, type Role } from './desktop';
+import { desktopPaths, useDesktop, type Role } from './desktop';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { csrfToken, postBytes, postJson } from './api';
@@ -167,7 +167,8 @@ export function ledTo(
   const { pathname, search, hash } = url;
   if (desktop && url.searchParams.get('ponistraDesktop') === desktop) {
     url.searchParams.delete('ponistraDesktop');
-    if (pathname === (desktop === 'files' ? '/files' : '/') && !url.search && !hash) return null;
+    url.searchParams.delete('ponistraPins');
+    if (pathname === desktopPaths[desktop] && !url.search && !hash) return null;
   }
   const to = pathname + search + hash;
   return to === here || to === '/' ? null : to;
@@ -324,7 +325,7 @@ export function Launches() {
   useLaunches(opened);
   const forwarded = useEffectEvent(opened);
   useEffect(() => {
-    if (desktop === 'files') return;
+    if (desktop && desktop !== 'main') return;
     const leading = new AbortController();
     navigator.locks
       .request(

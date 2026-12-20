@@ -12,7 +12,7 @@
     "backend/apps/mail/awaiting.py": "09c665382b50",
     "backend/apps/mail/automatic.py": "79fe9549c171",
     "backend/apps/mail/views.py#_acted_on": "d67d16d66e76",
-    "frontend/src/mail.tsx#Reader": "e63c27cc3cba",
+    "frontend/src/mail.tsx#Reader": "d1cded6014fa",
     "frontend/src/compose.tsx#ComposeForm": "a26f0bf1a940"
   }
 }

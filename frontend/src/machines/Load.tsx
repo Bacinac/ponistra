@@ -131,11 +131,11 @@ function LoadTile({
   });
   const single = last.length === 1;
   const shape =
-    'flex w-5/6 min-w-0 shrink-0 snap-start flex-col gap-2 rounded-lg border border-line bg-raised p-3 @2xl:w-auto';
+    'flex w-5/6 min-w-0 shrink-0 snap-start flex-col gap-2 ponistra-card p-4 @2xl:w-auto';
   const inside = (
     <>
       <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm @6xl:flex-col @6xl:items-start">
-        <span className="font-medium">{t(title)}</span>
+        <span className="ponistra-section">{t(title)}</span>
         <span className="flex flex-wrap gap-x-3">
           {last.map(({ label, value }, index) => (
             <span key={label} className="flex items-center gap-1.5 tabular-nums">

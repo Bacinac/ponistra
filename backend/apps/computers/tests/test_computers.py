@@ -356,6 +356,7 @@ def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices():
     assert "user" not in listed["computers"][0]
     assert listed["computers"][0]["taskbar"] is None
     assert listed["taskbar"] == seat.default()
+    assert [app["target"] for app in listed["taskbar"]] == ["/", "/files", "/mail", "/calendar"]
 
     for wrong in (
         [MAIL, MAIL],

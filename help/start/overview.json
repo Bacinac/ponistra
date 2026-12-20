@@ -8,8 +8,8 @@
     "chat.unread"
   ],
   "describes": {
-    "frontend/src/frame.tsx#Shell": "e417dd025460",
-    "frontend/src/frame.tsx#Rail": "84661065dfcd",
+    "frontend/src/frame.tsx#Shell": "24184585405f",
+    "frontend/src/frame.tsx#Rail": "55a8b6979686",
     "frontend/src/frame.tsx#NextUp": "3101d861dfaf",
     "frontend/src/frame.tsx#UserMenu": "cd8b4288fc1a",
     "frontend/src/frame.tsx#FolderTree": "cebe4955f062",

@@ -106,7 +106,7 @@ export function Seat() {
     );
   }
   return (
-    <div className="seat-settings flex min-h-dvh flex-col bg-raised md:flex-row">
+    <div className="seat-settings flex min-h-dvh flex-col bg-surface md:flex-row">
       <aside className="flex flex-col gap-4 border-b border-line bg-panel px-3 py-4 md:w-64 md:shrink-0 md:border-r md:border-b-0">
         <div className="flex items-center justify-between gap-2 px-2">
           <div className="flex items-center gap-3 text-xl font-semibold">
@@ -140,7 +140,7 @@ export function Seat() {
         </nav>
       </aside>
       <main
-        className={`w-full min-w-0 px-5 py-7 lg:px-10 lg:py-10 ${pathname === '/settings/appearance' ? 'max-w-6xl' : 'max-w-2xl'}`}
+        className={`w-full min-w-0 px-5 py-7 lg:px-10 lg:py-10 ${pathname === '/settings/appearance' ? 'max-w-6xl' : 'max-w-3xl'}`}
       >
         <MachineLanguage />
         <Outlet />

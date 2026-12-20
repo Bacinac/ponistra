@@ -26,7 +26,8 @@ import {
 } from 'lucide-react';
 import { Suspense, useCallback, type ComponentType, type ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
-import { useSession } from './auth';
+import { PasswordForm, SignInChoice, useSession } from './auth';
+import { Authenticator } from './authenticator';
 import { Frame, Loading, useWide } from './frame';
 import { AwaySettings } from './away';
 import { useI18n } from './i18n';
@@ -45,10 +46,7 @@ const EngineAccounts = lazily(() => import('./workspaceEngines'), 'EngineAccount
 const MailAccounts = lazily(() => import('./mail'), 'MailAccounts');
 const MailSettings = lazily(() => import('./mail'), 'MailSettings');
 const Notifications = lazily(() => import('./notifications'), 'Notifications');
-const Authenticator = lazily(() => import('./authenticator'), 'Authenticator');
 const Passkeys = lazily(() => import('./passkeys'), 'Passkeys');
-const PasswordForm = lazily(() => import('./auth'), 'PasswordForm');
-const SignInChoice = lazily(() => import('./auth'), 'SignInChoice');
 const ReadingLanguages = lazily(() => import('./translation'), 'ReadingLanguages');
 
 interface Entry {
@@ -159,7 +157,7 @@ function Group({ heading, entries }: { heading: string; entries: Entry[] }) {
   const { t } = useI18n();
   return (
     <section className="flex flex-col gap-0.5">
-      <h2 className="px-2 text-xs font-semibold text-muted uppercase">{heading}</h2>
+      <h2 className="px-3 text-xs font-semibold tracking-wide text-muted uppercase">{heading}</h2>
       {entries.map(({ to, icon: Icon, title }) => (
         <NavLink key={to} to={to} className={sideRow}>
           <Icon size={16} aria-hidden className="shrink-0" />
@@ -220,7 +218,7 @@ function PagesFrame({
     <Frame
       title={title}
       folders={false}
-      side={wide ? side : undefined}
+      side={wide ? <div className="ponistra-settings">{side}</div> : undefined}
       actions={actions}
       primary={primary}
       more={more}
@@ -272,7 +270,7 @@ export function SettingsPage() {
   const Body = page.body;
   return (
     <SettingsFrame title={t(page.title)}>
-      <div className="flex w-full max-w-3xl flex-col gap-4">
+      <div className="ponistra-settings-body flex w-full max-w-3xl flex-col gap-5">
         <Suspense fallback={<Loading />}>
           <Body />
         </Suspense>

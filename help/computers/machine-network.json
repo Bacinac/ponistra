@@ -9,7 +9,7 @@
     "machine.network.noLosses"
   ],
   "describes": {
-    "frontend/src/machines/Network.tsx#Network": "12b329a1c0a8",
+    "frontend/src/machines/Network.tsx#Network": "757180ec59f8",
     "frontend/src/machines/Network.tsx#Trial": "ecd0fc2fc0ec",
     "frontend/src/machines/Network.tsx#Summary": "a97a3bff9844",
     "frontend/src/machines/Network.tsx#NetworkForm": "c5c230448dae",

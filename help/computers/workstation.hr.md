@@ -17,7 +17,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 ### Programska traka
 
-1. Programska traka nosi aplikacije koje Ponistra prikvači za ovu radnu stanicu: Ponistru i {t:rail.files}, osim ako je upravitelj odabrao druge. Pritisnite aplikaciju da je otvorite u vlastitom prozoru; konzola gosta otvara se u Ponistri.
+1. Na programskoj traci prema zadanim su postavkama Ponistra, {t:rail.files}, {t:rail.mail} i {t:rail.calendar}. Upravitelj može odabrati druge aplikacije. Za pretraživanje po nazivu otvorite Aplikacije. Odaberite aplikaciju da otvorite njezin prozor. Konzola gosta otvara se u Ponistri.
 2. Vaše ime na programskoj traci otvara stranicu {t:seat.page.person}, vašu stranicu u postavkama radne stanice.
 
 ### Zaključavanje i odjava

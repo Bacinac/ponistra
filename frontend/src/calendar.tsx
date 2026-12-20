@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Cake,
+  CalendarDays,
+  CalendarRange,
+  CalendarClock,
   CalendarPlus,
   Check,
   CircleHelp,
@@ -82,6 +85,12 @@ import { IconButton } from './controls';
 
 export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
 export type View = (typeof VIEWS)[number];
+const VIEW_ICONS = {
+  month: CalendarDays,
+  week: CalendarRange,
+  day: CalendarClock,
+  agenda: ListTodo,
+};
 const HOUR = 48;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const FIRST_SHOWN = 7;
@@ -314,25 +323,29 @@ function CalendarShown() {
           >
             {t('calendar.today')}
           </button>
-          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold first-letter:uppercase">
+          <h2 className="ponistra-section min-w-0 flex-[1_1_10rem] truncate text-lg first-letter:uppercase">
             {heading}
           </h2>
           <div
             role="group"
             aria-label={t('calendar.view')}
-            className="flex rounded-lg bg-raised p-0.5"
+            className="flex max-w-full overflow-x-auto rounded-xl border border-line bg-raised p-1"
           >
-            {VIEWS.map((each) => (
-              <button
-                key={each}
-                type="button"
-                aria-pressed={each === view}
-                onClick={() => go(each, day)}
-                className="rounded-md px-3 py-1 text-sm text-muted hover:text-ink aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm"
-              >
-                {t(`calendar.view.${each}`)}
-              </button>
-            ))}
+            {VIEWS.map((each) => {
+              const Icon = VIEW_ICONS[each];
+              return (
+                <button
+                  key={each}
+                  type="button"
+                  aria-pressed={each === view}
+                  onClick={() => go(each, day)}
+                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-ink aria-pressed:bg-selected sm:px-3 aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm"
+                >
+                  <Icon size={16} aria-hidden className="hidden sm:block" />
+                  {t(`calendar.view.${each}`)}
+                </button>
+              );
+            })}
           </div>
         </div>
         {shown.isError && <p className="text-sm text-danger">{errorMessage(shown.error, t)}</p>}
@@ -805,8 +818,8 @@ function Month({
   }, [language, grid]);
   const off = new Set(window.days_off);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line">
-      <div className="grid grid-cols-7 border-b border-line bg-raised text-center text-xs text-muted">
+    <div className="ponistra-card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="grid grid-cols-7 border-b border-line bg-panel py-1 text-center text-xs font-medium text-muted">
         {weekdays.map((each) => (
           <span key={each} className="py-1">
             {each}
@@ -821,15 +834,15 @@ function Month({
             <div
               key={each}
               onDoubleClick={() => onCreate(each)}
-              className={`flex min-h-24 min-w-0 flex-col gap-0.5 border-r border-b border-line p-1 last:border-r-0 ${
-                off.has(each) ? 'bg-day-off' : monthOf(each) !== month ? 'bg-raised/60' : ''
+              className={`flex min-h-24 min-w-0 flex-col gap-0.5 border-r border-b border-line p-1 [&:nth-child(7n)]:border-r-0 ${
+                off.has(each) ? 'bg-day-off' : monthOf(each) !== month ? 'bg-panel/60' : ''
               } ${monthOf(each) !== month ? 'text-muted' : ''}`}
             >
               <button
                 type="button"
                 onClick={() => onDay(each)}
                 aria-label={formatDay(fromDay(each))}
-                className={`self-start rounded-full px-1.5 text-xs leading-5 hover:bg-hover ${
+                className={`grid size-6 shrink-0 place-items-center self-start rounded-full text-xs tabular-nums hover:bg-hover ${
                   each === today
                     ? 'bg-accent font-semibold text-on-accent'
                     : off.has(each)
@@ -1027,7 +1040,7 @@ function Week({
   const columns = `repeat(${days.length}, minmax(0, 1fr))`;
   const off = new Set(window.days_off);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line">
+    <div className="ponistra-card flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
         className="grid border-b border-line bg-raised"
         style={{ gridTemplateColumns: `3.5rem ${columns}` }}
@@ -1134,6 +1147,7 @@ function Week({
                     left: `calc(${(lane / lanes) * 100}% + 2px)`,
                     width: `calc(${100 / lanes}% - 4px)`,
                     borderLeftColor: color,
+                    backgroundColor: `color-mix(in srgb, ${color} 12%, var(--raised))`,
                   };
                   return (
                     <button
@@ -1142,7 +1156,7 @@ function Week({
                       onClick={() => onOpen(occurrence)}
                       title={occurrence.summary}
                       style={style}
-                      className={`absolute flex flex-col overflow-hidden rounded border-l-4 bg-raised px-1 text-left text-xs shadow-sm hover:bg-hover ${
+                      className={`absolute flex flex-col overflow-hidden rounded-lg border-l-4 px-1 text-left text-xs shadow-sm hover:shadow-md ${
                         occurrence.status === 'cancelled' ? 'line-through opacity-60' : ''
                       } ${occurrence.status === 'tentative' ? 'opacity-70' : ''}`}
                     >
@@ -1236,13 +1250,14 @@ function Agenda({
         choice={choice}
         label={t('calendar.view.agenda')}
         className="gap-1"
-        rowClass="rounded"
+        rowClass="rounded-xl"
+        groupProps={() => ({ className: 'ponistra-card p-3 sm:p-4' })}
         choosable={(each) => each.occurrence !== undefined}
         groupOf={(each) => each.day}
         groupLabel={(day) => formatDay(fromDay(day))}
         heading={(day) => (
           <h3
-            className={`text-sm font-semibold first-letter:uppercase ${day === today ? 'text-link' : ''}`}
+            className={`ponistra-section border-b border-line pb-2 text-sm first-letter:uppercase ${day === today ? 'text-link' : ''}`}
           >
             {formatDay(fromDay(day))}
           </h3>

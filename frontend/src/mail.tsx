@@ -603,7 +603,11 @@ function FolderLink({
       >
         <Icon size={16} aria-hidden className="shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate">{folderName(folder, t)}</span>
-        {counted > 0 && <span className="text-xs tabular-nums">{formatNumber(counted)}</span>}
+        {counted > 0 && (
+          <span className="rounded-full bg-selected px-2 py-0.5 text-xs font-medium tabular-nums">
+            {formatNumber(counted)}
+          </span>
+        )}
       </Link>
     </ContextMenuArea>
   );
@@ -1118,7 +1122,7 @@ function Messages({
         choice={chooser}
         label={folderName(folder, t)}
         rowClass={(message, chosen) =>
-          `rounded-md border-b border-line ${message.id === opened || chosen ? 'bg-selected' : 'hover:bg-hover'}`
+          `rounded-xl ${message.id === opened || chosen ? 'bg-selected' : 'hover:bg-hover'}`
         }
         boxClass="mt-3 ml-2 self-start"
         above={<SortMenu sort={sort} role={folder.role} onSort={sortBy} />}
@@ -1163,6 +1167,7 @@ function Messages({
       >
         {(message, { opener }) => {
           const weight = message.seen ? '' : 'font-semibold';
+          const Envelope = message.seen ? MailOpen : Mail;
           const here = message.id === opened;
           const came = message.accounts.flatMap((id) => accountsById.get(id) ?? []);
           return (
@@ -1170,7 +1175,7 @@ function Messages({
               {...opener}
               to={href(`/mail/${folder.id}/${message.id}${only ? `?account=${only}` : ''}`)}
               aria-current={here ? 'true' : undefined}
-              className="flex min-w-0 flex-1 gap-2 rounded-md px-2 py-2"
+              className="flex min-w-0 flex-1 gap-2 rounded-xl px-2 py-3"
             >
               {came.length > 0 && (
                 <span
@@ -1185,6 +1190,9 @@ function Messages({
                   ))}
                 </span>
               )}
+              <span aria-hidden className="ponistra-symbol @max-[21rem]:hidden">
+                <Envelope size={17} className={message.seen ? 'text-muted' : 'text-link'} />
+              </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className={`min-w-0 flex-1 truncate ${weight}`}>
@@ -1780,7 +1788,7 @@ function Reader({
           onClose={() => setGathering(false)}
         />
       )}
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 border-b border-line pb-4">
         <div className="flex items-center gap-1">
           {back}
           <div className="ml-auto flex items-center gap-1">
@@ -2648,7 +2656,7 @@ function MailShown() {
       {folder ? (
         <div style={listStyle} className="flex h-full min-h-0">
           <div
-            className={`relative min-w-0 flex-1 overflow-y-auto lg:w-(--messages) lg:max-w-[calc(100%-20rem)] lg:flex-none ${opened ? 'hidden lg:block' : ''}`}
+            className={`ponistra-card @container relative min-w-0 flex-1 overflow-y-auto p-2 lg:w-(--messages) lg:max-w-[calc(100%-20rem)] lg:flex-none ${opened ? 'hidden lg:block' : ''}`}
           >
             {allSeen.isError && (
               <p className="mb-2 text-sm text-danger">{errorMessage(allSeen.error, t)}</p>
@@ -2697,7 +2705,7 @@ function MailShown() {
             className="hidden w-6 lg:flex"
           />
           {opened ? (
-            <div className="min-w-0 flex-1 overflow-y-auto">
+            <div className="ponistra-card min-w-0 flex-1 overflow-y-auto p-2 sm:p-4">
               <Reader
                 key={opened}
                 folder={folder}
@@ -2711,7 +2719,12 @@ function MailShown() {
               />
             </div>
           ) : (
-            <p className="hidden flex-1 text-muted lg:block">{t('mail.choose')}</p>
+            <p className="ponistra-card hidden flex-1 flex-col items-center justify-center gap-3 text-sm text-muted lg:flex">
+              <span className="ponistra-symbol">
+                <MailOpen size={19} aria-hidden />
+              </span>
+              {t('mail.choose')}
+            </p>
           )}
         </div>
       ) : (

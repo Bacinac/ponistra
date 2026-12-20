@@ -29,9 +29,11 @@ export function Row({
 }) {
   const id = useId();
   return (
-    <li className="rounded border border-line bg-raised">
+    <li className="overflow-hidden rounded-xl border border-line bg-raised">
       <RowButton open={open} aria-controls={id} onClick={onToggle}>
-        <Icon size={18} aria-hidden className="shrink-0" />
+        <span className="ponistra-symbol">
+          <Icon size={18} aria-hidden />
+        </span>
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {marks}
         {state && <span className="shrink-0 text-sm text-muted">{state}</span>}
@@ -69,7 +71,7 @@ export function useAction(list: readonly unknown[], done?: () => void) {
 /** One page of the machine's settings, under its own address. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">{title}</h1>
       {children}
     </div>

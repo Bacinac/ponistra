@@ -1,7 +1,18 @@
+import { NeighboursOutdated } from './NeighboursOutdated';
 import { Chart } from '../machines/Chart';
 import { InternetGauge } from './InternetGauge';
 import { useQuery } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Globe,
+  Cable,
+  Network,
+  Monitor,
+  Activity,
+  ShieldCheck,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Navigate,
@@ -52,8 +63,10 @@ import {
   type Sites,
   type SiteMapView as MapView,
 } from './data';
-import { NeighboursOutdated, SiteMapView } from './siteMap';
+import { lazily } from '../lazily';
 import { same } from '../same';
+
+const SiteMapView = lazily(() => import('./siteMap'), 'SiteMapView');
 
 const NEW: SiteDoc = {
   name: '',
@@ -157,6 +170,7 @@ function Internet({ site, nameOf }: { site: Site; nameOf: (id: string) => string
   const history = site.measurements?.history;
   return (
     <Headed
+      icon={Globe}
       heading={t('sites.internet')}
       action={
         <Button disabled={tested.isPending || !now?.parallel} onClick={() => tested.mutate()}>
@@ -601,6 +615,7 @@ function Connectors({ site }: { site: Site }) {
   ];
   return (
     <Headed
+      icon={Cable}
       heading={t('sites.connectors')}
       action={
         <Button onClick={() => setEdited({})}>
@@ -875,6 +890,7 @@ function Kept({
       : given.trim();
   return (
     <Headed
+      icon={Network}
       heading={label}
       action={
         !open && (
@@ -1125,6 +1141,7 @@ function Items<T extends object>({
   ];
   return (
     <Headed
+      icon={Network}
       heading={t(kind.title)}
       action={
         <Button disabled={disabled} onClick={() => setEdited({})}>
@@ -2082,6 +2099,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
     <>
       {site !== undefined && <OnNetwork site={site} onAdd={(seed) => setAdding({ seed })} />}
       <Headed
+        icon={Monitor}
         heading={t('sites.devices')}
         action={
           <Button disabled={draft.segments.length === 0} onClick={() => setAdding({})}>
@@ -2320,7 +2338,7 @@ function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) 
     );
   if (seen.length === 0) return <NeighboursOutdated map={map.data} />;
   return (
-    <Headed heading={t('sites.online')}>
+    <Headed icon={Activity} heading={t('sites.online')}>
       <NeighboursOutdated map={map.data} />
       <ul aria-label={t('sites.online')} className="flex flex-col">
         {seen.map((each) => (
@@ -2525,7 +2543,7 @@ function Expiry({ site, nameOf }: { site: Site; nameOf: (id: string) => string }
   const expiry = useSiteExpiry(site.id);
   const data: SiteExpiry | undefined = expiry.data;
   return (
-    <Headed heading={t('sites.expiry')}>
+    <Headed icon={ShieldCheck} heading={t('sites.expiry')}>
       {expiry.error && <Refusal error={expiry.error} />}
       {data && data.outdated.length > 0 && (
         <p role="alert" className="text-sm text-danger">

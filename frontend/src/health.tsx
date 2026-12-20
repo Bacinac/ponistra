@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Copy, Download } from 'lucide-react';
+import {
+  Archive,
+  Cloud,
+  HardDrive,
+  Layers,
+  Server,
+  Activity,
+  CircleCheck,
+  CircleX,
+  Copy,
+  Download,
+} from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { getJson, patchJson, postJson } from './api';
@@ -9,7 +20,7 @@ import { formatSpace } from './explorer';
 import { Loaded } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
-import { Headed } from './headed';
+import { Headed as Section } from './headed';
 import type { MessageKey } from './i18n/hr';
 import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
@@ -152,21 +163,7 @@ const QUEUES: Queue[] = ['jobs', 'ocr', 'text', 'unread', 'batches'];
 const cell = 'px-2 py-2';
 const value = `${cell} text-right tabular-nums`;
 
-export function Section({
-  heading,
-  action,
-  children,
-}: {
-  heading: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Headed heading={heading} action={action}>
-      {children}
-    </Headed>
-  );
-}
+export { Section };
 
 export function Rows({ rows }: { rows: [string, ReactNode][] }) {
   return (
@@ -390,6 +387,7 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
   const { setting, locked } = offsite;
   return (
     <Section
+      icon={Cloud}
       heading={t('health.offsite')}
       action={
         <div className="flex gap-2">
@@ -504,7 +502,7 @@ function StandbySection({ standby }: { standby: Standby }) {
   const { database, files, problem, address, takeover, home, rejoin } = standby;
   const held = rejoin?.state === 'held';
   return (
-    <Section heading={t('health.standby')}>
+    <Section icon={Server} heading={t('health.standby')}>
       {problem && (
         <p className="text-sm text-danger">
           {t(`health.standby.problem.${problem}`)}
@@ -621,7 +619,7 @@ function Report({ health }: { health: Health }) {
         <p className="text-sm text-muted">
           {t('status.version')} {health.version}
         </p>
-        <Section heading={t('health.services')}>
+        <Section icon={Activity} heading={t('health.services')}>
           <Rows
             rows={SERVICES.filter((service) => service in health.services).map((service) => [
               t(`health.service.${service}`),
@@ -633,7 +631,7 @@ function Report({ health }: { health: Health }) {
             ])}
           />
         </Section>
-        <Section heading={t('health.snapshots')}>
+        <Section icon={Archive} heading={t('health.snapshots')}>
           {snapshots.error !== undefined ? (
             <p className="text-sm text-danger">
               {t('health.snapshots.error')} {snapshots.error}
@@ -682,7 +680,7 @@ function Report({ health }: { health: Health }) {
         </Section>
         <OffsiteSection offsite={health.offsite} />
         {health.standby && <StandbySection standby={health.standby} />}
-        <Section heading={t('health.storage')}>
+        <Section icon={HardDrive} heading={t('health.storage')}>
           <Rows
             rows={[
               [t('health.stored.database'), size(health.stored.database)],
@@ -695,7 +693,7 @@ function Report({ health }: { health: Health }) {
             ]}
           />
         </Section>
-        <Section heading={t('health.queues')}>
+        <Section icon={Layers} heading={t('health.queues')}>
           <Rows
             rows={QUEUES.map((queue) => [
               t(`health.queue.${queue}`),

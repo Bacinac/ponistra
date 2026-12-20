@@ -7,7 +7,7 @@
   "quiet": [],
   "describes": {
     "frontend/src/seat/updates.tsx#UpdatesPage": "3f053c664e94",
-    "frontend/src/seat/updates.tsx#UpdatesParts": "9f57596ac560",
-    "frontend/src/seat/updates.tsx#Restart": "bcb087ec5a7d"
+    "frontend/src/seat/updates.tsx#UpdatesParts": "06621e739ee4",
+    "frontend/src/seat/updates.tsx#Restart": "31c276760c52"
   }
 }

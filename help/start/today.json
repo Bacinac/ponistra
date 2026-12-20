@@ -15,12 +15,12 @@
     "calendar.allDay"
   ],
   "describes": {
-    "frontend/src/TodayPage.tsx#TodayPage": "bb7830f94b2e",
-    "frontend/src/TodayPage.tsx#Schedule": "4f023daf475f",
-    "frontend/src/TodayPage.tsx#Waiting": "da57faea5d2a",
-    "frontend/src/TodayPage.tsx#Recent": "eb68090300be",
-    "frontend/src/TodayPage.tsx#Favourites": "b082e801b435",
-    "frontend/src/tasks.tsx#TasksTile": "c68139a3816e",
+    "frontend/src/TodayPage.tsx#TodayPage": "7450d6b1b30b",
+    "frontend/src/TodayPage.tsx#Schedule": "170be6927b72",
+    "frontend/src/TodayPage.tsx#Waiting": "637108af5e6b",
+    "frontend/src/TodayPage.tsx#Recent": "e43922588db7",
+    "frontend/src/TodayPage.tsx#Favourites": "47f03575545b",
+    "frontend/src/tasks.tsx#TasksTile": "ea10e9348a71",
     "frontend/src/calendar.tsx#MiniMonth": "42779a57a3cd",
     "backend/apps/mail/views.py#waiting": "4221b1b31d0f",
     "backend/apps/documents/views.py#recent": "7edfe202c697"

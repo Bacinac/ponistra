@@ -14,6 +14,7 @@ import {
   Star,
   StarOff,
   Trash2,
+  ContactRound,
   UserRoundPlus,
   X,
   type LucideIcon,
@@ -295,7 +296,7 @@ function ContactsShown() {
           },
         ];
   const rowStyle =
-    'flex min-w-0 items-center gap-3 rounded px-2 py-2 hover:bg-hover aria-[current=page]:bg-selected';
+    'flex min-w-0 items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-hover aria-[current=page]:bg-selected';
 
   const wide = useWide();
   const list = (
@@ -320,7 +321,7 @@ function ContactsShown() {
           choice={choice}
           label={t('rail.contacts')}
           className="gap-0.5"
-          rowClass="rounded"
+          rowClass="rounded-xl"
           actions={actionsOf}
           onRemove={reader ? undefined : setRemoving}
           menu={(on) => (
@@ -357,7 +358,9 @@ function ContactsShown() {
             >
               <Avatar contact={each} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{each.name || t('contacts.unnamed')}</span>
+                <span className="block truncate text-sm font-medium">
+                  {each.name || t('contacts.unnamed')}
+                </span>
                 <span className="block truncate text-xs text-muted">
                   {[each.organisation, each.email || each.phone].filter(Boolean).join(' · ')}
                 </span>
@@ -438,7 +441,12 @@ function ContactsShown() {
     >
       {id === null ? (
         wide ? (
-          <p className="text-muted">{t('contacts.choose')}</p>
+          <p className="ponistra-card flex w-full max-w-3xl flex-col items-center gap-3 p-10 text-sm text-muted">
+            <span className="ponistra-symbol">
+              <ContactRound size={20} aria-hidden />
+            </span>
+            {t('contacts.choose')}
+          </p>
         ) : (
           list
         )
@@ -496,7 +504,7 @@ function Initials({ name, size }: { name: string; size: string }) {
   return (
     <span
       aria-hidden
-      className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-selected font-semibold text-ink`}
+      className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-selected font-semibold text-link`}
     >
       {initials(name)}
     </span>
@@ -540,8 +548,10 @@ function PointShown({ point, name }: { point: Point; name: string }) {
     );
   }
   return (
-    <div className="flex items-start gap-3 border-b border-line py-2">
-      <Icon size={16} aria-hidden className="mt-0.5 shrink-0 text-muted" />
+    <div className="flex items-center gap-3 border-b border-line py-3 last:border-0">
+      <span className="ponistra-symbol">
+        <Icon size={17} aria-hidden />
+      </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="sr-only">{t(`contacts.kind.${point.kind}`)}</span>
         {value}
@@ -604,15 +614,18 @@ function Detail({ contact, onEdit }: { contact: Contact; onEdit?: () => void }) 
   const { nickname, birthday, note } = contact.fields;
 
   return (
-    <article aria-label={contact.name} className="flex w-full max-w-3xl flex-col gap-1">
+    <article
+      aria-label={contact.name}
+      className="ponistra-card flex w-full max-w-3xl flex-col p-3 sm:p-5"
+    >
       {picker.element}
-      <div className="flex items-center gap-3 pb-2">
+      <div className="mb-1 flex flex-wrap items-center gap-2 rounded-xl bg-panel p-3 sm:gap-3 sm:p-4">
         <IconLink label={t('frame.close')} to={inBox('/contacts', box)} className="lg:hidden">
           <X size={16} aria-hidden />
         </IconLink>
         <Photo contact={contact} />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold">
+        <div className="min-w-0 flex-[1_1_10rem]">
+          <h2 className="ponistra-section break-words text-xl">
             {contact.name || t('contacts.unnamed')}
           </h2>
           {work && <p className="text-sm break-words text-muted">{work}</p>}

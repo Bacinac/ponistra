@@ -33,9 +33,9 @@ import { Copied, Outages, WatchHead } from './parts';
 
 export { useServers } from './data';
 
-const hrefOf = (server: Server) => `/computers/servers/${server.id}`;
+export const hrefOf = (server: Server) => `/computers/servers/${server.id}`;
 
-const serverDot = (server: Server) =>
+export const serverDot = (server: Server) =>
   dotOf(server) === 'on' && server.faults.some((each) => each.severity === 'critical')
     ? 'bad'
     : dotOf(server);
@@ -100,7 +100,7 @@ export function ServerLine({ server }: { server: Server }) {
   const { t } = useI18n();
   const { report } = server;
   return (
-    <div className="rounded-lg border border-line bg-raised">
+    <div className="ponistra-card">
       <Line
         label={server.name}
         state={serverDot(server)}
@@ -135,11 +135,17 @@ function Measures({ report, to }: { report: Report; to?: string }) {
       <Tile
         to={to}
         label={t('machine.resource.cpu')}
+        share={report.cpu}
         value={report.cpu === null ? null : format.share(report.cpu)}
       />
       <Tile
         to={to}
         label={t('machine.resource.memory')}
+        share={
+          report.memory_used != null && report.memory_total && report.memory_total > 0
+            ? (100 * report.memory_used) / report.memory_total
+            : null
+        }
         value={
           report.memory_used == null || report.memory_total === null
             ? null

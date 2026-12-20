@@ -8,7 +8,7 @@ Pošta skuplja poruke svih vaših računa na jedno mjesto, u zajedničke mape i 
 
 ### Kretanje po mapama
 
-1. Otvorite modul {t:rail.mail} na traci modula ili upišite njegov naziv u kutiju za pretragu.
+1. Otvorite modul {t:rail.mail} na traci modula ili upišite njegov naziv u kutiju za pretragu. Ako je prečac {t:rail.mail} na programskoj traci sustava Ponistra OS Desktop, otvorite ga ondje.
 2. U lijevom stupcu odaberite zajedničku mapu: {t:mail.role.inbox}, {t:mail.role.sent}, {t:mail.role.drafts}, {t:mail.role.archive}, {t:mail.role.junk} ili {t:mail.role.trash}.
 3. Označene poruke nalaze se pod {t:favourites.title}, odmah ispod pristigle pošte, a ispod njih, dok neka poruka čeka, [{t:mail.laterTitle}](help:mail/later). Poruke koje ste [odgodili](help:mail/snoozing) čekaju u mapi {t:mail.role.snoozed}.
 4. Mape pojedinog računa nalaze se ispod naziva tog računa.

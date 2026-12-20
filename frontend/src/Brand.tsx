@@ -4,9 +4,6 @@ import markInverse from './assets/brand/mark-inverse.svg';
 import mark from './assets/brand/mark.svg';
 import { useDark } from './theme';
 
-/** Where the P's ink is centred along the logo's width (x 45.5 of its 11.5–623.5 view box). */
-export const MARK_AXIS = '5.56%';
-
 /** The family sets its wordmarks by height, so every logo's stroke stays the same weight. */
 export function Brand({ compact = false }: { compact?: boolean }) {
   const dark = useDark();

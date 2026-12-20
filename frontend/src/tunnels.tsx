@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileUp, Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
+import { Cable, FileUp, Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { Cancel, ConfirmDialog, Modal, Picker } from './dialogs';
@@ -238,6 +238,7 @@ export function TunnelsSection() {
 
   return (
     <Headed
+      icon={Cable}
       heading={t('network.tunnels')}
       action={
         <button type="button" className={button} onClick={() => setDialog({ type: 'edit' })}>

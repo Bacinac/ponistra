@@ -55,7 +55,7 @@ import { HelpButton, useHelpKey } from './helpKey';
 import { ApiError, patchJson } from './api';
 import { dayOf, linkOf, nextOf, untilText, useNow, useWindow } from './calendarData';
 import { useLogout, useSession, useVisitor } from './auth';
-import { Brand, BrandIcon, MARK_AXIS } from './Brand';
+import { Brand, BrandIcon } from './Brand';
 import { endDrag, refuseStrayFiles, startDrag, useDropTarget } from './drag';
 import { LANGUAGE_NAMES, LANGUAGES, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -74,7 +74,7 @@ import { SearchBox } from './search';
 import { VoiceButton } from './voice';
 import { useGoToProjects } from './workspace';
 import { useHasComputers } from './computers/data';
-import { useDesktop } from './desktop';
+import { desktopPaths, useDesktop, useDesktopPins } from './desktop';
 import type { Tabs } from './filesPage';
 import { MODULES, type Module } from './modules';
 import { openLinks } from './linksWindow';
@@ -1073,7 +1073,7 @@ function upOf(pathname: string): Module | null {
 }
 
 const railItem =
-  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] tracking-tight text-muted md:w-[92px] md:flex-none md:px-0.5 md:text-xs md:tracking-normal';
+  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] tracking-tight text-muted md:w-[84px] md:flex-none md:px-0.5 md:text-xs md:tracking-normal';
 
 /** What waits, counted at the corner of an icon. */
 function CountBadge({ count, label }: { count: number; label: MessageKey }) {
@@ -1106,13 +1106,13 @@ function RailItem({
   className: string;
   onClick?: (event: MouseEvent) => void;
 }) {
-  const desktop = useDesktop();
   return (
     <Link
       to={to}
       onClick={onClick}
       aria-current={current ? 'page' : undefined}
-      className={`${railItem} ${className} ${desktop && current ? 'md:shadow-[inset_3px_0_var(--accent)]' : ''} hover:bg-hover hover:text-ink aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-ink`}
+      className={`ponistra-destination ${railItem} ${className}`}
+      title={label}
     >
       <span className="relative">
         <Icon size={20} aria-hidden />
@@ -1152,7 +1152,7 @@ function Rail({ className }: { className: string }) {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const here = moduleAt(pathname);
-  const desktop = useDesktop();
+  const pins = useDesktopPins();
   const { mail, chat } = useWaiting();
   const owner = Boolean(useSession().data?.user?.workspace);
   const goToProjects = useGoToProjects();
@@ -1164,18 +1164,18 @@ function Rail({ className }: { className: string }) {
   return (
     <nav
       aria-label={t('rail.label')}
-      className={`shrink-0 justify-around border-t border-line p-1 md:w-[96px] md:gap-1 md:flex-col md:items-center md:justify-start md:border-t-0 md:px-0 md:pt-0 md:pb-3 ${className}`}
+      className={`ponistra-rail shrink-0 justify-around border-t border-line p-1 md:w-[96px] md:gap-1 md:flex-col md:items-center md:justify-start md:border-t-0 md:px-0 md:pt-0 md:pb-3 ${className}`}
     >
       <NavLink
         to="/"
         title={t('rail.today')}
         className="relative mb-3 hidden h-12 shrink-0 items-center justify-center self-stretch md:flex"
       >
-        <span className="absolute left-1/2 w-max" style={{ translate: `-${MARK_AXIS}` }}>
-          <Brand compact />
-        </span>
+        <BrandIcon />
       </NavLink>
-      {MODULES.filter(({ id }) => desktop !== 'main' || id !== 'files').map(({ id, icon, to }) => (
+      {MODULES.filter(
+        ({ id }) => (id !== 'files' && id !== 'calendar' && id !== 'mail') || !pins.includes(id),
+      ).map(({ id, icon, to }) => (
         <RailItem
           key={id}
           to={to}
@@ -1186,7 +1186,7 @@ function Rail({ className }: { className: string }) {
           className={id === 'calendar' ? 'hidden md:flex' : 'flex'}
         />
       ))}
-      {owner && (
+      {owner && !pins.includes('projects') && (
         <RailItem
           to="/workspace"
           icon={FolderKanban}
@@ -1273,7 +1273,11 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
   useKeeper();
   const { key, pathname } = useLocation();
   const desktop = useDesktop();
-  const files = desktop === 'files' && !visitor;
+  const focused = !visitor && desktop && desktop !== 'main' ? desktop : null;
+  const home = focused ? desktopPaths[focused] : '/';
+  const activeModule = MODULES.find(({ id }) => id === focused);
+  const WindowIcon = focused === 'projects' ? FolderKanban : (activeModule?.icon ?? FilesIcon);
+  const windowTitle = t(focused ? `rail.${focused}` : 'rail.today');
   const navigate = useNavigate();
   const userId = useSession().data?.user?.id;
 
@@ -1332,7 +1336,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                         <MenuIcon size={18} />
                       </IconButton>
                     )}
-                    <div ref={setBeside} className="h-12 min-w-0 flex-1" />
+                    <div ref={setBeside} className="ponistra-crumbs h-12 min-w-0 flex-1" />
                     <div
                       ref={setActions}
                       className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
@@ -1389,9 +1393,9 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
           <SlotsContext value={slots}>
             <div
               onDragOver={refuseStrayFiles}
-              className="relative flex h-dvh flex-col overflow-clip bg-panel text-ink md:flex-row"
+              className="ponistra-shell relative flex h-dvh flex-col overflow-clip bg-panel text-ink md:flex-row"
             >
-              {!visitor && !files && (
+              {!visitor && !focused && (
                 <Rail
                   className={`order-last md:order-first md:flex ${chrome.sided ? 'hidden' : 'flex'}`}
                 />
@@ -1400,16 +1404,18 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 style={foldersStyle}
                 className="hidden w-(--folders) max-w-[30%] shrink-0 flex-col md:flex"
               >
-                {files ? (
+                {focused ? (
                   <Link
-                    to="/files"
+                    to={home}
                     className="flex h-12 shrink-0 items-center gap-2 px-4 font-semibold hover:bg-hover"
                   >
-                    <FilesIcon size={18} aria-hidden className="text-accent" />
-                    {t('rail.files')}
+                    <WindowIcon size={18} aria-hidden className="text-accent" />
+                    {windowTitle}
                   </Link>
                 ) : (
-                  <div className="h-12 shrink-0" />
+                  <div className="ponistra-wordmark flex h-12 min-w-0 shrink-0 items-center px-4">
+                    <span className="truncate text-lg font-semibold tracking-tight">Ponistra</span>
+                  </div>
                 )}
                 <div ref={setSide} className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2" />
                 <div className="shrink-0 px-4 pb-3">
@@ -1430,7 +1436,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                   >
                     {desktop &&
                       !visitor &&
-                      (files ? pathname !== '/files' : moduleAt(pathname) === 'files') && (
+                      (focused ? pathname !== home : moduleAt(pathname) === 'files') && (
                         <IconButton
                           label={t('frame.back')}
                           onClick={() => {
@@ -1439,19 +1445,19 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                               (history.state?.idx == null && key !== 'default')
                             )
                               void navigate(-1);
-                            else void navigate(files ? '/files' : '/', { replace: true });
+                            else void navigate(home, { replace: true });
                           }}
                         >
                           <ArrowLeft size={18} aria-hidden />
                         </IconButton>
                       )}
                     <NavLink
-                      to={files ? '/files' : '/'}
-                      title={t(files ? 'rail.files' : 'rail.today')}
+                      to={home}
+                      title={windowTitle}
                       className="shrink-0 rounded-lg md:hidden"
                     >
-                      {files ? (
-                        <FilesIcon size={18} aria-hidden className="text-accent" />
+                      {focused ? (
+                        <WindowIcon size={18} aria-hidden className="text-accent" />
                       ) : (
                         <BrandIcon />
                       )}
@@ -1465,22 +1471,22 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                         <MenuIcon size={18} />
                       </IconButton>
                     )}
-                    <div ref={setBeside} className="h-12 min-w-0 flex-1" />
+                    <div ref={setBeside} className="ponistra-crumbs h-12 min-w-0 flex-1" />
                     <div
                       ref={setActions}
                       className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
                     />
-                    {chrome.searchable && !visitor && !files && <SearchBox here={chrome.here} />}
-                    {!visitor && !files && <VoiceButton />}
+                    {chrome.searchable && !visitor && focused !== 'files' && (
+                      <SearchBox here={chrome.here} />
+                    )}
+                    {!visitor && !focused && <VoiceButton />}
                     <HelpButton />
                     <UserMenu />
                   </header>
                   <div ref={setUnder} className="px-3 pb-2 empty:hidden" />
                 </div>
                 <div className="flex min-h-0 flex-1 md:pr-2 md:pb-2">
-                  <main
-                    className={`min-w-0 flex-1 overflow-y-auto p-4 md:rounded-2xl md:shadow-sm ${desktop && !visitor ? 'bg-raised' : 'bg-surface'}`}
-                  >
+                  <main className="ponistra-pane min-w-0 flex-1 overflow-y-auto bg-surface p-4 md:rounded-2xl md:shadow-sm">
                     {desktop && !visitor ? (
                       <DesktopTabs key={userId}>{children}</DesktopTabs>
                     ) : (

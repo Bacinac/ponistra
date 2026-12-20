@@ -13,11 +13,11 @@
   ],
   "describes": {
     "frontend/src/seat/network.tsx#NetworkPage": "c5b4496b396c",
-    "frontend/src/seat/network.tsx#Reason": "649fdd57c23d",
-    "frontend/src/seat/wifi.tsx#WifiSection": "ff00588fb59b",
+    "frontend/src/seat/network.tsx#Reason": "7624ea04c530",
+    "frontend/src/seat/wifi.tsx#WifiSection": "8758bc040e17",
     "frontend/src/seat/wifi.tsx#Network": "c8252ca6003e",
     "frontend/src/seat/wifi.tsx#Hidden": "b93cecd578ec",
     "frontend/src/seat/wifi.tsx#Device": "e37ebdaaeb69",
-    "ponistra-os:agent/API.md#Seat": "5d0a72cb1679"
+    "ponistra-os:agent/API.md#Seat": "bb02dc7a2a98"
   }
 }

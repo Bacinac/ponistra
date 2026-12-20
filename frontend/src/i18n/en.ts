@@ -576,6 +576,7 @@ export const en: Record<MessageKey, string> = {
   'machine.restart': 'Restart server',
   'machine.restart.confirm': 'Restart',
   'machine.restart.text': 'The server stops all its guests and restarts.',
+  'computers.infrastructure': 'Infrastructure',
   'computers.restart.alone': 'Ponistra will be down until the server is back.',
   'machine.restart.started': 'The server is restarting.',
   'machine.restart.unsupported':
@@ -5582,8 +5583,6 @@ export const en: Record<MessageKey, string> = {
   'today.birthday.few': 'birthdays',
   'today.birthday.many': 'birthdays',
   'tasks.title': 'Tasks',
-  'tasks.note':
-    'A task is a note: a line with a due date if it has one, done when you tick it. It is made from a message, a meeting or a line of a document and leads back to it.',
   'tasks.none': 'There are no tasks yet.',
   'tasks.new': 'New task',
   'tasks.edit': 'Edit task',

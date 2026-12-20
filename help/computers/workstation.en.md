@@ -17,7 +17,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 ### The taskbar
 
-1. The taskbar holds the apps Ponistra pins for this workstation, Ponistra and {t:rail.files} unless the manager chose others. Press an app to open it in a window of its own; a guest's console opens in Ponistra.
+1. By default, the taskbar shows Ponistra, {t:rail.files}, {t:rail.mail} and {t:rail.calendar}. The manager can choose other apps. Open Applications to search by name. Select an app to open its window. Guest consoles open in Ponistra.
 2. Your name on the taskbar opens {t:seat.page.person}, your page in the workstation's settings.
 
 ### Locking and signing out

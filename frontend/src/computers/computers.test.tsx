@@ -490,7 +490,10 @@ test('the left column is grouped and each group is put in an order of its own', 
   const sent: string[][] = [];
   serve({
     'GET /api/watches': () => ({ watches: [] }),
-    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
+    'GET /api/network/sites': () => ({
+      sites: [{ id: 8, name: 'Ured', machines: [{ computer: 'vrt' }] }],
+      computers: [],
+    }),
     'GET /api/computers/summary': () => ({}),
     'GET /api/computers': () => ({
       computers: [named(base, 'arhiva'), named(desk, 'blagajna'), named(base, 'vrt')],
@@ -519,6 +522,10 @@ test('the left column is grouped and each group is put in an order of its own', 
       .getAllByRole('listitem')
       .map((row) => within(row).getByRole('link').getAttribute('href'));
   await side.findByRole('link', { name: /vrt/ });
+  const diagram = within(await screen.findByRole('region', { name: 'Infrastruktura' }));
+  expect((await diagram.findByRole('link', { name: 'Ured' })).getAttribute('href')).toBe(
+    '/computers/sites/8?tab=map',
+  );
   expect(side.queryByRole('link', { name: /nas/ })).toBeNull();
   await user.click(side.getByRole('link', { name: 'Kontejneri' }));
   expect(await side.findByRole('link', { name: /nas/ })).toBeTruthy();
@@ -643,6 +650,13 @@ test('the first page shows what cannot wait, then a line for every computer and 
 
   const cvor = await screen.findByRole('article', { name: 'cvor' });
   await within(cvor).findByText('7 / 9');
+  const diagram = within(screen.getByRole('region', { name: 'Infrastruktura' }));
+  expect(diagram.getByRole('link', { name: 'dok' }).getAttribute('href')).toBe(
+    '/computers/c/guests/dok',
+  );
+  expect(diagram.getByRole('link', { name: 'nas' }).getAttribute('href')).toBe(
+    '/computers/containers/nas',
+  );
   expect(screen.getAllByRole('article').map((each) => each.getAttribute('aria-label'))).toEqual([
     'arhiva',
     'cvor',

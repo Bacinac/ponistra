@@ -56,7 +56,7 @@ export function DockerLine({ host }: { host: HostLine }) {
   const href = pageOf(host.host);
   const { disk } = host;
   return (
-    <div className="rounded-lg border border-line bg-raised">
+    <div className="ponistra-card">
       <Line
         label={host.name}
         state={hostDot(host)}
@@ -76,11 +76,17 @@ export function DockerLine({ host }: { host: HostLine }) {
             <Tile
               to={href}
               label={t('machine.resource.cpu')}
+              share={host.cpu}
               value={host.cpu == null ? null : format.share(host.cpu)}
             />
             <Tile
               to={href}
               label={t('machine.resource.memory')}
+              share={
+                host.memory && host.memory.total > 0
+                  ? (100 * host.memory.used) / host.memory.total
+                  : null
+              }
               value={host.memory ? format.takenOf(host.memory.used, host.memory.total) : null}
             />
             <SpaceTile

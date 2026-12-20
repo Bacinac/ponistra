@@ -1,3 +1,4 @@
+import { Globe, Video } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
@@ -94,7 +95,7 @@ function NetworkView({ network }: { network: Network }) {
   const { udp, tcp } = network.ports;
   return (
     <div className="flex w-full max-w-2xl flex-col gap-8">
-      <Section heading={t('network.meetings')}>
+      <Section icon={Video} heading={t('network.meetings')}>
         <Rows
           rows={[
             [t('network.address'), network.address ?? t('network.unknown')],
@@ -107,7 +108,7 @@ function NetworkView({ network }: { network: Network }) {
         />
       </Section>
       {network.names.length > 0 && (
-        <Section heading={t('network.names')}>
+        <Section icon={Globe} heading={t('network.names')}>
           <p className="text-sm">{network.names.join(', ')}</p>
           <TokenForm network={network} />
         </Section>

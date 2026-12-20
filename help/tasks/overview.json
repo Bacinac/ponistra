@@ -5,15 +5,14 @@
     "route:/tasks"
   ],
   "quiet": [
-    "tasks.note",
     "tasks.from.message"
   ],
   "describes": {
     "frontend/src/tasks.tsx#TaskDialog": "4eb3c3037204",
-    "frontend/src/tasks.tsx#TaskRow": "00d20a0239d9",
+    "frontend/src/tasks.tsx#TaskRow": "124f96db1c19",
     "frontend/src/tasks.tsx#groupOf": "a211154a6d4e",
-    "frontend/src/tasks.tsx#List": "42a53d33f6cd",
-    "frontend/src/tasks.tsx#TaskList": "138f1d1d185a",
+    "frontend/src/tasks.tsx#List": "a7eadf229263",
+    "frontend/src/tasks.tsx#TaskList": "78d957018908",
     "frontend/src/tasks.tsx#useTaskActions": "2de8fed8b6b4",
     "frontend/src/tasks.tsx#TasksPage": "51fbb6fc09ca",
     "frontend/src/tasks.tsx#taskShown": "61768e489f06",

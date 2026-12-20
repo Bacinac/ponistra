@@ -1202,9 +1202,9 @@ export function FileBrowser({
           <li
             key={entry.name}
             {...row}
-            className={`flex cursor-default flex-col items-center gap-1 rounded p-2 select-none [-webkit-touch-callout:none] ${shade}`}
+            className={`flex cursor-default flex-col items-center gap-2 rounded-xl p-2 select-none [-webkit-touch-callout:none] ${shade}`}
           >
-            <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded">
+            <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded-xl bg-panel/60">
               <Thumb source={source} path={within(path, entry.name)} entry={entry} />
             </div>
             <span className="line-clamp-2 w-full text-center text-sm break-words">
@@ -1279,7 +1279,7 @@ export function FileBrowser({
                     className="px-3 pt-4 pb-1 text-left font-normal"
                   >
                     <span className="flex items-baseline gap-2">
-                      <h2 data-heading={heading} className="font-semibold">
+                      <h2 data-heading={heading} className="ponistra-section">
                         {heading}
                       </h2>
                       <span className="text-sm text-muted">
@@ -1305,9 +1305,11 @@ export function FileBrowser({
                 </td>
                 <td className={`${cell} max-w-0`}>
                   <div className="flex items-center gap-3">
-                    {source.icon?.(at, entry) ?? (
-                      <KindIcon kind={kindOf(entry)} extension={extension} />
-                    )}
+                    <span className="ponistra-symbol">
+                      {source.icon?.(at, entry) ?? (
+                        <KindIcon kind={kindOf(entry)} extension={extension} />
+                      )}
+                    </span>
                     <span className="truncate">{shownName(entry)}</span>
                     {source.marks?.(at, entry)}
                     {entry.link !== undefined && entry.link !== null && (

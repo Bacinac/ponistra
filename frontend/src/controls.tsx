@@ -21,7 +21,7 @@ import {
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
 
-const ICON = 'rounded p-1.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-40';
+const ICON = 'ponistra-command p-1.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-40';
 
 const TONES = {
   plain: button,

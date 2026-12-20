@@ -21,6 +21,7 @@ import {
   type Listed,
   type Summary,
 } from './data';
+import { computerDot, Infrastructure } from './infrastructure';
 import { hostsOf, machinesOf } from './order';
 import { MachineScope } from './scope';
 import { workstation } from './taskbar';
@@ -69,11 +70,6 @@ export function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
   );
 }
 
-/** A workstation that is off is at rest, and so is a record whose machine was installed anew or
- * left; a server that is off is not. */
-const resting = (computer: Computer) =>
-  Boolean(computer.replaced_by || computer.left_at) || workstation(computer);
-
 interface Urgency {
   key: string;
   name: ReactNode;
@@ -91,7 +87,7 @@ function urgent(computer: Computer, summary: Summary | undefined, t: (key: Messa
   if (computer.replaced_by || computer.left_at) return [];
   const href = `/computers/${computer.id}`;
   const found: Omit<Urgency, 'key' | 'name'>[] = [];
-  if (!computer.connected && !resting(computer))
+  if (computerDot(computer) === 'bad')
     found.push({ to: href, said: t('computers.offline'), critical: true, since: computer.seen_at });
   if (summary?.alone)
     found.push({
@@ -253,6 +249,9 @@ export function Cards({ listed }: { listed: Listed }) {
         </p>
       )}
       <Urgent computers={current} found={found} />
+      {lines.length > 0 && (
+        <Infrastructure canAdd={listed.can_add} machines={machines} hosts={hosts} />
+      )}
       {lines.length === 0 && !everywhere.isPending && !servers.isLoading && (
         <p className="text-sm text-muted">{t('computers.none')}</p>
       )}
@@ -295,10 +294,10 @@ function ComputerLine({
   const { t, formatDate } = useI18n();
   const href = `/computers/${computer.id}`;
   return (
-    <div className="rounded-lg border border-line bg-raised">
+    <div className="ponistra-card">
       <Line
         label={computer.title}
-        state={computer.connected ? 'on' : resting(computer) ? 'off' : 'bad'}
+        state={computerDot(computer)}
         title={
           <>
             <h2 className="truncate font-semibold">
@@ -348,11 +347,17 @@ function Measured({
       <Tile
         to={load}
         label={t('machine.resource.cpu')}
+        share={summary.cpu}
         value={summary.cpu === null ? null : format.share(summary.cpu)}
       />
       <Tile
         to={load}
         label={t('machine.resource.memory')}
+        share={
+          summary.memory && summary.memory.total > 0
+            ? (100 * summary.memory.used) / summary.memory.total
+            : null
+        }
         value={summary.memory && format.takenOf(summary.memory.used, summary.memory.total)}
       />
       <SpaceTile to={`${href}/storage`} label={t('computers.disk')} space={disk} bad={disk?.full} />

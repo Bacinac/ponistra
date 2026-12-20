@@ -1,3 +1,4 @@
+import { NeighboursOutdated } from './NeighboursOutdated';
 import {
   Controls,
   getViewportForBounds,
@@ -12,7 +13,22 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { ArrowUpRight, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import {
+  Box as GuestIcon,
+  Cable,
+  CircleHelp,
+  Globe,
+  Monitor,
+  Network,
+  Router,
+  Server,
+  Unplug,
+  Wifi,
+  ArrowUpRight,
+  Pencil,
+  Plus,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -57,6 +73,19 @@ const DOTS: Record<SiteMapNode['state'], Dot | null> = {
   off: 'off',
   unseen: 'off',
   unknown: null,
+};
+const ICONS: Record<SiteMapNode['kind'], LucideIcon> = {
+  internet: Globe,
+  upstream: Router,
+  machine: Server,
+  segment: Network,
+  guest: GuestIcon,
+  device: Monitor,
+  stranger: CircleHelp,
+  switch: Cable,
+  ap: Wifi,
+  unplaced: CircleHelp,
+  offline: Unplug,
 };
 const KINDS: Record<SiteMapNode['kind'], MessageKey> = {
   internet: 'sites.map.internet',
@@ -415,6 +444,7 @@ export function laidOut(
 function Lines({ node, open, held, inSegment }: Drawn['data']) {
   const { t, formatNumber } = useI18n();
   const dot = DOTS[node.state];
+  const Icon = node.router ? Router : ICONS[node.kind];
   const title = node.name || t(KINDS[node.kind]);
   const kind = [
     node.router ? t('sites.map.router') : t(KINDS[node.kind]),
@@ -428,6 +458,7 @@ function Lines({ node, open, held, inSegment }: Drawn['data']) {
   return (
     <>
       <span className="flex items-center gap-1.5 text-sm font-semibold">
+        <Icon size={15} aria-hidden className="shrink-0 text-accent" />
         {dot && <StateDot state={dot} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
       </span>
@@ -561,25 +592,11 @@ function Details({ node }: { node: SiteMapNode }) {
   );
 }
 
-/** In place of the neighbours of the machines whose agent is older than their route. */
-export function NeighboursOutdated({ map }: { map: SiteMap | undefined }) {
-  const { t } = useI18n();
-  if (!map?.outdated.length) return null;
-  const names = map.outdated.map(
-    (id) => map.nodes.find((each) => each.id === `machine:${id}`)?.name ?? id,
-  );
-  return (
-    <p role="alert" className="text-sm text-danger">
-      {t('sites.neighbours.outdated')}: {names.join(', ')}
-    </p>
-  );
-}
-
 function Box({ data }: NodeProps<Drawn>) {
   return (
     <Card
       data={data}
-      className="flex flex-col rounded-lg border border-line bg-raised px-2 py-1 text-xs text-ink hover:bg-hover"
+      className="ponistra-card flex flex-col px-2 py-1 text-xs text-ink hover:bg-hover"
       style={{ width: WIDTH }}
     />
   );
@@ -589,7 +606,7 @@ function Frame({ data }: NodeProps<Drawn>) {
   return (
     <Card
       data={data}
-      className="flex size-full flex-col rounded-xl border border-line bg-panel py-1 text-xs text-ink"
+      className="flex size-full flex-col rounded-2xl border border-accent/30 bg-accent/5 py-1 text-xs text-ink"
       style={{ paddingInline: PAD }}
     />
   );
@@ -703,7 +720,7 @@ export function SiteMapView({
       )}
       <div
         ref={box}
-        className="w-full rounded-lg border border-line"
+        className="ponistra-card w-full overflow-hidden"
         style={{ height: high }}
         aria-label={t('sites.tab.map')}
       >

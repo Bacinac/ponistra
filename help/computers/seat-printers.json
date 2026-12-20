@@ -11,8 +11,8 @@
     "seat.printers.testing"
   ],
   "describes": {
-    "frontend/src/seat/printers.tsx#PrintersPage": "3efc3ced78ec",
+    "frontend/src/seat/printers.tsx#PrintersPage": "561199d36e02",
     "frontend/src/seat/printers.tsx#Installed": "722942e512d9",
-    "frontend/src/seat/printers.tsx#Add": "1d043e744b51"
+    "frontend/src/seat/printers.tsx#Add": "937abb363d70"
   }
 }

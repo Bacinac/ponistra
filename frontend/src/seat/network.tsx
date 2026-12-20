@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { Cable, ExternalLink, Globe, Wifi } from 'lucide-react';
+import { Cable, CircleCheck, ExternalLink, Globe, TriangleAlert, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { primaryButton } from '../styles';
@@ -63,12 +63,12 @@ function Link({ link }: { link: Interface }) {
       ? addresses.join(', ')
       : t('seat.link.noAddress');
   return (
-    <li className="flex min-w-0 items-center gap-2">
+    <li className="flex min-w-0 flex-wrap items-center gap-2 py-3">
       <Icon size={16} aria-hidden className="shrink-0" />
       <span>
         {t(link.wireless ? 'seat.link.wireless' : 'seat.link.cable')} ({link.name})
       </span>
-      <span className="min-w-0 truncate text-muted">{state}</span>
+      <span className="ml-auto min-w-0 break-all text-muted">{state}</span>
     </li>
   );
 }
@@ -78,7 +78,7 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   const { t } = useI18n();
   if (status.error && !status.data) {
     return (
-      <section className="flex flex-col gap-2">
+      <section className="ponistra-card flex flex-col gap-2 p-5">
         <h2 className="text-lg font-semibold">{t('seat.agentDown')}</h2>
         <p role="alert" className="text-danger">
           {failure(status.error, t)}
@@ -91,8 +91,17 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
   const [, text] = CAUSES[cause] ?? ['seat.cause.unknown', 'seat.cause.unknown.text'];
   const links = status.data.interfaces ?? [];
   return (
-    <section className="flex flex-col gap-3" aria-live="polite">
-      <h2 className="text-lg font-semibold">{t(networkHeading(cause))}</h2>
+    <section className="ponistra-card flex flex-col gap-3 p-5" aria-live="polite">
+      <h2 className="flex items-center gap-3 text-base font-semibold">
+        <span className="ponistra-symbol">
+          {cause === 'ok' ? (
+            <CircleCheck size={20} aria-hidden />
+          ) : (
+            <TriangleAlert className="text-danger" size={20} aria-hidden />
+          )}
+        </span>
+        {t(networkHeading(cause))}
+      </h2>
       {text && <p>{t(text).replace('{address}', host(ponistra) || 'Ponistra')}</p>}
       {cause === 'portal' && portal_url && (
         <a
@@ -107,15 +116,15 @@ export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
       )}
       {detail && <p className="text-sm break-words text-muted">{detail}</p>}
       {(links.length > 0 || ponistra) && (
-        <ul className="flex flex-col gap-1 text-sm">
+        <ul className="flex flex-col divide-y divide-line rounded-xl bg-surface px-3 text-sm">
           {links.map((link) => (
             <Link key={link.name} link={link} />
           ))}
           {ponistra && (
-            <li className="flex min-w-0 items-center gap-2">
+            <li className="flex min-w-0 flex-wrap items-center gap-2 py-3">
               <Globe size={16} aria-hidden className="shrink-0" />
               <span>{t('machine.ponistra')}</span>
-              <span className="min-w-0 truncate text-muted">{host(ponistra)}</span>
+              <span className="ml-auto min-w-0 break-all text-muted">{host(ponistra)}</span>
             </li>
           )}
         </ul>

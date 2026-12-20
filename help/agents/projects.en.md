@@ -10,7 +10,7 @@ The chats run on Claude Code (Anthropic), Codex (OpenAI) or Antigravity (Google)
 
 ### A new chat
 
-1. On the bar of modules press {t:rail.projects}.
+1. On the bar of modules press {t:rail.projects}. On Ponistra OS Desktop, use {t:rail.projects} on the taskbar when pinned there.
 2. Find the project. {t:workspace.general} is the workspace as a whole, for chats that belong to no single project.
 3. Press the {t:workspace.newChat} icon right of the project's name (its name shows when the mouse rests on it).
 4. The form opens in the chat's place (on a phone in place of the list), the cursor already in its field. In the field {t:workspace.newChatText} type the first message, or press {t:speech.dictate} and say it. Images are added as in a message on the page.

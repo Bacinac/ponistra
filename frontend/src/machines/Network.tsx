@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Activity, Network as NetworkIcon, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
@@ -61,6 +61,7 @@ export function Network() {
         network.error && <Failure error={network.error} />
       )}
       <Headed
+        icon={NetworkIcon}
         heading={t('machine.network.machine')}
         action={
           <Button
@@ -109,14 +110,14 @@ function Carrier() {
   const heading = t('machine.network.losses');
   if (unsupported(history.error))
     return (
-      <Headed heading={heading}>
+      <Headed icon={Activity} heading={heading}>
         <p role="alert" className="text-sm text-danger">
           {t('machine.network.lossesOutdated')}
         </p>
       </Headed>
     );
   return (
-    <Headed heading={heading}>
+    <Headed icon={Activity} heading={heading}>
       <Loaded query={history}>
         {(data) =>
           data.ports.length === 0 ? (

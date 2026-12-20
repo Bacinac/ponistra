@@ -24,18 +24,25 @@ MOST = 12
 ID = re.compile(r"[a-z0-9-]{1,32}")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 # The machine's own list until Ponistra sends one, named in the installation's language.
-FILES = {"hr": "Datoteke", "en": "Files"}
+PINNED = (
+    ("files", "Files", "Datoteke"),
+    ("mail", "Mail", "Pošta"),
+    ("calendar", "Calendar", "Kalendar"),
+)
 
 
 def default() -> list[dict]:
     return [
         {"id": "ponistra", "name": "Ponistra", "kind": "ponistra-path", "target": "/"},
-        {
-            "id": "files",
-            "name": FILES.get(settings.LANGUAGE_CODE, FILES["en"]),
-            "kind": "ponistra-path",
-            "target": "/files",
-        },
+        *[
+            {
+                "id": key,
+                "name": hr if settings.LANGUAGE_CODE == "hr" else en,
+                "kind": "ponistra-path",
+                "target": f"/{key}",
+            }
+            for key, en, hr in PINNED
+        ],
     ]
 
 

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Settings, UserRound, UsersRound } from 'lucide-react';
+import { Lock, LogOut, Settings, UserRound, UsersRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import inverse from '../assets/brand/logo-inverse.svg';
@@ -205,24 +205,31 @@ export function PersonPage() {
       {!person.data ? (
         <Unread error={person.error} />
       ) : signedIn ? (
-        <>
-          <p className="text-sm text-muted">{signedIn.account}</p>
+        <section className="ponistra-card flex flex-col gap-5 p-5">
+          <p className="flex items-center gap-3 break-all">
+            <span className="ponistra-symbol">
+              <UserRound size={20} aria-hidden />
+            </span>
+            {signedIn.account}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={change.isPending}
               onClick={() => change.mutate({ path: 'lock', body: {} })}
             >
+              <Lock size={16} aria-hidden />
               {t('seat.person.lock')}
             </Button>
             <Button
               disabled={change.isPending}
               onClick={() => change.mutate({ path: 'person', body: {}, method: 'DELETE' })}
             >
+              <LogOut size={16} aria-hidden />
               {t('auth.signOut')}
             </Button>
           </div>
           <Problem message={change.message} />
-        </>
+        </section>
       ) : (
         <p className="text-sm text-muted">{t('seat.person.nobody')}</p>
       )}

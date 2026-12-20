@@ -19,6 +19,7 @@ import {
   LoaderCircle,
   Pencil,
   FileDiff,
+  FolderKanban,
   FolderInput,
   FolderTree,
   Forward,
@@ -808,7 +809,7 @@ function StatusLine({ project }: { project: Project }) {
 }
 
 const ROW =
-  'block w-full min-w-0 rounded px-2 py-1.5 text-left hover:bg-hover disabled:text-muted disabled:hover:bg-transparent';
+  'block w-full min-w-0 rounded-xl px-2 py-2 text-left hover:bg-hover disabled:text-muted disabled:hover:bg-transparent';
 
 /** A chat as two lines: its title with its state and time in columns of their own, which every
  * row keeps, and below it what else is known of it. */
@@ -835,7 +836,7 @@ function Line({
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
         <span
-          className={`w-20 shrink-0 truncate text-right text-xs ${shown?.look ?? ''}`}
+          className={`max-w-24 shrink-0 truncate rounded-full bg-panel px-2 py-0.5 text-right text-xs empty:hidden ${shown?.look ?? ''}`}
           title={shown?.hint}
         >
           {shown?.label}
@@ -2088,8 +2089,9 @@ function ProjectSection({
         }
       >
         <div {...press} className="flex min-w-0 items-start gap-1">
+          <FolderKanban className="mt-1 shrink-0 text-accent" size={16} aria-hidden />
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold">
+            <h2 className="ponistra-section truncate text-base">
               {closed ? (
                 <button
                   type="button"
@@ -2587,7 +2589,7 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
   if (said.role === 'user')
     return (
       <li
-        className={`max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 text-sm break-words whitespace-pre-wrap text-on-accent ${faded}`}
+        className={`max-w-[85%] self-end rounded-2xl rounded-br-sm bg-accent px-4 py-3 text-sm break-words whitespace-pre-wrap text-on-accent ${faded}`}
       >
         {lost}
         {time && <span className="opacity-80">{time}</span>}
@@ -2602,7 +2604,7 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
     );
   return (
     <li
-      className={`max-w-[85%] min-w-0 self-start rounded-lg bg-raised px-3 py-2 text-sm break-words ${faded}`}
+      className={`max-w-[85%] min-w-0 ponistra-card self-start rounded-bl-sm px-4 py-3 text-sm break-words ${faded}`}
     >
       {lost}
       {time && <span className="text-muted">{time}</span>}
@@ -2634,7 +2636,7 @@ function PinnedBubble({ said }: { said: Exclude<Said, { role: 'harness' }> }) {
   return (
     <li
       data-pinned
-      className={`sticky top-0 z-10 flex max-w-[85%] shrink-0 items-start gap-1 self-end rounded-lg bg-accent py-1 pr-1 pl-3 text-sm text-on-accent shadow-md ${open ? 'max-h-[30%] overflow-y-auto' : ''}`}
+      className={`sticky top-0 z-10 flex max-w-[85%] shrink-0 items-start gap-1 self-end rounded-2xl rounded-br-sm bg-accent py-1 pr-1 pl-3 text-sm text-on-accent shadow-md ${open ? 'max-h-[30%] overflow-y-auto' : ''}`}
     >
       {said.at && (
         <time dateTime={said.at} className="shrink-0 py-0.5 text-xs leading-5 opacity-80">
@@ -2846,8 +2848,11 @@ function Conversation({
       : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-1">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="ponistra-symbol">
+          <Bot size={19} aria-hidden />
+        </span>
+        <h2 className="ponistra-section min-w-0 flex-1 truncate text-base">
           {chat.title || transcript.data?.title}
           <span className={`ml-2 text-xs font-normal ${STATES[chat.shown].look}`}>
             {t(chat.compacting ? 'workspace.state.compacting' : STATES[chat.shown].label)}
@@ -2882,7 +2887,7 @@ function Conversation({
           const shown = event.currentTarget;
           atBottom.current = shown.scrollTop + shown.clientHeight >= shown.scrollHeight - 8;
         }}
-        className="flex max-h-[60dvh] min-h-0 flex-1 flex-col gap-2 overflow-y-auto md:max-h-none"
+        className="flex max-h-[60dvh] min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-2 md:max-h-none"
       >
         {earlier !== null && (
           <li className="self-center">
@@ -3012,7 +3017,7 @@ function Conversation({
           </div>
         ))}
       <form
-        className="flex flex-col gap-2"
+        className="ponistra-card flex flex-col gap-2 p-2"
         onSubmit={(event) => {
           event.preventDefault();
           say(text, pictures.given());
@@ -3491,6 +3496,11 @@ const VIEW_ICONS: Record<Tab, LucideIcon> = {
   spend: Gauge,
 };
 
+function ViewIcon({ tab }: { tab: Tab }) {
+  const Icon = VIEW_ICONS[tab];
+  return <Icon aria-hidden size={16} className="hidden sm:inline" />;
+}
+
 const VIEWS: Record<Tab, MessageKey> = {
   overview: 'workspace.view.overview',
   chat: 'workspace.view.chat',
@@ -3670,8 +3680,8 @@ function Pult({
     <Choosing value={choosing}>
       <OpenRounds value={openRounds}>
         <Offered value={offered}>
-          <div className="flex min-w-0 flex-col gap-6">
-            <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-5">
+            <div className="ponistra-card flex flex-col gap-4 p-3">
               <Machine host={host} onMeasure={() => reread.mutate()} measuring={reread.isPending} />
               {shownLimits(engines, hidden).map((engine) =>
                 engine.name === STANDARD && accounts.length > 0 ? (
@@ -3739,7 +3749,11 @@ function Pult({
   };
   const page = (
     <div className={`flex flex-col ${wide ? 'h-full' : ''}`}>
-      <div role="group" aria-label={t('rail.projects')} className="mb-4 flex gap-2">
+      <div
+        role="group"
+        aria-label={t('rail.projects')}
+        className="mb-3 flex flex-wrap items-center gap-1 rounded-2xl bg-panel p-1"
+      >
         {views
           .filter((each) => wide || !TUCKED.has(each))
           .map((each) => (
@@ -3748,8 +3762,9 @@ function Pult({
               type="button"
               aria-pressed={shown === each}
               onClick={() => setView(each)}
-              className={`${button} ${shown === each ? 'bg-selected' : ''} ${each === 'memory' ? 'ml-auto' : ''}`}
+              className={`ponistra-command inline-flex min-h-9 items-center gap-1.5 px-2 text-sm hover:bg-hover aria-pressed:bg-raised aria-pressed:font-semibold aria-pressed:text-accent aria-pressed:shadow-sm ${each === 'memory' ? 'ml-auto' : ''}`}
             >
+              <ViewIcon tab={each} />
               {t(VIEWS[each])}
               {counted(each)}
             </button>
