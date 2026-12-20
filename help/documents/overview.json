@@ -14,7 +14,7 @@
     "frontend/src/ponistraFiles.tsx#ponistraSource": "2ba934910254",
     "frontend/src/files.tsx#FileBrowser": "d872d0f7506e",
     "frontend/src/filesPage.tsx#useHere": "56f4bfd10820",
-    "frontend/src/frame.tsx#FolderTree": "cebe4955f062",
+    "frontend/src/frame.tsx#FolderTree": "8dd4b41f8f58",
     "frontend/src/tree.tsx#kindOf": "e4ac5ca1ade6",
     "frontend/src/tree.tsx#kindLabel": "8278ade82700",
     "frontend/src/access.tsx#Audience": "96464b2ca9be",

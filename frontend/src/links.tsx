@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronDown,
   ChevronRight,
@@ -9,6 +9,7 @@ import {
   Globe,
   LayoutGrid,
   Pencil,
+  Pin,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -44,7 +45,9 @@ import {
   stepTitle,
 } from './tree';
 import { IMAGE_ACCEPT, useFilePicker } from './upload';
-import { IconButton } from './controls';
+import { Check, IconButton } from './controls';
+import { SearchField } from './searchField';
+import { useDesktop } from './desktop';
 
 /** The links of one folder: one of the user's own groups, or a folder of the organisation's or
  * of what others share, under the path the user finds it along. */
@@ -192,7 +195,8 @@ function Heading({ group }: { group: Group }) {
   );
 }
 
-const tile = 'flex h-full min-h-[4.25rem] w-full items-center gap-3 rounded-xl border p-3';
+const tile =
+  'flex h-full min-h-[4.75rem] w-full items-center gap-3 rounded-2xl border p-3 [&_img]:size-10';
 const marker = 'pointer-events-none absolute rounded-full bg-accent';
 
 function Tile({
@@ -426,6 +430,12 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(!alone);
   const links = useLinks();
+  const desktop = useDesktop();
+  const [query, search] = useState('');
+  const [starred, star] = useState(false);
+  const pin = useMutation({
+    mutationFn: (id: string) => postJson('/api/computers/seat/pin', { id }),
+  });
   const folder = links.data?.folder ?? null;
   const place = usePlace(folder);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -446,7 +456,20 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
     patchJson(`/api/nodes/${link.id}`, { icon: { blob: (await upload(file)).sha256 } }),
   );
   const picker = useFilePicker((files) => load.mutate(files), { accept: LOADABLE });
-  const { own, others } = links.data ? grouped(links.data) : { own: [], others: [] };
+  const find = query.trim().toLocaleLowerCase();
+  const filtered = !!find || starred;
+  const visible =
+    links.data?.links.filter(
+      (link) =>
+        (!starred || marks.ids.has(link.id)) &&
+        (!find ||
+          [link.title, link.href, link.description, ...link.path.map((part) => part.title)].some(
+            (value) => value?.toLocaleLowerCase().includes(find),
+          )),
+    ) ?? [];
+  const { own, others } = links.data
+    ? grouped({ ...links.data, links: visible })
+    : { own: [], others: [] };
   const groups = own.flatMap((group) => (group.own ? [group.own] : []));
   const changeable = [...own, ...others].flatMap((group) =>
     group.links.filter((link) => link.role !== 'read'),
@@ -454,7 +477,8 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
   const choice = useChoice(changeable.map((link) => link.id));
   const chosen = changeable.filter((link) => choice.has(link.id));
   const fine = matchMedia('(pointer: fine)').matches;
-  const failed = load.error ?? move.error ?? icon.error ?? toTrash.error ?? marks.change.error;
+  const failed =
+    pin.error ?? load.error ?? move.error ?? icon.error ?? toTrash.error ?? marks.change.error;
   const close = () => setDialog(null);
   const done = { onSuccess: () => choice.choose([]) };
 
@@ -504,7 +528,19 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
   }
 
   function linkItems(link: Listed) {
-    const favourite = <FavouriteItem nodes={[link]} marks={marks} />;
+    const favourite = (
+      <>
+        <FavouriteItem nodes={[link]} marks={marks} />
+        {desktop && link.href?.startsWith('https://') && (
+          <MenuItem
+            icon={Pin}
+            label={t('seat.pins.pin')}
+            disabled={pin.isPending}
+            onSelect={() => pin.mutate(link.id)}
+          />
+        )}
+      </>
+    );
     if (link.role === 'read') return favourite;
     return (
       <>
@@ -542,6 +578,7 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
       : group.mine
         ? t('links.ungrouped')
         : [t(ROOT_LABELS[group.root]), ...group.path.map((above) => above.title)].join(' / ');
+    if (filtered && !group.links.length) return null;
     if (group.mine && !group.own && !group.links.length && dragging !== 'links') return null;
     const into = group.mine ? group.folder : null;
     const landing =
@@ -612,7 +649,7 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
                 link={link}
                 choice={choice}
                 spot={spot}
-                draggable={editing && fine && mine}
+                draggable={!filtered && editing && fine && mine}
                 items={linkItems(link)}
                 opener={rowOpener(choice.press, choice.pressed, choice.many, (range) => {
                   setEditing(true);
@@ -717,6 +754,22 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
         }}
       >
         {picker.element}
+        {(!alone || editing) && (
+          <div className="flex flex-wrap items-center gap-3">
+            <SearchField
+              label={t('links.find')}
+              value={query}
+              onChange={search}
+              className="w-full max-w-sm"
+            />
+            <Check label={t('favourites.title')} checked={starred} onChange={star} />
+            {pin.isSuccess && (
+              <span role="status" className="text-sm text-accent">
+                {t('links.pinned')}
+              </span>
+            )}
+          </div>
+        )}
         {choice.many > 0 && (
           <ChoiceBar all={choice.all}>
             {chosen.length === 1 && (
@@ -775,7 +828,8 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
           <>
             {(own[0].links.length ? own : [...own.slice(1), own[0]]).map(section)}
             {others.map(section)}
-            {own.length === 1 && !own[0].links.length && !others.length && (
+            {((filtered && !visible.length) ||
+              (own.length === 1 && !own[0].links.length && !others.length)) && (
               <p className="text-muted">{t('links.empty')}</p>
             )}
           </>

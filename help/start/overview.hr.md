@@ -8,7 +8,7 @@ U pregledniku Ponistra prikazuje traku modula, zaglavlje s pretragom i izborniko
 
 ### Moduli
 
-1. Na traci modula ({t:rail.label}) odaberite {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} ili {t:rail.files}. Na širokom zaslonu traka je uz lijevi rub, a na mobitelu uz donji, gdje nema {t:rail.calendar}: otvara se poveznicom {t:rail.calendar} uz dnevni raspored na stranici {t:rail.today}. Naslov stranice, ili cijela putanja dokumenta, stoji u zaglavlju uz gumbe dok ondje stane, a inače cijela u zasebnom retku ispod njih, kao uvijek na mobitelu. Na radnoj površini Ponistra OS Desktop odaberite {t:rail.files} na donjoj traci za otvaranje zasebnog prozora. Ako je taj prečac na traci, ondje dodane aplikacije {t:rail.mail}, {t:rail.calendar} i {t:rail.projects} također se otvaraju u zasebnim prozorima i izostavljene su iz trake modula glavnog prozora. Ponovni odabir prečaca vraća već otvoren prozor.
+1. Na traci modula ({t:rail.label}) odaberite {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} ili {t:rail.files}. Na širokom zaslonu traka je uz lijevi rub, a na mobitelu uz donji, gdje nema {t:rail.calendar}: otvara se poveznicom {t:rail.calendar} uz dnevni raspored na stranici {t:rail.today}. Naslov stranice, ili cijela putanja dokumenta, stoji u zaglavlju uz gumbe dok ondje stane, a inače cijela u zasebnom retku ispod njih, kao uvijek na mobitelu. Na radnoj površini Ponistra OS Desktop svoje prečace za {t:rail.files}, {t:rail.mail}, {t:rail.calendar}, {t:links.title} i {t:rail.projects} možete otvarati u zasebnim prozorima. Raspored uređujete u {t:seat.settings} → {t:computers.taskbar}.
 2. Logo Ponistre na vrhu trake vodi na {t:rail.today}.
 3. Stranica koja pripada modulu, kao {t:rail.contacts} u modulu {t:rail.chat}, u zaglavlju ispred naslova ima naziv modula kojim se vraćate u njega.
 4. Ako ste vlasnik radnog prostora za kod, na traci je i {t:rail.projects}, [stranica s projektima i razgovorima](help:agents/projects).
@@ -49,7 +49,7 @@ Broj uz {t:rail.mail} pokazuje nepročitane poruke u pristiglim mapama vaših ra
 
 Na dnu trake modula prikazuje se sljedeći današnji događaj: {t:today.next}, vrijeme početka i koliko je još do njega, odnosno {t:today.now} kad je već počeo. Pritisak na njega otvara taj dan u kalendaru, a ako događaj ima sastanak na mreži, ispod je gumb {t:meeting.join}.
 
-Na dnu lijevog stupca stoje autor, inačica i godina. Pritisak na ime autora otvara {t:about.title}.
+Za otvaranje prozora {t:about.title} odaberite inačicu na dnu bočne trake.
 
 Širina stupca pamti se u pregledniku u kojem ste je namjestili.
 

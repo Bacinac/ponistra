@@ -31,25 +31,20 @@ export function useRevision() {
   });
 }
 
-/** Who made it, which build it runs and the way to About: one line at the foot of the side column. */
-export function Signature() {
+export function VersionButton() {
   const { t } = useI18n();
   const revision = useRevision();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <p className="flex gap-2 overflow-hidden text-xs whitespace-nowrap text-muted tabular-nums">
-        <button
-          type="button"
-          title={t('about.title')}
-          onClick={() => setOpen(true)}
-          className="text-accent hover:underline"
-        >
-          {AUTHOR}
-        </button>
-        {revision.isSuccess && <span>v{revision.data.version}</span>}
-        <span>© {new Date().getFullYear()}</span>
-      </p>
+      <button
+        type="button"
+        title={t('about.title')}
+        onClick={() => setOpen(true)}
+        className="min-h-6 self-start truncate rounded px-1 text-xs text-accent tabular-nums hover:underline"
+      >
+        {revision.isSuccess ? `v${revision.data.version}` : t('about.title')}
+      </button>
       {open && <AboutDialog onClose={() => setOpen(false)} />}
     </>
   );

@@ -2,15 +2,18 @@
   "order": 50,
   "audience": "everyone",
   "covers": [
-    "seat:/settings/person"
+    "seat:/settings/person",
+    "seat:/settings/taskbar"
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/seat/Seat.tsx#Seat": "33576eb5c32f",
+    "frontend/src/seat/taskbar.tsx#TaskbarPage": "c3359eb9d264",
+    "ponistra-os:agent/internal/seat/pins.go#Seat.updatePins": "5685b19eca6d",
+    "frontend/src/seat/Seat.tsx#Seat": "e60e8d19018b",
     "frontend/src/seat/person.tsx#SignIn": "f91ebab2a389",
     "frontend/src/seat/person.tsx#PersonPage": "dc807e0fcbc1",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "8ebb20869967",
-    "ponistra-os:agent/API.md#Seat": "bb02dc7a2a98"
+    "ponistra-os:agent/API.md#Seat": "25d6393a3321"
   }
 }

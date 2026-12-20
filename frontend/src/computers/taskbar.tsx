@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { getFreshJson } from '../api';
 import { Picker } from '../dialogs';
@@ -10,8 +10,7 @@ import { MODULES } from '../modules';
 import { Button, IconButton, Input } from '../controls';
 import { refusalText, type App, type AppKind, type Computer } from './data';
 
-/** What the machine's taskbar holds at most (ponistra-os `agent/API.md`, Taskbar). */
-const MOST = 12;
+import { MAX_PINS, MoveShortcut } from '../shortcutOrder';
 const KINDS: [AppKind, MessageKey][] = [
   ['ponistra-path', 'computers.app.kind.ponistra-path'],
   ['guest', 'computers.app.kind.guest'],
@@ -74,22 +73,13 @@ export function TaskbarApps({
             <span className="min-w-0 flex-1 truncate">
               {app.name} <span className="text-muted">{app.target}</span>
             </span>
-            <IconButton
-              label={`${t('computers.app.up')}: ${app.name}`}
-              title={t('computers.app.up')}
-              disabled={pending || index === 0}
-              onClick={() => moved(index, index - 1)}
-            >
-              <ArrowUp size={14} aria-hidden />
-            </IconButton>
-            <IconButton
-              label={`${t('computers.app.down')}: ${app.name}`}
-              title={t('computers.app.down')}
-              disabled={pending || index === apps.length - 1}
-              onClick={() => moved(index, index + 1)}
-            >
-              <ArrowDown size={14} aria-hidden />
-            </IconButton>
+            <MoveShortcut
+              name={app.name}
+              index={index}
+              count={apps.length}
+              disabled={pending}
+              move={moved}
+            />
             <IconButton
               label={`${t('computers.app.remove')}: ${app.name}`}
               title={t('computers.app.remove')}
@@ -113,7 +103,7 @@ export function TaskbarApps({
         />
       ) : (
         <div>
-          <Button disabled={pending || apps.length >= MOST} onClick={() => setAdding(true)}>
+          <Button disabled={pending || apps.length >= MAX_PINS} onClick={() => setAdding(true)}>
             {t('computers.app.add')}
           </Button>
         </div>

@@ -7,6 +7,7 @@ import {
   Mouse,
   Network,
   Palette,
+  PanelBottom,
   Power,
   Printer,
   RefreshCw,
@@ -34,6 +35,7 @@ import { MousePage } from './input';
 import { PowerPage } from './power';
 import { PrintersPage } from './printers';
 import { Unread, useSetting } from './rows';
+import { TaskbarPage } from './taskbar';
 import { SoundPage } from './sound';
 import { UpdatesPage } from './updates';
 
@@ -49,6 +51,7 @@ export const SEAT_PAGES: {
   { path: 'bluetooth', label: 'seat.page.bluetooth', icon: Bluetooth, page: BluetoothPage },
   { path: 'display', label: 'seat.page.display', icon: Monitor, page: DisplayPage },
   { path: 'appearance', label: 'seat.page.appearance', icon: Palette, page: AppearancePage },
+  { path: 'taskbar', label: 'seat.page.taskbar', icon: PanelBottom, page: TaskbarPage },
   { path: 'sound', label: 'seat.page.sound', icon: Volume2, page: SoundPage },
   { path: 'power', label: 'seat.page.power', icon: Power, page: PowerPage },
   { path: 'keyboard', label: 'seat.page.keyboard', icon: Keyboard, page: LanguagePage },
@@ -96,7 +99,9 @@ export function Seat() {
   const beforeLogin = person.data.mode === 'ponistra' && !signedIn;
   const pages = beforeLogin
     ? SEAT_PAGES.filter(({ path }) => ['network', 'bluetooth', 'keyboard'].includes(path))
-    : SEAT_PAGES;
+    : SEAT_PAGES.filter(({ path }) => path !== 'taskbar' || signedIn);
+  if (!signedIn && pathname === '/settings/taskbar')
+    return <Navigate to={beforeLogin ? '/' : '/settings/appearance'} replace />;
   if (beforeLogin && !pages.some(({ path }) => pathname === `/settings/${path}`)) {
     return (
       <>

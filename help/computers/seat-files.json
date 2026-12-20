@@ -7,6 +7,6 @@
   "quiet": [],
   "describes": {
     "frontend/src/seat/files.tsx#FilesPage": "6325cc28e487",
-    "ponistra-os:agent/API.md#Seat": "bb02dc7a2a98"
+    "ponistra-os:agent/API.md#Seat": "25d6393a3321"
   }
 }

@@ -13,8 +13,13 @@ from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from apps.core.api import Refused, api, body, optional_id
+from apps.core.asyncdb import database
+from apps.documents.models import Node
+from apps.documents.views import live
 from apps.users import factors, sessions
 from apps.users.models import User, policy
+from apps.workspace.views import owns
 
 from . import link, seat
 from .machine import Refusal, _given, answering
@@ -72,6 +77,7 @@ def verify(request, computer: Computer):
         "account": link.account(person),
         "name": person.get_full_name() or person.email,
         "second_factor": second_factor,
+        "workspace": owns(person),
     }
     if given.get("code") is True:
         answer["code"] = _code(computer, person)
@@ -107,4 +113,34 @@ def session(request):
     ):
         start_session(request, found.user, backend="django.contrib.auth.backends.ModelBackend")
         sessions.started(request, "workstation", due=factors.owed(found.user))
+        request.session["workstation"] = str(found.computer_id)
     return HttpResponse(status=303, headers={"Location": _landing(request.GET.get("next"))})
+
+
+@database
+def _shortcut(request, pk):
+    computer_id = request.session.get("workstation")
+    member = (
+        Person.objects.select_related("computer")
+        .filter(user=request.user, computer_id=computer_id, computer__left_at__isnull=True)
+        .first()
+    )
+    if not member or not seat.workstation(member.computer):
+        raise Refused(403, "forbidden")
+    node, _ = live(request.user, pk)
+    if node.kind != Node.Kind.LINK or not node.href.startswith("https://"):
+        raise Refused(400, "invalid_link")
+    return member.computer, {"name": node.title[:40], "target": node.href}
+
+
+@api("POST")
+async def pin(request):
+    computer, shortcut = await _shortcut(request, optional_id(body(request).get("id")))
+    status, _, _ = await link.requested(
+        computer, "POST", "/v1/seat/taskbar/link", link.account(request.user), shortcut
+    )
+    if status == 422:
+        raise Refused(422, "taskbar_full")
+    if status != 204:
+        raise Refused(409, "taskbar_unavailable")
+    return JsonResponse({"pinned": True})

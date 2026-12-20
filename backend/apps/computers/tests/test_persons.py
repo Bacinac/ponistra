@@ -85,6 +85,7 @@ def test_a_workstation_checks_the_password_of_its_people_alone(desk):
         "account": "ana@example.com",
         "name": "Ana Anić",
         "second_factor": False,
+        "workspace": False,
     }
     Computer.objects.update(facts={})
     assert verified(token, account="ana@example.com", password=PASSWORD).status_code == 404
@@ -145,3 +146,38 @@ def test_an_expired_code_or_one_of_someone_who_left_opens_nothing(desk):
         browser = Client()
         browser.get("/api/computers/seat/session", {"code": code})
         assert browser.get("/api/auth/session").json()["user"] is None
+
+
+def test_a_link_is_pinned_only_on_the_signed_in_workstation(desk, monkeypatch, settings):
+    from apps.documents.launcher import added
+
+    _, made = desk
+    ana = person("ana@example.com")
+    settings.WORKSPACE = ana.user.email
+    member = Person.objects.create(computer=Computer.objects.get(), user=ana.user)
+    entry, _ = added(ana.user, "https://example.org", "Example", None)
+    answer = verified(made["token"], account=ana.user.email, password=PASSWORD, code=True)
+    assert answer.json()["workspace"] is True
+    browser = Client()
+    browser.get("/api/computers/seat/session", {"code": answer.json()["code"]})
+    calls = []
+
+    async def sent(computer, method, path, account, body):
+        calls.append((computer.pk, method, path, account, body))
+        return 204, "", b""
+
+    monkeypatch.setattr("apps.computers.link.requested", sent)
+    url = "/api/computers/seat/pin"
+    assert browser.post(url, {"id": str(entry.pk)}, content_type=JSON).status_code == 200
+    assert calls == [
+        (
+            member.computer_id,
+            "POST",
+            "/v1/seat/taskbar/link",
+            ana.user.email,
+            {"name": "Example", "target": "https://example.org"},
+        )
+    ]
+    member.delete()
+    assert browser.post(url, {"id": str(entry.pk)}, content_type=JSON).status_code == 403
+    assert len(calls) == 1

@@ -129,7 +129,10 @@ function Overview(known: ReturnType<typeof useSources>) {
       : spots;
     return (
       items.length > 0 && (
-        <section key={key} className="ponistra-card min-w-0 p-3 sm:p-4">
+        <section
+          key={key}
+          className="ponistra-card mb-4 inline-block w-full min-w-0 break-inside-avoid p-3 align-top sm:p-4"
+        >
           <h2 className="ponistra-section mb-2 truncate border-b border-line px-2 pb-3">{title}</h2>
           <ul className="flex flex-col">
             {items.map(({ href, icon: Icon, name, under, location, plain }) => {
@@ -161,13 +164,13 @@ function Overview(known: ReturnType<typeof useSources>) {
     );
   };
   return (
-    <div className="grid w-full max-w-5xl grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-4">
+    <div className="w-full max-w-5xl columns-[19rem] gap-4">
       {desktop && (
         <SearchField
           label={t('files.search')}
           value={query}
           onChange={setQuery}
-          className="col-span-full w-full max-w-sm"
+          className="mb-4 block w-full max-w-sm [column-span:all]"
         />
       )}
       {section(

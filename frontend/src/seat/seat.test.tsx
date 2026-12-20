@@ -626,3 +626,48 @@ test('the selected Bluetooth adapter owns the paired and nearby lists', async ()
   expect(screen.getByText('Piano')).toBeTruthy();
   expect(screen.queryByText('Headset')).toBeNull();
 });
+
+test('personal taskbar orders, removes and restores shortcuts only for the current profile', async () => {
+  localStorage.clear();
+  let bar = {
+    version: 5,
+    profile: ANA.profile,
+    personal: false,
+    apps: [
+      { id: 'p', name: 'Ponistra', kind: 'ponistra-path', target: '/' },
+      { id: '@browser', name: 'Browser', kind: 'browser', target: '' },
+    ],
+    available: [{ id: '@links', name: 'Links', kind: 'ponistra-path', target: '/links' }],
+  };
+  const changes: unknown[] = [];
+  serve({
+    'GET /v1/seat/person': () => ({ mode: 'ponistra', person: ANA }),
+    'GET /v1/seat/network': () => NETWORK,
+    'GET /v1/seat/locale': () => LOCALE,
+    'GET /v1/seat/taskbar': () => bar,
+    'PUT /v1/seat/taskbar/pins': async (req) => {
+      const change = await req.json();
+      changes.push(change);
+      if (change.order)
+        bar = { ...bar, personal: true, version: 6, apps: bar.apps.slice().reverse() };
+      if (change.toggle)
+        bar = {
+          ...bar,
+          version: 7,
+          apps: bar.apps.slice(1),
+          available: [...bar.available, bar.apps[0]],
+        };
+      return {};
+    },
+  });
+  const user = show('/settings/taskbar');
+  await user.click(await screen.findByRole('button', { name: 'Move up: Browser' }));
+  await user.click(await screen.findByRole('button', { name: 'Unpin from taskbar: Browser' }));
+  await screen.findByRole('button', { name: 'Pin to taskbar: Browser' });
+  await user.click(screen.getByRole('button', { name: 'Restore defaults' }));
+  expect(changes).toEqual([
+    { version: 5, order: ['@browser', 'p'] },
+    { version: 6, toggle: '@browser' },
+    { version: 7, reset: true },
+  ]);
+});

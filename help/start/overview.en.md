@@ -8,7 +8,7 @@ In the browser, Ponistra shows the bar of modules, the header with the search an
 
 ### Modules
 
-1. On the bar of modules ({t:rail.label}) choose {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} or {t:rail.files}. On a wide screen the bar is along the left edge, on a phone along the bottom, where {t:rail.calendar} is left out: it opens from {t:rail.calendar} beside the day's schedule on {t:rail.today}. The page's title, or a document's whole path, stands in the header beside its buttons while it fits there, and otherwise whole in a row of its own below them, as it always does on a phone. On Ponistra OS Desktop, use the taskbar to open {t:rail.files} in its own window. When {t:rail.files} is pinned, any pinned {t:rail.mail}, {t:rail.calendar} or {t:rail.projects} shortcuts also have their own windows and do not appear in the main window’s module bar. Selecting a shortcut again returns you to the open window.
+1. On the bar of modules ({t:rail.label}) choose {t:rail.today}, {t:rail.calendar}, {t:rail.mail}, {t:rail.chat} or {t:rail.files}. On a wide screen the bar is along the left edge, on a phone along the bottom, where {t:rail.calendar} is left out: it opens from {t:rail.calendar} beside the day's schedule on {t:rail.today}. The page's title, or a document's whole path, stands in the header beside its buttons while it fits there, and otherwise whole in a row of its own below them, as it always does on a phone. On Ponistra OS Desktop, shortcuts for {t:rail.files}, {t:rail.mail}, {t:rail.calendar}, {t:links.title} and {t:rail.projects} open separate windows. Choose your shortcuts in {t:seat.settings} → {t:computers.taskbar}.
 2. The Ponistra logo at the top of the bar leads to {t:rail.today}.
 3. A page that belongs to a module, as {t:rail.contacts} belongs to {t:rail.chat}, has the module's name before its title in the header, which takes you back to it.
 4. If you own a code workspace, the bar also holds {t:rail.projects}, [a page of projects and chats](help:agents/projects).
@@ -49,7 +49,7 @@ The number beside {t:rail.mail} shows the unread messages in the inboxes of your
 
 At the foot of the bar of modules the next event of today shows: {t:today.next}, its start time and how long until it, or {t:today.now} once it has begun. Pressing it opens that day in the calendar, and if the event has an online meeting, a {t:meeting.join} button is below it.
 
-At the foot of the left column stand the author, the version and the year. Pressing the author's name opens {t:about.title}.
+Select the version at the foot of the sidebar to open {t:about.title}.
 
 The column's width is remembered in the browser where you set it.
 

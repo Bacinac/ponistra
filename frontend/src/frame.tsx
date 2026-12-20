@@ -50,7 +50,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router';
-import { AboutDialog, Signature } from './about';
+import { AboutDialog, VersionButton } from './about';
 import { HelpButton, useHelpKey } from './helpKey';
 import { ApiError, patchJson } from './api';
 import { dayOf, linkOf, nextOf, untilText, useNow, useWindow } from './calendarData';
@@ -596,6 +596,7 @@ function FolderTree({
 }) {
   const { t } = useI18n();
   const { pathname } = useLocation();
+  const pins = useDesktopPins();
   const toTrash = useToTrash();
   const uploadTo = useUploadTo();
   const folders = folderSource(path, moveTo, uploadTo);
@@ -626,21 +627,24 @@ function FolderTree({
         <FilesGroups />
       </Suspense>
       <div className="my-2 h-px bg-line" />
-      {COLLECTIONS.map(({ to, end, icon: Icon, label }) =>
-        to === '/boards' ? (
-          <BoardsBranch key={to} source={boards} />
-        ) : (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={sideRow}
-            onClick={to === '/links' ? (event) => openLinks() && event.preventDefault() : undefined}
-          >
-            <Icon size={16} aria-hidden className="shrink-0 text-muted" />
-            {t(label)}
-          </NavLink>
-        ),
+      {COLLECTIONS.filter(({ to }) => to !== '/links' || !pins.includes('links')).map(
+        ({ to, end, icon: Icon, label }) =>
+          to === '/boards' ? (
+            <BoardsBranch key={to} source={boards} />
+          ) : (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={sideRow}
+              onClick={
+                to === '/links' ? (event) => openLinks() && event.preventDefault() : undefined
+              }
+            >
+              <Icon size={16} aria-hidden className="shrink-0 text-muted" />
+              {t(label)}
+            </NavLink>
+          ),
       )}
       <div className="my-2 h-px bg-line" />
       <DropLink to="/trash" onNodes={(ids) => toTrash.mutate(ids)}>
@@ -1276,8 +1280,15 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
   const focused = !visitor && desktop && desktop !== 'main' ? desktop : null;
   const home = focused ? desktopPaths[focused] : '/';
   const activeModule = MODULES.find(({ id }) => id === focused);
-  const WindowIcon = focused === 'projects' ? FolderKanban : (activeModule?.icon ?? FilesIcon);
-  const windowTitle = t(focused ? `rail.${focused}` : 'rail.today');
+  const WindowIcon =
+    focused === 'links'
+      ? Globe
+      : focused === 'projects'
+        ? FolderKanban
+        : (activeModule?.icon ?? FilesIcon);
+  const windowTitle = t(
+    focused === 'links' ? 'links.title' : focused ? `rail.${focused}` : 'rail.today',
+  );
   const navigate = useNavigate();
   const userId = useSession().data?.user?.id;
 
@@ -1419,7 +1430,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 )}
                 <div ref={setSide} className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2" />
                 <div className="shrink-0 px-4 pb-3">
-                  <Signature />
+                  <VersionButton />
                 </div>
               </div>
               <Splitter

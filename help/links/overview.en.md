@@ -4,6 +4,8 @@ Links are your saved web addresses, arranged in groups as tiles with an icon, a 
 
 ## How to use it
 
+Use {t:links.find} to search for a title, an address or a group. Select {t:favourites.title} to show favourites only. On Ponistra OS Desktop, right-click an HTTPS link and choose {t:seat.pins.pin}. The page shows “{t:links.pinned}”.
+
 ### A new link
 
 1. In the side column open [links](/links) and press {t:create.new}, then {t:create.link}.

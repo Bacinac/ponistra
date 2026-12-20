@@ -352,6 +352,7 @@ urlpatterns = [
     path("api/computers/self/sign-in", computer_machine.sign_in),
     path("api/computers/self/seat/verify", computer_persons.verify),
     path("api/computers/seat/session", computer_persons.session),
+    path("api/computers/seat/pin", computer_persons.pin),
     path("api/computers/<uuid:pk>", computers.computer),
     path("api/computers/<uuid:pk>/take", computers.taken_over),
     path("api/computers/<uuid:pk>/managers", computers.managers),

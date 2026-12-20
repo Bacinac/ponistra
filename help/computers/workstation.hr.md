@@ -17,8 +17,11 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 ### Programska traka
 
-1. Na programskoj traci prema zadanim su postavkama Ponistra, {t:rail.files}, {t:rail.mail} i {t:rail.calendar}. Upravitelj može odabrati druge aplikacije. Za pretraživanje po nazivu otvorite Aplikacije. Odaberite aplikaciju da otvorite njezin prozor. Konzola gosta otvara se u Ponistri.
-2. Vaše ime na programskoj traci otvara stranicu {t:seat.page.person}, vašu stranicu u postavkama radne stanice.
+1. Nakon prijave otvorite {t:seat.settings} pa {t:seat.page.taskbar}. U odjeljku {t:seat.pins.pinned} pomičite prečace strelicama. Na traci ima mjesta za 12 prečaca. Promjene se odmah spremaju za vaš račun na ovom računalu.
+2. U odjeljku {t:seat.pins.available} odaberite {t:seat.pins.pin}. Prečac možete i desnom tipkom miša prikvačiti iz izbornika aplikacija ili na traci odabrati {t:seat.pins.unpin}. Otvoreni prozori ostaju na traci do zatvaranja.
+3. {t:seat.pins.reset} vraća početni raspored za ovo računalo. Uz aplikacije upravitelja dostupni su {t:seat.pins.browser}, {t:links.title} i, ako imate radni prostor, {t:rail.projects}. U izborniku poveznice u {t:links.title} odaberite {t:seat.pins.pin} za njezinu HTTPS adresu.
+4. Ako se prikaže poruka „{t:seat.pins.changed}”, provjerite novi redoslijed prije ponavljanja radnje.
+5. Odaberite svoje inicijale na desnoj strani trake za {t:seat.page.person}.
 
 ### Zaključavanje i odjava
 

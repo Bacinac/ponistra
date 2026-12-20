@@ -4,7 +4,7 @@ The {t:about.title} window says what Ponistra offers, which version the installa
 
 ## How to use it
 
-1. Open the account menu in the right corner of the header and choose {t:about.title}. Pressing the author's name at the foot of the left column opens the same window.
+1. Open the account menu in the right corner of the header and choose {t:about.title}. Pressing the version at the foot of the left column opens the same window.
 2. Below the description is the list of what it offers, then the {t:status.version} the installation runs.
 3. Beside {t:about.contact} press the address to write to the author.
 4. {t:about.licenceLink} and {t:about.source} open the licence's text and the source code in a new tab.

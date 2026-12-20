@@ -186,7 +186,7 @@
   position: absolute;
   inset: auto 0 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 1cqw;
   background: var(--petrol-deep);
   padding: 0.6cqw;

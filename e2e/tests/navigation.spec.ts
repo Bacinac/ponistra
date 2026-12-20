@@ -310,20 +310,18 @@ test('the search box and the microphone stand in one place on every page, the pa
   }
 });
 
-test('the signature stands on one line at the foot of the side column and opens About, which writes to the author', async ({
+test('the version alone opens About at the foot of the sidebar', async ({
   page,
 }) => {
   const version = (await (await page.request.get('/api/version')).json()).version;
   const rail = page.getByRole('navigation', { name: 'Moduli' });
-  const author = page.getByRole('button', { name: 'Ivo Bošković' });
+  const signature = page.getByRole('button', { name: `v${version}`, exact: true });
   for (const to of ['/calendar', '/mail', '/chat', '/contacts', '/tasks', '/settings', '/']) {
     await page.goto(to);
-    await expect(author).toBeVisible();
-    await expect(rail.getByRole('button', { name: 'Ivo Bošković' })).toHaveCount(0);
+    await expect(signature).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ivo Bošković' })).toHaveCount(0);
   }
-  const signature = author.locator('..');
-  await expect(signature).toContainText(`v${version}`);
-  await expect(signature).toContainText(`© ${new Date().getFullYear()}`);
+  await expect(signature).toHaveText(`v${version}`);
   const box = (await signature.boundingBox())!;
   const within = (await rail.boundingBox())!;
   expect(box.height).toBeLessThan(30);
@@ -331,7 +329,7 @@ test('the signature stands on one line at the foot of the side column and opens 
   expect(await signature.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
     true,
   );
-  await author.click();
+  await signature.click();
   const about = page.getByRole('dialog', { name: 'O aplikaciji' });
   await expect(about).toContainText(version);
   const contact = about.getByRole('link', { name: 'ivo.boskovic.zg@gmail.com' });

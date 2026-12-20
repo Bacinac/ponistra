@@ -4,6 +4,8 @@ Poveznice su vaše spremljene web adrese, složene u grupe kao pločice s ikonom
 
 ## Kako se koristi
 
+U polju {t:links.find} potražite naziv, adresu ili grupu. Odaberite {t:favourites.title} za prikaz omiljenih poveznica. Na radnoj površini Ponistra OS Desktop desnom tipkom miša otvorite izbornik HTTPS poveznice pa odaberite {t:seat.pins.pin}. Potvrda glasi „{t:links.pinned}”.
+
 ### Nova poveznica
 
 1. U lijevom stupcu otvorite [poveznice](/links) i pritisnite {t:create.new}, zatim {t:create.link}.

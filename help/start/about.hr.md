@@ -4,7 +4,7 @@ Prozor {t:about.title} kaže što Ponistra nudi, koju inačicu instalacija pokre
 
 ## Kako se koristi
 
-1. Otvorite izbornik računa u desnom kutu zaglavlja i odaberite {t:about.title}. Isti prozor otvara pritisak na ime autora na dnu lijevog stupca.
+1. Otvorite izbornik računa u desnom kutu zaglavlja i odaberite {t:about.title}. Isti prozor otvara pritisak na inačicu na dnu bočne trake.
 2. Ispod opisa je popis mogućnosti, a zatim {t:status.version} koju instalacija pokreće.
 3. Uz {t:about.contact} pritisnite adresu da biste autoru napisali poruku.
 4. {t:about.licenceLink} i {t:about.source} otvaraju tekst licence i izvorni kod u novoj kartici.

@@ -7,6 +7,7 @@ export const desktopPaths = {
   mail: '/mail',
   calendar: '/calendar',
   projects: '/workspace',
+  links: '/links',
 } as const;
 
 export type Role = keyof typeof desktopPaths;
@@ -26,11 +27,12 @@ function launch(search: string): WindowState {
     typeof value === 'string' && Object.hasOwn(desktopPaths, value) ? (value as Role) : null;
   const pins: Role[] = [];
   if (role === 'main') {
-    pins.push('files');
     const list: unknown = name === null ? history.state?.ponistraPins : params.get('ponistraPins');
+    if (typeof list !== 'string' || !list.split(',').includes('no-files')) pins.push('files');
     if (typeof list === 'string')
       for (const id of list.split(',')) {
-        if (id === 'calendar' || id === 'mail' || id === 'projects') pins.push(id);
+        if (id === 'calendar' || id === 'mail' || id === 'projects' || id === 'links')
+          pins.push(id);
       }
   }
   return { role, pins };
@@ -42,13 +44,20 @@ export function DesktopWindow({ children }: { children: ReactNode }) {
   const [windowState] = useState(() => launch(search));
   useLayoutEffect(() => {
     const { role, pins } = windowState;
+    const encoded = (
+      role === 'main' && !pins.includes('files') ? ['no-files', ...pins] : pins
+    ).join(',');
     if (
       role &&
       history.state?.idx != null &&
-      (history.state.ponistraDesktop !== role || history.state.ponistraPins !== pins.join(','))
+      (history.state.ponistraDesktop !== role || history.state.ponistraPins !== encoded)
     )
       history.replaceState(
-        { ...history.state, ponistraDesktop: role, ponistraPins: pins.join(',') },
+        {
+          ...history.state,
+          ponistraDesktop: role,
+          ponistraPins: encoded,
+        },
         '',
       );
   }, [windowState, key]);

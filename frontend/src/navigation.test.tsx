@@ -113,6 +113,7 @@ test.each([
   ['calendar', 'Kalendar', '/calendar'],
   ['mail', 'Pošta', '/mail'],
   ['projects', 'Projekti', '/workspace'],
+  ['links', 'Poveznice', '/links'],
 ])('a separate %s window keeps its own home across links', async (role, title, home) => {
   serve(PAGES);
   const { settled } = open('/tasks?ponistraDesktop=' + role);

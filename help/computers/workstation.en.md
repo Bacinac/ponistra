@@ -17,8 +17,11 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 ### The taskbar
 
-1. By default, the taskbar shows Ponistra, {t:rail.files}, {t:rail.mail} and {t:rail.calendar}. The manager can choose other apps. Open Applications to search by name. Select an app to open its window. Guest consoles open in Ponistra.
-2. Your name on the taskbar opens {t:seat.page.person}, your page in the workstation's settings.
+1. After signing in, open {t:seat.settings} and choose {t:seat.page.taskbar}. Use the arrows in {t:seat.pins.pinned} to reorder up to 12 shortcuts. Changes are saved at once for your account on this computer.
+2. Choose {t:seat.pins.pin} under {t:seat.pins.available}. You can also right-click an app in Applications to pin it, or right-click its shortcut and choose {t:seat.pins.unpin}. An open window stays on the taskbar until closed.
+3. {t:seat.pins.reset} restores the starting layout for this computer. Alongside the manager’s apps you can open {t:seat.pins.browser}, {t:links.title} and, if you have a workspace, {t:rail.projects}. In {t:links.title}, choose {t:seat.pins.pin} from a link’s menu to pin its HTTPS address.
+4. If you see “{t:seat.pins.changed}”, check the new order before you repeat the action.
+5. Select your initials at the right of the taskbar for {t:seat.page.person}.
 
 ### Locking and signing out
 

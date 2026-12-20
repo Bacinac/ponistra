@@ -15,7 +15,7 @@
   "describes": {
     "frontend/src/filesPage.tsx#FilesPage": "69139ae5cb33",
     "frontend/src/filesTree.tsx#FilesGroups": "d654fedb49aa",
-    "frontend/src/filesPage.tsx#Overview": "12e2149d86f9",
+    "frontend/src/filesPage.tsx#Overview": "04c59fdce536",
     "frontend/src/filesPage.tsx#ConflictDialog": "0b5f485d498a",
     "frontend/src/files.tsx#FileBrowser": "d872d0f7506e",
     "frontend/src/filesParts.tsx#AddressBar": "d63c466c688c",
