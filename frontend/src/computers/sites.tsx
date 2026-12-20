@@ -575,10 +575,10 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   );
 }
 
-/** Every tab as narrow as a form but the map, which takes the page's width. */
+/** The map and editable device table need the full page width. */
 const narrow = (tabs: Tab[]): Tab[] =>
   tabs.map((tab) =>
-    tab.id === 'map'
+    tab.id === 'map' || tab.id === 'devices'
       ? tab
       : {
           ...tab,
@@ -2110,14 +2110,14 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
         }
       >
         {draft.devices.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="@container">
             <ChoiceList
               items={shown}
               idOf={(device) => device.mac}
               choice={choice}
               label={t('sites.devices')}
               shape="table"
-              className={table}
+              className={`${table} ponistra-devices`}
               head={
                 <>
                   {columns.map(([column, label]) => (
@@ -2148,7 +2148,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
             >
               {(device, { choosing }) => (
                 <>
-                  <td>
+                  <td data-field="title" data-label={t('sites.displayName')}>
                     <CellText
                       label={`${t('sites.displayName')}: ${device.name}`}
                       value={device.title ?? ''}
@@ -2156,7 +2156,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                       onCommit={(title) => edit(device, { title })}
                     />
                   </td>
-                  <td>
+                  <td data-field="name" data-label={t('sites.name')}>
                     <CellText
                       label={`${t('sites.name')}: ${device.name}`}
                       value={device.name}
@@ -2164,7 +2164,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                       onCommit={(name) => edit(device, { name: name.toLowerCase() })}
                     />
                   </td>
-                  <td>
+                  <td data-field="address" data-label={t('sites.fixedAddress')}>
                     <FixedCell
                       draft={draft}
                       device={device}
@@ -2173,7 +2173,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                       onCommit={(address) => edit(device, { address })}
                     />
                   </td>
-                  <td>
+                  <td data-field="mac" data-label={t('sites.mac')}>
                     <CellText
                       label={`${t('sites.mac')}: ${device.name}`}
                       value={device.mac}
@@ -2181,7 +2181,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                       onCommit={(mac) => edit(device, { mac: mac.toLowerCase() })}
                     />
                   </td>
-                  <td>
+                  <td data-field="segment" data-label={t('sites.segment')}>
                     <Select
                       density="small"
                       aria-label={`${t('sites.segment')}: ${device.name}`}
@@ -2207,7 +2207,7 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
                       ))}
                     </Select>
                   </td>
-                  <td>
+                  <td data-field="access" data-label={t('sites.everywhere')}>
                     <Check
                       className="justify-center"
                       label={
@@ -2307,11 +2307,12 @@ function CellText({
     if (now !== value) onCommit(now);
   };
   return (
-    <Input
-      density="small"
+    <TextArea
+      rows={1}
+      spellCheck={false}
       aria-label={label}
       value={typed}
-      onChange={(event) => setTyped(event.target.value)}
+      onChange={(event) => setTyped(event.target.value.replace(/[\r\n]+/g, ' '))}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
@@ -2322,7 +2323,7 @@ function CellText({
       }}
       aria-invalid={invalid || undefined}
       disabled={disabled}
-      className="w-full min-w-0"
+      className="block field-sizing-content w-full min-w-0 resize-none px-2 py-1 text-sm [overflow-wrap:anywhere]"
     />
   );
 }
