@@ -24,14 +24,15 @@ import {
 } from 'react-router';
 import { ApiError } from '../api';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
-import { ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
+import { SearchField } from '../searchField';
+import { Close, ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
 import { Headed, inline } from '../headed';
 import { PageHead } from '../pageHead';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/api';
 import { Pill, table, useFormats } from '../machines/parts';
-import { Button, Check, Input, Select, Tabs, TextArea, type Tab } from '../controls';
+import { Button, Check, Input, LinkButton, Select, Tabs, TextArea, type Tab } from '../controls';
 import { sideRow } from '../styles';
 import {
   computerApi,
@@ -2530,10 +2531,74 @@ const ENDS = {
 function Left({ expires, kind }: { expires: string; kind: keyof typeof ENDS }) {
   const { t, formatNumber } = useI18n();
   const days = Math.floor((Date.parse(expires) - Date.now()) / DAY);
-  const tone = days <= ENDS[kind].critical ? 'bad' : days <= ENDS[kind].warning ? 'stopped' : 'ok';
+  const color =
+    days <= ENDS[kind].critical
+      ? 'text-danger'
+      : days <= ENDS[kind].warning
+        ? 'text-stopped'
+        : 'text-accent';
   return (
-    <Pill tone={tone}>{days < 0 ? t('sites.expiry.expired') : `${formatNumber(days)} d`}</Pill>
+    <span className={`whitespace-nowrap font-medium tabular-nums ${color}`}>
+      {days < 0 ? t('sites.expiry.expired') : `${formatNumber(days)} d`}
+    </span>
   );
+}
+
+function CertificateNames({ name, names }: { name: string; names: string[] }) {
+  const { t, formatNumber } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+  if (!names.length || (names.length === 1 && names[0] === name)) return null;
+  const matches = names.filter((each) => each.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <>
+      <LinkButton className="text-xs" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {t('sites.names')} ({formatNumber(names.length)})
+      </LinkButton>
+      {open && (
+        <Modal heading={name} onClose={close}>
+          <SearchField
+            label={t('sites.search.names')}
+            value={query}
+            onChange={setQuery}
+            className="block"
+          />
+          <ul className="max-h-[45dvh] divide-y divide-line overflow-y-auto text-sm [overflow-wrap:anywhere]">
+            {matches.map((item) => (
+              <li className="py-2" key={item}>
+                {item}
+              </li>
+            ))}
+          </ul>
+          {!matches.length && (
+            <p role="status" className="text-sm text-muted">
+              {t('find.none')}
+            </p>
+          )}
+          <div className="flex justify-end">
+            <Close />
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function expiryRows(data: SiteExpiry) {
+  const rows = [
+    ...(data.domain ? [{ ...data.domain, kind: 'domain' as const }] : []),
+    ...data.certificates.map((each) => ({ ...each, kind: 'certificate' as const })),
+  ];
+  rows.sort(
+    (a, b) =>
+      (a.expires ? Date.parse(a.expires) : Infinity) -
+      (b.expires ? Date.parse(b.expires) : Infinity),
+  );
+  return [...data.missing.map((each) => ({ ...each, kind: 'missing' as const })), ...rows];
 }
 
 /** What the site publishes and when each part ends: its domain's registration and the
@@ -2556,75 +2621,66 @@ function Expiry({ site, nameOf }: { site: Site; nameOf: (id: string) => string }
         </p>
       )}
       {data && (
-        <table className={table}>
-          <thead>
-            <tr>
-              <th>{t('sites.publicName')}</th>
-              <th>{t('sites.expiry.kind')}</th>
-              <th>{t('sites.expiry.expires')}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {data.domain && (
+        <div className="@container">
+          <table
+            className={`${table} [&_th:last-child]:pr-0 [&_td:last-child]:pr-0 [&_th:nth-child(n+3)]:text-right @max-lg:[&_tr]:grid @max-lg:[&_tr]:grid-cols-[minmax(0,1fr)_auto] @max-lg:[&_tr]:gap-x-2 @max-lg:[&_tr]:py-2 @max-lg:[&_td]:p-0 @max-lg:[&_th]:p-0`}
+          >
+            <thead>
               <tr>
-                <td>{data.domain.name}</td>
-                <td>
-                  {t('sites.expiry.domain')}
-                  {data.domain.registrar && (
-                    <span className="ml-2 text-xs text-muted">{data.domain.registrar}</span>
-                  )}
-                </td>
-                {data.domain.expires ? (
-                  <>
-                    <td className="tabular-nums">{formatDate(data.domain.expires)}</td>
-                    <td>
-                      <Left expires={data.domain.expires} kind="domain" />
+                <th>{t('sites.publicName')}</th>
+                <th className="@max-lg:sr-only">{t('sites.expiry.kind')}</th>
+                <th>{t('sites.expiry.expires')}</th>
+                <th className="@max-lg:sr-only">{t('sites.expiry.left')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {expiryRows(data).map((each) => {
+                const domain = each.kind === 'domain';
+                const detail = domain ? each.registrar : each.computers.map(nameOf).join(', ');
+                return (
+                  <tr key={`${each.kind}:${each.name}`}>
+                    <td className="[overflow-wrap:anywhere]">
+                      <div className="flex flex-wrap items-baseline gap-x-3">
+                        <span className="font-medium">{each.name}</span>
+                        {each.kind === 'certificate' && (
+                          <CertificateNames name={each.name} names={each.serves} />
+                        )}
+                      </div>
                     </td>
-                  </>
-                ) : (
-                  <td colSpan={2} className="text-muted">
-                    {t(`sites.expiry.error.${data.domain.error || 'no_expiry'}`)}
-                  </td>
-                )}
-              </tr>
-            )}
-            {data.certificates.map((each) => (
-              <tr key={each.name}>
-                <td>
-                  {each.name}
-                  {each.serves.length > 0 && (
-                    <span className="block text-xs text-muted">{each.serves.join(', ')}</span>
-                  )}
-                </td>
-                <td>
-                  {t('sites.expiry.certificate')}
-                  <span className="ml-2 text-xs text-muted">
-                    {each.computers.map(nameOf).join(', ')}
-                  </span>
-                </td>
-                <td className="tabular-nums">{formatDate(each.expires)}</td>
-                <td>
-                  <Left expires={each.expires} kind="certificate" />
-                </td>
-              </tr>
-            ))}
-            {data.missing.map((each) => (
-              <tr key={`missing:${each.name}`}>
-                <td>{each.name}</td>
-                <td>
-                  {t('sites.expiry.certificate')}
-                  <span className="ml-2 text-xs text-muted">
-                    {each.computers.map(nameOf).join(', ')}
-                  </span>
-                </td>
-                <td colSpan={2}>
-                  <Pill tone="bad">{t('sites.expiry.missing')}</Pill>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                    <td className="[overflow-wrap:anywhere] @max-lg:col-start-1 @max-lg:row-start-2 @max-lg:text-xs @max-lg:text-muted">
+                      {t(domain ? 'sites.expiry.domain' : 'sites.expiry.certificate')}
+                      {detail && <span className="block text-xs text-muted">{detail}</span>}
+                    </td>
+                    {each.kind === 'missing' ? (
+                      <td
+                        colSpan={2}
+                        className="text-right font-medium text-danger @max-lg:col-start-2 @max-lg:row-span-2 @max-lg:max-w-32"
+                      >
+                        {t('sites.expiry.missing')}
+                      </td>
+                    ) : each.expires ? (
+                      <>
+                        <td className="whitespace-nowrap text-right tabular-nums @max-lg:col-start-2 @max-lg:row-start-1">
+                          <time dateTime={each.expires}>{formatDate(each.expires)}</time>
+                        </td>
+                        <td className="text-right @max-lg:col-start-2 @max-lg:row-start-2">
+                          <Left expires={each.expires} kind={each.kind} />
+                        </td>
+                      </>
+                    ) : (
+                      <td
+                        colSpan={2}
+                        className="text-right text-muted @max-lg:col-start-2 @max-lg:row-span-2 @max-lg:max-w-32"
+                      >
+                        {t(`sites.expiry.error.${(domain && each.error) || 'no_expiry'}`)}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </Headed>
   );

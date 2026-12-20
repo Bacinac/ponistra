@@ -1113,6 +1113,7 @@ export const en: Record<MessageKey, string> = {
   'sites.internet.failed': 'Test failed',
   'sites.internet.outdated': 'Update Ponistra OS to see the internet speed',
   'sites.expiry': 'Expiry',
+  'sites.expiry.left': 'Time left',
   'sites.expiry.kind': 'Kind',
   'sites.expiry.expires': 'Expires',
   'sites.expiry.expired': 'Expired',

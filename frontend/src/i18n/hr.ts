@@ -1109,6 +1109,7 @@ export const hr = {
   'sites.internet.failed': 'Test nije uspio',
   'sites.internet.outdated': 'Ažurirajte Ponistra OS da biste vidjeli brzinu interneta',
   'sites.expiry': 'Istek',
+  'sites.expiry.left': 'Preostalo',
   'sites.expiry.kind': 'Vrsta',
   'sites.expiry.expires': 'Istječe',
   'sites.expiry.expired': 'Istekao',

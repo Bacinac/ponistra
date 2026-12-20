@@ -1005,7 +1005,12 @@ test("a site's publishing tells when its domain and each certificate end", async
     'GET /api/network/sites/3/expiry': () => ({
       domain: { name: 'example.org', expires: at(20), registrar: 'Registrar', error: '' },
       certificates: [
-        { name: '*.example.org', expires: at(2), computers: [PRD], serves: ['nvr.example.org'] },
+        {
+          name: '*.example.org',
+          expires: at(2),
+          computers: [PRD],
+          serves: ['nvr.example.org', 'mail.example.org'],
+        },
       ],
       missing: [{ name: 'cam.example.org', computers: [PRD] }],
       unread: [],
@@ -1017,11 +1022,18 @@ test("a site's publishing tells when its domain and each certificate end", async
   const section = await screen.findByRole('region', { name: 'Istek' });
   const rows = await within(section).findAllByRole('row');
   expect(rows.map((row) => row.textContent)).toEqual([
-    'Javno imeVrstaIstječe',
-    expect.stringMatching(/^example\.orgRegistracija domeneRegistrar.+20 d$/),
-    expect.stringMatching(/^\*\.example\.orgnvr\.example\.orgCertifikatprd.+2 d$/),
+    'Javno imeVrstaIstječePreostalo',
     'cam.example.orgCertifikatprdNema certifikata',
+    expect.stringMatching(/^\*\.example\.orgDNS imena\s*\(2\)Certifikatprd.+2 d$/),
+    expect.stringMatching(/^example\.orgRegistracija domeneRegistrar.+20 d$/),
   ]);
+  await user.click(within(section).getByRole('button', { name: 'DNS imena (2)' }));
+  const names = within(await screen.findByRole('dialog', { name: '*.example.org' }));
+  expect(names.getAllByRole('listitem')).toHaveLength(2);
+  await user.type(names.getByRole('searchbox'), 'NVR');
+  expect(names.getByRole('listitem').textContent).toBe('nvr.example.org');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(within(section).getByRole('alert').textContent).toBe(
     'Ažurirajte Ponistra OS da biste vidjeli certifikat svakog imena: prd',
   );
