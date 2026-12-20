@@ -1465,7 +1465,7 @@ export function FileBrowser({
               setGlance(null);
             }}
             onKeyDown={keys}
-            className={`flex min-h-full w-full flex-col gap-3 rounded ${desk ? '' : 'max-w-5xl'} ${area.over || over === '' ? 'outline-2 -outline-offset-2 outline-dashed outline-muted' : ''}`}
+            className={`flex min-h-full w-full flex-col gap-3 rounded ${desk ? 'px-2 pb-2 sm:px-3 sm:pb-3' : 'max-w-5xl'} ${area.over || over === '' ? 'outline-2 -outline-offset-2 outline-dashed outline-muted' : ''}`}
           >
             <div
               className="flex min-w-0 items-center gap-2"

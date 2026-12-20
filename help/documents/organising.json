@@ -9,7 +9,7 @@
     "tree.actions"
   ],
   "describes": {
-    "frontend/src/files.tsx#FileBrowser": "e198deacc1b2",
+    "frontend/src/files.tsx#FileBrowser": "d872d0f7506e",
     "frontend/src/ponistraFiles.tsx#More": "73ba290b1155",
     "frontend/src/dialogs.tsx#MoveDialog": "d9fc2a9383aa",
     "frontend/src/dialogs.tsx#CopyDialog": "d185b4dc6396",

@@ -710,7 +710,7 @@ export function FilesPage() {
                   <section
                     key={`${index}:${pane.source}`}
                     aria-label={source?.name ?? pane.source}
-                    className={`ponistra-card flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2 sm:p-3 ${twin && focused ? 'ring-2 ring-focus' : ''}`}
+                    className={`ponistra-card flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden ${twin && focused ? 'ring-2 ring-focus' : ''}`}
                   >
                     {!source ? (
                       <p className="text-sm text-danger">{t('error.not_found')}</p>
@@ -725,7 +725,7 @@ export function FilesPage() {
                         onDirty={focused ? setDirty : undefined}
                         frame={({ actions, primary, panel, children }) => (
                           <>
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-2 px-2 pt-2 sm:px-3 sm:pt-3">
                               {actions}
                               {primary}
                             </div>
