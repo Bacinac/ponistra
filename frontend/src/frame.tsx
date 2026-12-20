@@ -1278,6 +1278,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
   const { key, pathname } = useLocation();
   const desktop = useDesktop();
   const focused = !visitor && desktop && desktop !== 'main' ? desktop : null;
+  const columnless = focused === 'links';
   const home = focused ? desktopPaths[focused] : '/';
   const activeModule = MODULES.find(({ id }) => id === focused);
   const WindowIcon =
@@ -1411,34 +1412,40 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                   className={`order-last md:order-first md:flex ${chrome.sided ? 'hidden' : 'flex'}`}
                 />
               )}
-              <div
-                style={foldersStyle}
-                className="hidden w-(--folders) max-w-[30%] shrink-0 flex-col md:flex"
-              >
-                {focused ? (
-                  <Link
-                    to={home}
-                    className="flex h-12 shrink-0 items-center gap-2 px-4 font-semibold hover:bg-hover"
-                  >
-                    <WindowIcon size={18} aria-hidden className="text-accent" />
-                    {windowTitle}
-                  </Link>
-                ) : (
-                  <div className="ponistra-wordmark flex h-12 min-w-0 shrink-0 items-center px-4">
-                    <span className="truncate text-lg font-semibold tracking-tight">Ponistra</span>
+              {!columnless && (
+                <div
+                  style={foldersStyle}
+                  className="hidden w-(--folders) max-w-[30%] shrink-0 flex-col md:flex"
+                >
+                  {focused ? (
+                    <Link
+                      to={home}
+                      className="flex h-12 shrink-0 items-center gap-2 px-4 font-semibold hover:bg-hover"
+                    >
+                      <WindowIcon size={18} aria-hidden className="text-accent" />
+                      {windowTitle}
+                    </Link>
+                  ) : (
+                    <div className="ponistra-wordmark flex h-12 min-w-0 shrink-0 items-center px-4">
+                      <span className="truncate text-lg font-semibold tracking-tight">
+                        Ponistra
+                      </span>
+                    </div>
+                  )}
+                  <div ref={setSide} className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2" />
+                  <div className="shrink-0 px-4 pb-3">
+                    <VersionButton />
                   </div>
-                )}
-                <div ref={setSide} className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2" />
-                <div className="shrink-0 px-4 pb-3">
-                  <VersionButton />
                 </div>
-              </div>
-              <Splitter
-                column={FOLDERS}
-                width={folders}
-                onWidth={setFolders}
-                className={`hidden md:flex ${SIDE_SEPARATOR}`}
-              />
+              )}
+              {!columnless && (
+                <Splitter
+                  column={FOLDERS}
+                  width={folders}
+                  onWidth={setFolders}
+                  className={`hidden md:flex ${SIDE_SEPARATOR}`}
+                />
+              )}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="shrink-0 border-b border-line md:border-b-0">
                   <header

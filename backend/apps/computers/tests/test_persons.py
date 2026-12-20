@@ -1,4 +1,5 @@
 import base64
+import io
 import time
 from datetime import timedelta
 
@@ -7,9 +8,12 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
+from apps.blobs import store
 from apps.computers.models import Computer, Person, SeatCode
 from apps.computers.tests.test_computers import DESKTOP, administrator, enrolled, signed
 from apps.core.sealed import opened, seal
+from apps.documents.models import Node
+from apps.documents.tests.test_links import png
 from apps.journal.models import Entry
 from apps.users import factors
 from apps.users.models import Authenticator, Policy
@@ -178,6 +182,11 @@ def test_a_link_is_pinned_only_on_the_signed_in_workstation(desk, monkeypatch, s
             {"name": "Example", "target": "https://example.org"},
         )
     ]
+    drawn = png(64)
+    Node.objects.filter(pk=entry.pk).update(icon=store.put(io.BytesIO(drawn)))
+    assert browser.post(url, {"id": str(entry.pk)}, content_type=JSON).status_code == 200
+    assert calls[1][4]["icon"] == "data:image/png;base64," + base64.b64encode(drawn).decode()
+    calls.pop()
     member.delete()
     assert browser.post(url, {"id": str(entry.pk)}, content_type=JSON).status_code == 403
     assert len(calls) == 1

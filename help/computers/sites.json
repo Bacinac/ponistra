@@ -23,6 +23,8 @@
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "8eaf492db231",
     "frontend/src/computers/sites.tsx#Segments": "1ccfd8a04dda",
+    "frontend/src/computers/sites.tsx#Connectors": "8396a05328f3",
+    "frontend/src/computers/sites.tsx#OnNetwork": "0a963e0b9b8a",
     "frontend/src/computers/sites.tsx#Devices": "b6233e82415e",
     "frontend/src/computers/sites.tsx#Services": "de51285513e1",
     "backend/apps/network/sites.py#checked": "829ed27b43dc",

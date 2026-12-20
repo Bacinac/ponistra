@@ -634,7 +634,7 @@ test('personal taskbar orders, removes and restores shortcuts only for the curre
     profile: ANA.profile,
     personal: false,
     apps: [
-      { id: 'p', name: 'Ponistra', kind: 'ponistra-path', target: '/' },
+      { id: 'p', name: 'Ponistra', kind: 'ponistra-path', target: '/', fixed: true },
       { id: '@browser', name: 'Browser', kind: 'browser', target: '' },
     ],
     available: [{ id: '@links', name: 'Links', kind: 'ponistra-path', target: '/links' }],
@@ -661,6 +661,9 @@ test('personal taskbar orders, removes and restores shortcuts only for the curre
     },
   });
   const user = show('/settings/taskbar');
+  expect(
+    await screen.findByRole('button', { name: 'Unpin from taskbar: Ponistra' }),
+  ).toHaveProperty('disabled', true);
   await user.click(await screen.findByRole('button', { name: 'Move up: Browser' }));
   await user.click(await screen.findByRole('button', { name: 'Unpin from taskbar: Browser' }));
   await screen.findByRole('button', { name: 'Pin to taskbar: Browser' });

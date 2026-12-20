@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.access.tests.test_access import JSON, person
 from apps.computers import faults, holding, link, seat, streams, summary
 from apps.computers.models import Code, Computer, Opening, Taskbar
+from apps.documents import links
 from apps.health.faults import settle
 from apps.identity import tokens
 from apps.identity.models import Application
@@ -341,7 +342,14 @@ def test_an_administrator_takes_over_a_computer_nobody_manages():
 
 
 @pytest.mark.django_db
-def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices():
+def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices(monkeypatch, caplog):
+    looked = []
+
+    def site_icon(href):
+        looked.append(href)
+        return None if "dark" in href else b"\x89PNG"
+
+    monkeypatch.setattr(links, "site_icon", site_icon)
     staff = administrator()
     made = enrolled(staff)
     ana = person("Ana@Example.com")
@@ -368,8 +376,13 @@ def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices():
     ):
         answer = staff.patch(address, {"taskbar": wrong}, content_type=JSON)
         assert answer.json() == {"error": "invalid_taskbar"}, wrong
-    staff.patch(address, {"taskbar": [MAIL, PLAYER]}, content_type=JSON)
-    assert Computer.objects.get().taskbar == [MAIL, PLAYER]
+    dark = {"id": "dark", "name": "Dark", "kind": "url", "target": "https://dark.example"}
+    icon = "data:image/png;base64," + base64.b64encode(b"\x89PNG").decode()
+    for _ in range(2):
+        staff.patch(address, {"taskbar": [MAIL, PLAYER, dark]}, content_type=JSON)
+        assert Computer.objects.get().taskbar == [MAIL, {**PLAYER, "icon": icon}, dark]
+    assert sorted(looked) == [dark["target"], dark["target"], PLAYER["target"]]
+    assert caplog.messages.count("taskbar: no icon found for https://dark.example") == 2
     staff.patch(address, {"taskbar": None}, content_type=JSON)
     assert Computer.objects.get().taskbar is None
 
@@ -631,7 +644,8 @@ async def _answered(agent: Agent, status: int = 204) -> dict:
 
 @pytest.mark.anyio
 @pytest.mark.django_db(transaction=True)
-async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
+async def test_a_workstation_catches_up_when_it_links_and_hears_every_change(monkeypatch):
+    monkeypatch.setattr(links, "site_icon", lambda href: b"\x89PNG")
     staff = await sync_to_async(administrator)()
     made = await sync_to_async(enrolled)(staff)
     browser = AsyncClient()
@@ -652,7 +666,8 @@ async def test_a_workstation_catches_up_when_it_links_and_hears_every_change():
 
         async def answering():
             frame = await agent.frame()
-            assert frame["body"] == {"apps": [PLAYER]}
+            icon = "data:image/png;base64," + base64.b64encode(b"\x89PNG").decode()
+            assert frame["body"] == {"apps": [{**PLAYER, "icon": icon}]}
             agent.say({"type": "response", "id": frame["id"], "status": 204})
 
         tg.start_soon(answering)

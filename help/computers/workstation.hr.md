@@ -18,7 +18,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 ### Programska traka
 
 1. Nakon prijave otvorite {t:seat.settings} pa {t:seat.page.taskbar}. U odjeljku {t:seat.pins.pinned} pomičite prečace strelicama. Na traci ima mjesta za 12 prečaca. Promjene se odmah spremaju za vaš račun na ovom računalu.
-2. U odjeljku {t:seat.pins.available} odaberite {t:seat.pins.pin}. Prečac možete i desnom tipkom miša prikvačiti iz izbornika aplikacija ili na traci odabrati {t:seat.pins.unpin}. Otvoreni prozori ostaju na traci do zatvaranja.
+2. U odjeljku {t:seat.pins.available} odaberite {t:seat.pins.pin}. Prečac možete i desnom tipkom miša prikvačiti iz izbornika aplikacija ili na traci odabrati {t:seat.pins.unpin}. Ponistra i {t:rail.files} uvijek ostaju prikvačeni. Otvoreni prozori ostaju na traci do zatvaranja.
 3. {t:seat.pins.reset} vraća početni raspored za ovo računalo. Uz aplikacije upravitelja dostupni su {t:seat.pins.browser}, {t:links.title} i, ako imate radni prostor, {t:rail.projects}. U izborniku poveznice u {t:links.title} odaberite {t:seat.pins.pin} za njezinu HTTPS adresu.
 4. Ako se prikaže poruka „{t:seat.pins.changed}”, provjerite novi redoslijed prije ponavljanja radnje.
 5. Odaberite svoje inicijale na desnoj strani trake za {t:seat.page.person}.
@@ -57,6 +57,7 @@ Dok radna stanica nije spojena na Ponistru, ne traži prijavu, a zaključani zas
 
 - [Pozadine](help:computers/seat-appearance)
 - [Miš i dodirna ploha](help:computers/seat-mouse)
+- [Prozori na radnoj stanici](help:computers/seat-windows)
 - [Pomoć na daljinu](help:computers/remote-help)
 - [Mreža na radnoj stanici](help:computers/seat-network)
 - [Ponistra OS](help:computers/ponistra-os)

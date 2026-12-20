@@ -54,7 +54,7 @@ Bez Ponistre poslužitelj radi dalje s onim što je zadnje imao, gostima, sigurn
 ## Ograničenja
 
 - Ponistra OS se ne nudi bez Ponistre.
-- Nije puna radna površina s trgovinom aplikacija: radna stanica otvara Ponistru i aplikacije koje joj Ponistra prikvači.
+- Nije puna radna površina s trgovinom aplikacija: radna stanica otvara Ponistru, preglednik i prečace na svojoj programskoj traci, koje zadaje ured, a svaka ih osoba može složiti po svom.
 - Poslužitelj ne vozi vlastiti Docker ni grafiku; Docker radi unutar gosta.
 
 ## Povezano

@@ -27,6 +27,7 @@ interface Shortcut {
   kind: string;
   name: string;
   target: string;
+  fixed?: boolean;
 }
 interface Bar {
   version: number;
@@ -101,7 +102,7 @@ export function TaskbarPage() {
         <IconButton
           label={`${action}: ${name}`}
           title={action}
-          disabled={pending || (!pinned && order.length >= MAX_PINS)}
+          disabled={pending || (pinned ? !!app.fixed : order.length >= MAX_PINS)}
           onClick={() => save({ toggle: app.id })}
         >
           {pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}

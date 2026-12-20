@@ -1,14 +1,15 @@
-import { Download, PackageCheck, RefreshCw, RotateCcw } from 'lucide-react';
+import { CircuitBoard, Download, PackageCheck, RefreshCw, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Deployment } from '../machines/api';
 import { Fact, Facts, Pill, Problem, useFormats } from '../machines/parts';
-import type { Updates } from './api';
-import { Page, Unread, useAction, useSetting } from './rows';
+import type { Firmware, FirmwareDevice, Updates } from './api';
+import { Page, Row, Unread, useAction, useSetting } from './rows';
 import { Button } from '../controls';
 
 const UPDATES = ['seat', 'updates'] as const;
+const FIRMWARE = ['seat', 'firmware'] as const;
 
 function version(deployment: Deployment | null) {
   if (!deployment) return '—';
@@ -18,16 +19,28 @@ function version(deployment: Deployment | null) {
 export function UpdatesPage() {
   const { t } = useI18n();
   const updates = useSetting<Updates>('updates');
+  const firmware = useSetting<Firmware>('firmware', 10000);
+  const pending = !!firmware.data?.devices.some((device) => device.pending);
   return (
     <Page title={t('seat.page.updates')}>
-      {updates.data ? <UpdatesParts updates={updates.data} /> : <Unread error={updates.error} />}
+      {updates.data ? (
+        <UpdatesParts updates={updates.data} pending={pending} />
+      ) : (
+        <Unread error={updates.error} />
+      )}
+      {firmware.data ? (
+        <FirmwareParts firmware={firmware.data} />
+      ) : (
+        <Headed icon={CircuitBoard} heading={t('seat.firmware')}>
+          <Unread error={firmware.error} />
+        </Headed>
+      )}
     </Page>
   );
 }
 
-function UpdatesParts({ updates }: { updates: Updates }) {
+function UpdatesParts({ updates, pending }: { updates: Updates; pending: boolean }) {
   const { t } = useI18n();
-  const format = useFormats();
   const start = useAction(UPDATES);
   const { job, booted, staged, available } = updates;
   const running = !!job && !job.finished_at;
@@ -74,29 +87,149 @@ function UpdatesParts({ updates }: { updates: Updates }) {
               : t('machine.channel.pinned')}
           </Fact>
         </Facts>
-        {job && (
-          <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
-            <Pill tone={job.error ? 'bad' : running ? 'quiet' : 'ok'}>
-              {t(
-                running
-                  ? 'machine.job.running'
-                  : job.error
-                    ? 'machine.job.error'
-                    : 'machine.job.ok',
-              )}
-            </Pill>
-            <span>{t(`machine.image.job.${job.action}`)}</span>
-            <span className="text-muted">
-              {format.date(job.started_at)}
-              {job.finished_at && ` – ${format.date(job.finished_at)}`}
-            </span>
-            {job.error && <span className="text-danger">{job.error}</span>}
-          </p>
-        )}
+        {job && <JobLine job={job} action={t(`machine.image.job.${job.action}`)} />}
         <Problem message={start.message} />
       </Headed>
-      {staged && <Restart busy={busy} />}
+      {(staged || pending) && <Restart busy={busy} />}
     </>
+  );
+}
+
+/** Where the last job of a section stands. */
+function JobLine({
+  job,
+  action,
+}: {
+  job: { started_at: string; finished_at: string | null; error?: string };
+  action: string;
+}) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const running = !job.finished_at;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
+      <Pill tone={job.error ? 'bad' : running ? 'quiet' : 'ok'}>
+        {t(running ? 'machine.job.running' : job.error ? 'machine.job.error' : 'machine.job.ok')}
+      </Pill>
+      <span>{action}</span>
+      <span className="text-muted">
+        {format.date(job.started_at)}
+        {job.finished_at && ` – ${format.date(job.finished_at)}`}
+      </span>
+      {job.error && <span className="text-danger">{job.error}</span>}
+    </p>
+  );
+}
+
+function FirmwareParts({ firmware }: { firmware: Firmware }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState<string | null>(null);
+  const check = useAction(FIRMWARE);
+  const { job, devices } = firmware;
+  const running = !!job && !job.finished_at;
+  const busy = running || check.isPending;
+  return (
+    <Headed
+      icon={CircuitBoard}
+      heading={t('seat.firmware')}
+      action={
+        <Button disabled={busy} onClick={() => check.mutate({ path: 'firmware/check', body: {} })}>
+          <RefreshCw
+            size={16}
+            aria-hidden
+            className={running && job.action === 'check' ? 'animate-spin' : ''}
+          />
+          {t('machine.image.check')}
+        </Button>
+      }
+    >
+      {job && <JobLine job={job} action={t(`seat.firmware.job.${job.action}`)} />}
+      <Problem message={check.message} />
+      {devices.length ? (
+        <ul className="flex flex-col gap-2">
+          {devices.map((device) => (
+            <FirmwareRow
+              key={device.id}
+              device={device}
+              busy={busy}
+              open={open === device.id}
+              onToggle={() => setOpen((shown) => (shown === device.id ? null : device.id))}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{t('seat.firmware.none')}</p>
+      )}
+    </Headed>
+  );
+}
+
+function FirmwareRow({
+  device,
+  busy,
+  open,
+  onToggle,
+}: {
+  device: FirmwareDevice;
+  busy: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  const update = useAction(FIRMWARE, () => setAsking(false));
+  const install = () => update.mutate({ path: 'firmware/update', body: { device: device.id } });
+  return (
+    <Row
+      icon={CircuitBoard}
+      name={device.name}
+      state={device.version}
+      marks={
+        device.pending ? (
+          <Pill tone="quiet">{t('seat.firmware.pending')}</Pill>
+        ) : (
+          device.update && <Pill tone="ok">{t('seat.firmware.available')}</Pill>
+        )
+      }
+      open={open}
+      onToggle={onToggle}
+    >
+      <Facts>
+        {device.vendor && <Fact label="seat.firmware.vendor">{device.vendor}</Fact>}
+        <Fact label="seat.firmware.installed">{device.version}</Fact>
+        {device.update && (
+          <Fact label="seat.firmware.available">
+            {device.update.version}
+            {device.update.summary && (
+              <span className="text-muted"> · {device.update.summary}</span>
+            )}
+          </Fact>
+        )}
+      </Facts>
+      {device.problem && <Problem message={device.problem} />}
+      {device.update && !device.pending && !asking && (
+        <div>
+          <Button
+            tone="primary"
+            disabled={busy || update.isPending || !!device.problem}
+            onClick={() => (device.disk_key ? setAsking(true) : install())}
+          >
+            <Download size={16} aria-hidden />
+            {t('machine.image.update')}
+          </Button>
+        </div>
+      )}
+      {asking && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex-1 text-sm font-medium">{t('seat.firmware.diskKeyAsk')}</span>
+          <Button onClick={() => setAsking(false)}>{t('tree.cancel')}</Button>
+          <Button tone="danger" disabled={busy || update.isPending} onClick={install}>
+            {t('machine.image.update')}
+          </Button>
+        </div>
+      )}
+      <Problem message={update.message} />
+    </Row>
   );
 }
 

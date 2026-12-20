@@ -587,6 +587,7 @@ const narrow = (tabs: Tab[]): Tab[] =>
   );
 
 const VENDORS = [['unifi', 'UniFi']] as const;
+const networkRow = `${sideRow} flex-wrap gap-y-1 text-left [overflow-wrap:anywhere]`;
 
 function problemText(code: string, t: (key: MessageKey) => string) {
   const key = `sites.error.${code}`;
@@ -642,16 +643,15 @@ function Connectors({ site }: { site: Site }) {
                 opener.onClick(event);
                 if (!event.defaultPrevented) setEdited({ connector });
               }}
-              className={`${sideRow} flex-1 text-left`}
+              className={`${networkRow} flex-1`}
             >
-              <span className="truncate">
+              <span className="font-medium">
                 {VENDORS.find(([vendor]) => vendor === connector.vendor)?.[1]}
               </span>
-              <span className="min-w-0 flex-1 truncate text-muted">
-                {[connector.address, connector.version].filter(Boolean).join(' · ')}
-              </span>
+              <span className="text-muted">{connector.address}</span>
+              {connector.version && <span className="text-muted">{connector.version}</span>}
               {(connector.error || connector.lost) && (
-                <span className="truncate text-danger">
+                <span className="basis-full text-danger">
                   {problemText(connector.lost ? 'connector_secret_lost' : connector.error, t)}
                 </span>
               )}
@@ -1000,8 +1000,6 @@ function keyOf(item: object) {
 const words = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 const number = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : text.trim());
 const text = (values: Values, key: string) => String(values[key] ?? '').trim();
-const joined = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
-
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 const ipv4 = (text: string) => IPV4.test(text);
 const ipv6 = (text: string) => /^[0-9a-f:.]+$/i.test(text) && text.includes(':');
@@ -2347,7 +2345,7 @@ function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) 
           <li key={each.id}>
             <button
               type="button"
-              className={`${sideRow} w-full text-left`}
+              className={`${networkRow} w-full`}
               onClick={() =>
                 onAdd({
                   name: each.name,
@@ -2358,15 +2356,19 @@ function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) 
                 })
               }
             >
-              <span className="truncate">{each.name || each.mac}</span>
-              <span className="min-w-0 flex-1 truncate text-muted">
-                {joined(
-                  each.segment,
-                  each.addresses?.[0],
-                  each.mac,
-                  each.seen && formatDate(each.seen),
-                )}
-              </span>
+              <span className="font-medium">{each.name || each.mac}</span>
+              {each.segment && <span className="text-muted">{each.segment}</span>}
+              {each.addresses?.map((address) => (
+                <span key={address} className="text-muted tabular-nums">
+                  {address}
+                </span>
+              ))}
+              {each.name && each.mac && <span className="text-muted tabular-nums">{each.mac}</span>}
+              {each.seen && (
+                <time dateTime={each.seen} className="text-muted tabular-nums">
+                  {formatDate(each.seen)}
+                </time>
+              )}
             </button>
           </li>
         ))}

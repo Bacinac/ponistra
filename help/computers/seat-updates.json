@@ -4,10 +4,16 @@
   "covers": [
     "seat:/settings/updates"
   ],
-  "quiet": [],
+  "quiet": [
+    "machine.task.firmware.check",
+    "machine.task.firmware.update"
+  ],
   "describes": {
-    "frontend/src/seat/updates.tsx#UpdatesPage": "3f053c664e94",
-    "frontend/src/seat/updates.tsx#UpdatesParts": "06621e739ee4",
-    "frontend/src/seat/updates.tsx#Restart": "31c276760c52"
+    "frontend/src/seat/updates.tsx#UpdatesPage": "3aa922f8071a",
+    "frontend/src/seat/updates.tsx#UpdatesParts": "e9a93073554c",
+    "frontend/src/seat/updates.tsx#Restart": "31c276760c52",
+    "frontend/src/seat/updates.tsx#JobLine": "ce2b2e16d6d9",
+    "frontend/src/seat/updates.tsx#FirmwareParts": "d5491f847634",
+    "frontend/src/seat/updates.tsx#FirmwareRow": "463b335b3cd8"
   }
 }

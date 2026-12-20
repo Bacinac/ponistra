@@ -54,7 +54,7 @@ Without Ponistra a server keeps working on what it last had, guests, backups and
 ## Limits
 
 - Ponistra OS is not offered without Ponistra.
-- It is not a full desktop with an app store: a workstation opens Ponistra and the apps Ponistra pins for it.
+- It is not a full desktop with an app store: a workstation opens Ponistra, a browser and the shortcuts on its taskbar, which the office sets and each person may arrange.
 - A server runs no Docker or graphics of its own; Docker runs inside a guest.
 
 ## Related

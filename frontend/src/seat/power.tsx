@@ -1,4 +1,4 @@
-import { Laptop, Timer } from 'lucide-react';
+import { BatteryCharging, Keyboard, Laptop, Timer } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Lid, Power } from './api';
@@ -11,6 +11,22 @@ const POWER = ['seat', 'power'] as const;
 const IDLE = [60, 120, 300, 600, 900, 1800, 3600, 7200, 0];
 
 const LIDS: Lid[] = ['suspend', 'lock', 'ignore'];
+
+const CHARGE_TYPES = [
+  'standard',
+  'long_life',
+  'fast',
+  'adaptive',
+  'custom',
+  'trickle',
+  'bypass',
+] as const;
+type ChargeType = (typeof CHARGE_TYPES)[number];
+const knownChargeType = (type: string): type is ChargeType =>
+  (CHARGE_TYPES as readonly string[]).includes(type);
+
+const CHARGE_ENDS = [50, 60, 70, 75, 80, 85, 90, 95, 100];
+const CHARGE_STARTS = [30, 40, 50, 60, 70, 75, 80, 85, 90, 95];
 
 export function PowerPage() {
   const { t } = useI18n();
@@ -73,7 +89,91 @@ function PowerParts({ power }: { power: Power }) {
           />
         </Headed>
       )}
+      <Battery power={power} disabled={change.isPending} save={save} />
+      {power.keyboard_light_max > 0 && (
+        <Headed icon={Keyboard} heading={t('seat.power.keyboard')}>
+          <Picker
+            label={t('seat.power.keyboardLight')}
+            value={power.keyboard_light}
+            options={Array.from(
+              { length: power.keyboard_light_max + 1 },
+              (_, level) =>
+                [
+                  level,
+                  level === 0
+                    ? t('seat.power.off')
+                    : power.keyboard_light_max === 1
+                      ? t('seat.power.on')
+                      : `${formatNumber(Math.round((level / power.keyboard_light_max) * 100))} %`,
+                ] as const,
+            )}
+            disabled={change.isPending}
+            onChange={(keyboard_light) => save({ keyboard_light })}
+          />
+        </Headed>
+      )}
       <Problem message={change.message} />
     </>
+  );
+}
+
+function Battery({
+  power,
+  disabled,
+  save,
+}: {
+  power: Power;
+  disabled: boolean;
+  save: (body: Partial<Power>) => void;
+}) {
+  const { t, formatNumber } = useI18n();
+  const types = power.charge_types ?? [];
+  const { charge_start: start, charge_end: end } = power;
+  if (types.length < 2 && end === null) return null;
+  const percent = (values: number[], current: number) =>
+    [...new Set([...values, current])]
+      .sort((a, b) => a - b)
+      .map((value) => [value, `${formatNumber(value)} %`] as const);
+  return (
+    <Headed icon={BatteryCharging} heading={t('seat.power.battery')}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {types.length > 1 && (
+          <Picker
+            label={t('seat.power.charging')}
+            value={power.charge_type}
+            options={types.map(
+              (type) =>
+                [type, knownChargeType(type) ? t(`seat.power.charge.${type}`) : type] as const,
+            )}
+            disabled={disabled}
+            onChange={(charge_type) => save({ charge_type })}
+          />
+        )}
+        {end !== null && (
+          <Picker
+            label={t('seat.power.chargeEnd')}
+            value={end}
+            options={percent(
+              CHARGE_ENDS.filter((value) => start === null || value > start),
+              end,
+            )}
+            disabled={disabled}
+            onChange={(charge_end) => save({ charge_end })}
+          />
+        )}
+        {end !== null && start !== null && (
+          <Picker
+            label={t('seat.power.chargeStart')}
+            value={start}
+            options={percent(
+              CHARGE_STARTS.filter((value) => value < end),
+              start,
+            )}
+            disabled={disabled}
+            onChange={(charge_start) => save({ charge_start })}
+          />
+        )}
+      </div>
+    </Headed>
   );
 }

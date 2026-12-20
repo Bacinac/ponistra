@@ -179,13 +179,29 @@ def _above(href: str) -> list[str]:
         return []
 
 
-def _icon(url: str) -> Blob | None:
-    """The icon at the address, or None where there is none to draw."""
+def _icon(url: str) -> bytes | None:
+    """The icon at the address as a PNG, or None where there is none to draw."""
     try:
         with fetch.fetched(url) as body:
-            return drawn(body.read(ICON_BYTES + 1))
+            return _png(body.read(ICON_BYTES + 1))
     except fetch.Unreachable:
         return None
+
+
+def _first(icons: list[str], href: str) -> bytes | None:
+    """The first of the icons that draws, else the first of the site a level up."""
+    return next(filter(None, map(_icon, icons)), None) or next(
+        filter(None, map(_icon, _above(href))), None
+    )
+
+
+def site_icon(href: str) -> bytes | None:
+    """The PNG a site shows for itself, as a link's is found, or None where it shows none."""
+    try:
+        icons = _page(href)[2]
+    except fetch.Unreachable:
+        icons = [urljoin(href, "/favicon.ico")]
+    return _first(icons, href)
 
 
 def tinted(raw: bytes, colour: str) -> bytes:
@@ -205,7 +221,7 @@ def painted(raw: bytes, colour: str) -> bytes:
     return etree.tostring(svg)
 
 
-def drawn(raw: bytes, given: bool = False) -> Blob | None:
+def _png(raw: bytes, given: bool = False) -> bytes | None:
     """An icon's bytes drawn as a PNG of SIDE pixels at most, or None where they draw none; an
     SVG is drawn by the printer's browser."""
     if len(raw) > (GIVEN_BYTES if given else ICON_BYTES):
@@ -216,8 +232,13 @@ def drawn(raw: bytes, given: bool = False) -> Blob | None:
         except printing.Unavailable:
             log.warning("links: the printer drew no icon", exc_info=True)
             return None
-    drawn = client.ask("icon", raw, given=given)
-    return None if drawn is None else store.put(io.BytesIO(drawn))
+    return client.ask("icon", raw, given=given)
+
+
+def drawn(raw: bytes, given: bool = False) -> Blob | None:
+    """`_png` kept as a blob."""
+    png = _png(raw, given)
+    return None if png is None else store.put(io.BytesIO(png))
 
 
 def icon(raw: bytes, given: bool) -> bytes | None:
@@ -291,14 +312,11 @@ def read(link: Node, claimed) -> None:
     except fetch.Unreachable:
         log.info("links: %s could not be read", link.href)
         title, description, icons = "", "", [urljoin(link.href, "/favicon.ico")]
-    icon = None
-    if not link.icon_id:
-        icon = next(filter(None, map(_icon, icons)), None)
-        icon = icon or next(filter(None, map(_icon, _above(link.href))), None)
+    icon = None if link.icon_id else _first(icons, link.href)
     same = Node.objects.filter(pk=link.pk, href=link.href, read_at=claimed)
     same.filter(description="").update(description=description)
     if icon:
-        same.filter(icon=None).update(icon=icon)
+        same.filter(icon=None).update(icon=store.put(io.BytesIO(icon)))
     if title:
         same.filter(follows_text=True).update(title=title[:200])
 

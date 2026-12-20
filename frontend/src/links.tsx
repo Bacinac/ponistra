@@ -897,7 +897,7 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
       {content}
     </Alone>
   ) : (
-    <Frame title={t('links.title')} primary={primary}>
+    <Frame title={t('links.title')} primary={primary} folders={desktop !== 'links'}>
       {content}
     </Frame>
   );

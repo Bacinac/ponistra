@@ -75,6 +75,35 @@ export interface InputSettings {
   repeat_delay: number;
 }
 
+export type WindowLayout = 'halves' | 'thirds' | 'quarters' | 'corners';
+
+export type WindowAction =
+  | 'switch'
+  | 'switchBack'
+  | 'close'
+  | 'maximize'
+  | 'restore'
+  | 'snapLeft'
+  | 'snapRight'
+  | 'region'
+  | 'app'
+  | 'desktopLeft'
+  | 'desktopRight'
+  | 'moveLeft'
+  | 'moveRight'
+  | 'search'
+  | 'lock';
+
+export interface WindowSettings {
+  layout: WindowLayout;
+  desktops: number;
+  layouts: {
+    name: WindowLayout;
+    regions: { x: number; y: number; width: number; height: number }[];
+  }[];
+  shortcuts: { action: WindowAction; keys: string[]; through?: string }[];
+}
+
 export interface Locale {
   language: string;
   keyboard: string;
@@ -137,6 +166,12 @@ export interface Power {
   sleep_after: number;
   lid: Lid;
   has_lid: boolean;
+  charge_types: string[] | null;
+  charge_type: string;
+  charge_start: number | null;
+  charge_end: number | null;
+  keyboard_light: number;
+  keyboard_light_max: number;
 }
 
 export interface Updates {
@@ -145,6 +180,30 @@ export interface Updates {
   staged: Deployment | null;
   available: Deployment | null;
   job: ImageJob | null;
+}
+
+export interface FirmwareDevice {
+  id: string;
+  name: string;
+  vendor: string;
+  version: string;
+  update: { version: string; summary: string; size: number } | null;
+  problem: string;
+  pending: boolean;
+  disk_key: boolean;
+}
+
+export interface FirmwareJob {
+  action: 'check' | 'update';
+  device?: string;
+  started_at: string;
+  finished_at: string | null;
+  error?: string;
+}
+
+export interface Firmware {
+  devices: FirmwareDevice[];
+  job: FirmwareJob | null;
 }
 
 export interface Printer {

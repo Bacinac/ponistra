@@ -281,7 +281,8 @@ def _changed(user, pk, given: dict) -> tuple[Computer, list[dict]]:
     found = managed(user, pk)
     if "taskbar" not in given:
         raise Refused(400, "invalid_request")
-    found.taskbar = None if given["taskbar"] is None else seat.checked(given["taskbar"])
+    held = [*(found.taskbar or []), *seat.office()]
+    found.taskbar = None if given["taskbar"] is None else seat.checked(given["taskbar"], held)
     if not seat.workstation(found):
         raise Refused(409, "not_workstation")
     found.save(update_fields=["taskbar"])
@@ -323,6 +324,7 @@ async def computer(request, pk):
         return HttpResponse(status=204)
     if request.method == "PATCH":
         found, apps = await database(_changed)(request.user, pk, body(request))
+        apps = await seat.iconed(apps, found)
         refused = await seat.sent(found, apps, link.account(request.user))
         return JsonResponse({"unsent": [found.title] if refused else []})
     return JsonResponse(await database(_detail)(request.user, pk))
@@ -332,7 +334,7 @@ async def computer(request, pk):
 def _office(user, given) -> list[dict]:
     if not user.is_staff:
         raise Refused(403, "forbidden")
-    apps = seat.checked(given)
+    apps = seat.checked(given, seat.office())
     Taskbar.objects.update_or_create(
         pk=1, defaults={"apps": apps, "changed_by": user, "changed_at": timezone.now()}
     )
@@ -343,7 +345,7 @@ def _office(user, given) -> list[dict]:
 async def taskbar(request):
     """The office's taskbar, which an administrator sets for every workstation without a list of
     its own; sent at once to those linked."""
-    apps = await _office(request.user, body(request).get("apps"))
+    apps = await seat.iconed(await _office(request.user, body(request).get("apps")))
     unsent = await seat.spread(apps, link.account(request.user))
     return JsonResponse({"unsent": unsent})
 

@@ -1,0 +1,12 @@
+{
+  "order": 62,
+  "audience": "everyone",
+  "covers": [
+    "seat:/settings/windows"
+  ],
+  "quiet": [],
+  "describes": {
+    "frontend/src/seat/windows.tsx#WindowParts": "e79b368dff8e",
+    "ponistra-os:agent/internal/seat/windows.go": "dc0874d05f1f"
+  }
+}

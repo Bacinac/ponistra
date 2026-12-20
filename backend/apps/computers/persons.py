@@ -13,6 +13,7 @@ from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from apps.blobs import store
 from apps.core.api import Refused, api, body, optional_id
 from apps.core.asyncdb import database
 from apps.documents.models import Node
@@ -130,7 +131,10 @@ def _shortcut(request, pk):
     node, _ = live(request.user, pk)
     if node.kind != Node.Kind.LINK or not node.href.startswith("https://"):
         raise Refused(400, "invalid_link")
-    return member.computer, {"name": node.title[:40], "target": node.href}
+    icon = seat.icon_of(store.path_of(node.icon_id).read_bytes()) if node.icon_id else ""
+    return member.computer, {"name": node.title[:40], "target": node.href} | (
+        {"icon": icon} if icon else {}
+    )
 
 
 @api("POST")

@@ -3,15 +3,18 @@ the apps its taskbar pins, sent when they change and each time the machine links
 that was off catches up; the machine keeps the last list it got."""
 
 import asyncio
+import base64
 import json
 import logging
 import re
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.db import transaction
 
 from apps.core.api import Refused
 from apps.core.asyncdb import database
+from apps.documents import links
 
 from . import link
 from .models import Computer, Manager, Taskbar
@@ -20,6 +23,10 @@ log = logging.getLogger(__name__)
 
 TASKBAR = "/v1/seat/taskbar"
 KINDS = ("ponistra-path", "guest", "url", "player")
+# The kinds that open a site, whose icon the machine is sent.
+SITES = ("url", "player")
+# The most of an icon the machine takes (its `maxIcon`).
+ICON_BYTES = 64 * 1024
 MOST = 12
 ID = re.compile(r"[a-z0-9-]{1,32}")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -60,11 +67,12 @@ def _https(target: str) -> bool:
     return parts.scheme == "https" and bool(parts.hostname)
 
 
-def checked(given) -> list[dict]:
+def checked(given, held: list[dict]) -> list[dict]:
     """The list as the machine takes it (its own rules, which refuse the whole list on one wrong
-    app), or 400 `invalid_taskbar`."""
+    app), or 400 `invalid_taskbar`; a site keeps the icon found for it in `held`."""
     if not isinstance(given, list) or len(given) > MOST:
         raise Refused(400, "invalid_taskbar")
+    icons = {app["target"]: app["icon"] for app in held if app.get("icon")}
     apps, seen = [], set()
     for each in given:
         if not isinstance(each, dict):
@@ -86,6 +94,8 @@ def checked(given) -> list[dict]:
             raise Refused(400, "invalid_taskbar")
         seen.add(app["id"])
         apps.append({**app, "name": name, "target": target})
+        if app["kind"] in SITES and target in icons:
+            apps[-1]["icon"] = icons[target]
     if sum(app["kind"] == "player" for app in apps) > 1:
         raise Refused(400, "invalid_taskbar")
     return apps
@@ -127,6 +137,56 @@ def _refused(status: int, answer: bytes) -> str:
         return str(status)
 
 
+def icon_of(png: bytes | None) -> str:
+    """A PNG as the data: URL the machine takes, empty for none or one larger than it takes."""
+    if not png or len(png) > ICON_BYTES:
+        return ""
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+def _icon(target: str) -> str:
+    """The site's icon as the machine takes it, empty where none is found."""
+    icon = icon_of(links.site_icon(target))
+    if not icon:
+        log.error("taskbar: no icon found for %s", target)
+    return icon
+
+
+@database
+def _kept(pk, icons: dict[str, str]) -> None:
+    """Keeps the icons found with the list they were found for: the computer's own, else the
+    office's."""
+    with transaction.atomic():
+        rows = Computer.objects.filter(pk=pk) if pk else Taskbar.objects.filter(pk=1)
+        found = rows.select_for_update().first()
+        field = "taskbar" if pk else "apps"
+        apps = getattr(found, field) if found else None
+        for app in apps or []:
+            if app["kind"] in SITES and not app.get("icon") and app["target"] in icons:
+                app["icon"] = icons[app["target"]]
+        if apps:
+            found.save(update_fields=[field])
+
+
+async def iconed(apps: list[dict], computer: Computer | None = None) -> list[dict]:
+    """The apps with the icons of the sites they open, each found once and kept with the list
+    (the computer's own, else the office's); one not found is logged, left to the machine's icon
+    of its kind and looked for again at the next send."""
+    missing = list({app["target"] for app in apps if app["kind"] in SITES and not app.get("icon")})
+    looked = await asyncio.gather(*(database(_icon, own_thread=True)(each) for each in missing))
+    found = {target: icon for target, icon in zip(missing, looked, strict=True) if icon}
+    if not found:
+        return apps
+    own = computer is not None and computer.taskbar is not None
+    await _kept(computer.pk if own else None, found)
+    return [
+        {**app, "icon": found[app["target"]]}
+        if app["kind"] in SITES and not app.get("icon") and app["target"] in found
+        else app
+        for app in apps
+    ]
+
+
 async def sent(computer: Computer, apps: list[dict], account: str) -> str:
     """Sends the machine its apps as `account`: empty when it took them or is not linked (it gets
     them when it links), else what it refused with."""
@@ -149,7 +209,7 @@ async def caught_up(pk) -> None:
     if not account:
         log.error("computer %s has no manager to send its taskbar as", pk)
         return
-    await sent(found, apps, account)
+    await sent(found, await iconed(apps, found), account)
 
 
 @database

@@ -18,7 +18,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 ### The taskbar
 
 1. After signing in, open {t:seat.settings} and choose {t:seat.page.taskbar}. Use the arrows in {t:seat.pins.pinned} to reorder up to 12 shortcuts. Changes are saved at once for your account on this computer.
-2. Choose {t:seat.pins.pin} under {t:seat.pins.available}. You can also right-click an app in Applications to pin it, or right-click its shortcut and choose {t:seat.pins.unpin}. An open window stays on the taskbar until closed.
+2. Choose {t:seat.pins.pin} under {t:seat.pins.available}. You can also right-click an app in Applications to pin it, or right-click its shortcut and choose {t:seat.pins.unpin}. Ponistra and {t:rail.files} always stay pinned. An open window stays on the taskbar until closed.
 3. {t:seat.pins.reset} restores the starting layout for this computer. Alongside the manager’s apps you can open {t:seat.pins.browser}, {t:links.title} and, if you have a workspace, {t:rail.projects}. In {t:links.title}, choose {t:seat.pins.pin} from a link’s menu to pin its HTTPS address.
 4. If you see “{t:seat.pins.changed}”, check the new order before you repeat the action.
 5. Select your initials at the right of the taskbar for {t:seat.page.person}.
@@ -58,5 +58,6 @@ Before the workstation is joined to Ponistra it asks for no sign-in, and its loc
 - [Remote help](help:computers/remote-help)
 - [Wallpapers](help:computers/seat-appearance)
 - [Mouse and touchpad](help:computers/seat-mouse)
+- [Windows on the workstation](help:computers/seat-windows)
 - [Network on the workstation](help:computers/seat-network)
 - [Ponistra OS](help:computers/ponistra-os)
