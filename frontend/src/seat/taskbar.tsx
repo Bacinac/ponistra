@@ -111,14 +111,14 @@ export function TaskbarPage() {
   }
   return (
     <Page title={t('seat.page.taskbar')}>
-      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--petrol-deep)] p-2 text-white">
+      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--petrol-deep)] p-2 text-[color:var(--paper)]">
         {data.apps.map((app) => {
           const { Icon, name } = describe(app);
           return (
             <span
               key={app.id}
               title={name}
-              className="grid size-9 place-items-center rounded-lg bg-white/10"
+              className="grid size-9 place-items-center rounded-lg bg-[var(--paper)]/10"
             >
               <Icon size={19} aria-hidden />
             </span>

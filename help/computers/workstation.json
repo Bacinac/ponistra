@@ -7,7 +7,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/seat/taskbar.tsx#TaskbarPage": "c3359eb9d264",
+    "frontend/src/seat/taskbar.tsx#TaskbarPage": "7d2c31fa0626",
     "ponistra-os:agent/internal/seat/pins.go#Seat.updatePins": "5685b19eca6d",
     "frontend/src/seat/Seat.tsx#Seat": "e60e8d19018b",
     "frontend/src/seat/person.tsx#SignIn": "f91ebab2a389",
