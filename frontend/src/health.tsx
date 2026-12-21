@@ -22,8 +22,8 @@ import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
 import { Headed as Section } from './headed';
 import type { MessageKey } from './i18n/hr';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Input } from './controls';
 
 type Service =
   'database' | 'converter' | 'printer' | 'ocr' | 'meetings' | 'relay' | 'outside' | 'dns';
@@ -229,22 +229,17 @@ function KitDialog({ kit, onClose }: { kit: Kit; onClose: () => void }) {
       <p className="text-sm">{t('health.kit.note')}</p>
       <pre className="overflow-x-auto rounded border border-line bg-panel p-3 text-xs">{text}</pre>
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
+        <Button
           onClick={() => void navigator.clipboard.writeText(text)}
-          className={`${button} inline-flex items-center gap-1.5`}
+          className="inline-flex items-center gap-1.5"
         >
           <Copy size={16} aria-hidden />
           {t('health.kit.copy')}
-        </button>
-        <button
-          type="button"
-          onClick={save}
-          className={`${primaryButton} inline-flex items-center gap-1.5`}
-        >
+        </Button>
+        <Button onClick={save} tone="primary" className="inline-flex items-center gap-1.5">
           <Download size={16} aria-hidden />
           {t('health.kit.download')}
-        </button>
+        </Button>
         <Close />
       </div>
     </Modal>
@@ -300,7 +295,7 @@ function OffsiteForm({
         </p>
         <Labelled label={t('health.offsite.endpoint')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               required
               type="url"
@@ -309,39 +304,36 @@ function OffsiteForm({
               placeholder="https://…eu.r2.cloudflarestorage.com"
               value={endpoint}
               onChange={(event) => setEndpoint(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('health.offsite.bucket')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               required
               maxLength={63}
               spellCheck={false}
               value={bucket}
               onChange={(event) => setBucket(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('health.offsite.accessKey')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               required
               maxLength={128}
               spellCheck={false}
               value={accessKey}
               onChange={(event) => setAccessKey(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('health.offsite.secret')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="password"
               required={!kept}
@@ -351,7 +343,6 @@ function OffsiteForm({
               value={secret}
               placeholder={kept ? t('health.offsite.secretReplace') : undefined}
               onChange={(event) => setSecret(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
@@ -363,9 +354,9 @@ function OffsiteForm({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t(save.isPending ? 'health.offsite.checking' : 'health.offsite.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -391,14 +382,10 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
       heading={t('health.offsite')}
       action={
         <div className="flex gap-2">
-          {setting && (
-            <button type="button" onClick={() => setRenewing(true)} className={button}>
-              {t('health.kit.renew')}
-            </button>
-          )}
-          <button type="button" onClick={() => setEditing(true)} className={button}>
+          {setting && <Button onClick={() => setRenewing(true)}>{t('health.kit.renew')}</Button>}
+          <Button onClick={() => setEditing(true)}>
             {t(setting ? 'health.offsite.change' : 'health.offsite.set')}
-          </button>
+          </Button>
         </div>
       }
     >

@@ -1,6 +1,6 @@
 # Šifrirana i potpisana pošta
 
-Ponistra čita i šalje poruke potpisane i šifrirane po standardima S/MIME i OpenPGP, ključem koji čuvate u sefu.
+Ponistra otvara šifrirane poruke ključem iz sefa i provjerava potpise na primljenim porukama S/MIME i OpenPGP.
 
 ## Kako se koristi
 
@@ -21,12 +21,6 @@ Iznad potpisane poruke piše ishod provjere:
 - {t:mail.signed.invalid}
 - {t:mail.signed.unknown}. Ključ OpenPGP pošiljatelja učitajte kako je opisano niže.
 
-### Slanje potpisane ili šifrirane poruke
-
-1. U obrascu poruke pritisnite {t:mail.sealing.sign}, {t:mail.sealing.encrypt} ili oboje. Gumbi se prikazuju kad u sefu imate ključ pošte ili odgovarate na šifriranu poruku.
-2. Kad je sef zaključan, otključajte ga ispod obrasca.
-3. Pritisnite {t:mail.send} ili {t:mail.later}.
-
 ### Ključevi primatelja
 
 1. Otvorite Postavke pa {t:mail.senders}.
@@ -40,22 +34,15 @@ Iznad potpisane poruke piše ishod provjere:
 
 Ključ pošiljatelja pamti se kad prvi put pročitate njegovu valjano potpisanu poruku, ili iz zaglavlja Autocrypt koje šalju alati OpenPGP. Ako kasnije potpiše drugim ključem, to se javlja dok novi ključ ne prihvatite. Zapamćene ključeve vidite samo Vi, a ključeve koje su kolege objavile iz svojeg sefa vidi cijela instalacija.
 
-Šifrirana poruka šifrira se svakom primatelju i Vama. Koristi se oblik Vašeg ključa za adresu pošiljatelja, S/MIME ili OpenPGP, za koji svi primatelji imaju ključ. S/MIME poruka koja je i potpisana nosi potpis unutar šifre, a OpenPGP potpisuje unutar šifrirane poruke.
-
-Odgovor na šifriranu poruku zadano je šifriran i citira otvoreni tekst. Proslijeđena šifrirana poruka nosi svoje privitke otvorene, kao privitke nove poruke.
-
 ## Ograničenja
 
+- Obrazac poruke ne nudi {t:mail.sealing.sign} ni {t:mail.sealing.encrypt}. Odgovor na šifriranu poruku šalje se bez šifriranja sadržaja. Prije slanja provjerite citirani tekst i privitke.
 - Predmet, pošiljatelj i primatelji nisu šifrirani, samo tijelo i privitci.
 - Ponistra provjerava da je potpis valjan i da certifikat glasi na adresu pošiljatelja, a ključ pamti pri prvoj poruci. Ne provjerava lanac certifikata do izdavatelja ni njegov opoziv.
 - Tražilica ne pronalazi tekst šifriranih poruka.
-- Šifrirana poruka ne može dijeliti dokumente poveznicom; priložite ih kao datoteke.
-- Odgovor na šifriranu poruku spremljen kao nedovršen ne čuva citirani tekst.
 - Kad poruka nije šifrirana nijednim Vašim ključem, piše: {t:smime.notForMe} ili {t:pgp.notForMe}
 - Šifriranje 3DES, ključevi ECDH i S/MIME s autentificiranim šifriranjem nisu podržani. Tada piše: {t:smime.unsupported} ili {t:pgp.unsupported}
 - Kad nemate sef, piše {t:mail.sealed.noVault} a kad u sefu nema ključa pošte, {t:mail.sealed.noKeys} Ključ dodajte u sef.
-- Kad u sefu nema ključa za adresu s koje šaljete, piše {t:mail.sealing.noOwnKey} uz adresu.
-- Kad za nekog primatelja nema ključa, piše {t:mail.sealing.noKeys} uz njegove adrese. Učitajte njegov ključ ili isključite {t:mail.sealing.encrypt}.
 - Kad datoteka nije ključ ni certifikat, piše: {t:pgp.notKey} ili {t:smime.notCertificate}
 
 ## Povezano

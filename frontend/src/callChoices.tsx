@@ -14,8 +14,8 @@ import {
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { MenuChoices, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { button } from './styles';
 import { errorMessage } from './tree';
+import { Button } from './controls';
 
 const GUEST_KEY = 'ponistra.call';
 const DEVICES_KEY = 'ponistra.devices';
@@ -223,9 +223,7 @@ export function ShapingNotice({ state, onRetry }: { state: ShapingState; onRetry
               state.dropped === 'background' ? 'meeting.strainedBackground' : 'meeting.strainedAll',
             )}
       </p>
-      <button type="button" onClick={onRetry} className={button}>
-        {t('meeting.retry')}
-      </button>
+      <Button onClick={onRetry}>{t('meeting.retry')}</Button>
     </div>
   );
 }

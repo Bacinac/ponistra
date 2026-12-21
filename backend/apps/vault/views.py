@@ -15,7 +15,7 @@ from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
 from apps.access.models import Role
-from apps.access.rights import covers, grantee, reaching, strongest
+from apps.access.rights import covers, grantee, reaching, role_of, strongest
 from apps.ai import installation
 from apps.blobs import store
 from apps.blobs.models import Blob
@@ -91,12 +91,6 @@ def name_of(data: dict) -> str:
     if not name or len(name) > 200:
         raise Refused(400, "invalid_name")
     return name
-
-
-def role_of(data: dict) -> Role:
-    if data.get("role") not in Role.values:
-        raise Refused(400, "invalid_role")
-    return Role(data["role"])
 
 
 def mine(user) -> Vault:

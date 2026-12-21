@@ -7,6 +7,6 @@
   "quiet": [],
   "describes": {
     "frontend/src/seat/windows.tsx#WindowParts": "e79b368dff8e",
-    "ponistra-os:agent/internal/seat/windows.go": "dc0874d05f1f"
+    "ponistra-os:agent/internal/seat/windows.go": "b58a60cc6409"
   }
 }

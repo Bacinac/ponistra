@@ -47,11 +47,12 @@ from apps.imports.powerpoint import (
     built_in_id,
 )
 from apps.imports.pptx import Looks, Master, themed
+from apps.versions.history import doc_of
 
 from . import charts, office, pictures, xlsx
 from .charts import EMU_PER_CM
 from .docx import SVG, SVG_BLIP
-from .xlsx import CHARACTER_CM, doc_of
+from .xlsx import CHARACTER_CM
 
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

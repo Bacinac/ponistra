@@ -14,10 +14,8 @@ import {
   useMachineApi,
   useMachineWrite,
   usePonistra,
-  type Guest,
-  type LinkState,
-  type PonistraLink,
 } from './api';
+import type { Guest, LinkState, PonistraLink } from './contract';
 import { NewGuest } from './NewGuest';
 import {
   card,

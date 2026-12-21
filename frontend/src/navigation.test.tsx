@@ -104,6 +104,7 @@ test('only pinned modules leave the main window, even across navigation', async 
   await settled();
   const rail = () => within(screen.getByRole('navigation', { name: 'Moduli' }));
   expect(rail().queryByText('Pošta')).toBeNull();
+  expect(rail().queryByText('Razgovori')).toBeNull();
   expect(rail().getByText('Kalendar')).toBeTruthy();
   await router.navigate('/notes');
   await settled();
@@ -112,6 +113,7 @@ test('only pinned modules leave the main window, even across navigation', async 
 test.each([
   ['calendar', 'Kalendar', '/calendar'],
   ['mail', 'Pošta', '/mail'],
+  ['chat', 'Razgovori', '/chat'],
   ['projects', 'Projekti', '/workspace'],
   ['links', 'Poveznice', '/links'],
 ])('a separate %s window keeps its own home across links', async (role, title, home) => {

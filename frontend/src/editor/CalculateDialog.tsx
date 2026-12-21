@@ -14,13 +14,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { button, primaryButton } from '../styles';
 import { numberColumn, type Parameters } from './actions';
 import { columnOf } from './command';
 import { columnName } from './formulas';
 import { schema } from './schema';
 import { targetOf } from './tablesPlugin';
 import type { TableView } from './tableView';
+import { Button } from '../controls';
 
 const OPERATIONS = ['sum', 'difference', 'product', 'quotient', 'average', 'min', 'max'] as const;
 type Operation = (typeof OPERATIONS)[number];
@@ -142,16 +142,15 @@ export function CalculateDialog({
           {OPERATIONS.map((each) => {
             const Icon = ICONS[each];
             return (
-              <button
+              <Button
                 key={each}
-                type="button"
                 aria-pressed={each === operation}
                 onClick={() => setOperation(each)}
-                className={`${button} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 <Icon size={16} aria-hidden />
                 {t(label(each))}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -159,26 +158,25 @@ export function CalculateDialog({
           {others.map((each) => {
             const at = columns.indexOf(each.id);
             return (
-              <button
+              <Button
                 key={each.id}
-                type="button"
                 aria-pressed={at >= 0}
                 disabled={!each.numbers || (pair && at < 0 && columns.length >= 2)}
                 onClick={() => toggle(each.id)}
-                className={`${button} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 {pair && at >= 0 && <span className="text-muted">{at + 1}.</span>}
                 {each.header}
-              </button>
+              </Button>
             );
           })}
         </div>
         <p className="text-sm text-muted">{t(pair ? 'calculate.pairNote' : 'calculate.note')}</p>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!ready} className={primaryButton}>
+          <Button type="submit" disabled={!ready} tone="primary">
             {t('calculate.run')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

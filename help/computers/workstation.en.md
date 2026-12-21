@@ -19,7 +19,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 1. After signing in, open {t:seat.settings} and choose {t:seat.page.taskbar}. Use the arrows in {t:seat.pins.pinned} to reorder up to 12 shortcuts. Changes are saved at once for your account on this computer.
 2. Choose {t:seat.pins.pin} under {t:seat.pins.available}. You can also right-click an app in Applications to pin it, or right-click its shortcut and choose {t:seat.pins.unpin}. Ponistra and {t:rail.files} always stay pinned. An open window stays on the taskbar until closed.
-3. {t:seat.pins.reset} restores the starting layout for this computer. Alongside the manager’s apps you can open {t:seat.pins.browser}, {t:links.title} and, if you have a workspace, {t:rail.projects}. In {t:links.title}, choose {t:seat.pins.pin} from a link’s menu to pin its HTTPS address.
+3. {t:seat.pins.reset} restores the starting layout for this computer. The starting layout holds every module of Ponistra, each in a window of its own: Ponistra, {t:rail.files}, {t:rail.mail}, {t:rail.calendar}, {t:rail.chat} and {t:links.title}, {t:rail.projects} if you have a workspace and {t:rail.computers} if you manage a computer, with {t:seat.pins.browser} beside them. In {t:links.title}, choose {t:seat.pins.pin} from a link’s menu to pin its HTTPS address.
 4. If you see “{t:seat.pins.changed}”, check the new order before you repeat the action.
 5. Select your initials at the right of the taskbar for {t:seat.page.person}.
 
@@ -31,7 +31,7 @@ A workstation with Ponistra OS opens Ponistra for the person signed in at it, wi
 
 ### The workstation's settings
 
-1. The workstation's settings ({t:seat.pages}) list {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.appearance}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.mouse}, {t:seat.page.printers}, {t:seat.page.files} and {t:seat.page.updates}.
+1. After you sign in, the workstation's settings ({t:seat.pages}) list {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.appearance}, {t:seat.page.taskbar}, {t:seat.page.windows}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.mouse}, {t:seat.page.printers}, {t:seat.page.files} and {t:seat.page.updates}.
 2. Open {t:seat.settings} on the sign-in screen for {t:seat.page.bluetooth}, {t:seat.page.keyboard} and {t:seat.page.network}. Choose {t:auth.signIn} to return. After signing in, {t:seat.settings} on the taskbar opens all the workstation's settings.
 3. {k:F1} or {t:help.title} opens the help of the page in front of you.
 

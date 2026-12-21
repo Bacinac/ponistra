@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.access.models import RANK, Role
+from apps.access.rights import role_of
 from apps.core.api import Refused, body
 from apps.core.asyncdb import database
 
@@ -164,9 +165,7 @@ def describe_grant(grant: Grant) -> dict:
 def granted(box, person, data: dict) -> Grant:
     """Gives the grantee the role in the mailbox, or changes the one they hold."""
     kind, given = data.get("kind"), data.get("id")
-    role = data.get("role")
-    if role not in Role.values:
-        raise Refused(400, "invalid_role")
+    role = role_of(data)
     where = {"user": None, "group": None}
     if kind == "user":
         found = User.objects.filter(pk=given).first() if type(given) is int else None

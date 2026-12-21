@@ -11,6 +11,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { refused } from './acp.mjs';
+import { childEnv, Unread } from './cli.mjs';
 
 const STORE = join(homedir(), '.claude', 'ponistra-accounts.json');
 const ID = /^[a-z0-9]{8}$/;
@@ -128,8 +129,6 @@ const added = (name, token) => {
   return id;
 };
 
-class Unread extends Error {}
-
 // A window's end comes a little different with every answer, so it is kept to the minute.
 const windowOf = (key, given) => {
   const kind = WINDOWS[key] ?? 'model';
@@ -228,9 +227,7 @@ const PROBED_WITHIN = 60 * 1000;
 let probeHome = null;
 
 const envFor = (token) => {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_') && name !== 'CLAUDE_CODE_OAUTH_TOKEN'),
-  );
+  const env = childEnv(['CLAUDE_CODE_OAUTH_TOKEN']);
   return token ? { ...env, CLAUDE_CODE_OAUTH_TOKEN: token } : env;
 };
 

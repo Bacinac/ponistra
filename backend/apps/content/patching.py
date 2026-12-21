@@ -14,7 +14,6 @@ under a key of the edit, which the patch names in their place; taking the edit b
 from there. A row taken out is kept as it stood among those taken out with it: its formulas by
 how far the rows they name stood within that run, by id beyond it."""
 
-import json
 import secrets
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -27,7 +26,22 @@ from apps.engine.values import loaded
 
 from . import grids
 from . import rows as stored
-from .grids import COLS, FORMULA, OWN, ROWS, STEP, TEXT, TO, Col, Formula, Look, Row, cleaned
+from .grids import (
+    COLS,
+    FORMULA,
+    OWN,
+    ROWS,
+    STEP,
+    TEXT,
+    TO,
+    Col,
+    Formula,
+    Look,
+    Row,
+    cleaned,
+    jsonb,
+    jsonb_text,
+)
 from .models import Grid, GridRow, KeptRow, Shared
 from .table import Table
 
@@ -45,14 +59,6 @@ _TYPES = {
 }
 
 
-def _json(value) -> str:
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-
-
-def _jsonb(given):
-    return json.loads(given) if isinstance(given, str) else given
-
-
 def _merged(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
     found: list[list[int]] = []
     for first, last in sorted((max(first, 0), last) for first, last in spans):
@@ -65,7 +71,7 @@ def _merged(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
     return [(first, last) for first, last in found]
 
 
-def _runs(places: Iterable[int]) -> list[tuple[int, int]]:
+def consecutive(places: Iterable[int]) -> list[tuple[int, int]]:
     """The places as runs of consecutive ones, each (first, count)."""
     found: list[list[int]] = []
     for place in sorted(set(places)):
@@ -193,7 +199,7 @@ class _Run:
             cursor.execute(
                 f"UPDATE content_gridrow r SET {sets} FROM jsonb_to_recordset(%s::jsonb) "
                 f"AS u({kinds}) WHERE r.id = u.id",
-                [_json(values)],
+                [jsonb_text(values)],
             )
 
     def restate(self, held: Iterable[Row]) -> None:
@@ -261,7 +267,7 @@ class _Run:
             found = cursor.fetchall()
         shared = stored._shared(self.document, {look for _, _, look, _, _ in found if look})
         for id, height, look, hidden, merges in found:
-            cells = {col: {TO: to} for col, to in (_jsonb(merges) or {}).items()}
+            cells = {col: {TO: to} for col, to in (jsonb(merges) or {}).items()}
             self.note(Row(id, height, cells, look=shared.get(look), hidden=hidden))
 
     # Rows put in
@@ -485,7 +491,7 @@ class _Run:
         if len(places) >= self.table.size:
             self.refused("a table keeps a row")
             return None
-        runs = _runs(places)
+        runs = consecutive(places)
         reach = self.reach
         spans = []
         for first, count in runs:

@@ -8,9 +8,9 @@
     "pdf.of"
   ],
   "describes": {
-    "frontend/src/pdf/PdfView.tsx#PdfView": "e7801cb0f8ac",
-    "frontend/src/pdf/PdfView.tsx#PasswordDialog": "85607ffce388",
+    "frontend/src/pdf/PdfView.tsx#PdfView": "48ecaf8e4999",
+    "frontend/src/pdf/PdfView.tsx#PasswordDialog": "083cb05b3d33",
     "frontend/src/pdf/words.ts": "1fdfb75a1243",
-    "frontend/src/FilePage.tsx#OpenFile": "8ee755e4f17c"
+    "frontend/src/FilePage.tsx#OpenFile": "2b028f71d645"
   }
 }

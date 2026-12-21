@@ -11,10 +11,8 @@ import {
   useNetwork,
   useNetworks,
   useRecipes,
-  type GuestClass,
-  type Recipe,
-  type RecipeInput,
 } from './api';
+import type { GuestClass, Recipe, RecipeInput } from './contract';
 import { Failure, Loaded, useFormats } from './parts';
 import { changeOf, draftOf, ResourceFields } from './Resources';
 import { Button, Input, Select, Tile } from '../controls';
@@ -23,7 +21,7 @@ import { LAN, VlanField } from './GuestNetwork';
 /** A guest from a recipe: the catalogue by group first, then the chosen recipe's form; with
  * `preset`, that recipe's form at once. */
 export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: string }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const recipes = useRecipes();
   const [chosen, setRecipe] = useState<Recipe | null>(null);
@@ -63,8 +61,7 @@ export function NewGuest({ onClose, preset }: { onClose: () => void; preset?: st
                             {[
                               each.kind,
                               each.resources && format.space(each.resources.memory.limit),
-                              each.resources &&
-                                `${format.number(each.resources.cpu.cores)} ${t('machine.cores')}`,
+                              each.resources && tCount('machine.cores', each.resources.cpu.cores),
                               each.disk,
                             ]
                               .filter(Boolean)

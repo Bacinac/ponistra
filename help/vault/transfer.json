@@ -7,8 +7,8 @@
     "vault.importNote"
   ],
   "describes": {
-    "frontend/src/vault/page.tsx#ImportDialog": "fbb514d9766c",
-    "frontend/src/vault/page.tsx#ExportDialog": "85a58bf07aba",
+    "frontend/src/vault/page.tsx#ImportDialog": "54c729500d03",
+    "frontend/src/vault/page.tsx#ExportDialog": "84844e7dfc09",
     "frontend/src/vault/transfer.ts#imported": "b85448c32c74",
     "frontend/src/vault/transfer.ts#exported": "024376458d58",
     "backend/apps/vault/views.py#exported": "71aa83985dfb"

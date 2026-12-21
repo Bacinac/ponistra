@@ -79,6 +79,7 @@ def verify(request, computer: Computer):
         "name": person.get_full_name() or person.email,
         "second_factor": second_factor,
         "workspace": owns(person),
+        "computers": seat.infra(person),
     }
     if given.get("code") is True:
         answer["code"] = _code(computer, person)

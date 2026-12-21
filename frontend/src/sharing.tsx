@@ -12,10 +12,10 @@ import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
 import { useLive } from './live';
 import { useNewNote } from './notes';
-import { button, primaryButton, sideRow } from './styles';
 import { errorMessage, Failure, KindIcon, kindOf, useTreeChange, type TreeNode } from './tree';
 import { loose, named, useUploads } from './upload';
 import { useAccounts } from './mailData';
+import { Button, SideButton } from './controls';
 
 /** What another app shared, as the service worker keeps it from the share target (D26-4). */
 interface Shared {
@@ -68,9 +68,9 @@ function ConversationPick({
       <ul className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
         {conversations.map((each) => (
           <li key={each.id}>
-            <button type="button" onClick={() => onPick(each.id)} className={sideRow}>
+            <SideButton onClick={() => onPick(each.id)}>
               <span className="min-w-0 flex-1 truncate text-left">{nameOf(each, t)}</span>
-            </button>
+            </SideButton>
           </li>
         ))}
       </ul>
@@ -158,17 +158,15 @@ export function SharingPage() {
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
+          <Button
             disabled={data.files.length === 0 && !page}
             onClick={() => setDialog('folder')}
-            className={primaryButton}
+            tone="primary"
           >
             <FolderInput size={16} aria-hidden />
             {t('share.toFolder')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             disabled={!words || note.isPending}
             onClick={() =>
               note.mutate(
@@ -176,28 +174,22 @@ export function SharingPage() {
                 { onSuccess: () => void asked('forget') },
               )
             }
-            className={button}
           >
             <StickyNote size={16} aria-hidden />
             {t('share.toNote')}
-          </button>
-          <button
-            type="button"
-            disabled={!sender}
-            onClick={() => setDialog('mail')}
-            className={button}
-          >
+          </Button>
+          <Button disabled={!sender} onClick={() => setDialog('mail')}>
             <Mail size={16} aria-hidden />
             {t('share.toMail')}
-          </button>
-          <button type="button" onClick={() => setDialog('conversation')} className={button}>
+          </Button>
+          <Button onClick={() => setDialog('conversation')}>
             <MessagesSquare size={16} aria-hidden />
             {t('share.toConversation')}
-          </button>
-          <button type="button" onClick={() => done('/')} className={button}>
+          </Button>
+          <Button onClick={() => done('/')}>
             <X size={16} aria-hidden />
             {t('share.discard')}
-          </button>
+          </Button>
         </div>
         {failed && <p className="text-sm text-danger">{errorMessage(failed, t)}</p>}
       </section>

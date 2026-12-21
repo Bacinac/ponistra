@@ -367,13 +367,3 @@ export function untilText(language: string, start: string, now: Date): string {
   if (minutes < 60) return format.format(Math.max(minutes, 1), 'minute');
   return format.format(Math.round(minutes / 60), 'hour');
 }
-
-/** The plural form a count takes: Croatian has one for 1, one for 2 to 4, one for the rest. */
-export function formOf(count: number, language: string): 'one' | 'few' | 'many' {
-  if (language !== 'hr') return count === 1 ? 'one' : 'many';
-  const last = count % 10;
-  const tens = count % 100;
-  if (last === 1 && tens !== 11) return 'one';
-  if (last >= 2 && last <= 4 && (tens < 12 || tens > 14)) return 'few';
-  return 'many';
-}

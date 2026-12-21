@@ -11,10 +11,9 @@ import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { MenuItem } from './menu';
 import { AdminFrame } from './settings';
-import { compactField, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { useFilePicker } from './upload';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input, Select } from './controls';
 
 const WORKDAYS = [...CALENDAR, 'workdays'];
 
@@ -82,19 +81,18 @@ function ClosureDialog({ closure, onClose }: { closure?: Closure; onClose: () =>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t('workdays.name')}
-          <input
+          <Input
             type="text"
             required
             maxLength={200}
             value={form.name}
             onChange={(event) => setForm({ ...form, name: event.target.value })}
-            className={field}
           />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('workdays.first')}
-            <input
+            <Input
               type="date"
               required
               value={form.first}
@@ -106,27 +104,25 @@ function ClosureDialog({ closure, onClose }: { closure?: Closure; onClose: () =>
                   last: !form.last || form.last < first ? first : form.last,
                 });
               }}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('workdays.last')}
-            <input
+            <Input
               type="date"
               required
               min={form.first}
               value={form.last}
               onChange={(event) => setForm({ ...form, last: event.target.value })}
-              className={field}
             />
           </label>
         </div>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t(closure ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -165,11 +161,7 @@ function ImportDialog({ spans, onClose }: { spans: Span[]; onClose: () => void }
               {spans.map((span, index) => (
                 <li key={index}>
                   <label className="flex items-baseline gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={chosen.has(index)}
-                      onChange={() => toggle(index)}
-                    />
+                    <Check checked={chosen.has(index)} onChange={() => toggle(index)} />
                     <span className="min-w-0 flex-1 truncate">{span.name}</span>
                     <span className="whitespace-nowrap text-muted">
                       {formatDays(span.first, span.last)}
@@ -184,13 +176,9 @@ function ImportDialog({ spans, onClose }: { spans: Span[]; onClose: () => void }
         <div className="flex justify-end gap-2">
           <Cancel />
           {spans.length > 0 && (
-            <button
-              type="submit"
-              disabled={add.isPending || chosen.size === 0}
-              className={primaryButton}
-            >
+            <Button type="submit" disabled={add.isPending || chosen.size === 0} tone="primary">
               {`${t('workdays.importChosen')} (${formatNumber(chosen.size)})`}
-            </button>
+            </Button>
           )}
         </div>
       </form>
@@ -263,18 +251,18 @@ function Chooser({
   onChange: (value: string) => void;
 }) {
   return (
-    <select
+    <Select
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className={compactField}
+      density="compact"
     >
       {options.map(([option, text]) => (
         <option key={option} value={option}>
           {text}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -298,13 +286,13 @@ function Hours({ workdays }: { workdays: Workdays }) {
           {(['opens', 'closes'] as const).map((each) => (
             <label key={each} className="flex items-center gap-2 text-sm">
               {t(`workdays.${each}`)}
-              <input
+              <Input
                 type="time"
                 required
                 value={hours[each]}
                 onChange={(event) => setHours({ ...hours, [each]: event.target.value })}
                 onBlur={kept}
-                className={compactField}
+                density="compact"
               />
             </label>
           ))}

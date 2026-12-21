@@ -9,9 +9,9 @@ import { Loading, Lobby } from './frame';
 import { useI18n } from './i18n';
 import { Headed, inline, inlineField } from './headed';
 import { ActionsMenu, MenuItem } from './menu';
-import { button, compactField, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
+import { Button, Input } from './controls';
 
 interface Consent {
   client: string;
@@ -96,22 +96,16 @@ export function ConsentPage() {
               <p className="text-sm text-danger">{errorMessage(answer.error, t)}</p>
             )}
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={answer.isPending}
-                onClick={() => answer.mutate(false)}
-                className={button}
-              >
+              <Button disabled={answer.isPending} onClick={() => answer.mutate(false)}>
                 {t('agents.consent.deny')}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 disabled={answer.isPending}
                 onClick={() => answer.mutate(true)}
-                className={primaryButton}
+                tone="primary"
               >
                 {t('agents.consent.allow')}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -177,16 +171,14 @@ export function Agents() {
         heading={t('agents.title')}
         action={
           !open && (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 make.reset();
                 setOpen(true);
               }}
-              className={button}
             >
               {t('agents.newKey')}
-            </button>
+            </Button>
           )
         }
       >
@@ -194,28 +186,26 @@ export function Agents() {
           <form onSubmit={submit} className={inline}>
             <label className={inlineField}>
               {t('agents.keyName')}
-              <input
+              <Input
                 required
                 autoFocus
                 maxLength={200}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className={compactField}
+                density="compact"
               />
             </label>
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setOpen(false);
                 setName('');
               }}
-              className={button}
             >
               {t('tree.cancel')}
-            </button>
-            <button type="submit" disabled={make.isPending} className={primaryButton}>
+            </Button>
+            <Button type="submit" disabled={make.isPending} tone="primary">
               {t('agents.makeKey')}
-            </button>
+            </Button>
           </form>
         )}
         {command && (

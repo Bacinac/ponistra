@@ -27,7 +27,6 @@ import { LINKS, useLinks, type Links, type Listed } from './linksData';
 import { runJob } from './jobs';
 import { ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
 import { useMenuPress } from './press';
-import { primaryButton, button } from './styles';
 import {
   errorMessage,
   Failure,
@@ -45,7 +44,7 @@ import {
   stepTitle,
 } from './tree';
 import { IMAGE_ACCEPT, useFilePicker } from './upload';
-import { Check, IconButton } from './controls';
+import { Button, Check, IconButton } from './controls';
 import { SearchField } from './searchField';
 import { useDesktop } from './desktop';
 
@@ -414,9 +413,7 @@ function Alone({
           {editing && (
             <>
               {primary}
-              <button type="button" onClick={() => onEdit(false)} className={button}>
-                {t('links.done')}
-              </button>
+              <Button onClick={() => onEdit(false)}>{t('links.done')}</Button>
             </>
           )}
         </header>
@@ -703,11 +700,11 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
   const primary = (
     <Menu
       trigger={
-        <button type="button" disabled={!links.data} className={primaryButton}>
+        <Button disabled={!links.data} tone="primary">
           <Plus size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('create.new')}</span>
           <ChevronDown size={16} aria-hidden />
-        </button>
+        </Button>
       }
     >
       <MenuItem

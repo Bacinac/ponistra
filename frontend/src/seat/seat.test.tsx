@@ -316,8 +316,8 @@ test('the lock comes before sleep, and the files are reached only once allowed',
     'GET /v1/seat/files': () => ({
       home: '/home/ponistra',
       downloads: '',
-      user: 'ana',
       remote: false,
+      volumes: [],
     }),
     'PUT /v1/seat/files/remote': async (request) => void sent.push(await request.json()),
   });
@@ -326,8 +326,9 @@ test('the lock comes before sleep, and the files are reached only once allowed',
   await user.selectOptions(await screen.findByLabelText('Lock the screen after'), '1800');
   await user.selectOptions(screen.getByLabelText('When the lid is closed'), 'lock');
   await user.click(screen.getByRole('link', { name: 'Files' }));
-  expect(await screen.findByText('ana')).toBeTruthy();
-  await user.click(screen.getByRole('checkbox', { name: "Ponistra may see this machine's files" }));
+  await user.click(
+    await screen.findByRole('checkbox', { name: "Ponistra may see this machine's files" }),
+  );
   await expect
     .poll(() => sent)
     .toEqual([{ lock_after: 1800, sleep_after: 1800 }, { lid: 'lock' }, { allow: true }]);

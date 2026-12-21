@@ -8,7 +8,7 @@
   "quiet": [],
   "describes": {
     "frontend/src/machines/Guest.tsx#Guest": "ac6219d29239",
-    "frontend/src/machines/Guest.tsx#GuestParts": "ee9b2271cdfb",
+    "frontend/src/machines/Guest.tsx#GuestParts": "3f0f7e9c5d2a",
     "frontend/src/machines/Guest.tsx#BUSY": "18e0858f2622",
     "frontend/src/machines/GuestSettings.tsx#GuestSettings": "847551b7c23a",
     "frontend/src/machines/GuestSettings.tsx#UpdatesState": "7947d5625ef4",

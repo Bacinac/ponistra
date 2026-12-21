@@ -4,13 +4,8 @@ import { Button } from '../controls';
 import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import { MenuItem } from '../menu';
-import {
-  MachineError,
-  useMachineWrite,
-  useRestartReasons,
-  type Machine,
-  type RestartReason,
-} from './api';
+import { MachineError, useMachineWrite, useRestartReasons } from './api';
+import type { Machine, RestartReason } from './contract';
 import { Failure, Problem } from './parts';
 import { useSlots } from './slots';
 

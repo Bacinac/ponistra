@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { History } from './api';
+import type { History } from './contract';
 import { Plot, Swatch } from './Chart';
 import { LEAST, useFormats } from './parts';
 

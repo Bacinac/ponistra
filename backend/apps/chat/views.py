@@ -15,6 +15,7 @@ from apps.core.emoji import qualified
 from apps.meetings import talk
 from apps.meetings.models import Guest
 from apps.retention import kept as retention
+from apps.users.models import User
 
 from . import attaching, conversations
 from .models import Attachment, Conversation, Member, Message, Reaction
@@ -77,7 +78,7 @@ def _colleagues(user, data: dict) -> list:
         address = each.get("address") if isinstance(each, dict) else None
         if not isinstance(address, str) or not address.strip():
             raise Refused(400, "invalid_recipient")
-        if (colleague := conversations.colleague(user, address.strip())) is None:
+        if (colleague := User.objects.colleague(address.strip(), besides=user)) is None:
             raise Refused(400, "no_colleague")
         found[colleague.pk] = colleague
     return list(found.values())

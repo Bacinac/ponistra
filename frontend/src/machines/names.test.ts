@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { Dataset } from './api';
+import type { Dataset } from './contract';
 import { paired } from './names';
 
 const dataset = (
@@ -12,7 +12,12 @@ const dataset = (
   type: 'filesystem',
   mountpoint,
   used,
+  used_by_snapshots: 0,
   available,
+  encrypted: false,
+  guests: false,
+  snapshots: null,
+  snapshot_count: 0,
   replication: null,
 });
 

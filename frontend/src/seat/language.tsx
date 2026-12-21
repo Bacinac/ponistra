@@ -1,5 +1,5 @@
 import { isMessageKey, languageName, useI18n } from '../i18n';
-import type { Locale } from './api';
+import type { Locale } from '../machines/contract';
 import { Page, Unread, useAction, useSetting } from './rows';
 import { Problem } from '../machines/parts';
 import { Headed } from '../headed';

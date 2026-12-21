@@ -4,11 +4,11 @@ import { useState, type FormEvent } from 'react';
 import { useSession } from '../auth';
 import { useI18n } from '../i18n';
 import { keyFrom, madeKey, sealFailure } from '../mailKeys';
-import { button, field, primaryButton } from '../styles';
 import { useFilePicker } from '../upload';
 import { fromBase64 } from './crypto';
 import { saved } from './parts';
 import type { MailKey } from './secret';
+import { Button, Input } from '../controls';
 
 const KEY_FILES = '.p12,.pfx,.asc,.key,.gpg,.pgp';
 
@@ -42,15 +42,14 @@ export function MailKeyShown({ mailkey }: { mailkey: MailKey }) {
           {formatDate(mailkey.expires)}
         </p>
       )}
-      <button
-        type="button"
+      <Button
         disabled={fetched.isPending}
         onClick={() => fetched.mutate()}
-        className={`${button} mt-1 self-start`}
+        className="mt-1 self-start"
       >
         <Download size={16} aria-hidden />
         {t('vault.mailkey.public')}
-      </button>
+      </Button>
       {fetched.isError && <p className="text-danger">{sealFailure(fetched.error, t)}</p>}
     </div>
   );
@@ -86,23 +85,22 @@ export function MailKeyFields({ onKey }: { onKey: (key: MailKey) => void }) {
   return (
     <div className="flex flex-col gap-2 rounded border border-line p-3 text-sm">
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={picker.open} className={button}>
+        <Button onClick={picker.open}>
           {picker.element}
           <FileUp size={16} aria-hidden />
           {t('vault.mailkey.fromFile')}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           aria-pressed={making}
           onClick={() => {
             setFile(null);
             setMaking(true);
           }}
-          className={`${button} aria-pressed:bg-selected`}
+          className="aria-pressed:bg-selected"
         >
           <KeyRound size={16} aria-hidden />
           {t('vault.mailkey.make')}
-        </button>
+        </Button>
       </div>
       {(file || making) && (
         <div className="flex flex-col gap-2">
@@ -111,7 +109,7 @@ export function MailKeyFields({ onKey }: { onKey: (key: MailKey) => void }) {
               <p className="truncate">{file.name}</p>
               <label className="flex flex-col gap-1">
                 {t('vault.mailkey.password')}
-                <input
+                <Input
                   type="password"
                   autoComplete="off"
                   autoFocus
@@ -120,7 +118,6 @@ export function MailKeyFields({ onKey }: { onKey: (key: MailKey) => void }) {
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') opened(event);
                   }}
-                  className={field}
                 />
               </label>
             </>
@@ -128,7 +125,7 @@ export function MailKeyFields({ onKey }: { onKey: (key: MailKey) => void }) {
           {making && (
             <label className="flex flex-col gap-1">
               {t('vault.mailkey.address')}
-              <input
+              <Input
                 type="email"
                 autoFocus
                 value={address}
@@ -136,18 +133,17 @@ export function MailKeyFields({ onKey }: { onKey: (key: MailKey) => void }) {
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') opened(event);
                 }}
-                className={field}
               />
             </label>
           )}
-          <button
-            type="button"
+          <Button
             disabled={opening.isPending || (making && !address.trim())}
             onClick={opened}
-            className={`${primaryButton} self-start`}
+            tone="primary"
+            className="self-start"
           >
             {t(making ? 'vault.mailkey.create' : 'vault.mailkey.open')}
-          </button>
+          </Button>
         </div>
       )}
       {opening.isError && <p className="text-danger">{sealFailure(opening.error, t)}</p>}

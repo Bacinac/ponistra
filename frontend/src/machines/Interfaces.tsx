@@ -3,15 +3,15 @@ import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
-import { linkPath, useRenamed, useResources, type NetworkState, type Resources } from './api';
+import { linkPath, useRenamed, useResources } from './api';
+import type { MachineInterface, NetworkState } from './contract';
 import { shown } from './names';
 import { Rename } from './Rename';
 import { Loaded, Pill, table, useFormats } from './parts';
 
-type Interface = Resources['interfaces'][number];
 type Kind = 'port' | 'bridge' | 'vlan' | 'wifi' | 'bond';
 
-interface Row extends Omit<Interface, 'kind' | 'state'> {
+interface Row extends Omit<MachineInterface, 'kind' | 'state'> {
   kind: Kind;
   carrier: boolean;
   title?: string;
@@ -26,9 +26,10 @@ const KINDS: Record<string, Kind> = { bridge: 'bridge', vlan: 'vlan', wifi: 'wif
 export function Interfaces({ network }: { network?: NetworkState }) {
   const resources = useResources();
   const links = network?.links ?? [];
-  const rows = (interfaces: Interface[]): Row[] => [
+  const rows = (interfaces: MachineInterface[]): Row[] => [
     ...links.map((link) => ({
       ...link,
+      kind: KINDS[link.kind] ?? 'port',
       link: true,
       addresses: link.addresses ?? [],
       speed: interfaces.find((each) => each.name === link.name)?.speed,

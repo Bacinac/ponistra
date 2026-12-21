@@ -4,7 +4,6 @@ from datetime import timedelta
 from django.utils import timezone
 from docx import Document
 from openpyxl import Workbook
-from pycrdt import Doc
 
 from apps.blobs import store
 from apps.collab.models import Update
@@ -138,8 +137,7 @@ def _revised(node: Node, say, user, company: Company) -> None:
     history.contributed(node.pk, designer.pk)
     first = history.take(node, designer, say("Prvi nacrt", "First draft"))
     tab = node.tabs.filter(parent=None).order_by("position").first()
-    doc = Doc()
-    doc.apply_update(history.state_of(tab.room))
+    doc = history.doc_of(tab.room)
     added = say(
         "Cijene vrijede 30 dana od datuma ponude. Plaćanje u dva obroka: 40 % pri potpisu "
         "ugovora, ostatak pri primopredaji.",

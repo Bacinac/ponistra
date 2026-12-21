@@ -6,10 +6,10 @@ import { SESSION_KEY } from './auth';
 import { rememberDoor } from './door';
 import { Loading, Lobby } from './frame';
 import { useI18n } from './i18n';
-import { field, primaryButton } from './styles';
 import { useTitle } from './title';
 import { errorMessage, nodeHref, type TreeNode } from './tree';
 import { named } from './upload';
+import { Button, Input } from './controls';
 
 /** What someone holding a link sees of it before they are in (D39). */
 interface Door {
@@ -111,7 +111,7 @@ function ByPassword({ token }: { token: string }) {
     <form onSubmit={send} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">
         {t('outside.asked')}
-        <input
+        <Input
           type="password"
           autoFocus
           autoComplete="off"
@@ -119,13 +119,12 @@ function ByPassword({ token }: { token: string }) {
           aria-label={t('outside.password')}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className={field}
         />
       </label>
       {enter.isError && <p className="text-sm text-danger">{errorMessage(enter.error, t)}</p>}
-      <button type="submit" disabled={enter.isPending} className={primaryButton}>
+      <Button type="submit" disabled={enter.isPending} tone="primary">
         {t('outside.open')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -152,20 +151,19 @@ function ByCode({ token }: { token: string }) {
       <form onSubmit={ask} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t('outside.address')}
-          <input
+          <Input
             type="email"
             autoFocus
             autoComplete="email"
             required
             value={address}
             onChange={(event) => setAddress(event.target.value)}
-            className={field}
           />
         </label>
         {asked.isError && <p className="text-sm text-danger">{errorMessage(asked.error, t)}</p>}
-        <button type="submit" disabled={asked.isPending} className={primaryButton}>
+        <Button type="submit" disabled={asked.isPending} tone="primary">
           {t('outside.sendCode')}
-        </button>
+        </Button>
       </form>
     );
   }
@@ -174,20 +172,19 @@ function ByCode({ token }: { token: string }) {
       <p className="text-sm text-muted">{t('outside.codeSent').replace('{address}', address)}</p>
       <label className="flex flex-col gap-1 text-sm">
         {t('outside.code')}
-        <input
+        <Input
           autoFocus
           autoComplete="one-time-code"
           inputMode="numeric"
           required
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          className={field}
         />
       </label>
       {enter.isError && <p className="text-sm text-danger">{errorMessage(enter.error, t)}</p>}
-      <button type="submit" disabled={enter.isPending} className={primaryButton}>
+      <Button type="submit" disabled={enter.isPending} tone="primary">
         {t('outside.open')}
-      </button>
+      </Button>
       <button
         type="button"
         onClick={() => asked.reset()}
@@ -235,23 +232,21 @@ function AskedFiles({ token }: { token: string }) {
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">
         {t('outside.sender')}
-        <input
+        <Input
           required
           autoComplete="name"
           value={sender}
           onChange={(event) => setSender(event.target.value)}
-          className={field}
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
         {t('outside.files')}
-        <input
+        <Input
           ref={chosen}
           type="file"
           multiple
           required
           onChange={(event) => setFiles([...(event.target.files ?? [])])}
-          className={field}
         />
       </label>
       {progress && (
@@ -262,9 +257,9 @@ function AskedFiles({ token }: { token: string }) {
         </p>
       )}
       {send.isError && <p className="text-sm text-danger">{errorMessage(send.error, t)}</p>}
-      <button type="submit" disabled={send.isPending} className={primaryButton}>
+      <Button type="submit" disabled={send.isPending} tone="primary">
         {t('outside.send')}
-      </button>
+      </Button>
       {delivered.length > 0 && (
         <div role="status" className="flex flex-col gap-1 text-sm">
           <p className="font-semibold">{t('outside.delivered')}</p>

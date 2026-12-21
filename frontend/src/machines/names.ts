@@ -1,4 +1,4 @@
-import type { Dataset } from './api';
+import type { Dataset } from './contract';
 
 /** The names every server's data goes by, whatever its pools are called: a dataset mounted at
  * `/mnt/<name>` or below it carries the name, and no other record of the pairing is kept. */

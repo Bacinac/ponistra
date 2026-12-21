@@ -1,7 +1,8 @@
-import { FolderSync, UserRound } from 'lucide-react';
+import { FolderSync } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { EVERY, type Places } from './api';
+import type { Places } from '../machines/contract';
+import { EVERY } from './api';
 import { usePerson } from './person';
 import { Page, Unread, useAction, useSetting } from './rows';
 import { Check } from '../controls';
@@ -34,11 +35,6 @@ export function FilesPage() {
               change.mutate({ path: 'files/remote', method: 'PUT', body: { allow } })
             }
           />
-          <p className="flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3 text-sm break-all">
-            <UserRound size={17} aria-hidden />
-            <span className="text-muted">{t('seat.files.user')} </span>
-            {places.data.user || <span className="text-muted">{t('seat.files.noUser')}</span>}
-          </p>
           <Problem message={change.message} />
         </Headed>
       ) : (

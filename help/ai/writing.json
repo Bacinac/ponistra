@@ -10,7 +10,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/versions.tsx#CompareDialog": "7f88a1f2e0ed",
+    "frontend/src/versions.tsx#CompareDialog": "2f6217c8e7e7",
     "backend/apps/actions/language.py#summarise": "d218d27bc632",
     "backend/apps/actions/language.py#extract": "aa2956223fa5",
     "backend/apps/actions/language.py#compare": "ea920270224a",

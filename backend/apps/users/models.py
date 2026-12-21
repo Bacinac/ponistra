@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.contrib.sessions.base_session import AbstractBaseSession
 from django.db import models
+from django.db.models import Q
 
 
 class UserManager(BaseUserManager):
@@ -31,6 +32,13 @@ class MemberManager(UserManager):
 
     def get_queryset(self):
         return super().get_queryset().filter(visitor=False, mailbox=False)
+
+    def colleague(self, address: str, besides=None):
+        """The active member at the address, by their sign-in or one of their mail accounts'."""
+        found = self.filter(is_active=True).filter(
+            Q(email__iexact=address) | Q(mail_accounts__address__iexact=address)
+        )
+        return (found if besides is None else found.exclude(pk=besides.pk)).first()
 
 
 LANGUAGES = ("", "hr", "en")

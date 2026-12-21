@@ -1685,10 +1685,6 @@ def _quoted(message: Message, opened=None) -> tuple[str, str, list[tuple[str, st
     return safe.carried(markup, [each.cid for each in inline]), quoted_text(message), images
 
 
-def _directories(user) -> list[Account]:
-    return list(user.mail_accounts.filter(protocol=Account.Protocol.ACTIVESYNC).order_by("address"))
-
-
 def _searched(account: Account, typed: str) -> list[dict] | None:
     login, _ = signin.login(account)
     with activesync_sync.session(account, login.password) as client:
@@ -1715,7 +1711,7 @@ async def people(request):
     found += await database(_colleagues)(request.user, typed)
     found += await database(correspondents.matching)(request.user, typed)
     unanswered = []
-    for account in await database(_directories)(request.user):
+    for account in await database(directory.directories)(request.user):
         try:
             given = await waited(partial(_searched, account, typed))
         except imap.Failed:

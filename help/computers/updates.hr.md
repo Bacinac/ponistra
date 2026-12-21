@@ -6,7 +6,7 @@ Ponistra OS ažurira računalo kao cijelu sliku: nova se priprema u pozadini i p
 
 ### Ažuriranje
 
-1. Na stranici računala otvorite {t:machine.page.system}. Pod {t:machine.image} stoje {t:machine.os} s izdanjem ({t:machine.variant.base} ili {t:machine.variant.desktop}), {t:machine.kernel}, {t:machine.agent} i ono što računalo prati ({t:machine.image.follows}).
+1. Na stranici računala otvorite {t:machine.page.system}. Pod {t:machine.image} stoje {t:machine.os} s izdanjem ({t:machine.variant.base}, {t:machine.variant.server} ili {t:machine.variant.desktop}), {t:machine.kernel}, {t:machine.agent} i ono što računalo prati ({t:machine.image.follows}).
 2. {t:machine.image.deployments} navodi slike na računalu, svaku sa stanjem: {t:machine.image.booted}, {t:machine.image.staged}, {t:machine.image.available} ili {t:machine.image.previous}. Slika zadržana namjerno označena je s {t:machine.image.pinned}.
 3. Pritisnite {t:machine.image.check}. Kad nađe noviju sliku, {t:machine.image.update} je priprema.
 4. Ponovno pokrenite računalo kad vam odgovara. Pokreće se pripremljena slika.
@@ -35,7 +35,7 @@ Računalo samo traži novu sliku svog kanala i priprema je, ali se zbog nje nika
 
 Prvo pokretanje nove slike je proba. Ako njezine provjere zdravlja padnu, računalo se ponovno pokreće, a nakon tri neuspjela pokretanja samo se vraća na prethodnu sliku i tu sliku više nikad ne priprema. Proba i njezin ishod su u zadacima i upozorenjima računala.
 
-Automatsko i ručno ažuriranje preskaču starije i jednake verzije. Pripremljena slika ili odabrani povratak ostaju na snazi do sljedećeg pokretanja.
+Automatsko i ručno ažuriranje uzimaju samo sliku izrađenu nakon pripremljene, odnosno nakon pokrenute kad ništa nije pripremljeno, pa noćna izrada nikad ne preteče izdanje izrađeno nakon nje. Novija slika kanala zamjenjuje pripremljenu; odabrani povratak ostaje na snazi do sljedećeg pokretanja. Noćna izrada vidi se kao verzija s nastavkom `-nightly` i minutom izrade.
 
 Ažuriranje mijenja samo sustav. Gosti, podaci, računi i postavke ostaju kakvi jesu.
 

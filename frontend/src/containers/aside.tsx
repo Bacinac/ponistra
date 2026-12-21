@@ -18,7 +18,7 @@ import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import { shown } from '../machines/names';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
-import { button, primaryButton } from '../styles';
+import { button } from '../styles';
 import {
   act,
   dockerError,
@@ -35,6 +35,7 @@ import {
   type Verb,
 } from './data';
 import { LogsDialog, OutputDialog, ShellDialog } from './panels';
+import { Button } from '../controls';
 
 export const VERB_ICONS: Record<Verb, LucideIcon> = {
   up: Play,
@@ -233,15 +234,10 @@ export function ContainersAside({
         <h2 className="min-w-0 flex-1 truncate font-semibold">
           {t('docker.stack')} <span className="font-normal text-muted">· {file}</span>
         </h2>
-        <button
-          type="button"
-          className={primaryButton}
-          disabled={idle('up', counts, changed)}
-          onClick={() => run('up')}
-        >
+        <Button tone="primary" disabled={idle('up', counts, changed)} onClick={() => run('up')}>
           <Play size={16} aria-hidden />
           {t('docker.verb.up')}
-        </button>
+        </Button>
         <ActionsMenu>
           {VERBS.filter((verb) => verb !== 'up').map((verb) => (
             <MenuItem

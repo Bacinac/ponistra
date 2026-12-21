@@ -26,9 +26,9 @@ import {
 } from './launch';
 import { recoverFromCrash, takeNewRelease } from './release';
 import { Ringing } from './ringing';
-import { button } from './styles';
 import { errorMessage, nodeHref } from './tree';
 import { VaultProvider } from './vault/state';
+import { Button } from './controls';
 
 const AiPage = lazily(() => import('./ai'), 'AiPage');
 const ApplicationsPage = lazily(() => import('./identity'), 'ApplicationsPage');
@@ -140,9 +140,7 @@ function SignedOut({ setup }: { setup: boolean }) {
           {opening.error ? (
             <>
               <p className="text-danger">{errorMessage(opening.error, t)}</p>
-              <button type="button" onClick={closeOpening} className={button}>
-                {t('device.close')}
-              </button>
+              <Button onClick={closeOpening}>{t('device.close')}</Button>
             </>
           ) : (
             <p className="flex items-center gap-2 text-muted">

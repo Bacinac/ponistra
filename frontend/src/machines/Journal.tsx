@@ -5,15 +5,8 @@ import { Labelled } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import {
-  unsupported,
-  useGuest,
-  useGuests,
-  useJournal,
-  useJournalUnits,
-  useMachine,
-  type JournalEntry,
-} from './api';
+import { unsupported, useGuest, useGuests, useJournal, useJournalUnits, useMachine } from './api';
+import type { JournalEntry } from './contract';
 import { shown } from './names';
 import { Failure, Loaded, table } from './parts';
 

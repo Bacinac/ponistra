@@ -4,7 +4,7 @@ import { Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { Problem } from '../machines/parts';
-import type { WindowSettings } from './api';
+import type { WindowSettings } from '../machines/contract';
 import { Page, Unread, useAction, useSetting } from './rows';
 
 const WINDOWS = ['seat', 'windows'] as const;

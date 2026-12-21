@@ -13,9 +13,10 @@ from pathlib import Path, PurePosixPath
 
 from lxml import etree
 
-from apps.content.formulas import column_name, place
+from apps.content.formulas import place
 from apps.engine import formats
 from apps.engine.formats import MONEY_IDS, built_in_money
+from apps.engine.parse import column_name
 
 from . import excel, office
 from .laying import DEFAULT_WIDTH

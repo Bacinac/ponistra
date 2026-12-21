@@ -31,9 +31,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { codexLog, codexTokens } from './codex.mjs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { ENGINES } from './engines.mjs';
 
 const KEPT = join(homedir(), '.claude', 'projects');
 const IDLE = 15 * 60 * 1000;
@@ -276,20 +276,22 @@ export const trackFavorite = (chat, favorite, role, project) => {
 
 const nativeTokens = async (session, meter) => {
   const { files, engine, folder } = meter;
-  if (engine === 'codex') {
-    const file = codexLog(session);
+  const kind = ENGINES.get(engine);
+  if (kind?.tokenLog) {
+    const file = kind.tokenLog.file(session);
     if (!file || !existsSync(file)) return meter.tokens;
     const size = statSync(file).size;
     const from = files.read <= size ? files.read : 0;
     let tokens = from ? meter.tokens : null;
     const reading = {
-      take: (event) => { tokens = codexTokens(event) ?? tokens; },
+      take: (event) => { tokens = kind.tokenLog.tokens(event) ?? tokens; },
       result: () => ({}),
     };
     if (size > from) files.read = (await readFrom(file, from, size, null, reading)).read;
     return tokens;
   }
-  if (engine !== 'claude') return null;
+  // Only an engine whose transcript stands where Claude Code keeps it is counted from there.
+  if (!kind || kind.recorded) return null;
   const directory = join(KEPT, namespaceOf(folder));
   if (!existsSync(directory)) return meter.tokens;
   for (const item of transcriptsIn(directory, session)) {

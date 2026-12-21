@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { ENGINES } from './engines.mjs';
 import { Refusal } from './hosted.mjs';
 import { projectFolders as folders } from './folders.mjs';
 
@@ -45,18 +46,17 @@ const STORE = /^-[A-Za-z0-9._-]+$/;
 // The global instructions, which an analysis may propose a rule for (MEM4).
 const GLOBAL = 'global';
 const INSTRUCTIONS = join(homedir(), '.claude', 'CLAUDE.md');
-// Every engine but Claude Code reads the global AGENTS.md written beside CLAUDE.md, each where it
-// looks for its own: Codex in ~/.codex, Antigravity in ~/.gemini. Each is a link to the one file,
-// and a file of the owner's own there is left as it is.
+// Every engine but Claude Code reads the global AGENTS.md written beside CLAUDE.md, each where its
+// adapter says (engines.mjs). Each is a link to the one file, and a file of the owner's own there
+// is left as it is.
 const GLOBAL_AGENTS = 'AGENTS.md';
-const AGENTS_READ = [join(homedir(), '.codex', GLOBAL_AGENTS), join(homedir(), '.gemini', GLOBAL_AGENTS)];
+const AGENTS_READ = [...ENGINES.values()].flatMap(({ agents }) => (agents ? [join(homedir(), agents)] : []));
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
 // The skills of everything, which PONISTRA writes from its records into the folder each engine
-// reads for every project: Claude Code ~/.claude/skills, Codex ~/.agents/skills, Antigravity's CLI
-// ~/.gemini/config/skills. A skill's folder is PONISTRA's while its SKILL.md carries the header it
-// writes; only such a folder or its files are ever removed.
+// reads for every project, as its adapter says (engines.mjs). A skill's folder is PONISTRA's while
+// its SKILL.md carries the header it writes; only such a folder or its files are ever removed.
 const HOME = 'home';
-const SKILL_ROOTS = ['.claude/skills', '.agents/skills', '.gemini/config/skills'];
+const SKILL_ROOTS = [...new Set([...ENGINES.values()].map(({ skills }) => skills))];
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SKILL_PART = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SKILL_DEPTH = 4;

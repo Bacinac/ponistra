@@ -8,8 +8,8 @@
     "notifications.ios"
   ],
   "describes": {
-    "frontend/src/notifications.tsx#Notifications": "69658d82b734",
-    "frontend/src/notifications.tsx#InstallationSetting": "70838c751496",
+    "frontend/src/notifications.tsx#Notifications": "de3649713585",
+    "frontend/src/notifications.tsx#InstallationSetting": "b6d50c18f5ff",
     "frontend/src/sw.js": "99dd4a5553bf",
     "backend/apps/push/notices.py#tell": "fdb19e56011d",
     "backend/apps/push/notices.py#change": "e6ba4fd7f4d1",

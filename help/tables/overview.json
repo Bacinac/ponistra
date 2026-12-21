@@ -12,7 +12,7 @@
     "nameBox.outside"
   ],
   "describes": {
-    "frontend/src/editor/NameBox.tsx#NameBox": "42df3889b61d",
+    "frontend/src/editor/NameBox.tsx#NameBox": "f66c64c56bba",
     "frontend/src/editor/NameBox.tsx#goingTo": "5f15cd282ee9",
     "frontend/src/editor/formulas.ts#syntaxOf": "3617d5353f80",
     "frontend/src/editor/cellView.ts#CellView": "2b71f58cbc66",

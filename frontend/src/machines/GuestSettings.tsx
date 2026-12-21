@@ -9,11 +9,9 @@ import {
   useGuestUpdates,
   useMachineWrite,
   useTasks,
-  type Guest,
-  type GuestSettingsChange,
-  type GuestUpdates,
   type RecipeGroup,
 } from './api';
+import type { Guest, GuestSettingsChange, GuestUpdates } from './contract';
 import { shown } from './names';
 import { Failure } from './parts';
 import { changeOf, draftOf, MemoryUsed, ResourceFields } from './Resources';

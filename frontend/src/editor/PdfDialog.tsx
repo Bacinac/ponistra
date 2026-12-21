@@ -3,10 +3,10 @@ import type { EditorView } from 'prosemirror-view';
 import { useId, useState, type FormEvent } from 'react';
 import { Cancel, FilePickDialog, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { errorMessage, useNode } from '../tree';
 import type { ImageHost } from './images';
 import { fromComputer, insertPdfs, pickPdfs, selectedPdf, shownPages, sizesOf } from './pdfs';
+import { Button, Input } from '../controls';
 
 /** A PDF put in as a copy: a file of the folders, starting beside the document, or one from the
  * computer, which goes into the document only. */
@@ -30,16 +30,14 @@ export function PdfDialog({
       onPick={(file) => insertPdfs(view, host, [{ body: { file: file.id }, title: file.title }])}
       onClose={onClose}
       actions={
-        <button
-          type="button"
-          className={button}
+        <Button
           onClick={() => {
             onClose();
             pickPdfs().then((files) => insertPdfs(view, host, fromComputer(files)), host.fail);
           }}
         >
           {t('file.fromComputer')}
-        </button>
+        </Button>
       }
     />
   );
@@ -83,7 +81,7 @@ export function PdfPagesDialog({ view, onClose }: { view: EditorView; onClose: (
   const number = (label: string, value: string, set: (value: string) => void, at: string) => (
     <label htmlFor={at} className="flex flex-1 flex-col gap-1 text-sm">
       {label}
-      <input
+      <Input
         id={at}
         autoFocus={at.endsWith('first')}
         type="number"
@@ -94,7 +92,6 @@ export function PdfPagesDialog({ view, onClose }: { view: EditorView; onClose: (
         value={value}
         onChange={(event) => set(event.target.value)}
         aria-invalid={!valid}
-        className={field}
       />
     </label>
   );
@@ -113,9 +110,9 @@ export function PdfPagesDialog({ view, onClose }: { view: EditorView; onClose: (
         </div>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!valid} className={primaryButton}>
+          <Button type="submit" disabled={!valid} tone="primary">
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

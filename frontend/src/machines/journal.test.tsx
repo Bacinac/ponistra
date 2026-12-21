@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
-import { machineApi, MachineContext, newMachineQueryClient, type Guest } from './api';
+import { machineApi, MachineContext, newMachineQueryClient } from './api';
+import type { Guest } from './contract';
 import { GuestBackup } from './Backups';
 import { Journal } from './Journal';
 

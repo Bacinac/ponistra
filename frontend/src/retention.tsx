@@ -9,9 +9,8 @@ import { Loaded, PrimaryAction } from './frame';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { AdminFrame } from './settings';
-import { button, field, primaryButton } from './styles';
 import { errorMessage, useNode } from './tree';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input, Select } from './controls';
 
 const RETENTION = ['retention'];
 const KINDS = ['documents', 'files', 'mail', 'chat'] as const;
@@ -77,9 +76,9 @@ function FolderChoice({ folder, onPick }: { folder: string | null; onPick: (id: 
   return (
     <div className="flex flex-col gap-1 text-sm">
       {t('retention.folder')}
-      <button type="button" className={`${button} text-left`} onClick={() => setPicking(true)}>
+      <Button className="text-left" onClick={() => setPicking(true)}>
         {folder ? (chosen.data?.node.title ?? '…') : t('retention.chooseFolder')}
-      </button>
+      </Button>
       {picking && (
         <FolderPickDialog
           heading={t('retention.chooseFolder')}
@@ -133,14 +132,11 @@ function RuleDialog({ rule, onClose }: { rule?: Rule; onClose: () => void }) {
             />
             {IN_FOLDERS.includes(what) && (
               <>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={everywhere}
-                    onChange={(event) => setEverywhere(event.target.checked)}
-                  />
-                  {t('retention.everywhere')}
-                </label>
+                <Check
+                  checked={everywhere}
+                  onChange={(checked) => setEverywhere(checked)}
+                  label={t('retention.everywhere')}
+                />
                 {!everywhere && <FolderChoice folder={folder} onPick={setFolder} />}
               </>
             )}
@@ -149,37 +145,35 @@ function RuleDialog({ rule, onClose }: { rule?: Rule; onClose: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('retention.keepDays')}
-            <input
+            <Input
               type="number"
               min={1}
               max={36500}
               value={keep}
               onChange={(event) => setKeep(event.target.value)}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('retention.removeDays')}
-            <input
+            <Input
               type="number"
               min={1}
               max={36500}
               value={remove}
               onChange={(event) => setRemove(event.target.value)}
-              className={field}
             />
           </label>
         </div>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={save.isPending || (keep === '' && remove === '') || (narrowed && !folder)}
-            className={primaryButton}
+            tone="primary"
           >
             {t(rule ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -214,13 +208,12 @@ function HoldDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t('retention.holdName')}
-          <input
+          <Input
             type="text"
             required
             maxLength={200}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className={field}
           />
         </label>
         <Picker
@@ -235,11 +228,7 @@ function HoldDialog({ onClose }: { onClose: () => void }) {
         {subject === 'person' ? (
           <label className="flex flex-col gap-1 text-sm">
             {t('retention.person')}
-            <select
-              className={field}
-              value={person}
-              onChange={(event) => setPerson(event.target.value)}
-            >
+            <Select value={person} onChange={(event) => setPerson(event.target.value)}>
               <option value="" disabled>
                 {t('retention.choosePerson')}
               </option>
@@ -248,7 +237,7 @@ function HoldDialog({ onClose }: { onClose: () => void }) {
                   {each.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : (
           <FolderChoice folder={folder} onPick={setFolder} />
@@ -256,13 +245,9 @@ function HoldDialog({ onClose }: { onClose: () => void }) {
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            disabled={save.isPending || !name.trim() || !chosen}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={save.isPending || !name.trim() || !chosen} tone="primary">
             {t('retention.hold')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -354,10 +339,10 @@ function Retention({
         <Headed
           heading={t('retention.holds')}
           action={
-            <button type="button" className={button} onClick={() => setDialog({ type: 'hold' })}>
+            <Button onClick={() => setDialog({ type: 'hold' })}>
               <ShieldCheck size={16} aria-hidden />
               {t('retention.newHold')}
-            </button>
+            </Button>
           }
         >
           {holds === undefined ? null : holds.length === 0 ? (

@@ -8,7 +8,6 @@ import { FAMILIES, FONT_NAMES, THEMES } from '../fonts';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { SHORTEST, useSearch } from '../search';
-import { button, field, primaryButton } from '../styles';
 import { errorMessage, KindIcon } from '../tree';
 import { shortId } from './blocks';
 import { inPalette, TEXT_COLORS, type TextColor } from './colors';
@@ -28,6 +27,7 @@ import {
   type Style,
   type Styling,
 } from './styling';
+import { Button, Check, Input, OptionButton } from '../controls';
 
 const ALIGN_LABELS: Record<Alignment, MessageKey> = {
   left: 'command.alignLeft',
@@ -135,12 +135,11 @@ function StyleFields({
         <>
           <Labelled label={t('styles.name')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 value={style.name}
                 maxLength={80}
                 onChange={(event) => onChange({ name: event.target.value })}
-                className={field}
               />
             )}
           </Labelled>
@@ -174,19 +173,11 @@ function StyleFields({
       />
       <div className="flex items-end gap-4 pb-2 text-sm">
         <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={style.bold}
-            onChange={(event) => onChange({ bold: event.target.checked })}
-          />
+          <Check checked={style.bold} onChange={(checked) => onChange({ bold: checked })} />
           {t('command.bold')}
         </label>
         <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={style.italic}
-            onChange={(event) => onChange({ italic: event.target.checked })}
-          />
+          <Check checked={style.italic} onChange={(checked) => onChange({ italic: checked })} />
           {t('command.italic')}
         </label>
       </div>
@@ -253,25 +244,22 @@ function StyleFields({
           {(['prefix', 'suffix'] as const).map((affix) => (
             <Labelled key={affix} label={t(`styles.${affix}`)}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   value={style[affix]}
                   maxLength={40}
                   onChange={(event) => onChange({ [affix]: event.target.value })}
-                  className={field}
                 />
               )}
             </Labelled>
           ))}
           {style.kind !== 'h1' && style.kind.startsWith('h') && (
-            <label className="col-span-full flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={style.nested}
-                onChange={(event) => onChange({ nested: event.target.checked })}
-              />
-              {t('styles.nested')}
-            </label>
+            <Check
+              className="col-span-full"
+              checked={style.nested}
+              onChange={(checked) => onChange({ nested: checked })}
+              label={t('styles.nested')}
+            />
           )}
         </>
       )}
@@ -309,14 +297,13 @@ function FromDocument({
   const searched = query.trim().length >= SHORTEST && found.isSuccess;
   return (
     <div className="flex flex-col gap-2 rounded border border-line p-3">
-      <input
+      <Input
         type="search"
         autoFocus
         aria-label={t('styles.from')}
         placeholder={t('styles.fromHint')}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        className={field}
       />
       {others.length > 0 && (
         <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded border border-line">
@@ -410,14 +397,9 @@ export function StylesDialog({
 
   const entry = ([id, label]: readonly [string, string]) => (
     <li key={id}>
-      <button
-        type="button"
-        aria-pressed={id === shown}
-        onClick={() => setSelected(id)}
-        className="w-full truncate rounded px-2 py-1.5 text-left text-sm hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold"
-      >
-        {label || t('styles.unnamed')}
-      </button>
+      <OptionButton aria-pressed={id === shown} onClick={() => setSelected(id)} className="text-sm">
+        <span className="truncate">{label || t('styles.unnamed')}</span>
+      </OptionButton>
     </li>
   );
 
@@ -450,16 +432,12 @@ export function StylesDialog({
             }
           />
         ))}
-        <label className="col-span-full flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={headingsNumbered(draft)}
-            onChange={(event) =>
-              setDraft((styling) => numberHeadings(styling, event.target.checked))
-            }
-          />
-          {t('styles.numberHeadings')}
-        </label>
+        <Check
+          className="col-span-full"
+          checked={headingsNumbered(draft)}
+          onChange={(checked) => setDraft((styling) => numberHeadings(styling, checked))}
+          label={t('styles.numberHeadings')}
+        />
       </div>
       {choosing && (
         <FromDocument
@@ -484,20 +462,18 @@ export function StylesDialog({
             <ul className="flex flex-col gap-0.5 border-t border-line pt-2">{own.map(entry)}</ul>
           )}
           <div className="flex gap-1">
-            <button type="button" onClick={add} className={button}>
+            <Button onClick={add}>
               <Plus size={16} aria-hidden />
               {t('styles.new')}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               aria-label={t('styles.delete')}
               title={t('styles.delete')}
               disabled={shown === draft.styles[shown].kind}
               onClick={remove}
-              className={button}
             >
               <Trash2 size={16} aria-hidden />
-            </button>
+            </Button>
           </div>
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -507,19 +483,18 @@ export function StylesDialog({
       </div>
       {unnamed && <p className="text-sm text-danger">{t('styles.nameNeeded')}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button
           aria-pressed={choosing}
           onClick={() => setChoosing(!choosing)}
-          className={`${button} aria-pressed:bg-selected`}
+          className="aria-pressed:bg-selected"
         >
           {t('styles.from')}
-        </button>
+        </Button>
         <span className="ml-auto" />
         <Cancel />
-        <button type="button" disabled={unnamed} onClick={apply} className={primaryButton}>
+        <Button disabled={unnamed} onClick={apply} tone="primary">
           {t('styles.apply')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

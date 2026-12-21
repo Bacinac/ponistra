@@ -4,15 +4,8 @@ import { useParams, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n';
 import { look, terminalIn } from '../terminalLook';
 import { onScheme } from '../theme';
-import {
-  guestPath,
-  MachineError,
-  socketUrl,
-  useMachineApi,
-  type ConsoleTicket,
-  type ConsoleType,
-  type MachineApi,
-} from './api';
+import { guestPath, MachineError, socketUrl, useMachineApi, type MachineApi } from './api';
+import type { ConsoleTicket, ConsoleType } from './contract';
 import { Failure } from './parts';
 import { BackLink, Button } from '../controls';
 

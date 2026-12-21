@@ -14,7 +14,8 @@ import { Frame, useWide } from './frame';
 import { useI18n } from './i18n';
 import { useLive } from './live';
 import { useMeetingWindow } from './meetingWindow';
-import { button, sideRow } from './styles';
+import { sideRow } from './styles';
+import { Button } from './controls';
 
 export function ChatPage() {
   const { t } = useI18n();
@@ -43,10 +44,10 @@ export function ChatPage() {
       title={summary ? nameOf(summary, t) : opened.data?.title || t('rail.chat')}
       folders={false}
       actions={
-        <button type="button" onClick={() => meetingWindow.open('/meet/new')} className={button}>
+        <Button onClick={() => meetingWindow.open('/meet/new')}>
           <Video size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('meeting.now')}</span>
-        </button>
+        </Button>
       }
       primary={<NewConversation />}
       side={wide ? list : undefined}

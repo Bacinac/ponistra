@@ -1,11 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { getJson } from './api';
-import { Check, Input, Radio } from './controls';
+import { Button, Check, Input, Radio } from './controls';
 import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { runJob } from './jobs';
-import { primaryButton } from './styles';
 
 /** A device of a site's network that prints what a document is made into (F4-9). */
 export interface SitePrinter {
@@ -139,9 +138,9 @@ export function PrintDialog({
         )}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton}>
+          <Button type="submit" tone="primary">
             {t('print.print')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -5,17 +5,15 @@ import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import {
-  BACKUP_EVERY,
-  guestPath,
-  useDatasets,
-  useMachineWrite,
-  type BackupDataset,
-  type BackupRule,
-  type BackupStatus,
-  type Coverage,
-  type DatasetCoverage,
-} from './api';
+import { BACKUP_EVERY, guestPath, KEEPS, olderKeep, useDatasets, useMachineWrite } from './api';
+import type {
+  BackupDataset,
+  BackupRule,
+  BackupStatus,
+  Coverage,
+  DatasetCoverage,
+  Keep,
+} from './contract';
 import { LastCopy, Policy, useEvery, useGuestShown, useKeeps, when } from './Backups';
 import { titleOf } from './names';
 import { Failure, table, useFormats } from './parts';
@@ -94,7 +92,10 @@ export function CoveredList({
     {
       icon: Pencil,
       label: t('machine.backup.coveredEdit'),
-      disabled: guestsOf(on).length > 0 ? datasetsOf(on).length > 0 : locked,
+      disabled:
+        guestsOf(on).length > 0
+          ? datasetsOf(on).length > 0 || guestsOf(on).some((each) => olderKeep(each.snapshots))
+          : locked,
       onSelect: () => setEditing(on),
     },
     ...(datasetsOf(on).length > 0
@@ -156,6 +157,7 @@ export function CoveredList({
                     <Policy
                       said={keeps(each.guest.snapshots)}
                       exception={each.guest.snapshots_exception}
+                      error={each.guest.snapshots_error}
                     />
                   </td>
                   <td>
@@ -240,7 +242,29 @@ export function CoveredList({
 /** What all of them have, empty where they differ. */
 const shared = (values: string[]) => (new Set(values).size === 1 ? values[0] : '');
 
-/** The exception of guests to their classes, the same for all of them. */
+/** A policy all of them have, null where they differ. */
+const sharedKeep = (keeps: (Keep | null)[]) =>
+  keeps.every((each) => same(each, keeps[0])) ? (keeps[0] ?? null) : null;
+
+/** A policy's tiers as the form holds them, a blank one taking none. */
+type KeepDraft = Record<(typeof KEEPS)[number], string>;
+
+const drafted = (keep: Keep | null) =>
+  Object.fromEntries(KEEPS.map((each) => [each, keep ? String(keep[each]) : ''])) as KeepDraft;
+
+/** The policy a draft gives, null with every tier blank: the guest's class's then. */
+const keptOf = (draft: KeepDraft): Keep | null =>
+  KEEPS.every((each) => draft[each].trim() === '')
+    ? null
+    : {
+        hourly: Number(draft.hourly || 0),
+        daily: Number(draft.daily || 0),
+        weekly: Number(draft.weekly || 0),
+        monthly: Number(draft.monthly || 0),
+      };
+
+/** The exception of guests to their classes, the same for all of them. The snapshot policy is
+ * sent only once changed, so one the machine cannot read is never replaced by the class's. */
 export function Exception({
   guests,
   onClose,
@@ -252,9 +276,16 @@ export function Exception({
 }) {
   const { t, formatNumber } = useI18n();
   const guestShown = useGuestShown();
-  const [snapshots, setSnapshots] = useState(
-    shared(guests.map((each) => (each.snapshots_exception ? each.snapshots : ''))),
+  const own = guests.map((each) =>
+    each.snapshots_exception && !olderKeep(each.snapshots) ? each.snapshots : null,
   );
+  const classed = sharedKeep(
+    guests.map((each) =>
+      each.snapshots_exception || olderKeep(each.snapshots) ? null : each.snapshots,
+    ),
+  );
+  const [keep, setKeep] = useState(drafted(sharedKeep(own)));
+  const [touched, setTouched] = useState(false);
   const [every, setEvery] = useState(
     shared(guests.map((each) => (each.backup_exception ? each.backup : ''))),
   );
@@ -263,17 +294,20 @@ export function Exception({
       Promise.all(guests.map((each) => api.send('PUT', `${guestPath(each.guest)}/backup`, body))),
     done,
   );
-  const valid = every.trim() === '' || BACKUP_EVERY.test(every.trim());
+  const kept = keptOf(keep);
+  const valid =
+    (every.trim() === '' || BACKUP_EVERY.test(every.trim())) &&
+    KEEPS.every((each) => /^\d*$/.test(keep[each].trim()));
   const unchanged = guests.every(
-    (each) =>
-      (each.snapshots_exception ? each.snapshots : '') === snapshots.trim() &&
+    (each, index) =>
+      (!touched || same(own[index], kept)) &&
       (each.backup_exception ? each.backup : '') === every.trim(),
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (valid) save.mutate({ snapshots: snapshots.trim(), backup: every.trim() });
+    if (valid) save.mutate({ backup: every.trim(), ...(touched && { snapshots: kept }) });
   };
-  const own = (is: boolean, value: string) => (is ? '' : value);
+  const classOf = (is: boolean, value: string) => (is ? '' : value);
   const about =
     guests.length === 1
       ? guestShown(guests[0].guest)
@@ -281,29 +315,39 @@ export function Exception({
   return (
     <Modal heading={`${t('machine.backup.exceptionEdit')} · ${about}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <Labelled label={t('machine.backup.snapshots')}>
-          {(id) => (
-            <Input
-              id={id}
-              value={snapshots}
-              placeholder={shared(
-                guests.map((each) => own(each.snapshots_exception, each.snapshots)),
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {KEEPS.map((each) => (
+            <Labelled
+              key={each}
+              label={`${t('machine.backup.snapshots')} · ${t(`machine.backup.keep.${each}`)}`}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  value={keep[each]}
+                  placeholder={classed ? String(classed[each]) : undefined}
+                  aria-invalid={!/^\d*$/.test(keep[each].trim())}
+                  onChange={(event) => {
+                    setTouched(true);
+                    setKeep((old) => ({ ...old, [each]: event.target.value }));
+                  }}
+                />
               )}
-              onChange={(event) => setSnapshots(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono"
-            />
-          )}
-        </Labelled>
+            </Labelled>
+          ))}
+        </div>
         <Labelled label={t('machine.backup.every')}>
           {(id) => (
             <Input
               id={id}
               value={every}
-              placeholder={shared(guests.map((each) => own(each.backup_exception, each.backup)))}
+              placeholder={shared(
+                guests.map((each) => classOf(each.backup_exception, each.backup)),
+              )}
               onChange={(event) => setEvery(event.target.value)}
-              aria-invalid={!valid}
+              aria-invalid={!(every.trim() === '' || BACKUP_EVERY.test(every.trim()))}
               autoComplete="off"
               spellCheck={false}
               className="font-mono"

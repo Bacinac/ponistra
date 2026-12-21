@@ -4,8 +4,8 @@ import { Cancel, Labelled, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { runJob } from './jobs';
 import { type Account, accountName, useBox } from './mailData';
-import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Select } from './controls';
 
 /** The accounts the account's mail can move into: the others reached over IMAP. */
 export function movesInto(account: Account, accounts: Account[]): Account[] {
@@ -48,19 +48,18 @@ export function MoveMailDialog({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('mail.moveMailTo')}>
           {(id) => (
-            <select
+            <Select
               id={id}
               value={to ?? ''}
               disabled={move.isPending || move.isSuccess}
               onChange={(event) => setTo(Number(event.target.value))}
-              className={field}
             >
               {into.map((each) => (
                 <option key={each.id} value={each.id}>
                   {accountName(each)}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Labelled>
         {move.isSuccess && (
@@ -72,13 +71,9 @@ export function MoveMailDialog({
         <div className="flex flex-wrap justify-end gap-2">
           <Cancel />
           {!move.isSuccess && (
-            <button
-              type="submit"
-              className={primaryButton}
-              disabled={to === null || move.isPending}
-            >
+            <Button type="submit" tone="primary" disabled={to === null || move.isPending}>
               {t('mail.moveMailStart')}
-            </button>
+            </Button>
           )}
         </div>
       </form>

@@ -13,13 +13,13 @@
     "machine.task.seat.taskbar.link"
   ],
   "describes": {
-    "frontend/src/seat/taskbar.tsx#TaskbarPage": "e52a05a10bc6",
-    "ponistra-os:agent/internal/seat/pins.go#Seat.updatePins": "12cdd97a7d82",
+    "frontend/src/seat/taskbar.tsx#TaskbarPage": "0a6f7b55d628",
+    "ponistra-os:agent/internal/seat/pins.go#Seat.updatePins": "fb49c1c022e3",
     "frontend/src/seat/Seat.tsx#Seat": "e60e8d19018b",
     "frontend/src/seat/person.tsx#SignIn": "f91ebab2a389",
     "frontend/src/seat/person.tsx#PersonPage": "dc807e0fcbc1",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "8ebb20869967",
-    "ponistra-os:agent/API.md#Seat": "3c01cd2387ae"
+    "ponistra-os:agent/API.md#Seat": "99a45be85f43"
   }
 }

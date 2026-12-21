@@ -6,8 +6,8 @@ import { Unfold } from './headed';
 import { Records } from './memoryRecords';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { button, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
+import { Button, Check } from './controls';
 
 type FindingKind =
   'orphan' | 'dangling' | 'link' | 'frontmatter' | 'oversize' | 'stale' | 'long' | 'unreadable';
@@ -180,22 +180,12 @@ function ProposalCard({ proposal, name }: { proposal: Proposal; name: string }) 
       {proposal.reason && <p className="mt-1 text-sm">{proposal.reason}</p>}
       {proposal.diff && <Diff lines={proposal.diff} />}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={decided.isPending}
-          onClick={() => decided.mutate('yes')}
-          className={primaryButton}
-        >
+        <Button disabled={decided.isPending} onClick={() => decided.mutate('yes')} tone="primary">
           {t('memory.accept')}
-        </button>
-        <button
-          type="button"
-          disabled={decided.isPending}
-          onClick={() => decided.mutate('no')}
-          className={button}
-        >
+        </Button>
+        <Button disabled={decided.isPending} onClick={() => decided.mutate('no')}>
           {t('memory.reject')}
-        </button>
+        </Button>
         {decided.isError && (
           <span className="text-sm text-danger">{errorMessage(decided.error, t)}</span>
         )}
@@ -234,22 +224,20 @@ function AdviceGroup({
       </div>
       <p className="mt-1 text-sm">{group.reason}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button
           disabled={followed.isPending}
           onClick={() => followed.mutate('yes')}
-          className={group.action === 'accept' ? primaryButton : button}
+          tone={group.action === 'accept' ? 'primary' : 'plain'}
         >
           {t('memory.acceptAll').replace('{count}', count)}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           disabled={followed.isPending}
           onClick={() => followed.mutate('no')}
-          className={group.action === 'reject' ? primaryButton : button}
+          tone={group.action === 'reject' ? 'primary' : 'plain'}
         >
           {t('memory.rejectAll').replace('{count}', count)}
-        </button>
+        </Button>
         <Unfold open={open} onToggle={() => setOpen(!open)} className="text-sm text-muted">
           {t('memory.showProposals')}
         </Unfold>
@@ -293,14 +281,13 @@ function Ask({
   const failed = asked.data?.state === 'failed' ? asked.data.error : null;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
+      <Button
         disabled={disabled || asked.isPending}
         onClick={() => asked.mutate()}
-        className={primary ? primaryButton : button}
+        tone={primary ? 'primary' : 'plain'}
       >
         {t(label)}
-      </button>
+      </Button>
       {asked.isSuccess && !failed && (
         <span className="text-sm text-muted">{t('memory.analysing')}</span>
       )}
@@ -318,16 +305,19 @@ function Nightly({ on }: { on: boolean }) {
     onSettled: refresh,
   });
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={switched.isPending ? Boolean(switched.variables) : on}
-        disabled={switched.isPending}
-        onChange={(event) => switched.mutate(event.target.checked)}
-      />
-      {t('memory.nightly')}
-      {switched.isError && <span className="text-danger">{errorMessage(switched.error, t)}</span>}
-    </label>
+    <Check
+      checked={switched.isPending ? Boolean(switched.variables) : on}
+      disabled={switched.isPending}
+      onChange={(checked) => switched.mutate(checked)}
+      label={
+        <>
+          {t('memory.nightly')}
+          {switched.isError && (
+            <span className="text-danger">{errorMessage(switched.error, t)}</span>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -429,14 +419,9 @@ function History({ history, name }: { history: Proposal[]; name: (store: string)
             )}
             <span className="ml-auto">
               {proposal.state === 'applied' ? (
-                <button
-                  type="button"
-                  disabled={taken.isPending}
-                  onClick={() => taken.mutate(proposal.id)}
-                  className={button}
-                >
+                <Button disabled={taken.isPending} onClick={() => taken.mutate(proposal.id)}>
                   {t('memory.revert')}
-                </button>
+                </Button>
               ) : (
                 <span className="text-xs text-muted">{t('memory.reverted')}</span>
               )}

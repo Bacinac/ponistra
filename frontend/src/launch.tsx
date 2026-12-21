@@ -4,9 +4,9 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { csrfToken, postBytes, postJson } from './api';
 import { useI18n } from './i18n';
 import { answerOf } from './jobs';
-import { button } from './styles';
 import { errorMessage, nodeHref, type TreeNode } from './tree';
 import { loose, useUploads } from './upload';
+import { Button } from './controls';
 
 // The Launch Handler and File Handling APIs, which TypeScript's DOM library does not describe yet.
 interface LaunchParams {
@@ -211,15 +211,13 @@ function useOpening(): [(files: File[]) => void, ReactNode] {
       {held.map(({ key, name }) => (
         <div key={key} className="flex items-center gap-3">
           <p className="min-w-0 flex-1 truncate">{name}</p>
-          <button
-            type="button"
+          <Button
             onClick={() => {
               if (windowFor(key)) setHeld((now) => now.filter((each) => each.key !== key));
             }}
-            className={button}
           >
             {t('launch.window')}
-          </button>
+          </Button>
         </div>
       ))}
     </div>
@@ -393,9 +391,7 @@ export function LaunchesElsewhere() {
       {held.length > 0 && (
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1">{t('launch.elsewhere')}</p>
-          <button type="button" onClick={() => window.open('/', '_blank')} className={button}>
-            {t('launch.open')}
-          </button>
+          <Button onClick={() => window.open('/', '_blank')}>{t('launch.open')}</Button>
         </div>
       )}
     </LaunchBar>
@@ -502,9 +498,7 @@ export function Claim() {
   return (
     <div className="flex flex-col items-start gap-2 text-sm">
       <p className="text-danger">{errorMessage(failed, t)}</p>
-      <button type="button" onClick={() => location.assign('/')} className={button}>
-        {t('launch.open')}
-      </button>
+      <Button onClick={() => location.assign('/')}>{t('launch.open')}</Button>
     </div>
   );
 }

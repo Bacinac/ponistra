@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { field } from './styles';
+import { Input } from './controls';
 
 /** The field every list is searched with: its label as the placeholder, a magnifier before it. */
 export function SearchField({
@@ -25,7 +25,7 @@ export function SearchField({
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted"
       />
-      <input
+      <Input
         type="search"
         autoComplete="off"
         value={value}
@@ -33,7 +33,7 @@ export function SearchField({
         onChange={(event) => onChange(event.target.value)}
         placeholder={label}
         aria-label={label}
-        className={`${field} w-full pl-7 ${inputClass}`}
+        className={`w-full pl-7 ${inputClass}`}
       />
     </label>
   );

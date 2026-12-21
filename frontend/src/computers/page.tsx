@@ -44,7 +44,7 @@ import { PageHead } from '../pageHead';
 import { usePeople } from '../people';
 import { useMenuPress } from '../press';
 import { Button, Check, Input, TabLinks, TextArea } from '../controls';
-import { button, sideRow } from '../styles';
+import { sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
 import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
 import { RenameDialog } from '../watches/form';
@@ -901,14 +901,9 @@ function RemoveDialog({
             <SecretValue secret="recovery_key" value={opened.data.value} />
           ) : (
             <span>
-              <button
-                type="button"
-                className={button}
-                disabled={opened.isPending}
-                onClick={() => opened.mutate('recovery_key')}
-              >
+              <Button disabled={opened.isPending} onClick={() => opened.mutate('recovery_key')}>
                 {t('computers.remove.openKey')}
-              </button>
+              </Button>
             </span>
           )}
           {opened.error && (

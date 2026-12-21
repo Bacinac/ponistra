@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Modal, NumberField, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
 import { same } from '../same';
-import { field, primaryButton } from '../styles';
 import {
   useChanged,
   useMade,
@@ -15,6 +14,7 @@ import {
   type TunnelSettings,
   type Watch,
 } from './data';
+import { Button, Check, Input } from '../controls';
 
 const ADDRESS: AddressSettings = {
   target: '',
@@ -103,12 +103,11 @@ export function WatchDialog({
           <>
             <label className="flex flex-col gap-1 text-sm">
               {t('watches.tunnel')}
-              <input
+              <Input
                 required
                 maxLength={2000}
                 value={tunnel.target}
                 onChange={(event) => dig({ target: event.target.value })}
-                className={field}
               />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -134,13 +133,12 @@ export function WatchDialog({
           <>
             <label className="flex flex-col gap-1 text-sm">
               {t('watches.target')}
-              <input
+              <Input
                 required
                 maxLength={2000}
                 value={asked.target}
                 placeholder="https://example.com / tcp://example.com:22"
                 onChange={(event) => set({ target: event.target.value })}
-                className={field}
               />
             </label>
             {!tcp && (
@@ -155,11 +153,10 @@ export function WatchDialog({
                 />
                 <label className="flex flex-col gap-1 text-sm">
                   {t('watches.word')}
-                  <input
+                  <Input
                     maxLength={200}
                     value={asked.word}
                     onChange={(event) => set({ word: event.target.value })}
-                    className={field}
                   />
                 </label>
               </div>
@@ -199,14 +196,11 @@ export function WatchDialog({
               onChange={(slow) => set({ slow })}
             />
             {asked.target.trim().startsWith('https:') && (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={asked.verified}
-                  onChange={(event) => set({ verified: event.target.checked })}
-                />
-                {t('watches.verified')}
-              </label>
+              <Check
+                checked={asked.verified}
+                onChange={(checked) => set({ verified: checked })}
+                label={t('watches.verified')}
+              />
             )}
           </>
         )}
@@ -225,12 +219,11 @@ export function NameField({ value, change }: { value: string; change: (name: str
   return (
     <label className="flex flex-col gap-1 text-sm">
       {t('tree.name')}
-      <input
+      <Input
         required
         maxLength={100}
         value={value}
         onChange={(event) => change(event.target.value)}
-        className={field}
       />
     </label>
   );
@@ -255,9 +248,9 @@ export function Submit({
       )}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button type="submit" disabled={disabled} className={primaryButton}>
+        <Button type="submit" disabled={disabled} tone="primary">
           {t(added ? 'watches.add' : 'tree.save')}
-        </button>
+        </Button>
       </div>
     </>
   );

@@ -22,9 +22,8 @@ import { useI18n } from './i18n';
 import { runJob } from './jobs';
 import { HtmlBody } from './mailBody';
 import { Menu, MenuItem } from './menu';
-import { button, field, primaryButton } from './styles';
 import { errorMessage, Failure } from './tree';
-import { IconButton, IconLink } from './controls';
+import { Button, IconButton, IconLink, Input } from './controls';
 
 /** What a file holds, shown by its kind rather than as its bytes (D23): read by the server from
  * the bytes, wherever the file is kept. */
@@ -231,10 +230,10 @@ function ActionButton({
   pending?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={pending} className={button}>
+    <Button onClick={onClick} disabled={pending}>
       <Icon size={16} aria-hidden />
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -316,10 +315,10 @@ function IntoCalendar({ base }: { base: string }) {
       <Menu
         align="start"
         trigger={
-          <button type="button" disabled={added.isPending} className={button}>
+          <Button disabled={added.isPending}>
             <CalendarPlus size={16} aria-hidden />
             {t('shown.toCalendar')}
-          </button>
+          </Button>
         }
       >
         {writable.map((each) => (
@@ -399,18 +398,18 @@ function Locked({
     <form onSubmit={submit} className="flex flex-col gap-2 text-sm">
       <p>{t('shown.locked')}</p>
       <div className="flex gap-2">
-        <input
+        <Input
           type="password"
           autoComplete="off"
           aria-label={t('shown.password')}
           placeholder={t('shown.password')}
           value={given}
           onChange={(event) => setGiven(event.target.value)}
-          className={`${field} min-w-0 flex-1`}
+          className="min-w-0 flex-1"
         />
-        <button type="submit" disabled={!given || pending} className={primaryButton}>
+        <Button type="submit" disabled={!given || pending} tone="primary">
           {t('shown.open')}
-        </button>
+        </Button>
       </div>
       {error && <p className="text-danger">{errorMessage(error, t)}</p>}
     </form>

@@ -90,7 +90,7 @@ import {
   THEMES,
   useTheme,
 } from './theme';
-import { IconButton } from './controls';
+import { Button, IconButton, Segmented } from './controls';
 import { button, menu, menuItem, overlay, primaryButton, sideRow } from './styles';
 import {
   Breadcrumbs,
@@ -871,26 +871,19 @@ export function Panel({
 }
 
 export function Lobby({ children }: { children: ReactNode }) {
-  const { language, setLanguage } = useI18n();
+  const { language, setLanguage, t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col items-center gap-6 bg-surface px-4 py-12 text-ink">
       <h1>
         <Brand />
       </h1>
       {children}
-      <div className="flex gap-1 text-sm">
-        {LANGUAGES.map((code) => (
-          <button
-            key={code}
-            type="button"
-            onClick={() => setLanguage(code)}
-            aria-pressed={language === code}
-            className="rounded px-2 py-1 uppercase text-muted aria-pressed:bg-selected aria-pressed:text-ink"
-          >
-            {code}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label={t('frame.language')}
+        value={language}
+        options={LANGUAGES.map((code) => [code, code.toUpperCase()] as const)}
+        onChange={setLanguage}
+      />
     </div>
   );
 }
@@ -1177,9 +1170,7 @@ function Rail({ className }: { className: string }) {
       >
         <BrandIcon />
       </NavLink>
-      {MODULES.filter(
-        ({ id }) => (id !== 'files' && id !== 'calendar' && id !== 'mail') || !pins.includes(id),
-      ).map(({ id, icon, to }) => (
+      {MODULES.filter(({ id }) => id === 'today' || !pins.includes(id)).map(({ id, icon, to }) => (
         <RailItem
           key={id}
           to={to}
@@ -1203,7 +1194,7 @@ function Rail({ className }: { className: string }) {
           }}
         />
       )}
-      {computers && (
+      {computers && !pins.includes('computers') && (
         <RailItem
           to="/computers"
           icon={MonitorCog}
@@ -1286,7 +1277,9 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
       ? Globe
       : focused === 'projects'
         ? FolderKanban
-        : (activeModule?.icon ?? FilesIcon);
+        : focused === 'computers'
+          ? MonitorCog
+          : (activeModule?.icon ?? FilesIcon);
   const windowTitle = t(
     focused === 'links' ? 'links.title' : focused ? `rail.${focused}` : 'rail.today',
   );
@@ -1539,10 +1532,10 @@ export function PrimaryAction({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={primaryButton}>
+    <Button onClick={onClick} disabled={disabled} tone="primary">
       <Icon size={16} aria-hidden />
       <span className="sr-only sm:not-sr-only">{label}</span>
-    </button>
+    </Button>
   );
 }
 

@@ -15,9 +15,9 @@ import { RotateCcw, Save } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { useI18n } from './i18n';
-import { button, primaryButton } from './styles';
 import { look, PHRASES, style } from './TextView';
 import { errorMessage } from './tree';
+import { Button } from './controls';
 
 export interface Opened {
   path: string;
@@ -181,27 +181,22 @@ export function CodeEditor({
               ? t('workspace.files.saved')
               : ''}
         </span>
-        <button
-          type="button"
-          disabled={!dirty || writing.isPending}
-          onClick={() => save()}
-          className={primaryButton}
-        >
+        <Button disabled={!dirty || writing.isPending} onClick={() => save()} tone="primary">
           <Save size={14} aria-hidden />
           {t('workspace.files.save')}
-        </button>
+        </Button>
       </div>
       {changed ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 bg-panel px-2 py-1 text-sm">
           <span className="text-danger">{t('workspace.files.changed')}</span>
-          <button type="button" onClick={() => reload.mutate()} className={button}>
+          <Button onClick={() => reload.mutate()}>
             <RotateCcw size={14} aria-hidden />
             {t('workspace.files.reload')}
-          </button>
-          <button type="button" onClick={() => overwrite.mutate()} className={button}>
+          </Button>
+          <Button onClick={() => overwrite.mutate()}>
             <Save size={14} aria-hidden />
             {t('workspace.files.overwrite')}
-          </button>
+          </Button>
         </div>
       ) : (
         failure && (

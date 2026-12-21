@@ -15,12 +15,8 @@ import {
   usePools,
   useRenamed,
   usePoolState,
-  type HardwareState,
-  type Pool,
-  type PoolDevice,
-  type PoolState,
-  type ScrubEvery,
 } from './api';
+import type { HardwareState, Pool, PoolDevice, PoolState, ScrubEvery } from './contract';
 import { shown } from './names';
 import { Plot } from './Chart';
 import { Rename } from './Rename';
@@ -170,7 +166,7 @@ function PoolRows({
   /** The disks in no pool, which may take a device's place. */
   spare: Disk[];
 }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -215,9 +211,7 @@ function PoolRows({
             <span className="flex flex-wrap items-center gap-2">
               <Pill tone={health === 'ONLINE' ? 'ok' : 'bad'}>{stateWord(health, t)}</Pill>
               {errors > 0 && (
-                <span className="text-xs text-danger">
-                  {format.number(errors)} {t('machine.pool.errors')}
-                </span>
+                <span className="text-xs text-danger">{tCount('machine.pool.errors', errors)}</span>
               )}
               {soon && (
                 <span className="text-xs text-danger">
@@ -256,7 +250,7 @@ function PoolRows({
 
 /** A pool's scrub, the last, how often and one now, with what its errors are. */
 function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const path = poolPath(pool.name);
   const scrub = useMachineWrite((api) => api.send('POST', `${path}/scrub`));
@@ -279,7 +273,7 @@ function Upkeep({ pool, state }: { pool: Pool; state: PoolState | undefined }) {
           {!!state?.scrub?.errors && (
             <span className="text-danger">
               {' '}
-              · {format.number(state.scrub.errors)} {t('machine.pool.errors')}
+              · {tCount('machine.pool.errors', state.scrub.errors)}
             </span>
           )}
         </span>
@@ -412,15 +406,14 @@ function DiskRow({
   /** What the row says after the disk's own state: its place in a pool. */
   after?: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const { smart } = disk;
   const about = useDiskAbout()(disk);
   const faults = [
-    smart.media_errors && `${format.number(smart.media_errors)} ${t('machine.disk.mediaErrors')}`,
-    smart.reallocated_sectors &&
-      `${format.number(smart.reallocated_sectors)} ${t('machine.disk.reallocated')}`,
-    smart.pending_sectors && `${format.number(smart.pending_sectors)} ${t('machine.disk.pending')}`,
+    smart.media_errors && tCount('machine.disk.mediaErrors', smart.media_errors),
+    smart.reallocated_sectors && tCount('machine.disk.reallocated', smart.reallocated_sectors),
+    smart.pending_sectors && tCount('machine.disk.pending', smart.pending_sectors),
   ].filter(Boolean);
   return (
     <tr {...row}>
@@ -466,8 +459,7 @@ function DeviceRow({
   spare: Disk[];
   locked: boolean;
 }) {
-  const { t } = useI18n();
-  const format = useFormats();
+  const { t, tCount } = useI18n();
   const press = useMenuPress();
   const [replacing, setReplacing] = useState(false);
   const can = !locked && !device.replacing;
@@ -476,9 +468,7 @@ function DeviceRow({
     <>
       {device.state !== 'ONLINE' && <Pill tone="bad">{stateWord(device.state, t)}</Pill>}
       {errors > 0 && (
-        <span className="text-xs text-danger">
-          {format.number(errors)} {t('machine.pool.errors')}
-        </span>
+        <span className="text-xs text-danger">{tCount('machine.pool.errors', errors)}</span>
       )}
       {device.replacing && <Pill tone="quiet">{t('machine.pool.replacing')}</Pill>}
       {device.state !== 'ONLINE' && can && (

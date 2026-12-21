@@ -215,7 +215,7 @@ def _asked(user, pk: uuid.UUID, people: list, language: str) -> tuple[Meeting, d
     colleagues, outside = {}, []
     for each in people:
         address = each.addr_spec.lower()
-        colleague = lobby.colleague(address)
+        colleague = User.objects.colleague(address)
         if colleague is None:
             outside.append(each)
         elif colleague.pk != user.pk:

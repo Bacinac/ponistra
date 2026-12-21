@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
 import { Fact, Facts, Pill, Problem } from '../machines/parts';
-import { read, type DiscoveredPrinter, type Printer, type Printers } from './api';
+import type { DiscoveredPrinter, Printer, Printers } from '../machines/contract';
+import { read } from './api';
 import { Page, Row, Unread, useAction, useSetting } from './rows';
 import { Button, Input } from '../controls';
 

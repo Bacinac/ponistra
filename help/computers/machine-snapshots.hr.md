@@ -41,7 +41,7 @@ Kopija je novi gost uz ovoga, zaustavljen, s novim MAC adresama, pa može raditi
 
 Datoteka se vraća na isto mjesto s vlasnikom, dozvolama i vremenom. Ono što ondje stoji dobiva novo ime i ostaje.
 
-{t:machine.guest.snapshotPolicy} gosta sam snima i pušta snimke da isteknu; ručne snimke bez isteka ostaju dok ih netko ne obriše.
+Pravilo gosta ({t:machine.guest.snapshotPolicy}) čuva najnoviju automatsku snimku iz svakog odabranog razdoblja. Ako za dane upišete 7, čuvaju se snimke iz posljednjih 7 dana u kojima su nastale. Dani bez snimke ne računaju se. Ručne snimke ostaju dok ih ne obrišete ili im ne istekne zadani rok.
 
 ## Ograničenja
 

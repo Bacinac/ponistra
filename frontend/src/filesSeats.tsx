@@ -7,8 +7,8 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { filesHref } from './locationsData';
 import { servedSource } from './locations';
-import { button } from './styles';
 import { errorMessage } from './tree';
+import { Button } from './controls';
 
 type Translate = (key: MessageKey) => string;
 
@@ -90,15 +90,10 @@ function Eject({ computer, place }: { computer: string; place: string }) {
   });
   return (
     <div className="flex flex-wrap items-center gap-2 pb-2">
-      <button
-        type="button"
-        className={button}
-        disabled={eject.isPending}
-        onClick={() => eject.mutate()}
-      >
+      <Button disabled={eject.isPending} onClick={() => eject.mutate()}>
         <Usb size={16} aria-hidden />
         {t('files.eject')}
-      </button>
+      </Button>
       {eject.error && <p className="text-sm text-danger">{errorMessage(eject.error, t)}</p>}
     </div>
   );

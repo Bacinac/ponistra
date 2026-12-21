@@ -16,8 +16,8 @@ from apps.content.views import stored
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database, waited
 from apps.mail import sharing
+from apps.mail.activesync import directory as mail_directory
 from apps.mail.imap import Failed
-from apps.mail.models import Account
 from apps.reader.views import taken_from
 from apps.users.models import User
 
@@ -170,7 +170,7 @@ def contacts(request):
         for each in search.matching(request.user.pk, typed)
     ]
     found.sort(key=lambda each: (not each["starred"], BY_NAME.getSortKey(each["name"]), each["id"]))
-    directories = [each.address for each in _directories(request.user)]
+    directories = [each.address for each in mail_directory.directories(request.user)]
     boxed = request.user != request.person
     return JsonResponse(
         {
@@ -244,10 +244,6 @@ def photo(request, pk):
     return JsonResponse(_described(_loaded(request.user, pk)))
 
 
-def _directories(user) -> list[Account]:
-    return list(user.mail_accounts.filter(protocol=Account.Protocol.ACTIVESYNC).order_by("address"))
-
-
 def _known(user, people: list[dict]) -> dict[str, int]:
     """The user's contact each of the people already is, by address."""
     addresses = {each["address"].lower() for each in people}
@@ -265,7 +261,7 @@ def _known(user, people: list[dict]) -> dict[str, int]:
 async def colleagues(request):
     """The colleagues the directories of the user's organisations find by the start of a name,
     and the accounts whose directory did not answer; one of them made a contact."""
-    accounts = await database(_directories)(request.user)
+    accounts = await database(mail_directory.directories)(request.user)
     if request.method == "POST":
         data = body(request)
         account = next((each for each in accounts if each.pk == data.get("account")), None)

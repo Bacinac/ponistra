@@ -12,11 +12,11 @@ from apps.comments.models import Comment, Thread
 from apps.content import blocks, grids
 from apps.content.blocks import Block, Grid, Run, light_cell
 from apps.content.models import DocumentBlob
-from apps.exports.xlsx import doc_of
 from apps.imports.tests.test_docx import PNG
 from apps.jobs.tests import handed
 from apps.users.models import User
 from apps.versions import history
+from apps.versions.history import doc_of
 
 from .test_docx import made
 

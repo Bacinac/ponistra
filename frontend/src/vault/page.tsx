@@ -33,7 +33,7 @@ import { useI18n } from '../i18n';
 import { ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { useMenuPress } from '../press';
 import { Splitter, useWidth, type Column } from '../split';
-import { button, field, primaryButton, sideRow } from '../styles';
+import { sideRow } from '../styles';
 import { covers, errorMessage } from '../tree';
 import { useFilePicker } from '../upload';
 import { random, seal, sealTo, toBase64 } from './crypto';
@@ -68,7 +68,7 @@ import {
 import { exported, imported, Unreadable, type Filed, type Imported } from './transfer';
 import { useAi } from '../editor/runs';
 import { SearchField } from '../searchField';
-import { IconButton } from '../controls';
+import { Button, IconButton, Input, Select, SideButton } from '../controls';
 
 const BATCH = 1000;
 const ITEMS: Column = { name: 'items', initial: 448, min: 288, max: 768 };
@@ -492,9 +492,9 @@ function VaultOpen({
         <Modal heading={t('vault.code')} onClose={onFreshSeen}>
           <CodeShown code={fresh} note={t('vault.codeNote')} />
           <div className="flex justify-end">
-            <button type="button" onClick={onFreshSeen} className={primaryButton}>
+            <Button onClick={onFreshSeen} tone="primary">
               {t('vault.codeKept')}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -774,14 +774,14 @@ function Side({
         </Link>
       </div>
       <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-2">
-        <button type="button" onClick={onSettings} className={sideRow}>
+        <SideButton onClick={onSettings}>
           <Settings size={16} aria-hidden />
           {t('vault.settings')}
-        </button>
-        <button type="button" onClick={onLock} className={sideRow}>
+        </SideButton>
+        <SideButton onClick={onLock}>
           <Lock size={16} aria-hidden />
           {t('vault.lock')}
-        </button>
+        </SideButton>
       </div>
     </nav>
   );
@@ -810,15 +810,15 @@ function Pending({ collection, unlocked }: { collection: Collection; unlocked: U
       <div className="flex max-w-md flex-col gap-3">
         <p className="text-sm">{t('vault.keyless')}</p>
         {first.isError && <p className="text-sm text-danger">{errorMessage(first.error, t)}</p>}
-        <button
-          type="button"
+        <Button
           disabled={first.isPending}
           onClick={() => first.mutate()}
-          className={`${primaryButton} self-start`}
+          tone="primary"
+          className="self-start"
         >
           <KeyRound size={16} aria-hidden />
           {t('vault.firstKey')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -1084,25 +1084,21 @@ function MoveDialog({
         <form onSubmit={submit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('vault.moveTo')}
-            <select
-              value={chosen}
-              onChange={(event) => setTarget(event.target.value)}
-              className={field}
-            >
+            <Select value={chosen} onChange={(event) => setTarget(event.target.value)}>
               {options.map(({ value, label }) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {leaving.length > 0 && <p className="text-sm text-muted">{t('vault.moveNote')}</p>}
           {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={move.isPending || !chosen} className={primaryButton}>
+            <Button type="submit" disabled={move.isPending || !chosen} tone="primary">
               {t('tree.moveHere')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -1283,10 +1279,10 @@ function ImportDialog({
       <p className="text-sm">{t('vault.importNote')}</p>
       <div className="flex min-w-0 items-center gap-2">
         {picker.element}
-        <button type="button" onClick={picker.open} className={`${button} shrink-0`}>
+        <Button onClick={picker.open} className="shrink-0">
           <FileUp size={16} aria-hidden />
           {t('vault.importChoose')}
-        </button>
+        </Button>
         {chosen && <span className="truncate text-sm text-muted">{chosen}</span>}
       </div>
       {unreadable && <p className="text-sm text-danger">{t(`vault.unreadable.${unreadable}`)}</p>}
@@ -1300,15 +1296,14 @@ function ImportDialog({
       {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
+        <Button
           disabled={!read?.items.length || save.isPending}
           onClick={() => read && save.mutate(read.items)}
-          className={primaryButton}
+          tone="primary"
         >
           <Upload size={16} aria-hidden />
           {t('vault.importDo')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -1345,15 +1340,10 @@ function ExportDialog({
       {run.isError && <p className="text-sm text-danger">{errorMessage(run.error, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
-          disabled={run.isPending}
-          onClick={() => run.mutate()}
-          className={primaryButton}
-        >
+        <Button disabled={run.isPending} onClick={() => run.mutate()} tone="primary">
           <Download size={16} aria-hidden />
           {t('vault.exportDo')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -1465,15 +1455,10 @@ function SortDialog({
         {failed && <p className="text-sm text-danger">{failed}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="button"
-            disabled={ask.isPending}
-            onClick={() => ask.mutate()}
-            className={primaryButton}
-          >
+          <Button disabled={ask.isPending} onClick={() => ask.mutate()} tone="primary">
             <FolderTree size={16} aria-hidden />
             {t('vault.sortDo')}
-          </button>
+          </Button>
         </div>
       </Modal>
     );
@@ -1498,11 +1483,11 @@ function SortDialog({
                       {t('vault.sortNone')}
                     </span>
                   ) : (
-                    <input
+                    <Input
                       value={group.name}
                       onChange={(event) => renamed(at, event.target.value)}
                       aria-label={t('vault.sortName')}
-                      className={`${field} min-w-0 flex-1`}
+                      className="min-w-0 flex-1"
                     />
                   )}
                   <span className="w-10 shrink-0 text-right text-xs text-muted tabular-nums">
@@ -1514,18 +1499,18 @@ function SortDialog({
                     {group.items.map((item) => (
                       <li key={item.id} className="flex min-w-0 items-center gap-2 text-sm">
                         <span className="min-w-0 flex-1 truncate">{item.secret.name}</span>
-                        <select
+                        <Select
                           value={at}
                           onChange={(event) => moved(item, at, Number(event.target.value))}
                           aria-label={`${t('tree.move')}: ${item.secret.name}`}
-                          className={`${field} w-40 shrink-0 py-0.5 text-xs`}
+                          className="w-40 shrink-0 py-0.5 text-xs"
                         >
                           {proposal.map((other, index) => (
                             <option key={index} value={index}>
                               {other.none ? t('vault.sortNone') : other.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </li>
                     ))}
                   </ul>
@@ -1538,14 +1523,9 @@ function SortDialog({
       {apply.isError && <p className="text-sm text-danger">{errorMessage(apply.error, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
-          disabled={apply.isPending}
-          onClick={() => apply.mutate()}
-          className={primaryButton}
-        >
+        <Button disabled={apply.isPending} onClick={() => apply.mutate()} tone="primary">
           {t('vault.sortApply')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

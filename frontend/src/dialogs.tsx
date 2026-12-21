@@ -3,12 +3,12 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { upload } from './api';
-import { Select } from './controls';
+import { Button, Input, Select } from './controls';
 import { IMPORTED } from './importable';
 import { IMAGE_ACCEPT, useFilePicker } from './upload';
 import { useI18n } from './i18n';
 import { runJob } from './jobs';
-import { button, dangerButton, field, overlay, primaryButton } from './styles';
+import { overlay } from './styles';
 import {
   Breadcrumbs,
   COMPANY,
@@ -194,7 +194,7 @@ export function ChipsField({
               </button>
             </span>
           ))}
-          <input
+          <Input
             id={id}
             type="text"
             list={list}
@@ -218,7 +218,8 @@ export function ChipsField({
               }
             }}
             onBlur={() => take(typed)}
-            className={`min-w-32 flex-1 bg-transparent py-1 outline-none ${wrong ? 'text-danger' : 'text-ink'}`}
+            className={`min-w-32 flex-1 py-1 ${wrong ? 'text-danger' : 'text-ink'}`}
+            density="bare"
           />
           <datalist id={list}>
             {offered.map(([value, text]) => (
@@ -259,7 +260,7 @@ export function NumberField({
   return (
     <Labelled label={label}>
       {(id) => (
-        <input
+        <Input
           id={id}
           type="number"
           inputMode="decimal"
@@ -276,7 +277,6 @@ export function NumberField({
               onChange(number);
             }
           }}
-          className={field}
         />
       )}
     </Labelled>
@@ -287,9 +287,7 @@ export function Cancel() {
   const { t } = useI18n();
   return (
     <Dialog.Close asChild>
-      <button type="button" className={button}>
-        {t('tree.cancel')}
-      </button>
+      <Button>{t('tree.cancel')}</Button>
     </Dialog.Close>
   );
 }
@@ -298,9 +296,7 @@ export function Close() {
   const { t } = useI18n();
   return (
     <Dialog.Close asChild>
-      <button type="button" className={button}>
-        {t('frame.close')}
-      </button>
+      <Button>{t('frame.close')}</Button>
     </Dialog.Close>
   );
 }
@@ -368,26 +364,25 @@ export function NameDialog<R>({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.name')}
-          <input
+          <Input
             required
             maxLength={maxLength}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
-            className={field}
           />
         </label>
         {note && <p className="text-sm text-muted">{note}</p>}
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={save.isPending || !named || named === held}
-            className={primaryButton}
+            tone="primary"
           >
             {submitLabel}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -459,7 +454,7 @@ export function LinkDialog({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.address')}
-          <input
+          <Input
             required
             type="text"
             inputMode="url"
@@ -467,17 +462,15 @@ export function LinkDialog({
             maxLength={2000}
             value={href}
             onChange={(event) => setHref(event.target.value)}
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.name')}
-          <input
+          <Input
             required={link !== undefined}
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            className={field}
           />
         </label>
         {link && (
@@ -493,33 +486,28 @@ export function LinkDialog({
                 src={picked?.src}
               />
               {picker.element}
-              <button type="button" onClick={picker.open} className={button}>
-                {t('links.pickIcon')}
-              </button>
+              <Button onClick={picker.open}>{t('links.pickIcon')}</Button>
               {(picked || (link.picture && !removed)) && (
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     setPicked(null);
                     setIconName('');
                     setRemoved(true);
                   }}
-                  className={button}
                 >
                   {t('links.removeIcon')}
-                </button>
+                </Button>
               )}
             </div>
             <label className="flex flex-col gap-1">
               {t('links.iconName')}
-              <input
+              <Input
                 maxLength={2000}
                 value={iconName}
                 onChange={(event) => {
                   setIconName(event.target.value);
                   setPicked(null);
                 }}
-                className={field}
               />
             </label>
           </fieldset>
@@ -527,9 +515,9 @@ export function LinkDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {submitLabel}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -662,16 +650,15 @@ export function MoveDialog({
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
+        <Button
           disabled={(!saving && browsing.target === origin) || !allowed || move.isPending}
           onClick={() =>
             move.mutate({ ids: [...moving], parent: browsing.target }, { onSuccess: onClose })
           }
-          className={primaryButton}
+          tone="primary"
         >
           {saving ? t('tree.saveHere') : t('tree.moveHere')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -699,14 +686,13 @@ export function FolderPickDialog({
       {browsing.error && <p className="text-sm text-danger">{errorMessage(browsing.error, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
+        <Button
           disabled={!place || !covers(place.role, 'edit')}
           onClick={() => onPick(browsing.target)}
-          className={primaryButton}
+          tone="primary"
         >
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -792,14 +778,12 @@ export function ConfirmDialog({
           <AlertDialog.Description className="text-sm">{children}</AlertDialog.Description>
           <div className="flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <button type="button" className={button}>
-                {t('tree.cancel')}
-              </button>
+              <Button>{t('tree.cancel')}</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
-              <button type="button" onClick={onConfirm} className={dangerButton}>
+              <Button onClick={onConfirm} tone="danger">
                 {confirmLabel}
-              </button>
+              </Button>
             </AlertDialog.Action>
           </div>
         </AlertDialog.Content>

@@ -15,7 +15,7 @@ import zipfile
 from typing import IO
 
 from django.utils import timezone
-from pycrdt import Doc, Map
+from pycrdt import Map
 
 from apps.blobs import store
 from apps.comments.models import Thread
@@ -24,7 +24,7 @@ from apps.content import rows as stored
 from apps.content.table import Table, tables_of
 from apps.documents.models import Node
 from apps.users.models import User
-from apps.versions.history import state_of
+from apps.versions.history import doc_from, state_of
 from apps.versions.models import Piece, State
 
 FORMAT = "ponistra"
@@ -150,12 +150,6 @@ def _grids(archive: zipfile.ZipFile, name: str, document: Node, held: list[Table
         out.write(b"}")
 
 
-def _doc(state: bytes) -> Doc:
-    doc = Doc()
-    doc.apply_update(state)
-    return doc
-
-
 def _people(ids: set[int]) -> dict[str, dict]:
     return {
         str(user.pk): {"name": user.get_full_name(), "email": user.email}
@@ -166,7 +160,7 @@ def _people(ids: set[int]) -> dict[str, dict]:
 def packed(document: Node, versions: bool = False) -> IO[bytes]:
     """The file, written to a temporary one that goes when it is closed."""
     own_state = state_of(document.room)
-    own = _doc(own_state)
+    own = doc_from(own_state)
     named = people.users(people.own_roots(own))
     tabs = document.tabs_in_order()
     held = list(tables_of(document).values())
@@ -180,7 +174,7 @@ def packed(document: Node, versions: bool = False) -> IO[bytes]:
         archive.writestr(NAMES, json.dumps(names.of_document(document), ensure_ascii=False))
         for tab in tabs:
             state = state_of(tab.room)
-            doc = _doc(state)
+            doc = doc_from(state)
             named |= people.users(people.tab_roots(doc))
             archive.writestr(tab_state(str(tab.pk)), state)
             _grids(
@@ -218,7 +212,7 @@ def packed(document: Node, versions: bool = False) -> IO[bytes]:
                 archive.writestr(kept_piece(sha256), json.dumps(rows, ensure_ascii=False))
             for kept in State.objects.filter(document=document, sha256__in=owns | parts):
                 archive.writestr(kept_state(kept.sha256), bytes(kept.data))
-                doc = _doc(bytes(kept.data))
+                doc = doc_from(bytes(kept.data))
                 if kept.sha256 in owns:
                     named |= people.users(people.own_roots(doc))
                 if kept.sha256 in parts:

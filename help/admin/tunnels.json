@@ -10,8 +10,8 @@
     "network.tunnelNone"
   ],
   "describes": {
-    "frontend/src/tunnels.tsx#TunnelsSection": "f7bb4958d6c4",
-    "frontend/src/tunnels.tsx#TunnelDialog": "3cd6bac2c007",
+    "frontend/src/tunnels.tsx#TunnelsSection": "52b187cd98e4",
+    "frontend/src/tunnels.tsx#TunnelDialog": "c5a2fa6d7420",
     "backend/apps/network/views.py#_filled": "228f9749dfef",
     "backend/apps/network/tunnels.py#follow": "15a90cad8102",
     "backend/apps/network/wireguard.py#parsed": "0945c911dcfa",

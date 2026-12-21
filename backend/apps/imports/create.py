@@ -135,8 +135,7 @@ def into(node: Node, source: Blob, title: str, user) -> tuple[Tab, dict]:
     and one from a file that sets up no pages takes the document's. A table named as one of
     the document's is named as its copy would be, and so is a tab named after it, a sheet's;
     the file's names join the document's."""
-    own = Doc()
-    own.apply_update(history.state_of(node.room))
+    own = history.doc_of(node.room)
     imported = convert.read(source, node.locale, lists.read(own))
     tidy.tidy(imported, own)
     contents, anchored = _written(imported)

@@ -10,14 +10,14 @@
     "users.eraseWarning"
   ],
   "describes": {
-    "frontend/src/users.tsx#Directory": "592c67cf942e",
-    "frontend/src/users.tsx#AccountDialog": "2920f846d3ed",
+    "frontend/src/users.tsx#Directory": "ddb9fd8e69e8",
+    "frontend/src/users.tsx#AccountDialog": "c13afb8c9f39",
     "frontend/src/users.tsx#UsersPage": "49f7fd8dba86",
     "frontend/src/devices.tsx#DevicesDialog": "b9f62d6c4f56",
     "backend/apps/users/accounts.py#users": "d245125b021e",
     "backend/apps/users/accounts.py#user": "30f38b6a9d37",
     "backend/apps/users/accounts.py#handed_password": "591b9193fd21",
-    "frontend/src/users.tsx#EraseDialog": "790d6e9f531a",
+    "frontend/src/users.tsx#EraseDialog": "1e21e673af81",
     "backend/apps/users/erasure.py#erase": "c85041015655",
     "backend/apps/users/erasure.py#handed": "bbf8d1b16d4b",
     "backend/apps/users/personal.py#packed": "cee0353b48b5",

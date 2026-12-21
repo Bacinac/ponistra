@@ -11,13 +11,13 @@
     "frontend/src/workspaceEngines.tsx#EngineAccounts": "37e7db1aed90",
     "frontend/src/workspaceEngines.tsx#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
-    "workspace/chats.mjs": "612dbb17e9cb",
-    "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "3a57bbf4d021",
+    "workspace/chats.mjs": "5f64011fd3de",
+    "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "06ebb2fbf8ac",
     "frontend/src/workspaceLimits.tsx#AccountLimits": "abe7bd1bb073",
     "backend/apps/workspace/accounts.py": "b461f586e4a1",
     "backend/apps/workspace/views.py#account": "2ea7ffb5cc3b",
-    "workspace/accounts.mjs": "c1d92aee4106",
-    "frontend/src/workspaceEngines.tsx#DefaultModels": "ad3984c7574e",
+    "workspace/accounts.mjs": "b4fc449ff1ba",
+    "frontend/src/workspaceEngines.tsx#DefaultModels": "42e0b78bf44c",
     "backend/apps/workspace/views.py#defaults": "54f062b08528"
   }
 }

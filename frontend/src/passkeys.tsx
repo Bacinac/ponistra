@@ -7,8 +7,8 @@ import { useI18n } from './i18n';
 import { Headed, inline, inlineField } from './headed';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
-import { button, compactField, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Input } from './controls';
 
 interface Passkey {
   id: number;
@@ -167,16 +167,14 @@ export function Passkeys() {
       action={
         passkeysWork &&
         !open && (
-          <button
-            type="button"
+          <Button
             onClick={() => {
               add.reset();
               setOpen(true);
             }}
-            className={button}
           >
             {t('passkeys.add')}
-          </button>
+          </Button>
         )
       }
     >
@@ -232,29 +230,27 @@ export function Passkeys() {
         <form onSubmit={submit} className={inline}>
           <label className={inlineField}>
             {t('passkeys.newName')}
-            <input
+            <Input
               required
               autoFocus
               maxLength={150}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className={compactField}
+              density="compact"
             />
           </label>
-          <button
-            type="button"
+          <Button
             onClick={() => {
               setOpen(false);
               setName('');
               add.reset();
             }}
-            className={button}
           >
             {t('tree.cancel')}
-          </button>
-          <button type="submit" disabled={add.isPending} className={primaryButton}>
+          </Button>
+          <Button type="submit" disabled={add.isPending} tone="primary">
             {t(add.isPending ? 'passkeys.adding' : 'passkeys.make')}
-          </button>
+          </Button>
         </form>
       )}
       {add.isError && <p className="text-sm text-danger">{passkeyMessage(add.error, t)}</p>}

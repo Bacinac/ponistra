@@ -13,7 +13,6 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { CHART_LABELS, insertChart, rectOf, selectedChart, seriesWay, updateChart } from './charts';
 import { addressOf, rectOfAddress } from './formulas';
 import {
@@ -28,6 +27,7 @@ import {
 import type { Grid, GridSource } from './grids';
 import type { Rect } from './tables';
 import { targetOf } from './tablesPlugin';
+import { Button, Check, Input } from '../controls';
 
 const ICONS: Record<ChartKind, LucideIcon> = {
   column: ChartColumn,
@@ -184,17 +184,16 @@ export function ChartDialog({
           {CHART_KINDS.map((each) => {
             const Icon = ICONS[each];
             return (
-              <button
+              <Button
                 key={each}
-                type="button"
                 aria-pressed={each === kind}
                 title={t(CHART_LABELS[each])}
                 onClick={() => setKind(each)}
-                className={`${button} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 <Icon size={16} aria-hidden />
                 {t(CHART_LABELS[each])}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -210,7 +209,7 @@ export function ChartDialog({
           />
           <Labelled label={t('chart.range')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 autoComplete="off"
                 spellCheck={false}
@@ -220,7 +219,6 @@ export function ChartDialog({
                   setMissing(false);
                 }}
                 aria-invalid={problem === 'chart.badRange'}
-                className={field}
               />
             )}
           </Labelled>
@@ -257,32 +255,26 @@ export function ChartDialog({
         </div>
         <Labelled label={t('chart.title')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               autoComplete="off"
               maxLength={CHART_TITLE_LENGTH}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Check
               checked={STACKING.includes(kind) && stacked}
               disabled={!STACKING.includes(kind)}
-              onChange={(event) => setStacked(event.target.checked)}
+              onChange={(checked) => setStacked(checked)}
             />
             {t('chart.stacked')}
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={legend}
-              onChange={(event) => setLegend(event.target.checked)}
-            />
+            <Check checked={legend} onChange={(checked) => setLegend(checked)} />
             {t('chart.legend')}
           </label>
         </div>
@@ -291,9 +283,9 @@ export function ChartDialog({
         </p>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={problem !== null} className={primaryButton}>
+          <Button type="submit" disabled={problem !== null} tone="primary">
             {t(start.pos === null ? 'chart.insertButton' : 'tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

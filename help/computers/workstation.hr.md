@@ -19,7 +19,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 1. Nakon prijave otvorite {t:seat.settings} pa {t:seat.page.taskbar}. U odjeljku {t:seat.pins.pinned} pomičite prečace strelicama. Na traci ima mjesta za 12 prečaca. Promjene se odmah spremaju za vaš račun na ovom računalu.
 2. U odjeljku {t:seat.pins.available} odaberite {t:seat.pins.pin}. Prečac možete i desnom tipkom miša prikvačiti iz izbornika aplikacija ili na traci odabrati {t:seat.pins.unpin}. Ponistra i {t:rail.files} uvijek ostaju prikvačeni. Otvoreni prozori ostaju na traci do zatvaranja.
-3. {t:seat.pins.reset} vraća početni raspored za ovo računalo. Uz aplikacije upravitelja dostupni su {t:seat.pins.browser}, {t:links.title} i, ako imate radni prostor, {t:rail.projects}. U izborniku poveznice u {t:links.title} odaberite {t:seat.pins.pin} za njezinu HTTPS adresu.
+3. {t:seat.pins.reset} vraća početni raspored za ovo računalo. Početni raspored sadrži svaki modul Ponistre, svaki u zasebnom prozoru: Ponistru, {t:rail.files}, {t:rail.mail}, {t:rail.calendar}, {t:rail.chat} i {t:links.title}, {t:rail.projects} ako imate radni prostor i {t:rail.computers} ako upravljate računalom, a uz njih {t:seat.pins.browser}. U izborniku poveznice u {t:links.title} odaberite {t:seat.pins.pin} za njezinu HTTPS adresu.
 4. Ako se prikaže poruka „{t:seat.pins.changed}”, provjerite novi redoslijed prije ponavljanja radnje.
 5. Odaberite svoje inicijale na desnoj strani trake za {t:seat.page.person}.
 
@@ -31,7 +31,7 @@ Radna stanica s Ponistra OS-om otvara Ponistru osobi koja je na njoj prijavljena
 
 ### Postavke radne stanice
 
-1. Postavke radne stanice ({t:seat.pages}) navode stranice {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.appearance}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.mouse}, {t:seat.page.printers}, {t:seat.page.files} i {t:seat.page.updates}.
+1. Nakon prijave postavke radne stanice ({t:seat.pages}) navode stranice {t:seat.page.network}, {t:seat.page.bluetooth}, {t:seat.page.display}, {t:seat.page.appearance}, {t:seat.page.taskbar}, {t:seat.page.windows}, {t:seat.page.sound}, {t:seat.page.power}, {t:seat.page.keyboard}, {t:seat.page.mouse}, {t:seat.page.printers}, {t:seat.page.files} i {t:seat.page.updates}.
 2. Na zaslonu za prijavu odaberite {t:seat.settings} za pristup stranicama {t:seat.page.bluetooth}, {t:seat.page.keyboard} i {t:seat.page.network}. Za povratak odaberite {t:auth.signIn}. Nakon prijave na programskoj traci odaberite {t:seat.settings} za sve postavke radne stanice.
 3. {k:F1} ili {t:help.title} otvara pomoć za stranicu pred vama.
 

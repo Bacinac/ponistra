@@ -6,8 +6,8 @@ import { keptDevice } from './callChoices';
 import type { Joining } from './guest';
 import { useI18n } from './i18n';
 import type { Shown } from './MeetingPage';
-import { button, dangerButton, primaryButton } from './styles';
 import { ROOM_VIDEO, SCREEN } from './videoQuality';
+import { Button } from './controls';
 
 /** The machine's end of the help (ponistra-os `agent/API.md`, Seat → Remote help, The bridge):
     the help lasts while it is open, and nothing is shared without it. */
@@ -207,28 +207,22 @@ export default function HelpCall({ meeting, help }: { meeting: Shown; help: stri
       {phase !== 'ended' && (
         <div className="flex flex-wrap justify-center gap-2">
           {phase === 'refused' && (
-            <button
-              type="button"
-              onClick={() => void helping.current?.share()}
-              className={primaryButton}
-            >
+            <Button onClick={() => void helping.current?.share()} tone="primary">
               <MonitorUp size={16} aria-hidden />
               {t('meeting.help.share')}
-            </button>
+            </Button>
           )}
           {room && !room.canPlaybackAudio && (
-            <button type="button" onClick={() => void room.startAudio()} className={button}>
+            <Button onClick={() => void room.startAudio()}>
               <Volume2 size={16} aria-hidden />
               {t('meeting.playAudio')}
-            </button>
+            </Button>
           )}
           {local && (
-            <button
-              type="button"
+            <Button
               onClick={() =>
                 void local.setMicrophoneEnabled(!local.isMicrophoneEnabled).then(redraw, redraw)
               }
-              className={button}
             >
               {local.isMicrophoneEnabled ? (
                 <Mic size={16} aria-hidden />
@@ -236,12 +230,12 @@ export default function HelpCall({ meeting, help }: { meeting: Shown; help: stri
                 <MicOff size={16} aria-hidden />
               )}
               {t(local.isMicrophoneEnabled ? 'meeting.micOff' : 'meeting.micOn')}
-            </button>
+            </Button>
           )}
-          <button type="button" onClick={() => helping.current?.stopped()} className={dangerButton}>
+          <Button onClick={() => helping.current?.stopped()} tone="danger">
             <PhoneOff size={16} aria-hidden />
             {t('meeting.help.stop')}
-          </button>
+          </Button>
         </div>
       )}
     </div>

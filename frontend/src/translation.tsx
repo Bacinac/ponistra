@@ -6,10 +6,9 @@ import { useVisitor } from './auth';
 import { Cancel, Modal } from './dialogs';
 import { languageName, useI18n } from './i18n';
 import { Headed } from './headed';
-import { button, compactField, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { useAi } from './editor/runs';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Select } from './controls';
 
 const READING = ['translation'] as const;
 
@@ -64,12 +63,12 @@ export function ReadingLanguages() {
       <Headed
         heading={t('translation.reads')}
         action={
-          <select
+          <Select
             value=""
             aria-label={t('translation.add')}
             disabled={change.isPending}
             onChange={(event) => changed([...reads, event.target.value])}
-            className={compactField}
+            density="compact"
           >
             <option value="" disabled>
               {t('translation.add')}
@@ -79,7 +78,7 @@ export function ReadingLanguages() {
                 {name(code)}
               </option>
             ))}
-          </select>
+          </Select>
         }
       >
         {change.error && <p className="text-sm text-danger">{errorMessage(change.error, t)}</p>}
@@ -120,17 +119,12 @@ export function TranslationConsent({ ai }: { ai: boolean }) {
   return (
     <>
       {change.error && <p className="text-sm text-danger">{errorMessage(change.error, t)}</p>}
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={found.automatic}
-          disabled={!ai || change.isPending}
-          onChange={(event) =>
-            change.mutate({ languages: found.languages, automatic: event.target.checked })
-          }
-        />
-        {t('consents.mail.automatic')}
-      </label>
+      <Check
+        checked={found.automatic}
+        disabled={!ai || change.isPending}
+        onChange={(checked) => change.mutate({ languages: found.languages, automatic: checked })}
+        label={t('consents.mail.automatic')}
+      />
     </>
   );
 }
@@ -149,12 +143,10 @@ function TranslationConsentDialog({
       <p className="text-sm text-muted">{t('translation.consent.note')}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <Cancel />
-        <button type="button" className={button} onClick={() => onChoose(true)}>
-          {t('translation.consent.always')}
-        </button>
-        <button type="button" className={primaryButton} onClick={() => onChoose(false)}>
+        <Button onClick={() => onChoose(true)}>{t('translation.consent.always')}</Button>
+        <Button tone="primary" onClick={() => onChoose(false)}>
           {t('ai.consent.once')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

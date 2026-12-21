@@ -82,7 +82,6 @@ import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
 import { ChoiceList, type ChoiceRow, type RowAction, useChoice } from './choice';
-import { button, compactField, dangerButton, field, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
 import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
@@ -97,7 +96,7 @@ import { hasScreens, toNextScreen } from './meetingWindow';
 import { useFollowed } from './followed';
 import { useTitle } from './title';
 import { lazily } from './lazily';
-import { IconButton } from './controls';
+import { Button, IconButton, Input, Select, TextArea } from './controls';
 
 /** Above this a chat's next turn costs several times one of a fresh chat. */
 const LARGE_CONTEXT = 300_000;
@@ -902,26 +901,20 @@ function Offer({
   return (
     <div className="flex items-center justify-end gap-1 px-2 pb-1">
       {onWhen && (
-        <button
-          type="button"
+        <Button
           disabled={disabled}
           onClick={onWhen}
           title={t('workspace.startWhen')}
           aria-label={t('workspace.startWhen')}
-          className={`${button} px-2`}
+          className="px-2"
         >
           <CalendarClock size={16} aria-hidden />
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onPress}
-        className={`${primaryButton} whitespace-nowrap`}
-      >
+      <Button disabled={disabled} onClick={onPress} tone="primary" className="whitespace-nowrap">
         <Icon size={16} aria-hidden />
         {count === undefined ? t(label) : `${t(label)} (${formatNumber(count)})`}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -946,9 +939,9 @@ function Awaiting({
         <CalendarClock size={14} aria-hidden className="shrink-0" />
         <span className="truncate">{when ? said(when, rounds) : t('workspace.held')}</span>
       </span>
-      <button type="button" disabled={disabled} onClick={onCancel} className={button}>
+      <Button disabled={disabled} onClick={onCancel}>
         {t('workspace.cancelWhen')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -1544,7 +1537,7 @@ function NewChat({
           start();
         }}
       >
-        <textarea
+        <TextArea
           ref={typed}
           aria-label={t(round ? 'workspace.newRoundText' : 'workspace.newChatText')}
           placeholder={t(round ? 'workspace.newRoundText' : 'workspace.newChatText')}
@@ -1558,7 +1551,7 @@ function NewChat({
           }}
           {...picturing(pictures)}
           rows={8}
-          className={`${field} w-full`}
+          className="w-full"
         />
         <Pictures pictures={pictures} />
         {started.isError && !timing && (
@@ -1581,8 +1574,8 @@ function NewChat({
             <label className="inline-flex min-w-0 items-center gap-2 text-sm">
               <Star size={15} aria-hidden />
               {t('workspace.favorites')}
-              <select
-                className={compactField}
+              <Select
+                density="compact"
                 value={picked}
                 disabled={started.isPending || pin.isPending}
                 onChange={(event) => {
@@ -1600,12 +1593,11 @@ function NewChat({
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {picked ? (
-              <button
-                type="button"
-                className={small}
+              <Button
+                tone="mini"
                 disabled={pin.isPending || started.isPending || (missing && pinned !== picked)}
                 onClick={() => pin.mutate(picked === pinned ? null : picked)}
               >
@@ -1615,16 +1607,15 @@ function NewChat({
                   <Pin size={14} aria-hidden />
                 )}
                 {pinLabel}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
-                className={small}
+              <Button
+                tone="mini"
                 disabled={!chosen || !selectedWorker || started.isPending}
                 onClick={() => setSaving(true)}
               >
                 {t('workspace.saveFavorite')}
-              </button>
+              </Button>
             )}
             {pin.isError && <p className="text-sm text-danger">{errorMessage(pin.error, t)}</p>}
             {missing && <p className="text-sm text-danger">{t('error.favorite_model')}</p>}
@@ -1716,22 +1707,20 @@ function NewChat({
               }}
             />
           )}
-          <button type="button" onClick={onClose} className={`${button} ml-auto`}>
+          <Button onClick={onClose} className="ml-auto">
             {t('tree.cancel')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             onClick={() => setTiming(true)}
             disabled={missing || started.isPending || !pictures.ready || (!round && !said.trim())}
-            className={button}
           >
             <CalendarClock size={16} aria-hidden />
             {t('workspace.startWhen')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={missing || started.isPending || !pictures.ready || (!round && !said.trim())}
-            className={primaryButton}
+            tone="primary"
           >
             {started.isPending ? (
               <LoaderCircle size={16} aria-hidden className="animate-spin" />
@@ -1741,7 +1730,7 @@ function NewChat({
               <Send size={16} aria-hidden />
             )}
             {t(round ? 'workspace.openRound' : 'workspace.startChat')}
-          </button>
+          </Button>
         </div>
       </form>
       {saving && chosen && selectedWorker && (
@@ -1838,9 +1827,6 @@ type Entry = {
   state: State;
   under: boolean;
 } & ({ round: Round; member: Member; lead: boolean } | { round: null; chat: Chat });
-
-const small =
-  'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-ink disabled:opacity-60';
 
 function ProjectSection({
   project,
@@ -2109,56 +2095,56 @@ function ProjectSection({
           </div>
           <div className="flex h-6 shrink-0 items-center gap-1">
             {Boolean(hasHistory) && (
-              <button
-                type="button"
+              <Button
                 aria-label={t('workspace.roundHistory')}
                 title={t('workspace.roundHistory')}
                 onClick={() => setHistory(true)}
-                className={`${small} shrink-0`}
+                className="shrink-0"
+                tone="mini"
               >
                 <History size={16} aria-hidden />
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
+            <Button
               aria-pressed={starting === 'round'}
               aria-label={t('workspace.newRound')}
               title={t('workspace.newRound')}
               onClick={() => onStart({ folder: project.path, name, round: true })}
-              className={`${small} shrink-0`}
+              className="shrink-0"
+              tone="mini"
             >
               <UsersRound size={16} aria-hidden />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               aria-pressed={starting === 'chat'}
               aria-label={t('workspace.newChat')}
               title={t('workspace.newChat')}
               onClick={() => onStart({ folder: project.path, name, round: false })}
-              className={`${small} shrink-0`}
+              className="shrink-0"
+              tone="mini"
             >
               <MessageSquarePlus size={16} aria-hidden />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               aria-label={t('workspace.terminal.open')}
               title={t('workspace.terminal.open')}
               disabled={away}
               onClick={() => onTerminal(project.path, name)}
-              className={`${small} shrink-0`}
+              className="shrink-0"
+              tone="mini"
             >
               <SquareTerminal size={16} aria-hidden />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               aria-label={t('workspace.files.open')}
               title={t('workspace.files.open')}
               disabled={away}
               onClick={() => onFiles(project.path)}
-              className={`${small} shrink-0`}
+              className="shrink-0"
+              tone="mini"
             >
               <FolderTree size={16} aria-hidden />
-            </button>
+            </Button>
           </div>
         </div>
       </ContextMenuArea>
@@ -2405,7 +2391,7 @@ function Questions({ session, questions }: { session: string; questions: Questio
               );
             })}
           </div>
-          <input
+          <Input
             type="text"
             aria-label={`${asked.question}: ${t('workspace.ownAnswer')}`}
             placeholder={t('workspace.ownAnswer')}
@@ -2414,15 +2400,14 @@ function Questions({ session, questions }: { session: string; questions: Questio
               setOwn({ ...own, [asked.question]: event.target.value });
               if (event.target.value.trim()) setChosen({ ...chosen, [asked.question]: [] });
             }}
-            className={field}
           />
         </fieldset>
       ))}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={!ready || answering.isPending} className={primaryButton}>
+        <Button type="submit" disabled={!ready || answering.isPending} tone="primary">
           <Check size={16} aria-hidden />
           {t('workspace.sendAnswers')}
-        </button>
+        </Button>
         {answering.isError && (
           <span className="text-sm text-danger">{errorMessage(answering.error, t)}</span>
         )}
@@ -2438,24 +2423,14 @@ function Answers({ session }: { session: string }) {
   const answer = (text: 'yes' | 'no') => answered.mutate({ kind: 'answer', session, text });
   return (
     <>
-      <button
-        type="button"
-        disabled={answered.isPending}
-        onClick={() => answer('yes')}
-        className={primaryButton}
-      >
+      <Button disabled={answered.isPending} onClick={() => answer('yes')} tone="primary">
         <Check size={16} aria-hidden />
         {t('workspace.yes')}
-      </button>
-      <button
-        type="button"
-        disabled={answered.isPending}
-        onClick={() => answer('no')}
-        className={button}
-      >
+      </Button>
+      <Button disabled={answered.isPending} onClick={() => answer('no')}>
         <X size={16} aria-hidden />
         {t('workspace.no')}
-      </button>
+      </Button>
       {answered.isError && (
         <span className="text-sm text-danger">{errorMessage(answered.error, t)}</span>
       )}
@@ -2862,16 +2837,16 @@ function Conversation({
       {(transcript.data?.from || transcript.data?.to) && (
         <div className="flex flex-wrap items-center gap-2">
           {transcript.data.from && (
-            <button type="button" className={small} onClick={() => onLink(transcript.data!.from!)}>
+            <Button tone="mini" onClick={() => onLink(transcript.data!.from!)}>
               <ArrowLeft size={12} aria-hidden />
               {t('workspace.handedFrom').replace('{title}', transcript.data.from.title)}
-            </button>
+            </Button>
           )}
           {transcript.data.to && (
-            <button type="button" className={small} onClick={() => onLink(transcript.data!.to!)}>
+            <Button tone="mini" onClick={() => onLink(transcript.data!.to!)}>
               {t('workspace.handedTo').replace('{title}', transcript.data.to.title)}
               <ArrowRight size={12} aria-hidden />
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -2891,14 +2866,9 @@ function Conversation({
       >
         {earlier !== null && (
           <li className="self-center">
-            <button
-              type="button"
-              className={small}
-              disabled={reading.isPending}
-              onClick={readEarlier}
-            >
+            <Button tone="mini" disabled={reading.isPending} onClick={readEarlier}>
               {t('workspace.earlier')}
-            </button>
+            </Button>
           </li>
         )}
         {shownSaid.map((shown, index) => {
@@ -3024,7 +2994,7 @@ function Conversation({
         }}
       >
         <fieldset disabled={chat.state === 'lost'} className="flex min-w-0 flex-col gap-2">
-          <textarea
+          <TextArea
             aria-label={t('workspace.say')}
             placeholder={t('workspace.say')}
             value={text}
@@ -3037,7 +3007,7 @@ function Conversation({
             }}
             {...picturing(pictures)}
             rows={3}
-            className={`${field} w-full`}
+            className="w-full"
           />
           <Pictures pictures={pictures} />
           <div className="flex flex-wrap items-center gap-2">
@@ -3048,34 +3018,26 @@ function Conversation({
             />
             <PictureButton pictures={pictures} />
             {QUICK.map((quick) => (
-              <button
-                key={quick.text}
-                type="button"
-                disabled={sent.isPending}
-                onClick={() => say(quick.text)}
-                className={button}
-              >
+              <Button key={quick.text} disabled={sent.isPending} onClick={() => say(quick.text)}>
                 {t(quick.label)}
-              </button>
+              </Button>
             ))}
             <div className="ml-auto flex items-center gap-2">
               <ModelChoice chat={chat} models={models} />
               <EffortChoice chat={chat} models={models} />
               {AT_WORK.has(chat.state) && (
-                <button
-                  type="button"
+                <Button
                   disabled={!chat.hosted || sent.isPending}
                   onClick={() => sent.mutate({ kind: 'stop', session: chat.id })}
-                  className={button}
                 >
                   <Square size={16} aria-hidden />
                   {t('workspace.stop')}
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="submit"
                 disabled={sent.isPending || !text.trim() || !pictures.ready}
-                className={primaryButton}
+                tone="primary"
               >
                 {sent.isPending ? (
                   <LoaderCircle size={16} aria-hidden className="animate-spin" />
@@ -3083,7 +3045,7 @@ function Conversation({
                   <Send size={16} aria-hidden />
                 )}
                 {t('workspace.send')}
-              </button>
+              </Button>
             </div>
           </div>
         </fieldset>
@@ -3133,10 +3095,10 @@ function RoleEffort({
   return (
     <label className="inline-flex items-center gap-1">
       <Brain size={14} aria-hidden />
-      <select
+      <Select
         aria-label={label}
         disabled={disabled}
-        className={compactField}
+        density="compact"
         value={effort}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -3150,7 +3112,7 @@ function RoleEffort({
             {item.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -3169,15 +3131,14 @@ function EffortChoice({ chat, models }: { chat: Viewed; models: Model[] }) {
   return (
     <Menu
       trigger={
-        <button
-          type="button"
+        <Button
           disabled={command.isPending || away}
           aria-label={`${t('workspace.effort')}: ${name}`}
-          className={small}
+          tone="mini"
         >
           {name}
           <ChevronDown size={12} aria-hidden />
-        </button>
+        </Button>
       }
     >
       <MenuChoices
@@ -3229,16 +3190,15 @@ function ModelMenu({
   return (
     <Menu
       trigger={
-        <button
-          type="button"
+        <Button
           disabled={!models.length || disabled}
           aria-label={`${label ?? t('workspace.model')}: ${name ?? '–'}`}
-          className={small}
+          tone="mini"
         >
           {label && <span className="text-muted">{label}</span>}
           {name ?? '–'}
           <ChevronDown size={12} aria-hidden />
-        </button>
+        </Button>
       }
     >
       {extra}
@@ -3772,11 +3732,7 @@ function Pult({
         {!wide && (
           <Menu
             trigger={
-              <button
-                type="button"
-                aria-pressed={!!tucked}
-                className={`${button} ml-auto ${tucked ? 'bg-selected' : ''}`}
-              >
+              <Button aria-pressed={!!tucked} className={`ml-auto ${tucked ? 'bg-selected' : ''}`}>
                 {tucked ? (
                   <>
                     {t(VIEWS[tucked])}
@@ -3789,7 +3745,7 @@ function Pult({
                   </>
                 )}
                 {shown !== 'memory' && counted('memory')}
-              </button>
+              </Button>
             }
           >
             {views
@@ -3888,15 +3844,10 @@ function Pult({
           <header className="flex items-center gap-2 border-b border-line px-4 py-2">
             <h1 className="flex-1 truncate text-base font-semibold">{t('rail.projects')}</h1>
             {hasScreens() && (
-              <button
-                type="button"
-                onClick={() => moving.mutate()}
-                title={t('meeting.nextScreen')}
-                className={button}
-              >
+              <Button onClick={() => moving.mutate()} title={t('meeting.nextScreen')}>
                 <Monitor size={16} aria-hidden />
                 <span className="sr-only sm:not-sr-only">{t('meeting.nextScreen')}</span>
-              </button>
+              </Button>
             )}
             {restart && <RestartButton restart={restart} named={named} onChoose={choose} />}
           </header>
@@ -3990,12 +3941,7 @@ function RestartButton({
   const quiet = !restart.working.length && !scripts.length && !pending;
   return (
     <>
-      <button
-        type="button"
-        disabled={restarted.isPending || going}
-        onClick={() => setAsking(true)}
-        className={button}
-      >
+      <Button disabled={restarted.isPending || going} onClick={() => setAsking(true)}>
         <RotateCw size={16} aria-hidden />
         {t(
           going
@@ -4004,7 +3950,7 @@ function RestartButton({
               ? 'workspace.restartWaiting'
               : 'workspace.restart',
         )}
-      </button>
+      </Button>
       {restarted.isError && (
         <span className="text-sm text-danger">{errorMessage(restarted.error, t)}</span>
       )}
@@ -4065,27 +4011,15 @@ function RestartButton({
           <div className="flex flex-wrap justify-end gap-2">
             <Cancel />
             {pending ? (
-              <button type="button" onClick={cancel} className={button}>
-                {t('workspace.restartCancel')}
-              </button>
+              <Button onClick={cancel}>{t('workspace.restartCancel')}</Button>
             ) : (
-              <button
-                type="button"
-                disabled={scripts.length > 0}
-                onClick={() => ask('finish')}
-                className={primaryButton}
-              >
+              <Button disabled={scripts.length > 0} onClick={() => ask('finish')} tone="primary">
                 {t('workspace.restartFinish')}
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              disabled={scripts.length > 0}
-              onClick={() => ask('force')}
-              className={dangerButton}
-            >
+            <Button disabled={scripts.length > 0} onClick={() => ask('force')} tone="danger">
               {t('workspace.restartForce')}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}

@@ -5,6 +5,7 @@ sheet has."""
 import re
 from dataclasses import dataclass
 
+from apps.engine.parse import column_number
 from apps.engine.registry import FUNCTIONS
 
 LAST_ROW = 1_048_576
@@ -121,21 +122,6 @@ class Formulas:
             add(text[at])
             at += 1
         return parts
-
-
-def column_number(name: str) -> int:
-    number = 0
-    for letter in name.upper():
-        number = number * 26 + ord(letter) - 64
-    return number
-
-
-def column_name(number: int) -> str:
-    letters = ""
-    while number:
-        number, rest = divmod(number - 1, 26)
-        letters = chr(65 + rest) + letters
-    return letters
 
 
 def quote_name(name: str) -> str:

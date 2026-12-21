@@ -12,17 +12,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentOf, Engine, effortIn, effortsIn, modelIn, modelsIn, reasonOf } from './acp.mjs';
 import { accountOf, accountsOf, activated, activeAccount, add, addingOf, cancelled, finish, limitsOf, pinned, removed, unpinned } from './accounts.mjs';
-import { antigravity } from './antigravity.mjs';
 import { accountMoved, claude } from './chats.mjs';
-import { codex } from './codex.mjs';
+import { ENGINES, STANDARD } from './engines.mjs';
 import { favoriteRole, measureFavorite } from './worked.mjs';
 import { Record, recordFound } from './recorded.mjs';
 
-// The engines by name, the first the one a chat runs on unless its owner chooses another. Each
-// but Claude, whose transcript projects.mjs reads where Claude Code keeps it, is recorded here.
-const ENGINES = new Map([claude, codex, antigravity].map((kind) => [kind.name, kind]));
-export const STANDARD = claude.name;
-const recorded = (name) => name !== claude.name;
+const recorded = (name) => ENGINES.get(name)?.recorded ?? true;
 
 // What this service runs, [{session, folder, model, mark, engine}], started again when it starts
 // after a restart.
@@ -847,11 +842,14 @@ const usageFrom = (before, found) =>
     ? { windows: before?.windows ?? [], credits: before?.credits ?? null, error: found.error, at: before?.at ?? null }
     : { windows: found.windows, credits: found.credits, error: null, at: found.at ?? new Date().toISOString() };
 
+// Whether one of the plan's own windows is full, not a model's.
+const full = (usage) => (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
+
 /** Whether the engine cannot take a turn, as far as is known: signed out, or one of its plan's
     own windows full. */
 export const spent = (name) => {
   const { signedIn, usage } = stateOf(name);
-  return signedIn === false || (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
+  return signedIn === false || full(usage);
 };
 
 /** Claude's plan's limits as last measured, {windows, credits, error, at}, null before the first:
@@ -899,8 +897,7 @@ const relieved = () => {
     if (!chat.limited || chat.answering || chat.asked || !mayResume(chat.session)) continue;
     const account = accountOf(chat.session);
     const usage = account === active ? stateOf(STANDARD).usage : limitsOf(account);
-    const full = account === active ? spent(STANDARD) : (usage?.windows ?? []).some((window) => window.name == null && window.percent >= 100);
-    if (!usage?.at || usage.error || full) continue;
+    if (!usage?.at || usage.error || (account === active ? spent(STANDARD) : full(usage))) continue;
     if (chat.limited.at < usage.at || chat.limited.account !== account) {
       chat.limited = null;
       try {
@@ -967,6 +964,8 @@ const modelsAsked = async (name) => {
   }
 };
 
+const signedOut = (error) => reasonOf(error) === 'not_signed_in' || error?.message === 'not_signed_in';
+
 const measureOther = async (kind) => {
   if (!kind.installed()) {
     stated(kind.name, { installed: false, signedIn: false, plan: null });
@@ -981,7 +980,7 @@ const measureOther = async (kind) => {
     // The limits need no session, so one the engine refuses leaves them read.
     if (!models.get(kind.name)?.length) {
       await modelsAsked(kind.name).catch((error) => {
-        if (reasonOf(error) === 'not_signed_in' || error?.message === 'not_signed_in') throw error;
+        if (signedOut(error)) throw error;
         console.error(`the engine ${kind.name} gave no session to ask its models in`, error);
       });
     }
@@ -993,7 +992,7 @@ const measureOther = async (kind) => {
       ...(found && { usage: usageFrom(stateOf(kind.name).usage, found) }),
     });
   } catch (error) {
-    if (reasonOf(error) === 'not_signed_in' || error?.message === 'not_signed_in') stated(kind.name, { installed: true, signedIn: false, plan: null });
+    if (signedOut(error)) stated(kind.name, { installed: true, signedIn: false, plan: null });
     else console.error(`the engine ${kind.name} was not measured`, error);
   }
 };

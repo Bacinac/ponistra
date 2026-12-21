@@ -62,9 +62,10 @@ import {
   useFloating,
 } from './screenSharing';
 import { useHeldRelease } from './release';
-import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { CAMERA, ROOM_VIDEO } from './videoQuality';
+import { Button, Input } from './controls';
+import { useFilePicker } from './upload';
 
 type Stage = 'before' | 'inside' | 'left' | 'dropped';
 
@@ -404,13 +405,12 @@ function Before({
       {guest ? (
         <label className="flex flex-col gap-1 text-sm">
           {t('meeting.yourName')}
-          <input
+          <Input
             value={guest.name}
             onChange={(event) => guest.onName(event.target.value)}
             maxLength={200}
             autoComplete="name"
             disabled={joining}
-            className={field}
           />
         </label>
       ) : (
@@ -433,20 +433,17 @@ function Before({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {guest?.waiting ? (
-          <button type="button" onClick={onCancel} className={button}>
-            {t('tree.cancel')}
-          </button>
+          <Button onClick={onCancel}>{t('tree.cancel')}</Button>
         ) : (
-          <button
-            type="button"
+          <Button
             onClick={onJoin}
             disabled={!own || joining || (!!guest && !guest.name.trim()) || !reachable}
             title={reachable ? undefined : t('offline.needed')}
-            className={primaryButton}
+            tone="primary"
           >
             <Video size={16} aria-hidden />
             {t('meeting.join')}
-          </button>
+          </Button>
         )}
         {guest ? (
           <button type="button" onClick={guest.signIn} className="ml-auto text-sm underline">
@@ -459,9 +456,9 @@ function Before({
             ) : (
               <AddPeople meeting={meeting} ready={ready} />
             )}
-            <button type="button" onClick={back} className={`${button} ml-auto`}>
+            <Button onClick={back} className="ml-auto">
               {t('meeting.back')}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -500,20 +497,15 @@ function Outside({
         {t(dropped ? 'meeting.dropped' : 'meeting.left')}
       </p>
       <div className="flex gap-2">
-        <button
-          type="button"
+        <Button
           onClick={() => void onJoin()}
           disabled={!reachable}
           title={reachable ? undefined : t('offline.needed')}
-          className={primaryButton}
+          tone="primary"
         >
           {t('meeting.rejoin')}
-        </button>
-        {!guest && (
-          <button type="button" onClick={back} className={button}>
-            {t('meeting.back')}
-          </button>
-        )}
+        </Button>
+        {!guest && <Button onClick={back}>{t('meeting.back')}</Button>}
       </div>
       {!guest && <Recordings meeting={meeting} />}
     </div>
@@ -620,15 +612,10 @@ function Inside({
           {everyone.length}
         </span>
         {hasScreens() && (
-          <button
-            type="button"
-            onClick={() => moving.mutate()}
-            title={t('meeting.nextScreen')}
-            className={button}
-          >
+          <Button onClick={() => moving.mutate()} title={t('meeting.nextScreen')}>
             <Monitor size={16} aria-hidden />
             <span className="sr-only sm:not-sr-only">{t('meeting.nextScreen')}</span>
-          </button>
+          </Button>
         )}
         {!guest &&
           (meeting.planned ? <CopyLink link={meeting.link} /> : <AddPeople meeting={meeting} />)}
@@ -658,10 +645,10 @@ function Inside({
       )}
       {!room.canPlaybackAudio && (
         <div className="flex justify-center p-2">
-          <button type="button" onClick={() => void room.startAudio()} className={primaryButton}>
+          <Button onClick={() => void room.startAudio()} tone="primary">
             <Volume2 size={16} aria-hidden />
             {t('meeting.playAudio')}
-          </button>
+          </Button>
         </div>
       )}
       <div className="flex min-h-0 flex-1">
@@ -784,10 +771,10 @@ function Inside({
           onFailed={onFailed}
         />
         {recording.control}
-        <button type="button" onClick={() => void room.disconnect()} className={dangerButton}>
+        <Button onClick={() => void room.disconnect()} tone="danger">
           <PhoneOff size={16} aria-hidden />
           {t('meeting.leave')}
-        </button>
+        </Button>
       </footer>
     </>
   );
@@ -804,11 +791,11 @@ function Messages({
 }) {
   const { t, formatNumber } = useI18n();
   return (
-    <button
-      type="button"
+    <Button
       onClick={onTalking}
       aria-pressed={talking}
-      className={`${talking ? primaryButton : button} relative`}
+      className="relative"
+      tone={talking ? 'primary' : 'plain'}
     >
       <MessageSquare size={16} aria-hidden />
       <span className="sr-only sm:not-sr-only">{t('chat.messages')}</span>
@@ -820,7 +807,7 @@ function Messages({
           {formatNumber(unread)}
         </span>
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -973,16 +960,16 @@ function Switch({
 }) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
+    <Button
       onClick={onClick}
       disabled={disabled}
       aria-label={t(on ? onLabel : offLabel)}
       title={t(on ? onLabel : offLabel)}
-      className={on ? `${button} bg-surface` : dangerButton}
+      tone={on ? 'plain' : 'danger'}
+      className={on ? 'bg-surface' : undefined}
     >
       {on ? <OnIcon size={16} aria-hidden /> : <OffIcon size={16} aria-hidden />}
-    </button>
+    </Button>
   );
 }
 
@@ -1002,7 +989,10 @@ function Devices({
   onFailed: (error: Error) => void;
 }) {
   const { t } = useI18n();
-  const picker = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker(([file]) => void look.keepOwn(file).catch(onFailed), {
+    accept: 'image/png,image/jpeg,image/webp,image/gif,image/avif',
+    multiple: false,
+  });
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   useEffect(() => {
     const read = () =>
@@ -1020,28 +1010,17 @@ function Devices({
   if (kinds.length === 0) return null;
   return (
     <>
-      <input
-        ref={picker}
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          if (file) look.keepOwn(file).catch(onFailed);
-        }}
-      />
+      {picker.element}
       <Menu
         align="start"
         trigger={
-          <button
-            type="button"
+          <Button
             aria-label={t('meeting.devices')}
             title={t('meeting.devices')}
-            className={`${button} bg-surface`}
+            className="bg-surface"
           >
             <Settings size={16} aria-hidden />
-          </button>
+          </Button>
         }
       >
         {kinds.map(({ kind, label, icon }) => (
@@ -1058,7 +1037,7 @@ function Devices({
             />
           </MenuSub>
         ))}
-        <LookItems look={look} onPick={() => picker.current?.click()} />
+        <LookItems look={look} onPick={picker.open} />
       </Menu>
     </>
   );

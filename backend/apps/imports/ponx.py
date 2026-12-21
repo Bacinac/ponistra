@@ -419,7 +419,7 @@ def into(node: Node, source: Blob, title: str, user) -> tuple[Tab, dict]:
         headed = reader.grids(saved.GRIDS)
         held = [reader.grids(saved.tab_grids(each["id"])) for each in reader.tabs]
         reader.apart(headed, *held)
-        theirs = _doc(reader.state(saved.OWN, True, headed))
+        theirs = history.doc_from(reader.state(saved.OWN, True, headed))
         headed = reader.here(headed)
         contents = reader.contents()
         brought = [
@@ -440,7 +440,7 @@ def into(node: Node, source: Blob, title: str, user) -> tuple[Tab, dict]:
 
         tabs = server.rewrite(node.pk, write)
     read = {
-        str(tab.pk): blocks.read(_doc(contents[old][0]), contents[old][1])
+        str(tab.pk): blocks.read(history.doc_from(contents[old][0]), contents[old][1])
         for old, tab in tabs.items()
     }
     server.change(node.room, lambda own, sheets: _joined(own, sheets, theirs, headed, read))
@@ -448,12 +448,6 @@ def into(node: Node, source: Blob, title: str, user) -> tuple[Tab, dict]:
     lost = {"versions": len(reader.versions)} if reader.versions else {}
     first = next(tab for tab in tabs.values() if tab.parent_id is None)
     return first, {"fonts": [], "lost": lost, "accepted": 0}
-
-
-def _doc(state: bytes) -> Doc:
-    doc = Doc()
-    doc.apply_update(state)
-    return doc
 
 
 def _tabs(

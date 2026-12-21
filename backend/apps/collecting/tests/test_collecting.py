@@ -25,6 +25,7 @@ from apps.push import notices
 from apps.push.models import Notice
 from apps.search.models import BlobPage, BlobText
 from apps.users.models import User
+from apps.versions import history
 
 pytestmark = pytest.mark.django_db
 
@@ -400,7 +401,7 @@ def _rows(node):
 
 
 def _lines(node) -> list[str]:
-    doc = xlsx.doc_of(node.tabs.get().room)
+    doc = history.doc_of(node.tabs.get().room)
     return [block.text for block in blocks.in_order(blocks.read(doc, {})) if block.text][:2]
 
 

@@ -1,8 +1,6 @@
 """Signing in at an OpenID Connect provider (U1): the provider's own description read from its
 issuer, the request sent there, and the ID token that comes back checked against its keys."""
 
-import base64
-import hashlib
 import secrets
 import time
 from urllib.parse import urlencode
@@ -13,6 +11,7 @@ from django.conf import settings
 
 from apps.core import sealed
 
+from . import tokens
 from .models import Attempt, Provider
 from .people import Person, Refusal
 
@@ -69,10 +68,6 @@ def back_to(provider: Provider) -> str:
     return f"{settings.PUBLIC_URL}/api/identity/providers/{provider.pk}/back"
 
 
-def challenge_of(verifier: str) -> str:
-    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-
-
 def sent(provider: Provider, attempt: Attempt) -> str:
     """Where the browser goes to sign in; a confirmation asks the provider to ask again."""
     attempt.nonce = secrets.token_urlsafe(24)
@@ -84,7 +79,7 @@ def sent(provider: Provider, attempt: Attempt) -> str:
         "scope": provider.settings.get("scopes") or "openid email profile",
         "state": attempt.state,
         "nonce": attempt.nonce,
-        "code_challenge": challenge_of(attempt.verifier),
+        "code_challenge": tokens.challenge_of(attempt.verifier),
         "code_challenge_method": "S256",
     }
     if attempt.confirming_id:

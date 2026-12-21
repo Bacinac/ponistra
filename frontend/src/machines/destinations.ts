@@ -1,4 +1,4 @@
-import type { BackupRule } from './api';
+import type { BackupRule } from './contract';
 
 /** Where a machine's backups may go, each with fields of its own from which the repository restic
  * opens is made; `other` takes the repository as restic writes it. */

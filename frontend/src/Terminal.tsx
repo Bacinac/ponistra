@@ -4,11 +4,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { postJson, unavailable } from './api';
 import { clipboardHeld } from './clipboard';
 import { useI18n } from './i18n';
-import { button } from './styles';
 import { codeText, errorMessage } from './tree';
 import { look, terminalIn } from './terminalLook';
 import { onScheme } from './theme';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 const PATH = '/api/workspace/terminal';
 // A socket that died on its way never reports closing, so the page asks and waits for the answer.
@@ -232,10 +231,10 @@ export function TerminalPanel({
               ? errorMessage(failure, t)
               : t(state === 'taken' ? 'workspace.terminal.taken' : 'workspace.terminal.unopened')}
           </span>
-          <button type="button" onClick={reopen} className={button}>
+          <Button onClick={reopen}>
             <RotateCcw size={14} aria-hidden />
             {t('workspace.terminal.reopen')}
-          </button>
+          </Button>
         </div>
       )}
     </section>

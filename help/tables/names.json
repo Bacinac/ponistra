@@ -9,7 +9,7 @@
     "tableName.taken"
   ],
   "describes": {
-    "frontend/src/editor/TableNameDialog.tsx#TableNameDialog": "c9daa13178bb",
+    "frontend/src/editor/TableNameDialog.tsx#TableNameDialog": "431557b6f1cf",
     "backend/apps/content/sheets.py#name_problem": "9944ee9b52b1"
   }
 }

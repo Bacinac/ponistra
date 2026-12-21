@@ -20,6 +20,7 @@ from apps.mail import correspondents, sending, signin, translating
 from apps.mail.activesync import sync as activesync_sync
 from apps.mail.imap import Failed
 from apps.mail.models import Account, Message
+from apps.users.models import User
 
 from . import activesync, events, ical, notes, recurrence, taking
 from .ical import Found
@@ -582,7 +583,7 @@ def _letters(notice: Notice, fallback: str) -> list[_Letter]:
     for each in notice.to:
         email = each["email"]
         language = language_for(owner.pk, email, fallback, INVITING)
-        if meeting is not None and lobby.colleague(email) is None:
+        if meeting is not None and User.objects.colleague(email) is None:
             link = lobby.asked(meeting, owner, each.get("name", ""), email).link
             key = (language, email)
             letter = _Letter([], language, link, ical.conferenced(notice.ics, link))

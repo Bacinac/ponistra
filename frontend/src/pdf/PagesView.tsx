@@ -33,7 +33,6 @@ import type { MessageKey } from '../i18n/hr';
 import { runJob } from '../jobs';
 import { Menu, MenuItem } from '../menu';
 import { watchNear } from '../near';
-import { button, primaryButton } from '../styles';
 import { errorMessage, nodeHref, useTreeChange, type TreeNode } from '../tree';
 import { named, useFilePicker } from '../upload';
 import { failure, take, type Sealed } from './load';
@@ -54,7 +53,7 @@ import {
   type History,
   type Sheet,
 } from './pages';
-import { IconButton } from '../controls';
+import { Button, IconButton } from '../controls';
 
 const THUMB = 144;
 const SHEETS = 'application/x-ponistra-sheets';
@@ -409,10 +408,10 @@ export default function PagesView({
             {busy && <span className="text-sm text-muted">{t('pages.adding')}</span>}
             <Menu
               trigger={
-                <button type="button" disabled={busy} className={button}>
+                <Button disabled={busy}>
                   <FilePlus size={16} aria-hidden />
                   <span className="sr-only sm:not-sr-only">{t('pages.add')}</span>
-                </button>
+                </Button>
               }
             >
               <MenuItem
@@ -422,24 +421,14 @@ export default function PagesView({
               />
               <MenuItem icon={Upload} label={t('pages.add.computer')} onSelect={picker.open} />
             </Menu>
-            <button
-              type="button"
-              disabled={none}
-              onClick={() => setDialog('extract')}
-              className={button}
-            >
+            <Button disabled={none} onClick={() => setDialog('extract')}>
               <FileOutput size={16} aria-hidden />
               <span className="sr-only sm:not-sr-only">{t('pages.extract')}</span>
-            </button>
-            <button
-              type="button"
-              disabled={sheets.length === 0}
-              onClick={() => setDialog('save')}
-              className={primaryButton}
-            >
+            </Button>
+            <Button disabled={sheets.length === 0} onClick={() => setDialog('save')} tone="primary">
               <Save size={16} aria-hidden />
               <span className="sr-only sm:not-sr-only">{t('pages.save')}</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>

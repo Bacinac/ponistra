@@ -9,7 +9,6 @@ import { FavouriteButton, FavouriteItem, useFavouriteMarks } from './favourites'
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem } from './menu';
-import { primaryButton } from './styles';
 import {
   errorMessage,
   Failure,
@@ -19,7 +18,7 @@ import {
   type Role,
   type TreeNode,
 } from './tree';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 export interface Note extends TreeNode {
   role: Role;
@@ -157,15 +156,10 @@ export function NotesPage() {
     <Frame title={t('notes.title')}>
       <section className="flex w-full max-w-5xl flex-col gap-4">
         <div>
-          <button
-            type="button"
-            onClick={() => make.mutate({})}
-            disabled={make.isPending}
-            className={primaryButton}
-          >
+          <Button onClick={() => make.mutate({})} disabled={make.isPending} tone="primary">
             <Plus size={16} aria-hidden />
             {t('notes.new')}
-          </button>
+          </Button>
         </div>
         {make.error && <p className="text-sm text-danger">{errorMessage(make.error, t)}</p>}
         {toTrash.error && <p className="text-sm text-danger">{errorMessage(toTrash.error, t)}</p>}

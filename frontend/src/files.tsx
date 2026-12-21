@@ -58,11 +58,11 @@ import { useReachable } from './live';
 import { filesHref } from './locationsData';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
-import { button, primaryButton } from './styles';
+import { button } from './styles';
 import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
 import { SearchField } from './searchField';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, OptionButton } from './controls';
 
 export interface FileEntry {
   name: string;
@@ -420,14 +420,10 @@ function FolderPick({
         ) : (
           folders.map((entry) => (
             <li key={entry.name}>
-              <button
-                type="button"
-                onClick={() => setPath(within(path, entry.name))}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-hover"
-              >
+              <OptionButton onClick={() => setPath(within(path, entry.name))}>
                 <Folder size={16} aria-hidden className="shrink-0 text-muted" />
                 <span className="truncate">{shownName(entry)}</span>
-              </button>
+              </OptionButton>
             </li>
           ))
         )}
@@ -435,14 +431,13 @@ function FolderPick({
       {listed.error && <p className="text-sm text-danger">{errorMessage(listed.error, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
+        <Button
           disabled={path === from || listed.isPending}
           onClick={() => onPick(path)}
-          className={primaryButton}
+          tone="primary"
         >
           {t('tree.moveHere')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -543,14 +538,10 @@ function FileView({
   return (
     <div className="flex min-h-full w-full flex-col gap-2">
       <div>
-        <button
-          type="button"
-          onClick={() => (dirty ? setLeaving(true) : onBack())}
-          className={button}
-        >
+        <Button onClick={() => (dirty ? setLeaving(true) : onBack())}>
           <ArrowLeft size={16} aria-hidden />
           {t('workspace.files.back')}
-        </button>
+        </Button>
       </div>
       {held ? (
         <div className="flex min-h-0 flex-1 flex-col items-start gap-3">
@@ -1295,8 +1286,7 @@ export function FileBrowser({
                 className={`cursor-default border-b border-line select-none [-webkit-touch-callout:none] ${shade}`}
               >
                 <td className="px-3" onClick={(event) => event.stopPropagation()}>
-                  <input
-                    type="checkbox"
+                  <Check
                     checked={selected}
                     onChange={() => choice.toggle(entry.name)}
                     aria-label={t('explorer.select')}
@@ -1365,26 +1355,25 @@ export function FileBrowser({
         </IconButton>
         {source.actions?.(path)}
         {wide && (
-          <button
-            type="button"
+          <Button
             aria-pressed={previewing}
             onClick={() => preview(!previewing)}
-            className={`${button} aria-pressed:bg-selected`}
+            className="aria-pressed:bg-selected"
           >
             <PanelRight size={16} aria-hidden />
             <span className="sr-only lg:not-sr-only">{t('preview.title')}</span>
-          </button>
+          </Button>
         )}
       </>
     ),
     primary: (
       <Menu
         trigger={
-          <button type="button" disabled={!writable} className={primaryButton}>
+          <Button disabled={!writable} tone="primary">
             <Plus size={16} aria-hidden />
             <span className="sr-only sm:not-sr-only">{t('create.new')}</span>
             <ChevronDown size={16} aria-hidden />
-          </button>
+          </Button>
         }
       >
         {newItems}

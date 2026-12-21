@@ -6,10 +6,9 @@ import { actionLabel } from './editor/actions';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { field } from './styles';
 import { Failure } from './tree';
 import { useClock } from './workspaceHours';
-import { IconButton } from './controls';
+import { IconButton, Select } from './controls';
 
 interface Tokens {
   turns: number;
@@ -276,17 +275,17 @@ function Months({
       <section aria-label={t('workspace.hours.month')} className="flex flex-col gap-2">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">{t('workspace.hours.month')}</span>
-          <select
+          <Select
             value={shown.month}
             onChange={(event) => setMonth(event.target.value)}
-            className={`${field} w-auto`}
+            className="w-auto"
           >
             {months.map((each) => (
               <option key={each.month} value={each.month}>
                 {formatMonth(each.month)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <table className="w-full max-w-md border-collapse text-sm">
           <tbody>

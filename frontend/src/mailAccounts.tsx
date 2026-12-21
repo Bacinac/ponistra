@@ -9,7 +9,6 @@ import { Cancel, Labelled, Modal, NumberField } from './dialogs';
 import { Unfold } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import {
   type Account,
@@ -26,6 +25,7 @@ import {
   useBox,
 } from './mailData';
 import { same } from './same';
+import { Button, Input, Radio, Select } from './controls';
 
 type Kind = 'imap' | 'smtp';
 
@@ -112,23 +112,21 @@ function ServerFields({
       <div className="col-span-2">
         <Labelled label={t('mail.host')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               required
               value={server.host}
               onChange={(event) => onChange({ ...server, host: event.target.value.trim() })}
-              className={field}
             />
           )}
         </Labelled>
       </div>
       <Labelled label={t('mail.security')}>
         {(id) => (
-          <select
+          <Select
             id={id}
             value={server.security}
             onChange={(event) => choose(event.target.value as Security)}
-            className={field}
           >
             {SECURITIES.map((security) => (
               <option
@@ -139,7 +137,7 @@ function ServerFields({
                 {t(`mail.security.${security}`)}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </Labelled>
       <NumberField
@@ -186,14 +184,13 @@ function SignInAgain({
   const signIn = useSignIn();
   return (
     <>
-      <button
-        type="button"
+      <Button
         disabled={signIn.isPending || signIn.isSuccess}
         onClick={() => signIn.mutate({ provider, address })}
-        className={`${button} self-start`}
+        className="self-start"
       >
         {t(switched ? `mail.oauthSwitch.${provider}` : `mail.oauthAgain.${provider}`)}
-      </button>
+      </Button>
       {signIn.isError && <p className="text-sm text-danger">{errorMessage(signIn.error, t)}</p>}
     </>
   );
@@ -211,15 +208,13 @@ function Providers({ known, returned }: { known: Known; returned?: string }) {
   return (
     <>
       {ready.map((provider) => (
-        <button
+        <Button
           key={provider}
-          type="button"
           disabled={signIn.isPending || signIn.isSuccess}
           onClick={() => signIn.mutate({ provider })}
-          className={button}
         >
           {t(`mail.oauth.${provider}`)}
-        </button>
+        </Button>
       ))}
       {failed && (
         <p className="text-sm text-danger">
@@ -271,31 +266,30 @@ export function OAuthAccountDialog({
     <Modal heading={t('mail.edit')} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('mail.address')}>
-          {(id) => <input id={id} disabled value={account.address} className={field} />}
+          {(id) => <Input id={id} disabled value={account.address} />}
         </Labelled>
         <p className="text-sm text-muted">{t(`mail.oauthAccount.${provider}`)}</p>
         <SignInAgain provider={provider} address={account.address} />
         <Labelled label={t('mail.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               maxLength={150}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={save.isPending || !name.trim() || name === account.name}
-            className={primaryButton}
+            tone="primary"
           >
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -351,8 +345,7 @@ export function SignatureDialog({ account, onClose }: { account: Account; onClos
           >
             {(['shared', 'own'] as const).map((each) => (
               <label key={each} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
+                <Radio
                   name="signature-scope"
                   checked={scope === each}
                   onChange={() => setOwn(each === 'own')}
@@ -374,9 +367,9 @@ export function SignatureDialog({ account, onClose }: { account: Account; onClos
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -452,7 +445,7 @@ export function AccountDialog({
         {!account && <Providers known={known} returned={returned} />}
         <Labelled label={t('mail.address')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="email"
               required
@@ -465,7 +458,6 @@ export function AccountDialog({
               onBlur={() => {
                 if (!servers && !guess.isPending && address.includes('@')) guess.mutate();
               }}
-              className={field}
             />
           )}
         </Labelled>
@@ -477,14 +469,13 @@ export function AccountDialog({
           <>
             <Labelled label={t(appPasswords ? 'mail.appPassword' : 'mail.password')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   type="password"
                   required={!account}
                   autoComplete="new-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
@@ -505,12 +496,11 @@ export function AccountDialog({
             {switchable && <SignInAgain provider={switchable} address={account.address} switched />}
             <Labelled label={t('mail.name')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   maxLength={150}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
@@ -529,37 +519,35 @@ export function AccountDialog({
               <>
                 <Labelled label={t('mail.protocol')}>
                   {(id) => (
-                    <select
+                    <Select
                       id={id}
                       value={servers.protocol}
                       onChange={(event) =>
                         setServers({ ...servers, protocol: event.target.value as Protocol })
                       }
-                      className={field}
                     >
                       {PROTOCOLS.map((protocol) => (
                         <option key={protocol} value={protocol}>
                           {t(`mail.protocol.${protocol}`)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   )}
                 </Labelled>
                 <Labelled label={t('mail.username')}>
                   {(id) => (
-                    <input
+                    <Input
                       id={id}
                       required
                       value={servers.username}
                       onChange={(event) => setServers({ ...servers, username: event.target.value })}
-                      className={field}
                     />
                   )}
                 </Labelled>
                 {servers.protocol === 'activesync' ? (
                   <Labelled label={t('mail.activesync')}>
                     {(id) => (
-                      <input
+                      <Input
                         id={id}
                         required
                         value={servers.activesync.host}
@@ -569,7 +557,6 @@ export function AccountDialog({
                             activesync: { host: event.target.value.trim() },
                           })
                         }
-                        className={field}
                       />
                     )}
                   </Labelled>
@@ -592,9 +579,9 @@ export function AccountDialog({
         <div className="flex justify-end gap-2">
           <Cancel />
           {!signsIn && (
-            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+            <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
               {t(save.isPending ? 'mail.checking' : account ? 'tree.save' : 'mail.connect')}
-            </button>
+            </Button>
           )}
         </div>
       </form>

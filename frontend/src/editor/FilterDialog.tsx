@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Cancel, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { columnName } from './formulas';
 import { CONDITION_LABELS } from './conditions';
 import type { Condition, ConditionOp, GridSource, Offered } from './grids';
 import { SearchField } from '../searchField';
+import { Button, Check, Input } from '../controls';
 
 type Way = 'values' | 'condition';
 
@@ -116,15 +116,14 @@ export function FilterDialog({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div role="group" aria-label={t('filter.way')} className="flex gap-1">
           {ways.map(([each, label]) => (
-            <button
+            <Button
               key={each}
-              type="button"
               aria-pressed={each === way}
               onClick={() => setWay(each)}
-              className={`${button} aria-pressed:bg-selected`}
+              className="aria-pressed:bg-selected"
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         {way === 'values' ? (
@@ -138,8 +137,7 @@ export function FilterDialog({
               inputClass="text-sm"
             />
             <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Check
                 checked={shown.length > 0 && everyShown}
                 disabled={!shown.length}
                 onChange={toggleShown}
@@ -154,7 +152,7 @@ export function FilterDialog({
               {shown.map(([text, count]) => (
                 <li key={text.toLowerCase()}>
                   <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={isChosen(text)} onChange={() => toggle(text)} />
+                    <Check checked={isChosen(text)} onChange={() => toggle(text)} />
                     <span className={`min-w-0 flex-1 truncate ${text ? '' : 'text-muted'}`}>
                       {text || t('filter.empty')}
                     </span>
@@ -184,7 +182,7 @@ export function FilterDialog({
             />
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted">{t('filter.value')}</span>
-              <input
+              <Input
                 autoFocus
                 autoComplete="off"
                 value={value}
@@ -193,7 +191,6 @@ export function FilterDialog({
                   setValue(event.target.value);
                   setRefused(false);
                 }}
-                className={field}
               />
             </label>
           </div>
@@ -201,14 +198,14 @@ export function FilterDialog({
         {refused && <p className="text-sm text-danger">{t('filter.refused')}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {own && (
-            <button type="button" onClick={() => keep(null)} className={`${button} mr-auto`}>
+            <Button onClick={() => keep(null)} className="mr-auto">
               {t('filter.clear')}
-            </button>
+            </Button>
           )}
           <Cancel />
-          <button type="submit" disabled={made === 'none'} className={primaryButton}>
+          <Button type="submit" disabled={made === 'none'} tone="primary">
             {t('filter.apply')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

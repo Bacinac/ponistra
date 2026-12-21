@@ -5,8 +5,8 @@ import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import type { SearchKind } from './search';
-import { button, primaryButton } from './styles';
 import { useAi } from './editor/runs';
+import { Button } from './controls';
 
 const WORDS = 3;
 const TYPED_FILTER = /(?:^|\s)\p{L}+:/u;
@@ -93,15 +93,11 @@ function SearchConsentDialog({
       <p className="text-sm text-muted">{t('search.consent.note')}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <Cancel />
-        <button type="button" className={button} onClick={() => onChoose('words')}>
-          {t('search.consent.words')}
-        </button>
-        <button type="button" className={button} onClick={() => onChoose('always')}>
-          {t('search.consent.always')}
-        </button>
-        <button type="button" className={primaryButton} onClick={() => onChoose('once')}>
+        <Button onClick={() => onChoose('words')}>{t('search.consent.words')}</Button>
+        <Button onClick={() => onChoose('always')}>{t('search.consent.always')}</Button>
+        <Button tone="primary" onClick={() => onChoose('once')}>
           {t('ai.consent.once')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

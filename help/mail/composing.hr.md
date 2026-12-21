@@ -52,7 +52,7 @@ Prijedlozi primatelja dolaze iz vaše pošte, kontakata, kolega u instalaciji i 
 
 Poruka se šalje kroz poslužitelj računa. Poveznica u poruci iz aplikacije ili druge stranice (`mailto:`) otvara ovaj obrazac s popunjenim poljima.
 
-Kad imate ključ pošte u sefu, uz {t:mail.send} stoje {t:mail.sealing.sign} i {t:mail.sealing.encrypt}. Odgovor na šifriranu poruku šifrira se sam, dok to ne isključite. Više u [Šifrirana pošta](help:mail/encrypted).
+Obrazac poruke ne nudi {t:mail.sealing.sign} ni {t:mail.sealing.encrypt}. Odgovor na šifriranu poruku šalje se bez šifriranja sadržaja. Prije slanja provjerite citirani tekst i privitke. Više u [Šifrirana pošta](help:mail/encrypted).
 
 Bez mreže, na uređaju označenom za rad bez mreže, ono što pišete sprema se na uređaj, a obrazac prikazuje {t:mail.keptOnDevice}. Poslana poruka čeka mrežu pod {t:mail.laterTitle} ([Rad bez mreže](help:account/offline)).
 

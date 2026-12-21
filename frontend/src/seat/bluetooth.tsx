@@ -20,13 +20,8 @@ import {
 import { Fragment, useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import {
-  EVERY,
-  read,
-  type BluetoothAdapter,
-  type BluetoothDevice,
-  type BluetoothState,
-} from './api';
+import type { BluetoothAdapter, BluetoothDevice, BluetoothState } from '../machines/contract';
+import { EVERY, read } from './api';
 import { failure } from './failure';
 import { Page, Row, useAction } from './rows';
 import { Problem } from '../machines/parts';

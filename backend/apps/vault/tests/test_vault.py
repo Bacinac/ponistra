@@ -208,6 +208,14 @@ def test_whom_a_collection_no_longer_reaches_loses_its_key(admin, ana, marko, it
     assert listed(ana)["Poslužitelji"]["key"] is None
 
 
+def test_a_member_is_named_only_by_a_numeric_id(ana, marko):
+    made(ana)
+    made(marko, "marko")
+    servers = shared(ana, "Poslužitelji")
+    refused = member(ana, servers, "user", str(marko.user.pk), "read")
+    assert (refused.status_code, refused.json()) == (400, {"error": "invalid_grantee"})
+
+
 def test_a_shared_collection_keeps_a_living_owner_and_members_may_leave(ana, marko):
     made(ana)
     made(marko, "marko")

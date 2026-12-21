@@ -14,7 +14,8 @@ import {
 import type { StandbyProblem } from '../health';
 import { isMessageKey } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { MachineError, type MachineApi, type Offered, type Target } from '../machines/api';
+import { MachineError, type MachineApi, type Offered } from '../machines/api';
+import { CONTRACT, type AlertKind, type Target } from '../machines/contract';
 import type { Carrier, CloudDrives } from '../machines/slots';
 import { errorMessage } from '../tree';
 
@@ -23,7 +24,7 @@ export type Severity = 'info' | 'warning' | 'critical';
 export interface Alert {
   id: string;
   /** What the alert is about, by which its page is found; an older agent names neither. */
-  kind?: string;
+  kind?: AlertKind;
   subject?: string;
   severity: Severity;
   text: string;
@@ -843,15 +844,16 @@ function machineError(error: unknown, t: (key: MessageKey) => string): never {
 export function computerApi(id: string, t: (key: MessageKey) => string): MachineApi {
   const base = `/api/computers/${id}/agent`;
   const methods = { POST: postJson, PUT: putJson } as const;
+  const contract = { 'Agent-Contract': String(CONTRACT) };
   return {
     base,
     throughPonistra: true,
     get: <T>(path: string) =>
-      getFreshJson<T>(`${base}${path}`).catch((error) => machineError(error, t)),
+      getFreshJson<T>(`${base}${path}`, contract).catch((error) => machineError(error, t)),
     send: <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
       (method === 'DELETE'
-        ? (deleteJson(`${base}${path}`, body) as Promise<T>)
-        : methods[method]<T>(`${base}${path}`, body ?? {})
+        ? (deleteJson(`${base}${path}`, body, contract) as Promise<T>)
+        : methods[method]<T>(`${base}${path}`, body ?? {}, contract)
       ).catch((error) => machineError(error, t)),
     upload: async <T>(path: string, file: Blob, progress: (share: number) => void) => {
       try {

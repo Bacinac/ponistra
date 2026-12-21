@@ -16,7 +16,7 @@ from django.db import transaction
 from django.db.models import F, Max, OuterRef, Q, Subquery
 from django.utils import timezone
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
-from pycrdt import Doc, Map
+from pycrdt import Map
 
 from apps.collab.kept import finite, moment, whole
 from apps.collab.models import Update
@@ -25,7 +25,7 @@ from apps.core.asyncdb import database
 from apps.documents.models import Node
 from apps.imports import reading
 from apps.reader import client
-from apps.versions.history import state_of
+from apps.versions.history import doc_of
 
 from . import previews, store
 from .models import Blob
@@ -179,8 +179,7 @@ def read(kept: dict, marks: dict | None = None) -> Edits:
 
 
 def edits_of(file: Node) -> Edits:
-    doc = Doc()
-    doc.apply_update(state_of(file.room))
+    doc = doc_of(file.room)
     return read(
         dict(doc.get(EDITS, type=Map).to_py() or {}), dict(doc.get(MARKS, type=Map).to_py() or {})
     )

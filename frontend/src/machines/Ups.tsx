@@ -3,14 +3,8 @@ import { Button } from '../controls';
 import { Cancel, Modal, NumberField } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import {
-  unsupported,
-  useMachineWrite,
-  useUps,
-  type UpsGuestState,
-  type UpsRule,
-  type UpsState,
-} from './api';
+import { unsupported, useMachineWrite, useUps } from './api';
+import type { UpsGuestState, UpsRule, UpsState } from './contract';
 import { card, Fact, Facts, Failure, Meter, Pill, table, useFormats, type Tone } from './parts';
 
 const GUEST_TONES: Record<UpsGuestState, Tone> = {

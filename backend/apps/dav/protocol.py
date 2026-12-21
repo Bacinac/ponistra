@@ -93,6 +93,16 @@ def common(user: User) -> Properties:
     }
 
 
+def home_collection(user: User) -> Properties:
+    """What the user's home, the collection of their calendars or address books, tells them."""
+    return {
+        **common(user),
+        d("resourcetype"): lambda: [element(d("collection"))],
+        d("displayname"): lambda: "Ponistra",
+        d("current-user-privilege-set"): lambda: privileges("read"),
+    }
+
+
 def parsed(request) -> ET.Element | None:
     """The XML the request brings; None where it brings none."""
     given = request.body

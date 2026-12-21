@@ -32,6 +32,11 @@ DETAILS = {
 }
 
 
+def directories(user) -> list[Account]:
+    """The user's ActiveSync accounts, whose servers' directories they search."""
+    return list(user.mail_accounts.filter(protocol=Account.Protocol.ACTIVESYNC).order_by("address"))
+
+
 def searched(client: Session, query: str, most: int = MOST) -> list[dict] | None:
     """The people the directory finds by the query, each a name, an address mail reaches and what
     else it gives of them; None where it did not answer the search."""

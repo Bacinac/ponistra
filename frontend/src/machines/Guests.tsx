@@ -19,12 +19,9 @@ import {
   useRecipes,
   useRenamed,
   useStandbys,
-  type Coverage,
-  type Guest,
   type GuestAction,
-  type PressureNow,
-  type Recipe,
 } from './api';
+import type { Coverage, Guest, PressureNow, Recipe } from './contract';
 import { LastCopy } from './Backups';
 import { Isos } from './Isos';
 import { shown as shownAs } from './names';

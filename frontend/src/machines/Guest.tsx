@@ -11,6 +11,7 @@ import { GuestBackup, useKeeps } from './Backups';
 import {
   foreign,
   guestClass,
+  guestKeep,
   guestPath,
   MachineAccount,
   MachineError,
@@ -22,9 +23,9 @@ import {
   useMachineWrite,
   useRecipes,
   useStandbyCopies,
-  type Guest as GuestData,
   type GuestAction,
 } from './api';
+import type { Guest as GuestData } from './contract';
 import { Firewall } from './Firewall';
 import { GuestNetwork } from './GuestNetwork';
 import { GuestSettings, UpdatesState } from './GuestSettings';
@@ -182,7 +183,13 @@ function GuestParts({ guest }: { guest: GuestData }) {
       <Fact label="machine.guest.updates">
         <UpdatesState guest={guest.name} />
       </Fact>
-      <Fact label="machine.guest.snapshotPolicy">{keeps(guest.snapshot_policy) || '—'}</Fact>
+      <Fact label="machine.guest.snapshotPolicy">
+        {guest.keep_error ? (
+          <span className="text-danger">{guest.keep_error}</span>
+        ) : (
+          keeps(guestKeep(guest)) || '—'
+        )}
+      </Fact>
       <Fact label="machine.guest.createdAt">{format.date(guest.created_at)}</Fact>
       <Fact label="machine.guest.lastUsedAt">{format.date(guest.last_used_at)}</Fact>
     </Facts>

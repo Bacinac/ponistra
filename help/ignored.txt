@@ -7,4 +7,4 @@ label:chips.remove      # the X on a chip, read only by a screen reader with the
 label:mail.waiting      # the Mail icon's count, read only by a screen reader with its number
 label:boards.written    # the Boards tile's count on a phone, read only by a screen reader with its number
 label:sites.dhcp.hours  # a lease time's unit in its choice
-label:sites.dhcp.days   # a lease time's unit in its choice
+label:sites.dhcp.days.* # a lease time's unit in its choice

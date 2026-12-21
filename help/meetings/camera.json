@@ -10,7 +10,7 @@
     "frontend/src/camera.ts#resound": "806fe9f9d56a",
     "frontend/src/callChoices.tsx#useLook": "7e73b04c999c",
     "frontend/src/callChoices.tsx#LookItems": "0779d2de5436",
-    "frontend/src/callChoices.tsx#ShapingNotice": "6813ec50510e",
+    "frontend/src/callChoices.tsx#ShapingNotice": "03f31585fa07",
     "frontend/src/callChoices.tsx#keptDevice": "71f93586a517",
     "backend/apps/users/views.py#backdrop": "6d5c834f976b",
     "backend/apps/users/views.py#_call": "ddd8647cb495"

@@ -10,6 +10,7 @@
 //
 import pty from 'node-pty';
 import { WebSocketServer } from 'ws';
+import { childEnv } from './cli.mjs';
 
 export const TERMINAL = '/ponistra/terminal';
 export const EXITED = 4000;
@@ -37,7 +38,7 @@ const side = (given, otherwise) => {
 // The shell keeps no variable of this service's own: a `docker compose` it runs would take them
 // over a project's own .env.
 const environment = () => ({
-  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_'))),
+  ...childEnv(),
   TERM: 'xterm-256color',
   COLORTERM: 'truecolor',
 });

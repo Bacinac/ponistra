@@ -11,10 +11,10 @@
   "describes": {
     "frontend/src/workdays.tsx#Country": "debd161e78b2",
     "frontend/src/workdays.tsx#Closures": "740f4899c038",
-    "frontend/src/workdays.tsx#ClosureDialog": "e69d8badaae3",
-    "frontend/src/workdays.tsx#ImportDialog": "0015fdabd438",
+    "frontend/src/workdays.tsx#ClosureDialog": "ab7073efc358",
+    "frontend/src/workdays.tsx#ImportDialog": "fc630c514853",
     "frontend/src/workdays.tsx#WorkdaysPage": "b77d64f148d6",
-    "frontend/src/workdays.tsx#Hours": "3296598e486a",
+    "frontend/src/workdays.tsx#Hours": "b5d003aa9cda",
     "backend/apps/calendar/workdays.py#hours": "1a9eafc47490"
   }
 }

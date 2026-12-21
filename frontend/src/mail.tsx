@@ -113,7 +113,7 @@ import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } 
 import { steady, useLongPress, useMenuPress } from './press';
 import { mailto } from './recipients';
 import { Splitter, useWidth, type Column } from './split';
-import { button, field, primaryButton, sideRow } from './styles';
+import { sideRow } from './styles';
 import { TaskDialog } from './tasks';
 import { useMessageTranslation } from './translation';
 import { errorMessage, nodeHref, useTreeChange } from './tree';
@@ -149,7 +149,7 @@ import {
   useAccounts,
   useBox,
 } from './mailData';
-import { Button, IconButton, IconLink } from './controls';
+import { Button, IconButton, IconLink, Radio, Select } from './controls';
 
 /** What a list of messages holds: a folder, or all the user flagged, wherever it lies. */
 type MailList = Omit<MailFolder, 'id'> & { id: number | 'flagged' | 'later' };
@@ -854,17 +854,15 @@ function AccountsPanel({
         <Modal heading={accountName(failed)} onClose={() => setFailed(null)}>
           <p className="text-sm text-danger">{accountError(failed, t)}</p>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
+            <Button
               disabled={!reachable}
               onClick={() => {
                 setFailed(null);
                 onEdit(failed);
               }}
-              className={button}
             >
               {t('mail.edit')}
-            </button>
+            </Button>
             <Close />
           </div>
         </Modal>
@@ -1262,14 +1260,13 @@ function Messages({
         }}
       </ChoiceList>
       {pages.hasNextPage && (
-        <button
-          type="button"
+        <Button
           disabled={pages.isFetchingNextPage}
           onClick={() => void pages.fetchNextPage()}
-          className={`${button} mt-3 self-center`}
+          className="mt-3 self-center"
         >
           {t('mail.more')}
-        </button>
+        </Button>
       )}
       {confirming && (
         <ConfirmDialog
@@ -1367,8 +1364,7 @@ function RuleDialog({
         <div role="radiogroup" aria-label={t('mail.from')} className="flex flex-col gap-2">
           {[false, ...(domain.includes('.') ? [true] : [])].map((each) => (
             <label key={String(each)} className="flex min-w-0 items-center gap-2 text-sm">
-              <input
-                type="radio"
+              <Radio
                 name="rule-sender"
                 checked={whole === each}
                 onChange={() => setWhole(each)}
@@ -1383,12 +1379,11 @@ function RuleDialog({
         {!block && (
           <Labelled label={t('mail.ruleFolder')}>
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={to ?? ''}
                 required
                 onChange={(event) => setTo(Number(event.target.value))}
-                className={field}
               >
                 <option value="" disabled />
                 {found.roles.filter((folder) => !UNREACHED.includes(folder.role)).map(option)}
@@ -1398,20 +1393,16 @@ function RuleDialog({
                   </optgroup>
                 ))}
                 {found.left.map(option)}
-              </select>
+              </Select>
             )}
           </Labelled>
         )}
         {rule.isError && <p className="text-sm text-danger">{errorMessage(rule.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            disabled={rule.isPending || (!block && to === null)}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={rule.isPending || (!block && to === null)} tone="primary">
             {t(block ? 'mail.blockConfirm' : 'tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -1444,10 +1435,10 @@ function MailAccountList() {
     <Headed
       heading={t('mail.accounts')}
       action={
-        <button type="button" onClick={() => setConnecting(true)} className={button}>
+        <Button onClick={() => setConnecting(true)}>
           <MailPlus size={16} aria-hidden />
           {t('mail.connect')}
-        </button>
+        </Button>
       }
     >
       {mine.length === 0 ? (
@@ -2090,17 +2081,12 @@ function DraftCard({ draft, onOpen }: { draft: Draft; onOpen: () => void }) {
       )}
       {drop.isError && <p className="text-danger">{errorMessage(drop.error, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onOpen} className={primaryButton}>
+        <Button onClick={onOpen} tone="primary">
           {t(WAY_LABELS[draft.way])}
-        </button>
-        <button
-          type="button"
-          disabled={drop.isPending}
-          onClick={() => drop.mutate()}
-          className={button}
-        >
+        </Button>
+        <Button disabled={drop.isPending} onClick={() => drop.mutate()}>
           {t('mail.dropDraft')}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -2440,10 +2426,10 @@ function Waiting({ accounts, onConnect }: { accounts: Account[]; onConnect: () =
     return (
       <div className="flex w-full max-w-xl flex-col items-start gap-3">
         <p>{t('mail.none')}</p>
-        <button type="button" onClick={onConnect} className={primaryButton}>
+        <Button onClick={onConnect} tone="primary">
           <MailPlus size={16} aria-hidden />
           {t('mail.connect')}
-        </button>
+        </Button>
       </div>
     );
   }

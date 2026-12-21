@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { ClearedAlerts } from './Alerts';
-import { useMachine, type Machine } from './api';
+import { useMachine } from './api';
+import type { Machine } from './contract';
 import { Image } from './Image';
 import { Interfaces } from './Interfaces';
 import { card, Fact, Facts, Loaded, useFormats } from './parts';
@@ -75,7 +76,7 @@ const UNFILLED =
 const filled = (value: string | undefined) => !!value && !UNFILLED.test(value.trim());
 
 function MachinePart({ machine }: { machine: Machine }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const [renaming, setRenaming] = useState(false);
   const restart = useRestart(machine);
@@ -118,7 +119,7 @@ function MachinePart({ machine }: { machine: Machine }) {
           </Fact>
           {filled(hardware.serial) && <Fact label="machine.serial">{hardware.serial}</Fact>}
           <Fact label="machine.cpu">
-            {hardware.cpu} · {format.number(hardware.cpus)} {t('machine.cores')}
+            {hardware.cpu} · {tCount('machine.cores', hardware.cpus)}
           </Fact>
           <Fact label="machine.memory">{format.space(hardware.memory)}</Fact>
           <Fact label="machine.secureBoot">{t(secureBoot)}</Fact>

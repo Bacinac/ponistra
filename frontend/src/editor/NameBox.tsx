@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { cellQuery } from '../tabs';
-import { field, primaryButton, smallField } from '../styles';
 import type { Context } from './command';
 import { refocus } from './commands';
 import { addressOf, placeText, pointedAt, rectOfAddress } from './formulas';
@@ -10,6 +9,7 @@ import { cellOf, tableIn } from './tableBase';
 import type { TableView } from './tableView';
 import { targetOf, type Target } from './tablesPlugin';
 import type { Rect } from './tables';
+import { Button, Input } from '../controls';
 
 const PROBLEMS = { unknown: 'nameBox.unknown', outside: 'nameBox.outside' } as const;
 
@@ -133,7 +133,7 @@ export function NameBox({ context, narrow }: { context: Context; narrow?: boolea
 
   return (
     <div className="relative">
-      <input
+      <Input
         ref={(element) => {
           box = element;
           return () => {
@@ -159,7 +159,7 @@ export function NameBox({ context, narrow }: { context: Context; narrow?: boolea
         aria-invalid={problem !== null}
         aria-describedby={problem ? 'name-box-problem' : undefined}
         style={{ width: narrow ? NAME_BOX.least : NAME_BOX.full }}
-        className={smallField}
+        density="small"
       />
       {problem && (
         <p
@@ -190,7 +190,7 @@ export function GoToDialog({ context, onClose }: { context: Context; onClose: ()
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('nameBox.label')}
-          <input
+          <Input
             autoFocus
             autoComplete="off"
             spellCheck={false}
@@ -202,7 +202,6 @@ export function GoToDialog({ context, onClose }: { context: Context; onClose: ()
             }}
             aria-invalid={problem !== null}
             aria-describedby="go-to-note"
-            className={field}
           />
         </label>
         <p id="go-to-note" className={`text-sm ${problem ? 'text-danger' : 'text-muted'}`}>
@@ -210,9 +209,9 @@ export function GoToDialog({ context, onClose }: { context: Context; onClose: ()
         </p>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!text.trim()} className={primaryButton}>
+          <Button type="submit" disabled={!text.trim()} tone="primary">
             {t('nameBox.go')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

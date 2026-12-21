@@ -1,55 +1,36 @@
-import {
-  CalendarDays,
-  Compass,
-  Folder,
-  Globe,
-  Link2,
-  Mail,
-  Monitor,
-  PanelsTopLeft,
-  Pin,
-  PinOff,
-  RotateCcw,
-  SquareTerminal,
-  Video,
-  type LucideIcon,
-} from 'lucide-react';
+import { Pin, PinOff, RotateCcw } from 'lucide-react';
 import { Button, IconButton } from '../controls';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
+import type { App, TaskbarList } from '../machines/contract';
 import { Problem } from '../machines/parts';
 import { MAX_PINS, MoveShortcut } from '../shortcutOrder';
 import { usePerson } from './person';
 import { Page, Unread, useAction, useSetting } from './rows';
 
-interface Shortcut {
-  id: string;
-  kind: string;
-  name: string;
-  target: string;
-  fixed?: boolean;
-}
-interface Bar {
-  version: number;
-  apps: Shortcut[];
-  available?: Shortcut[];
-  personal?: boolean;
-  profile?: string;
-}
+// The taskbar's own icons, which scripts/brand.mjs derives.
+const icons = import.meta.glob<string>('../assets/brand/desktop/*.svg', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+const icon = (name: string) => icons[`../assets/brand/desktop/${name}.svg`];
 
-const modules: Record<string, [LucideIcon, MessageKey | null, string]> = {
-  '/': [PanelsTopLeft, null, 'Ponistra'],
-  '/files': [Folder, 'rail.files', 'Files'],
-  '/mail': [Mail, 'rail.mail', 'Mail'],
-  '/calendar': [CalendarDays, 'rail.calendar', 'Calendar'],
-  '/workspace': [SquareTerminal, 'rail.projects', 'Projects'],
-  '/links': [Link2, 'links.title', 'Links'],
+const modules: Record<string, [string, MessageKey | null, string]> = {
+  '/': ['ponistra', null, 'Ponistra'],
+  '/files': ['files', 'rail.files', 'Files'],
+  '/mail': ['mail', 'rail.mail', 'Mail'],
+  '/calendar': ['calendar', 'rail.calendar', 'Calendar'],
+  '/chat': ['chat', 'rail.chat', 'Chat'],
+  '/workspace': ['projects', 'rail.projects', 'Projects'],
+  '/computers': ['computers', 'rail.computers', 'Infra'],
+  '/links': ['links', 'links.title', 'Links'],
 };
 
 export function TaskbarPage() {
   const { t, formatNumber } = useI18n();
   const who = usePerson().data?.person;
-  const { data, error } = useSetting<Bar>('taskbar', 3000, !!who);
+  const { data, error } = useSetting<TaskbarList>('taskbar', 3000, !!who);
   const change = useAction(['seat', 'taskbar']);
   if (!data || !who || data.profile !== who.profile) return <Unread error={error} />;
   const order = data.apps.map((a) => a.id);
@@ -66,33 +47,28 @@ export function TaskbarPage() {
     save({ order: next });
   };
   const pending = change.isPending;
-  function describe(app: Shortcut) {
+  function describe(app: App) {
     const mod = app.kind === 'ponistra-path' ? modules[app.target] : undefined;
-    const Icon =
+    const src = icon(
       mod?.[0] ??
-      (app.kind === 'browser'
-        ? Compass
-        : app.kind === 'player'
-          ? Video
-          : app.kind === 'guest'
-            ? Monitor
-            : Globe);
+        (app.kind === 'browser' || app.kind === 'player' || app.kind === 'guest'
+          ? app.kind
+          : 'url'),
+    );
     const name =
       app.kind === 'browser'
         ? t('seat.pins.browser')
         : mod?.[1] && mod[2] === app.name
           ? t(mod[1])
           : app.name;
-    return { Icon, name };
+    return { src, name };
   }
-  function row(app: Shortcut, i: number, pinned: boolean) {
-    const { Icon, name } = describe(app);
+  function row(app: App, i: number, pinned: boolean) {
+    const { src, name } = describe(app);
     const action = t(pinned ? 'seat.pins.unpin' : 'seat.pins.pin');
     return (
       <li key={app.id} className="flex items-center gap-2 py-1">
-        <span className="ponistra-symbol">
-          <Icon size={18} aria-hidden />
-        </span>
+        <img src={src} alt="" className="size-6 shrink-0" />
         <span className="min-w-0 flex-1 truncate" title={name}>
           {name}
         </span>
@@ -114,14 +90,10 @@ export function TaskbarPage() {
     <Page title={t('seat.page.taskbar')}>
       <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--petrol-deep)] p-2 text-[color:var(--paper)]">
         {data.apps.map((app) => {
-          const { Icon, name } = describe(app);
+          const { src, name } = describe(app);
           return (
-            <span
-              key={app.id}
-              title={name}
-              className="grid size-9 place-items-center rounded-lg bg-[var(--paper)]/10"
-            >
-              <Icon size={19} aria-hidden />
+            <span key={app.id} title={name} className="grid size-9 place-items-center">
+              <img src={src} alt="" className="size-7" />
             </span>
           );
         })}

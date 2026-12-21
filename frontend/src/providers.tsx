@@ -9,10 +9,9 @@ import { Loaded } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
 import { Headed } from './headed';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { ACCOUNTS, type Provider } from './mailData';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input } from './controls';
 
 /** The installation's client at a provider as the server tells an administrator: never its
     secret, only its last four characters. */
@@ -106,13 +105,11 @@ function ClientForm({ client }: { client: Client }) {
         {!open && (
           <div className="flex gap-2">
             {client.client_id && (
-              <button type="button" onClick={() => setRemoving(true)} className={button}>
-                {t('providers.remove')}
-              </button>
+              <Button onClick={() => setRemoving(true)}>{t('providers.remove')}</Button>
             )}
-            <button type="button" onClick={() => setOpen(true)} className={button}>
+            <Button onClick={() => setOpen(true)}>
               {t(client.client_id ? 'providers.change' : 'providers.setUp')}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -135,12 +132,11 @@ function ClientForm({ client }: { client: Client }) {
           <Labelled label={t('providers.redirect')}>
             {(id) => (
               <div className="flex items-center gap-1">
-                <input
+                <Input
                   id={id}
                   readOnly
                   value={client.redirect}
                   onFocus={(event) => event.target.select()}
-                  className={field}
                 />
                 <IconButton
                   label={t('providers.copy')}
@@ -153,7 +149,7 @@ function ClientForm({ client }: { client: Client }) {
           </Labelled>
           <Labelled label={t('providers.clientId')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 required
                 autoFocus
@@ -161,13 +157,12 @@ function ClientForm({ client }: { client: Client }) {
                 spellCheck={false}
                 value={clientId}
                 onChange={(event) => setClientId(event.target.value)}
-                className={field}
               />
             )}
           </Labelled>
           <Labelled label={t('providers.secret')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 type="password"
                 required={!kept}
@@ -176,31 +171,27 @@ function ClientForm({ client }: { client: Client }) {
                 value={secret}
                 placeholder={kept ? t('providers.secretReplace') : undefined}
                 onChange={(event) => setSecret(event.target.value)}
-                className={field}
               />
             )}
           </Labelled>
           {client.provider === 'microsoft' && (
             <Labelled label={t('providers.expires')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   type="date"
                   value={expires}
                   onChange={(event) => setExpires(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
           )}
           {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={close} className={button}>
-              {t('tree.cancel')}
-            </button>
-            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+            <Button onClick={close}>{t('tree.cancel')}</Button>
+            <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
               {t(save.isPending ? 'mail.checking' : 'providers.save')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -229,15 +220,12 @@ function OpenedForm({ setting }: { setting: MailSetting }) {
   });
   return (
     <Headed heading={t('mail.openedSetting')}>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={setting.opened}
-          disabled={save.isPending}
-          onChange={(event) => save.mutate(event.target.checked)}
-        />
-        {t('mail.openedEnabled')}
-      </label>
+      <Check
+        checked={setting.opened}
+        disabled={save.isPending}
+        onChange={(checked) => save.mutate(checked)}
+        label={t('mail.openedEnabled')}
+      />
       {setting.changed_at && (
         <p className="text-sm text-muted">
           {t('providers.changed')}: {formatDate(setting.changed_at)}

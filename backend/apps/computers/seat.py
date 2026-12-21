@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import re
+from typing import get_args
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -16,13 +17,14 @@ from apps.core.api import Refused
 from apps.core.asyncdb import database
 from apps.documents import links
 
-from . import link
+from . import contract, link
 from .models import Computer, Manager, Taskbar
 
 log = logging.getLogger(__name__)
 
 TASKBAR = "/v1/seat/taskbar"
-KINDS = ("ponistra-path", "guest", "url", "player")
+# The machine opens its own browser; Ponistra pins no such app.
+KINDS = tuple(kind for kind in get_args(contract.AppKind.__value__) if kind != "browser")
 # The kinds that open a site, whose icon the machine is sent.
 SITES = ("url", "player")
 # The most of an icon the machine takes (its `maxIcon`).
@@ -35,6 +37,7 @@ PINNED = (
     ("files", "Files", "Datoteke"),
     ("mail", "Mail", "Pošta"),
     ("calendar", "Calendar", "Kalendar"),
+    ("chat", "Chat", "Razgovori"),
 )
 
 
@@ -104,6 +107,12 @@ def checked(given, held: list[dict]) -> list[dict]:
 def office() -> list[dict]:
     found = Taskbar.objects.filter(pk=1).first()
     return found.apps if found else default()
+
+
+def infra(user) -> bool:
+    """Whether the person may open Infra, whose window the workstation then offers: as the rail
+    shows it, to whom manages a machine or may add one."""
+    return user.is_staff or Computer.objects.managed(user).exists()
 
 
 def workstation(computer: Computer) -> bool:

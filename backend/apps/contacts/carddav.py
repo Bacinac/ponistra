@@ -24,6 +24,7 @@ from apps.dav.protocol import (
     dav,
     depth,
     element,
+    home_collection,
     href,
     member,
     multistatus,
@@ -88,15 +89,6 @@ def homes(user) -> Properties:
 
 def _etag(contact: Contact) -> str:
     return f'"{contact.revision}"'
-
-
-def _home(user) -> Properties:
-    return {
-        **common(user),
-        d("resourcetype"): lambda: [element(d("collection"))],
-        d("displayname"): lambda: "Ponistra",
-        d("current-user-privilege-set"): lambda: privileges("read"),
-    }
 
 
 def _book(held: Book) -> Properties:
@@ -285,7 +277,7 @@ def contacts_home(request, user, pk):
     if request.method != "PROPFIND":
         return unsupported()
     names = asked(parsed(request))
-    found = [answer(home(user), _home(user), names)]
+    found = [answer(home(user), home_collection(user), names)]
     if depth(request):
         found += [answer(each.path, _book(each), names) for each in _books(user)]
     return multistatus(found)

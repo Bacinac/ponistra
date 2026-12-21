@@ -31,7 +31,7 @@ import {
   type TreeNode,
 } from './tree';
 import { isHidden, placed, useFilePicker } from './upload';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 /** A file a message carries: bytes that belong to the conversation (`href`), or a file of the
  * tree (`node`), which is absent for someone without a right to it. */
@@ -370,15 +370,10 @@ export function FileView({
           </Link>
         )}
         {href && canSave && !save.data && (
-          <button
-            type="button"
-            disabled={save.isPending}
-            onClick={() => setChoosing(true)}
-            className={button}
-          >
+          <Button disabled={save.isPending} onClick={() => setChoosing(true)}>
             <FolderInput size={16} aria-hidden />
             {t('share.toFolder')}
-          </button>
+          </Button>
         )}
         {href && media_type === 'application/pdf' && (
           <a href={href} target="_blank" rel="noopener noreferrer" className={button}>
@@ -397,9 +392,7 @@ export function FileView({
             {t('tree.open')}
           </Link>
         )}
-        <button type="button" onClick={onClose} className={button}>
-          {t('frame.close')}
-        </button>
+        <Button onClick={onClose}>{t('frame.close')}</Button>
       </div>
       {choosing && (
         <FolderPickDialog

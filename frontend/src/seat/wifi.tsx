@@ -3,7 +3,8 @@ import { Lock, RefreshCw, Wifi, WifiHigh, WifiLow, WifiPen, WifiZero } from 'luc
 import { useState, type FormEvent } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { EVERY, read, type WifiDevice, type WifiNetwork } from './api';
+import type { WifiDevice, WifiNetwork } from '../machines/contract';
+import { EVERY, read } from './api';
 import { failure } from './failure';
 import { Row, useAction } from './rows';
 import { Problem } from '../machines/parts';

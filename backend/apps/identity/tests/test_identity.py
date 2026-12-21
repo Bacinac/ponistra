@@ -10,7 +10,7 @@ from django.test import Client
 
 from apps.identity import tokens
 from apps.identity.models import Application, Code, Key
-from apps.identity.views import challenge_of
+from apps.identity.tokens import challenge_of
 from apps.users.models import User
 
 pytestmark = pytest.mark.django_db

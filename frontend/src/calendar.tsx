@@ -5,7 +5,7 @@ import {
   CalendarRange,
   CalendarClock,
   CalendarPlus,
-  Check,
+  CheckIcon,
   CircleHelp,
   ChevronLeft,
   ChevronRight,
@@ -74,14 +74,13 @@ import {
   type DayOff,
   type Repeat,
 } from './recurrence';
-import { button, dangerButton, field, primaryButton } from './styles';
 import { TaskDialog, taskShown, useTasks, type Task } from './tasks';
 import { useDark } from './theme';
 import { codeText, errorMessage } from './tree';
 import { BoxContext, inBox, type Person, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { same } from './same';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input, LinkButton, Radio, TextArea } from './controls';
 
 export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
 export type View = (typeof VIEWS)[number];
@@ -315,14 +314,9 @@ function CalendarShown() {
           <IconButton label={t('calendar.next')} onClick={() => step(1)}>
             <ChevronRight size={18} aria-hidden />
           </IconButton>
-          <button
-            type="button"
-            disabled={spanOf(view, today)[0] === first}
-            onClick={() => go(view, today)}
-            className={button}
-          >
+          <Button disabled={spanOf(view, today)[0] === first} onClick={() => go(view, today)}>
             {t('calendar.today')}
-          </button>
+          </Button>
           <h2 className="ponistra-section min-w-0 flex-[1_1_10rem] truncate text-lg first-letter:uppercase">
             {heading}
           </h2>
@@ -513,8 +507,7 @@ function Side({
                     {...press}
                     className="flex items-center gap-2 rounded px-2 py-1 select-none hover:bg-hover [-webkit-touch-callout:none]"
                   >
-                    <input
-                      type="checkbox"
+                    <Check
                       checked={!hidden.has(each.id)}
                       onChange={() => onToggle(each.id)}
                       aria-label={each.name}
@@ -543,8 +536,7 @@ function Side({
                 ] as const
               ).map(([id, label]) => (
                 <li key={id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-hover">
-                  <input
-                    type="checkbox"
+                  <Check
                     checked={!hidden.has(id)}
                     onChange={() => onToggle(id)}
                     aria-label={label}
@@ -570,15 +562,14 @@ function Side({
                         <span className="truncate text-xs text-muted">{each.account}</span>
                       )}
                     </span>
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => follow.mutate(each.id)}
                       disabled={follow.isPending}
                       aria-label={`${t('calendar.follow')}: ${each.name}`}
-                      className={`${button} py-0.5 text-xs`}
+                      className="py-0.5 text-xs"
                     >
                       {t('calendar.follow')}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -615,8 +606,7 @@ function Side({
                 key={each.id}
                 className="flex items-center gap-2 rounded px-2 py-1 hover:bg-hover"
               >
-                <input
-                  type="checkbox"
+                <Check
                   checked={resources.shown.has(each.id)}
                   onChange={() => resources.onToggle(each.id)}
                   aria-label={each.name}
@@ -862,13 +852,9 @@ function Month({
                 />
               ))}
               {more > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onDay(each)}
-                  className="self-start px-1 text-xs text-link hover:underline"
-                >
+                <LinkButton onClick={() => onDay(each)} className="self-start px-1 text-xs" inText>
                   +{more}
-                </button>
+                </LinkButton>
               )}
             </div>
           );
@@ -1690,19 +1676,18 @@ function EventForm({
         <fieldset disabled={readOnly} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1 text-sm">
             {t('calendar.field.summary')}
-            <input
+            <Input
               value={form.summary}
               onChange={(event) => set('summary', event.target.value)}
               maxLength={200}
               required
               autoFocus={!occurrence}
-              className={field}
             />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm">
               {t('calendar.field.startDay')}
-              <input
+              <Input
                 type="date"
                 value={form.startDay}
                 onChange={(event) => {
@@ -1711,69 +1696,62 @@ function EventForm({
                   if (form.endDay < next) set('endDay', next);
                 }}
                 required
-                className={field}
               />
             </label>
             {!form.allDay && (
               <label className="flex flex-col gap-1 text-sm">
                 {t('calendar.field.startTime')}
-                <input
+                <Input
                   type="time"
                   value={form.startTime}
                   onChange={(event) => set('startTime', event.target.value)}
                   required
-                  className={field}
                 />
               </label>
             )}
             <label className="flex flex-col gap-1 text-sm">
               {t('calendar.field.endDay')}
-              <input
+              <Input
                 type="date"
                 value={form.endDay}
                 min={form.startDay}
                 onChange={(event) => set('endDay', event.target.value)}
                 required
-                className={field}
               />
             </label>
             {!form.allDay && (
               <label className="flex flex-col gap-1 text-sm">
                 {t('calendar.field.endTime')}
-                <input
+                <Input
                   type="time"
                   value={form.endTime}
                   onChange={(event) => set('endTime', event.target.value)}
                   required
-                  className={field}
                 />
               </label>
             )}
           </div>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Check
                 checked={form.allDay}
-                onChange={(event) => set('allDay', event.target.checked)}
+                onChange={(checked) => set('allDay', checked)}
                 className="size-4"
               />
               {t('calendar.allDay')}
             </label>
             <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Check
                 checked={form.busy}
-                onChange={(event) => set('busy', event.target.checked)}
+                onChange={(checked) => set('busy', checked)}
                 className="size-4"
               />
               {t('calendar.field.busy')}
             </label>
             <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Check
                 checked={form.private}
-                onChange={(event) => set('private', event.target.checked)}
+                onChange={(checked) => set('private', checked)}
                 className="size-4"
               />
               {t('calendar.field.private')}
@@ -1790,11 +1768,10 @@ function EventForm({
             )}
             <label className="flex flex-col gap-1 text-sm">
               {t('calendar.field.location')}
-              <input
+              <Input
                 value={form.location}
                 onChange={(event) => set('location', event.target.value)}
                 maxLength={2000}
-                className={field}
               />
             </label>
             <Picker
@@ -1814,12 +1791,11 @@ function EventForm({
             {form.repeat !== 'none' && (
               <label className="flex flex-col gap-1 text-sm">
                 {t('calendar.field.until')}
-                <input
+                <Input
                   type="date"
                   value={form.until}
                   min={form.startDay}
                   onChange={(event) => set('until', event.target.value)}
-                  className={field}
                 />
               </label>
             )}
@@ -1846,12 +1822,11 @@ function EventForm({
           ) : (
             <label className="flex flex-col gap-1 text-sm">
               {t('calendar.field.description')}
-              <textarea
+              <TextArea
                 rows={3}
                 value={form.description}
                 onChange={(event) => set('description', event.target.value)}
                 maxLength={20000}
-                className={field}
               />
             </label>
           )}
@@ -1903,8 +1878,7 @@ function EventForm({
                   key={each.id}
                   className={`flex items-center gap-2 ${taken ? 'text-muted' : ''}`}
                 >
-                  <input
-                    type="checkbox"
+                  <Check
                     checked={chosen.includes(each.id)}
                     disabled={taken}
                     onChange={() => toggleResource(each.id)}
@@ -1995,35 +1969,31 @@ function EventForm({
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {occurrence && !readOnly && (
-            <button
-              type="button"
+            <Button
               onClick={() => (needsScope ? setAsking('delete') : remove.mutate(null))}
               disabled={remove.isPending}
-              className={`${dangerButton} mr-auto`}
+              tone="danger"
+              className="mr-auto"
             >
               <Trash2 size={16} aria-hidden />
               {t('calendar.delete')}
-            </button>
+            </Button>
           )}
           {occurrence && (
-            <button
-              type="button"
-              onClick={() => setTasking(true)}
-              className={`${button} ${readOnly ? 'mr-auto' : ''}`}
-            >
+            <Button onClick={() => setTasking(true)} className={`${readOnly ? 'mr-auto' : ''}`}>
               <ListTodo size={16} aria-hidden />
               {t('tasks.fromEvent')}
-            </button>
+            </Button>
           )}
           <Cancel />
           {!readOnly && (
-            <button
+            <Button
               type="submit"
               disabled={save.isPending || (occurrence !== undefined && same(form, initial))}
-              className={primaryButton}
+              tone="primary"
             >
               {t('tree.save')}
-            </button>
+            </Button>
           )}
         </div>
         {tasking && occurrence && (
@@ -2057,7 +2027,7 @@ function EventForm({
 }
 
 const RESPONSE_ICONS: Record<Response, LucideIcon> = {
-  accepted: Check,
+  accepted: CheckIcon,
   tentative: CircleHelp,
   declined: X,
 };
@@ -2079,17 +2049,16 @@ export function ResponseButtons({
         const Icon = RESPONSE_ICONS[response];
         const pressed = current === response;
         return (
-          <button
+          <Button
             key={response}
-            type="button"
             aria-pressed={pressed}
             disabled={disabled}
             onClick={pressed ? undefined : () => onPick(response)}
-            className={`${button} ${pressed ? 'bg-selected' : ''}`}
+            className={`${pressed ? 'bg-selected' : ''}`}
           >
             <Icon size={16} aria-hidden />
             {t(`calendar.respond.${response}`)}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -2128,8 +2097,7 @@ function ScopeDialog({
         <div role="radiogroup" aria-label={t('calendar.scope')} className="flex flex-col gap-2">
           {SCOPES.map((each) => (
             <label key={each} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
+              <Radio
                 name={name}
                 checked={scope === each}
                 onChange={() => setScope(each)}
@@ -2141,9 +2109,9 @@ function ScopeDialog({
         </div>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={deleting ? dangerButton : primaryButton}>
+          <Button type="submit" tone={deleting ? 'danger' : 'primary'}>
             {t(deleting ? 'calendar.delete' : 'tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -2197,14 +2165,13 @@ function CalendarDialog({ calendar, onClose }: { calendar?: Calendar; onClose: (
       >
         <label className="flex flex-col gap-1 text-sm">
           {t('calendar.field.name')}
-          <input
+          <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
             disabled={calendar?.read_only}
             maxLength={200}
             required={!calendar?.read_only}
             autoFocus
-            className={field}
           />
           {calendar?.read_only && (
             <span className="text-xs text-muted">{t('calendar.organisationCalendar')}</span>
@@ -2227,27 +2194,23 @@ function CalendarDialog({ calendar, onClose }: { calendar?: Calendar; onClose: (
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {calendar && (followed || !calendar.read_only) && (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              className={`${dangerButton} mr-auto`}
-            >
+            <Button onClick={() => setConfirming(true)} tone="danger" className="mr-auto">
               <Trash2 size={16} aria-hidden />
               {t(followed ? 'calendar.unfollow' : 'calendar.deleteCalendar')}
-            </button>
+            </Button>
           )}
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={
               save.isPending ||
               !name.trim() ||
               (calendar && name.trim() === calendar.name && color === calendar.color)
             }
-            className={primaryButton}
+            tone="primary"
           >
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
       {confirming && (
@@ -2269,9 +2232,9 @@ function CalendarDialog({ calendar, onClose }: { calendar?: Calendar; onClose: (
             </p>
             <div className="flex justify-end gap-2">
               <Cancel />
-              <button type="submit" disabled={remove.isPending} className={dangerButton}>
+              <Button type="submit" disabled={remove.isPending} tone="danger">
                 {t(followed ? 'calendar.unfollow' : 'calendar.delete')}
-              </button>
+              </Button>
             </div>
           </form>
         </Modal>

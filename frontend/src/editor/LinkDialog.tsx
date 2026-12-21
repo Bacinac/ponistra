@@ -5,11 +5,10 @@ import { useState, type FormEvent, type RefObject } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { ResultSummary, resultHref, SHORTEST, useSearch } from '../search';
-import { field, primaryButton } from '../styles';
 import { selectedImage } from './images';
 import { linkAt, removeLink, setLink } from './links';
 import { safeHref } from './schema';
-import { IconButton } from '../controls';
+import { Button, IconButton, Input, OptionButton, TextArea } from '../controls';
 
 const FOUND = 5;
 
@@ -42,11 +41,11 @@ export function LinkDialog({ view, onClose }: { view: EditorView; onClose: () =>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('link.text')}
-          <input value={text} onChange={(event) => setText(event.target.value)} className={field} />
+          <Input value={text} onChange={(event) => setText(event.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('link.href')}
-          <input
+          <Input
             autoFocus
             required
             value={href}
@@ -56,47 +55,39 @@ export function LinkDialog({ view, onClose }: { view: EditorView; onClose: () =>
               setInvalid(false);
             }}
             placeholder="https://"
-            className={field}
           />
         </label>
         {invalid && <p className="text-sm text-danger">{t('link.invalid')}</p>}
         <label className="flex flex-col gap-1 text-sm">
           {t('link.find')}
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className={field}
-          />
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
         {results.length > 0 && (
           <ul className="-mt-2 flex flex-col">
             {results.map((result) => (
               <li key={result.id}>
-                <button
-                  type="button"
+                <OptionButton
                   onClick={() => {
                     setHref(resultHref(result));
                     setInvalid(false);
                     if (!text) setText(result.title);
                   }}
-                  className="flex w-full rounded px-2 py-1.5 text-left hover:bg-hover"
                 >
                   <ResultSummary result={result} />
-                </button>
+                </OptionButton>
               </li>
             ))}
           </ul>
         )}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={!href.trim() || (text === initial.text && href === initial.href)}
-            className={primaryButton}
+            tone="primary"
           >
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -173,24 +164,23 @@ export function AltDialog({ view, onClose }: { view: EditorView; onClose: () => 
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('imageAlt.hint')}
-          <textarea
+          <TextArea
             autoFocus
             rows={3}
             maxLength={500}
             value={alt}
             onChange={(event) => setAlt(event.target.value)}
-            className={field}
           />
         </label>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={alt.trim() === String(picked?.node.attrs.alt ?? '')}
-            className={primaryButton}
+            tone="primary"
           >
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

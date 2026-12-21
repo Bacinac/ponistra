@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import {
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
+  type ChangeEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
@@ -15,6 +16,7 @@ import {
   dangerButton,
   field,
   primaryButton,
+  sideRow,
   smallField,
   softButton,
 } from './styles';
@@ -23,18 +25,20 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLBut
 
 const ICON = 'ponistra-command p-1.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-40';
 
-const TONES = {
-  plain: button,
-  primary: primaryButton,
-  danger: dangerButton,
-  quiet: `inline-flex items-center gap-1.5 text-sm ${ICON}`,
-  soft: softButton,
-};
-
 /** The least height of a control: 32 px, and 40 px where a finger presses it (below `sm`). */
 export const TOUCH = 'min-h-10 sm:min-h-8';
 const TOUCH_SQUARE = `${TOUCH} min-w-10 sm:min-w-8`;
 const TOUCH_NARROW = `${TOUCH} min-w-10 sm:min-w-7`;
+
+/** `mini` is a small action beside a line's text, as tall as that text. */
+const TONES = {
+  plain: `${button} ${TOUCH}`,
+  primary: `${primaryButton} ${TOUCH}`,
+  danger: `${dangerButton} ${TOUCH}`,
+  quiet: `inline-flex items-center gap-1.5 text-sm ${ICON} ${TOUCH}`,
+  soft: `${softButton} ${TOUCH}`,
+  mini: 'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-ink disabled:opacity-60',
+};
 
 function join(...classes: (string | false | undefined)[]) {
   return classes.filter(Boolean).join(' ');
@@ -50,7 +54,7 @@ export function Button({
   ...rest
 }: ButtonProps & { tone?: keyof typeof TONES; busy?: string | false }) {
   return (
-    <button type={type} className={join(TONES[tone], TOUCH, className)} {...rest}>
+    <button type={type} className={join(TONES[tone], className)} {...rest}>
       {busy && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
       {busy || children}
     </button>
@@ -93,14 +97,19 @@ export function IconLink({
   return 'to' in rest ? <Link {...shown} {...rest} /> : <a {...shown} {...rest} />;
 }
 
-/** An action that reads as a link in running text. */
-export function LinkButton({ className, type = 'button', ...rest }: ButtonProps) {
+/** An action that reads as a link; `inText` keeps it as tall as the running text it stands in. */
+export function LinkButton({
+  inText,
+  className,
+  type = 'button',
+  ...rest
+}: ButtonProps & { inText?: boolean }) {
   return (
     <button
       type={type}
       className={join(
         'min-w-0 rounded text-left text-link enabled:hover:underline',
-        TOUCH,
+        !inText && TOUCH,
         className,
       )}
       {...rest}
@@ -142,6 +151,26 @@ export function RowButton({
       {...rest}
     />
   );
+}
+
+/** One of a dialog's listed choices, `aria-pressed` when it is the chosen one. */
+export function OptionButton({ className, type = 'button', ...rest }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={join(
+        'flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold',
+        TOUCH,
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
+/** A row of a page's side list that acts instead of leading elsewhere; its links take `sideRow`. */
+export function SideButton({ className, type = 'button', ...rest }: ButtonProps) {
+  return <button type={type} className={join(sideRow, className)} {...rest} />;
 }
 
 /** One of a few choices standing side by side, the chosen one pressed. */
@@ -250,21 +279,43 @@ export function TabLinks({
   );
 }
 
-const DENSITIES = { normal: field, compact: compactField, small: smallField };
+/** `bare` is a field inside a frame of its own (chips, a prefix), which carries its height; `row`
+ * a choice inside a list's line, as tall as the line's text. */
+const DENSITIES = {
+  normal: `${field} ${TOUCH}`,
+  compact: `${compactField} ${TOUCH}`,
+  small: `${smallField} ${TOUCH}`,
+  bare: 'bg-transparent outline-none',
+  row: 'rounded border border-line bg-surface px-1 py-1 text-sm',
+};
 type Density = keyof typeof DENSITIES;
 const INVALID = 'aria-invalid:border-danger aria-invalid:text-danger';
 
-/** A field of text, a number, a date or a secret; a check or a choice is `Check` or `Radio`. */
+export type FieldType =
+  | 'text'
+  | 'password'
+  | 'email'
+  | 'tel'
+  | 'url'
+  | 'number'
+  | 'date'
+  | 'month'
+  | 'time'
+  | 'datetime-local'
+  | 'search'
+  | 'file';
+
+/** A field of text, a number, a date, a secret or files; a check or a choice is `Check` or `Radio`. */
 export function Input({
   density = 'normal',
   className,
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
-  type?: 'text' | 'password' | 'email' | 'url' | 'number' | 'time' | 'datetime-local' | 'search';
+  type?: FieldType;
   density?: Density;
   ref?: Ref<HTMLInputElement>;
 }) {
-  return <input className={join(DENSITIES[density], TOUCH, INVALID, className)} {...rest} />;
+  return <input className={join(DENSITIES[density], INVALID, className)} {...rest} />;
 }
 
 export function TextArea({
@@ -279,21 +330,32 @@ export function Select({
   className,
   ...rest
 }: SelectHTMLAttributes<HTMLSelectElement> & { density?: Density; ref?: Ref<HTMLSelectElement> }) {
-  return <select className={join(DENSITIES[density], TOUCH, INVALID, className)} {...rest} />;
+  return <select className={join(DENSITIES[density], INVALID, className)} {...rest} />;
 }
 
 type Box = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & {
-  label: ReactNode;
-  onChange: (checked: boolean) => void;
+  /** Without it the box stands alone, named by `aria-label` or by a label around it. */
+  label?: ReactNode;
+  onChange: (checked: boolean, event: ChangeEvent<HTMLInputElement>) => void;
+  ref?: Ref<HTMLInputElement>;
 };
 
 function Boxed({ type, label, onChange, className, ...rest }: Box & { type: string }) {
+  if (label === undefined)
+    return (
+      <input
+        type={type}
+        className={className}
+        onChange={(event) => onChange(event.target.checked, event)}
+        {...rest}
+      />
+    );
   return (
     <label className={join('flex items-center gap-2 text-sm', className)}>
       <input
         type={type}
         className="shrink-0"
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => onChange(event.target.checked, event)}
         {...rest}
       />
       <span className="min-w-0">{label}</span>
@@ -311,13 +373,12 @@ export function Radio(props: Box & { name: string }) {
   return <Boxed type="radio" {...props} />;
 }
 
-/** A value moved along a scale. */
+/** A value moved along a scale, named by `aria-label` or by a label around it. */
 export function Slider({
   className,
   onChange,
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & {
-  'aria-label': string;
   onChange: (value: number) => void;
 }) {
   return (

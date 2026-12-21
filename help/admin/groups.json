@@ -6,7 +6,7 @@
     "users.deleteGroupWarning"
   ],
   "describes": {
-    "frontend/src/users.tsx#Directory": "592c67cf942e",
+    "frontend/src/users.tsx#Directory": "ddb9fd8e69e8",
     "backend/apps/users/accounts.py#groups": "49e539aeffda",
     "backend/apps/users/accounts.py#group": "7f3520b37b20"
   }

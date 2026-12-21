@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { isMessageKey, useI18n } from '../i18n';
 import { PublicKey } from '../vault/parts';
-import { KEEPS, useBackupDisks, useMachineWrite, type BackupStatus, type Keep } from './api';
+import { KEEPS, useBackupDisks, useMachineWrite } from './api';
+import type { BackupStatus, Keep } from './contract';
 import {
   composed,
   destinationOf,
@@ -38,15 +39,12 @@ interface Draft {
 
 /** How often copies are restore-tested, `7d` or `never` as the agent keeps it, in words. */
 export function useTestEvery() {
-  const { t } = useI18n();
-  const format = useFormats();
+  const { t, tCount } = useI18n();
   return (value: string) => {
     const named = `machine.backup.test.${value}`;
     if (isMessageKey(named)) return t(named);
     const days = /^(\d+)d$/.exec(value);
-    return days
-      ? t('machine.backup.test.days').replace('{n}', format.number(Number(days[1])))
-      : value;
+    return days ? tCount('machine.backup.test.days', Number(days[1])) : value;
   };
 }
 

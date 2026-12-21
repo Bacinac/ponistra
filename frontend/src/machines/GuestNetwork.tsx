@@ -11,13 +11,15 @@ import {
   useGuestVlans,
   useMachineWrite,
   useNetworks,
-  type Guest,
-  type GuestIp,
-  type GuestNic,
-  type GuestNicChange,
-  type GuestSettingsChange,
-  type GuestVlan,
 } from './api';
+import type {
+  Guest,
+  GuestIp,
+  GuestNic,
+  GuestNicChange,
+  GuestSettingsChange,
+  GuestVlan,
+} from './contract';
 import { AddressFields, type AddressDraft } from './Network';
 import { card, Fact, Facts, Failure } from './parts';
 
@@ -267,7 +269,7 @@ function NicForm({
     save.error instanceof MachineError &&
     save.error.status === 409 &&
     save.error.message !== reason &&
-    save.variables?.nics !== undefined &&
+    save.variables?.nics != null &&
     save.variables.nics.length >= nics.length;
   const staticAddress = address.address.trim();
   const valid =

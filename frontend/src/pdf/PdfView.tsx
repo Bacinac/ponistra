@@ -39,7 +39,6 @@ import type { PageRect } from '../comments';
 import { Cancel, Modal, NameDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import { runJob } from '../jobs';
-import { field, primaryButton, smallField } from '../styles';
 import type { Heading, OutlineStore } from '../tabs';
 import { errorMessage, LONGEST_TITLE, nodeHref, type TreeNode } from '../tree';
 import { useZoom, type Zoom } from '../views';
@@ -55,7 +54,7 @@ import {
 } from './load';
 import { FileNotes, useFileRoom, type Tool } from './Notes';
 import { Words } from './words';
-import { IconButton } from '../controls';
+import { Button, IconButton, Input } from '../controls';
 
 type Destination = string | unknown[];
 type Item = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number];
@@ -455,14 +454,15 @@ export default function PdfView({
             <label htmlFor={pageField} className="sr-only sm:not-sr-only">
               {t('pdf.page')}
             </label>
-            <input
+            <Input
               id={pageField}
               inputMode="numeric"
               value={typed ?? formatNumber(at)}
               onChange={(event) => setTyped(event.target.value)}
               onFocus={(event) => event.currentTarget.select()}
               onBlur={() => setTyped(null)}
-              className={`${smallField} w-14 text-center tabular-nums`}
+              density="small"
+              className="w-14 text-center tabular-nums"
             />
             <span className="tabular-nums">
               {t('pdf.of')} {formatNumber(opened.viewer.pagesCount)}
@@ -479,7 +479,7 @@ export default function PdfView({
               aria-label={t('pdf.find')}
               className="flex min-w-0 flex-1 items-center justify-end gap-1"
             >
-              <input
+              <Input
                 ref={findField}
                 autoFocus
                 type="search"
@@ -491,7 +491,8 @@ export default function PdfView({
                   if (opened) search(opened, event.target.value, '');
                 }}
                 onKeyDown={findKey}
-                className={`${smallField} min-w-0 flex-1 ${barIn === undefined ? 'sm:w-40 sm:flex-none' : ''} [&::-webkit-search-cancel-button]:hidden`}
+                density="small"
+                className={`min-w-0 flex-1 ${barIn === undefined ? 'sm:w-40 sm:flex-none' : ''} [&::-webkit-search-cancel-button]:hidden`}
               />
               <span
                 aria-live="polite"
@@ -613,9 +614,9 @@ export default function PdfView({
           <div className="absolute inset-x-0 top-0 flex flex-col items-center gap-3 p-6 text-center">
             <p className={failed ? 'text-danger' : 'text-muted'}>{failed ?? t('pdf.locked')}</p>
             {locked && (
-              <button type="button" className={primaryButton} onClick={() => setLocked(false)}>
+              <Button tone="primary" onClick={() => setLocked(false)}>
                 {t('pdf.unlock')}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -674,22 +675,21 @@ function PasswordDialog({
       >
         <label className="flex flex-col gap-1 text-sm">
           {t('pdf.password')}
-          <input
+          <Input
             type="password"
             required
             autoFocus
             autoComplete="off"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className={field}
           />
         </label>
         {wrong && <p className="text-sm text-danger">{t('pdf.wrongPassword')}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton}>
+          <Button type="submit" tone="primary">
             {t('pdf.unlock')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

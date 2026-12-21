@@ -19,9 +19,9 @@
   ],
   "describes": {
     "frontend/src/contacts.tsx#ContactsPage": "518e273ad499",
-    "frontend/src/contacts.tsx#Detail": "74412dca0fd4",
+    "frontend/src/contacts.tsx#Detail": "978ae5d21f6e",
     "frontend/src/contacts.tsx#PointShown": "6a57abeb8624",
-    "backend/apps/contacts/views.py#contacts": "58170ccead16",
+    "backend/apps/contacts/views.py#contacts": "42d90114c47d",
     "backend/apps/contacts/views.py#delete": "5f79b20326d0",
     "backend/apps/contacts/views.py#star": "372e8943cfdc",
     "backend/apps/contacts/views.py#photo": "3f6ab6dbf09e",

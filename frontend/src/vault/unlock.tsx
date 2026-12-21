@@ -3,7 +3,6 @@ import { KeyRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
 import { passkeyMessage, passkeysWork } from '../passkeys';
-import { button, field, primaryButton } from '../styles';
 import {
   NoPrf,
   withCode,
@@ -13,6 +12,7 @@ import {
   type Unlocked,
   type VaultData,
 } from './state';
+import { Button, Input } from '../controls';
 
 type How = 'password' | 'code' | 'passkey';
 
@@ -54,7 +54,7 @@ export function UnlockForm({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">
         {t(mode === 'code' ? 'vault.code' : 'vault.password.vault')}
-        <input
+        <Input
           type={mode === 'code' ? 'text' : 'password'}
           autoComplete={mode === 'code' ? 'off' : 'current-password'}
           spellCheck={false}
@@ -62,7 +62,7 @@ export function UnlockForm({
           required
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          className={`${field} ${mode === 'code' ? 'font-mono uppercase' : ''}`}
+          className={`${mode === 'code' ? 'font-mono uppercase' : ''}`}
         />
       </label>
       {opening.isError && (
@@ -71,19 +71,14 @@ export function UnlockForm({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={opening.isPending} className={primaryButton}>
+        <Button type="submit" disabled={opening.isPending} tone="primary">
           {t('vault.unlock')}
-        </button>
+        </Button>
         {mode === 'password' && passkeysWork && vault.unlocks.length > 0 && (
-          <button
-            type="button"
-            disabled={opening.isPending}
-            onClick={() => opening.mutate('passkey')}
-            className={button}
-          >
+          <Button disabled={opening.isPending} onClick={() => opening.mutate('passkey')}>
             <KeyRound size={16} aria-hidden />
             {t('vault.withPasskey')}
-          </button>
+          </Button>
         )}
       </div>
     </form>

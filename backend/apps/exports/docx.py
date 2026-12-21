@@ -36,10 +36,11 @@ from apps.content.schema import (
 from apps.documents.models import Node
 from apps.imports.docx import BUILT_IN, COMMENTS_EXTENDED, FIRST, LOOK_BITS, SINGLE
 from apps.imports.word import DESIGN_PARTS, MC, PIC, TWIPS_PER_CM, W14, W15, WP, A, R, W
+from apps.versions.history import doc_from, doc_of
 
 from . import charts, office, pictures, xlsx
 from .charts import EMU_PER_CM, EMU_PER_PIXEL
-from .xlsx import CHARACTER_CM, doc_of
+from .xlsx import CHARACTER_CM
 
 XML = "http://www.w3.org/XML/1998/namespace"
 SVG = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
@@ -219,10 +220,6 @@ class Numbers:
         return num.id
 
 
-def _plain(text: XmlText) -> str:
-    return "".join(part for part, _ in text.diff())
-
-
 def _texts(doc: Doc) -> list[tuple[XmlText, str, int, bool]]:
     """Every text of the tab's blocks: its block, where it starts in the block's text, and
     whether it is a note's, which stands where the note's mark is."""
@@ -233,7 +230,7 @@ def _texts(doc: Doc) -> list[tuple[XmlText, str, int, bool]]:
         for child in element.children:
             if isinstance(child, XmlText):
                 found.append((child, id, offset, False))
-                offset += utf16(_plain(child))
+                offset += utf16(blocks.plain_of(child))
             elif isinstance(child, XmlElement) and child.tag == blocks.NOTE:
                 found.extend(
                     (part, id, offset, True) for part in child.children if isinstance(part, XmlText)
@@ -300,8 +297,7 @@ def located(doc: Doc, ends: list) -> list[tuple[str, int] | None]:
     numbers = [0] * len(ends)
     state = doc.get_update()
     for bit in range((len(texts) + 1).bit_length()):
-        copy = Doc()
-        copy.apply_update(state)
+        copy = doc_from(state)
         for number, (text, *_) in enumerate(_texts(copy), 1):
             if number >> bit & 1:
                 text.insert(0, "x")

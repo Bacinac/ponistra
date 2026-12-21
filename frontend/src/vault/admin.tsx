@@ -8,7 +8,6 @@ import { Close, ConfirmDialog, Modal } from '../dialogs';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { button, primaryButton } from '../styles';
 import { errorMessage } from '../tree';
 import {
   fromBase64,
@@ -24,6 +23,7 @@ import {
 } from './crypto';
 import { CodeShown } from './parts';
 import { useVault, useVaultData, type Unlocked } from './state';
+import { Button } from '../controls';
 
 interface Waiting extends User {
   public_key: string;
@@ -110,21 +110,14 @@ export function RecoverySection() {
       heading={t('recovery.title')}
       action={
         data?.on ? (
-          <button type="button" onClick={() => setOff(true)} className={button}>
-            {t('recovery.turnOff')}
-          </button>
+          <Button onClick={() => setOff(true)}>{t('recovery.turnOff')}</Button>
         ) : (
           data &&
           vault.data && (
-            <button
-              type="button"
-              disabled={turnOn.isPending}
-              onClick={() => turnOn.mutate()}
-              className={button}
-            >
+            <Button disabled={turnOn.isPending} onClick={() => turnOn.mutate()}>
               <ShieldCheck size={16} aria-hidden />
               {t('recovery.turnOn')}
-            </button>
+            </Button>
           )
         )
       }
@@ -164,15 +157,13 @@ export function RecoverySection() {
                 {data.waiting!.map((admin) => (
                   <li key={admin.id} className="flex items-center gap-2 text-sm">
                     <span className="min-w-0 flex-1 truncate">{admin.name}</span>
-                    <button
-                      type="button"
+                    <Button
                       disabled={!unlocked || !data.sealed || confirm.isPending}
                       onClick={() => confirm.mutate([admin])}
-                      className={button}
                     >
                       <UserCheck size={16} aria-hidden />
                       {t('vault.confirm')}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -241,15 +232,15 @@ export function RecoverDialog({ user, onClose }: { user: User; onClose: () => vo
           ) : (
             <>
               <p className="text-sm">{t('recovery.prepareNote')}</p>
-              <button
-                type="button"
+              <Button
                 disabled={prepare.isPending}
                 onClick={() => prepare.mutate()}
-                className={`${primaryButton} self-start`}
+                tone="primary"
+                className="self-start"
               >
                 <LifeBuoy size={16} aria-hidden />
                 {t('recovery.prepare')}
-              </button>
+              </Button>
             </>
           )}
         </>

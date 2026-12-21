@@ -6,9 +6,9 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/retention.tsx#Retention": "b91df9823daa",
-    "frontend/src/retention.tsx#RuleDialog": "1563dbb170a8",
-    "frontend/src/retention.tsx#HoldDialog": "b017a6454171",
+    "frontend/src/retention.tsx#Retention": "7191a47b5a5d",
+    "frontend/src/retention.tsx#RuleDialog": "17efa1620f1a",
+    "frontend/src/retention.tsx#HoldDialog": "b78fb16b5cf7",
     "backend/apps/retention/views.py#rules": "46e50058717e",
     "backend/apps/retention/views.py#holds": "eb711cff2380",
     "backend/apps/retention/kept.py#Policy": "1f536974a520",

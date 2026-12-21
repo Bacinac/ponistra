@@ -12,14 +12,9 @@ import {
   useMachine,
   usePressure,
   useResources,
-  type Guest,
-  type History,
-  type PressureNow,
-  type Resource,
-  type Resources,
   type Span,
-  type Values,
 } from './api';
+import type { History, PressureNow, Resource, Resources, Values } from './contract';
 import { Chart } from './Chart';
 import { Outdated } from './Resources';
 import {
@@ -75,7 +70,7 @@ export function Sampled({
 }
 
 function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
-  const { t, formatAmount } = useI18n();
+  const { t, tCount, formatAmount } = useI18n();
   const format = useFormats();
   const words = useGuestWords();
   const { machine } = now;
@@ -146,9 +141,7 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
                   <tr key={guest.name}>
                     <td>
                       {guest.name}
-                      <span className="ml-2 text-xs text-muted">
-                        {words.kind(guest.kind as Guest['kind'])}
-                      </span>
+                      <span className="ml-2 text-xs text-muted">{words.kind(guest.kind)}</span>
                     </td>
                     <td className={amount}>
                       {guest.cores ? formatAmount((guest.values.cpu / guest.cores) * 100) : '—'}
@@ -169,7 +162,7 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
                     </td>
                     <td className="text-xs text-muted">
                       {guest.cores !== undefined && typeof guest.memory_limit === 'number'
-                        ? `${format.number(guest.cores)} ${t('machine.cores')} · ${format.space(guest.memory_limit)}`
+                        ? `${tCount('machine.cores', guest.cores)} ·${format.space(guest.memory_limit)}`
                         : '—'}
                     </td>
                   </tr>

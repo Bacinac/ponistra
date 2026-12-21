@@ -221,6 +221,12 @@ def test_sharing_again_changes_the_role_instead_of_adding_a_grant(api, ana):
     assert share(api, folder, "boss", id=ana.user.pk).json() == {"error": "invalid_role"}
 
 
+def test_a_document_is_shared_with_a_user_named_by_their_id_as_text(api, ana):
+    folder = create(api, "folder", "Ponude")
+    assert share(api, folder, "read", "user", str(ana.user.pk)).json()["role"] == "read"
+    assert Grant.objects.filter(node=folder, user=ana.user).count() == 1
+
+
 def test_restoring_into_a_trashed_folder_puts_the_node_on_top_with_its_owners(api, ana):
     folder = create(api, "folder", "Ponude")
     document = create(api, "document", "Cjenik", folder)

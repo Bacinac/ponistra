@@ -19,7 +19,6 @@ import {
   BIRTHDAYS,
   colorOf,
   dayOf,
-  formOf,
   HOLIDAYS,
   linkOf,
   nextOf,
@@ -128,7 +127,7 @@ function Lake() {
 }
 
 export function TodayPage() {
-  const { t, language, formatDay, formatNumber } = useI18n();
+  const { t, tCount, language, formatDay } = useI18n();
   const now = useNow();
   const today = dayOf(now);
   const [hidden] = useHidden();
@@ -140,11 +139,9 @@ export function TodayPage() {
   const birthdays = hidden.has(BIRTHDAYS) ? [] : (shown.data?.birthdays ?? []);
   const writable = (calendars.data?.calendars ?? []).filter((each) => !each.read_only);
   const summary = [
-    `${formatNumber(events.length)} ${t(`today.event.${formOf(events.length, language)}`)}`,
+    tCount('today.event', events.length),
     ...holidays.map((each) => each[language]),
-    birthdays.length > 0
-      ? `${formatNumber(birthdays.length)} ${t(`today.birthday.${formOf(birthdays.length, language)}`)}`
-      : null,
+    birthdays.length > 0 ? tCount('today.birthday', birthdays.length) : null,
   ].filter(Boolean);
   return (
     <Frame

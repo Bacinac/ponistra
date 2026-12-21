@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import type { Display, Mode, Output, Rotation } from './api';
+import type { Display, DisplayMode, Output } from '../machines/contract';
 import { Page, Unread, useAction, useSetting } from './rows';
 import { Problem } from '../machines/parts';
 import { Picker } from '../dialogs';
@@ -10,7 +10,7 @@ import { Check, Button } from '../controls';
 const DISPLAY = ['seat', 'display'] as const;
 
 const SCALES = [1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-const ROTATIONS: Rotation[] = [0, 90, 180, 270];
+const ROTATIONS = [0, 90, 180, 270];
 const PLACES = ['right', 'left', 'above', 'below'] as const;
 type Place = (typeof PLACES)[number];
 
@@ -80,7 +80,7 @@ function sameSize(a: { width: number; height: number }, b: { width: number; heig
   return a.width === b.width && a.height === b.height;
 }
 
-function best(modes: Mode[]): Mode | undefined {
+function best(modes: DisplayMode[]): DisplayMode | undefined {
   return modes.find((mode) => mode.preferred) ?? modes[0];
 }
 

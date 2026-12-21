@@ -8,8 +8,6 @@
 2. Under {t:seat.files.remote} turn on {t:seat.files.allow}.
 3. In Ponistra open {t:rail.files}; the workstation stands there under its name.
 
-{t:seat.files.user} names the Ponistra account the files open for, or shows {t:seat.files.noUser} until Ponistra names it.
-
 ## How it works
 
 The permission is each person's own: the next person who signs in at the workstation starts without it, and Ponistra naming another account takes it back. Only the person signed in at the workstation sees the files, never the workstation's manager. It is turned on and off only here, never from Ponistra.

@@ -3,14 +3,15 @@
   "audience": "everyone",
   "covers": [],
   "quiet": [
+    "mail.sealing.noOwnKey",
+    "mail.sealing.noKeys",
     "mail.sealed.opening"
   ],
   "describes": {
     "frontend/src/mailSealed.tsx#SealedBody": "a9beac9b7f9d",
     "frontend/src/mailSealed.tsx#withUnsealed": "eef14f6d6154",
-    "frontend/src/mailSeal.tsx#sealedFor": "360311b7661d",
-    "frontend/src/mailSeal.tsx#useSealing": "867a260c79d4",
-    "frontend/src/mailKeyList.tsx#MailKeysSection": "b762d4d4c953",
+    "frontend/src/compose.tsx#ComposeForm": "4a4232cd3cdf",
+    "frontend/src/mailKeyList.tsx#MailKeysSection": "eefb646493b7",
     "backend/apps/mail/secured.py#sealed": "b80857a889ad",
     "backend/apps/mail/secured.py#unsealed": "b7474b1ec2d1",
     "backend/apps/mail/secured.py#keys": "73d6f2ecf59b",

@@ -7,7 +7,6 @@ only reads."""
 from datetime import UTC, datetime
 from xml.etree import ElementTree as ET
 
-from django.db.models import Max
 from django.http import HttpResponse, HttpResponseNotFound
 from django.utils.http import http_date, parse_etags
 
@@ -27,6 +26,7 @@ from apps.dav.protocol import (
     dav,
     depth,
     element,
+    home_collection,
     href,
     member,
     multistatus,
@@ -100,24 +100,8 @@ def homes(user) -> Properties:
     }
 
 
-def _revision(calendar: Calendar) -> int:
-    return max(
-        calendar.events.aggregate(last=Max("revision"))["last"] or 0,
-        calendar.gone.aggregate(last=Max("revision"))["last"] or 0,
-    )
-
-
 def _etag(event: Event) -> str:
     return f'"{event.revision}"'
-
-
-def _home(user) -> Properties:
-    return {
-        **common(user),
-        d("resourcetype"): lambda: [element(d("collection"))],
-        d("displayname"): lambda: "Ponistra",
-        d("current-user-privilege-set"): lambda: privileges("read"),
-    }
 
 
 def _color(calendar: Calendar) -> str:
@@ -174,7 +158,7 @@ class Held:
         self.path = path(user, calendar)
 
     def properties(self) -> Properties:
-        return _calendar(self.user, self.calendar, _revision(self.calendar), self.write)
+        return _calendar(self.user, self.calendar, events.latest(self.calendar), self.write)
 
 
 def _found(user, pk: int, number: str) -> Held | None:
@@ -255,7 +239,7 @@ def _synced(held: Held, root) -> HttpResponse:
         if not given.startswith(TOKEN) or not number.isdigit():
             return refused(403, element(d("valid-sync-token")))
         since = int(number)
-    now = _revision(calendar)
+    now = events.latest(calendar)
     if since > now:
         return refused(403, element(d("valid-sync-token")))
     names = asked(root)
@@ -295,7 +279,7 @@ def calendars_home(request, user, pk):
     if request.method != "PROPFIND":
         return unsupported()
     names = asked(parsed(request))
-    found = [answer(home(user), _home(user), names)]
+    found = [answer(home(user), home_collection(user), names)]
     if depth(request):
         reached = reach(user)
         for each in calendars_of(reached):

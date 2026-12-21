@@ -8,10 +8,12 @@ stay on the server."""
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
 
+from apps.engine.parse import column_name
+
 from . import formulas, grids, names, patching, schema
 from . import rows as stored
 from .blocks import Cell, key_of, spanned
-from .formulas import column_name, quote_name
+from .formulas import quote_name
 from .grids import FORMULA, OWN, ROWS, TO, Axis, Col, Laid, diff
 from .table import Draft, Table
 
@@ -563,17 +565,8 @@ def rewrite(
 
 
 def _spans(places: Iterable[int], reach: int) -> list[tuple[int, int]]:
-    return [(first - reach, first + count - 1 + reach) for first, count in _runs(places)]
-
-
-def _runs(places: Iterable[int]) -> list[tuple[int, int]]:
-    found: list[list[int]] = []
-    for place in sorted(set(places)):
-        if found and place == found[-1][0] + found[-1][1]:
-            found[-1][1] += 1
-        else:
-            found.append([place, 1])
-    return [(first, count) for first, count in found]
+    runs = patching.consecutive(places)
+    return [(first - reach, first + count - 1 + reach) for first, count in runs]
 
 
 def _reach(sheets: Sheets) -> int:

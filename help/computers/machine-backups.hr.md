@@ -24,7 +24,8 @@
 1. Pravilo pokazuje {t:machine.backup.repository}, {t:machine.backup.lastRun} ({t:machine.backup.running} dok traje), a do prve kopije {t:machine.backup.never}. {t:machine.backup.run} kopira sve odmah; {t:machine.backup.edit} mijenja pravilo.
 2. Pod {t:machine.backup.coverage} je svaki gost i skup podataka ({t:machine.data.name}) sa zadnjom i sljedećom kopijom. Gost s vlastitim pravilom označen je s {t:machine.backup.exception}.
 3. {t:machine.backup.datasetAdd} dodaje skup podataka s intervalom; {t:machine.backup.exclude} izostavlja ono što leži ispod njega. Desnim klikom na redak odaberite {t:machine.backup.coveredEdit} ili {t:machine.backup.datasetRemove}; dugi pritisak, ili pritisak uz {k:Mod}, bira više gostiju ili više skupova ({t:machine.backup.datasets}) za zajedničku promjenu.
-4. U gostovu {t:machine.backup.coveredEdit}, ili na njegovoj stranici pod {t:machine.backup.exceptionEdit}, upišite drugi raspored snimki ({t:machine.backup.snapshots}) ili koliko se često kopira ({t:machine.backup.every}: `6h`, `1d`, `never`). Prazno polje vraća pravilo njegova razreda, prema zadanom {t:machine.backup.nightly}; stranica pokazuje kad je sljedeća kopija ({t:machine.backup.next}).
+4. U obrascu {t:machine.backup.coveredEdit} ili na stranici gosta pod {t:machine.backup.exceptionEdit} odredite učestalost kopiranja ({t:machine.backup.every}, primjerice `6h`, `1d` ili `never`). Za pravilo razreda ispraznite polje. Zadana je vrijednost {t:machine.backup.nightly}. Vrijeme sljedeće kopije prikazuje se pod {t:machine.backup.next}.
+5. Pod {t:machine.backup.snapshots} odredite za koliko sati, dana, tjedana i mjeseci želite čuvati snimke. Za pravilo razreda ispraznite sva četiri polja. Za isključivanje automatskih snimki upišite četiri nule. Ako upišete barem jednu vrijednost, ostala prazna polja računaju se kao nule.
 
 ### Vraćanje
 
@@ -45,6 +46,8 @@
 1. Pritisnite {t:tree.actions} (⋯) uz {t:machine.backup.run} i odaberite {t:machine.backup.remove}. Potvrda kaže: {t:machine.backup.removeText}
 
 ## Kako radi
+
+Svaka razina čuvanja broji samo razdoblja u kojima postoji kopija ili snimka. Ako za dane upišete 7, čuva se najnovija kopija iz svakog od posljednjih 7 dana u kojima postoji kopija.
 
 Jedno pravilo kopira svakog gosta od njegova prvog pokretanja, bez dodavanja. Koliko često, određuje razred gosta, a iznimka gosta vrijedi samo za njega. Poslužitelj nikad ne pokazuje svoje ključeve; dok pravilo ostaje na istom repozitoriju, prazna polja ih zadržavaju, a drugi repozitorij traži svoje. Prijava na disk u oblaku čuva se na poslužitelju, pa kopiranje ne ovisi o Ponistri. Na Google Driveu poslužitelj vidi samo datoteke koje je sam napravio.
 

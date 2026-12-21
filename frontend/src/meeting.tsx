@@ -7,9 +7,9 @@ import { useSession } from './auth';
 import { useI18n } from './i18n';
 import { useMeetingWindow } from './meetingWindow';
 import { plainClick } from './press';
-import { button, primaryButton } from './styles';
+import { primaryButton } from './styles';
 import { errorMessage } from './tree';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 export interface Meeting {
   id: string;
@@ -111,10 +111,10 @@ export function CopyLink({ link }: { link: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <button type="button" onClick={() => void copy()} className={button}>
+    <Button onClick={() => void copy()}>
       {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
       {t(copied ? 'meeting.copied' : 'meeting.copyLink')}
-    </button>
+    </Button>
   );
 }
 
@@ -154,15 +154,10 @@ export function ConferenceField({
           )}
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => make.mutate()}
-          disabled={make.isPending}
-          className={`${button} self-start`}
-        >
+        <Button onClick={() => make.mutate()} disabled={make.isPending} className="self-start">
           <Video size={14} aria-hidden />
           {t('meeting.add')}
-        </button>
+        </Button>
       )}
       {make.error && <p className="text-xs text-danger">{errorMessage(make.error, t)}</p>}
     </fieldset>

@@ -1,7 +1,7 @@
 import { BatteryCharging, Keyboard, Laptop, Timer } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import type { Lid, Power } from './api';
+import type { Lid, Power } from '../machines/contract';
 import { Page, Unread, useAction, useSetting } from './rows';
 import { Problem } from '../machines/parts';
 import { Picker } from '../dialogs';

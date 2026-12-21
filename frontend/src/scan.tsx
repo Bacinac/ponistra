@@ -12,10 +12,9 @@ import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { runJob } from './jobs';
-import { button, field, primaryButton } from './styles';
 import { errorMessage, type TreeNode } from './tree';
 import { useFilePicker } from './upload';
-import { IconButton } from './controls';
+import { Button, IconButton, Input } from './controls';
 
 type Point = [number, number];
 /** Top left first and on clockwise, each across and down the upright photo from 0 to 1. */
@@ -174,35 +173,34 @@ export function ScanDialog({ onClose, ...props }: Into & { onClose: () => void }
         )}
         <div className="flex flex-wrap gap-2">
           {touch && (
-            <button type="button" onClick={camera.open} className={primaryButton}>
+            <Button onClick={camera.open} tone="primary">
               <Camera size={16} aria-hidden />
               {t('scan.take')}
-            </button>
+            </Button>
           )}
-          <button type="button" onClick={photos.open} className={button}>
+          <Button onClick={photos.open}>
             <ImagePlus size={16} aria-hidden />
             {t('scan.add')}
-          </button>
+          </Button>
         </div>
         {shots.length > 0 && (
           <label className="flex flex-col gap-1 text-sm">
             {t('tree.name')}
-            <input
+            <Input
               required
               maxLength={196}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className={field}
             />
           </label>
         )}
         {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!ready || saving} className={primaryButton}>
+          <Button type="submit" disabled={!ready || saving} tone="primary">
             {saving && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
             {t(props.attached ? 'scan.attach' : 'scan.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

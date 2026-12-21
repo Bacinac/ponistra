@@ -41,10 +41,9 @@ import {
   MAIL_SPACINGS,
 } from './mailText';
 import { Menu, MenuItem } from './menu';
-import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { useFilePicker } from './upload';
-import { IconButton } from './controls';
+import { Button, IconButton, Input } from './controls';
 
 const { strong, em, underline, strike, font, size, color, link } = mailSchema.marks;
 const {
@@ -191,11 +190,11 @@ function LinkDialog({ view, onClose }: { view: EditorView; onClose: () => void }
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('link.text')}
-          <input value={text} onChange={(event) => setText(event.target.value)} className={field} />
+          <Input value={text} onChange={(event) => setText(event.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('link.href')}
-          <input
+          <Input
             autoFocus
             required
             value={href}
@@ -205,19 +204,18 @@ function LinkDialog({ view, onClose }: { view: EditorView; onClose: () => void }
               setInvalid(false);
             }}
             placeholder="https://"
-            className={field}
           />
         </label>
         {invalid && <p className="text-sm text-danger">{t('mail.linkInvalid')}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={!href.trim() || (text === initial.text && href === initial.href)}
-            className={primaryButton}
+            tone="primary"
           >
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

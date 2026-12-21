@@ -10,8 +10,8 @@ from difflib import SequenceMatcher
 
 from apps.content import blocks, styles
 from apps.content.blocks import Block, Note, Run, key_of
-from apps.content.formulas import column_name
 from apps.content.operations import PROPOSALS, REVIEWED, TEXTBLOCKS, WORDS
+from apps.engine.parse import column_name
 
 KINDS = {"bullet": "bullet item", "number": "numbered item", "check": "checklist item"}
 

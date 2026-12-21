@@ -7,10 +7,10 @@
     "passkeys.deleteWarning"
   ],
   "describes": {
-    "frontend/src/passkeys.tsx#Passkeys": "096a43ca5741",
+    "frontend/src/passkeys.tsx#Passkeys": "eb0ffe3a7874",
     "frontend/src/passkeys.tsx#makePasskey": "03489ef32741",
     "frontend/src/passkeys.tsx#passkeyMessage": "550819adffe2",
-    "frontend/src/auth.tsx#Due": "2279fe51e317",
+    "frontend/src/auth.tsx#Due": "a81b20f80478",
     "backend/apps/users/passkeys.py#passkeys": "502b2ff93291",
     "backend/apps/users/passkeys.py#passkey": "d60cb1bf87a7"
   }

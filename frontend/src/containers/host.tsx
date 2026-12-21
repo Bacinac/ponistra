@@ -9,8 +9,7 @@ import { Folded } from '../headed';
 import { useI18n } from '../i18n';
 import { Load } from '../machines/Load';
 import { PageHead } from '../pageHead';
-import { BackLink, Tabs } from '../controls';
-import { button } from '../styles';
+import { BackLink, Button, Tabs } from '../controls';
 import {
   dockerError,
   guestHost,
@@ -124,16 +123,10 @@ function Prunes({
   return (
     <div className="flex flex-wrap gap-2">
       {PRUNES[kind].map((each) => (
-        <button
-          key={each}
-          type="button"
-          className={button}
-          disabled={!prunable?.[each]}
-          onClick={() => onPrune(each)}
-        >
+        <Button key={each} disabled={!prunable?.[each]} onClick={() => onPrune(each)}>
           <Eraser size={16} aria-hidden />
           {t(`docker.prune.${each}`)}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -149,7 +142,7 @@ export function useHostParam() {
  * networks, what nothing uses removed one by one or pruned at once. A location's only for an administrator, a guest's for
  * who manages its machine (DT9). */
 export function DockerHostView() {
-  const { t, formatNumber, formatAmount } = useI18n();
+  const { t, tCount, formatNumber, formatAmount } = useI18n();
   const host = useHostParam();
   const admin = useSession().data?.user?.is_admin;
   const reached = useReached(host);
@@ -167,7 +160,7 @@ export function DockerHostView() {
     `Docker ${shown.version}`,
     shown.os,
     shown.arch,
-    shown.cpus && `${formatNumber(shown.cpus)} ${t('machine.cores')}`,
+    shown.cpus && tCount('machine.cores', shown.cpus),
     shown.memory && formatSpace(shown.memory, formatAmount),
   ];
   return (

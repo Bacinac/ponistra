@@ -43,10 +43,6 @@ def digest(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
-def challenge_of(verifier: str) -> str:
-    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-
-
 def allowed(application: Application, user) -> bool:
     """A computer's application lets in its managers alone (C4.20), whatever else a person is."""
     if not user.is_active:
@@ -190,11 +186,11 @@ def _exchanged(request, application: Application) -> Code:
     )
     if found is None or Code.objects.filter(pk=found.pk).delete()[0] != 1:
         raise Failed("invalid_grant")
-    verifier = request.POST.get("code_verifier", "")
+    challenge = tokens.challenge_of(request.POST.get("code_verifier", ""))
     if (
         found.expires_at < timezone.now()
         or found.redirect_uri != request.POST.get("redirect_uri")
-        or (found.challenge and not hmac.compare_digest(found.challenge, challenge_of(verifier)))
+        or (found.challenge and not hmac.compare_digest(found.challenge, challenge))
         or not allowed(application, found.user)
     ):
         raise Failed("invalid_grant")

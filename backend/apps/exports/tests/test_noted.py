@@ -11,8 +11,8 @@ from apps.blobs import store
 from apps.blobs.tests.test_blobs import content
 from apps.collab.models import Update
 from apps.documents.models import Node
-from apps.exports.xlsx import doc_of
 from apps.search.tests.test_search import pdf_bytes, upload_file
+from apps.versions.history import doc_of
 
 pytestmark = pytest.mark.django_db
 

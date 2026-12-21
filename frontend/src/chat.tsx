@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCheck,
-  Check,
+  CheckIcon,
   Ellipsis,
   Hash,
   Lock,
@@ -51,11 +51,11 @@ import { Badge } from './people';
 import { useMenuPress } from './press';
 import { EmojiDialog, ReactionItems, Reactions, type Reaction } from './reactions';
 import { Recipients } from './recipients';
-import { button, field, primaryButton, sideRow } from './styles';
+import { button } from './styles';
 import { errorMessage, type ListedNode } from './tree';
 import type { Person } from './mailData';
 import { SearchField } from './searchField';
-import { IconButton, IconLink } from './controls';
+import { Button, Check, IconButton, IconLink, Input, SideButton, TextArea } from './controls';
 
 interface Message {
   id: number;
@@ -301,14 +301,13 @@ export function Conversation({
           ) : (
             <>
               {pages.hasNextPage && (
-                <button
-                  type="button"
+                <Button
                   disabled={pages.isFetchingNextPage}
                   onClick={() => void pages.fetchNextPage()}
-                  className={`${button} mx-auto mb-2 flex`}
+                  className="mx-auto mb-2 flex"
                 >
                   {t('chat.earlier')}
-                </button>
+                </Button>
               )}
               {messages.length === 0 ? (
                 <p className="px-2 text-sm text-muted">{t('chat.empty')}</p>
@@ -874,9 +873,7 @@ function Composer({
         <p className="flex items-center gap-2 px-1 text-xs text-muted">
           <Pencil size={12} aria-hidden />
           <span className="flex-1">{t('chat.editing')}</span>
-          <button type="button" onClick={cancel} className={button}>
-            {t('tree.cancel')}
-          </button>
+          <Button onClick={cancel}>{t('tree.cancel')}</Button>
         </p>
       )}
       <AttachedChips attachments={attachments} />
@@ -902,7 +899,7 @@ function Composer({
           </div>
         )}
         {people && !editing && <AttachButton attachments={attachments} />}
-        <textarea
+        <TextArea
           ref={box}
           value={text}
           rows={1}
@@ -957,7 +954,7 @@ function Composer({
               submit();
             }
           }}
-          className={`${field} max-h-40 min-w-0 flex-1 resize-none text-sm field-sizing-content`}
+          className="max-h-40 min-w-0 flex-1 resize-none text-sm field-sizing-content"
         />
         <IconButton
           label={editing ? t('tree.save') : t('chat.send')}
@@ -1011,13 +1008,12 @@ function PeopleDialog({
         {titled && (
           <Labelled label={t('chat.groupTitle')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 type="text"
                 maxLength={200}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                className={field}
               />
             )}
           </Labelled>
@@ -1025,13 +1021,9 @@ function PeopleDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            disabled={people.length === 0 || save.isPending}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={people.length === 0 || save.isPending} tone="primary">
             {submitLabel}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -1087,38 +1079,30 @@ function ChannelDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('channel.name')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="text"
               maxLength={200}
               autoFocus
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={closed}
-            onChange={(event) => setClosed(event.target.checked)}
-          />
-          {t('channel.private')}
-        </label>
+        <Check
+          checked={closed}
+          onChange={(checked) => setClosed(checked)}
+          label={t('channel.private')}
+        />
         <Labelled label={t('channel.people')}>
           {(id) => <Recipients id={id} people={people} onChange={setPeople} source={COLLEAGUES} />}
         </Labelled>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            disabled={!title.trim() || save.isPending}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={!title.trim() || save.isPending} tone="primary">
             {t('channel.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -1142,9 +1126,9 @@ function ChannelList({ onNew, onClose }: { onNew: () => void; onClose: () => voi
       <div className="flex flex-col gap-3">
         <div className="flex gap-2">
           <SearchField autoFocus label={t('channel.filter')} value={typed} onChange={setTyped} />
-          <button type="button" onClick={onNew} className={primaryButton}>
+          <Button onClick={onNew} tone="primary">
             {t('channel.new')}
-          </button>
+          </Button>
         </div>
         {found.isPending ? (
           <Loading />
@@ -1164,7 +1148,7 @@ function ChannelList({ onNew, onClose }: { onNew: () => void; onClose: () => voi
                   <Hash size={16} aria-hidden className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1 truncate">{each.title}</span>
                   {each.joined && (
-                    <Check size={16} aria-label={t('channel.joined')} className="text-muted" />
+                    <CheckIcon size={16} aria-label={t('channel.joined')} className="text-muted" />
                   )}
                   <span className="shrink-0 text-xs text-muted">
                     {t('channel.members').replace('{count}', formatNumber(each.count))}
@@ -1185,10 +1169,10 @@ export function Channels() {
   const [open, setOpen] = useState<'list' | 'new' | null>(null);
   return (
     <>
-      <button type="button" onClick={() => setOpen('list')} className={sideRow}>
+      <SideButton onClick={() => setOpen('list')}>
         <Hash size={16} aria-hidden className="shrink-0 text-muted" />
         {t('channel.channels')}
-      </button>
+      </SideButton>
       {open === 'list' && (
         <ChannelList onNew={() => setOpen('new')} onClose={() => setOpen(null)} />
       )}
@@ -1336,15 +1320,14 @@ export function ConversationPage({ id }: { id: string }) {
             {t('meeting.join')}
           </MeetingLink>
         ) : (
-          <button
-            type="button"
+          <Button
             disabled={calling.isPending}
             onClick={() => calling.mutate(meetingWindow.ready())}
-            className={`${button} shrink-0`}
+            className="shrink-0"
           >
             <Video size={16} aria-hidden />
             <span className="sr-only sm:not-sr-only">{t('meeting.now')}</span>
-          </button>
+          </Button>
         )}
         {kind !== 'direct' && (joined || removable) && (
           <ActionsMenu>
@@ -1383,14 +1366,14 @@ export function ConversationPage({ id }: { id: string }) {
         onThread={channel ? setThread : undefined}
         instead={
           joined ? undefined : (
-            <button
-              type="button"
+            <Button
               disabled={joining.isPending}
               onClick={() => joining.mutate()}
-              className={`${primaryButton} self-center`}
+              tone="primary"
+              className="self-center"
             >
               {t('channel.join')}
-            </button>
+            </Button>
           )
         }
       />

@@ -8,8 +8,8 @@
     "tasks.from.message"
   ],
   "describes": {
-    "frontend/src/tasks.tsx#TaskDialog": "4eb3c3037204",
-    "frontend/src/tasks.tsx#TaskRow": "124f96db1c19",
+    "frontend/src/tasks.tsx#TaskDialog": "aa67e23b7697",
+    "frontend/src/tasks.tsx#TaskRow": "95bf133ea453",
     "frontend/src/tasks.tsx#groupOf": "a211154a6d4e",
     "frontend/src/tasks.tsx#List": "a7eadf229263",
     "frontend/src/tasks.tsx#TaskList": "78d957018908",

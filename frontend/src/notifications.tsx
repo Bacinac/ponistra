@@ -17,9 +17,9 @@ import {
   type PushState,
   type Subscribed,
 } from './push';
-import { button } from './styles';
 import { Headed } from './headed';
 import { errorMessage } from './tree';
+import { Button, Check } from './controls';
 
 interface Setting {
   on: boolean;
@@ -94,25 +94,15 @@ export function Notifications() {
         action={
           offered &&
           (on ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => turnOff.mutate()}
-              className={button}
-            >
+            <Button disabled={busy} onClick={() => turnOff.mutate()}>
               <BellOff size={16} aria-hidden />
               {t('notifications.disable')}
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              disabled={busy || !state.isSuccess}
-              onClick={() => turnOn.mutate()}
-              className={button}
-            >
+            <Button disabled={busy || !state.isSuccess} onClick={() => turnOn.mutate()}>
               <BellRing size={16} aria-hidden />
               {t('notifications.enable')}
-            </button>
+            </Button>
           ))
         }
       >
@@ -123,10 +113,10 @@ export function Notifications() {
           heading={t('notifications.installTitle')}
           action={
             install.offered && (
-              <button type="button" onClick={() => void askToInstall()} className={button}>
+              <Button onClick={() => void askToInstall()}>
                 <Download size={16} aria-hidden />
                 {t('notifications.install')}
-              </button>
+              </Button>
             )
           }
         >
@@ -173,15 +163,10 @@ export function Notifications() {
                   </td>
                   <td className={`${cell} text-right whitespace-nowrap`}>
                     {!browser.current && (
-                      <button
-                        type="button"
-                        disabled={remove.isPending}
-                        onClick={() => remove.mutate(browser)}
-                        className={button}
-                      >
+                      <Button disabled={remove.isPending} onClick={() => remove.mutate(browser)}>
                         <Trash2 size={16} aria-hidden />
                         {t('notifications.remove')}
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -213,15 +198,12 @@ function InstallationSetting() {
 
   return (
     <Headed heading={t('notifications.setting')}>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={setting.data?.on ?? false}
-          disabled={!setting.isSuccess || change.isPending}
-          onChange={(event) => change.mutate(event.target.checked)}
-        />
-        {t('notifications.settingOn')}
-      </label>
+      <Check
+        checked={setting.data?.on ?? false}
+        disabled={!setting.isSuccess || change.isPending}
+        onChange={(checked) => change.mutate(checked)}
+        label={t('notifications.settingOn')}
+      />
       {setting.data?.changed_by && setting.data.changed_at && (
         <p className="text-sm text-muted">
           {t('notifications.settingChanged')}: {setting.data.changed_by.name},{' '}

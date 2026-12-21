@@ -2,10 +2,10 @@ import type { EditorView } from 'prosemirror-view';
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import { textblocks } from './blocks';
 import { LEADERS, stopsOf, TAB_KINDS, type Leader, type TabKind, type TabStop } from './schema';
 import { near, retab } from './stops';
+import { Button, Input, OptionButton } from '../controls';
 
 /** Word's Tabs dialog: the first selected paragraph's stops, set and cleared by their position,
  * then done to every selected paragraph. */
@@ -67,7 +67,7 @@ export function TabStopsDialog({
         <div className="flex flex-col gap-1">
           <Labelled label={t('tabStops.position')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 autoFocus
                 type="number"
@@ -79,7 +79,6 @@ export function TabStopsDialog({
                 onChange={(event) => setPosition(event.target.value)}
                 aria-invalid={typed && !valid}
                 aria-describedby="tab-stops-note"
-                className={field}
               />
             )}
           </Labelled>
@@ -117,14 +116,13 @@ export function TabStopsDialog({
             >
               {stops.map((stop) => (
                 <li key={stop.at}>
-                  <button
-                    type="button"
+                  <OptionButton
                     aria-pressed={stop === chosen}
                     onClick={() => choose(stop)}
-                    className="flex w-full rounded px-2 py-1.5 text-left text-sm hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold"
+                    className="text-sm"
                   >
                     {described(stop)}
-                  </button>
+                  </OptionButton>
                 </li>
               ))}
             </ul>
@@ -133,36 +131,21 @@ export function TabStopsDialog({
           <p className="text-sm text-muted">{t('tabStops.none')}</p>
         )}
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!valid}
-            onClick={() => setStops(withTyped())}
-            className={button}
-          >
+          <Button disabled={!valid} onClick={() => setStops(withTyped())}>
             {t('tabStops.set')}
-          </button>
-          <button
-            type="button"
-            disabled={!chosen}
-            onClick={() => clear(stops.filter((stop) => stop !== chosen))}
-            className={button}
-          >
+          </Button>
+          <Button disabled={!chosen} onClick={() => clear(stops.filter((stop) => stop !== chosen))}>
             {t('tabStops.clear')}
-          </button>
-          <button
-            type="button"
-            disabled={!stops.length}
-            onClick={() => clear([])}
-            className={button}
-          >
+          </Button>
+          <Button disabled={!stops.length} onClick={() => clear([])}>
             {t('tabStops.clearAll')}
-          </button>
+          </Button>
         </div>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={typed && !valid} className={primaryButton}>
+          <Button type="submit" disabled={typed && !valid} tone="primary">
             {t('styles.apply')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

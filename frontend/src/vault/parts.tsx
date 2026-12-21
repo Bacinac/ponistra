@@ -1,8 +1,7 @@
 import { Check, Copy, Download, Eye, EyeOff, FileKey2, KeyRound, StickyNote } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
-import { IconButton } from '../controls';
+import { Button, IconButton, Input } from '../controls';
 
 const CLEARED = 30_000;
 export const KIND_ICONS = { login: KeyRound, note: StickyNote, mailkey: FileKey2 };
@@ -108,27 +107,21 @@ export function CodeShown({ code, note }: { code: string; note: string }) {
         {code}
       </p>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => void navigator.clipboard.writeText(code)}
-          className={button}
-        >
+        <Button onClick={() => void navigator.clipboard.writeText(code)}>
           <Copy size={16} aria-hidden />
           {t('health.kit.copy')}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           onClick={() =>
             saved(
               new Blob([text], { type: 'text/plain' }),
               `ponistra-${location.host}-vault-code.txt`,
             )
           }
-          className={button}
         >
           <Download size={16} aria-hidden />
           {t('health.kit.download')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -167,7 +160,7 @@ export function NewPassword({
       <div className="flex flex-col gap-1 text-sm">
         <label htmlFor={id}>{t('vault.password.new')}</label>
         <span className="flex items-center gap-1">
-          <input
+          <Input
             id={id}
             type={shown ? 'text' : 'password'}
             autoComplete="new-password"
@@ -176,7 +169,7 @@ export function NewPassword({
             onChange={(event) => setPassword(event.target.value)}
             aria-invalid={short}
             aria-describedby={`${id}-hint`}
-            className={`${field} min-w-0 flex-1`}
+            className="min-w-0 flex-1"
           />
           <RevealButton shown={shown} onToggle={() => setShown(!shown)} />
         </span>
@@ -186,27 +179,22 @@ export function NewPassword({
       </div>
       <label className="flex flex-col gap-1 text-sm">
         {t('vault.password.again')}
-        <input
+        <Input
           type={shown ? 'text' : 'password'}
           autoComplete="new-password"
           required
           value={again}
           onChange={(event) => setAgain(event.target.value)}
           aria-invalid={differs}
-          className={field}
         />
         {differs && <span className="text-xs text-danger">{t('vault.password.differs')}</span>}
       </label>
       {children}
       {error}
       <div className="flex justify-end gap-2">
-        <button
-          type="submit"
-          disabled={pending || short || differs || !password}
-          className={primaryButton}
-        >
+        <Button type="submit" disabled={pending || short || differs || !password} tone="primary">
           {submitLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );

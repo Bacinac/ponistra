@@ -17,7 +17,7 @@
     "slash.none"
   ],
   "describes": {
-    "frontend/src/DocumentPage.tsx#OpenDocument": "04775bc2b3dc",
+    "frontend/src/DocumentPage.tsx#OpenDocument": "a55868b5c047",
     "frontend/src/editor/Editor.tsx#LiveEditor": "619857ff4ac2",
     "frontend/src/editor/Editor.tsx#EditorMenu": "058536564d67",
     "frontend/src/editor/Toolbar.tsx#Toolbar": "916209e83885",

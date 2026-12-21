@@ -9,9 +9,9 @@ import { Loaded, Loading, Lobby, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem } from './menu';
 import { AdminFrame } from './settings';
-import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
+import { Button, Input, TextArea } from './controls';
 
 /** An application that signs its users in with this installation (D38). */
 interface Application {
@@ -81,9 +81,9 @@ export function AuthorizePage() {
         {failure ? <p className="text-danger">{errorMessage(failure, t)}</p> : <Loading />}
         {signIn.isError && (
           <div className="flex justify-end">
-            <button type="button" onClick={() => mutate()} className={primaryButton}>
+            <Button onClick={() => mutate()} tone="primary">
               {t('identity.continue')}
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -175,23 +175,22 @@ function ApplicationDialog({
         <form onSubmit={submit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('identity.name')}
-            <input
+            <Input
               type="text"
               required
               maxLength={150}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('identity.redirects')}
-            <textarea
+            <TextArea
               required
               rows={3}
               value={redirects}
               onChange={(event) => setRedirects(event.target.value)}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
           </label>
           <Picker
@@ -203,9 +202,9 @@ function ApplicationDialog({
           {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+            <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
               {t(application ? 'tree.save' : 'tree.create')}
-            </button>
+            </Button>
           </div>
         </form>
       )}

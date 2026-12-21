@@ -45,9 +45,8 @@ import {
 } from './search';
 import { useTaskActions } from './tasks';
 import { useTranslator } from './sentence';
-import { button, field, primaryButton } from './styles';
 import { errorMessage, PlaceLink, useNode } from './tree';
-import { IconButton } from './controls';
+import { Button, IconButton, Input } from './controls';
 
 const MOST = 50;
 
@@ -67,10 +66,10 @@ function AddFilter({
     <Menu
       align="start"
       trigger={
-        <button type="button" className={`${button} py-1`}>
+        <Button className="py-1">
           <Plus size={14} aria-hidden />
           {t('search.filter.add')}
-        </button>
+        </Button>
       }
     >
       <MenuSub icon={Shapes} label={t('search.kind')}>
@@ -221,18 +220,18 @@ export function SearchPage() {
           }}
           className="flex gap-2"
         >
-          <input
+          <Input
             type="search"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             aria-label={t('search.label')}
             placeholder={t('search.placeholder')}
-            className={`${field} min-w-0 flex-1`}
+            className="min-w-0 flex-1"
           />
-          <button type="submit" disabled={translator.pending} className={primaryButton}>
+          <Button type="submit" disabled={translator.pending} tone="primary">
             <Search size={16} aria-hidden />
             <span className="sr-only sm:not-sr-only">{t('search.label')}</span>
-          </button>
+          </Button>
         </form>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">

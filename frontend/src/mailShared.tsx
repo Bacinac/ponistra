@@ -23,8 +23,9 @@ import { RemoveButton } from './mailParts';
 import { ContextMenuArea, MenuItem } from './menu';
 import { Badge, granteeName } from './people';
 import { useMenuPress } from './press';
-import { button, sideRow } from './styles';
+import { sideRow } from './styles';
 import { errorMessage, type Grantee, type Role } from './tree';
+import { Button, Select } from './controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];
 
@@ -133,7 +134,7 @@ function SharingDialog({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => 
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {granteeName(grant.grantee, t)}
                 </span>
-                <select
+                <Select
                   value={grant.role}
                   aria-label={t('access.role')}
                   disabled={give.isPending}
@@ -144,14 +145,14 @@ function SharingDialog({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => 
                       role: event.target.value as Role,
                     })
                   }
-                  className="rounded border border-line bg-surface px-1 py-1 text-sm"
+                  density="row"
                 >
                   {ROLES.map((role) => (
                     <option key={role} value={role} disabled={last && role !== 'own'}>
                       {t(`access.role.${role}`)}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <RemoveButton
                   label={`${t('access.remove')} ${granteeName(grant.grantee, t)}`}
                   disabled={take.isPending || last}
@@ -163,9 +164,7 @@ function SharingDialog({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => 
         </ul>
       )}
       <div className="flex justify-end">
-        <button type="button" onClick={onClose} className={button}>
-          {t('frame.close')}
-        </button>
+        <Button onClick={onClose}>{t('frame.close')}</Button>
       </div>
     </Modal>
   );
@@ -256,10 +255,10 @@ export function Mailboxes({ accounts }: { accounts: () => ReactNode }) {
     <Headed
       heading={t('mail.mailboxes')}
       action={
-        <button type="button" onClick={() => setMaking(true)} className={button}>
+        <Button onClick={() => setMaking(true)}>
           <Users size={16} aria-hidden />
           {t('mail.mailboxNew')}
-        </button>
+        </Button>
       }
     >
       {listed.data.mailboxes.map((mailbox) => (

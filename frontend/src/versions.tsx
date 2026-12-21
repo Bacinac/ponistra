@@ -9,7 +9,6 @@ import { Addressed, Frame, Loading, Missing, Panel } from './frame';
 import { useI18n } from './i18n';
 import { ContextMenuArea, MenuItem, MenuSeparator } from './menu';
 import { useMenuPress } from './press';
-import { button, primaryButton } from './styles';
 import { outlineStore, TabList, tabHref, useFound } from './tabs';
 import type { User } from './auth';
 import {
@@ -24,6 +23,7 @@ import {
   type Tab,
   type TreeNode,
 } from './tree';
+import { Button } from './controls';
 
 const SavedEditor = lazy(() =>
   import('./editor/Editor').then((module) => ({ default: module.SavedEditor })),
@@ -154,9 +154,9 @@ export function CompareDialog({
         )}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!version} className={primaryButton}>
+          <Button type="submit" disabled={!version} tone="primary">
             {t('compare.run')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -187,15 +187,14 @@ export function VersionsPanel({
 
   return (
     <Panel title={t('version.list')} onClose={onClose}>
-      <button
-        type="button"
+      <Button
         disabled={!writable}
-        className={`${button} justify-center`}
+        className="justify-center"
         onClick={() => setDialog({ type: 'save' })}
       >
         <Save size={16} aria-hidden />
         {t('version.save')}
-      </button>
+      </Button>
       {versions.isPending ? (
         <Loading />
       ) : versions.isError ? (
@@ -317,15 +316,10 @@ function OpenVersion({ versionId }: { versionId: string }) {
         root={root}
         after={[{ title: text.name(version) }]}
         actions={
-          <button
-            type="button"
-            disabled={!covers(role, 'edit')}
-            className={button}
-            onClick={() => setRestoring(true)}
-          >
+          <Button disabled={!covers(role, 'edit')} onClick={() => setRestoring(true)}>
             <RotateCcw size={16} aria-hidden />
             <span className="sr-only sm:not-sr-only">{t('version.restore')}</span>
-          </button>
+          </Button>
         }
         side={
           <TabList

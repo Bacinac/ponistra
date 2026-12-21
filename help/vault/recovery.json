@@ -11,10 +11,10 @@
     "vault.unrecoverable"
   ],
   "describes": {
-    "frontend/src/vault/settings.tsx#SettingsDialog": "c616b1eff984",
+    "frontend/src/vault/settings.tsx#SettingsDialog": "d308a0ecc311",
     "frontend/src/vault/page.tsx#Locked": "93b416e9f79b",
-    "frontend/src/vault/unlock.tsx#UnlockForm": "310343f26d1d",
-    "frontend/src/vault/page.tsx#VaultOpen": "6fb27014c4bb",
+    "frontend/src/vault/unlock.tsx#UnlockForm": "971387df91bf",
+    "frontend/src/vault/page.tsx#VaultOpen": "d404acc4eca7",
     "frontend/src/vault/state.tsx#withCode": "c9beadf527f1",
     "frontend/src/vault/state.tsx#addPasskey": "3f4933e79042",
     "frontend/src/vault/state.tsx#renewCode": "525ea95ce414",

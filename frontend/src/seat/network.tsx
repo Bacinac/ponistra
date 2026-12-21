@@ -3,7 +3,8 @@ import { Cable, CircleCheck, ExternalLink, Globe, TriangleAlert, Wifi } from 'lu
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { primaryButton } from '../styles';
-import { EVERY, read, type Cause, type Interface, type Status } from './api';
+import type { Cause, SeatInterface, SeatNetwork } from '../machines/contract';
+import { EVERY, read } from './api';
 import { failure } from './failure';
 import { Page } from './rows';
 import { WifiSection } from './wifi';
@@ -13,7 +14,7 @@ const NETWORK = ['seat', 'network'] as const;
 export function useStatus() {
   return useQuery({
     queryKey: NETWORK,
-    queryFn: () => read<Status>('network'),
+    queryFn: () => read<SeatNetwork>('network'),
     refetchInterval: EVERY,
     retry: false,
   });
@@ -52,7 +53,7 @@ function host(address: string | undefined): string {
   }
 }
 
-function Link({ link }: { link: Interface }) {
+function Link({ link }: { link: SeatInterface }) {
   const { t } = useI18n();
   const Icon = link.wireless ? Wifi : Cable;
   // Link-local addresses come with every link and tell nothing about the network.
@@ -74,7 +75,7 @@ function Link({ link }: { link: Interface }) {
 }
 
 /** Why Ponistra has not opened, with what the person at the seat can do about it. */
-export function Reason({ status }: { status: UseQueryResult<Status, Error> }) {
+export function Reason({ status }: { status: UseQueryResult<SeatNetwork, Error> }) {
   const { t } = useI18n();
   if (status.error && !status.data) {
     return (

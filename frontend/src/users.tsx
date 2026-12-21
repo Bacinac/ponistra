@@ -35,10 +35,10 @@ import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import type { GroupRef } from './people';
 import { Headed } from './headed';
-import { button, compactField, dangerButton, field, primaryButton } from './styles';
 import { errorMessage, TREE, type Role } from './tree';
 import { ProvidersSection } from './identityProviders';
 import { RecoverDialog, RecoverySection } from './vault/admin';
+import { Button, Check, type FieldType, Input, Select } from './controls';
 
 interface Account {
   id: number;
@@ -227,17 +227,20 @@ function AccountDialog({
     save.mutate(undefined, { onSuccess: onClose });
   }
 
-  const text = (name: 'first_name' | 'last_name' | 'email', label: string, type = 'text') => (
+  const text = (
+    name: 'first_name' | 'last_name' | 'email',
+    label: string,
+    type: FieldType = 'text',
+  ) => (
     <label className="flex flex-col gap-1 text-sm">
       {label}
-      <input
+      <Input
         type={type}
         required={name === 'email'}
         disabled={kept}
         maxLength={name === 'email' ? 254 : 150}
         value={form[name]}
         onChange={(event) => set({ [name]: event.target.value })}
-        className={field}
       />
     </label>
   );
@@ -252,7 +255,7 @@ function AccountDialog({
         {text('email', t('auth.email'), 'email')}
         <label className="flex flex-col gap-1 text-sm">
           {t(account ? 'password.new' : 'auth.password')}
-          <input
+          <Input
             type="password"
             autoComplete="new-password"
             required={!account}
@@ -260,25 +263,20 @@ function AccountDialog({
             placeholder={account?.kept_by ?? (account ? t('users.keepPassword') : undefined)}
             value={form.password}
             onChange={(event) => set({ password: event.target.value })}
-            className={field}
           />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.is_admin}
-            disabled={account?.id === me?.id}
-            onChange={(event) => set({ is_admin: event.target.checked })}
-          />
-          {t('users.admin')}
-        </label>
+        <Check
+          checked={form.is_admin}
+          disabled={account?.id === me?.id}
+          onChange={(checked) => set({ is_admin: checked })}
+          label={t('users.admin')}
+        />
         {groups.length > 0 && (
           <fieldset className="flex flex-col gap-1 text-sm">
             <legend className="mb-1">{t('access.groups')}</legend>
             {groups.map((group) => (
               <label key={group.id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
+                <Check
                   checked={form.groups.has(group.id)}
                   disabled={!!group.kept_by}
                   onChange={() => toggle(group.id)}
@@ -291,9 +289,9 @@ function AccountDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t(account ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -329,24 +327,20 @@ function EraseDialog({
         </p>
         <label className="flex flex-col gap-1 text-sm">
           {t('users.heir')}
-          <select
-            value={heir ?? ''}
-            onChange={(event) => setHeir(Number(event.target.value))}
-            className={field}
-          >
+          <Select value={heir ?? ''} onChange={(event) => setHeir(Number(event.target.value))}>
             {heirs.map((each) => (
               <option key={each.id} value={each.id}>
                 {each.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {erase.isError && <p className="text-sm text-danger">{errorMessage(erase.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={erase.isPending} className={dangerButton}>
+          <Button type="submit" disabled={erase.isPending} tone="danger">
             {t('users.erase')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -405,12 +399,11 @@ function CompanyDialog({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.name')}
-          <input
+          <Input
             required
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            className={field}
           />
         </label>
         <fieldset className="flex flex-col gap-2 text-sm">
@@ -418,10 +411,9 @@ function CompanyDialog({
           {audience.map(([group, name]) => (
             <label key={group ?? 'everyone'} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate">{name}</span>
-              <select
+              <Select
                 value={roles.get(group) ?? ''}
                 onChange={(event) => choose(group, event.target.value)}
-                className={field}
               >
                 <option value="">{t('company.noRole')}</option>
                 {ROLES.map((role) => (
@@ -429,16 +421,15 @@ function CompanyDialog({
                     {t(`access.role.${role}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ))}
         </fieldset>
         {kind.confinable && (
           <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
+            <Check
               checked={confined}
-              onChange={(event) => setConfined(event.target.checked)}
+              onChange={(checked) => setConfined(checked)}
               className="mt-0.5"
             />
             <span className="flex flex-col">
@@ -450,13 +441,13 @@ function CompanyDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={save.isPending || ![...roles.values()].includes('own')}
-            className={primaryButton}
+            tone="primary"
           >
             {t(place ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -491,10 +482,10 @@ function CompanySection({
     <Headed
       heading={t(kind.labels.title)}
       action={
-        <button type="button" className={button} onClick={() => onEdit()}>
+        <Button onClick={() => onEdit()}>
           <FolderPlus size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t(kind.labels.new)}</span>
-        </button>
+        </Button>
       }
     >
       {places.isError && <p className="text-sm text-danger">{errorMessage(places.error, t)}</p>}
@@ -572,18 +563,18 @@ function WhoPolicySection({ rule }: { rule: 'outside' | 'locations' }) {
     <Headed heading={t(`policy.${rule}.title`)}>
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {t(`policy.${rule}`)}
-        <select
+        <Select
           value={policy.data?.[rule] ?? ''}
           disabled={!policy.isSuccess || change.isPending}
           onChange={(event) => change.mutate(event.target.value as Outside)}
-          className={compactField}
+          density="compact"
         >
           {OUTSIDE.map((option) => (
             <option key={option} value={option}>
               {t(`policy.outside.${option}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
     </Headed>
@@ -607,37 +598,31 @@ function PolicySection() {
     <Headed icon={Lock} heading={t('policy.title')}>
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {t('policy.passkeys')}
-        <select
+        <Select
           value={policy.data?.passkeys ?? ''}
           disabled={!policy.isSuccess || change.isPending}
           onChange={(event) => change.mutate({ passkeys: event.target.value as Passkeys })}
-          className={compactField}
+          density="compact"
         >
           {PASSKEYS.map((option) => (
             <option key={option} value={option}>
               {t(`policy.passkeys.${option}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={policy.data?.second_factor ?? false}
-          disabled={!policy.isSuccess || change.isPending}
-          onChange={(event) => change.mutate({ second_factor: event.target.checked })}
-        />
-        {t('policy.secondFactor')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={policy.data?.opening ?? false}
-          disabled={!policy.isSuccess || change.isPending}
-          onChange={(event) => change.mutate({ opening: event.target.checked })}
-        />
-        {t('policy.opening')}
-      </label>
+      <Check
+        checked={policy.data?.second_factor ?? false}
+        disabled={!policy.isSuccess || change.isPending}
+        onChange={(checked) => change.mutate({ second_factor: checked })}
+        label={t('policy.secondFactor')}
+      />
+      <Check
+        checked={policy.data?.opening ?? false}
+        disabled={!policy.isSuccess || change.isPending}
+        onChange={(checked) => change.mutate({ opening: checked })}
+        label={t('policy.opening')}
+      />
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
     </Headed>
   );
@@ -683,10 +668,10 @@ function Directory({ accounts }: { accounts: Accounts }) {
     <AdminFrame
       title={t('users.title')}
       actions={
-        <button type="button" className={button} onClick={() => setDialog({ type: 'group' })}>
+        <Button onClick={() => setDialog({ type: 'group' })}>
           <Users size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('users.newGroup')}</span>
-        </button>
+        </Button>
       }
       primary={
         <PrimaryAction

@@ -18,7 +18,6 @@ import { Loading, Panel } from '../frame';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { ColorChoice, WidthChoice, type Pen } from '../pen';
-import { button, smallField } from '../styles';
 import {
   centred,
   mirroredDown,
@@ -37,7 +36,7 @@ import {
 } from './edits';
 import { shownSize } from './ImageView';
 import type { ImageRoom, Kept } from './room';
-import { IconButton } from '../controls';
+import { Button, IconButton, Select, Slider } from '../controls';
 
 const RATIO_LABELS = new Map<Ratio, string>([
   [1, '1:1'],
@@ -162,52 +161,47 @@ export function EditPanel({
         <IconButton label={t('command.redo')} disabled={!kept.redoable} onClick={room.redo}>
           <Redo2 size={16} aria-hidden />
         </IconButton>
-        <button
-          type="button"
+        <Button
           disabled={!altered}
           onClick={() => {
             onCropping(undefined);
             room.reset();
           }}
-          className={`${button} ml-auto`}
+          className="ml-auto"
         >
           {t('image.reset')}
-        </button>
+        </Button>
       </div>
 
       <Section title={t('image.cropping')}>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
+          <Button
             aria-pressed={cropping !== undefined}
             onClick={() => {
               onTool(null);
               onCropping(cropping === undefined ? null : undefined);
             }}
-            className={`${button} aria-pressed:bg-selected`}
+            className="aria-pressed:bg-selected"
           >
             <Crop size={16} aria-hidden />
             {t('image.crop')}
-          </button>
+          </Button>
           {edits.crop && (
-            <button type="button" onClick={() => room.change({ crop: null })} className={button}>
-              {t('image.uncrop')}
-            </button>
+            <Button onClick={() => room.change({ crop: null })}>{t('image.uncrop')}</Button>
           )}
         </div>
         {cropping !== undefined && (
           <div role="radiogroup" aria-label={t('image.ratio')} className="flex flex-wrap gap-1">
             {RATIOS.map((ratio) => (
-              <button
+              <Button
                 key={String(ratio)}
-                type="button"
                 role="radio"
                 aria-checked={cropping === ratio}
                 onClick={() => ratioChosen(ratio)}
-                className={`${button} aria-checked:bg-selected`}
+                className="aria-checked:bg-selected"
               >
                 {RATIO_LABELS.get(ratio) ?? t('image.ratio.free')}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -227,13 +221,13 @@ export function EditPanel({
       </Section>
 
       <Section title={t('explorer.size')}>
-        <select
+        <Select
           aria-label={t('explorer.size')}
           value={edits.side ?? ''}
           onChange={(event) =>
             room.change({ side: event.target.value ? Number(event.target.value) : null })
           }
-          className={smallField}
+          density="small"
         >
           <option value="">{`${t('image.side.original')} (${dimensions(cropped)})`}</option>
           {sides.map((side) => (
@@ -241,7 +235,7 @@ export function EditPanel({
               {t('image.side.at').replace('{side}', formatNumber(side))}
             </option>
           ))}
-        </select>
+        </Select>
         <p className="text-sm text-muted">
           {t('image.result').replace('{size}', dimensions(result))}
         </p>
@@ -251,13 +245,12 @@ export function EditPanel({
         {TONES.map((tone) => (
           <label key={tone} className="flex items-center gap-2 text-sm">
             <span className="w-24">{t(`image.${tone}`)}</span>
-            <input
-              type="range"
+            <Slider
               min={0}
               max={2}
               step={0.01}
               value={edits[tone]}
-              onChange={(event) => onToning({ [tone]: Number(event.target.value) })}
+              onChange={(value) => onToning({ [tone]: value })}
               onPointerUp={toned(tone)}
               onKeyUp={toned(tone)}
               onBlur={toned(tone)}
@@ -302,9 +295,9 @@ export function EditPanel({
         )}
       </Section>
 
-      <button type="button" disabled={!altered} onClick={onSave} className={`${button} self-start`}>
+      <Button disabled={!altered} onClick={onSave} className="self-start">
         {save}
-      </button>
+      </Button>
       {failure && (
         <p role="alert" className="text-sm text-danger">
           {failure}

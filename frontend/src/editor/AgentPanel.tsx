@@ -3,11 +3,10 @@ import { LoaderCircle, MessageSquarePlus, SendHorizontal, Square, Undo2 } from '
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Panel } from '../frame';
 import { useI18n } from '../i18n';
-import { button, field } from '../styles';
 import { codeText, errorMessage } from '../tree';
 import { conversationOf, useAgent, type Turn } from './agent';
 import { stopRun, undoRun, UNDER_WAY } from './runs';
-import { IconButton } from '../controls';
+import { Button, IconButton, TextArea } from '../controls';
 
 const UNDOABLE: ReadonlySet<Turn['state']> = new Set(['done', 'stopped', 'interrupted']);
 const WATCH_EVERY = 2000;
@@ -77,15 +76,14 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
   return (
     <Panel title={t('agent.title')} onClose={onClose}>
       <div className="flex justify-end">
-        <button
-          type="button"
+        <Button
           onClick={fresh}
           disabled={busy || !turns.length}
-          className={`${button} flex items-center gap-2`}
+          className="flex items-center gap-2"
         >
           <MessageSquarePlus size={16} aria-hidden />
           {t('agent.new')}
-        </button>
+        </Button>
       </div>
       <ol className="flex flex-col gap-3">
         {turns.map((turn) => (
@@ -109,7 +107,7 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
         <label className="sr-only" htmlFor="agent-request">
           {t('agent.request')}
         </label>
-        <textarea
+        <TextArea
           id="agent-request"
           rows={2}
           maxLength={4000}
@@ -118,7 +116,7 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) submit(event);
           }}
-          className={`${field} min-h-16 flex-1 resize-none`}
+          className="min-h-16 flex-1 resize-none"
         />
         <IconButton
           label={t('agent.send')}
@@ -152,10 +150,10 @@ function TurnOf({
         <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />
         <span className="flex-1">{t('run.writing')}</span>
         {turn.state === 'running' && (
-          <button type="button" onClick={onStop} className={`${button} flex items-center gap-2`}>
+          <Button onClick={onStop} className="flex items-center gap-2">
             <Square size={14} aria-hidden />
             {t('run.stop')}
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -167,23 +165,19 @@ function TurnOf({
       {last && turn.state === 'done' && turn.offers.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {turn.offers.map((offer) => (
-            <button key={offer} type="button" onClick={() => onChoose(offer)} className={button}>
+            <Button key={offer} onClick={() => onChoose(offer)}>
               {offer}
-            </button>
+            </Button>
           ))}
         </div>
       )}
       {turn.state === 'undone' && <p className="text-muted">{t('agent.undone')}</p>}
       {turn.state === 'stopped' && <p className="text-muted">{t('run.stopped')}</p>}
       {turn.changed && UNDOABLE.has(turn.state) && (
-        <button
-          type="button"
-          onClick={onUndo}
-          className={`${button} flex items-center gap-2 self-start`}
-        >
+        <Button onClick={onUndo} className="flex items-center gap-2 self-start">
           <Undo2 size={14} aria-hidden />
           {t('agent.undo')}
-        </button>
+        </Button>
       )}
     </div>
   );

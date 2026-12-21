@@ -12,6 +12,6 @@
     "backend/apps/mail/acting.py#proposed": "b10c340268b6",
     "backend/apps/mail/acting.py#triaged_into": "938b6f6e6255",
     "backend/apps/mail/views.py#message_action": "526685ca1fb7",
-    "frontend/src/mailTriage.tsx#TriageDialog": "13da9f797f05"
+    "frontend/src/mailTriage.tsx#TriageDialog": "04bdece67da1"
   }
 }

@@ -192,7 +192,7 @@ const guest = (extra: object = {}) => ({
   addresses: null,
   processes: 0,
   snapshots: 0,
-  snapshot_policy: '',
+  keep: null,
   ...extra,
 });
 

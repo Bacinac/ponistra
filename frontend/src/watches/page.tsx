@@ -7,7 +7,6 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { StateDot } from '../machines/Line';
 import { Fact, Facts } from '../machines/parts';
-import { button } from '../styles';
 import {
   dotOf,
   lasting,
@@ -24,6 +23,7 @@ import {
 } from './data';
 import { WatchDialog } from './form';
 import { Copied, Outages, RemoveWatches, WatchHead } from './parts';
+import { Button } from '../controls';
 
 type Listed = Address | Tunnel | Job;
 
@@ -69,10 +69,10 @@ export function WatchList() {
       <Headed
         heading={t('watches.title')}
         action={
-          <button type="button" className={button} onClick={() => setAdding(true)}>
+          <Button onClick={() => setAdding(true)}>
             <Plus size={16} aria-hidden />
             <span className="sr-only sm:not-sr-only">{t('watches.new')}</span>
-          </button>
+          </Button>
         }
       >
         {failure && (

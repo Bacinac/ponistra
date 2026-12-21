@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
 from apps.blobs import store
-from apps.computers.models import Computer, Person, SeatCode
+from apps.computers.models import Computer, Manager, Person, SeatCode
 from apps.computers.tests.test_computers import DESKTOP, administrator, enrolled, signed
 from apps.core.sealed import opened, seal
 from apps.documents.models import Node
@@ -90,7 +90,10 @@ def test_a_workstation_checks_the_password_of_its_people_alone(desk):
         "name": "Ana Anić",
         "second_factor": False,
         "workspace": False,
+        "computers": False,
     }
+    Manager.objects.create(computer=Computer.objects.get(), user=ana.user)
+    assert verified(token, account="ana@example.com", password=PASSWORD).json()["computers"] is True
     Computer.objects.update(facts={})
     assert verified(token, account="ana@example.com", password=PASSWORD).status_code == 404
 

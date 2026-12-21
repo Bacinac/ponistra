@@ -8,7 +8,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/mail.tsx#RuleDialog": "6c02500ef9d8",
+    "frontend/src/mail.tsx#RuleDialog": "4bc9a035c49a",
     "frontend/src/mail.tsx#MailSettings": "e531de9ce2f3",
     "backend/apps/mail/sorting.py#arriving": "6d475a52927d",
     "backend/apps/mail/sorting.py#_deciding": "6f89df7fd2b4",

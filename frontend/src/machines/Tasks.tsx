@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
-import { useTasks, type Task } from './api';
+import { useTasks } from './api';
+import type { Task } from './contract';
 import { Loaded, Pill, table, useFormats, type Tone } from './parts';
 import { Button } from '../controls';
 

@@ -23,7 +23,7 @@ import { useI18n } from './i18n';
 import { ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
 import { scrollerOf, steady, useLongPress } from './press';
 import { SearchField } from './searchField';
-import { IconButton } from './controls';
+import { Check, IconButton } from './controls';
 
 /** What the element that opens a row takes: a long press or a Ctrl-click starts the choice, a click
     or Space then adds to it, Shift a range. */
@@ -158,8 +158,7 @@ function SelectAll({
   const { t, formatNumber } = useI18n();
   return (
     <>
-      <input
-        type="checkbox"
+      <Check
         checked={every}
         ref={(box) => {
           if (box) box.indeterminate = many > 0 && !every;
@@ -272,11 +271,10 @@ export function ChoiceBox({
 }) {
   const { t } = useI18n();
   return (
-    <input
-      type="checkbox"
+    <Check
       checked={checked}
       disabled={disabled}
-      onChange={(event) => {
+      onChange={(_, event) => {
         const range = (event.nativeEvent as globalThis.MouseEvent).shiftKey;
         steady(event.currentTarget.closest('li, tr') ?? event.currentTarget, () => onToggle(range));
       }}

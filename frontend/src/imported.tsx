@@ -15,6 +15,7 @@ import {
   type TreeNode,
 } from './tree';
 import { named } from './upload';
+import { Button } from './controls';
 
 export function sourceHref(node: TreeNode): string {
   return `/api/nodes/${node.id}/source?download=1`;
@@ -77,17 +78,16 @@ export function leftBehind(node: TreeNode): boolean {
 export function ImportButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   return (
-    <button
-      type="button"
+    <Button
       aria-label={t('import.report')}
       title={t('import.report')}
       aria-pressed={open}
       onClick={onToggle}
-      className={`${button} relative aria-pressed:bg-selected`}
+      className="relative aria-pressed:bg-selected"
     >
       <FileInput size={16} aria-hidden />
       <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-accent" />
-    </button>
+    </Button>
   );
 }
 
@@ -118,29 +118,27 @@ export function ImportPanel({
       </div>
       <div className="flex flex-wrap gap-2">
         {confined ? (
-          <button type="button" disabled title={t('confined.hint')} className={button}>
+          <Button disabled title={t('confined.hint')}>
             <Download size={16} aria-hidden />
             {t('import.original')}
-          </button>
+          </Button>
         ) : (
           <a href={sourceHref(node)} className={button}>
             <Download size={16} aria-hidden />
             {t('import.original')}
           </a>
         )}
-        <button type="button" disabled={reimporting} onClick={onReimport} className={button}>
+        <Button disabled={reimporting} onClick={onReimport}>
           <RefreshCw size={16} aria-hidden />
           {t('import.again')}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           disabled={dismiss.isPending}
           onClick={() => dismiss.mutate(undefined, { onSuccess: onClose })}
-          className={button}
         >
           <X size={16} aria-hidden />
           {t('import.dismiss')}
-        </button>
+        </Button>
       </div>
       {dismiss.error && <p className="text-sm text-danger">{errorMessage(dismiss.error, t)}</p>}
     </Panel>

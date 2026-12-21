@@ -10,9 +10,11 @@ from dataclasses import dataclass
 
 from pycrdt import Doc, XmlElement
 
+from apps.engine.parse import column_name
+
 from . import blocks, schema, sheets
 from . import rows as stored
-from .formulas import column_name, quote_name
+from .formulas import quote_name
 from .grids import FORMULA, OWN, Laid
 
 MISSING = "#REF!"

@@ -2,14 +2,8 @@ import { Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import {
-  CLASSES,
-  GUEST_NAME,
-  useImportKey,
-  useMachineWrite,
-  useNetworks,
-  type GuestClass,
-} from './api';
+import { CLASSES, GUEST_NAME, useImportKey, useMachineWrite, useNetworks } from './api';
+import type { GuestClass } from './contract';
 import { Failure } from './parts';
 import { Button, Check, IconButton, Input, Select } from '../controls';
 

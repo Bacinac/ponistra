@@ -23,12 +23,12 @@ import { useNewNote } from './notes';
 import { usePalette, type Choice } from './palette';
 import { PLACES, usePlaces } from './places';
 import { searchHref, translatedQuery, type Translated } from './sentence';
-import { button, field, primaryButton } from './styles';
 import { TaskDialog } from './tasks';
 import { useHeldRelease } from './release';
 import { errorMessage, nodeHref, useOpen } from './tree';
 import { fold, wordsOf } from './vault/search';
 import { type Person, useAccounts } from './mailData';
+import { Button, OptionButton, TextArea } from './controls';
 
 const Compose = lazily(() => import('./compose'), 'Compose');
 
@@ -64,14 +64,9 @@ function ConsentDialog({ onClose }: { onClose: () => void }) {
       {agree.isError && <p className="text-sm text-danger">{errorMessage(agree.error, t)}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button
-          type="button"
-          disabled={agree.isPending}
-          onClick={() => agree.mutate()}
-          className={primaryButton}
-        >
+        <Button disabled={agree.isPending} onClick={() => agree.mutate()} tone="primary">
           {t('speech.consent.agree')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -287,15 +282,14 @@ function RecordingModal({
       <div className="flex justify-end gap-2">
         <Cancel />
         {stage.name !== 'failed' && (
-          <button
-            type="button"
+          <Button
             disabled={stage.name !== 'recording' || reading}
             onClick={recording.finish}
-            className={primaryButton}
+            tone="primary"
           >
             <Square size={16} aria-hidden />
             {t('speech.done')}
-          </button>
+          </Button>
         )}
       </div>
     </Modal>
@@ -510,24 +504,22 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
             }
           : null;
     const keep = (
-      <button
-        type="button"
+      <Button
         disabled={note.isPending || !stage.text.trim()}
         onClick={() => note.mutate({ text: stage.text })}
-        className={proposed ? button : primaryButton}
+        tone={proposed ? 'plain' : 'primary'}
       >
         <StickyNote size={16} aria-hidden />
         {t('speech.toNote')}
-      </button>
+      </Button>
     );
     return (
       <Modal heading={t('speech.heard')} onClose={onClose}>
-        <textarea
+        <TextArea
           aria-label={t('speech.text')}
           value={stage.text}
           onChange={(event) => setStage({ ...stage, text: event.target.value })}
           rows={Math.min(8, Math.max(3, Math.ceil(stage.text.length / 60)))}
-          className={field}
         />
         {proposed && (
           <section
@@ -546,17 +538,16 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
           <ul aria-label={t('speech.commands')} className="flex flex-col gap-1">
             {stage.related.map((choice) => (
               <li key={choice.id}>
-                <button
-                  type="button"
+                <OptionButton
                   onClick={() => {
                     onClose();
                     choice.run();
                   }}
-                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover"
+                  className="text-sm"
                 >
                   <choice.icon size={16} aria-hidden className="text-muted" />
                   {choice.label}
-                </button>
+                </OptionButton>
               </li>
             ))}
           </ul>
@@ -566,16 +557,15 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
           <Cancel />
           {keep}
           {proposed && (
-            <button
-              type="button"
+            <Button
               disabled={proposed.disabled}
               title={proposed.disabled ? t('speech.noCalendar') : undefined}
               onClick={proposed.run}
-              className={primaryButton}
+              tone="primary"
             >
               <proposed.icon size={16} aria-hidden />
               {proposed.label}
-            </button>
+            </Button>
           )}
         </div>
       </Modal>
@@ -610,16 +600,14 @@ export function DictateButton({ onText }: { onText: (text: string) => void }) {
   const ready = speech.isSuccess && !off;
   return (
     <>
-      <button
-        type="button"
+      <Button
         aria-label={t('speech.dictate')}
         title={off ? t('speech.off') : t('speech.dictate')}
         disabled={!ready}
         onClick={() => setOpen(true)}
-        className={button}
       >
         <Mic size={16} aria-hidden />
-      </button>
+      </Button>
       {open &&
         ready &&
         (speech.data.given_at ? (

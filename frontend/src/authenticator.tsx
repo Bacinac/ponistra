@@ -5,8 +5,8 @@ import { ConfirmDialog } from './dialogs';
 import { useI18n } from './i18n';
 import { Headed, inline, inlineField } from './headed';
 import { Qr } from './phoneApp';
-import { button, compactField, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Input } from './controls';
 
 interface Kept {
   authenticator: boolean;
@@ -71,25 +71,19 @@ export function Authenticator({ onAdded, headed }: { onAdded?: () => void; heade
 
   const added = kept.data?.authenticator;
   const action = added ? (
-    <button
-      type="button"
-      disabled={!kept.data?.removable}
-      onClick={() => setRemoving(true)}
-      className={button}
-    >
+    <Button disabled={!kept.data?.removable} onClick={() => setRemoving(true)}>
       {t('authenticator.remove')}
-    </button>
+    </Button>
   ) : (
     kept.isSuccess &&
     !made && (
-      <button
-        type="button"
+      <Button
         disabled={begin.isPending}
         onClick={() => begin.mutate()}
-        className={headed ? button : primaryButton}
+        tone={headed ? 'plain' : 'primary'}
       >
         {t('authenticator.add')}
-      </button>
+      </Button>
     )
   );
   const shown = (
@@ -114,7 +108,7 @@ export function Authenticator({ onAdded, headed }: { onAdded?: () => void; heade
           <div className={inline}>
             <label className={inlineField}>
               {t('authenticator.code')}
-              <input
+              <Input
                 required
                 autoFocus
                 inputMode="numeric"
@@ -123,15 +117,13 @@ export function Authenticator({ onAdded, headed }: { onAdded?: () => void; heade
                 maxLength={7}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                className={compactField}
+                density="compact"
               />
             </label>
-            <button type="button" onClick={() => setMade(null)} className={button}>
-              {t('tree.cancel')}
-            </button>
-            <button type="submit" disabled={confirm.isPending} className={primaryButton}>
+            <Button onClick={() => setMade(null)}>{t('tree.cancel')}</Button>
+            <Button type="submit" disabled={confirm.isPending} tone="primary">
               {t('authenticator.confirm')}
-            </button>
+            </Button>
           </div>
           {confirm.isError && (
             <p className="text-sm text-danger">

@@ -24,6 +24,10 @@ ACCESS_TYPE = "at+jwt"
 _opened: dict[str, rsa.RSAPrivateKey] = {}
 
 
+def challenge_of(verifier: str) -> str:
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+
+
 def issuer() -> str:
     return f"{settings.PUBLIC_URL}/api/identity"
 

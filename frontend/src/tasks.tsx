@@ -20,9 +20,8 @@ import { dayOf, type Occurrence } from './calendarData';
 import { Cancel, Modal } from './dialogs';
 import { Frame, Loaded, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
-import { dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input } from './controls';
 
 export const TASKS = ['tasks'] as const;
 
@@ -132,34 +131,29 @@ export function TaskDialog({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t('tasks.text')}
-          <input
+          <Input
             type="text"
             required
             autoFocus
             maxLength={1000}
             value={form.text}
             onChange={(event) => set({ text: event.target.value })}
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('tasks.due')}
-          <input
+          <Input
             type="date"
             value={form.due}
             onChange={(event) => set({ due: event.target.value })}
-            className={field}
           />
         </label>
         {task && (
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.done}
-              onChange={(event) => set({ done: event.target.checked })}
-            />
-            {t('tasks.done')}
-          </label>
+          <Check
+            checked={form.done}
+            onChange={(checked) => set({ done: checked })}
+            label={t('tasks.done')}
+          />
         )}
         {source && (
           <p className="text-sm text-muted">
@@ -172,20 +166,20 @@ export function TaskDialog({
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {task && (
-            <button
-              type="button"
+            <Button
               onClick={() => remove.mutate(undefined, { onSuccess: onClose })}
               disabled={remove.isPending}
-              className={`${dangerButton} mr-auto`}
+              tone="danger"
+              className="mr-auto"
             >
               <Trash2 size={16} aria-hidden />
               {t('tasks.delete')}
-            </button>
+            </Button>
           )}
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t(task ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -209,12 +203,11 @@ function TaskRow({
   const overdue = !task.done && task.due !== null && task.due < dayOf(new Date());
   return (
     <>
-      <input
-        type="checkbox"
+      <Check
         checked={done}
-        onChange={(event) => {
-          setDone(event.target.checked);
-          toggle.mutate(event.target.checked);
+        onChange={(checked) => {
+          setDone(checked);
+          toggle.mutate(checked);
         }}
         aria-label={`${t('tasks.done')}: ${task.text}`}
         className="size-4 shrink-0"

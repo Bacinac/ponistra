@@ -3,7 +3,6 @@ import type { EditorView } from 'prosemirror-view';
 import { useEffect, useState } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button, field, primaryButton } from '../styles';
 import {
   FORMS,
   kindOfLevel,
@@ -17,6 +16,7 @@ import { formatList, levelsAt, markers } from './lists';
 import { numeral } from './numerals';
 import { INDENT_STEP, schema } from './schema';
 import { AFFIX_MAX, NUMBERINGS } from './styling';
+import { Button, Check, Input, OptionButton } from '../controls';
 
 const NUMBERED = NUMBERINGS.filter((numbering) => numbering !== '');
 const SYMBOLS = Object.values(FORMS.bullet).map((form) => form.prefix);
@@ -85,36 +85,32 @@ function LevelFields({
           {(['prefix', 'suffix'] as const).map((affix) => (
             <Labelled key={affix} label={t(`listFormat.${affix}`)}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   value={level[affix]}
                   maxLength={AFFIX_MAX}
                   onChange={(event) => change({ [affix]: event.target.value })}
-                  className={field}
                 />
               )}
             </Labelled>
           ))}
-          <label className="col-span-full flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={at > 0 && level.nested}
-              disabled={at === 0}
-              onChange={(event) => change({ nested: event.target.checked })}
-            />
-            {t('listFormat.nested')}
-          </label>
+          <Check
+            className="col-span-full"
+            checked={at > 0 && level.nested}
+            disabled={at === 0}
+            onChange={(checked) => change({ nested: checked })}
+            label={t('listFormat.nested')}
+          />
         </>
       ) : (
         <>
           <Labelled label={t('listFormat.symbol')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 value={level.prefix}
                 maxLength={AFFIX_MAX}
                 onChange={(event) => change({ prefix: event.target.value })}
-                className={field}
               />
             )}
           </Labelled>
@@ -124,15 +120,14 @@ function LevelFields({
             className="col-span-full flex flex-wrap gap-1"
           >
             {SYMBOLS.map((symbol) => (
-              <button
+              <Button
                 key={symbol}
-                type="button"
                 aria-pressed={level.prefix === symbol}
                 onClick={() => change({ prefix: symbol })}
-                className={`${button} min-w-9 justify-center aria-pressed:bg-selected`}
+                className="min-w-9 justify-center aria-pressed:bg-selected"
               >
                 {symbol}
-              </button>
+              </Button>
             ))}
           </div>
         </>
@@ -175,17 +170,16 @@ export function ListFormatDialog({
           <ul className="flex flex-col gap-0.5">
             {format.map((_, at) => (
               <li key={at}>
-                <button
-                  type="button"
+                <OptionButton
                   aria-pressed={at === selected}
                   onClick={() => setSelected(at)}
-                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-hover aria-pressed:bg-selected aria-pressed:font-semibold"
+                  className="text-sm"
                 >
                   <span className="flex-1">{label(at)}</span>
                   <span aria-hidden className="truncate text-muted">
                     {shown[at]}
                   </span>
-                </button>
+                </OptionButton>
               </li>
             ))}
           </ul>
@@ -220,9 +214,9 @@ export function ListFormatDialog({
       {unmarked && <p className="text-sm text-danger">{t('listFormat.symbolNeeded')}</p>}
       <div className="flex justify-end gap-2">
         <Cancel />
-        <button type="button" disabled={unmarked} onClick={apply} className={primaryButton}>
+        <Button disabled={unmarked} onClick={apply} tone="primary">
           {t('styles.apply')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

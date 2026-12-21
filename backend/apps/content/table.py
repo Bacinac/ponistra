@@ -8,7 +8,6 @@ they change, and the lines it puts in, takes out and reorders are noted in turn,
 a row stands is known within the change as it goes, and its patch is made from the notes and
 the rows it changed, never from the table compared whole."""
 
-import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -16,7 +15,7 @@ from django.db import connection
 
 from . import grids
 from . import rows as stored
-from .grids import COLS, LOOK, ROWS, TO, Col, Laid, Look, Row, cleaned, shared_of
+from .grids import COLS, LOOK, ROWS, TO, Col, Laid, Look, Row, cleaned, jsonb, shared_of
 from .models import Grid, Shared
 
 
@@ -48,10 +47,6 @@ class Table:
         if self.frozen:
             found.add(self.frozen)
         return found
-
-
-def _jsonb(given):
-    return json.loads(given) if isinstance(given, str) else given
 
 
 def tables_of(document, tables: Iterable[str] | None = None) -> dict[str, Table]:
@@ -113,7 +108,7 @@ def tables_of(document, tables: Iterable[str] | None = None) -> dict[str, Table]
             table.looks[id] = shared[row_look]
         if hidden:
             table.hidden.add(id)
-        for col, to in (_jsonb(merges) or {}).items():
+        for col, to in (jsonb(merges) or {}).items():
             if to:
                 table.merges[f"{id}:{col}"] = to
     return {table.table: table for table in by_pk.values()}

@@ -11,6 +11,7 @@ from django.db import transaction
 from apps.collab.server import revoke
 from apps.core.api import Refused, optional_id
 from apps.documents import views as documents
+from apps.users.models import User
 
 from . import log, outside, visitors
 from .models import RANK, Grant, OutsideLink, Role
@@ -56,7 +57,8 @@ def given(data: dict) -> list[dict]:
 
 def _recipients(addresses: list[str]) -> tuple[dict, list[str]]:
     """The recipients' colleagues by address, and the addresses of those outside."""
-    inside = {address: visitors.colleague(address) for address in {a.lower() for a in addresses}}
+    lowered = {a.lower() for a in addresses}
+    inside = {address: User.objects.colleague(address) for address in lowered}
     return inside, sorted(address for address, member in inside.items() if member is None)
 
 

@@ -13,11 +13,11 @@
   ],
   "describes": {
     "frontend/src/mail.tsx#MailPage": "b63f088096ab",
-    "frontend/src/mail.tsx#AccountsPanel": "ceef289e6e15",
+    "frontend/src/mail.tsx#AccountsPanel": "e48f6212b7cd",
     "frontend/src/mail.tsx#SortMenu": "f06ec8508aa1",
-    "frontend/src/mail.tsx#Waiting": "2267206e6835",
+    "frontend/src/mail.tsx#Waiting": "9981bb698aa5",
     "backend/apps/mail/views.py#messages": "e55d3de6220a",
     "backend/apps/mail/taking.py#_once": "e727d466d7a9",
-    "frontend/src/mail.tsx#Messages": "bf6bfe647f3c"
+    "frontend/src/mail.tsx#Messages": "a75af81dbfc2"
   }
 }

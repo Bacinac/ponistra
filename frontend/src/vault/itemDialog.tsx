@@ -6,7 +6,6 @@ import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { published } from '../mailKeys';
-import { button, field, primaryButton } from '../styles';
 import { errorMessage } from '../tree';
 import { MailKeyFields, MailKeyShown } from './mailKey';
 import { KIND_ICONS, RevealButton } from './parts';
@@ -24,7 +23,7 @@ import {
 } from './secret';
 import { collectionKey, COLLECTIONS, OPENED, type Collection, type Unlocked } from './state';
 import { parseTotp } from './totp';
-import { IconButton } from '../controls';
+import { Button, Check, IconButton, Input, Slider, TextArea } from '../controls';
 
 const NEW_KIND: Record<Kind, MessageKey> = {
   login: 'vault.newItem',
@@ -42,10 +41,9 @@ function Generator({ onUse }: { onUse: (password: string) => void }) {
   };
   const flag = (name: 'upper' | 'digits' | 'symbols') => (
     <label className="flex items-center gap-1.5">
-      <input
-        type="checkbox"
+      <Check
         checked={recipe[name]}
-        onChange={(event) => remade({ ...recipe, [name]: event.target.checked })}
+        onChange={(checked) => remade({ ...recipe, [name]: checked })}
       />
       {t(`vault.generator.${name}`)}
     </label>
@@ -55,12 +53,11 @@ function Generator({ onUse }: { onUse: (password: string) => void }) {
       <p className="font-mono break-all">{made}</p>
       <label className="flex items-center gap-2">
         {t('vault.generator.length')}
-        <input
-          type="range"
+        <Slider
           min={8}
           max={64}
           value={recipe.length}
-          onChange={(event) => remade({ ...recipe, length: Number(event.target.value) })}
+          onChange={(length) => remade({ ...recipe, length })}
           className="flex-1"
         />
         <span className="w-6 text-right tabular-nums">{recipe.length}</span>
@@ -71,13 +68,13 @@ function Generator({ onUse }: { onUse: (password: string) => void }) {
         {flag('symbols')}
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={() => setMade(generated(recipe))} className={button}>
+        <Button onClick={() => setMade(generated(recipe))}>
           <Dices size={16} aria-hidden />
           {t('vault.generator.again')}
-        </button>
-        <button type="button" onClick={() => onUse(made)} className={primaryButton}>
+        </Button>
+        <Button onClick={() => onUse(made)} tone="primary">
           {t('vault.generator.use')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -158,30 +155,28 @@ export function ItemDialog({
             {(['login', 'note', 'mailkey'] as const).map((each) => {
               const Icon = KIND_ICONS[each];
               return (
-                <button
+                <Button
                   key={each}
-                  type="button"
                   role="radio"
                   aria-checked={secret.kind === each}
                   onClick={() => set({ kind: each })}
-                  className={`${button} aria-checked:bg-selected aria-checked:font-semibold`}
+                  className="aria-checked:bg-selected aria-checked:font-semibold"
                 >
                   <Icon size={16} aria-hidden />
                   {t(`vault.kind.${each}`)}
-                </button>
+                </Button>
               );
             })}
           </div>
         )}
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.name')}
-          <input
+          <Input
             required
             autoFocus
             maxLength={200}
             value={secret.name}
             onChange={(event) => set({ name: event.target.value })}
-            className={field}
           />
         </label>
         {secret.kind === 'mailkey' &&
@@ -198,25 +193,24 @@ export function ItemDialog({
           <>
             <label className="flex flex-col gap-1 text-sm">
               {t('vault.username')}
-              <input
+              <Input
                 autoComplete="off"
                 spellCheck={false}
                 value={secret.username}
                 onChange={(event) => set({ username: event.target.value })}
-                className={field}
               />
             </label>
             <div className="flex flex-col gap-1 text-sm">
               <label htmlFor={passwordId}>{t('vault.password')}</label>
               <div className="flex items-center gap-1">
-                <input
+                <Input
                   id={passwordId}
                   type={shown ? 'text' : 'password'}
                   autoComplete="new-password"
                   spellCheck={false}
                   value={secret.password}
                   onChange={(event) => set({ password: event.target.value })}
-                  className={`${field} min-w-0 flex-1 font-mono`}
+                  className="min-w-0 flex-1 font-mono"
                 />
                 <RevealButton shown={shown} onToggle={() => setShown(!shown)} />
                 <IconButton
@@ -239,14 +233,14 @@ export function ItemDialog({
             </div>
             <label className="flex flex-col gap-1 text-sm">
               {t('vault.totp')}
-              <input
+              <Input
                 autoComplete="off"
                 spellCheck={false}
                 value={secret.totp}
                 placeholder="otpauth://totp/…"
                 onChange={(event) => set({ totp: event.target.value })}
                 aria-invalid={badTotp}
-                className={`${field} font-mono`}
+                className="font-mono"
               />
               <span className={`text-xs ${badTotp ? 'text-danger' : 'text-muted'}`}>
                 {t(badTotp ? 'vault.totpInvalid' : 'vault.totpNote')}
@@ -254,35 +248,33 @@ export function ItemDialog({
             </label>
             <label className="flex flex-col gap-1 text-sm">
               {t('vault.urls')}
-              <textarea
+              <TextArea
                 rows={2}
                 spellCheck={false}
                 value={urls}
                 onChange={(event) => setUrls(event.target.value)}
-                className={field}
               />
             </label>
           </>
         )}
         <label className="flex flex-col gap-1 text-sm">
           {t('vault.notes')}
-          <textarea
+          <TextArea
             rows={secret.kind === 'note' ? 8 : 3}
             value={secret.notes}
             onChange={(event) => set({ notes: event.target.value })}
-            className={field}
           />
         </label>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={save.isPending || badTotp || (secret.kind === 'mailkey' && !secret.mailkey)}
-            className={primaryButton}
+            tone="primary"
           >
             {t(item ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

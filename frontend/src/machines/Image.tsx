@@ -2,19 +2,16 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import {
-  useAgent,
-  useImage,
-  useMachineWrite,
-  useRestartReasons,
-  type Channel,
-  type Deployment,
-  type ImageAction,
-  type ImageStatus,
-  type Machine,
-  type RestartReason,
-  type Role,
-} from './api';
+import { useAgent, useImage, useMachineWrite, useRestartReasons } from './api';
+import type {
+  Channel,
+  Deployment,
+  ImageAction,
+  ImageStatus,
+  Machine,
+  RestartReason,
+  Role,
+} from './contract';
 import { RestartForced, RestartReasons } from './Restart';
 import { card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { Button, Input } from '../controls';
@@ -174,7 +171,7 @@ function ImageParts({ image, base }: { image: ImageStatus; base: boolean }) {
           </Button>
         }
       >
-        {t(`machine.role.name.${image.role}`)}
+        {image.role ? t(`machine.role.name.${image.role}`) : '—'}
         {image.staged_role && image.staged_role !== image.role && (
           <span>
             {' '}

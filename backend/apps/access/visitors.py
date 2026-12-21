@@ -11,7 +11,6 @@ from django.contrib.auth import logout as end_session
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Q
 from django.http import JsonResponse
 
 from apps.calendar.invitations import sender_of
@@ -62,15 +61,6 @@ def address_of(given) -> str:
     return address
 
 
-def colleague(address: str) -> User | None:
-    """The member of the installation the address is theirs, by sign-in or a mailbox."""
-    return (
-        User.objects.filter(is_active=True)
-        .filter(Q(email__iexact=address) | Q(mail_accounts__address__iexact=address))
-        .first()
-    )
-
-
 def visitor_for(address: str, name: str = "") -> User:
     found = User.everyone.filter(email=address).first()
     if found is None:
@@ -118,7 +108,7 @@ def _shared(user, pk, data: dict) -> tuple[Grant, bool, object, str]:
     if not outward(user, reach):
         raise Refused(403, "links_not_allowed")
     address = address_of(data.get("address"))
-    if colleague(address) is not None:
+    if User.objects.colleague(address) is not None:
         raise Refused(400, "colleague")
     role = data.get("role")
     if role not in (Role.READ, Role.EDIT):

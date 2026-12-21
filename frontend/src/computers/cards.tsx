@@ -5,7 +5,7 @@ import { Failing, failing } from '../containers/guest';
 import { ContainersTile, DockerLine, ServerLines } from '../containers/line';
 import { type Language, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { Alert } from '../machines/api';
+import type { WordedAlert } from '../machines/api';
 import { Fault, FaultLine, Place, placeOf } from '../machines/Fault';
 import { Line, SpaceTile, Tile } from '../machines/Line';
 import { card, Pill, useFormats } from '../machines/parts';
@@ -117,7 +117,7 @@ function urgent(computer: Computer, summary: Summary | undefined, t: (key: Messa
 
 /** A linked machine's alerts in the line they have on its own pages, each with what can be done
  * about it and ignoring it. */
-function MachineFaults({ computer, alerts }: { computer: Computer; alerts: Alert[] }) {
+function MachineFaults({ computer, alerts }: { computer: Computer; alerts: WordedAlert[] }) {
   const quiet = useQuiet(computer.id);
   const ignoring = {
     ignored: computer.ignored,
@@ -155,8 +155,8 @@ function alertsOff(computer: Computer, language: Language): Urgency[] {
 }
 
 /** A raised alert as the machine's pages take it; an older agent's names no kind nor subject. */
-const asRaised = ({ severity, kind = '', subject = '', ...alert }: Computer['alerts'][number]) =>
-  severity === 'info' ? [] : [{ ...alert, kind, subject, severity, cleared_at: undefined }];
+const asRaised = ({ severity, subject = '', ...alert }: Computer['alerts'][number]) =>
+  severity === 'info' ? [] : [{ ...alert, subject, severity, cleared_at: undefined }];
 
 function Urgent({ computers, found }: { computers: Computer[]; found: Urgency[] }) {
   const { t } = useI18n();

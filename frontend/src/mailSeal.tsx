@@ -5,9 +5,9 @@ import { useI18n } from './i18n';
 import type { Opened } from './mail';
 import { smimeKey, useMailKeys, useMyKeys, type KnownKey } from './mailKeys';
 import { VaultLocked } from './mailSealed';
-import { button } from './styles';
 import { fromBase64, type Bytes } from './vault/crypto';
 import type { MailKey } from './vault/secret';
+import { Button } from './controls';
 
 export interface Choice {
   sign: boolean;
@@ -139,16 +139,15 @@ export function SealingToggles({
   const toggle = (name: keyof Choice, label: 'mail.sealing.sign' | 'mail.sealing.encrypt') => {
     const Icon = name === 'sign' ? FileSignature : Lock;
     return (
-      <button
-        type="button"
+      <Button
         aria-pressed={sealing.choice[name]}
         disabled={disabled}
         onClick={() => sealing.setChoice({ ...sealing.choice, [name]: !sealing.choice[name] })}
-        className={`${button} aria-pressed:bg-selected aria-pressed:font-semibold`}
+        className="aria-pressed:bg-selected aria-pressed:font-semibold"
       >
         <Icon size={16} aria-hidden />
         {t(label)}
-      </button>
+      </Button>
     );
   };
   return (

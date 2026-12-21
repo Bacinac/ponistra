@@ -18,7 +18,6 @@ A typed cell holds the value its text reads as in the document's language: text 
 apostrophe, TRUE or FALSE, an error's code, a number, a date or a time, else the text. A cell
 a merged cell covers holds nothing."""
 
-import json
 from bisect import bisect_left, bisect_right
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass, replace
@@ -52,7 +51,7 @@ from apps.engine.sql import Unsupported, text_literal
 from apps.engine.values import BLANK, ERROR_TYPES, NAME, REF, Blank, Error, Scalar, loaded, stored
 
 from . import names, placing, schema
-from .grids import FORMAT, FORMULA, OWN, TEXT
+from .grids import FORMAT, FORMULA, OWN, TEXT, jsonb, jsonb_text
 from .models import Grid, Shared
 
 # Changed whenever the engine computes a value otherwise, so that every table is calculated
@@ -804,7 +803,7 @@ class Rows:
                 "WHERE c.grid = %s AND c.y BETWEEN %s AND %s",
                 [table.grid, top, top + PAGE - 1],
             )
-            cache[at] = {y: _jsonb(found) for y, found in self.cursor.fetchall()}
+            cache[at] = {y: jsonb(found) for y, found in self.cursor.fetchall()}
         return cache[at].get(row) or {}
 
     def value(self, sheet: str, row: int, col: int) -> Scalar:
@@ -1042,7 +1041,7 @@ def _scan(
                 [table.grid, top, top + CHUNK - 1],
             )
             for y, id, row, cells in cursor.fetchall():
-                cells = _jsonb(cells)
+                cells = jsonb(cells)
                 for x, col in enumerate(table.cols, 1):
                     take(y, x, id, row, cells.get(col), True)
         return
@@ -1060,7 +1059,7 @@ def _scan(
                     [col, table.grid, low, min(low + CHUNK - 1, bottom), col],
                 )
                 for y, cell in cursor.fetchall():
-                    key = _jsonb(cell).get(FORMULA)
+                    key = jsonb(cell).get(FORMULA)
                     if isinstance(key, str) and (y, x) not in covered:
                         found.formula(table, y, x, key)
     by_y: dict[int, list[int]] = {}
@@ -1074,7 +1073,7 @@ def _scan(
             [table.grid, ys[at : at + CHUNK]],
         )
         for y, id, row, cells in cursor.fetchall():
-            cells = _jsonb(cells)
+            cells = jsonb(cells)
             for x in by_y[y]:
                 cell = cells.get(table.cols[x - 1])
                 if isinstance(cell, dict) and isinstance(cell.get(FORMULA), str):
@@ -1219,7 +1218,7 @@ def _kept(cursor, values: Mapping[tuple[Table, int, int], Scalar]) -> None:
         "UPDATE calc_rows c SET vals = (c.vals - u.gone) || u.v FROM jsonb_to_recordset(%s::jsonb) "
         "AS u(grid int, y int, v jsonb, gone text[]) WHERE c.grid = u.grid AND c.y = u.y",
         [
-            _json(
+            jsonb_text(
                 [
                     {"grid": grid, "y": y, "v": held, "gone": gone}
                     for (grid, y), (held, gone) in by_row.items()
@@ -1227,15 +1226,6 @@ def _kept(cursor, values: Mapping[tuple[Table, int, int], Scalar]) -> None:
             )
         ],
     )
-
-
-def _json(value) -> str:
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-
-
-def _jsonb(given):
-    # Django's cursor reads jsonb as its text, leaving JSONField to decode it.
-    return json.loads(given) if isinstance(given, str) else given
 
 
 def calculate(
@@ -1494,7 +1484,7 @@ def _queried(rows: Rows, run: _Run, places: _Places, language) -> None:
         while chunk := stream.fetchmany(CHUNK):
             for y, value in chunk:
                 if value is not None:
-                    rows.put(run, y, loaded(_jsonb(value)))
+                    rows.put(run, y, loaded(jsonb(value)))
             rows.spill()
 
 
@@ -1512,7 +1502,7 @@ def _shown(cursor, runs: list[_Run], locale: str) -> None:
             "ON g.id = c.id WHERE c.grid = %s AND c.y BETWEEN %s AND %s",
             [table.grid, top, top + CHUNK - 1],
         )
-        found = {y: (id, _jsonb(vals), _jsonb(cells)) for y, id, vals, cells in cursor.fetchall()}
+        found = {y: (id, jsonb(vals), jsonb(cells)) for y, id, vals, cells in cursor.fetchall()}
         out = []
         for x, low, high in each:
             col = table.cols[x - 1]
@@ -1532,7 +1522,7 @@ def _out(cursor, out: list[dict]) -> None:
         cursor.execute(
             "INSERT INTO calc_out SELECT * FROM jsonb_to_recordset(%s::jsonb) "
             "AS u(id bigint, col text, v jsonb, s text)",
-            [_json(out)],
+            [jsonb_text(out)],
         )
 
 
@@ -1588,7 +1578,7 @@ def _written(
         for grid, row, now, shows in cursor.fetchall():
             rows = found.setdefault(by_grid[grid], {})
             if row is not None:
-                rows[row] = (_jsonb(now), _jsonb(shows))
+                rows[row] = (jsonb(now), jsonb(shows))
     if whole:
         Grid.objects.filter(pk__in=[tables[id].grid for id in whole]).update(
             calculated=calculated(locale)

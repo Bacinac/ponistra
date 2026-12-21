@@ -68,7 +68,7 @@
   ],
   "describes": {
     "frontend/src/machines/System.tsx#System": "ff25413ad7fe",
-    "frontend/src/machines/System.tsx#MachinePart": "3c3eba209f68",
+    "frontend/src/machines/System.tsx#MachinePart": "d55c2d76d367",
     "frontend/src/machines/Sensors.tsx#Sensors": "f2c87462ad95",
     "frontend/src/machines/Sensors.tsx#SensorParts": "6d74f10ad018",
     "frontend/src/machines/Tasks.tsx#Tasks": "2d573f2dc553",

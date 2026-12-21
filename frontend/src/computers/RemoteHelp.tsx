@@ -9,34 +9,15 @@ import { MeetingLink } from '../meeting';
 import { useMeetingWindow, type MeetingWindow } from '../meetingWindow';
 import { Button } from '../controls';
 import { primaryButton } from '../styles';
+import type { HelpRequest, HelpRequestState, HelpState } from '../machines/contract';
 import { refusalText, type Detail } from './data';
-
-type HelpStage = 'asking' | 'allowed' | 'sharing' | 'declined' | 'expired' | 'ended';
-
-/** The machine's request to show its screen (ponistra-os `agent/API.md`, Seat → Remote help). */
-interface HelpRequest {
-  id: string;
-  account: string;
-  name: string;
-  meeting: string;
-  state: HelpStage;
-  asked_at: string;
-  until?: string | null;
-  ended_by?: 'person' | 'ponistra' | 'meeting' | 'screen' | null;
-  reason?: string | null;
-}
-
-interface HelpState {
-  version: number;
-  request: HelpRequest | null;
-}
 
 interface Asked {
   request: HelpRequest;
   meeting: string;
 }
 
-const OPEN: HelpStage[] = ['asking', 'allowed', 'sharing'];
+const OPEN: HelpRequestState[] = ['asking', 'allowed', 'sharing'];
 
 function isOpen(request: HelpRequest | null | undefined): request is HelpRequest {
   return !!request && OPEN.includes(request.state);

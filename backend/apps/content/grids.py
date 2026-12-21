@@ -88,6 +88,15 @@ class Look(dict):
 _held: WeakValueDictionary[str, Formula | Look] = WeakValueDictionary()
 
 
+def jsonb(given):
+    # Django's cursor reads jsonb as its text, leaving JSONField to decode it.
+    return json.loads(given) if isinstance(given, str) else given
+
+
+def jsonb_text(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
 def digest(value) -> str:
     text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return base64.urlsafe_b64encode(hashlib.sha256(text.encode()).digest()[:9]).decode()

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { CheckIcon, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -15,9 +15,9 @@ import { ConfirmDialog } from './dialogs';
 import { Loading, Panel } from './frame';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
-import { button, field, primaryButton } from './styles';
 import { covers, errorMessage, type Role, type TreeNode } from './tree';
 import { inCell, type Anchor, type CellAnchor, type InText } from './anchors';
+import { Button, Check, TextArea } from './controls';
 
 /** Left, bottom, right and top in the page's own coordinates, as the file draws it. */
 export type PageRect = [number, number, number, number];
@@ -149,7 +149,7 @@ function Composer({
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <textarea
+      <TextArea
         autoFocus={focused}
         value={text}
         rows={3}
@@ -163,17 +163,13 @@ function Composer({
             onCancel();
           }
         }}
-        className={`${field} resize-y text-sm`}
+        className="resize-y text-sm"
       />
       <div className="flex justify-end gap-2">
-        {onCancel && (
-          <button type="button" onClick={onCancel} className={button}>
-            {t('tree.cancel')}
-          </button>
-        )}
-        <button type="submit" disabled={!text.trim() || pending} className={primaryButton}>
+        {onCancel && <Button onClick={onCancel}>{t('tree.cancel')}</Button>}
+        <Button type="submit" disabled={!text.trim() || pending} tone="primary">
           {label}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -291,15 +287,10 @@ function ThreadCard({
             {t('comment.resolved')} · {thread.resolved_by?.name ?? t('comment.formerUser')} ·{' '}
             {formatDate(thread.resolved_at!)}
           </p>
-          <button
-            type="button"
-            disabled={!writable}
-            onClick={() => resolve(false)}
-            className={button}
-          >
+          <Button disabled={!writable} onClick={() => resolve(false)}>
             <RotateCcw size={14} aria-hidden />
             {t('comment.reopen')}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -315,18 +306,16 @@ function ThreadCard({
             />
           )}
           <div className="flex justify-end">
-            <button
-              type="button"
+            <Button
               disabled={!writable}
               onClick={() => {
                 resolve(true);
                 if (active) onLeave();
               }}
-              className={button}
             >
-              <Check size={14} aria-hidden />
+              <CheckIcon size={14} aria-hidden />
               {t('comment.resolve')}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -450,14 +439,16 @@ export function CommentsPanel({
           )}
           {open.map(card)}
           {resolved.length > 0 && (
-            <label className="flex items-center gap-2 text-sm text-muted">
-              <input
-                type="checkbox"
-                checked={resolvedShown}
-                onChange={(event) => setResolvedShown(event.target.checked)}
-              />
-              {t('comment.showResolved')} ({formatNumber(resolved.length)})
-            </label>
+            <Check
+              className="text-muted"
+              checked={resolvedShown}
+              onChange={(checked) => setResolvedShown(checked)}
+              label={
+                <>
+                  {t('comment.showResolved')} ({formatNumber(resolved.length)})
+                </>
+              }
+            />
           )}
           {resolvedShown && resolved.map(card)}
         </>

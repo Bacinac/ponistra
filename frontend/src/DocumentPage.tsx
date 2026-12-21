@@ -86,6 +86,7 @@ import { IMPORT_ACCEPT, useFilePicker } from './upload';
 import { VersionsPanel } from './versions';
 import { AgentContext, type Agent, type Asker } from './editor/agent';
 import { AgentPanel } from './editor/AgentPanel';
+import { Button } from './controls';
 
 const DocumentEditor = lazy(() => import('./editor/Document'));
 
@@ -499,49 +500,45 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
     <>
       <FavouriteButton id={node.id} size={16} className={button} />
       {writable && !visitor && (
-        <button
-          type="button"
+        <Button
           aria-pressed={panel === 'agent'}
           onClick={() => togglePanel('agent')}
-          className={`${button} aria-pressed:bg-selected`}
+          className="aria-pressed:bg-selected"
         >
           <Bot size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('agent.title')}</span>
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
+      <Button
         aria-pressed={panel === 'comments'}
         onClick={() => togglePanel('comments')}
-        className={`${button} aria-pressed:bg-selected`}
+        className="aria-pressed:bg-selected"
       >
         <MessageSquareText size={16} aria-hidden />
         <span className="sr-only sm:not-sr-only">{t('comment.list')}</span>
         {!!comments && <span className="text-xs text-muted">{formatNumber(comments)}</span>}
-      </button>
+      </Button>
       {!visitor && (
-        <button
-          type="button"
+        <Button
           aria-pressed={panel === 'access'}
           onClick={() => togglePanel('access')}
-          className={`${button} aria-pressed:bg-selected`}
+          className="aria-pressed:bg-selected"
         >
           <Share2 size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-        </button>
+        </Button>
       )}
       {writable && leftBehind(node) && (
         <ImportButton open={panel === 'imported'} onToggle={() => togglePanel('imported')} />
       )}
-      <button
-        type="button"
+      <Button
         aria-pressed={panel === 'versions'}
         onClick={() => togglePanel('versions')}
-        className={`${button} aria-pressed:bg-selected`}
+        className="aria-pressed:bg-selected"
       >
         <History size={16} aria-hidden />
         <span className="sr-only sm:not-sr-only">{t('version.list')}</span>
-      </button>
+      </Button>
     </>
   );
 

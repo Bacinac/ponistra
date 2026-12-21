@@ -4,6 +4,27 @@ import { chromium } from 'playwright';
 
 const output = resolve(process.argv[2] ?? '/brand');
 const android = resolve(process.argv[3] ?? '/android');
+const lucide = resolve(process.argv[4] ?? '/lucide');
+const theme = await readFile(resolve(process.argv[5] ?? '/theme.css'), 'utf8');
+
+// Ponistra OS's taskbar: each window of the Desktop by the rail's icon of its module, each kind of
+// app by one of its own, white on a tile of the module's colour. Ponistra's own is the brand's tile.
+const DESKTOP = {
+  ponistra: ['sun', null],
+  calendar: ['calendar-days', 'account-4'],
+  mail: ['mail', 'account-1'],
+  chat: ['messages-square', 'account-2'],
+  files: ['folder-tree', 'account-6'],
+  projects: ['folder-kanban', 'account-3'],
+  computers: ['monitor-cog', 'account-7'],
+  links: ['globe', 'account-5'],
+  guest: ['monitor', 'account-7'],
+  player: ['play', 'account-1'],
+  browser: ['compass', 'account-7'],
+  url: ['link', 'muted'],
+};
+// labwc's window buttons, which Ponistra OS colours from the theme in place of currentColor.
+const WINDOW = { iconify: 'minus', max: 'square', max_toggled: 'copy', close: 'x' };
 const master = await readFile(resolve(output, 'source/identity.svg'), 'utf8');
 const browser = await chromium.launch({ headless: true });
 
@@ -180,6 +201,37 @@ try {
   await mkdir(resolve(output, 'kinds'), { recursive: true });
   for (const [kind, svg] of Object.entries(brand.filed)) {
     for (const size of [16, 32, 48, 256]) await writeFile(resolve(output, `kinds/${kind}-${size}.png`), await png(svg, size));
+  }
+  const hue = (name) => {
+    const value = theme.match(new RegExp(`^\\s*--${name}:\\s*light-dark\\((#[0-9a-f]{6}),`, 'm'))?.[1];
+    if (!value) throw new Error(`theme.css has no light colour --${name}`);
+    return value;
+  };
+  const lucideIcon = async (icon) => {
+    const source = await readFile(resolve(lucide, `${icon}.mjs`), 'utf8');
+    const nodes = source.match(/\bnode: (\[[\s\S]*?\])\n\};/)?.[1];
+    if (!nodes) throw new Error(`Lucide's ${icon} has no icon node`);
+    return new Function(`return ${nodes}`)()
+      .map(([tag, { key: _, ...attributes }]) => `<${tag} ${Object.entries(attributes).map(([key, value]) => `${key}="${value}"`).join(' ')}/>`)
+      .join('');
+  };
+  await mkdir(resolve(output, 'desktop'), { recursive: true });
+  for (const [name, [icon, token]] of Object.entries(DESKTOP)) {
+    const drawn = await lucideIcon(icon);
+    const { from, to } = brand.vector.tile;
+    const back = token
+      ? `<rect x="1" y="1" width="22" height="22" rx="6" fill="${hue(token)}"/>`
+      : `<defs><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#tile)"/>`;
+    await writeFile(
+      resolve(output, `desktop/${name}.svg`),
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${back}<g transform="translate(5 5) scale(0.5833)" fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">${drawn}</g></svg>\n`,
+    );
+  }
+  for (const [button, icon] of Object.entries(WINDOW)) {
+    await writeFile(
+      resolve(output, `desktop/window-${button}.svg`),
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" width="30" height="30"><g transform="translate(9 9) scale(0.5)" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${await lucideIcon(icon)}</g></svg>\n`,
+    );
   }
   const sizes = [16, 32, 48, 64];
   const images = [];

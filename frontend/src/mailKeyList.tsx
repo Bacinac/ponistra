@@ -5,9 +5,9 @@ import { useI18n } from './i18n';
 import { Headed } from './headed';
 import { KEYS, met, sealFailure, useMyKeys } from './mailKeys';
 import { RemoveButton } from './mailParts';
-import { button } from './styles';
 import { useFilePicker } from './upload';
 import { fromBase64, type Bytes } from './vault/crypto';
+import { Button } from './controls';
 
 const KEY_FILES = '.asc,.gpg,.pgp,.cer,.crt,.pem,.der';
 const PEM = /-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/g;
@@ -67,11 +67,11 @@ export function MailKeysSection() {
     <Headed
       heading={t('mail.keys')}
       action={
-        <button type="button" disabled={brought.isPending} onClick={picker.open} className={button}>
+        <Button disabled={brought.isPending} onClick={picker.open}>
           {picker.element}
           <FileUp size={16} aria-hidden />
           {t('mail.keysBring')}
-        </button>
+        </Button>
       }
     >
       {failure && <p className="text-sm text-danger">{sealFailure(failure, t)}</p>}

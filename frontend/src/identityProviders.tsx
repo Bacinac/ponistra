@@ -6,10 +6,10 @@ import { Cancel, Close, ConfirmDialog, Modal, Picker } from './dialogs';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
-import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
 import { same } from './same';
+import { Button, Check, Input, TextArea } from './controls';
 
 const KINDS = ['oidc', 'saml', 'ldap', 'scim'] as const;
 type Kind = (typeof KINDS)[number];
@@ -194,14 +194,7 @@ function SettingField({
   const label = t(`sources.field.${setting.label ?? setting.name}`);
   if (setting.type === 'flag')
     return (
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={value === true}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        {label}
-      </label>
+      <Check checked={value === true} onChange={(checked) => onChange(checked)} label={label} />
     );
   const placeholder =
     setting.type === 'secret' && provider?.has_secret
@@ -213,15 +206,15 @@ function SettingField({
     <label className="flex flex-col gap-1 text-sm">
       {label}
       {setting.type === 'long' ? (
-        <textarea
+        <TextArea
           rows={3}
           value={String(value)}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className={`${field} font-mono`}
+          className="font-mono"
         />
       ) : (
-        <input
+        <Input
           type={
             setting.type === 'secret'
               ? 'password'
@@ -238,7 +231,6 @@ function SettingField({
           value={String(value)}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className={field}
         />
       )}
     </label>
@@ -309,14 +301,7 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
   }
 
   const flag = (label: string, checked: boolean, onChange: (checked: boolean) => void) => (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
-    </label>
+    <Check checked={checked} onChange={(checked) => onChange(checked)} label={label} />
   );
   const listed = (setting: Setting) => (
     <SettingField
@@ -336,13 +321,12 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('sources.name')}
-            <input
+            <Input
               type="text"
               required
               maxLength={150}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className={field}
             />
           </label>
           {!current && (
@@ -359,12 +343,11 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
             <>
               <label className="flex flex-col gap-1 text-sm">
                 {t('sources.domains')}
-                <input
+                <Input
                   type="text"
                   value={domains}
                   placeholder="example.com"
                   onChange={(event) => setDomains(event.target.value)}
-                  className={field}
                 />
               </label>
               {flag(t('sources.creates'), creates, setCreates)}
@@ -383,9 +366,9 @@ function ProviderDialog({ provider, onClose }: { provider?: Provider; onClose: (
           {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+            <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
               {t(first ? 'sources.next' : current ? 'tree.save' : 'tree.create')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -422,10 +405,10 @@ export function ProvidersSection() {
     <Headed
       heading={t('sources.title')}
       action={
-        <button type="button" className={button} onClick={() => setDialog({ type: 'edit' })}>
+        <Button onClick={() => setDialog({ type: 'edit' })}>
           <Plus size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('sources.new')}</span>
-        </button>
+        </Button>
       }
     >
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}

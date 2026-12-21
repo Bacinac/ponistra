@@ -3,9 +3,9 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { field, primaryButton } from '../styles';
 import { textblocks } from './blocks';
 import { indentsOf, LEAST_LINE, placedOf, setPlaced, type Placed } from './rulers';
+import { Button, Input } from '../controls';
 
 const FIELDS: readonly (readonly [keyof Placed, MessageKey])[] = [
   ['first', 'ruler.first'],
@@ -56,7 +56,7 @@ export function IndentsDialog({
         {FIELDS.map(([key, label], index) => (
           <Labelled key={key} label={`${t(label)} (cm)`}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 autoFocus={index === 0}
                 type="number"
@@ -67,16 +67,15 @@ export function IndentsDialog({
                 value={typed[key]}
                 onChange={(event) => setTyped({ ...typed, [key]: event.target.value })}
                 aria-invalid={!valid(key)}
-                className={field}
               />
             )}
           </Labelled>
         ))}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!ready} className={primaryButton}>
+          <Button type="submit" disabled={!ready} tone="primary">
             {t('styles.apply')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -14,8 +14,8 @@
   "describes": {
     "frontend/src/fileServer.tsx#fileServerActions": "6b02969c42e8",
     "frontend/src/fileServer.tsx#FileServerLine": "e10d8041c2f4",
-    "frontend/src/fileServer.tsx#SignInDialog": "32b9710e2142",
-    "frontend/src/fileServer.tsx#InventoryDialog": "7a234ee47452",
+    "frontend/src/fileServer.tsx#SignInDialog": "a81625061932",
+    "frontend/src/fileServer.tsx#InventoryDialog": "f24d2da04188",
     "frontend/src/fileServer.tsx#FileServerDialog": "41858bf5cc24",
     "backend/apps/shares/views.py#share": "2d64a7a3c85d",
     "backend/apps/shares/views.py#move": "0815b4d160f6",

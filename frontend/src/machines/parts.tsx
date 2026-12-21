@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { formatSize, formatSpace } from '../explorer';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { Guest } from './api';
+import type { Guest } from './contract';
 
 /** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
 export const LEAST = { space: 1e8, rate: 1e5 };

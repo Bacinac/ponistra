@@ -768,7 +768,7 @@ test("a guest's firewall shows its rules and replaces them", async () => {
         addresses: null,
         processes: 0,
         snapshots: 0,
-        snapshot_policy: '',
+        keep: null,
       },
     },
     'GET /api/v1/guests/web-1/snapshots': { body: [] },
@@ -816,7 +816,7 @@ const copyOf = (name: string) => ({
   addresses: null,
   processes: 0,
   snapshots: 0,
-  snapshot_policy: '',
+  keep: null,
   standby_copy: { source: 'pair-a' },
 });
 
@@ -973,7 +973,7 @@ const guest = (name: string, extra: object = {}) => ({
   addresses: null,
   processes: 0,
   snapshots: 2,
-  snapshot_policy: '',
+  keep: null,
   ...extra,
 });
 
@@ -993,7 +993,7 @@ const coverage = (name: string, extra: object = {}) => ({
   guest: name,
   kind: 'lxc',
   class: 'production',
-  snapshots: 'hourly=24 daily=30',
+  snapshots: { hourly: 24, daily: 30, weekly: 0, monthly: 0 },
   snapshots_exception: false,
   backup: '1d',
   backup_exception: false,
@@ -1142,7 +1142,6 @@ test("another account's guest offers no console, and its exception and copies ar
   await user.click(within(exception).getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(calls.find((call) => call.path === '/api/v1/guests/desk-1/backup')?.body).toEqual({
-      snapshots: '',
       backup: '6h',
     }),
   );
@@ -1154,6 +1153,63 @@ test("another account's guest offers no console, and its exception and copies ar
   expect(
     await screen.findByText('Restoring the copy as desk-1-20261128 has started.'),
   ).toBeTruthy();
+});
+
+test('an exception keeps snapshots by tier, and a machine on the older form only shows them', async () => {
+  const user = userEvent.setup();
+  const older = { ...backup, guests: [coverage('desk-1', { snapshots: 'hourly=6' })] };
+  let answer: object = { ...backup, guests: [coverage('desk-1')] };
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/desk-1': { body: guest('desk-1') },
+    'GET /api/v1/guests/desk-1/snapshots': { body: [] },
+    'GET /api/v1/backup': () => ({ body: answer }),
+    'GET /api/v1/backup/copies': { body: [] },
+    'PUT /api/v1/guests/desk-1/backup': { body: {} },
+  });
+  open('/guests/desk-1');
+  await userEvent.click(await screen.findByRole('tab', { name: 'Backups' }));
+  await user.click(await screen.findByRole('button', { name: "Guest's exception" }));
+  let dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByLabelText('Snapshots · daily')).toHaveProperty('placeholder', '30');
+  await user.type(dialog.getByLabelText('Snapshots · daily'), '7');
+  answer = {
+    ...backup,
+    guests: [
+      coverage('desk-1', {
+        snapshots: { hourly: 0, daily: 7, weekly: 0, monthly: 0 },
+        snapshots_exception: true,
+      }),
+    ],
+  };
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  const sent = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body);
+  await waitFor(() =>
+    expect(sent().at(-1)).toEqual({
+      backup: '',
+      snapshots: { hourly: 0, daily: 7, weekly: 0, monthly: 0 },
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText(/^7 daily/)).toBeTruthy();
+
+  await user.click(await screen.findByRole('button', { name: "Guest's exception" }));
+  dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByLabelText('Snapshots · daily')).toHaveProperty('value', '7');
+  await user.clear(dialog.getByLabelText('Snapshots · daily'));
+  for (const tier of ['hourly', 'weekly', 'monthly'])
+    await user.clear(dialog.getByLabelText(`Snapshots · ${tier}`));
+  answer = older;
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(sent().at(-1)).toEqual({ backup: '', snapshots: null }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText(/^6 hourly/)).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: "Guest's exception" })).toHaveProperty(
+      'disabled',
+      true,
+    ),
+  );
 });
 
 const keyed = {
@@ -1281,12 +1337,7 @@ test('what is copied is added, edited one by one or together, and removed from i
       sent()
         .slice(-2)
         .map((call) => [call.path, call.body]),
-    ).toEqual(
-      ['web', 'desk-1'].map((name) => [
-        `/api/v1/guests/${name}/backup`,
-        { snapshots: '', backup: '6h' },
-      ]),
-    ),
+    ).toEqual(['web', 'desk-1'].map((name) => [`/api/v1/guests/${name}/backup`, { backup: '6h' }])),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 

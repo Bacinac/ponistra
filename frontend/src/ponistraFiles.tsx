@@ -35,7 +35,6 @@ import { useReachable } from './live';
 import { MenuItem, MenuSeparator } from './menu';
 import { KeepItem } from './offline';
 import { PreviewPanel } from './preview';
-import { button } from './styles';
 import {
   errorMessage,
   boardGroups,
@@ -51,7 +50,7 @@ import {
   type TreeNode,
 } from './tree';
 import { placed, savedName, useUploads } from './upload';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 const JoinDialog = lazy(() => import('./pdf/Join'));
 const ScanDialog = lazily(() => import('./scan'), 'ScanDialog');
@@ -556,15 +555,14 @@ function ShareFolder({ held, path }: { held: Held; path: string }) {
   if (!folder || visitor) return null;
   const shown = params.get('panel') === 'access' && params.get('node') === folder.id;
   return (
-    <button
-      type="button"
+    <Button
       aria-pressed={shown}
       onClick={() => setParams(shown ? {} : { panel: 'access', node: folder.id })}
-      className={`${button} aria-pressed:bg-selected`}
+      className="aria-pressed:bg-selected"
     >
       <Share2 size={16} aria-hidden />
       <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-    </button>
+    </Button>
   );
 }
 

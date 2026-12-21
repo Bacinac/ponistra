@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Labelled } from '../dialogs';
 import { useI18n } from '../i18n';
-import { usePressure, type Guest, type GuestResources, type GuestResourcesChange } from './api';
+import { usePressure } from './api';
+import type { Guest, GuestResources, GuestResourcesChange } from './contract';
 import { useFormats } from './parts';
 import { Input } from '../controls';
 
@@ -157,11 +158,11 @@ export function ResourceFields({
 /** A guest's processors as given, `4 cores` or, pinned, `4 cores (0-3)`, and its guarantee and
  * cap where it has them. */
 export function useProcessors() {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   return (cpu: GuestResources['cpu'], full = false) =>
     [
-      `${format.number(cpu.cores)} ${t('machine.cores')}${cpu.set ? ` (${cpu.set})` : ''}`,
+      `${tCount('machine.cores', cpu.cores)}${cpu.set ? ` (${cpu.set})` : ''}`,
       full && `${t('machine.guest.guarantee')} ${format.number(cpu.guarantee)}`,
       full && cpu.cap && `${t('machine.guest.cap')} ${format.number(cpu.cap)}`,
     ]

@@ -6,8 +6,8 @@ import { providerStart, refusalText, type Provider } from './auth';
 import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { passkeyConfirm, passkeyMessage, passkeysWork } from './passkeys';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Input } from './controls';
 
 interface Ways {
   passkey: boolean;
@@ -112,31 +112,31 @@ function Asking({ onDone, onClose }: { onDone: () => void; onClose: () => void }
     <Modal heading={t('confirm.title')} onClose={onClose}>
       {ways.isError && <p className="text-sm text-danger">{errorMessage(ways.error, t)}</p>}
       {passkey && (
-        <button
-          type="button"
+        <Button
           disabled={byPasskey.isPending}
           onClick={() => byPasskey.mutate()}
-          className={`${primaryButton} justify-center py-2`}
+          tone="primary"
+          className="justify-center py-2"
         >
           <Fingerprint size={18} aria-hidden />
           {t('confirm.passkey')}
-        </button>
+        </Button>
       )}
       {byPasskey.isError && (
         <p className="text-sm text-danger">{passkeyMessage(byPasskey.error, t)}</p>
       )}
       {providers.map((provider) => (
-        <button
+        <Button
           key={provider.id}
-          type="button"
           disabled={byProvider.isPending}
           aria-label={`${t('confirm.provider')}: ${provider.name}`}
           onClick={() => byProvider.mutate(provider)}
-          className={`${passkey ? button : primaryButton} justify-center py-2`}
+          className="justify-center py-2"
+          tone={passkey ? 'plain' : 'primary'}
         >
           <LogIn size={18} aria-hidden />
           {provider.name}
-        </button>
+        </Button>
       ))}
       {providerFailure && providerFailure !== CLOSED && (
         <p className="text-sm text-danger">
@@ -147,20 +147,19 @@ function Asking({ onDone, onClose }: { onDone: () => void; onClose: () => void }
         <form onSubmit={submit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1 text-sm">
             {t('auth.password')}
-            <input
+            <Input
               type="password"
               autoComplete="current-password"
               required
               autoFocus={!passkey}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={field}
             />
           </label>
           {ways.data.code && (
             <label className="flex flex-col gap-1 text-sm">
               {t('authenticator.code')}
-              <input
+              <Input
                 required
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -168,7 +167,6 @@ function Asking({ onDone, onClose }: { onDone: () => void; onClose: () => void }
                 maxLength={7}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                className={field}
               />
             </label>
           )}
@@ -183,9 +181,9 @@ function Asking({ onDone, onClose }: { onDone: () => void; onClose: () => void }
           )}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={byPassword.isPending} className={primaryButton}>
+            <Button type="submit" disabled={byPassword.isPending} tone="primary">
               {t('confirm.submit')}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (

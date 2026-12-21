@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cable, FileUp, Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { Cancel, ConfirmDialog, Modal, Picker } from './dialogs';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Check, Input, TextArea } from './controls';
+import { useFilePicker } from './upload';
 
 const KINDS = ['wireguard', 'softether'] as const;
 type Kind = (typeof KINDS)[number];
@@ -58,7 +59,10 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
   const [username, setUsername] = useState(tunnel?.shown.username ?? '');
   const [password, setPassword] = useState('');
   const [enabled, setEnabled] = useState(tunnel?.enabled ?? true);
-  const picker = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker(([file]) => void file.text().then(setConfiguration), {
+    accept: '.conf,text/plain',
+    multiple: false,
+  });
   const configured = useId();
   const save = useTunnelChange(() => {
     const given =
@@ -95,14 +99,13 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
   const text = (label: MessageKey, value: string, onChange: (value: string) => void, max = 200) => (
     <label className="flex flex-col gap-1 text-sm">
       {t(label)}
-      <input
+      <Input
         type="text"
         required
         maxLength={max}
         spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={field}
       />
     </label>
   );
@@ -123,12 +126,12 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
           <div className="flex flex-col gap-1 text-sm">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={configured}>{t('network.configuration')}</label>
-              <button type="button" className={button} onClick={() => picker.current?.click()}>
+              <Button onClick={picker.open}>
                 <FileUp size={16} aria-hidden />
                 {t('network.configurationFile')}
-              </button>
+              </Button>
             </div>
-            <textarea
+            <TextArea
               id={configured}
               rows={8}
               required={!tunnel}
@@ -136,19 +139,9 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
               value={configuration}
               placeholder={tunnel ? t('network.configurationReplace') : '[Interface]\n…\n[Peer]\n…'}
               onChange={(event) => setConfiguration(event.target.value)}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
-            <input
-              ref={picker}
-              type="file"
-              accept=".conf,text/plain"
-              hidden
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) void file.text().then(setConfiguration);
-              }}
-            />
+            {picker.element}
           </div>
         ) : (
           <>
@@ -156,14 +149,13 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
               <div className="flex-1">{text('network.server', server, setServer)}</div>
               <label className="flex w-24 flex-col gap-1 text-sm">
                 {t('network.port')}
-                <input
+                <Input
                   type="number"
                   required
                   min={1}
                   max={65535}
                   value={port}
                   onChange={(event) => setPort(event.target.value)}
-                  className={field}
                 />
               </label>
             </div>
@@ -171,32 +163,28 @@ function TunnelDialog({ tunnel, onClose }: { tunnel?: Tunnel; onClose: () => voi
             {text('network.username', username, setUsername)}
             <label className="flex flex-col gap-1 text-sm">
               {t('network.password')}
-              <input
+              <Input
                 type="password"
                 autoComplete="new-password"
                 required={!tunnel}
                 value={password}
                 placeholder={tunnel ? t('network.passwordReplace') : undefined}
                 onChange={(event) => setPassword(event.target.value)}
-                className={field}
               />
             </label>
           </>
         )}
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) => setEnabled(event.target.checked)}
-          />
-          {t('network.tunnelEnabled')}
-        </label>
+        <Check
+          checked={enabled}
+          onChange={(checked) => setEnabled(checked)}
+          label={t('network.tunnelEnabled')}
+        />
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t(tunnel ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -241,10 +229,10 @@ export function TunnelsSection() {
       icon={Cable}
       heading={t('network.tunnels')}
       action={
-        <button type="button" className={button} onClick={() => setDialog({ type: 'edit' })}>
+        <Button onClick={() => setDialog({ type: 'edit' })}>
           <Plus size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('network.tunnelNew')}</span>
-        </button>
+        </Button>
       }
     >
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}

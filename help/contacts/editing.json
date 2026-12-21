@@ -6,9 +6,9 @@
     "contacts.directoryKept"
   ],
   "describes": {
-    "frontend/src/contacts.tsx#ContactDialog": "32ee0191a4dc",
-    "frontend/src/contacts.tsx#PointsEditor": "f0da7d58393c",
-    "frontend/src/contacts.tsx#BirthdayField": "e10d7177968f",
+    "frontend/src/contacts.tsx#ContactDialog": "c64bd54c76aa",
+    "frontend/src/contacts.tsx#PointsEditor": "72906ce77684",
+    "frontend/src/contacts.tsx#BirthdayField": "9c998a61c1af",
     "frontend/src/contacts.tsx#derivedName": "8f178cc43e3d",
     "frontend/src/contacts.tsx#blankPoint": "3bc2fb1df148",
     "backend/apps/contacts/views.py#contact": "ccb053dbf337",

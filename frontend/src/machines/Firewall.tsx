@@ -9,9 +9,9 @@ import {
   RULE_ACTIONS,
   useFirewall,
   useMachineWrite,
-  type Firewall as FirewallData,
+  type FirewallRule as Rule,
+  type FirewallSettings as FirewallData,
   type Protocol,
-  type Rule,
   type RuleAction,
 } from './api';
 import { Fact, Facts, Failure, Loaded, Pill, table } from './parts';

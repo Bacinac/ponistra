@@ -10,6 +10,7 @@ import {
   copyPath,
   GUEST_NAME,
   KEEPS,
+  olderKeep,
   useBackup,
   useBackupDisks,
   useCopies,
@@ -17,12 +18,8 @@ import {
   useMachine,
   useMachineApi,
   useMachineWrite,
-  type BackupStatus,
-  type Copy,
-  type Coverage,
-  type Guest,
-  type Keep,
 } from './api';
+import type { BackupStatus, Copy, Coverage, Guest, Keep } from './contract';
 import { RuleForm, useTestEvery } from './BackupRule';
 import { CoveredList, DatasetName, Exception } from './Covered';
 import { shown } from './names';
@@ -35,21 +32,31 @@ import { Button, Input } from '../controls';
 export const when = (iso: string | undefined) =>
   iso && !iso.startsWith('0001-') ? iso : undefined;
 
-/** A policy as the agent keeps it, `hourly=24 daily=14`, in words: `24 hourly · 14 daily`. */
+/** A snapshot policy in words, `24 hourly · 14 daily`, one that takes none `never`, and none in
+ * force empty; an agent before retention.Keep gives it as `hourly=24 daily=14`. */
 export function useKeeps() {
   const { t } = useI18n();
   const format = useFormats();
-  return (value: string) =>
-    value
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((part) => {
-        const [kind, count] = part.split('=');
-        return (KEEPS as readonly string[]).includes(kind) && /^\d+$/.test(count ?? '')
-          ? `${format.number(Number(count))} ${t(`machine.backup.keep.${kind as (typeof KEEPS)[number]}`)}`
-          : part;
-      })
-      .join(' · ');
+  const words = (kind: (typeof KEEPS)[number], count: number) =>
+    `${format.number(count)} ${t(`machine.backup.keep.${kind}`)}`;
+  return (keep: Keep | string | null): string => {
+    if (keep === null) return '';
+    if (olderKeep(keep))
+      return keep
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((part) => {
+          const [kind, count] = part.split('=');
+          return (KEEPS as readonly string[]).includes(kind) && /^\d+$/.test(count ?? '')
+            ? words(kind as (typeof KEEPS)[number], Number(count))
+            : part;
+        })
+        .join(' · ');
+    const taken = KEEPS.filter((each) => keep[each] > 0);
+    return taken.length > 0
+      ? taken.map((each) => words(each, keep[each])).join(' · ')
+      : t('machine.backup.never');
+  };
 }
 
 /** What a guest goes by, from its own name: the name people gave it where this machine has the
@@ -64,16 +71,15 @@ const EVERY = /^(\d+)([hd])$/;
 /** How often a guest or a dataset is copied, as its machine writes it: `never`, hours as `6h`,
  * days as `3d`, and empty or `1d` for the rule's nightly copy. */
 export function useEvery() {
-  const { t, formatNumber } = useI18n();
+  const { t, tCount, formatNumber } = useI18n();
   return (value: string) => {
     if (value === 'never') return t('machine.backup.never');
     if (value === '' || value === '1d') return t('machine.backup.nightly');
     const [, count, unit] = EVERY.exec(value) ?? [];
     if (!count) return value;
-    return t(unit === 'h' ? 'machine.backup.hours' : 'machine.backup.days').replace(
-      '{n}',
-      formatNumber(Number(count)),
-    );
+    return unit === 'h'
+      ? t('machine.backup.hours').replace('{n}', formatNumber(Number(count)))
+      : tCount('machine.backup.days', Number(count));
   };
 }
 
@@ -351,11 +357,20 @@ function Password() {
   );
 }
 
-export function Policy({ said, exception }: { said: string; exception: boolean }) {
+export function Policy({
+  said,
+  exception,
+  error,
+}: {
+  said: string;
+  exception: boolean;
+  /** Why the policy the machine keeps cannot be read, in place of it. */
+  error?: string;
+}) {
   const { t } = useI18n();
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span>{said || '—'}</span>
+      {error ? <span className="text-danger">{error}</span> : <span>{said || '—'}</span>}
       {exception && <Pill tone="quiet">{t('machine.backup.exception')}</Pill>}
     </span>
   );
@@ -389,7 +404,10 @@ export function GuestBackup({ guest }: { guest: Guest }) {
                       {t('machine.backup.test.run')}
                     </Button>
                   )}
-                  <Button onClick={() => setExcepting(true)}>
+                  <Button
+                    disabled={olderKeep(coverage.snapshots)}
+                    onClick={() => setExcepting(true)}
+                  >
                     {t('machine.backup.exceptionEdit')}
                   </Button>
                 </div>
@@ -403,6 +421,7 @@ export function GuestBackup({ guest }: { guest: Guest }) {
                   <Policy
                     said={keeps(coverage.snapshots)}
                     exception={coverage.snapshots_exception}
+                    error={coverage.snapshots_error}
                   />
                 </Fact>
                 <Fact label="machine.backup.every">

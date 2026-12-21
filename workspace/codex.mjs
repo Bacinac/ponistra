@@ -12,12 +12,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { refused, spawned } from './acp.mjs';
+import { childEnv, installer, limitsRead, Unread } from './cli.mjs';
 
 const PREFIX = join(homedir(), '.local');
 const BIN = join(PREFIX, 'bin');
 const PACKAGES = ['@openai/codex', '@agentclientprotocol/codex-acp'];
 const ADAPTER = '@agentclientprotocol/codex-acp';
-const INSTALL_WITHIN = 10 * 60 * 1000;
 const ASKED_WITHIN = 30 * 1000;
 const SIGN_IN_WITHIN = 15 * 60 * 1000;
 const IDLE = 60 * 1000;
@@ -26,10 +26,7 @@ const CALLBACK = { hosts: new Set(['127.0.0.1', 'localhost']), port: '1455', pat
 const WINDOWS = { 300: 'session', 10080: 'week' };
 
 // The adapter would otherwise run the Codex release bundled with it, not the one start.sh updates.
-const env = () => ({
-  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_'))),
-  CODEX_PATH: join(BIN, 'codex'),
-});
+const env = () => ({ ...childEnv(), CODEX_PATH: join(BIN, 'codex') });
 
 /** The version of `codex-acp` in the home, undefined while it is not there. */
 const installed = () => {
@@ -41,37 +38,13 @@ const installed = () => {
   }
 };
 
-let installing = null;
-
 /** Puts Codex and its adapter into the home, their latest releases; refused while npm fails. */
-const install = () =>
-  (installing ??= new Promise((resolve, reject) => {
-    const child = spawn('npm', ['install', '--global', '--prefix', PREFIX, '--no-audit', '--no-fund', ...PACKAGES.map((name) => `${name}@latest`)], {
-      cwd: homedir(),
-      env: env(),
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    let said = '';
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (part) => {
-      said = (said + part).slice(-2000);
-    });
-    const late = setTimeout(() => child.kill('SIGTERM'), INSTALL_WITHIN);
-    child.once('error', (error) => {
-      clearTimeout(late);
-      reject(error);
-    });
-    child.once('exit', (code) => {
-      clearTimeout(late);
-      if (code === 0 && installed()) resolve();
-      else {
-        console.error(`Codex did not install (${code}): ${said}`);
-        reject(refused('not_installed'));
-      }
-    });
-  }).finally(() => {
-    installing = null;
-  }));
+const install = installer(
+  'Codex',
+  'npm',
+  ['install', '--global', '--prefix', PREFIX, '--no-audit', '--no-fund', ...PACKAGES.map((name) => `${name}@latest`)],
+  { installed, env },
+);
 
 const connect = () => {
   if (!installed()) throw refused('not_installed');
@@ -176,8 +149,6 @@ const account = async () => {
   return { installed: true, signedIn: Boolean(answer?.account), plan: typeof answer?.account?.planType === 'string' ? answer.account.planType : null };
 };
 
-class Unread extends Error {}
-
 const windowOf = (given) => {
   if (given == null) return null;
   const kind = WINDOWS[given.windowDurationMins];
@@ -188,18 +159,11 @@ const windowOf = (given) => {
 };
 
 /** The plan's windows as Codex reads them, strictly: a shape not known is said aloud. */
-const limits = async () => {
-  try {
-    const snapshot = (await asked('account/rateLimits/read', {}))?.rateLimits;
-    if (!snapshot || typeof snapshot !== 'object') throw new Unread('rateLimits');
-    const windows = [windowOf(snapshot.primary), windowOf(snapshot.secondary)].filter(Boolean);
-    return { windows, credits: null, error: null };
-  } catch (error) {
-    const reason = error instanceof Unread ? `unread: ${error.message}` : error.message;
-    console.error(`Codex's limits were not read (${reason})`);
-    return { windows: null, credits: null, error: reason.slice(0, 60) };
-  }
-};
+const limits = limitsRead('Codex', async () => {
+  const snapshot = (await asked('account/rateLimits/read', {}))?.rateLimits;
+  if (!snapshot || typeof snapshot !== 'object') throw new Unread('rateLimits');
+  return [windowOf(snapshot.primary), windowOf(snapshot.secondary)].filter(Boolean);
+});
 
 /** Starts Codex's sign-in in the browser: the address to open, its login server waiting here. */
 const signIn = async () => {
@@ -255,7 +219,7 @@ const signingIn = () => Boolean(server?.signing);
 // The ACP context gauge shrinks on compaction. Only the native session's cumulative
 // counters measure traffic. Cached input is included in input, as is reasoning in output.
 const sessionLogs = new Map();
-export const codexLog = (session) => {
+const codexLog = (session) => {
   const root = join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions');
   if (!sessionLogs.has(session) && existsSync(root)) {
     for (const file of readdirSync(root, { recursive: true })) {
@@ -266,7 +230,7 @@ export const codexLog = (session) => {
   return sessionLogs.get(session);
 };
 
-export const codexTokens = (entry) => {
+const codexTokens = (entry) => {
   if (entry?.type !== 'event_msg' || entry.payload?.type !== 'token_count') return null;
   const usage = entry.payload.info?.total_token_usage;
   if (!usage) return null;
@@ -282,6 +246,10 @@ export const codex = {
   // Codex's preset that edits the workspace and runs commands, asking only for what its own review
   // finds unsafe, as Claude Code's auto mode does.
   mode: 'agent',
+  skills: '.agents/skills',
+  agents: '.codex/AGENTS.md',
+  recorded: true,
+  tokenLog: { file: codexLog, tokens: codexTokens },
   installed,
   install,
   connect,

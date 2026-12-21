@@ -10,7 +10,7 @@
     "frontend/src/guest.tsx#GuestCall": "04b58f0e31dd",
     "frontend/src/guest.tsx#useGuesting": "bbe007ab1d8c",
     "frontend/src/guest.tsx#kept": "2d8dcc768b3d",
-    "frontend/src/guest.tsx#AtDoor": "a54e82aa0e67",
+    "frontend/src/guest.tsx#AtDoor": "9f467637391d",
     "backend/apps/meetings/views.py#door": "cffa8aafbbdb",
     "backend/apps/meetings/views.py#guests": "c9edf31b3627",
     "backend/apps/meetings/views.py#guest_join": "061716a13708",

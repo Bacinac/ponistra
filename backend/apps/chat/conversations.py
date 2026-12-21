@@ -8,7 +8,7 @@ start."""
 from collections import defaultdict
 
 from django.db import transaction
-from django.db.models import Count, Exists, F, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, Exists, F, OuterRef, Subquery, Sum
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 
@@ -34,17 +34,6 @@ def name_of(user) -> str:
 def writer_of(message: Message) -> str:
     """Who wrote the message: a member, or a guest in a call of the conversation's meeting."""
     return message.guest.name if message.guest else name_of(message.author)
-
-
-def colleague(user, address: str) -> User | None:
-    """Another person of the installation by their sign-in or any mail address of theirs."""
-    found = (
-        User.objects.filter(is_active=True)
-        .filter(Q(email__iexact=address) | Q(mail_accounts__address__iexact=address))
-        .exclude(pk=user.pk)
-        .first()
-    )
-    return found
 
 
 def _unread(user: int) -> Coalesce:

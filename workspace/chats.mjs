@@ -12,6 +12,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { accountOf, accountsOf, environmentOf, heard as limitsHeard, limitsOf, probed, WINDOWS } from './accounts.mjs';
 import { METHODS, paired, PROTOCOL_VERSION, reasonOf, refused } from './acp.mjs';
+import { childEnv, CliSignIn, Unread, unreadReason } from './cli.mjs';
 
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
@@ -492,8 +493,6 @@ const sessionOf = (id) => {
   return session;
 };
 
-class Unread extends Error {}
-
 const percentOf = (value) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new Unread('utilization');
   return value;
@@ -582,11 +581,10 @@ const answerOf = (child, id) =>
 // The plan's limits of Claude Code's own sign-in and the models offered, read once; models read
 // while the limits are not are still told.
 const measureSignIn = async () => {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
   let child;
   let offering = null;
   try {
-    child = spawn(agent(), MEASURE, { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'ignore'] });
+    child = spawn(agent(), MEASURE, { cwd: homedir(), env: childEnv(), stdio: ['pipe', 'pipe', 'ignore'] });
     measuring = child.pid ?? null;
     child.stdin.on('error', () => {});
     const offered = answerOf(child, 'models');
@@ -598,7 +596,7 @@ const measureSignIn = async () => {
     else console.error('the models a chat may run on were not read', initialized.reason);
     return { models: offering, ...usageFrom(await read), error: null };
   } catch (error) {
-    const reason = error instanceof Unread ? `unread: ${error.message}` : (reasonOf(error) ?? 'unread');
+    const reason = error instanceof Unread ? unreadReason(error) : (reasonOf(error) ?? 'unread');
     console.error(`the plan's limits were not read (${reason})`, error instanceof Unread || reasonOf(error) ? '' : error);
     return { models: offering, windows: null, credits: null, error: reason.slice(0, 60) };
   } finally {
@@ -775,54 +773,11 @@ export const serve = (peer) => {
 // A code it cannot read it asks for again without a word to its caller but its prompt; a code it
 // reads and Anthropic refuses ends the login.
 const LOGIN = /https:\/\/\S+\/oauth\/authorize\?\S+/;
-const LOGIN_STARTED_WITHIN = 30 * 1000;
-const LOGIN_WITHIN = 15 * 60 * 1000;
 const ASKED_AGAIN_AFTER = 3000;
-const CODE = /^[\x21-\x7e]{1,4096}$/;
 
-let login = null;
+const login = new CliSignIn('Claude Code', LOGIN);
 
-const signIn = async () => {
-  login?.child.kill('SIGTERM');
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('PONISTRA_')));
-  const child = spawn(agent(), ['auth', 'login', '--claudeai'], { cwd: homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
-  child.stdin.on('error', () => {});
-  const own = { child, said: '', heard: null };
-  own.done = new Promise((resolve, reject) => {
-    const late = setTimeout(() => child.kill('SIGTERM'), LOGIN_WITHIN);
-    child.once('exit', (code) => {
-      clearTimeout(late);
-      if (login === own) login = null;
-      if (code === 0) resolve();
-      else {
-        console.error(`Claude Code did not sign in (${code}): ${own.said.trim().split('\n').at(-1) ?? ''}`);
-        reject(refused('not_signed_in'));
-      }
-    });
-  });
-  own.done.catch(() => {});
-  login = own;
-  return new Promise((resolve, reject) => {
-    const late = setTimeout(() => {
-      child.kill('SIGTERM');
-      reject(refused('not_started'));
-    }, LOGIN_STARTED_WITHIN);
-    const heard = (part) => {
-      own.said = (own.said + part).slice(-8000);
-      own.heard?.();
-      const url = LOGIN.exec(own.said)?.[0];
-      if (!url) return;
-      clearTimeout(late);
-      resolve({ url });
-    };
-    child.stdout.setEncoding('utf8').on('data', heard);
-    child.stderr.setEncoding('utf8').on('data', heard);
-    child.once('exit', () => {
-      clearTimeout(late);
-      reject(refused('not_started'));
-    });
-  });
-};
+const signIn = async () => login.start(agent(), ['auth', 'login', '--claudeai']);
 
 // The page the sign-in ends on may be brought back whole rather than the code it shows.
 const codeOf = (given) => {
@@ -837,23 +792,10 @@ const codeOf = (given) => {
 };
 
 /** Gives the login the code the sign-in page showed, and waits until it has signed in. */
-const signedIn = async (answer) => {
-  const given = codeOf(String(answer ?? '').trim());
-  if (!CODE.test(given) || !given.includes('#')) throw refused('invalid_address');
-  const own = login;
-  if (!own) throw refused('not_signing_in');
-  const askedAgain = new Promise((_, reject) => {
-    own.heard = () => setTimeout(() => reject(refused('invalid_address')), ASKED_AGAIN_AFTER).unref();
-  });
-  own.child.stdin.write(`${given}\n`);
-  try {
-    await Promise.race([own.done, askedAgain]);
-  } finally {
-    own.heard = null;
-  }
-};
+const signedIn = (answer) =>
+  login.answer(codeOf(String(answer ?? '').trim()), { valid: (code) => code.includes('#'), askedAgainAfter: ASKED_AGAIN_AFTER });
 
-const signingIn = () => Boolean(login);
+const signingIn = () => login.signing;
 
 /** The Claude engine as hosted.mjs runs it: this adapter, in this process. */
 export const claude = {
@@ -861,6 +803,10 @@ export const claude = {
   title: 'Claude',
   vendor: 'Anthropic',
   mode: null,
+  skills: '.claude/skills',
+  agents: null,
+  // Its transcript is read where Claude Code keeps it (projects.mjs).
+  recorded: false,
   installed,
   agent,
   signIn,

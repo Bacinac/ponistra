@@ -15,7 +15,7 @@
     "calculate.pick"
   ],
   "describes": {
-    "frontend/src/editor/CalculateDialog.tsx#CalculateDialog": "3e2fee9b074d",
+    "frontend/src/editor/CalculateDialog.tsx#CalculateDialog": "f47b279b62b2",
     "frontend/src/editor/actions.ts#numberColumn": "659d0b8c7f4a",
     "frontend/src/editor/actions.ts#TOTAL_WAYS": "03b049340298",
     "backend/apps/actions/tables.py#totals": "a8c1a230e4fa",

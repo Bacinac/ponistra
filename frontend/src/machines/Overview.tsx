@@ -9,8 +9,8 @@ import {
   useMachine,
   useGuestUsage,
   useStandbys,
-  type Guest,
 } from './api';
+import type { Guest } from './contract';
 import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
 import { shown as shownAs } from './names';
@@ -56,7 +56,7 @@ export function Overview() {
 
 /** What the guests that run or start with the machine are given beside what it has. */
 function Allotted() {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const usage = useGuestUsage();
   if (unsupported(usage.error))
@@ -75,7 +75,7 @@ function Allotted() {
       <Facts>
         <Fact label="machine.resource.cpu">
           <span className="flex flex-wrap items-center gap-2 tabular-nums">
-            {format.number(cpu.assigned)} / {format.number(cpu.machine)} {t('machine.cores')}
+            {format.number(cpu.assigned)} / {tCount('machine.cores', cpu.machine)}
             <span className="text-xs text-muted">
               {t('machine.guest.guarantee')} {format.number(cpu.guaranteed)}
             </span>

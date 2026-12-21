@@ -21,11 +21,8 @@ import {
   useTargets,
   type Keeper,
   type Offered,
-  type Standby,
-  type Start,
-  type StandbyCopy,
-  type Target,
 } from './api';
+import type { Standby, StandbyCopy, StandbyMode, Target } from './contract';
 import { card, Fact, Facts, Failure, Loaded, Pill, Problem, table, useFormats } from './parts';
 import { Button, Input, Select } from '../controls';
 import { shown } from './names';
@@ -96,7 +93,7 @@ export function GuestStandby({ guest }: { guest: string }) {
                 <Fact label="machine.standby.target">{standby.target}</Fact>
                 <Fact label="machine.standby.interval">{standby.interval}</Fact>
                 <Fact label="machine.standby.start">
-                  {t(`machine.standby.start.${standby.start}`)}
+                  {t(`machine.standby.start.${standby.start === 'auto' ? 'auto' : 'manual'}`)}
                 </Fact>
                 {standby.return !== undefined && (
                   <Fact label="machine.standby.comeback">
@@ -212,7 +209,7 @@ function EditStandby({
   const [start, setStart] = useState(standby?.start ?? 'manual');
   // An agent before the setting gives no `return` and takes none.
   const returns = !standby || standby.return !== undefined;
-  const [comeback, setComeback] = useState<Start>(standby?.return || 'auto');
+  const [comeback, setComeback] = useState<StandbyMode>(standby?.return || 'auto');
   const save = useMachineWrite(
     async (api, { keeper, ...body }: { keeper?: Keeper; [field: string]: unknown }) =>
       api.send('PUT', standbyPath(guest), {
@@ -287,7 +284,7 @@ function EditStandby({
             <Select
               id={id}
               value={start}
-              onChange={(event) => setStart(event.target.value as Start)}
+              onChange={(event) => setStart(event.target.value as StandbyMode)}
             >
               {STARTS.map((each) => (
                 <option key={each} value={each}>
@@ -303,7 +300,7 @@ function EditStandby({
               id={id}
               value={comeback}
               disabled={!returns}
-              onChange={(event) => setComeback(event.target.value as Start)}
+              onChange={(event) => setComeback(event.target.value as StandbyMode)}
             >
               {STARTS.map((each) => (
                 <option key={each} value={each}>

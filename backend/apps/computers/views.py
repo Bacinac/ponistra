@@ -27,6 +27,7 @@ from apps.users.models import User
 from apps.users.sessions import client_ip
 
 from . import alerts, faults, link, machine, seat, streams, wording
+from .contract import Alert
 from .models import Code, Computer, Manager, Opening, Order, Person, Taskbar, by_title
 
 CHANGES = ("POST", "DELETE")
@@ -42,6 +43,17 @@ SECRETS = {
 }
 GUEST = r"/v1/guests/(?P<guest>[^/?]+)"
 ALERTS = "v1/alerts"
+# The agent contract a page reads, from its `Agent-Contract` header: from 2 a snapshot policy is
+# a retention.Keep object where it was a string. A page loaded before the header reads it as a
+# string and breaks on an object, so a newer agent's answer is refused it, and so is its write of
+# a policy, before it reaches the agent; neither is rewritten into the older form.
+KEPT_SINCE = 2
+KEPT_READS = [
+    (re.compile(r"/v1/backup"), lambda said: "default_keep" in said),
+    (re.compile(GUEST), lambda said: "snapshot_policy" not in said),
+]
+KEPT_WRITES = re.compile(r"/v1/datasets/.+|" + GUEST + r"/backup")
+KEPT_FIELDS = {"snapshots", "keep"}
 # What a guest's owner who does not manage the machine reaches of it.
 OWNED = [
     ("GET", re.compile(GUEST)),
@@ -151,7 +163,7 @@ def _described(found: Computer, replaced: dict) -> dict:
     }
 
 
-def _worded(given: list[dict]) -> list[dict]:
+def _worded(given: list[Alert]) -> list[dict]:
     """A machine's alerts, each with what it says in every language of the interface where
     Ponistra words it (`said`)."""
     return [{**each, "said": wording.said(each)} for each in given]
@@ -491,6 +503,23 @@ def _ordered(request, found: Computer, path: str) -> None:
             return
 
 
+def _contract(request) -> int:
+    given = request.headers.get("Agent-Contract", "")
+    return int(given) if given.isdigit() else 1
+
+
+def _newer(path: str, answer: bytes) -> bool:
+    """Whether an answer to a read of a snapshot policy carries it as a newer agent does."""
+    for pattern, newer in KEPT_READS:
+        if pattern.fullmatch(path):
+            try:
+                said = json.loads(answer)
+            except ValueError:
+                return False
+            return isinstance(said, dict) and newer(said)
+    return False
+
+
 def _alerts_worded(answer: bytes) -> bytes:
     try:
         given = json.loads(answer)
@@ -511,9 +540,16 @@ async def agent(request, pk, rest: str):
     account = link.account(request.user)
     if not manages and not await _owns(found, account, path, request.method):
         raise Refused(403, "forbidden")
+    older = _contract(request) < KEPT_SINCE
+    if older and request.method != "GET" and KEPT_WRITES.fullmatch("/" + rest):
+        given = _given(request)
+        if isinstance(given, dict) and KEPT_FIELDS & given.keys():
+            raise Refused(409, "agent_contract")
     status, content_type, answer = await link.requested(
         found, request.method, path, account, _given(request)
     )
+    if older and status == 200 and request.method == "GET" and _newer("/" + rest, answer):
+        raise Refused(409, "agent_contract")
     if status == 200 and request.method == "GET" and rest == ALERTS:
         answer = _alerts_worded(answer)
     if status < 300 and request.method == "POST":

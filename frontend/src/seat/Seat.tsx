@@ -23,7 +23,7 @@ import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { sideRow } from '../styles';
-import type { Locale } from './api';
+import type { Locale } from '../machines/contract';
 import { AppearancePage } from './appearance';
 import { BluetoothPage } from './bluetooth';
 import { DisplayPage } from './display';

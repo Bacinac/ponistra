@@ -5,10 +5,10 @@
   "quiet": [],
   "describes": {
     "frontend/src/machines/Image.tsx#Image": "8e9e00841ca9",
-    "frontend/src/machines/Image.tsx#ImageParts": "370371de1619",
+    "frontend/src/machines/Image.tsx#ImageParts": "709999c7ce05",
     "frontend/src/machines/Image.tsx#RoleSwitch": "4f38f0a5a098",
-    "ponistra-os:agent/API.md#Channel": "a1bdd5bf3f84",
-    "ponistra-os:agent/internal/image/update.go": "8bb469003887",
+    "ponistra-os:agent/API.md#Channel": "f747df603c45",
+    "ponistra-os:agent/internal/image/update.go": "7c9cb5ae2ba4",
     "ponistra-os:image/base/files/usr/libexec/ponistra-os/trial": "d91e5c383d8d"
   }
 }

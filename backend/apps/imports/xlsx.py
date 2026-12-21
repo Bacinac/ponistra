@@ -33,14 +33,13 @@ from apps.content.formulas import (
     Formulas,
     Part,
     Ref,
-    column_name,
     place,
     quote_name,
 )
 from apps.content.grids import FORMAT, FORMULA, LOOK, TEXT
 from apps.content.models import Grid as StoredGrid
 from apps.content.models import GridRow
-from apps.engine.parse import Error
+from apps.engine.parse import Error, column_name
 from apps.engine.values import loaded, stored
 
 from . import charts, colors, laying, sheetml, vba

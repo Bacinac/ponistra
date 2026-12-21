@@ -5,9 +5,9 @@ import { Cancel, Close, ConfirmDialog, Labelled, Modal, NumberField, Picker } fr
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage, Failure } from './tree';
 import { same } from './same';
+import { Button, Check, Input, Select } from './controls';
 
 type Seconds = Record<string, number>;
 
@@ -64,9 +64,7 @@ export function Hours({ named }: { named: (project: string) => string }) {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <div className="flex justify-end">
-        <button type="button" className={button} onClick={() => setSettings(true)}>
-          {t('workspace.hours.settings')}
-        </button>
+        <Button onClick={() => setSettings(true)}>{t('workspace.hours.settings')}</Button>
       </div>
       <Worked named={named} />
       {settings && (
@@ -99,17 +97,17 @@ function Worked({ named }: { named: (project: string) => string }) {
       <section aria-label={t('workspace.hours.month')} className="flex flex-col gap-2">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">{t('workspace.hours.month')}</span>
-          <select
+          <Select
             value={shown.month}
             onChange={(event) => setMonth(event.target.value)}
-            className={`${field} w-auto`}
+            className="w-auto"
           >
             {months.map((each) => (
               <option key={each.month} value={each.month}>
                 {formatMonth(each.month)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <table className="w-full max-w-md border-collapse text-sm">
           <tbody>
@@ -284,7 +282,7 @@ function SheetForm({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('workspace.sheets.key')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="password"
               autoComplete="off"
@@ -292,7 +290,6 @@ function SheetForm({
               value={key}
               placeholder={sheet ? t('workspace.sheets.keyKept') : undefined}
               onChange={(event) => setKey(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
@@ -300,25 +297,23 @@ function SheetForm({
           <>
             <Labelled label={t('workspace.sheets.address')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   type="url"
                   required
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
             <Labelled label={t('workspace.sheets.person')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   type="email"
                   required
                   value={person}
                   onChange={(event) => setPerson(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
@@ -326,49 +321,40 @@ function SheetForm({
         )}
         <Labelled label={t('workspace.sheets.label')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               required
               maxLength={100}
               value={label}
               onChange={(event) => setLabel(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('workspace.sheets.since')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="date"
               required
               value={since}
               onChange={(event) => setSince(event.target.value)}
-              className={`${field} w-auto`}
+              className="w-auto"
             />
           )}
         </Labelled>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={nightly}
-            onChange={(event) => setNightly(event.target.checked)}
-          />
-          {t('workspace.sheets.nightly')}
-        </label>
+        <Check
+          checked={nightly}
+          onChange={(checked) => setNightly(checked)}
+          label={t('workspace.sheets.nightly')}
+        />
         {sheet && (
           <section aria-label={t('workspace.sheets.projects')} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{t('workspace.sheets.projects')}</h3>
               {kind === 'clockify' && (
-                <button
-                  type="button"
-                  className={button}
-                  disabled={save.isPending}
-                  onClick={() => save.mutate(true)}
-                >
+                <Button disabled={save.isPending} onClick={() => save.mutate(true)}>
                   {t('workspace.sheets.refresh')}
-                </button>
+                </Button>
               )}
             </div>
             <table className="w-full border-collapse text-sm">
@@ -390,12 +376,11 @@ function SheetForm({
                       <td className={cell}>{named(project)}</td>
                       <td className="px-2 py-1">
                         {kind === 'clockify' ? (
-                          <select
+                          <Select
                             aria-label={named(project)}
                             value={target}
                             disabled={out}
                             onChange={(event) => setTarget(event.target.value)}
-                            className={field}
                           >
                             <option value="">{t('workspace.sheets.notWritten')}</option>
                             {sheet.offered.map((each) => (
@@ -403,29 +388,25 @@ function SheetForm({
                                 {each.name}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         ) : (
-                          <input
+                          <Input
                             aria-label={named(project)}
                             value={target}
                             disabled={out}
                             maxLength={255}
                             placeholder={t('workspace.sheets.notWritten')}
                             onChange={(event) => setTarget(event.target.value)}
-                            className={field}
                           />
                         )}
                       </td>
                       <td className={`${cell} text-center`}>
-                        <input
-                          type="checkbox"
+                        <Check
                           aria-label={`${t('workspace.sheets.excluded')}: ${named(project)}`}
                           checked={out}
-                          onChange={(event) =>
+                          onChange={(checked) =>
                             setExcluded((now) =>
-                              event.target.checked
-                                ? [...now, project]
-                                : now.filter((each) => each !== project),
+                              checked ? [...now, project] : now.filter((each) => each !== project),
                             )
                           }
                         />
@@ -440,9 +421,9 @@ function SheetForm({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton} disabled={save.isPending || unchanged}>
+          <Button type="submit" tone="primary" disabled={save.isPending || unchanged}>
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -466,11 +447,11 @@ function Compared({ kind, sheet }: { kind: Kind; sheet: Sheet }) {
     <section aria-label={t('workspace.sheets.compare')} className="flex flex-col gap-2">
       <label className="flex items-center gap-2 text-sm">
         <span className="text-muted">{t('workspace.hours.month')}</span>
-        <input
+        <Input
           type="month"
           value={month}
           onChange={(event) => event.target.value && setMonth(event.target.value)}
-          className={`${field} w-auto`}
+          className="w-auto"
         />
       </label>
       {compared.isPending ? (
@@ -546,30 +527,18 @@ function SheetCard({ kind, sheets }: { kind: Kind; sheets: Sheets }) {
         <div className="flex flex-wrap gap-2">
           {sheet && (
             <>
-              <button
-                type="button"
-                className={button}
-                disabled={write.isPending}
-                onClick={() => write.mutate()}
-              >
+              <Button disabled={write.isPending} onClick={() => write.mutate()}>
                 {t('workspace.sheets.write')}
-              </button>
-              <button
-                type="button"
-                className={button}
-                aria-pressed={comparing}
-                onClick={() => setComparing(!comparing)}
-              >
+              </Button>
+              <Button aria-pressed={comparing} onClick={() => setComparing(!comparing)}>
                 {t('workspace.sheets.compare')}
-              </button>
-              <button type="button" className={button} onClick={() => setRemoving(true)}>
-                {t('workspace.sheets.remove')}
-              </button>
+              </Button>
+              <Button onClick={() => setRemoving(true)}>{t('workspace.sheets.remove')}</Button>
             </>
           )}
-          <button type="button" className={button} onClick={() => setEditing(true)}>
+          <Button onClick={() => setEditing(true)}>
             {t(sheet ? 'workspace.sheets.edit' : 'workspace.sheets.setUp')}
-          </button>
+          </Button>
         </div>
       </div>
       {sheet && (

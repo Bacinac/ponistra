@@ -7,8 +7,6 @@ from collections.abc import Iterable, Iterator, Mapping
 from functools import lru_cache
 from itertools import accumulate
 
-from pycrdt import Doc
-
 from apps.collab.books import outline, shown
 from apps.content import grids, placing
 from apps.content import rows as stored
@@ -16,7 +14,7 @@ from apps.content.grids import Col, Look, Row, decoded, line_parts, shared_of
 from apps.content.sheets import Places
 from apps.content.table import Table
 
-from .history import lines_of
+from .history import doc_from, lines_of
 from .models import Piece, Version, VersionGrid
 
 
@@ -197,9 +195,7 @@ class KeptBook:
     def __init__(self, version: Version):
         placings = {}
         for part in version.tabs.select_related("state"):
-            doc = Doc()
-            doc.apply_update(bytes(part.state.data))
-            placings[str(part.tab)] = placing.of(doc)
+            placings[str(part.tab)] = placing.of(doc_from(bytes(part.state.data)))
         self.placing = placing.nodes_of(placings)
         self.shared = shared_of(version.shared)
         parts = list(version.grids.all())

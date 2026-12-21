@@ -8,8 +8,9 @@ import { useSession } from './auth';
 import { Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { useReachable } from './live';
-import { button, dangerButton, primaryButton } from './styles';
+import { button } from './styles';
 import { codeText, errorMessage } from './tree';
+import { Button, Slider } from './controls';
 
 export interface Recorded {
   id: string;
@@ -102,22 +103,12 @@ export function useRecording(room: Room, meeting: string, guestKey: string | nul
           className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2"
         >
           <p className="min-w-0 flex-1 text-sm">{t('recording.ask')}</p>
-          <button
-            type="button"
-            onClick={() => answer.mutate(true)}
-            disabled={answer.isPending}
-            className={primaryButton}
-          >
+          <Button onClick={() => answer.mutate(true)} disabled={answer.isPending} tone="primary">
             {t('recording.agree')}
-          </button>
-          <button
-            type="button"
-            onClick={() => answer.mutate(false)}
-            disabled={answer.isPending}
-            className={button}
-          >
+          </Button>
+          <Button onClick={() => answer.mutate(false)} disabled={answer.isPending}>
             {t('recording.refuse')}
-          </button>
+          </Button>
         </div>
       )}
       {error && (
@@ -128,19 +119,18 @@ export function useRecording(room: Room, meeting: string, guestKey: string | nul
     </>
   );
   const control = guestKey === undefined && (
-    <button
-      type="button"
+    <Button
       onClick={() => switching.mutate()}
       disabled={switching.isPending || !reachable}
       title={reachable ? undefined : t('offline.needed')}
       aria-pressed={recorded}
-      className={recorded ? dangerButton : button}
+      tone={recorded ? 'danger' : 'plain'}
     >
       {recorded ? <Square size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
       <span className="sr-only sm:not-sr-only">
         {t(recorded ? 'recording.stop' : 'recording.start')}
       </span>
-    </button>
+    </Button>
   );
   return { mark, question, control };
 }
@@ -183,10 +173,10 @@ export function Recordings({ meeting }: { meeting: string }) {
                 )}
               </span>
               {tracks.length > 0 && (
-                <button type="button" onClick={() => setPlaying(tracks)} className={button}>
+                <Button onClick={() => setPlaying(tracks)}>
                   <Play size={14} aria-hidden />
                   {t('recording.play')}
-                </button>
+                </Button>
               )}
               {each.folder && (
                 <Link to={`/f/${each.folder}`} className={button}>
@@ -201,15 +191,10 @@ export function Recordings({ meeting }: { meeting: string }) {
                 </Link>
               )}
               {each.saves_again && each.started_by === me && (
-                <button
-                  type="button"
-                  onClick={() => again.mutate(each.id)}
-                  disabled={again.isPending}
-                  className={button}
-                >
+                <Button onClick={() => again.mutate(each.id)} disabled={again.isPending}>
                   <RotateCcw size={14} aria-hidden />
                   {t('recording.again')}
-                </button>
+                </Button>
               )}
             </li>
           );
@@ -320,21 +305,19 @@ function Player({ tracks, onClose }: { tracks: Track[]; onClose: () => void }) {
         />
       ))}
       <div className="flex items-center gap-2">
-        <button
-          type="button"
+        <Button
           onClick={toggle}
           aria-label={t(running ? 'recording.pause' : 'recording.play')}
-          className={primaryButton}
+          tone="primary"
         >
           {running ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-        </button>
-        <input
-          type="range"
+        </Button>
+        <Slider
           min={0}
           max={length}
           step={0.1}
           value={at}
-          onChange={(event) => seek(Number(event.target.value))}
+          onChange={seek}
           aria-label={t('recording.position')}
           className="min-w-0 flex-1 accent-accent"
         />

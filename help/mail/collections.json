@@ -13,10 +13,10 @@
     "collections.addTitle"
   ],
   "describes": {
-    "frontend/src/collections.tsx#Collections": "d3cabba6ee30",
-    "frontend/src/collections.tsx#CollectionForm": "db856eba91e8",
-    "frontend/src/collections.tsx#MonthRow": "00f1b3533f8d",
-    "frontend/src/collections.tsx#GatherDialog": "f902f6998909",
+    "frontend/src/collections.tsx#Collections": "72c07b5071e2",
+    "frontend/src/collections.tsx#CollectionForm": "e313e501b3cb",
+    "frontend/src/collections.tsx#MonthRow": "083bece95822",
+    "frontend/src/collections.tsx#GatherDialog": "e25da8bad1f1",
     "backend/apps/collecting/views.py#_kept": "cc36d6230ef5",
     "backend/apps/collecting/views.py#month_sent": "76805068702b",
     "backend/apps/collecting/taking.py#named_by": "eaf3ea9661ae",

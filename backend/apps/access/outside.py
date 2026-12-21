@@ -311,7 +311,7 @@ def _asked(token: str, address: str):
     found = _live(token)
     if found.kind != OutsideLink.Kind.PEOPLE:
         raise Refused(400, "invalid_link_kind")
-    if address not in found.addresses or visitors.colleague(address) is not None:
+    if address not in found.addresses or User.objects.colleague(address) is not None:
         return None
     sent = Code.objects.filter(link=found, address=address).first()
     if sent is not None and timezone.now() - sent.sent_at < CODE_AGAIN:

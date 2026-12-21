@@ -12,6 +12,7 @@ import { getJson } from './api';
 import { useI18n } from './i18n';
 import { useSettled } from './settled';
 import type { Person } from './mailData';
+import { Input } from './controls';
 
 interface Found {
   people: Person[];
@@ -184,7 +185,7 @@ export function Recipients({
             </button>
           </span>
         ))}
-        <input
+        <Input
           id={id}
           type="text"
           name={`recipients-${list}`}
@@ -212,7 +213,8 @@ export function Recipients({
           onBlur={onBlur}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          className="min-w-32 flex-1 bg-transparent py-1 text-ink outline-none"
+          className="min-w-32 flex-1 py-1 text-ink"
+          density="bare"
         />
       </div>
       {shown && (

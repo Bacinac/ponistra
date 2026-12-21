@@ -14,6 +14,7 @@ from apps.core.api import Refused, api
 from apps.core.asyncdb import database
 
 from . import link, seat
+from .contract import Guest
 from .models import Computer
 
 GUESTS = "/v1/guests"
@@ -44,7 +45,7 @@ async def _peer() -> set[str]:
     return {each[4][0] for each in answers}
 
 
-def roles(guests: list, address: str, peer: set[str]) -> list[dict]:
+def roles(guests: list[Guest], address: str, peer: set[str]) -> list[dict]:
     """The guests that carry the pair with the role of each, the address's holder first among
     two that would claim both."""
     found = []

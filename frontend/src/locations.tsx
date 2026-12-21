@@ -26,9 +26,9 @@ import { RemoveButton } from './mailParts';
 import { ContextMenuArea, MenuItem, MenuSeparator } from './menu';
 import { Badge, granteeName } from './people';
 import { ContainersAside } from './containers/aside';
-import { button, field, primaryButton } from './styles';
 import { errorMessage, type Grantee, type Role } from './tree';
 import { PublicKey } from './vault/parts';
+import { Button, type FieldType, Input, Select } from './controls';
 
 interface Grant {
   id: number;
@@ -140,7 +140,7 @@ function SharingDialog({ location, onClose }: { location: Location; onClose: () 
               <span className="min-w-0 flex-1 truncate text-sm">
                 {granteeName(grant.grantee, t)}
               </span>
-              <select
+              <Select
                 value={grant.role}
                 aria-label={t('access.role')}
                 disabled={give.isPending}
@@ -151,14 +151,14 @@ function SharingDialog({ location, onClose }: { location: Location; onClose: () 
                     role: event.target.value as Role,
                   })
                 }
-                className="rounded border border-line bg-surface px-1 py-1 text-sm"
+                density="row"
               >
                 {ROLES.map((role) => (
                   <option key={role} value={role}>
                     {t(`access.role.${role}`)}
                   </option>
                 ))}
-              </select>
+              </Select>
               <RemoveButton
                 label={`${t('access.remove')} ${granteeName(grant.grantee, t)}`}
                 disabled={take.isPending}
@@ -169,9 +169,7 @@ function SharingDialog({ location, onClose }: { location: Location; onClose: () 
         </ul>
       )}
       <div className="flex justify-end">
-        <button type="button" onClick={onClose} className={button}>
-          {t('frame.close')}
-        </button>
+        <Button onClick={onClose}>{t('frame.close')}</Button>
       </div>
     </Modal>
   );
@@ -254,18 +252,17 @@ function LocationForm({
     label: string,
     value: string,
     set: (value: string) => void,
-    props: { required?: boolean; type?: string; placeholder?: string; narrow?: boolean } = {},
+    props: { required?: boolean; type?: FieldType; placeholder?: string; narrow?: boolean } = {},
   ) => (
     <label className={props.narrow ? 'flex w-24 flex-col gap-1 text-sm' : inlineField}>
       {label}
-      <input
+      <Input
         value={value}
         onChange={(event) => set(event.target.value)}
         required={props.required}
         type={props.type ?? 'text'}
         placeholder={props.placeholder}
         autoComplete="off"
-        className={field}
       />
     </label>
   );
@@ -276,14 +273,10 @@ function LocationForm({
         {!location && !preset && (
           <label className="flex flex-col gap-1 text-sm">
             {t('explorer.kind')}
-            <select
-              value={kind}
-              onChange={(event) => setKind(event.target.value as Kind)}
-              className={field}
-            >
+            <Select value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
               <option value="smb">{t('locations.kind.smb')}</option>
               <option value="sftp">{t('locations.kind.sftp')}</option>
-            </select>
+            </Select>
           </label>
         )}
         {text(t('tree.name'), name, setName, { required: true })}
@@ -309,14 +302,10 @@ function LocationForm({
         {kind === 'sftp' && !preset && (
           <label className="flex flex-col gap-1 text-sm">
             {t('locations.auth')}
-            <select
-              value={auth}
-              onChange={(event) => setAuth(event.target.value as Auth)}
-              className={field}
-            >
+            <Select value={auth} onChange={(event) => setAuth(event.target.value as Auth)}>
               <option value="password">{t('locations.auth.password')}</option>
               <option value="key">{t('locations.auth.key')}</option>
-            </select>
+            </Select>
           </label>
         )}
         {(kind === 'smb' || auth === 'password') &&
@@ -330,12 +319,11 @@ function LocationForm({
         {!preset && (tunnels.length > 0 || was !== null) && (
           <label className="flex flex-col gap-1 text-sm">
             {t('locations.tunnel')}
-            <select
+            <Select
               value={tunnel ?? ''}
               onChange={(event) =>
                 setTunnel(event.target.value ? Number(event.target.value) : null)
               }
-              className={field}
             >
               <option value="">{t('locations.tunnelNone')}</option>
               {location?.tunnel && !tunnels.some((each) => each.id === was) && (
@@ -346,15 +334,13 @@ function LocationForm({
                   {each.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
-        <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+        <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
           {t('tree.save')}
-        </button>
-        <button type="button" onClick={onClose} className={button}>
-          {t('tree.cancel')}
-        </button>
+        </Button>
+        <Button onClick={onClose}>{t('tree.cancel')}</Button>
       </div>
       {save.error && (
         <p role="alert" className="text-sm text-danger">

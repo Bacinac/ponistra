@@ -9,8 +9,8 @@ import { Rows, Section, Verdict } from './health';
 import { useI18n } from './i18n';
 import { AdminFrame } from './settings';
 import { TunnelsSection } from './tunnels';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Input } from './controls';
 
 /** The installation's public address and what reaches it, as the server sees them now; the DNS
  * token never comes back, only how it ends. */
@@ -44,14 +44,13 @@ function TokenForm({ network }: { network: Network }) {
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">
         {t('network.token')}
-        <input
+        <Input
           type="password"
           autoComplete="new-password"
           spellCheck={false}
           value={token}
           placeholder={kept ? t('network.replace') : undefined}
           onChange={(event) => setToken(event.target.value)}
-          className={field}
         />
       </label>
       {kept && (
@@ -73,18 +72,13 @@ function TokenForm({ network }: { network: Network }) {
       {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
       <div className="flex justify-end gap-2">
         {dns.hint !== '' && (
-          <button
-            type="button"
-            disabled={save.isPending}
-            onClick={() => save.mutate('')}
-            className={button}
-          >
+          <Button disabled={save.isPending} onClick={() => save.mutate('')}>
             {t('network.forget')}
-          </button>
+          </Button>
         )}
-        <button type="submit" disabled={save.isPending || !token.trim()} className={primaryButton}>
+        <Button type="submit" disabled={save.isPending || !token.trim()} tone="primary">
           {t('ai.save')}
-        </button>
+        </Button>
       </div>
     </form>
   );

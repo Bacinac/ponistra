@@ -347,6 +347,47 @@ def test_an_agent_that_would_take_the_network_over_is_never_sent_such_a_site(age
     assert asked == []
 
 
+def test_a_wan_on_a_vlan_shares_the_trunk_and_needs_an_agent_that_knows_it(agents):
+    """One cable carries the operator's VLAN 99 beside the LAN and the segments."""
+    asked, _ = agents
+    staff = administrator()
+    prd, dev = machines(staff)
+    Computer.objects.update(agent="0.2.188")
+
+    def on_trunk() -> dict:
+        given = house(prd, dev)
+        given["ports"][1] = {
+            "computer": prd,
+            "mac": "aa:00:00:00:00:01",
+            "role": "wan",
+            "vlan": 99,
+            "mode": "dhcp",
+        }
+        return given
+
+    def refused(change) -> dict:
+        given = on_trunk()
+        change(given)
+        return staff.post(SITES, given, content_type=JSON).json()
+
+    assert refused(lambda g: g["ports"][1].update(vlan=10))["error"] == "site_wan_vlan"
+    assert refused(lambda g: g["ports"][1].update(vlan=4095))["error"] == "site_wan_vlan"
+    assert refused(lambda g: g["ports"][1].pop("vlan"))["error"] == "site_port_mac"
+    assert refused(lambda g: g["ports"][1].update(computer=dev))["error"] == "site_port_mac"
+    Computer.objects.filter(pk=prd).update(agent="0.2.187")
+    assert refused(lambda g: None)["error"] == "site_wan_vlan_agent"
+    Computer.objects.update(agent="0.2.188")
+    answer = staff.post(SITES, on_trunk(), content_type=JSON)
+    assert answer.status_code == 201
+    sent = next(body for computer, _, body in asked if computer == prd)
+    wan = {"machine": prd, "mac": "aa:00:00:00:00:01", "role": "wan", "vlan": 99, "mode": "dhcp"}
+    assert wan in sent["ports"]
+    asked.clear()
+    Computer.objects.filter(pk=prd).update(agent="0.2.187")
+    async_to_sync(sites.caught_up)(prd)
+    assert asked == []
+
+
 def test_a_machine_belongs_to_one_site_and_a_workstation_to_none(agents):
     staff = administrator()
     prd, dev = machines(staff)

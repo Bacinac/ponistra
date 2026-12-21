@@ -16,10 +16,10 @@ import {
   passkeySignIn,
   passkeysWork,
 } from './passkeys';
-import { button, compactField, field, primaryButton } from './styles';
 import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
 import { Headed, inline, inlineField } from './headed';
+import { Button, type FieldType, Input, Select } from './controls';
 
 export interface User {
   id: number;
@@ -236,24 +236,22 @@ function PasswordOrPasskey() {
         <>
           <label className="flex flex-col gap-1 text-sm">
             {t('auth.email')}
-            <input
+            <Input
               type="email"
               autoComplete={offered ? 'username webauthn' : 'username'}
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('auth.password')}
-            <input
+            <Input
               type="password"
               autoComplete="current-password"
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={field}
             />
           </label>
           {login.isError && (
@@ -265,60 +263,55 @@ function PasswordOrPasskey() {
                   : errorMessage(login.error, t)}
             </p>
           )}
-          <button
+          <Button
             type="submit"
             disabled={login.isPending}
-            className={`${primaryButton} justify-center py-2 text-base`}
+            tone="primary"
+            className="justify-center py-2 text-base"
           >
             {login.isPending ? t('auth.signingIn') : t('auth.signIn')}
-          </button>
+          </Button>
         </>
       )}
       {passkeys && (
-        <button
-          type="button"
+        <Button
           disabled={passkey.isPending}
           onClick={() => {
             login.reset();
             setRefused(null);
             passkey.mutate();
           }}
-          className={
-            passkeyFirst
-              ? `${primaryButton} justify-center py-2 text-base`
-              : `${button} justify-center py-2 text-base`
-          }
+          tone={passkeyFirst ? 'primary' : 'plain'}
+          className="justify-center py-2 text-base"
         >
           <Fingerprint size={18} aria-hidden />
           {t('auth.passkey')}
-        </button>
+        </Button>
       )}
       {passkeyFirst && (
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setRefused(null);
             setLeading('');
           }}
-          className={`${button} justify-center py-2 text-base`}
+          className="justify-center py-2 text-base"
         >
           <KeyRound size={18} aria-hidden />
           {t('auth.withPassword')}
-        </button>
+        </Button>
       )}
       {providers.map((provider) => (
-        <button
+        <Button
           key={provider.id}
-          type="button"
           aria-label={`${t('auth.signInAt')}: ${provider.name}`}
           onClick={() =>
             location.assign(providerStart(provider, location.pathname + location.search))
           }
-          className={`${button} justify-center py-2 text-base`}
+          className="justify-center py-2 text-base"
         >
           <LogIn size={18} aria-hidden />
           {provider.name}
-        </button>
+        </Button>
       ))}
       {refused && <p className="text-sm text-danger">{passkeyMessage(refused, t)}</p>}
       {answered && <p className="text-sm text-danger">{refusalText(answered, t)}</p>}
@@ -345,12 +338,12 @@ export function SignInChoice() {
     <Headed
       heading={t('signIn.choice')}
       action={
-        <select
+        <Select
           aria-label={t('signIn.choice')}
           value={chosen}
           disabled={choose.isPending}
           onChange={(event) => choose.mutate(event.target.value as SignIn | '')}
-          className={compactField}
+          density="compact"
         >
           <option value="">{t('signIn.none')}</option>
           <option value="password">{t('password.title')}</option>
@@ -359,7 +352,7 @@ export function SignInChoice() {
               {t('signIn.passkey')}
             </option>
           )}
-        </select>
+        </Select>
       }
     >
       {choose.isError && <p className="text-sm text-danger">{errorMessage(choose.error, t)}</p>}
@@ -409,7 +402,7 @@ function SecondFactor({ asked }: { asked: NonNullable<Session['second_factor']> 
         <>
           <label className="flex flex-col gap-1 text-sm">
             {t('authenticator.code')}
-            <input
+            <Input
               required
               autoFocus
               inputMode="numeric"
@@ -418,31 +411,31 @@ function SecondFactor({ asked }: { asked: NonNullable<Session['second_factor']> 
               maxLength={7}
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              className={field}
             />
           </label>
-          <button
+          <Button
             type="submit"
             disabled={byCode.isPending}
-            className={`${primaryButton} justify-center py-2 text-base`}
+            tone="primary"
+            className="justify-center py-2 text-base"
           >
             {byCode.isPending ? t('auth.signingIn') : t('auth.signIn')}
-          </button>
+          </Button>
         </>
       )}
       {passkey && (
-        <button
-          type="button"
+        <Button
           disabled={byPasskey.isPending}
           onClick={() => {
             byCode.reset();
             byPasskey.mutate();
           }}
-          className={`${asked.code ? button : primaryButton} justify-center py-2 text-base`}
+          className="justify-center py-2 text-base"
+          tone={asked.code ? 'plain' : 'primary'}
         >
           <Fingerprint size={18} aria-hidden />
           {t('confirm.passkey')}
-        </button>
+        </Button>
       )}
       {failure && (
         <p className="text-sm text-danger">
@@ -453,14 +446,13 @@ function SecondFactor({ asked }: { asked: NonNullable<Session['second_factor']> 
               : passkeyMessage(failure, t)}
         </p>
       )}
-      <button
-        type="button"
+      <Button
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
-        className={`${button} justify-center py-2 text-base`}
+        className="justify-center py-2 text-base"
       >
         {t('auth.back')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -498,12 +490,11 @@ export function Due({ due }: { due: Owed }) {
           {passkeysWork ? (
             <label className="flex flex-col gap-1 text-sm">
               {t('passkeys.newName')}
-              <input
+              <Input
                 required
                 maxLength={150}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className={field}
               />
             </label>
           ) : (
@@ -511,26 +502,26 @@ export function Due({ due }: { due: Owed }) {
           )}
           {add.isError && <p className="text-sm text-danger">{passkeyMessage(add.error, t)}</p>}
           {passkeysWork && (
-            <button
+            <Button
               type="submit"
               disabled={add.isPending}
-              className={`${primaryButton} justify-center py-2 text-base`}
+              tone="primary"
+              className="justify-center py-2 text-base"
             >
               <Fingerprint size={18} aria-hidden />
               {t(add.isPending ? 'passkeys.adding' : 'passkeys.add')}
-            </button>
+            </Button>
           )}
         </form>
       )}
       {logout.isError && <p className="text-sm text-danger">{errorMessage(logout.error, t)}</p>}
-      <button
-        type="button"
+      <Button
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
-        className={`${button} justify-center py-2 text-base`}
+        className="justify-center py-2 text-base"
       >
         {t('auth.signOut')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -560,17 +551,16 @@ export function SetupForm() {
     setup.mutate();
   }
 
-  const text = (name: keyof typeof form, label: string, type: string, autoComplete?: string) => (
+  const text = (name: keyof typeof form, label: string, type: FieldType, autoComplete?: string) => (
     <label className="flex flex-col gap-1 text-sm">
       {label}
-      <input
+      <Input
         type={type}
         autoComplete={autoComplete}
         required={name !== 'first_name' && name !== 'last_name'}
         maxLength={name === 'email' ? 254 : 150}
         value={form[name]}
         onChange={(event) => setForm({ ...form, [name]: event.target.value })}
-        className={field}
       />
     </label>
   );
@@ -587,13 +577,14 @@ export function SetupForm() {
       {text('email', t('auth.email'), 'email', 'username')}
       {text('password', t('auth.password'), 'password', 'new-password')}
       {setup.isError && <p className="text-sm text-danger">{errorMessage(setup.error, t)}</p>}
-      <button
+      <Button
         type="submit"
         disabled={setup.isPending}
-        className={`${primaryButton} justify-center py-2 text-base`}
+        tone="primary"
+        className="justify-center py-2 text-base"
       >
         {t('setup.submit')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -623,16 +614,14 @@ export function PasswordForm() {
       heading={t('password.title')}
       action={
         !open && (
-          <button
-            type="button"
+          <Button
             onClick={() => {
               change.reset();
               setOpen(true);
             }}
-            className={button}
           >
             {t('password.change')}
-          </button>
+          </Button>
         )
       }
     >
@@ -640,30 +629,28 @@ export function PasswordForm() {
         <form onSubmit={submit} className={inline}>
           <label className={inlineField}>
             {t('password.new')}
-            <input
+            <Input
               type="password"
               autoComplete="new-password"
               required
               autoFocus
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={compactField}
+              density="compact"
             />
           </label>
-          <button
-            type="button"
+          <Button
             onClick={() => {
               setOpen(false);
               setPassword('');
               change.reset();
             }}
-            className={button}
           >
             {t('tree.cancel')}
-          </button>
-          <button type="submit" disabled={change.isPending} className={primaryButton}>
+          </Button>
+          <Button type="submit" disabled={change.isPending} tone="primary">
             {t('tree.save')}
-          </button>
+          </Button>
         </form>
       )}
       {change.isError && <p className="text-sm text-danger">{errorMessage(change.error, t)}</p>}

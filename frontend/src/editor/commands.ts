@@ -130,7 +130,7 @@ import { inPart, insertField } from './parts';
 import { HIGHLIGHTS, onScreen, TEXT_COLORS, type Palette, type Swatch } from './colors';
 import { endMarksOf, marksAt, restyleEnds } from './ends';
 import { selectedChart } from './charts';
-import { selectedImage, type ImageHost } from './images';
+import { selectedImage } from './images';
 import { selectedPdf } from './pdfs';
 import { canLink } from './links';
 import { FORMS, sameLevel, sample, type ListLevel, type Marked } from './forms';
@@ -518,10 +518,6 @@ function blockId({ view }: Context): string | null {
   const { selection } = view.state;
   const node = selection instanceof NodeSelection ? selection.node : selection.$from.node(1);
   return node?.attrs.id ?? null;
-}
-
-export function imageHost({ place, fail, label }: Context): ImageHost {
-  return { document: place.document, fail, label };
 }
 
 function blockLink(context: Context): string {

@@ -5,7 +5,6 @@ import { Cancel, Modal } from './dialogs';
 import { RunBar } from './editor/RunBar';
 import { startOnNodes, stopRun, undoRun, UNDER_WAY, type Run } from './editor/runs';
 import { useI18n } from './i18n';
-import { field, primaryButton } from './styles';
 import {
   errorMessage,
   nodeHref,
@@ -15,6 +14,7 @@ import {
   type ListedNode,
   type TreeNode,
 } from './tree';
+import { Button, Input, TextArea } from './controls';
 
 const ACTION = 'nodes.extract';
 const TRANSLATE = 'file.translate';
@@ -145,24 +145,22 @@ export function GatherDialog({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.name')}
-          <input
+          <Input
             required
             autoFocus
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('gather.columns')}
-          <textarea
+          <TextArea
             rows={4}
             value={written}
             onChange={(event) => setWritten(event.target.value)}
             aria-invalid={invalid}
-            className={field}
           />
           <span className={invalid ? 'text-danger' : 'text-muted'}>
             {t(invalid ? 'gather.columnsInvalid' : 'gather.columnsNote')}
@@ -173,13 +171,9 @@ export function GatherDialog({
         {start.isError && <p className="text-sm text-danger">{errorMessage(start.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
-            type="submit"
-            disabled={invalid || !named || start.isPending}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={invalid || !named || start.isPending} tone="primary">
             {t('gather.run')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -217,9 +211,9 @@ export function TranslateDialog({
         {start.isError && <p className="text-sm text-danger">{errorMessage(start.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" autoFocus disabled={start.isPending} className={primaryButton}>
+          <Button type="submit" autoFocus disabled={start.isPending} tone="primary">
             {t('translation.translate')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

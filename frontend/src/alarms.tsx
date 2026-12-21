@@ -4,8 +4,8 @@ import { getJson, postJson, putJson } from './api';
 import { Cancel, Labelled, Modal } from './dialogs';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Check, Input } from './controls';
 
 interface Telegram {
   on: boolean;
@@ -56,18 +56,13 @@ export function TelegramSection() {
         found && (
           <div className="flex gap-2">
             {found.on && (
-              <button
-                type="button"
-                className={button}
-                disabled={trial.isPending}
-                onClick={() => trial.mutate()}
-              >
+              <Button disabled={trial.isPending} onClick={() => trial.mutate()}>
                 {t('alarms.telegram.test')}
-              </button>
+              </Button>
             )}
-            <button type="button" className={button} onClick={() => setEditing(true)}>
+            <Button onClick={() => setEditing(true)}>
               {t(found.hint ? 'health.offsite.change' : 'health.offsite.set')}
-            </button>
+            </Button>
           </div>
         )
       }
@@ -133,15 +128,16 @@ function TelegramForm({ setting, onClose }: { setting: Telegram; onClose: () => 
   return (
     <Modal heading={t('alarms.telegram')} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} />
-          {t('alarms.telegram.send')}
-        </label>
+        <Check
+          checked={on}
+          onChange={(checked) => setOn(checked)}
+          label={t('alarms.telegram.send')}
+        />
         {on && (
           <>
             <Labelled label={t('alarms.telegram.token')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   type="password"
                   required={!kept}
@@ -151,20 +147,18 @@ function TelegramForm({ setting, onClose }: { setting: Telegram; onClose: () => 
                   value={token}
                   placeholder={kept ? `…${setting.hint}` : undefined}
                   onChange={(event) => setToken(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
             <Labelled label={t('alarms.telegram.chat')}>
               {(id) => (
-                <input
+                <Input
                   id={id}
                   required
                   maxLength={33}
                   spellCheck={false}
                   value={chat}
                   onChange={(event) => setChat(event.target.value)}
-                  className={field}
                 />
               )}
             </Labelled>
@@ -188,9 +182,9 @@ function Buttons({ disabled }: { disabled: boolean }) {
   return (
     <div className="flex justify-end gap-2">
       <Cancel />
-      <button type="submit" disabled={disabled} className={primaryButton}>
+      <Button type="submit" disabled={disabled} tone="primary">
         {t('alarms.save')}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -211,9 +205,9 @@ export function MonitorSection() {
       heading={t('alarms.monitor')}
       action={
         found && (
-          <button type="button" className={button} onClick={() => setEditing(true)}>
+          <Button onClick={() => setEditing(true)}>
             {t(found.url ? 'health.offsite.change' : 'health.offsite.set')}
-          </button>
+          </Button>
         )
       }
     >
@@ -257,14 +251,13 @@ function MonitorForm({ setting, onClose }: { setting: Monitor; onClose: () => vo
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Labelled label={t('alarms.monitor.url')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="url"
               spellCheck={false}
               placeholder="https://hc-ping.com/…"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>

@@ -45,8 +45,8 @@
     "backend/apps/memory/entry.py#held_by_files": "0cddbc55a408",
     "backend/apps/memory/views.py#records": "e4a025874c79",
     "backend/apps/memory/views.py#record": "79f7beea1316",
-    "frontend/src/memoryRecords.tsx#Records": "066fa254aebf",
-    "frontend/src/memoryRecords.tsx#RecordDialog": "a0808c99f78f",
+    "frontend/src/memoryRecords.tsx#Records": "6e736b43e596",
+    "frontend/src/memoryRecords.tsx#RecordDialog": "56b58a36d90b",
     "backend/apps/memory/recall.py#switched": "310cf9902090",
     "backend/apps/memory/views.py#publish": "8d1f9601e539",
     "backend/apps/memory/published.py#auto_memory": "677eedc070db",
@@ -62,6 +62,6 @@
     "backend/apps/memory/recall.py#skills": "4fb11bae1700",
     "backend/apps/memory/published.py#_home_published": "e087fe7ea46b",
     "backend/apps/memory/importing.py#_skills": "e35923ff8ba2",
-    "frontend/src/memoryRecords.tsx#RecordRow": "626e6c178966"
+    "frontend/src/memoryRecords.tsx#RecordRow": "5c58af320e3c"
   }
 }

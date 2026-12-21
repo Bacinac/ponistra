@@ -7,11 +7,11 @@ import { useSession } from './auth';
 import { Cancel, Close, ConfirmDialog, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem } from './menu';
-import { button, field, primaryButton } from './styles';
 import { Headed } from './headed';
 import { connectPage, onAndroid, Qr, Steps } from './phoneApp';
 import { errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
+import { Button, Input } from './controls';
 
 interface AppPassword {
   id: number;
@@ -92,21 +92,20 @@ function OtherAppDialog({ onMade, onClose }: { onMade: () => void; onClose: () =
         <form onSubmit={submit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1 text-sm">
             {t('appPasswords.newName')}
-            <input
+            <Input
               required
               maxLength={150}
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder={t('appPasswords.example')}
-              className={field}
             />
           </label>
           {add.isError && <p className="text-sm text-danger">{errorMessage(add.error, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={add.isPending} className={primaryButton}>
+            <Button type="submit" disabled={add.isPending} tone="primary">
               {t(add.isPending ? 'appPasswords.adding' : 'appPasswords.add')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -192,24 +191,15 @@ export function AppPasswords() {
         <Headed
           heading={t('phoneApp.title')}
           action={
-            <button
-              type="button"
-              onClick={() => pair.mutate()}
-              disabled={pair.isPending}
-              className={button}
-            >
+            <Button onClick={() => pair.mutate()} disabled={pair.isPending}>
               {t('phoneApp.connect')}
-            </button>
+            </Button>
           }
         />
       )}
       <Headed
         heading={t('appPasswords.title')}
-        action={
-          <button type="button" onClick={() => setOther(true)} className={button}>
-            {t('appPasswords.otherOpen')}
-          </button>
-        }
+        action={<Button onClick={() => setOther(true)}>{t('appPasswords.otherOpen')}</Button>}
       >
         {kept.data?.app_passwords.length === 0 && (
           <p className="text-sm">{t('appPasswords.none')}</p>

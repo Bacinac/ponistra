@@ -13,13 +13,13 @@
     "transfers.skipped"
   ],
   "describes": {
-    "frontend/src/filesPage.tsx#FilesPage": "69139ae5cb33",
+    "frontend/src/filesPage.tsx#FilesPage": "1c0242a55796",
     "frontend/src/filesTree.tsx#FilesGroups": "d654fedb49aa",
     "frontend/src/filesPage.tsx#Overview": "04c59fdce536",
-    "frontend/src/filesPage.tsx#ConflictDialog": "0b5f485d498a",
-    "frontend/src/files.tsx#FileBrowser": "d872d0f7506e",
-    "frontend/src/filesParts.tsx#AddressBar": "d63c466c688c",
-    "frontend/src/filesParts.tsx#Properties": "4c30ab1b8e91",
+    "frontend/src/filesPage.tsx#ConflictDialog": "cd73ffb968b3",
+    "frontend/src/files.tsx#FileBrowser": "99285c47137d",
+    "frontend/src/filesParts.tsx#AddressBar": "e590eedb3fbd",
+    "frontend/src/filesParts.tsx#Properties": "c882b31bc236",
     "frontend/src/ponistraFiles.tsx#ponistraSource": "2ba934910254",
     "frontend/src/transfers.tsx#Transfers": "277433eb5238",
     "backend/apps/files/transfer.py#_Transfer": "a90d9677aae8"

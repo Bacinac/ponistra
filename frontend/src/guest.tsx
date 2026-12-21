@@ -8,9 +8,9 @@ import { useI18n } from './i18n';
 import { useLive } from './live';
 import type { Talk } from './chat';
 import type { Shown } from './MeetingPage';
-import { button, primaryButton } from './styles';
 import { useTitle } from './title';
 import { errorMessage } from './tree';
+import { Button } from './controls';
 
 const Call = lazy(() => import('./call'));
 
@@ -270,20 +270,15 @@ export function AtDoor({ meeting }: { meeting: string }) {
           <span className="min-w-0 flex-1 truncate">
             {t('lobby.waits').replace('{name}', each.name)}
           </span>
-          <button
-            type="button"
-            onClick={() => answer.mutate({ guest: each.id, state: 'refused' })}
-            className={button}
-          >
+          <Button onClick={() => answer.mutate({ guest: each.id, state: 'refused' })}>
             {t('lobby.refuse')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             onClick={() => answer.mutate({ guest: each.id, state: 'admitted' })}
-            className={primaryButton}
+            tone="primary"
           >
             {t('lobby.admit')}
-          </button>
+          </Button>
         </li>
       ))}
       {answer.error && <li className="text-sm text-danger">{errorMessage(answer.error, t)}</li>}

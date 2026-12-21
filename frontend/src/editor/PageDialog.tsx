@@ -3,7 +3,6 @@ import type * as Y from 'yjs';
 import { Cancel, Modal, NumberField, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { primaryButton } from '../styles';
 import {
   MARGINS,
   marginsOf,
@@ -20,6 +19,7 @@ import {
   type PageSetup,
   type Paper,
 } from './pages';
+import { Button, Check } from '../controls';
 
 const PAPER_NAMES: Record<Paper, string> = {
   a4: 'A4',
@@ -208,25 +208,21 @@ export function PageDialog({
           step={0.1}
           onChange={(footer) => change({ footer })}
         />
-        <label className="col-span-full flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={draft.firstPage}
-            onChange={(event) => change({ firstPage: event.target.checked })}
-          />
-          {t('page.firstPage')}
-        </label>
+        <Check
+          className="col-span-full"
+          checked={draft.firstPage}
+          onChange={(checked) => change({ firstPage: checked })}
+          label={t('page.firstPage')}
+        />
       </div>
       <div className="grid grid-cols-2 items-end gap-3">
-        <label className="flex items-center gap-2 pb-2 text-sm">
-          <input
-            type="checkbox"
-            disabled={!numbered}
-            checked={numbered && draft.start !== null}
-            onChange={(event) => change({ start: event.target.checked ? 1 : null })}
-          />
-          {t('page.restart')}
-        </label>
+        <Check
+          className="pb-2"
+          disabled={!numbered}
+          checked={numbered && draft.start !== null}
+          onChange={(checked) => change({ start: checked ? 1 : null })}
+          label={t('page.restart')}
+        />
         <NumberField
           label={t('page.start')}
           value={draft.start ?? 1}
@@ -241,9 +237,9 @@ export function PageDialog({
       {!fits && <p className="text-sm text-danger">{t('page.noRoom')}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Cancel />
-        <button type="button" disabled={!fits} onClick={apply} className={primaryButton}>
+        <Button disabled={!fits} onClick={apply} tone="primary">
           {t('page.apply')}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

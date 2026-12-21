@@ -10,7 +10,7 @@
     "backend/apps/exports/docx.py#word_file": "5badf491f2cc",
     "backend/apps/exports/xlsx.py#workbook": "8a05305f28ac",
     "backend/apps/exports/pptx.py#presentation": "32744d5ccfe0",
-    "backend/apps/exports/ponx.py#packed": "4dd062a3890c",
+    "backend/apps/exports/ponx.py#packed": "3f9c2fc71a5d",
     "backend/apps/exports/macros.py#with_macros": "b045e7478422"
   }
 }

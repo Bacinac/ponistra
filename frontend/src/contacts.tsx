@@ -33,12 +33,12 @@ import { BoxContext, inBox, type Mailbox, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { initials } from './people';
 import { useSettled } from './settled';
-import { button, field, primaryButton } from './styles';
+import { button } from './styles';
 import { errorMessage, codeText } from './tree';
 import { useFilePicker } from './upload';
 import { SearchField } from './searchField';
 import { same } from './same';
-import { IconButton, IconLink } from './controls';
+import { Button, IconButton, IconLink, Input, LinkButton, Select, TextArea } from './controls';
 
 type Kind = 'email' | 'phone' | 'address' | 'url';
 
@@ -394,14 +394,10 @@ function ContactsShown() {
         </ConfirmDialog>
       )}
       {searchable && !reader && typed.length >= 2 && (
-        <button
-          type="button"
-          onClick={() => setDialog({ type: 'colleagues', typed })}
-          className={`${button} self-start`}
-        >
+        <Button onClick={() => setDialog({ type: 'colleagues', typed })} className="self-start">
           <Search size={16} aria-hidden />
           {t('contacts.searchDirectory')}
-        </button>
+        </Button>
       )}
       <BoxLinks page="contacts" />
     </div>
@@ -643,16 +639,10 @@ function Detail({ contact, onEdit }: { contact: Contact; onEdit?: () => void }) 
           />
         </IconButton>
         {onEdit && (
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={t('contacts.edit')}
-            title={t('contacts.edit')}
-            className={button}
-          >
+          <Button onClick={onEdit} aria-label={t('contacts.edit')} title={t('contacts.edit')}>
             <Pencil size={16} aria-hidden />
             <span className="hidden sm:inline">{t('contacts.edit')}</span>
-          </button>
+          </Button>
         )}
         {onEdit && (
           <ActionsMenu>
@@ -758,7 +748,7 @@ function BirthdayField({ value, onChange }: { value: string; onChange: (value: s
     <fieldset className="flex min-w-0 flex-col gap-1 text-sm">
       <legend className="mb-1">{t('contacts.field.birthday')}</legend>
       <div className="flex flex-wrap gap-2">
-        <input
+        <Input
           type="number"
           min={1}
           max={31}
@@ -767,14 +757,13 @@ function BirthdayField({ value, onChange }: { value: string; onChange: (value: s
           placeholder={t('contacts.day')}
           value={parts.day}
           onChange={(event) => change({ day: event.target.value })}
-          className={`${field} w-20`}
+          className="w-20"
         />
-        <select
+        <Select
           required={begun}
           aria-label={t('contacts.month')}
           value={parts.month}
           onChange={(event) => change({ month: event.target.value })}
-          className={field}
         >
           <option value="">{t('contacts.month')}</option>
           {months.map((name, at) => (
@@ -782,8 +771,8 @@ function BirthdayField({ value, onChange }: { value: string; onChange: (value: s
               {name}
             </option>
           ))}
-        </select>
-        <input
+        </Select>
+        <Input
           type="number"
           min={1}
           max={9999}
@@ -791,7 +780,7 @@ function BirthdayField({ value, onChange }: { value: string; onChange: (value: s
           placeholder={t('contacts.year')}
           value={parts.year}
           onChange={(event) => change({ year: event.target.value })}
-          className={`${field} w-28`}
+          className="w-28"
         />
       </div>
     </fieldset>
@@ -821,11 +810,11 @@ function PointsEditor({
           <div key={at} className="flex items-start gap-2">
             <Icon size={16} aria-hidden className="mt-3 shrink-0 text-muted" />
             <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
-              <select
+              <Select
                 aria-label={`${kind}: ${t('contacts.label')}`}
                 value={point.label}
                 onChange={(event) => replace(at, { ...point, label: event.target.value })}
-                className={`${field} self-start px-2 sm:w-32 sm:shrink-0`}
+                className="self-start px-2 sm:w-32 sm:shrink-0"
               >
                 <option value="">{t('contacts.label.none')}</option>
                 {labels.map((label) => (
@@ -833,11 +822,11 @@ function PointsEditor({
                     {labelText(label, t)}
                   </option>
                 ))}
-              </select>
+              </Select>
               {point.kind === 'address' ? (
                 <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
                   {ADDRESS.map(([index, part]) => (
-                    <input
+                    <Input
                       key={part}
                       aria-label={t(`contacts.address.${part}`)}
                       placeholder={t(`contacts.address.${part}`)}
@@ -847,12 +836,12 @@ function PointsEditor({
                         parts[index] = event.target.value;
                         replace(at, { ...point, parts });
                       }}
-                      className={`${field} min-w-0 ${part === 'street' ? 'col-span-2' : ''}`}
+                      className={`min-w-0 ${part === 'street' ? 'col-span-2' : ''}`}
                     />
                   ))}
                 </div>
               ) : (
-                <input
+                <Input
                   type={point.kind === 'phone' ? 'tel' : 'text'}
                   inputMode={
                     point.kind === 'phone' ? 'tel' : point.kind === 'email' ? 'email' : 'url'
@@ -861,7 +850,7 @@ function PointsEditor({
                   maxLength={2000}
                   value={point.value}
                   onChange={(event) => replace(at, { ...point, value: event.target.value })}
-                  className={`${field} min-w-0 flex-1`}
+                  className="min-w-0 flex-1"
                 />
               )}
             </div>
@@ -878,15 +867,10 @@ function PointsEditor({
       })}
       <div className="flex flex-wrap gap-2">
         {KINDS.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() => onChange([...points, blankPoint(kind)])}
-            className={button}
-          >
+          <Button key={kind} onClick={() => onChange([...points, blankPoint(kind)])}>
             <Plus size={16} aria-hidden />
             {t(`contacts.kind.${kind}`)}
-          </button>
+          </Button>
         ))}
       </div>
     </fieldset>
@@ -934,13 +918,12 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
     return (
       <label className={`flex min-w-0 flex-col gap-1 text-sm ${wide ? 'sm:col-span-2' : ''}`}>
         {t(`contacts.field.${name}`)}
-        <input
+        <Input
           value={fixed ? theirs : fields[name]}
           disabled={fixed}
           placeholder={name === 'name' ? derivedName(fields) || theirs : theirs}
           maxLength={LONGEST[name]}
           onChange={(event) => setFields((now) => ({ ...now, [name]: event.target.value }))}
-          className={field}
         />
         {fixed && <span className="text-xs text-muted">{t('contacts.heldByDirectory')}</span>}
       </label>
@@ -972,13 +955,9 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
           {more && text('nickname')}
         </div>
         {!more && (
-          <button
-            type="button"
-            onClick={() => setMore(true)}
-            className="-mt-2 self-start text-sm text-link hover:underline"
-          >
+          <LinkButton onClick={() => setMore(true)} className="-mt-2 self-start text-sm" inText>
             {t('contacts.more')}
-          </button>
+          </LinkButton>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           {text('organisation', true)}
@@ -993,20 +972,19 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
         />
         <label className="flex flex-col gap-1 text-sm">
           {t('contacts.field.note')}
-          <textarea
+          <TextArea
             rows={3}
             maxLength={LONGEST.note}
             value={fields.note}
             onChange={(event) => setFields((now) => ({ ...now, note: event.target.value }))}
-            className={field}
           />
         </label>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -1081,15 +1059,10 @@ function ColleaguesDialog({ initial, onClose }: { initial: string; onClose: () =
                   {t('contacts.open')}
                 </Link>
               ) : (
-                <button
-                  type="button"
-                  disabled={add.isPending}
-                  onClick={() => add.mutate(each)}
-                  className={button}
-                >
+                <Button disabled={add.isPending} onClick={() => add.mutate(each)}>
                   <UserRoundPlus size={16} aria-hidden />
                   {t('contacts.add')}
-                </button>
+                </Button>
               )}
             </li>
           ))}

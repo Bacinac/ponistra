@@ -8,7 +8,6 @@ import { Close, Modal } from '../dialogs';
 import { Panel } from '../frame';
 import { useI18n } from '../i18n';
 import { Badge, granteeName, usePeople } from '../people';
-import { button, primaryButton } from '../styles';
 import { errorMessage, type Grantee, type Role } from '../tree';
 import { fromBase64, sealTo, toBase64 } from './crypto';
 import {
@@ -18,7 +17,7 @@ import {
   type Collection,
   type Unlocked,
 } from './state';
-import { IconButton } from '../controls';
+import { Button, IconButton, Select } from '../controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];
 
@@ -116,14 +115,13 @@ export function MembersPanel({
           <div className="flex items-center gap-2">
             <h3 className="flex-1 text-sm font-semibold">{t('vault.waiting')}</h3>
             {data.waiting.length > 1 && (
-              <button
-                type="button"
+              <Button
                 disabled={change.isPending || !collection.key}
                 onClick={() => change.mutate(() => confirmed(data.waiting!))}
-                className={primaryButton}
+                tone="primary"
               >
                 {t('vault.confirmAll')}
-              </button>
+              </Button>
             )}
           </div>
           <p className="text-xs text-muted">{t('vault.confirmNote')}</p>
@@ -135,15 +133,13 @@ export function MembersPanel({
                   <p className="truncate text-sm">{user.name}</p>
                   <p className="truncate text-xs text-muted">{user.email}</p>
                 </div>
-                <button
-                  type="button"
+                <Button
                   disabled={change.isPending || !collection.key}
                   onClick={() => change.mutate(() => confirmed([user]))}
-                  className={button}
                 >
                   <UserCheck size={16} aria-hidden />
                   {t('vault.confirm')}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -166,7 +162,7 @@ export function MembersPanel({
               <p className="min-w-0 flex-1 truncate text-sm">{granteeName(member.grantee, t)}</p>
               {managed ? (
                 <>
-                  <select
+                  <Select
                     value={member.role}
                     aria-label={t('access.role')}
                     onChange={(event) =>
@@ -176,14 +172,14 @@ export function MembersPanel({
                         }),
                       )
                     }
-                    className="rounded border border-line bg-surface px-1 py-1 text-sm"
+                    density="row"
                   >
                     {ROLES.map((option) => (
                       <option key={option} value={option}>
                         {t(`access.role.${option}`)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <IconButton
                     label={t('access.remove')}
                     onClick={() =>
@@ -204,19 +200,18 @@ export function MembersPanel({
         </ul>
       </section>
       {collection.kind === 'shared' && mine && (
-        <button
-          type="button"
+        <Button
           disabled={change.isPending}
           onClick={() =>
             change.mutate(async () => {
               await deleteJson(`/api/vault/members/${mine.id}`);
             })
           }
-          className={`${button} self-start`}
+          className="self-start"
         >
           <LogOut size={16} aria-hidden />
           {t('vault.leave')}
-        </button>
+        </Button>
       )}
     </Panel>
   );

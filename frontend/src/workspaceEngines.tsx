@@ -8,9 +8,9 @@ import { Headed, inline, inlineField } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
-import { button, compactField, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
 import type { Account, Usage } from './workspaceLimits';
+import { Button, Check, Input, Select } from './controls';
 
 /** An engine a chat may run on, as the workspace last found it (SA4). */
 export interface Engine {
@@ -176,40 +176,32 @@ function SignIn({
         {url && (
           <label className={inlineField}>
             {t('workspace.engines.address')}
-            <input
+            <Input
               required
               autoFocus
               spellCheck={false}
               value={address}
               disabled={busy}
               onChange={(event) => setAddress(event.target.value)}
-              className={compactField}
+              density="compact"
             />
           </label>
         )}
-        <button type="button" onClick={onClose} className={button}>
-          {t('tree.cancel')}
-        </button>
+        <Button onClick={onClose}>{t('tree.cancel')}</Button>
         {url ? (
-          <button
-            type="submit"
-            disabled={busy || !address.trim()}
-            aria-busy={busy}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={busy || !address.trim()} aria-busy={busy} tone="primary">
             {t('workspace.engines.finish')}
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
+          <Button
             onClick={() => signIn.mutate({ name: engine.name })}
             disabled={starting}
             aria-busy={starting}
-            className={primaryButton}
+            tone="primary"
           >
             <LogIn size={16} aria-hidden />
             {t('workspace.engines.signIn')}
-          </button>
+          </Button>
         )}
       </form>
       {refused && <p className="text-danger">{refusedText(refused, t)}</p>}
@@ -243,12 +235,12 @@ function AccountList({ engines, hidden }: Pick<Accounts, 'engines' | 'hidden'>) 
       heading={t('settings.engines')}
       action={
         others.length > 0 && (
-          <select
+          <Select
             value=""
             aria-label={t('workspace.engines.add')}
             disabled={Boolean(added)}
             onChange={(event) => add(event.target.value)}
-            className={compactField}
+            density="compact"
           >
             <option value="" disabled>
               {t('workspace.engines.add')}
@@ -258,7 +250,7 @@ function AccountList({ engines, hidden }: Pick<Accounts, 'engines' | 'hidden'>) 
                 {engine.vendor}
               </option>
             ))}
-          </select>
+          </Select>
         )
       }
     >
@@ -286,17 +278,12 @@ function AccountList({ engines, hidden }: Pick<Accounts, 'engines' | 'hidden'>) 
               <span className="truncate text-sm text-muted">
                 {[engine.title, engine.plan].filter(Boolean).join(' · ')}
               </span>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={!hidden.includes(engine.name)}
-                  disabled={shown.isPending}
-                  onChange={(event) =>
-                    shown.mutate({ name: engine.name, limits: event.target.checked })
-                  }
-                />
-                {t('workspace.engines.limits')}
-              </label>
+              <Check
+                checked={!hidden.includes(engine.name)}
+                disabled={shown.isPending}
+                onChange={(checked) => shown.mutate({ name: engine.name, limits: checked })}
+                label={t('workspace.engines.limits')}
+              />
             </li>
           ))}
         </ul>
@@ -355,38 +342,36 @@ function AddingAccount({
         {url ? (
           <label className={inlineField}>
             {t('workspace.engines.address')}
-            <input
+            <Input
               required
               autoFocus
               spellCheck={false}
               value={address}
               disabled={busy}
               onChange={(event) => setAddress(event.target.value)}
-              className={compactField}
+              density="compact"
             />
           </label>
         ) : (
           <label className={inlineField}>
             {t('workspace.accounts.name')}
-            <input
+            <Input
               required
               autoFocus
               maxLength={40}
               value={adding?.name ?? name}
               disabled={busy}
               onChange={(event) => setName(event.target.value)}
-              className={compactField}
+              density="compact"
             />
           </label>
         )}
-        <button type="button" onClick={cancel} className={button}>
-          {t('tree.cancel')}
-        </button>
-        <button
+        <Button onClick={cancel}>{t('tree.cancel')}</Button>
+        <Button
           type="submit"
           disabled={busy || !(url ? address.trim() : name.trim())}
           aria-busy={busy}
-          className={primaryButton}
+          tone="primary"
         >
           {url ? (
             t('workspace.engines.finish')
@@ -396,7 +381,7 @@ function AddingAccount({
               {t('workspace.engines.signIn')}
             </>
           )}
-        </button>
+        </Button>
       </form>
       {refused && <p className="text-danger">{refusedText(refused, t)}</p>}
       {add.isError && <p className="text-danger">{errorMessage(add.error, t)}</p>}
@@ -427,17 +412,15 @@ function ClaudeAccounts({ accounts, adding }: Pick<Accounts, 'accounts' | 'addin
     <Headed
       heading={t('workspace.accounts')}
       action={
-        <button
-          type="button"
+        <Button
           disabled={shown}
           onClick={() => {
             add.reset();
             setOpen(true);
           }}
-          className={button}
         >
           {t('workspace.accounts.add')}
-        </button>
+        </Button>
       }
     >
       {shown && (
@@ -536,16 +519,14 @@ function SavedFavorites({ defaults }: Pick<Accounts, 'defaults'>) {
                   {t('workspace.workers')} · {roleLabel(saved.worker)}
                 </div>
               </div>
-              <button
-                type="button"
-                className={button}
+              <Button
                 aria-label={label}
                 title={label}
                 disabled={!!pinned.length || remove.isPending}
                 onClick={() => setRemoving(saved)}
               >
                 <Trash2 size={16} aria-hidden />
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -587,18 +568,18 @@ function DefaultModels({ models, defaults }: Pick<Accounts, 'models' | 'defaults
         {ROLES.map(([role, label]) => (
           <label key={role} className={inlineField}>
             {t(label)}
-            <select
+            <Select
               value={defaults[role] ?? standard}
               disabled={chosen.isPending}
               onChange={(event) => chosen.mutate({ [role]: event.target.value })}
-              className={compactField}
+              density="compact"
             >
               {claude.map((model) => (
                 <option key={model.value} value={model.value}>
                   {model.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ))}
       </div>
@@ -632,13 +613,13 @@ function DefaultEfforts({ engines, models }: Pick<Accounts, 'engines' | 'models'
           models.map((model) => (
             <label key={`${engine.name}/${model.value}`} className={inlineField}>
               {offered.length > 1 ? `${engine.title} · ${model.name}` : model.name}
-              <select
+              <Select
                 value={model.effort ?? ''}
                 disabled={chosen.isPending}
                 onChange={(event) =>
                   chosen.mutate({ [`${engine.name}/${model.value}`]: event.target.value || null })
                 }
-                className={compactField}
+                density="compact"
               >
                 <option value="">{t('workspace.effort.own')}</option>
                 {model.efforts?.map((effort) => (
@@ -646,7 +627,7 @@ function DefaultEfforts({ engines, models }: Pick<Accounts, 'engines' | 'models'
                     {effort.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )),
         )}

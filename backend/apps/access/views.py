@@ -25,12 +25,6 @@ def describe(grant: Grant) -> dict:
     }
 
 
-def role_of(data: dict) -> Role:
-    if data.get("role") not in Role.values:
-        raise Refused(400, "invalid_role")
-    return Role(data["role"])
-
-
 def grantee_of(data: dict) -> dict:
     grantee = data.get("grantee")
     kind = isinstance(grantee, dict) and grantee.get("kind")
@@ -93,7 +87,7 @@ def grants(request, pk):
     node, _ = documents.live(request.user, pk, Role.OWN)
     documents.laid_out(node)
     data = body(request)
-    role = role_of(data)
+    role = rights.role_of(data)
     grantee = grantee_of(data)
     with transaction.atomic():
         grant = Grant.objects.filter(node=node, **grantee).first()
@@ -129,7 +123,7 @@ def grant(request, pk):
     role = (
         None
         if request.method == "DELETE"
-        else role_of(data | {"role": data.get("role", grant.role)})
+        else rights.role_of(data | {"role": data.get("role", grant.role)})
     )
     if grant.user_id and grant.user.visitor and role == Role.OWN:
         raise Refused(400, "invalid_role")

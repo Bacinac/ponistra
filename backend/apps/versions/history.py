@@ -65,6 +65,17 @@ def state_of(room) -> bytes:
     return doc.get_update()
 
 
+def doc_from(state: bytes) -> Doc:
+    doc = Doc()
+    doc.apply_update(state)
+    return doc
+
+
+def doc_of(room) -> Doc:
+    """The room's whole Yjs document, as `state_of` gives its state."""
+    return doc_from(state_of(room))
+
+
 def lock(document_id) -> Node:
     return Node.objects.select_for_update().get(pk=document_id)
 
@@ -102,8 +113,7 @@ def piece_text(piece: list[list]) -> str:
 def tab_text(data: bytes) -> str:
     """The text of a tab's blocks as its state holds them; of a table, of the cells with a node
     of their own, the rest being in the version's pieces."""
-    doc = Doc()
-    doc.apply_update(data)
+    doc = doc_from(data)
     return "\n".join(block.text for block in blocks.in_order(blocks.read(doc, {})) if block.text)
 
 
@@ -298,8 +308,7 @@ def blocks_of(version: Version, tab: Tab) -> list[Block]:
     part = version.tabs.select_related("state").filter(tab=tab.pk).first()
     if part is None:
         return []
-    doc = Doc()
-    doc.apply_update(bytes(part.state.data))
+    doc = doc_from(bytes(part.state.data))
     mine = str(tab.pk)
     held = {table: laid for table, laid in grids_of(version).items() if laid.tab == mine}
     return blocks.read(doc, held)
@@ -466,8 +475,7 @@ def settle(version: Version) -> None:
     document = version.document
     placings = {}
     for part in version.tabs.select_related("state"):
-        doc = Doc()
-        doc.apply_update(bytes(part.state.data))
+        doc = doc_from(bytes(part.state.data))
         placings[str(part.tab)] = placing.of(doc)
     nodes = placing.nodes_of(placings)
     spooled = _Spooled(document.pk)

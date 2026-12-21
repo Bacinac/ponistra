@@ -25,7 +25,6 @@ from apps.content.tests.helpers import fill
 from apps.documents import printing
 from apps.documents.models import Node
 from apps.exports import docx
-from apps.exports.xlsx import doc_of
 from apps.imports import docx as reader
 from apps.imports.tests.test_docx import (
     ANA,
@@ -46,6 +45,7 @@ from apps.imports.word import WP, R, W
 from apps.jobs.tests import handed
 from apps.jobs.tests.handed import refused
 from apps.search.tests.test_search import pdf_bytes
+from apps.versions.history import doc_of
 
 pytestmark = pytest.mark.django_db
 

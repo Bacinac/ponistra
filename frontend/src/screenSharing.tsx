@@ -30,10 +30,9 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import type { PreparedTab, Shown } from './MeetingPage';
 import { Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage, nodeHref, useBoards, useFavourites, useRecent } from './tree';
 import { useLinks } from './linksData';
-import { IconButton } from './controls';
+import { Button, IconButton, Input } from './controls';
 import { SCREEN } from './videoQuality';
 
 export type Surface = 'browser' | 'window' | 'monitor';
@@ -143,15 +142,15 @@ export function OwnShare({
           <span className="truncate">{t(SURFACES[surface])}</span>
         </span>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onStop} className={dangerButton}>
+          <Button onClick={onStop} tone="danger">
             <Square size={16} aria-hidden />
             {t('meeting.stopSharing')}
-          </button>
+          </Button>
           {floating.can && (
-            <button type="button" onClick={onFloat} className={button}>
+            <Button onClick={onFloat}>
               <PictureInPicture2 size={16} aria-hidden />
               <span className="sr-only sm:not-sr-only">{t('meeting.float')}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -165,9 +164,9 @@ export function OwnShare({
             <Preview track={track} className="min-h-0 flex-1 object-contain" />
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-sm">{t(SURFACES[surface])}</span>
-              <button type="button" onClick={onStop} className={dangerButton}>
+              <Button onClick={onStop} tone="danger">
                 {t('meeting.stopSharing')}
-              </button>
+              </Button>
             </div>
           </div>,
           floating.floating.document.body,
@@ -210,11 +209,11 @@ export function ShareMenu({
   const { t } = useI18n();
   const tabs = meeting?.tabs ?? [];
   const trigger = (
-    <button type="button" className={sharing ? primaryButton : button}>
+    <Button tone={sharing ? 'primary' : 'plain'}>
       <MonitorUp size={16} aria-hidden />
       <span className="sr-only sm:not-sr-only">{t('meeting.share')}</span>
       <ChevronDown size={14} aria-hidden />
-    </button>
+    </Button>
   );
   return (
     <Menu trigger={trigger} align="start">
@@ -356,14 +355,10 @@ export function SharedTabs({
       <div className="flex items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate font-semibold">{t('meeting.tabsTitle')}</h2>
         {opened.length > 1 && (
-          <button
-            type="button"
-            className={button}
-            onClick={() => onBlocked(!opened.map(openTab).every(Boolean))}
-          >
+          <Button onClick={() => onBlocked(!opened.map(openTab).every(Boolean))}>
             <ExternalLink size={16} aria-hidden />
             {t('meeting.openTabs')}
-          </button>
+          </Button>
         )}
         <IconButton label={t('frame.close')} onClick={onClose}>
           <X size={16} aria-hidden />
@@ -411,13 +406,9 @@ export function SharedTabs({
           onChange={setAddress}
           onChosen={(tab) => saved.mutate({ add: tab }, { onSuccess: () => setAddress('') })}
         />
-        <button
-          type="submit"
-          disabled={!address.trim() || saved.isPending}
-          className={primaryButton}
-        >
+        <Button type="submit" disabled={!address.trim() || saved.isPending} tone="primary">
           {t('meeting.addTab')}
-        </button>
+        </Button>
       </form>
       {saved.error && <p className="text-sm text-danger">{errorMessage(saved.error, t)}</p>}
     </section>
@@ -509,7 +500,7 @@ function TabAddress({
   };
   return (
     <div className="relative min-w-0 flex-1">
-      <input
+      <Input
         value={value}
         role="combobox"
         autoComplete="off"
@@ -528,7 +519,7 @@ function TabAddress({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className={`${field} w-full`}
+        className="w-full"
       />
       {shown && (
         <div

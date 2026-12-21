@@ -5,10 +5,10 @@ import { Labelled } from './dialogs';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import { Headed } from './headed';
-import { button, field, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
 import { day } from './when';
 import { same } from './same';
+import { Button, Input, TextArea } from './controls';
 
 export interface Away {
   starts_at: string;
@@ -67,59 +67,43 @@ function AwayForm({ away, onClose }: { away: Away | null; onClose: () => void })
       <div className="flex flex-wrap gap-3">
         <Labelled label={t('away.first')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="date"
               autoFocus
               value={first}
               onChange={(event) => setFirst(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('away.last')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="date"
               value={last}
               min={first || day(new Date())}
               onChange={(event) => setLast(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
       </div>
       <Labelled label={t('away.textHr')}>
         {(id) => (
-          <textarea
-            id={id}
-            rows={5}
-            value={hr}
-            onChange={(event) => setHr(event.target.value)}
-            className={field}
-          />
+          <TextArea id={id} rows={5} value={hr} onChange={(event) => setHr(event.target.value)} />
         )}
       </Labelled>
       <Labelled label={t('away.textEn')}>
         {(id) => (
-          <textarea
-            id={id}
-            rows={5}
-            value={en}
-            onChange={(event) => setEn(event.target.value)}
-            className={field}
-          />
+          <TextArea id={id} rows={5} value={en} onChange={(event) => setEn(event.target.value)} />
         )}
       </Labelled>
       {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={button}>
-          {t('tree.cancel')}
-        </button>
-        <button type="submit" disabled={!ready || save.isPending} className={primaryButton}>
+        <Button onClick={onClose}>{t('tree.cancel')}</Button>
+        <Button type="submit" disabled={!ready || save.isPending} tone="primary">
           {t('away.save')}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -152,18 +136,11 @@ export function AwaySettings() {
           !open && (
             <div className="flex gap-2">
               {away && (
-                <button
-                  type="button"
-                  disabled={off.isPending}
-                  onClick={() => off.mutate()}
-                  className={button}
-                >
+                <Button disabled={off.isPending} onClick={() => off.mutate()}>
                   {t('away.off')}
-                </button>
+                </Button>
               )}
-              <button type="button" onClick={() => setOpen(true)} className={button}>
-                {t(away ? 'away.edit' : 'away.set')}
-              </button>
+              <Button onClick={() => setOpen(true)}>{t(away ? 'away.edit' : 'away.set')}</Button>
             </div>
           )
         }

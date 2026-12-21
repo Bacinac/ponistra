@@ -2,9 +2,9 @@ import { postJson, upload } from '../api';
 import { FilePickDialog, WORD_FILES } from '../dialogs';
 import { IMPORTED } from '../importable';
 import { useI18n } from '../i18n';
-import { button } from '../styles';
 import { useNode, type TreeNode } from '../tree';
 import { named } from '../upload';
+import { Button } from '../controls';
 
 const ACCEPT = [...WORD_FILES].flatMap((type) => [type, IMPORTED[type]]).join(',');
 
@@ -54,9 +54,7 @@ export function CompareFileDialog({
       onPick={(file) => onCompare(file.id)}
       onClose={onClose}
       actions={
-        <button
-          type="button"
-          className={button}
+        <Button
           onClick={() => {
             onClose();
             pickWord()
@@ -65,7 +63,7 @@ export function CompareFileDialog({
           }}
         >
           {t('file.fromComputer')}
-        </button>
+        </Button>
       }
     />
   );

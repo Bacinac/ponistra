@@ -5,7 +5,7 @@ import { postJson } from './api';
 import { useI18n } from './i18n';
 import { useLive } from './live';
 import { useMeetingWindow } from './meetingWindow';
-import { dangerButton, primaryButton } from './styles';
+import { Button } from './controls';
 
 // Two notes of a chime, every few seconds while it rings.
 const NOTES = [660, 880];
@@ -88,14 +88,14 @@ export function Ringing() {
         {shown.title && <p className="truncate text-sm text-muted">{shown.title}</p>}
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={decline} className={dangerButton}>
+        <Button onClick={decline} tone="danger">
           <PhoneOff size={16} aria-hidden />
           {t('ring.decline')}
-        </button>
-        <button type="button" onClick={answer} className={primaryButton}>
+        </Button>
+        <Button onClick={answer} tone="primary">
           <Video size={16} aria-hidden />
           {t('meeting.join')}
-        </button>
+        </Button>
       </div>
     </div>
   );

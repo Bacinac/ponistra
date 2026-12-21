@@ -10,7 +10,7 @@ import copy
 from datetime import UTC, date, datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Max, Prefetch
+from django.db.models import Prefetch
 from django.http import HttpResponse, JsonResponse
 
 from apps.content import palette
@@ -63,13 +63,6 @@ def _owner(calendar: Calendar) -> str:
     """The address the user has in the calendar, by which the phone knows which attendee they are
     and whether they organize a meeting."""
     return calendar.account.address if calendar.account_id else calendar.owner.email
-
-
-def _latest(calendar: Calendar) -> int:
-    return max(
-        calendar.events.aggregate(last=Max("revision"))["last"] or 0,
-        calendar.gone.aggregate(last=Max("revision"))["last"] or 0,
-    )
 
 
 def _calendar(user, pk) -> tuple[Calendar, bool]:
@@ -141,7 +134,7 @@ def _listed(user, calendar: Calendar, write: bool, colors: list[str]) -> dict:
         "read_only": not write,
         "color": colors[calendar.color % len(colors)],
         "owner": _owner(calendar),
-        "revision": _latest(calendar),
+        "revision": events.latest(calendar),
     }
 
 
@@ -170,7 +163,7 @@ def phone_calendar(request, pk):
     since = request.GET.get("since", "0")
     if not since.isdigit():
         raise Refused(400, "invalid_since")
-    since, now = int(since), _latest(calendar)
+    since, now = int(since), events.latest(calendar)
     if since > now:
         raise Refused(410, "since_unknown")
     changed = _masters(calendar).filter(revision__gt=since, revision__lte=now)

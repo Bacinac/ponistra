@@ -8,6 +8,6 @@
   "describes": {
     "frontend/src/seat/input.tsx#MousePage": "dfcea2438183",
     "frontend/src/seat/input.tsx#Range": "86604ce91a3d",
-    "ponistra-os:agent/internal/seat/input.go": "0f17d87fbbc6"
+    "ponistra-os:agent/internal/seat/input.go": "7d02127f2d2b"
   }
 }

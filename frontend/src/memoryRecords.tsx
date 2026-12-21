@@ -9,9 +9,9 @@ import { Loading } from './frame';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { button, dangerButton, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { same } from './same';
+import { Button, Check, Input, TextArea } from './controls';
 
 type Grade = 'rule' | 'fact';
 type Load = 'always' | 'topic' | 'demand';
@@ -155,14 +155,14 @@ function RecordDialog({
         {!record && (
           <label className="flex flex-col gap-1 text-sm">
             {t('memory.records.name')}
-            <input
+            <Input
               type="text"
               required
               maxLength={100}
               pattern="[a-z0-9][a-z0-9\-]*"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className={`${field} font-mono`}
+              className="font-mono"
             />
           </label>
         )}
@@ -192,43 +192,36 @@ function RecordDialog({
         </div>
         <label className="flex flex-col gap-1 text-sm">
           {t('memory.records.hook')}
-          <input
+          <Input
             type="text"
             required
             maxLength={skill ? 1024 : 300}
             value={hook}
             onChange={(event) => setHook(event.target.value)}
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('memory.records.body')}
-          <textarea
+          <TextArea
             rows={6}
             value={body}
             onChange={(event) => setBody(event.target.value)}
-            className={`${field} font-mono text-sm`}
+            className="font-mono text-sm"
           />
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
             {t('memory.records.why')}
-            <textarea
+            <TextArea
               rows={3}
               required={rule && !skill}
               value={why}
               onChange={(event) => setWhy(event.target.value)}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('memory.records.how')}
-            <textarea
-              rows={3}
-              value={how}
-              onChange={(event) => setHow(event.target.value)}
-              className={field}
-            />
+            <TextArea rows={3} value={how} onChange={(event) => setHow(event.target.value)} />
           </label>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -240,22 +233,20 @@ function RecordDialog({
           />
           <label className="flex flex-col gap-1 text-sm">
             {t('memory.records.saidOn')}
-            <input
+            <Input
               type="date"
               max={today()}
               value={saidOn}
               onChange={(event) => setSaidOn(event.target.value)}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm sm:col-span-2">
             {t('memory.records.cause')}
-            <input
+            <Input
               type="text"
               maxLength={300}
               value={cause}
               onChange={(event) => setCause(event.target.value)}
-              className={field}
             />
           </label>
         </div>
@@ -272,9 +263,9 @@ function RecordDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending || unchanged} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
             {t(record ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -370,12 +361,12 @@ function RecordRow({
             </div>
           )}
           <div className="flex gap-2">
-            <button type="button" disabled={fixed} onClick={onEdit} className={button}>
+            <Button disabled={fixed} onClick={onEdit}>
               {t('memory.records.edit')}
-            </button>
-            <button type="button" disabled={fixed} onClick={onRemove} className={dangerButton}>
+            </Button>
+            <Button disabled={fixed} onClick={onRemove} tone="danger">
               {t('memory.records.remove')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -475,16 +466,19 @@ function Publishing({ scope, on }: { scope: string; on: boolean }) {
     onSettled: refresh,
   });
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={switched.isPending ? Boolean(switched.variables) : on}
-        disabled={switched.isPending}
-        onChange={(event) => switched.mutate(event.target.checked)}
-      />
-      {t('memory.records.published')}
-      {switched.isError && <span className="text-danger">{errorMessage(switched.error, t)}</span>}
-    </label>
+    <Check
+      checked={switched.isPending ? Boolean(switched.variables) : on}
+      disabled={switched.isPending}
+      onChange={(checked) => switched.mutate(checked)}
+      label={
+        <>
+          {t('memory.records.published')}
+          {switched.isError && (
+            <span className="text-danger">{errorMessage(switched.error, t)}</span>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -506,11 +500,7 @@ export function Records({ names }: { names: ReadonlyMap<string, string> }) {
   return (
     <Headed
       heading={t('memory.records')}
-      action={
-        <button type="button" onClick={() => setAdding(true)} className={button}>
-          {t('memory.records.new')}
-        </button>
-      }
+      action={<Button onClick={() => setAdding(true)}>{t('memory.records.new')}</Button>}
     >
       {scopes.isError && <p className="text-sm text-danger">{errorMessage(scopes.error, t)}</p>}
       {scopes.data && (

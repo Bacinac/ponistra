@@ -5,8 +5,8 @@ import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ConfirmDialog } from './dialogs';
 import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
-import { button, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
+import { Button } from './controls';
 
 type Why = 'shortcut' | 'google_only' | 'no_download' | 'too_large';
 type Kept = 'too_many_cells' | 'too_many_formulas' | 'too_large' | 'newer_file' | 'unreadable';
@@ -135,43 +135,33 @@ function DriveActions({ address, drive }: { address: string; drive: Drive }) {
     <>
       <div className="flex flex-wrap gap-2">
         {stopped && (
-          <button
-            type="button"
+          <Button
             disabled={signIn.isPending || signIn.isSuccess}
             onClick={() => signIn.mutate()}
-            className={primaryButton}
+            tone="primary"
           >
             {t('mail.oauthAgain.google')}
-          </button>
+          </Button>
         )}
         {!drive.finishing && (
-          <button
-            type="button"
+          <Button
             disabled={change.isPending}
             onClick={() => change.mutate(() => patchJson(`/api/drive/${drive.id}`, {}))}
-            className={button}
           >
             {t(stopped ? 'drive.retry' : 'drive.refresh')}
-          </button>
+          </Button>
         )}
         {!drive.finishing && (
-          <button
-            type="button"
+          <Button
             disabled={drive.state !== 'ready' || change.isPending}
             onClick={() => setAsking('finish')}
-            className={button}
           >
             {t('drive.finish')}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          disabled={change.isPending}
-          onClick={() => setAsking('stop')}
-          className={button}
-        >
+        <Button disabled={change.isPending} onClick={() => setAsking('stop')}>
           {t('drive.stop')}
-        </button>
+        </Button>
       </div>
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
       {asking === 'finish' && (
@@ -236,14 +226,14 @@ export function DriveSettings() {
                 <DriveActions address={address} drive={drive} />
               </>
             ) : (
-              <button
-                type="button"
+              <Button
                 disabled={!ready || change.isPending}
                 onClick={() => change.mutate(() => postJson('/api/drive', { account }))}
-                className={`${primaryButton} self-start`}
+                tone="primary"
+                className="self-start"
               >
                 {t('drive.begin')}
-              </button>
+              </Button>
             )}
           </li>
         ))}

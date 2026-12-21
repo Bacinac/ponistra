@@ -10,7 +10,6 @@ from django.db.models.expressions import RawSQL
 from django.db.models.functions import Collate
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
-from pycrdt import Doc
 
 from apps.access import log as access_log
 from apps.access import rights
@@ -516,9 +515,7 @@ def node(request, pk):
 def shown(room) -> bytes:
     """The room's state as its clients have it, which a live room's store writes only after, without
     the content deleted from it, as history.state_of gives it."""
-    doc = Doc()
-    doc.apply_update(server.read(room, lambda live: live.get_update()))
-    return doc.get_update()
+    return history.doc_from(server.read(room, lambda live: live.get_update())).get_update()
 
 
 @api("GET", visitors=True)

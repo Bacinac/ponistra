@@ -30,9 +30,19 @@ import { Headed, inline } from '../headed';
 import { PageHead } from '../pageHead';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { NetworkState } from '../machines/api';
+import type { NetworkState } from '../machines/contract';
 import { Pill, table, useFormats } from '../machines/parts';
-import { Button, Check, Input, LinkButton, Select, Tabs, TextArea, type Tab } from '../controls';
+import {
+  Button,
+  Check,
+  Input,
+  LinkButton,
+  Select,
+  SideButton,
+  type Tab,
+  Tabs,
+  TextArea,
+} from '../controls';
 import { sideRow } from '../styles';
 import {
   computerApi,
@@ -587,7 +597,7 @@ const narrow = (tabs: Tab[]): Tab[] =>
   );
 
 const VENDORS = [['unifi', 'UniFi']] as const;
-const networkRow = `${sideRow} flex-wrap gap-y-1 text-left [overflow-wrap:anywhere]`;
+const networkRow = 'flex-wrap gap-y-1 text-left [overflow-wrap:anywhere]';
 
 function problemText(code: string, t: (key: MessageKey) => string) {
   const key = `sites.error.${code}`;
@@ -636,8 +646,7 @@ function Connectors({ site }: { site: Site }) {
           actions={actions}
         >
           {(connector, { opener }) => (
-            <button
-              type="button"
+            <SideButton
               {...opener}
               onClick={(event) => {
                 opener.onClick(event);
@@ -655,7 +664,7 @@ function Connectors({ site }: { site: Site }) {
                   {problemText(connector.lost ? 'connector_secret_lost' : connector.error, t)}
                 </span>
               )}
-            </button>
+            </SideButton>
           )}
         </ChoiceList>
       )}
@@ -1080,7 +1089,7 @@ function Host({
           className={`flex items-center rounded border bg-surface pl-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus ${invalid ? 'border-danger' : 'border-control'} ${found ? '' : 'opacity-60'}`}
         >
           <span className="font-mono text-muted">{prefix}</span>
-          <input
+          <Input
             id={id}
             value={own}
             disabled={!found}
@@ -1090,7 +1099,8 @@ function Host({
             spellCheck={false}
             aria-invalid={invalid || undefined}
             onChange={(event) => onChange(event.target.value ? prefix + event.target.value : '')}
-            className={`min-w-0 flex-1 bg-transparent py-1.5 pr-2 font-mono outline-none ${invalid ? 'text-danger' : 'text-ink'}`}
+            className={`min-w-0 flex-1 py-1.5 pr-2 font-mono ${invalid ? 'text-danger' : 'text-ink'}`}
+            density="bare"
           />
           <datalist id={list}>
             {offered.map((each) => (
@@ -1175,17 +1185,17 @@ function Items<T extends object>({
               return (
                 <>
                   <td>
-                    <button
-                      type="button"
+                    <LinkButton
                       {...opener}
                       onClick={(event) => {
                         opener.onClick(event);
                         if (!event.defaultPrevented) setEdited({ item });
                       }}
-                      className="text-left font-medium text-link hover:underline"
+                      className="font-medium"
+                      inText
                     >
                       {what}
-                    </button>
+                    </LinkButton>
                   </td>
                   {rest.map((cell, at) => (
                     <td key={at}>{cell}</td>
@@ -1510,6 +1520,7 @@ function Ports({
         : []),
       ...(values.role === 'wan'
         ? [
+            { key: 'vlan', label: t('sites.vlan'), kind: 'number', min: 0, max: 4094 } as const,
             {
               key: 'mode',
               label: t('sites.mode'),
@@ -1566,6 +1577,8 @@ function Ports({
       if (port.role === 'access') port.vlan = number(text(values, 'vlan')) as number;
       if (port.role === 'direct') port.address = text(values, 'address');
       if (port.role === 'wan') {
+        const vlan = Number(text(values, 'vlan')) || 0;
+        if (vlan) port.vlan = vlan;
         port.mode = text(values, 'mode') as SitePort['mode'];
         if (port.mode === 'static') {
           port.address = text(values, 'address');
@@ -1595,7 +1608,7 @@ function Ports({
 }
 
 function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => string }) {
-  const { t, formatNumber } = useI18n();
+  const { t, tCount, formatNumber } = useI18n();
   const machines = draft.machines.map((each) => each.computer);
   const kind: Kind<SiteSegment> = {
     title: 'sites.segments',
@@ -1661,7 +1674,7 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
                         [
                           String(seconds),
                           seconds % 86400 === 0 && seconds > 86400
-                            ? t('sites.dhcp.days').replace('{count}', formatNumber(seconds / 86400))
+                            ? tCount('sites.dhcp.days', seconds / 86400)
                             : t('sites.dhcp.hours').replace(
                                 '{count}',
                                 formatNumber(seconds / 3600),
@@ -2343,8 +2356,7 @@ function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) 
       <ul aria-label={t('sites.online')} className="flex flex-col">
         {seen.map((each) => (
           <li key={each.id}>
-            <button
-              type="button"
+            <SideButton
               className={`${networkRow} w-full`}
               onClick={() =>
                 onAdd({
@@ -2369,7 +2381,7 @@ function OnNetwork({ site, onAdd }: { site: number; onAdd: (device: SiteDevice) 
                   {formatDate(each.seen)}
                 </time>
               )}
-            </button>
+            </SideButton>
           </li>
         ))}
       </ul>

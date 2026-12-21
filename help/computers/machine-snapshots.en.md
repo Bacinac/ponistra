@@ -41,7 +41,7 @@ A copy is a new guest beside this one, stopped, with new MAC addresses, so it ca
 
 A file comes back to the same place with its owner, permissions and time. What stands there gets a new name and stays.
 
-The guest's {t:machine.guest.snapshotPolicy} takes snapshots by itself and lets them expire; snapshots taken by hand without an expiry stay until deleted.
+The guest’s {t:machine.guest.snapshotPolicy} keeps the newest automatic snapshot from each selected period. A daily count of 7 covers the last 7 days with snapshots. Days without a snapshot do not count. Manual snapshots stay until you delete them or their own expiry date arrives.
 
 ## Limits
 

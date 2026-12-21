@@ -10,6 +10,18 @@ import {
 import { load, loaded } from './dictionaries';
 import type { MessageKey } from './hr';
 
+/** The stem of a countable word, whose forms stand under `<stem>.one`, `.few` and `.other`, each
+ * holding `{count}` where the number goes. */
+export type CountKey = {
+  [K in MessageKey]: K extends `${infer Stem}.one`
+    ? `${Stem}.few` extends MessageKey
+      ? `${Stem}.other` extends MessageKey
+        ? Stem
+        : never
+      : never
+    : never;
+}[MessageKey];
+
 export const LANGUAGES = ['hr', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const LANGUAGE_NAMES: Record<Language, string> = { hr: 'Hrvatski', en: 'English' };
@@ -39,6 +51,8 @@ interface I18n {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (key: MessageKey) => string;
+  /** A count with its word in the form the language takes for it: 1 jezgra, 2 jezgre, 5 jezgri. */
+  tCount: (key: CountKey, count: number) => string;
   formatDate: (iso: string) => string;
   /** A moment to the second, as a log records it. */
   formatSecond: (iso: string) => string;
@@ -164,6 +178,7 @@ function Translated({
       day: 'numeric',
       month: 'numeric',
     });
+    const plural = new Intl.PluralRules(LOCALES[language]);
     const local = (given: string) => {
       const [year, at, date] = given.split('-').map(Number);
       return new Date(year, at - 1, date);
@@ -172,6 +187,11 @@ function Translated({
       language,
       setLanguage,
       t: (key) => loaded[language]![key],
+      tCount: (key, count) => {
+        const form = plural.select(count);
+        const chosen = form === 'one' || form === 'few' ? form : 'other';
+        return loaded[language]![`${key}.${chosen}`].replace('{count}', number.format(count));
+      },
       formatDate: (iso) => dateTime.format(new Date(iso)),
       formatSecond: (iso) => second.format(new Date(iso)),
       formatNumber: (value) => number.format(value),

@@ -5,9 +5,9 @@ import { deleteJson, getJson } from './api';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { useKeepDevice, useKeeping, usePass } from './offline';
-import { button, dangerButton } from './styles';
 import { Headed } from './headed';
 import { errorMessage } from './tree';
+import { Button } from './controls';
 
 interface Device {
   id: string;
@@ -69,15 +69,10 @@ function ThisDevice() {
     <Headed
       heading={t('offline.title')}
       action={
-        <button
-          type="button"
-          disabled={keep.isPending}
-          onClick={() => change(!on)}
-          className={button}
-        >
+        <Button disabled={keep.isPending} onClick={() => change(!on)}>
           {on ? <WifiOff size={16} aria-hidden /> : <HardDriveDownload size={16} aria-hidden />}
           {t(on ? 'offline.disable' : 'offline.enable')}
-        </button>
+        </Button>
       }
     >
       <p className={`text-sm ${on && pass.failed ? 'text-danger' : ''}`}>{status}</p>
@@ -156,15 +151,10 @@ export function Devices({
                   {device.current ? (
                     <span className="text-sm text-muted">{t('devices.this')}</span>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={end.isPending}
-                      onClick={() => end.mutate(device)}
-                      className={button}
-                    >
+                    <Button disabled={end.isPending} onClick={() => end.mutate(device)}>
                       <LogOut size={16} aria-hidden />
                       {t('devices.end')}
-                    </button>
+                    </Button>
                   )}
                 </td>
               </tr>
@@ -175,14 +165,9 @@ export function Devices({
       {(footer || (user && sessions.length > 0)) && (
         <div className="flex justify-end gap-2">
           {user && sessions.length > 0 && (
-            <button
-              type="button"
-              disabled={endAll.isPending}
-              onClick={() => endAll.mutate()}
-              className={dangerButton}
-            >
+            <Button disabled={endAll.isPending} onClick={() => endAll.mutate()} tone="danger">
               {t('devices.endAll')}
-            </button>
+            </Button>
           )}
           {footer}
         </div>

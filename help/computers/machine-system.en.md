@@ -38,7 +38,7 @@
 
 ## How it works
 
-Every action on the computer is a task, whoever asked for it: through this page, through Ponistra, on the computer itself or by its own schedule. The column {t:machine.task.by} says which, and the account when one asked.
+Every action on the computer is a task, whoever asked for it: through this page, through Ponistra, on the computer itself or by its own schedule. The column {t:machine.task.by} says which, and the account when one asked. A task started on the workstation’s screen shows {t:machine.task.via.seat}.
 
 A restart stops every guest first, then the server, and the guests that start with the server come back after it. The enrolled computer hands Ponistra its disk's recovery key and its backup password, so they stay safe when the computer is lost. Until it has, the page says {t:machine.ponistra.keyOnMachine} or {t:machine.ponistra.passwordOnMachine}
 

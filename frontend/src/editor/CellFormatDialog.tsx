@@ -2,9 +2,9 @@ import type { EditorView } from 'prosemirror-view';
 import { useState, type FormEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
-import { field, primaryButton } from '../styles';
 import { dateCode, localCode, presetCode, storedCode } from './formats';
 import { targetOf } from './tablesPlugin';
+import { Button, Input } from '../controls';
 
 export function CellFormatDialog({ view, onClose }: { view: EditorView; onClose: () => void }) {
   const { t } = useI18n();
@@ -36,14 +36,14 @@ export function CellFormatDialog({ view, onClose }: { view: EditorView; onClose:
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('cellFormat.code')}
-          <input
+          <Input
             autoFocus
             spellCheck={false}
             autoComplete="off"
             maxLength={255}
             value={code}
             onChange={(event) => setCode(event.target.value)}
-            className={`${field} font-mono`}
+            className="font-mono"
           />
         </label>
         <p className="text-sm text-muted">
@@ -52,9 +52,9 @@ export function CellFormatDialog({ view, onClose }: { view: EditorView; onClose:
         </p>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" className={primaryButton}>
+          <Button type="submit" tone="primary">
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { Guest } from './api';
+import type { Guest } from './contract';
 
 /** Signing in to a cloud drive for the machine's backups, which takes Ponistra's client. */
 export interface CloudDrives {

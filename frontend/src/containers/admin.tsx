@@ -6,9 +6,9 @@ import { ConfirmDialog, Modal, Picker } from '../dialogs';
 import { Folded, Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
-import { button, primaryButton } from '../styles';
 import { CopyButton } from '../vault/parts';
 import { dockerError, hostHref, useDockerChange, useDockerHosts, type DockerHost } from './data';
+import { Button } from '../controls';
 
 function Added({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
@@ -42,9 +42,9 @@ function Added({ onClose }: { onClose: () => void }) {
             </p>
           )}
           <div className="flex justify-end">
-            <button type="submit" className={primaryButton} disabled={made.isPending}>
+            <Button type="submit" tone="primary" disabled={made.isPending}>
               {t('docker.hostAdd')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -68,10 +68,10 @@ export function DockerHostsSection() {
     <Headed
       heading={t('docker.hosts')}
       action={
-        <button type="button" className={button} onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)}>
           <Plus size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('docker.hostNew')}</span>
-        </button>
+        </Button>
       }
     >
       {failure && (

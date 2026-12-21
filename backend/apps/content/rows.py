@@ -2,23 +2,17 @@
 table is its rows' positions; a row's place, counted from 0, is how many of its rows stand
 before it, read through the index on the positions rather than by numbering every row."""
 
-import json
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 
 from django.db import connection
 
 from .filtering import View
-from .grids import FORMULA, LOOK, Formula, Look, Row, decoded, shared_of
+from .grids import FORMULA, LOOK, Formula, Look, Row, decoded, jsonb, shared_of
 from .models import Shared
 
 # Places further apart than this are read as two windows rather than one.
 GAP = 64
 _AT_ONCE = 2000
-
-
-def _jsonb(given):
-    # Django's cursor reads jsonb as its text, leaving JSONField to decode it.
-    return json.loads(given) if isinstance(given, str) else given
 
 
 def _seen(view: View | None, r: str = "r") -> tuple[str, list]:
@@ -186,14 +180,14 @@ def read(
     keys = set()
     rows = []
     for id, height, cells, values, position, pk, look, shown, hidden, place in stored:
-        cells = _jsonb(cells)
+        cells = jsonb(cells)
         keys |= _keys(cells)
         if look:
             keys.add(look)
         rows.append(
             (
                 place,
-                Row(id, height, cells, _jsonb(values), position, pk, look, _jsonb(shown), hidden),
+                Row(id, height, cells, jsonb(values), position, pk, look, jsonb(shown), hidden),
             )
         )
     shared = _shared(document, keys)
@@ -224,7 +218,7 @@ def reach(document) -> int:
             [getattr(document, "pk", document)],
         )
         for (value,) in cursor.fetchall():
-            for distance in _distances({"": {FORMULA: "k"}}, {"k": _jsonb(value)}):
+            for distance in _distances({"": {FORMULA: "k"}}, {"k": jsonb(value)}):
                 found = max(found, abs(distance))
     return found
 
@@ -295,14 +289,12 @@ def parts(
             if (found := read_rows.get(id)) is None:
                 continue
             _, height, cells, values, position, pk, look, shown, hidden = found
-            cells = _jsonb(cells)
+            cells = jsonb(cells)
             keys |= _keys(cells) | ({look} if look else set())
             rows.append(
                 (
                     at,
-                    Row(
-                        id, height, cells, _jsonb(values), position, pk, look, _jsonb(shown), hidden
-                    ),
+                    Row(id, height, cells, jsonb(values), position, pk, look, jsonb(shown), hidden),
                 )
             )
         shared = _shared(document, keys)
@@ -393,7 +385,7 @@ def cells_of(grid: int, ids: Iterable[str]) -> dict[str, dict]:
             "SELECT row, cells FROM content_gridrow WHERE grid_id = %s AND row = ANY(%s)",
             [grid, wanted],
         )
-        return {id: _jsonb(cells) for id, cells in cursor.fetchall()}
+        return {id: jsonb(cells) for id, cells in cursor.fetchall()}
 
 
 def columns(grid: int, ids: Iterable[str], cols: Iterable[str]) -> dict[str, tuple]:
@@ -411,7 +403,7 @@ def columns(grid: int, ids: Iterable[str], cols: Iterable[str]) -> dict[str, tup
             [cols, cols, cols, wanted, grid],
         )
         return {
-            id: (_jsonb(values) or {}, _jsonb(shown) or {}, _jsonb(cells) or {})
+            id: (jsonb(values) or {}, jsonb(shown) or {}, jsonb(cells) or {})
             for id, values, shown, cells in cursor.fetchall()
         }
 

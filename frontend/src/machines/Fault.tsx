@@ -26,10 +26,9 @@ import {
   useHardware,
   useMachine,
   useMachineWrite,
-  type Alert,
-  type HardwareState,
-  type Machine,
+  type WordedAlert,
 } from './api';
+import type { AlertKind, HardwareState, Machine } from './contract';
 import { useUpdatesSwitch } from './GuestSettings';
 import { Failure, useFormats } from './parts';
 import { useRestart } from './Restart';
@@ -38,7 +37,7 @@ import { useSlots, type Ignoring } from './slots';
 /** The page of a machine a fault is settled on, under the machine's root, by what the alert is
  * about, with the tab of a guest's page as `?tab=`; one the machine's pages have no place for stays
  * on its overview. An agent older than `kind` sends none. */
-export function placeOf({ kind, subject }: { kind?: string; subject?: string }): string {
+export function placeOf({ kind, subject }: { kind?: AlertKind; subject?: string }): string {
   switch (kind) {
     case 'guest':
       return subject ? `guests/${encodeURIComponent(subject)}` : 'guests';
@@ -142,7 +141,7 @@ export function FaultLine({
 
 /** One fault of a machine wherever it is shown: what it is, since when, the way to its page from
  * any other and what can be done about it; `of` names the machine where several are listed. */
-export function Fault({ alert, of }: { alert: Alert; of?: string }) {
+export function Fault({ alert, of }: { alert: WordedAlert; of?: string }) {
   const { language } = useI18n();
   const { base, at } = useContext(Place);
   const place = placeOf(alert);
@@ -183,7 +182,7 @@ function Cell({
 }
 
 /** Ignoring an alert, or hearing it again, as an item of its line's menu. */
-function useIgnore(alert: Alert): { item: ReactNode; error: Error | null } {
+function useIgnore(alert: WordedAlert): { item: ReactNode; error: Error | null } {
   const { t } = useI18n();
   const { ignoring } = useSlots();
   const all = useAlerts().data;
@@ -206,7 +205,7 @@ function useIgnore(alert: Alert): { item: ReactNode; error: Error | null } {
   };
 }
 
-function Actions({ alert }: { alert: Alert }) {
+function Actions({ alert }: { alert: WordedAlert }) {
   const ignore = useIgnore(alert);
   const machine = useMachine().data;
   const errors = [ignore.error];
@@ -505,7 +504,7 @@ function DiskBelow({ subject }: { subject: string }) {
 /** What the disk's SMART says of its health: spare and wear, each error count since it was first
  * read and since when it rises, and its last self-test. */
 function DiskAbout({ disk }: { disk: Disk }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const { smart } = disk;
   const test = smart.self_test;
@@ -522,7 +521,7 @@ function DiskAbout({ disk }: { disk: Disk }) {
       : each.rose_at
         ? `${t('machine.disk.rose')} ${format.date(each.rose_at)}`
         : t('machine.disk.unchanged').replace('{since}', format.date(each.since));
-    return `${format.number(each.value)} ${t(named[each.count])}, ${now}`;
+    return `${tCount(named[each.count], each.value)}, ${now}`;
   });
   const said = [
     disk.model,

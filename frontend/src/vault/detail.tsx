@@ -6,7 +6,6 @@ import { deleteJson, getBytes, postJson, upload } from '../api';
 import { formatSize } from '../explorer';
 import { useI18n } from '../i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
-import { button } from '../styles';
 import { covers, errorMessage } from '../tree';
 import { useFilePicker } from '../upload';
 import { open, seal, type Bytes } from './crypto';
@@ -15,7 +14,7 @@ import { CopyButton, KIND_ICONS, RevealButton, saved } from './parts';
 import { sealJson, type Opened } from './secret';
 import { COLLECTIONS, OPENED, type Collection } from './state';
 import { parseTotp, totpCode, totpLeft } from './totp';
-import { IconButton, IconLink } from '../controls';
+import { Button, IconButton, IconLink } from '../controls';
 
 function useSeen(item: Opened, collection: Collection) {
   return useMutation({
@@ -132,10 +131,10 @@ export function Detail({
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{secret.name}</h2>
         {editable && (
           <>
-            <button type="button" onClick={onEdit} className={button}>
+            <Button onClick={onEdit}>
               <Pencil size={16} aria-hidden />
               {t('vault.edit')}
-            </button>
+            </Button>
             <ActionsMenu>
               <MenuItem
                 icon={FolderInput}
@@ -305,16 +304,11 @@ function Attachments({ item, editable }: { item: Opened; editable: boolean }) {
         </div>
       ))}
       {editable && (
-        <button
-          type="button"
-          disabled={add.isPending}
-          onClick={picker.open}
-          className={`${button} self-start`}
-        >
+        <Button disabled={add.isPending} onClick={picker.open} className="self-start">
           {picker.element}
           <Paperclip size={16} aria-hidden />
           {t(add.isPending ? 'vault.attaching' : 'vault.attach')}
-        </button>
+        </Button>
       )}
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
     </div>

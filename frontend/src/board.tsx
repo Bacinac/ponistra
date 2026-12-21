@@ -10,9 +10,9 @@ import { useChanges } from './live';
 import { ContextMenuArea, MenuItem } from './menu';
 import { useMenuPress } from './press';
 import { covers, errorMessage, TREE, useTreeChange, type Role, type TreeNode } from './tree';
-import { button, primaryButton } from './styles';
 import type { Version } from './versions';
 import { useStartChat } from './workspace';
+import { Button } from './controls';
 
 /** A version of a board (D36): who wrote it, and through which outside agent. */
 interface BoardVersion extends Version {
@@ -170,14 +170,10 @@ export function useBoardAgent(
   return {
     button: (
       <>
-        <button
-          type="button"
-          onClick={() => (node.agent_folder ? send(node.agent_folder) : setChoosing('send'))}
-          className={button}
-        >
+        <Button onClick={() => (node.agent_folder ? send(node.agent_folder) : setChoosing('send'))}>
           <Bot size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('board.agent')}</span>
-        </button>
+        </Button>
         {choosing && (
           <AgentFolderDialog
             node={node}
@@ -254,9 +250,9 @@ function AgentFolderDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!folder || save.isPending} className={primaryButton}>
+          <Button type="submit" disabled={!folder || save.isPending} tone="primary">
             {sending ? t('board.agent') : t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

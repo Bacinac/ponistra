@@ -4,8 +4,8 @@ import { postJson } from './api';
 import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { inBox, useBox } from './mailData';
-import { primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Check } from './controls';
 
 /** How many messages triage sorts at once (`TRIAGED` in `acting.py`). */
 export const TRIAGED = 50;
@@ -98,14 +98,9 @@ export function TriageDialog({
         {error}
         <div className="flex flex-wrap justify-end gap-2">
           <Cancel />
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={triage.isPending}
-            onClick={() => triage.mutate()}
-          >
+          <Button tone="primary" disabled={triage.isPending} onClick={() => triage.mutate()}>
             {t('ai.consent.once')}
-          </button>
+          </Button>
         </div>
       </Modal>
     );
@@ -122,13 +117,12 @@ export function TriageDialog({
             return (
               <li key={message}>
                 <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                  <Check
                     className="mt-1"
                     checked={kept.has(message)}
-                    onChange={(event) => {
+                    onChange={(checked) => {
                       const next = new Set(kept);
-                      if (event.target.checked) next.add(message);
+                      if (checked) next.add(message);
                       else next.delete(message);
                       setKept(next);
                     }}
@@ -150,14 +144,13 @@ export function TriageDialog({
       <div className="flex flex-wrap justify-end gap-2">
         <Cancel />
         {proposals.length > 0 && (
-          <button
-            type="button"
-            className={primaryButton}
+          <Button
+            tone="primary"
             disabled={kept.size === 0 || move.isPending}
             onClick={() => move.mutate()}
           >
             {t('mail.triageApply')}
-          </button>
+          </Button>
         )}
       </div>
     </Modal>

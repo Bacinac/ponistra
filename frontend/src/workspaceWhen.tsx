@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, NumberField, Picker } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { day } from './when';
+import { Button, Check, Input, Select } from './controls';
 
 export type Condition = 'time' | 'reset' | 'below' | 'round' | 'red';
 type Every = 'day' | 'week';
@@ -136,23 +136,21 @@ export function StartWhen({
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-sm">
                 {t('when.day')}
-                <input
+                <Input
                   type="date"
                   value={date}
                   min={day(now)}
                   onChange={(event) => setDate(event.target.value)}
                   required
-                  className={field}
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
                 {t('when.time')}
-                <input
+                <Input
                   type="time"
                   value={time}
                   onChange={(event) => setTime(event.target.value)}
                   required
-                  className={field}
                 />
               </label>
             </div>
@@ -181,29 +179,21 @@ export function StartWhen({
         {on === 'round' && (
           <Labelled label={t('workspace.when.which')}>
             {(id) => (
-              <select
-                id={id}
-                value={round}
-                onChange={(event) => setRound(event.target.value)}
-                className={field}
-              >
+              <Select id={id} value={round} onChange={(event) => setRound(event.target.value)}>
                 {rounds.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Labelled>
         )}
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={pausing}
-            onChange={(event) => setPausing(event.target.checked)}
-          />
-          {t('workspace.when.pausing')}
-        </label>
+        <Check
+          checked={pausing}
+          onChange={(checked) => setPausing(checked)}
+          label={t('workspace.when.pausing')}
+        />
         {pausing && (
           <NumberField
             label={t('workspace.when.pause')}
@@ -217,9 +207,9 @@ export function StartWhen({
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={pending || !valid} className={primaryButton}>
+          <Button type="submit" disabled={pending || !valid} tone="primary">
             {t('workspace.when.set')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

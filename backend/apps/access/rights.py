@@ -13,6 +13,12 @@ from apps.users.views import describe as describe_user
 from .models import RANK, Grant, Role
 
 
+def role_of(data: dict) -> Role:
+    if data.get("role") not in Role.values:
+        raise Refused(400, "invalid_role")
+    return Role(data["role"])
+
+
 def reaching(user) -> Q:
     """Grants that reach the user: their own, their groups', and everyone's. Someone visiting
     from outside (D39) only their own, while the link they came by lasts and the installation

@@ -2,9 +2,9 @@ import type { EditorView } from 'prosemirror-view';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
-import { field, primaryButton } from '../styles';
 import { NAME_LENGTH, nameProblem } from './tables';
 import { targetOf } from './tablesPlugin';
+import { Button, Input } from '../controls';
 
 const PROBLEMS = {
   invalid: 'tableName.invalid',
@@ -46,7 +46,7 @@ export function TableNameDialog({ view, onClose }: { view: EditorView; onClose: 
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('tableName.name')}
-          <input
+          <Input
             autoFocus
             autoComplete="off"
             maxLength={NAME_LENGTH}
@@ -54,7 +54,6 @@ export function TableNameDialog({ view, onClose }: { view: EditorView; onClose: 
             onChange={(event) => setName(event.target.value)}
             aria-invalid={problem !== null}
             aria-describedby="table-name-note"
-            className={field}
           />
         </label>
         <p id="table-name-note" className={`text-sm ${problem ? 'text-danger' : 'text-muted'}`}>
@@ -62,9 +61,9 @@ export function TableNameDialog({ view, onClose }: { view: EditorView; onClose: 
         </p>
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={blocked} className={primaryButton}>
+          <Button type="submit" disabled={blocked} tone="primary">
             {t('tree.save')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -56,7 +56,7 @@ import {
 } from './tree';
 import { savedName } from './upload';
 import { useAi } from './editor/runs';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 const PdfView = lazy(() => import('./pdf/PdfView'));
 const PagesView = lazy(() => import('./pdf/PagesView'));
@@ -129,45 +129,42 @@ function OpenFile({ nodeId }: { nodeId: string }) {
   const actions = (
     <>
       <FavouriteButton id={node.id} size={16} className={button} />
-      <button
-        type="button"
+      <Button
         aria-pressed={arranging}
         disabled={!arranging && sealed !== null}
         title={sealed && !arranging ? t(`pages.sealed.${sealed}`) : undefined}
         onClick={() =>
           setParams({ ...(panel ? { panel } : {}), ...(arranging ? {} : { view: 'pages' }) })
         }
-        className={`${button} aria-pressed:bg-selected`}
+        className="aria-pressed:bg-selected"
       >
         <LayoutGrid size={16} aria-hidden />
         <span className="sr-only sm:not-sr-only">{t('pages.view')}</span>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         aria-pressed={panel === 'comments'}
         onClick={() => togglePanel('comments')}
-        className={`${button} aria-pressed:bg-selected`}
+        className="aria-pressed:bg-selected"
       >
         <MessageSquareText size={16} aria-hidden />
         <span className="sr-only sm:not-sr-only">{t('comment.list')}</span>
         {!!comments && <span className="text-xs text-muted">{formatNumber(comments)}</span>}
-      </button>
+      </Button>
       {!visitor && (
-        <button
-          type="button"
+        <Button
           aria-pressed={panel === 'access'}
           onClick={() => togglePanel('access')}
-          className={`${button} aria-pressed:bg-selected`}
+          className="aria-pressed:bg-selected"
         >
           <Share2 size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-        </button>
+        </Button>
       )}
       {confined ? (
-        <button type="button" disabled title={t('confined.hint')} className={button}>
+        <Button disabled title={t('confined.hint')}>
           <Download size={16} aria-hidden />
           <span className="sr-only sm:not-sr-only">{t('file.download')}</span>
-        </button>
+        </Button>
       ) : (
         <a
           href={`${given}?download=1`}
@@ -389,44 +386,41 @@ function Kept({
           <>
             <FavouriteButton id={node.id} size={16} className={button} />
             {writable && (
-              <button
-                type="button"
+              <Button
                 aria-pressed={editing}
                 onClick={() => toggle('edit')}
-                className={`${button} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 <SlidersHorizontal size={16} aria-hidden />
                 <span className="sr-only sm:not-sr-only">{t('image.edit')}</span>
-              </button>
+              </Button>
             )}
             {!visitor && (
-              <button
-                type="button"
+              <Button
                 aria-pressed={panel === 'access'}
                 onClick={() => toggle('access')}
-                className={`${button} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 <Share2 size={16} aria-hidden />
                 <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-              </button>
+              </Button>
             )}
             {board && (
-              <button
-                type="button"
+              <Button
                 aria-pressed={panel === 'versions'}
                 onClick={() => toggle('versions')}
-                className={`${button} aria-pressed:bg-selected`}
+                className="aria-pressed:bg-selected"
               >
                 <History size={16} aria-hidden />
                 <span className="sr-only sm:not-sr-only">{t('version.list')}</span>
-              </button>
+              </Button>
             )}
             {agent.button}
             {confined ? (
-              <button type="button" disabled title={t('confined.hint')} className={button}>
+              <Button disabled title={t('confined.hint')}>
                 <Download size={16} aria-hidden />
                 <span className="sr-only sm:not-sr-only">{t('file.download')}</span>
-              </button>
+              </Button>
             ) : (
               <a href={`${given}?download=1`} className={button}>
                 <Download size={16} aria-hidden />

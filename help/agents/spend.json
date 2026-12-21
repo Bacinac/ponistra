@@ -16,6 +16,6 @@
     "backend/apps/workspace/views.py#spend": "a1bea8ce69d6",
     "backend/apps/workspace/views.py#limits_kept": "bf2a254cc7d5",
     "backend/apps/workspace/worked.py": "016384b13359",
-    "workspace/worked.mjs": "97155d479a96"
+    "workspace/worked.mjs": "3984bbb9e65f"
   }
 }

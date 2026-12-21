@@ -14,8 +14,8 @@ import { Cancel, Close, ConfirmDialog, Modal } from './dialogs';
 import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { field, primaryButton } from './styles';
 import { codeText, errorMessage } from './tree';
+import { Button, Input, Radio } from './controls';
 
 type Why = 'narrower' | 'unreadable' | 'too_long' | 'link' | 'too_large';
 type Kept = 'too_many_cells' | 'too_many_formulas' | 'too_large' | 'newer_file' | 'unreadable';
@@ -160,7 +160,7 @@ function SignInDialog({
         ) : (
           <label className="flex flex-col gap-1 text-sm">
             {t('fileServer.address')}
-            <input
+            <Input
               required
               maxLength={1000}
               value={address}
@@ -168,39 +168,35 @@ function SignInDialog({
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setAddress(event.target.value)}
-              className={field}
             />
           </label>
         )}
         <label className="flex flex-col gap-1 text-sm">
           {t('fileServer.username')}
-          <input
+          <Input
             required
             maxLength={320}
             value={username}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => setUsername(event.target.value)}
-            className={field}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('fileServer.password')}
-          <input
+          <Input
             type="password"
             maxLength={1000}
             value={password}
             autoComplete="new-password"
             onChange={(event) => setPassword(event.target.value)}
-            className={field}
           />
         </label>
         {!share && (
           <fieldset className="flex flex-col gap-2 text-sm">
             {(['copy', 'inbox'] as const).map((each) => (
               <label key={each} className="flex items-start gap-2">
-                <input
-                  type="radio"
+                <Radio
                   name="mode"
                   checked={mode === each}
                   disabled={each === 'copy' && !place.empty}
@@ -218,9 +214,9 @@ function SignInDialog({
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={save.isPending} className={primaryButton}>
+          <Button type="submit" disabled={save.isPending} tone="primary">
             {t(share ? 'tree.save' : 'fileServer.connectAction')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -305,14 +301,9 @@ function InventoryDialog({
       <div className="flex justify-end gap-2">
         <Close />
         {share.state === 'read' && (
-          <button
-            type="button"
-            disabled={copy.isPending}
-            onClick={() => copy.mutate()}
-            className={primaryButton}
-          >
+          <Button disabled={copy.isPending} onClick={() => copy.mutate()} tone="primary">
             {t('fileServer.copy')}
-          </button>
+          </Button>
         )}
       </div>
     </Modal>

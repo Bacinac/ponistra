@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Download, History, Link2, Share2, UserPlus, X } from 'lucide-react';
+import { CheckIcon, Copy, Download, History, Link2, Share2, UserPlus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
@@ -10,7 +10,6 @@ import { useI18n } from './i18n';
 import type { Person } from './mailData';
 import { Badge, granteeName, reaches, usePeople } from './people';
 import { Recipients } from './recipients';
-import { button, field, primaryButton } from './styles';
 import {
   errorMessage,
   nodeHref,
@@ -21,7 +20,7 @@ import {
   type Role,
   type TreeNode,
 } from './tree';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input, Select } from './controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];
 
@@ -171,12 +170,11 @@ export function AddGrant({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <select
+      <Select
         required
         value={grantee}
         onChange={(event) => setGrantee(event.target.value)}
         aria-label={t('access.who')}
-        className={field}
       >
         <option value="" disabled>
           {t('access.who')}
@@ -198,23 +196,23 @@ export function AddGrant({
             ))}
           </optgroup>
         )}
-      </select>
+      </Select>
       <div className="flex gap-2">
-        <select
+        <Select
           value={role}
           onChange={(event) => setRole(event.target.value as Role)}
           aria-label={t('access.role')}
-          className={`${field} flex-1`}
+          className="flex-1"
         >
           {ROLES.map((option) => (
             <option key={option} value={option}>
               {t(`access.role.${option}`)}
             </option>
           ))}
-        </select>
-        <button type="submit" className={primaryButton}>
+        </Select>
+        <Button type="submit" tone="primary">
           {t('access.add')}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -266,38 +264,28 @@ function ShareOutside({ node, onDone }: { node: TreeNode; onDone: () => void }) 
       <Labelled label={t('outside.people')}>
         {(id) => <Recipients id={id} people={people} onChange={setPeople} autoFocus />}
       </Labelled>
-      <select
+      <Select
         value={role}
         onChange={(event) => setRole(event.target.value as typeof role)}
         aria-label={t('access.role')}
-        className={field}
       >
         {OUTSIDE_ROLES.map((option) => (
           <option key={option} value={option}>
             {t(`access.role.${option}`)}
           </option>
         ))}
-      </select>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={download}
-          onChange={(event) => setDownload(event.target.checked)}
-        />
-        {t('outside.download')}
-      </label>
+      </Select>
+      <Check
+        checked={download}
+        onChange={(checked) => setDownload(checked)}
+        label={t('outside.download')}
+      />
       {share.isError && <p className="text-sm text-danger">{errorMessage(share.error, t)}</p>}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={people.length === 0 || share.isPending}
-          className={primaryButton}
-        >
+        <Button type="submit" disabled={people.length === 0 || share.isPending} tone="primary">
           {t('outside.share')}
-        </button>
-        <button type="button" onClick={onDone} className={button}>
-          {t('tree.cancel')}
-        </button>
+        </Button>
+        <Button onClick={onDone}>{t('tree.cancel')}</Button>
       </div>
     </form>
   );
@@ -372,7 +360,7 @@ function Outside({ node }: { node: TreeNode }) {
                 <p className="truncate text-xs text-muted">{linkDetails(link, t, formatDate)}</p>
               </div>
               <IconButton label={t('outside.copy')} onClick={() => copy(link)}>
-                {copied === link.id ? <Check size={16} /> : <Copy size={16} />}
+                {copied === link.id ? <CheckIcon size={16} /> : <Copy size={16} />}
               </IconButton>
               <IconButton
                 label={t('outside.end')}
@@ -391,67 +379,55 @@ function Outside({ node }: { node: TreeNode }) {
       {links.data?.allowed && making === 'link' && (
         <form onSubmit={make} className="flex flex-col gap-2">
           {node.kind === 'folder' && (
-            <select
+            <Select
               value={kind}
               onChange={(event) => setKind(event.target.value as typeof kind)}
               aria-label={t('outside.kind')}
-              className={field}
             >
               <option value="open">{t('outside.kind.open')}</option>
               <option value="upload">{t('outside.kind.upload')}</option>
-            </select>
+            </Select>
           )}
           <label className="flex flex-col gap-1 text-sm text-muted">
             {t('outside.until')}
-            <input
-              type="date"
-              value={until}
-              onChange={(event) => setUntil(event.target.value)}
-              className={field}
-            />
+            <Input type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
           </label>
           {kind === 'open' && (
             <>
               <label className="flex flex-col gap-1 text-sm text-muted">
                 {t('outside.password')}
-                <input
+                <Input
                   type="password"
                   autoComplete="new-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className={field}
                 />
               </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={download}
-                  onChange={(event) => setDownload(event.target.checked)}
-                />
-                {t('outside.download')}
-              </label>
+              <Check
+                checked={download}
+                onChange={(checked) => setDownload(checked)}
+                label={t('outside.download')}
+              />
             </>
           )}
           <div className="flex gap-2">
-            <button type="submit" disabled={change.isPending} className={primaryButton}>
+            <Button type="submit" disabled={change.isPending} tone="primary">
               {t('outside.make')}
-            </button>
-            <button type="button" onClick={() => setMaking(null)} className={button}>
-              {t('tree.cancel')}
-            </button>
+            </Button>
+            <Button onClick={() => setMaking(null)}>{t('tree.cancel')}</Button>
           </div>
         </form>
       )}
       {links.data?.allowed && making === null && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setMaking('person')} className={button}>
+          <Button onClick={() => setMaking('person')}>
             <UserPlus size={16} aria-hidden />
             {t('outside.person')}
-          </button>
-          <button type="button" onClick={() => setMaking('link')} className={button}>
+          </Button>
+          <Button onClick={() => setMaking('link')}>
             <Link2 size={16} aria-hidden />
             {t('outside.make')}
-          </button>
+          </Button>
         </div>
       )}
     </section>
@@ -513,12 +489,11 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
       )}
       {owner && node.kind === 'folder' && (
         <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Check
             checked={node.confined}
             disabled={change.isPending}
-            onChange={(event) => {
-              const confined = event.target.checked;
+            onChange={(checked) => {
+              const confined = checked;
               change.mutate(() => patchJson(`/api/nodes/${node.id}`, { confined }));
             }}
             className="mt-0.5"
@@ -532,18 +507,14 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
       {change.isError && <p className="text-sm text-danger">{errorMessage(change.error, t)}</p>}
       <label className="flex flex-col gap-1 text-sm text-muted">
         {t('access.filter')}
-        <select
-          value={personId}
-          onChange={(event) => setPersonId(event.target.value)}
-          className={field}
-        >
+        <Select value={personId} onChange={(event) => setPersonId(event.target.value)}>
           <option value="">{t('access.anyone')}</option>
           {people.data?.users.map((user) => (
             <option key={user.id} value={user.id}>
               {user.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">{t('access.here')}</h3>
@@ -568,11 +539,10 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
                   title={t('outside.download')}
                   className="flex items-center gap-1 text-xs text-muted"
                 >
-                  <input
-                    type="checkbox"
+                  <Check
                     checked={grant.download}
-                    onChange={(event) => {
-                      const download = event.target.checked;
+                    onChange={(checked) => {
+                      const download = checked;
                       change.mutate(() => patchJson(`/api/grants/${grant.id}`, { download }));
                     }}
                   />
@@ -582,7 +552,7 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
               )}
               {managed && !grant.from ? (
                 <>
-                  <select
+                  <Select
                     value={grant.role}
                     aria-label={t('access.role')}
                     onChange={(event) =>
@@ -590,7 +560,7 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
                         patchJson(`/api/grants/${grant.id}`, { role: event.target.value }),
                       )
                     }
-                    className="rounded border border-line bg-surface px-1 py-1 text-sm"
+                    density="row"
                   >
                     {(grant.grantee.outside ? OUTSIDE_ROLES : ROLES).map((option) => (
                       <option
@@ -601,7 +571,7 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
                         {t(`access.role.${option}`)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <IconButton
                     label={t('access.remove')}
                     disabled={grant.last_owner}
@@ -641,10 +611,10 @@ export function AccessPanel({ node, onClose }: { node: TreeNode; onClose: () => 
       )}
       {owner && node.kind !== 'link' && <Outside node={node} />}
       {owner && (
-        <button type="button" onClick={() => setLogOpen(true)} className={`${button} self-start`}>
+        <Button onClick={() => setLogOpen(true)} className="self-start">
           <History size={16} aria-hidden />
           {t('log.title')}
-        </button>
+        </Button>
       )}
       {logOpen && <LogDialog node={node} onClose={() => setLogOpen(false)} />}
     </Panel>

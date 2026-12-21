@@ -8,8 +8,8 @@ import re
 from dataclasses import dataclass, field
 
 from apps.content.blocks import Block
-from apps.content.formulas import column_number
 from apps.content.schema import CHART_TITLE_LENGTH
+from apps.engine.parse import column_number
 
 C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"

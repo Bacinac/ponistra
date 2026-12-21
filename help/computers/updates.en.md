@@ -6,7 +6,7 @@ Ponistra OS updates a computer as a whole image: a new one is prepared in the ba
 
 ### Updating
 
-1. On the computer's page open {t:machine.page.system}. Under {t:machine.image} stand the {t:machine.os} with its edition ({t:machine.variant.base} or {t:machine.variant.desktop}), the {t:machine.kernel}, the {t:machine.agent} and what the computer {t:machine.image.follows}.
+1. On the computer's page open {t:machine.page.system}. Under {t:machine.image} stand the {t:machine.os} with its edition ({t:machine.variant.base}, {t:machine.variant.server} or {t:machine.variant.desktop}), the {t:machine.kernel}, the {t:machine.agent} and what the computer {t:machine.image.follows}.
 2. {t:machine.image.deployments} lists the images on the computer, each with its state: {t:machine.image.booted}, {t:machine.image.staged}, {t:machine.image.available} or {t:machine.image.previous}. An image kept on purpose is marked {t:machine.image.pinned}.
 3. Press {t:machine.image.check}. When it finds a newer image, {t:machine.image.update} prepares it.
 4. Restart the computer when it suits you. The prepared image starts.
@@ -35,7 +35,7 @@ The computer looks for a new image of its channel by itself and prepares it, but
 
 The first start of a new image is a trial. If its health checks fail, the computer restarts, and after three failed starts it goes back to the previous image by itself and never prepares that image again. The trial and its outcome are in the computer's tasks and alerts.
 
-Automatic and manual updates skip older and equal versions. A prepared image or a requested rollback stays in place until the next restart.
+Automatic and manual updates take only an image built after the one prepared, or the one running when nothing is prepared, so a nightly build never overtakes a release built after it. A newer image of the channel replaces a prepared one; a requested rollback stays in place until the next restart. A nightly build shows as its version with `-nightly` and the minute it was built.
 
 An update changes only the system. Guests, data, accounts and settings stay as they are.
 

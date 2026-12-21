@@ -12,7 +12,7 @@
   ],
   "describes": {
     "frontend/src/launch.tsx#Launches": "086d9cd526c0",
-    "frontend/src/launch.tsx#LaunchesElsewhere": "c74d93966031",
+    "frontend/src/launch.tsx#LaunchesElsewhere": "3207b892d6ec",
     "frontend/src/launch.tsx#ledTo": "b2da471562bd",
     "frontend/src/frame.tsx#useAppBadge": "bf6009492c30",
     "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
@@ -23,7 +23,7 @@
     "backend/apps/retention/sweep.py#abandoned": "664326191625",
     "frontend/src/launch.tsx#useSignedOutLaunch": "deebda55a870",
     "frontend/src/launch.tsx#OpenerLaunches": "adcf00dde93c",
-    "frontend/src/launch.tsx#Claim": "ee9db96093e8",
+    "frontend/src/launch.tsx#Claim": "edea5916a1e8",
     "frontend/src/launch.tsx#closeOpened": "55383390830a",
     "frontend/src/launch.tsx#signInToSave": "91c5fb014ad6",
     "backend/apps/documents/opened.py#opened": "d0f6567a6373",

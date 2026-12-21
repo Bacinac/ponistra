@@ -38,7 +38,7 @@
 
 ## Kako radi
 
-Svaka radnja na računalu je zadatak, tko god ju je zatražio: kroz ovu stranicu, kroz Ponistru, na samom računalu ili po njegovu rasporedu. Stupac {t:machine.task.by} kaže koje, i račun kad ga je zatražio račun.
+Svaka radnja na računalu je zadatak, tko god ju je zatražio: kroz ovu stranicu, kroz Ponistru, na samom računalu ili po njegovu rasporedu. Stupac {t:machine.task.by} kaže koje, i račun kad ga je zatražio račun. Zadatak pokrenut na zaslonu radne stanice nosi oznaku {t:machine.task.via.seat}.
 
 Ponovno pokretanje najprije zaustavlja sve goste, zatim poslužitelj, a gosti koji se pokreću s poslužiteljem vraćaju se nakon njega. Upisano računalo predaje Ponistri ključ za oporavak diska i lozinku kopija, pa ostaju sigurni i kad se računalo izgubi. Dok to nije učinilo, stranica kaže {t:machine.ponistra.keyOnMachine} ili {t:machine.ponistra.passwordOnMachine}
 

@@ -14,7 +14,7 @@
     "frontend/src/phoneApp.tsx#Qr": "b1e2af870683",
     "frontend/src/phoneApp.tsx#connectPage": "38cce198253c",
     "frontend/src/appPasswords.tsx#PairingDialog": "d54824b622f4",
-    "frontend/src/appPasswords.tsx#AppPasswords": "5f9c800331cc",
+    "frontend/src/appPasswords.tsx#AppPasswords": "5aae28c7a89d",
     "backend/apps/users/app_passwords.py#pairing": "6f214821dd02",
     "backend/apps/users/app_passwords.py#claim": "605dcb42f14f"
   }

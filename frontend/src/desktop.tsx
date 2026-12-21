@@ -6,7 +6,9 @@ export const desktopPaths = {
   files: '/files',
   mail: '/mail',
   calendar: '/calendar',
+  chat: '/chat',
   projects: '/workspace',
+  computers: '/computers',
   links: '/links',
 } as const;
 
@@ -31,8 +33,8 @@ function launch(search: string): WindowState {
     if (typeof list !== 'string' || !list.split(',').includes('no-files')) pins.push('files');
     if (typeof list === 'string')
       for (const id of list.split(',')) {
-        if (id === 'calendar' || id === 'mail' || id === 'projects' || id === 'links')
-          pins.push(id);
+        if (id !== 'main' && id !== 'files' && Object.hasOwn(desktopPaths, id))
+          pins.push(id as Role);
       }
   }
   return { role, pins };

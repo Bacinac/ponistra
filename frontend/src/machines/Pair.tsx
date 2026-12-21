@@ -3,7 +3,8 @@ import { Button } from '../controls';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { unsupported, useMachineWrite, usePair, type PairState } from './api';
+import { unsupported, useMachineWrite, usePair } from './api';
+import type { PairState } from './contract';
 import { Fact, Facts, Failure, Pill, Problem, type Tone } from './parts';
 
 const TONES: Record<Exclude<PairState['role'], 'off'>, Tone> = {

@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.access.tests.test_access import JSON, person
 from apps.computers import faults, holding, link, seat, streams, summary
+from apps.computers.contract import CONTRACT
 from apps.computers.models import Code, Computer, Opening, Taskbar
 from apps.documents import links
 from apps.health.faults import settle
@@ -364,7 +365,13 @@ def test_a_workstation_gets_a_taskbar_of_its_own_or_the_offices(monkeypatch, cap
     assert "user" not in listed["computers"][0]
     assert listed["computers"][0]["taskbar"] is None
     assert listed["taskbar"] == seat.default()
-    assert [app["target"] for app in listed["taskbar"]] == ["/", "/files", "/mail", "/calendar"]
+    assert [app["target"] for app in listed["taskbar"]] == [
+        "/",
+        "/files",
+        "/mail",
+        "/calendar",
+        "/chat",
+    ]
 
     for wrong in (
         [MAIL, MAIL],
@@ -545,6 +552,64 @@ async def test_a_request_goes_over_the_link_as_the_person_and_its_answer_comes_b
         assert (await browser.delete(f"/api/computers/{made['id']}")).status_code == 204
         assert await agent.message() == {"type": "websocket.close", "code": link.GONE}
         agent.close(link.GONE)
+
+
+@pytest.mark.anyio
+@pytest.mark.django_db(transaction=True)
+async def test_a_page_before_the_keep_contract_is_refused_a_newer_policy_and_writes_none():
+    staff = await sync_to_async(administrator)()
+    made = await sync_to_async(enrolled)(staff)
+    browser = AsyncClient()
+    await browser.aforce_login(staff.user)
+    newer = {"Agent-Contract": str(CONTRACT)}
+    base = f"/api/computers/{made['id']}/agent"
+    keep = {"hourly": 0, "daily": 7, "weekly": 0, "monthly": 0}
+    held = {"name": "web", "snapshots": 3, "snapshot_policy": "daily=7"}
+    kept = {"name": "web", "snapshots": 3, "keep": keep}
+    seen = []
+    async with create_task_group() as tg:
+        agent = await _linked(made["token"], tg)
+
+        async def answering(*bodies):
+            for body in bodies:
+                frame = await agent.frame()
+                seen.append((frame["method"], frame["path"]))
+                agent.say({"type": "response", "id": frame["id"], "status": 200, "body": body})
+
+        tg.start_soon(
+            answering, held, kept, kept, [kept], {"default_keep": keep}, kept, {"title": "Data"}, {}
+        )
+        assert (await browser.get(f"{base}/v1/guests/web")).json() == held
+        refused = await browser.get(f"{base}/v1/guests/web")
+        assert (refused.status_code, refused.json()["error"]) == (409, "agent_contract")
+        assert (await browser.get(f"{base}/v1/guests/web", headers=newer)).json() == kept
+        assert (await browser.get(f"{base}/v1/guests")).json() == [kept]
+        assert (await browser.get(f"{base}/v1/backup")).status_code == 409
+        assert (await browser.get(f"{base}/v1/guests/web", headers=newer)).status_code == 200
+        for path, body in [
+            ("/v1/guests/web/backup", {"snapshots": "", "backup": "6h"}),
+            ("/v1/datasets/tank%2Fdata", {"keep": None}),
+        ]:
+            written = await browser.put(f"{base}{path}", body, content_type=JSON)
+            assert (written.status_code, written.json()["error"]) == (409, "agent_contract")
+        titled = {"title": "Data"}
+        renamed = await browser.put(f"{base}/v1/datasets/tank%2Fdata", titled, content_type=JSON)
+        assert renamed.status_code == 200
+        written = await browser.put(
+            f"{base}/v1/guests/web/backup", {"snapshots": None}, content_type=JSON, headers=newer
+        )
+        assert written.status_code == 200
+        assert seen == [
+            ("GET", "/v1/guests/web"),
+            ("GET", "/v1/guests/web"),
+            ("GET", "/v1/guests/web"),
+            ("GET", "/v1/guests"),
+            ("GET", "/v1/backup"),
+            ("GET", "/v1/guests/web"),
+            ("PUT", "/v1/datasets/tank/data"),
+            ("PUT", "/v1/guests/web/backup"),
+        ]
+        agent.close()
 
 
 @pytest.mark.anyio

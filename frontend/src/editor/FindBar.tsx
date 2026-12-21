@@ -2,12 +2,11 @@ import { CaseSensitive, ChevronDown, ChevronUp, Replace, Search, WholeWord, X } 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { getJson } from '../api';
 import { useI18n } from '../i18n';
-import { button, primaryButton, smallField } from '../styles';
 import type { Context } from './command';
 import { firstFrom, goToHit, hitPlace, markHits, type Found } from './finding';
 import { outerOf } from './tableBase';
 import { tablesOf } from './tablesPlugin';
-import { IconButton } from '../controls';
+import { Button, IconButton, Input } from '../controls';
 
 const NONE: Found = { hits: [], more: false };
 const WAIT_MS = 250;
@@ -155,7 +154,7 @@ export function FindBar({
         </IconButton>
       )}
       <Search size={16} aria-hidden className="text-muted" />
-      <input
+      <Input
         ref={input}
         type="search"
         aria-label={t('find.label')}
@@ -170,7 +169,8 @@ export function FindBar({
             go(event.shiftKey ? -1 : 1);
           }
         }}
-        className={`${smallField} w-48`}
+        density="small"
+        className="w-48"
       />
       <span aria-live="polite" className="min-w-16 text-center text-sm text-muted">
         {count}
@@ -200,7 +200,7 @@ export function FindBar({
       {replace && (
         <>
           <span aria-hidden className="mx-1 h-5 w-px bg-line" />
-          <input
+          <Input
             aria-label={t('find.by')}
             placeholder={t('find.by')}
             autoComplete="off"
@@ -213,24 +213,15 @@ export function FindBar({
                 substitute(hitPlace(hit));
               }
             }}
-            className={`${smallField} w-48`}
+            density="small"
+            className="w-48"
           />
-          <button
-            type="button"
-            disabled={!hit || hit.formula}
-            onClick={() => hit && substitute(hitPlace(hit))}
-            className={button}
-          >
+          <Button disabled={!hit || hit.formula} onClick={() => hit && substitute(hitPlace(hit))}>
             {t('find.replace')}
-          </button>
-          <button
-            type="button"
-            disabled={!total}
-            onClick={() => substitute({})}
-            className={primaryButton}
-          >
+          </Button>
+          <Button disabled={!total} onClick={() => substitute({})} tone="primary">
             {t('find.replaceAll')}
-          </button>
+          </Button>
         </>
       )}
       <IconButton label={t('find.close')} onClick={close} className="ml-auto">

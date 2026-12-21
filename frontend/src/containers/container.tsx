@@ -13,7 +13,6 @@ import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { PageHead, runActions, RunButtons } from '../pageHead';
 import { Fact, Facts, table, useFormats } from '../machines/parts';
 import { BackLink, Button, Tabs } from '../controls';
-import { button } from '../styles';
 import { Opened, StateLabel, type Open } from './aside';
 import {
   act,
@@ -239,10 +238,10 @@ function Pairs({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 function Details({ container }: { container: Detail }) {
-  const { t } = useI18n();
+  const { t, tCount } = useI18n();
   const format = useFormats();
   const limits = [
-    container.cpu_limit && `${format.number(container.cpu_limit)} ${t('machine.cores')}`,
+    container.cpu_limit && tCount('machine.cores', container.cpu_limit),
     container.memory_limit && format.space(container.memory_limit),
   ].filter(Boolean);
   return (
@@ -333,15 +332,10 @@ function Environment({ host, container }: { host: string; container: Detail }) {
     <>
       {!values && container.environment.length > 0 && (
         <div>
-          <button
-            type="button"
-            className={button}
-            disabled={opened.isPending}
-            onClick={() => opened.mutate()}
-          >
+          <Button disabled={opened.isPending} onClick={() => opened.mutate()}>
             <FileText size={16} aria-hidden />
             {t('docker.showValues')}
-          </button>
+          </Button>
         </div>
       )}
       {opened.error && (

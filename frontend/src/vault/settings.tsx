@@ -5,7 +5,6 @@ import { deleteJson } from '../api';
 import { Close, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { passkeyMessage, passkeysWork } from '../passkeys';
-import { button, field } from '../styles';
 import { errorMessage } from '../tree';
 import { CodeShown, NewPassword } from './parts';
 import {
@@ -22,7 +21,7 @@ import {
   type Unlocked,
   type VaultData,
 } from './state';
-import { IconButton } from '../controls';
+import { Button, IconButton, Select } from '../controls';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -97,24 +96,14 @@ export function SettingsDialog({
         )}
         <div className="flex flex-wrap gap-2">
           {!code && (
-            <button
-              type="button"
-              disabled={shown.isPending}
-              onClick={() => shown.mutate()}
-              className={button}
-            >
+            <Button disabled={shown.isPending} onClick={() => shown.mutate()}>
               {t('vault.codeShow')}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            disabled={renewed.isPending}
-            onClick={() => renewed.mutate()}
-            className={button}
-          >
+          <Button disabled={renewed.isPending} onClick={() => renewed.mutate()}>
             <RotateCcw size={16} aria-hidden />
             {t('vault.codeRenew')}
-          </button>
+          </Button>
         </div>
         {codeFailure && <p className="text-sm text-danger">{errorMessage(codeFailure, t)}</p>}
       </Section>
@@ -137,15 +126,14 @@ export function SettingsDialog({
           </ul>
         )}
         {passkeysWork ? (
-          <button
-            type="button"
+          <Button
             disabled={passkey.isPending}
             onClick={() => passkey.mutate()}
-            className={`${button} self-start`}
+            className="self-start"
           >
             <KeyRound size={16} aria-hidden />
             {t('vault.passkeyAdd')}
-          </button>
+          </Button>
         ) : (
           <p className="text-sm text-muted">{t('passkeys.unsupported')}</p>
         )}
@@ -156,7 +144,7 @@ export function SettingsDialog({
         )}
       </Section>
       <Section title={t('vault.idle')}>
-        <select
+        <Select
           value={idle}
           aria-label={t('vault.idle')}
           onChange={(event) => {
@@ -164,14 +152,14 @@ export function SettingsDialog({
             keepIdle(minutes);
             setIdle(minutes);
           }}
-          className={`${field} self-start`}
+          className="self-start"
         >
           {IDLE_MINUTES.map((minutes) => (
             <option key={minutes} value={minutes}>
               {t(`vault.idle.${minutes}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </Section>
       <Section title={t('vault.recovery')}>
         <p className="text-sm">

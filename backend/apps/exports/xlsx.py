@@ -37,14 +37,14 @@ from apps.content import (
 )
 from apps.content import charts as drawn
 from apps.content.blocks import Block, Cell, Run
-from apps.content.formulas import column_name
 from apps.content.grids import FORMAT, FORMULA, LOOK, MOST_CELLS, TEXT
 from apps.content.models import Grid, GridRow
 from apps.documents.models import Node
+from apps.engine.parse import column_name
 from apps.engine.registry import FUNCTIONS
 from apps.imports import excel
 from apps.imports.xlsx import PAPERS, TABLE_SWITCHES
-from apps.versions.history import state_of
+from apps.versions.history import doc_of
 
 from . import charts, office
 from .package import CONTENT_TYPES, PACKAGE, TYPES, rels_of
@@ -144,12 +144,6 @@ THEME_XML = (
 
 class Empty(Exception):
     """The document has no table to make a sheet of."""
-
-
-def doc_of(room) -> Doc:
-    doc = Doc()
-    doc.apply_update(state_of(room))
-    return doc
 
 
 @dataclass(frozen=True)

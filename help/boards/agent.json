@@ -7,10 +7,10 @@
     "board.agentPrompt"
   ],
   "describes": {
-    "frontend/src/board.tsx#useBoardAgent": "e7c25202df0c",
-    "frontend/src/board.tsx#AgentFolderDialog": "c7441a663bec",
+    "frontend/src/board.tsx#useBoardAgent": "d621c56be9d4",
+    "frontend/src/board.tsx#AgentFolderDialog": "970f6e3d0a94",
     "backend/apps/documents/boards.py#agent_folder_of": "c61a0c393bc3",
     "frontend/src/workspace.ts#useStartChat": "2cba355a5026",
-    "frontend/src/WorkspacePage.tsx#Pult": "2bd7458e31c6"
+    "frontend/src/WorkspacePage.tsx#Pult": "dc8cce947370"
   }
 }

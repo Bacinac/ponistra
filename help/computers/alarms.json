@@ -9,8 +9,8 @@
     "health.problems.since"
   ],
   "describes": {
-    "frontend/src/alarms.tsx#TelegramSection": "f0ac899c8e59",
-    "frontend/src/alarms.tsx#MonitorSection": "c621e7a17e91",
+    "frontend/src/alarms.tsx#TelegramSection": "19bc38c63154",
+    "frontend/src/alarms.tsx#MonitorSection": "a3a174430f78",
     "backend/apps/health/beacon.py#step": "740e0520ddb7",
     "backend/apps/push/telegram.py#tell": "36ee113248eb",
     "backend/apps/health/watch.py#GRAVE": "3d2bb131a357",

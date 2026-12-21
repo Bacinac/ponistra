@@ -16,9 +16,7 @@ import {
 import type { GridSource } from './grids';
 import { SpeakerNotes, Stage, useShows } from './Stage';
 import { useTitle } from '../title';
-
-const button =
-  'flex items-center gap-2 rounded px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-40';
+import { Button, IconButton } from '../controls';
 
 /** The presenter's own window beside a show: its slide and the next, the slide's notes and the
  * time, moving the show as the show moves it. */
@@ -106,10 +104,10 @@ export default function Presenter({
   return (
     <main className="flex h-dvh flex-col gap-3 bg-surface p-3 text-ink">
       <header className="flex flex-wrap items-center gap-3">
-        <button type="button" className={button} onClick={() => go('end')}>
+        <Button onClick={() => go('end')}>
           <X size={16} aria-hidden />
           {t('show.end')}
-        </button>
+        </Button>
         <span className="text-sm text-muted">
           {at < run.length
             ? `${t('show.slide')} ${formatNumber(at + 1)} / ${formatNumber(run.length)}`
@@ -123,24 +121,18 @@ export default function Presenter({
           >
             {formatDuration(elapsed(told.timer, now))}
           </span>
-          <button
-            type="button"
-            className={button}
-            aria-label={t(running ? 'show.pause' : 'show.resume')}
-            title={t(running ? 'show.pause' : 'show.resume')}
+          <IconButton
+            label={t(running ? 'show.pause' : 'show.resume')}
             onClick={() => say({ type: 'timer', change: running ? 'pause' : 'resume' })}
           >
             {running ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-          </button>
-          <button
-            type="button"
-            className={button}
-            aria-label={t('show.restart')}
-            title={t('show.restart')}
+          </IconButton>
+          <IconButton
+            label={t('show.restart')}
             onClick={() => say({ type: 'timer', change: 'restart' })}
           >
             <RotateCcw size={16} aria-hidden />
-          </button>
+          </IconButton>
         </span>
         <span aria-label={t('show.clock')} className="text-2xl text-muted tabular-nums">
           {formatTime(new Date(now))}
@@ -177,14 +169,14 @@ export default function Presenter({
         </aside>
       </div>
       <footer className="flex gap-2">
-        <button type="button" className={button} onClick={() => go('previous')}>
+        <Button onClick={() => go('previous')}>
           <ChevronLeft size={16} aria-hidden />
           {t('show.previous')}
-        </button>
-        <button type="button" className={button} onClick={() => go('next')}>
+        </Button>
+        <Button onClick={() => go('next')}>
           {t('show.next')}
           <ChevronRight size={16} aria-hidden />
-        </button>
+        </Button>
       </footer>
     </main>
   );

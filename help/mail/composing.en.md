@@ -52,7 +52,7 @@ Recipient suggestions come from your mail, contacts, colleagues in the installat
 
 The message is sent through the account's server. A link in an application or another page (`mailto:`) opens this form with the fields filled in.
 
-When the vault holds a mail key, {t:mail.sealing.sign} and {t:mail.sealing.encrypt} stand beside {t:mail.send}. A reply to an encrypted message is encrypted by itself until you turn it off. More in [Encrypted mail](help:mail/encrypted).
+The message form does not offer {t:mail.sealing.sign} or {t:mail.sealing.encrypt}. Replies to encrypted mail are sent without message encryption. Check the quoted text and attachments before sending. See [Encrypted mail](help:mail/encrypted).
 
 Without the network, on a device marked to work offline, what you write is saved on the device and the form shows {t:mail.keptOnDevice}. A sent message waits for the network under {t:mail.laterTitle} ([Working offline](help:account/offline)).
 

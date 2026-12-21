@@ -7,10 +7,9 @@ import { useI18n } from './i18n';
 import { useLive, type Rung } from './live';
 import { CopyLink, type Meeting } from './meeting';
 import { Recipients } from './recipients';
-import { button, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import type { Person } from './mailData';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 interface Invited {
   rung: string[];
@@ -42,15 +41,10 @@ export function AddPeople({
   });
   return (
     <>
-      <button
-        type="button"
-        onClick={() => opening.mutate()}
-        disabled={opening.isPending}
-        className={button}
-      >
+      <Button onClick={() => opening.mutate()} disabled={opening.isPending}>
         <UserPlus size={16} aria-hidden />
         <span className="sr-only sm:not-sr-only">{t('invite.add')}</span>
-      </button>
+      </Button>
       {opening.isError && <p className="text-sm text-danger">{errorMessage(opening.error, t)}</p>}
       {open && <InviteDialog meeting={open} onClose={() => setOpen(null)} />}
     </>
@@ -100,20 +94,16 @@ function InviteDialog({ meeting, onClose }: { meeting: Meeting; onClose: () => v
         <div className="flex flex-wrap items-center gap-2">
           <CopyLink link={meeting.link} />
           {'share' in navigator && (
-            <button type="button" onClick={share} className={button}>
+            <Button onClick={share}>
               <Share2 size={16} aria-hidden />
               {t('invite.share')}
-            </button>
+            </Button>
           )}
           <div className="ml-auto flex gap-2">
             {told ? <Close /> : <Cancel />}
-            <button
-              type="submit"
-              disabled={people.length === 0 || invite.isPending}
-              className={primaryButton}
-            >
+            <Button type="submit" disabled={people.length === 0 || invite.isPending} tone="primary">
               {t('invite.send')}
-            </button>
+            </Button>
           </div>
         </div>
       </form>

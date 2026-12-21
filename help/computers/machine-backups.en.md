@@ -24,7 +24,8 @@
 1. The rule shows its {t:machine.backup.repository}, its {t:machine.backup.lastRun} ({t:machine.backup.running} while it runs) and {t:machine.backup.never} until the first one. {t:machine.backup.run} copies everything at once; {t:machine.backup.edit} changes the rule.
 2. Under {t:machine.backup.coverage} is every guest and dataset ({t:machine.data.name}) with its last and next copy. A guest with a rule of its own is marked {t:machine.backup.exception}.
 3. {t:machine.backup.datasetAdd} adds a dataset with its interval; {t:machine.backup.exclude} leaves out what lies below it. Right-click a row and choose {t:machine.backup.coveredEdit} or {t:machine.backup.datasetRemove}; a long press, or a press with {k:Mod}, chooses several guests or several {t:machine.backup.datasets} to change together.
-4. In a guest's {t:machine.backup.coveredEdit}, or on its page under {t:machine.backup.exceptionEdit}, enter another schedule of {t:machine.backup.snapshots} or how often it is {t:machine.backup.every} (`6h`, `1d`, `never`). An empty field returns to its class's rule, {t:machine.backup.nightly} by default; the page shows when it is copied {t:machine.backup.next}.
+4. In {t:machine.backup.coveredEdit} or on a guest’s page under {t:machine.backup.exceptionEdit}, set how often to back up the guest ({t:machine.backup.every}, e.g. `6h`, `1d` or `never`). Clear the interval to use the class rule, normally {t:machine.backup.nightly}. The next backup appears under {t:machine.backup.next}.
+5. Under {t:machine.backup.snapshots}, set the number of hours, days, weeks and months to retain. Clear all four fields to inherit the class rule. Enter four zeros to stop automatic snapshots. If you enter any value, the other empty fields count as zero.
 
 ### Restoring
 
@@ -45,6 +46,8 @@
 1. Press {t:tree.actions} (⋯) beside {t:machine.backup.run} and choose {t:machine.backup.remove}. The confirmation says: {t:machine.backup.removeText}
 
 ## How it works
+
+Each retention level counts only periods with a backup or snapshot. For a daily count of 7, the newest copy from each of the last 7 days with a copy is kept.
 
 One rule copies every guest from its first start, without adding it. How often comes from the guest's class, and a guest's exception holds for it alone. The server never shows its keys; while the rule stays with the same repository, fields left empty keep them, and another repository asks for its own. A drive's sign-in is kept on the server, so copying does not depend on Ponistra. In Google Drive the server sees only the files it made itself.
 

@@ -37,7 +37,6 @@ import type { MessageKey } from './i18n/hr';
 import { AddLocation, LocationMenu, type Preset } from './locations';
 import { filesHref, LOCATION_ICONS, sourceKey, type Kind, type Location } from './locationsData';
 import { rootKey, ROOTS, type Root } from './ponistraFiles';
-import { button, primaryButton } from './styles';
 import { conflictsOf, startTransfer, Transfers, type Conflict } from './transfers';
 import {
   errorMessage,
@@ -48,7 +47,7 @@ import {
   type TreeNode,
 } from './tree';
 import { idIn } from './address';
-import { IconButton } from './controls';
+import { Button, IconButton } from './controls';
 
 /** A folder shown in a pane: the source it lies in, by key, and its path there. */
 interface Pane {
@@ -282,17 +281,16 @@ function ConflictDialog({ asked, onClose }: { asked: Asked; onClose: () => void 
       <div className="flex flex-wrap justify-end gap-2">
         <Cancel />
         {CONFLICTS.map(({ value, label }) => (
-          <button
+          <Button
             key={value}
-            type="button"
             onClick={() => {
               onClose();
               asked.go(value);
             }}
-            className={value === 'keep' ? primaryButton : button}
+            tone={value === 'keep' ? 'primary' : 'plain'}
           >
             {t(label)}
-          </button>
+          </Button>
         ))}
       </div>
     </Modal>
@@ -616,13 +614,7 @@ export function FilesPage() {
         actions={
           <>
             {known.locations.data?.adds && (
-              <button
-                type="button"
-                onClick={() => void navigate('/files?add=new')}
-                className={button}
-              >
-                {t('locations.add')}
-              </button>
+              <Button onClick={() => void navigate('/files?add=new')}>{t('locations.add')}</Button>
             )}
             {looks}
           </>

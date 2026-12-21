@@ -43,6 +43,8 @@ PAIR = "network site pair"
 # The first agent that knows `routed_elsewhere`: an older one ignores it and takes the site's whole
 # network over.
 ELSEWHERE = (0, 2, 108)
+# The first agent that knows a WAN on a VLAN: an older one would run the whole port as its WAN.
+WAN_VLAN = (0, 2, 188)
 
 ROLES = ("wan", "trunk", "access", "direct", "guest")
 MODES = ("dhcp", "static")
@@ -140,8 +142,19 @@ def _host_in(address: str, network: ipaddress.IPv4Network) -> bool:
 
 
 def _knows_elsewhere(computer: Computer) -> bool:
+    return _knows(computer, ELSEWHERE)
+
+
+def _knows(computer: Computer, since: tuple[int, int, int]) -> bool:
     found = re.match(r"(\d+)\.(\d+)\.(\d+)", computer.agent)
-    return found is not None and tuple(map(int, found.groups())) >= ELSEWHERE
+    return found is not None and tuple(map(int, found.groups())) >= since
+
+
+def _wan_on_vlan(model: dict, computer: Computer) -> bool:
+    return any(
+        each["role"] == "wan" and each.get("vlan") and each["computer"] == str(computer.pk)
+        for each in model.get("ports", [])
+    )
 
 
 def _machines(given, computers: dict[str, Computer], site: Site | None) -> list[dict]:
@@ -184,6 +197,8 @@ def _port(each: dict, machines: set[str], names: dict[str, str]) -> dict:
         case "direct":
             port["address"] = _interface(each.get("address"), "direct_address", mac)
         case "wan":
+            if each.get("vlan"):
+                port["vlan"] = _number(each.get("vlan"), "wan_vlan", mac, 1, 4094)
             port["mode"] = _choice(each.get("mode"), MODES, "wan_mode", mac)
             if port["mode"] == "static":
                 port["address"] = _interface(each.get("address"), "wan_address", mac)
@@ -381,12 +396,26 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     ports, macs = [], set()
     for each in _items(given.get("ports"), "port_mac", 128):
         port = _port(each, ids, names)
-        if port["mac"] in macs:
-            raise Invalid("port_mac", port["mac"])
         if elsewhere and port["role"] == "wan":
             raise Invalid("elsewhere_wan", names[port["computer"]])
-        macs.add(port["mac"])
+        if port["role"] == "wan" and port.get("vlan"):
+            if not _knows(computers[port["computer"]], WAN_VLAN):
+                raise Invalid("wan_vlan_agent", names[port["computer"]])
+        elif port["mac"] in macs:
+            raise Invalid("port_mac", port["mac"])
+        else:
+            macs.add(port["mac"])
         ports.append(port)
+    for port in ports:
+        if port["role"] != "wan" or not port.get("vlan") or port["mac"] not in macs:
+            continue
+        if not any(
+            each["role"] == "trunk"
+            and each["mac"] == port["mac"]
+            and each["computer"] == port["computer"]
+            for each in ports
+        ):
+            raise Invalid("port_mac", port["mac"])
     for role in ("wan", "trunk"):
         for computer in ids:
             if (
@@ -413,6 +442,8 @@ def checked(given, computers: dict[str, Computer], site: Site | None = None) -> 
     for port in ports:
         if port["role"] == "access" and port.get("vlan") and port["vlan"] not in vlans:
             raise Invalid("port_vlan", port["mac"])
+        if port["role"] == "wan" and port.get("vlan") in vlans:
+            raise Invalid("wan_vlan", port["mac"])
     lan = next((each for each in segments.values() if each["vlan"] == 0), None)
     for computer in ids:
         mine = {each["role"] for each in ports if each["computer"] == computer}
@@ -686,7 +717,9 @@ async def told(
     if site is None:
         status, _, answer = await link.requested(computer, "DELETE", PATH, account)
         ok = status in (200, 404)
-    elif site.model.get("routed_elsewhere") and not _knows_elsewhere(computer):
+    elif (site.model.get("routed_elsewhere") and not _knows_elsewhere(computer)) or (
+        _wan_on_vlan(site.model, computer) and not _knows(computer, WAN_VLAN)
+    ):
         log.error("computer %s runs agent %s, too old for its site", computer.pk, computer.agent)
         return REFUSED, f"agent {computer.agent}"
     else:

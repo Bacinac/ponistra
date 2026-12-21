@@ -7,11 +7,20 @@ from dataclasses import replace
 from datetime import datetime
 
 from django.db import transaction
+from django.db.models import Max
 
 from . import ical
 from .models import Calendar, Event, Gone, ordered, revised
 
 SCOPES = ("this", "following", "all")
+
+
+def latest(calendar: Calendar) -> int:
+    """The newest change to the calendar."""
+    return max(
+        calendar.events.aggregate(last=Max("revision"))["last"] or 0,
+        calendar.gone.aggregate(last=Max("revision"))["last"] or 0,
+    )
 
 
 def series(event: Event) -> tuple[Event, list[Event]]:

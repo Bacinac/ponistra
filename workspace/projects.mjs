@@ -104,7 +104,6 @@ import {
   signedIn,
   signIn,
   spent,
-  STANDARD,
   defaultsChosen,
   defaultsOf,
   withdraw,
@@ -117,6 +116,7 @@ import {
   usageOf,
   written,
 } from './hosted.mjs';
+import { STANDARD } from './engines.mjs';
 import { projectFolders } from './folders.mjs';
 import { recordedIn, recordFound } from './recorded.mjs';
 import { hostOf } from './host.mjs';

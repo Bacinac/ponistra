@@ -20,9 +20,9 @@
     "health.kit.renewWarning"
   ],
   "describes": {
-    "frontend/src/health.tsx#OffsiteSection": "0fb40f3ad945",
-    "frontend/src/health.tsx#OffsiteForm": "44d792691668",
-    "frontend/src/health.tsx#KitDialog": "9e44a0dab89f",
+    "frontend/src/health.tsx#OffsiteSection": "c4f8c001fbfd",
+    "frontend/src/health.tsx#OffsiteForm": "e3f7c19c96cd",
+    "frontend/src/health.tsx#KitDialog": "ab672cc3aed3",
     "frontend/src/health.tsx#kitText": "8e7fb6f60339",
     "backend/apps/backups/offsite.py#checked": "e5d58b5444e4",
     "backend/apps/backups/offsite.py#change": "2a8e0639b539",

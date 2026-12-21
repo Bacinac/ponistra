@@ -52,10 +52,10 @@
     "computers.failed"
   ],
   "describes": {
-    "frontend/src/containers/admin.tsx#DockerHostsSection": "85a3d240eea3",
-    "frontend/src/containers/aside.tsx#ContainersAside": "3d0c332eab97",
+    "frontend/src/containers/admin.tsx#DockerHostsSection": "758bbb3899ed",
+    "frontend/src/containers/aside.tsx#ContainersAside": "0383afa3b77c",
     "frontend/src/containers/all.tsx#ContainersView": "e32d8c00ad5e",
-    "frontend/src/containers/host.tsx#DockerHostView": "f6a2fd316c6f",
+    "frontend/src/containers/host.tsx#DockerHostView": "348ac5348088",
     "frontend/src/containers/panels.tsx#OutputDialog": "65ba508a54c7",
     "backend/apps/containers/views.py#hosts": "a660658de7c2",
     "backend/apps/containers/views.py#pruned": "45a24ed570f1",

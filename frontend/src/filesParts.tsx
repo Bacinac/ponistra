@@ -6,8 +6,8 @@ import { formatSize } from './explorer';
 import type { FileEntry, FileSource, FileStat } from './files';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { button, field } from './styles';
 import { errorMessage } from './tree';
+import { Button, Check, Input } from './controls';
 
 /** The folders from the source's top down to the one shown, each a step back to it; a click
  * beside them, or on the pencil of a keyboard, turns them into the path to type. */
@@ -45,7 +45,7 @@ export function AddressBar({
         }}
         className="min-w-0 flex-1"
       >
-        <input
+        <Input
           autoFocus
           aria-label={t('files.address')}
           value={typing}
@@ -54,7 +54,7 @@ export function AddressBar({
           onKeyDown={(event) => {
             if (event.key === 'Escape') setTyping(null);
           }}
-          className={`${field} w-full font-mono text-sm`}
+          className="w-full font-mono text-sm"
         />
       </form>
     );
@@ -151,8 +151,7 @@ function ModeForm({
               <th className="pr-2 text-left font-normal text-muted">{t(label)}</th>
               {RIGHTS.map(({ label: right, bit }) => (
                 <td key={right} className="px-2 text-center">
-                  <input
-                    type="checkbox"
+                  <Check
                     aria-label={`${t(label)}: ${t(right)}`}
                     checked={Boolean(mode & (bit << shift))}
                     onChange={() => setMode(mode ^ (bit << shift))}
@@ -166,9 +165,9 @@ function ModeForm({
       <div className="flex items-center gap-2">
         <span className="font-mono text-sm">{octal(mode)}</span>
         <div className="flex-1" />
-        <button type="submit" disabled={mode === stat.mode || change.isPending} className={button}>
+        <Button type="submit" disabled={mode === stat.mode || change.isPending}>
           {t('tree.save')}
-        </button>
+        </Button>
       </div>
       {change.error && (
         <p role="alert" className="text-sm text-danger">
@@ -209,32 +208,31 @@ function OwnerForm({
       <div className="flex items-center gap-2 text-sm">
         <label className="flex items-center gap-1">
           <span className="text-muted">UID</span>
-          <input
+          <Input
             inputMode="numeric"
             value={uid}
             onChange={(event) => setUid(event.target.value)}
-            className={`${field} w-20`}
+            className="w-20"
           />
         </label>
         <label className="flex items-center gap-1">
           <span className="text-muted">GID</span>
-          <input
+          <Input
             inputMode="numeric"
             value={gid}
             onChange={(event) => setGid(event.target.value)}
-            className={`${field} w-20`}
+            className="w-20"
           />
         </label>
         <div className="flex-1" />
-        <button
+        <Button
           type="submit"
           disabled={
             !valid || change.isPending || (Number(uid) === stat.uid && Number(gid) === stat.gid)
           }
-          className={button}
         >
           {t('files.changeOwner')}
-        </button>
+        </Button>
       </div>
       {change.error && (
         <p role="alert" className="text-sm text-danger">
@@ -313,14 +311,9 @@ export function Properties({
               {size.data.partial && ` (${t('files.partial')})`}
             </span>
           ) : (
-            <button
-              type="button"
-              disabled={size.isPending}
-              onClick={() => size.mutate()}
-              className={button}
-            >
+            <Button disabled={size.isPending} onClick={() => size.mutate()}>
               {t(size.isPending ? 'files.counting' : 'files.folderSize')}
-            </button>
+            </Button>
           )}
           {size.error && <span className="text-danger">{errorMessage(size.error, t)}</span>}
         </div>
@@ -333,14 +326,9 @@ export function Properties({
               <code className="font-mono text-xs break-all select-all">{sum.data.digest}</code>
             </>
           ) : (
-            <button
-              type="button"
-              disabled={sum.isPending}
-              onClick={() => sum.mutate()}
-              className={button}
-            >
+            <Button disabled={sum.isPending} onClick={() => sum.mutate()}>
               {t(sum.isPending ? 'files.summing' : 'files.checksum')}
-            </button>
+            </Button>
           )}
           {sum.error && <span className="text-danger">{errorMessage(sum.error, t)}</span>}
         </div>

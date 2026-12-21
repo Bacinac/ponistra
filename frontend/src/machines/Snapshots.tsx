@@ -5,15 +5,8 @@ import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice'
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import {
-  GUEST_NAME,
-  snapshotPath,
-  guestPath,
-  useMachineWrite,
-  useSnapshots,
-  type Guest,
-  type Snapshot,
-} from './api';
+import { GUEST_NAME, snapshotPath, guestPath, useMachineWrite, useSnapshots } from './api';
+import type { Guest, Snapshot } from './contract';
 import { shown } from './names';
 import { amount, Failure, Loaded, table, useFormats } from './parts';
 import { Button, Input } from '../controls';

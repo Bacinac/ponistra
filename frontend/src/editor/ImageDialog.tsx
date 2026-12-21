@@ -1,9 +1,9 @@
 import type { EditorView } from 'prosemirror-view';
 import { FilePickDialog } from '../dialogs';
 import { useI18n } from '../i18n';
-import { button } from '../styles';
 import { useNode } from '../tree';
 import { insertImageFile, insertImages, pickImages, type ImageHost } from './images';
+import { Button } from '../controls';
 
 /** A picture put in as a copy: a file of the folders, starting beside the document, or one from
  * the computer. */
@@ -27,16 +27,14 @@ export function ImageDialog({
       onPick={(file) => insertImageFile(view, host, file.id)}
       onClose={onClose}
       actions={
-        <button
-          type="button"
-          className={button}
+        <Button
           onClick={() => {
             onClose();
             pickImages().then((files) => insertImages(view, host, files), host.fail);
           }}
         >
           {t('file.fromComputer')}
-        </button>
+        </Button>
       }
     />
   );

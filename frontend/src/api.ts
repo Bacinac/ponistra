@@ -137,8 +137,8 @@ export function getJson<T>(path: string): Promise<T> {
 }
 
 /** A read only the server answers, never what a device kept of it. */
-export function getFreshJson<T>(path: string): Promise<T> {
-  return request<T>(path, {}, false);
+export function getFreshJson<T>(path: string, headers: Record<string, string> = {}): Promise<T> {
+  return request<T>(path, { headers }, false);
 }
 
 export async function getBytes(path: string): Promise<Uint8Array> {
@@ -147,10 +147,15 @@ export async function getBytes(path: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+function send<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   return request<T>(path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken(), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -247,18 +252,30 @@ export async function uploadThrough(
   return (await sentInPieces(uploads, file, sent)).id;
 }
 
-export function postJson<T>(path: string, body: unknown = {}): Promise<T> {
-  return send<T>('POST', path, body);
+export function postJson<T>(
+  path: string,
+  body: unknown = {},
+  headers: Record<string, string> = {},
+): Promise<T> {
+  return send<T>('POST', path, body, headers);
 }
 
 export function patchJson<T>(path: string, body: unknown): Promise<T> {
   return send<T>('PATCH', path, body);
 }
 
-export function putJson<T>(path: string, body: unknown): Promise<T> {
-  return send<T>('PUT', path, body);
+export function putJson<T>(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  return send<T>('PUT', path, body, headers);
 }
 
-export function deleteJson(path: string, body?: unknown): Promise<void> {
-  return send<void>('DELETE', path, body);
+export function deleteJson(
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<void> {
+  return send<void>('DELETE', path, body, headers);
 }

@@ -8,9 +8,9 @@ import { Loaded, Loading } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
 import { SPEECH } from './voice';
-import { button, compactField, primaryButton } from './styles';
 import { Headed, inline, inlineField } from './headed';
 import { errorMessage, Failure } from './tree';
+import { Button, Check, Input } from './controls';
 
 /** The installation's AI as the server tells an administrator: never its key, only how it
  * ends. */
@@ -139,7 +139,7 @@ function Usage() {
 
 /** An installation's key for a model and whether it is used: the form is the same for every
  * provider. */
-function KeyForm({
+function ProviderForm({
   path,
   setting,
   heading,
@@ -175,33 +175,28 @@ function KeyForm({
       heading={heading}
       action={
         !open && (
-          <button
-            type="button"
+          <Button
             onClick={() => {
               save.reset();
               setOpen(true);
             }}
-            className={button}
           >
             {t(kept ? 'ai.keyChange' : 'ai.keyAdd')}
-          </button>
+          </Button>
         )
       }
     >
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={setting.enabled}
-          disabled={save.isPending}
-          onChange={(event) => save.mutate({ enabled: event.target.checked })}
-        />
-        {enabledLabel}
-      </label>
+      <Check
+        checked={setting.enabled}
+        disabled={save.isPending}
+        onChange={(checked) => save.mutate({ enabled: checked })}
+        label={enabledLabel}
+      />
       {open && (
         <form onSubmit={submit} className={inline}>
           <label className={inlineField}>
             {keyLabel}
-            <input
+            <Input
               type="password"
               required
               autoFocus
@@ -209,22 +204,20 @@ function KeyForm({
               spellCheck={false}
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              className={compactField}
+              density="compact"
             />
           </label>
-          <button
-            type="button"
+          <Button
             onClick={() => {
               setOpen(false);
               setKey('');
             }}
-            className={button}
           >
             {t('tree.cancel')}
-          </button>
-          <button type="submit" disabled={save.isPending || !key.trim()} className={primaryButton}>
+          </Button>
+          <Button type="submit" disabled={save.isPending || !key.trim()} tone="primary">
             {t('ai.save')}
-          </button>
+          </Button>
         </form>
       )}
       {kept && (
@@ -264,7 +257,7 @@ function MonthlyForm({
       heading={t('ai.monthly')}
       action={
         <form onSubmit={submit} className="flex items-center gap-2">
-          <input
+          <Input
             type="number"
             inputMode="decimal"
             aria-label={t('ai.monthly')}
@@ -273,15 +266,12 @@ function MonthlyForm({
             value={monthly}
             placeholder={t('ai.monthlyNone')}
             onChange={(event) => setMonthly(event.target.value)}
-            className={`${compactField} w-32`}
+            density="compact"
+            className="w-32"
           />
-          <button
-            type="submit"
-            disabled={save.isPending || monthly === shown}
-            className={primaryButton}
-          >
+          <Button type="submit" disabled={save.isPending || monthly === shown} tone="primary">
             {t('ai.save')}
-          </button>
+          </Button>
         </form>
       }
     >
@@ -300,7 +290,7 @@ function SpeechForm() {
   if (setting.isPending) return <Loading />;
   if (setting.isError) return <Failure error={setting.error} />;
   return (
-    <KeyForm
+    <ProviderForm
       path="/api/ai/speech"
       setting={setting.data}
       heading={t('speech.heading')}
@@ -320,7 +310,7 @@ function Settings({ setting }: { setting: Setting }) {
   return (
     <AdminFrame title={t('ai.title')}>
       <div className="flex w-full max-w-3xl flex-col gap-8">
-        <KeyForm
+        <ProviderForm
           path="/api/ai"
           setting={setting}
           heading={t('ai.claude')}

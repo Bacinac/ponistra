@@ -29,7 +29,7 @@
     "frontend/src/recurrence.ts#ruleFor": "5fcaa909aa54",
     "frontend/src/recurrence.ts#repeatOf": "0eb616ed38a6",
     "frontend/src/recurrence.ts#ruleOf": "4e4ace9868ed",
-    "frontend/src/calendar.tsx#ScopeDialog": "d8e80e3475eb",
+    "frontend/src/calendar.tsx#ScopeDialog": "5d93da79c5bc",
     "backend/apps/calendar/recurrence.py#_placed": "aa692952e211",
     "backend/apps/calendar/views.py#_split": "4f177b4ebc80",
     "backend/apps/calendar/views.py#_changed": "1908cf8cbd2f"

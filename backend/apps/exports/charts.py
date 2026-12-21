@@ -8,10 +8,10 @@ from dataclasses import dataclass
 from lxml import etree
 
 from apps.content import charts, fonts, palette
-from apps.content.formulas import column_name
 from apps.content.grids import FORMAT
 from apps.content.models import GridRow
 from apps.content.schema import CHART_TITLE_LENGTH, STACKING
+from apps.engine.parse import column_name
 from apps.imports.word import EMU_PER_CM
 
 C = "http://schemas.openxmlformats.org/drawingml/2006/chart"

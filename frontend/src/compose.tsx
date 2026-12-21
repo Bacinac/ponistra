@@ -25,7 +25,6 @@ import { languageName, useI18n } from './i18n';
 import { type Attachment, type Opened } from './mail';
 import { HtmlBody } from './mailBody';
 import { PlainBody } from './plain';
-import { button, field, primaryButton } from './styles';
 import { MailEditor } from './MailEditor';
 import { mailDoc, mailHtml, opening, resign } from './mailText';
 import { ZONE } from './calendarData';
@@ -40,7 +39,7 @@ import { dequeue, queue } from './kept';
 import { reachable, useReachable } from './live';
 import { type Account, accountColor, draftPath, type Person, person } from './mailData';
 import { hold, queueing } from './offline';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input, LinkButton, Select } from './controls';
 
 export type Way = 'reply' | 'all' | 'forward';
 
@@ -598,7 +597,7 @@ function ComposeForm({
                   className={`size-3 shrink-0 rounded-full ${accountColor(sender)}`}
                 />
               )}
-              <select
+              <Select
                 id={id}
                 value={from}
                 disabled={reply !== null}
@@ -606,14 +605,14 @@ function ComposeForm({
                   setFollowing(false);
                   choose(Number(event.target.value));
                 }}
-                className={`${field} min-w-0 flex-1`}
+                className="min-w-0 flex-1"
               >
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.name ? `${account.name} <${account.address}>` : account.address}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
         </Labelled>
@@ -637,13 +636,9 @@ function ComposeForm({
             </Labelled>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => setCopies(true)}
-            className="-mt-1 self-start text-sm text-link hover:underline"
-          >
+          <LinkButton onClick={() => setCopies(true)} className="-mt-1 self-start text-sm" inText>
             {t('mail.copies')}
-          </button>
+          </LinkButton>
         )}
         {unnamed.length > 0 && (
           <p className="-mt-1 text-sm text-danger">
@@ -652,7 +647,7 @@ function ComposeForm({
         )}
         <Labelled label={t('mail.subject')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               maxLength={998}
               value={reply ? reply.subject : subject}
@@ -661,7 +656,6 @@ function ComposeForm({
                   ? translation.change({ subject: event.target.value })
                   : setSubject(event.target.value)
               }
-              className={field}
             />
           )}
         </Labelled>
@@ -704,13 +698,9 @@ function ComposeForm({
               )}
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setQuoted(true)}
-              className="-mt-1 self-start text-sm text-link hover:underline"
-            >
+            <LinkButton onClick={() => setQuoted(true)} className="-mt-1 self-start text-sm" inText>
               {t(answering.way === 'forward' ? 'mail.showForwarded' : 'mail.showQuoted')}
-            </button>
+            </LinkButton>
           ))}
         {files.length > 0 && (
           <ul aria-label={t('mail.files')} className="flex flex-wrap gap-2">
@@ -759,10 +749,9 @@ function ComposeForm({
                   ))}
                 </select>
                 <label title={t('outside.download')} className="flex items-center gap-1 text-muted">
-                  <input
-                    type="checkbox"
+                  <Check
                     checked={each.download}
-                    onChange={(event) => reshare(each.node, { download: event.target.checked })}
+                    onChange={(checked) => reshare(each.node, { download: checked })}
                   />
                   <span className="sr-only">{`${t('outside.download')}: ${each.title}`}</span>
                   <Download size={14} aria-hidden />
@@ -782,25 +771,24 @@ function ComposeForm({
         )}
         {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
         {tooLarge && (
-          <button
-            type="button"
+          <Button
             disabled={linked.isPending || offline}
             onClick={() => linked.mutate()}
-            className={`${button} self-start`}
+            className="self-start"
           >
             <Link2 size={16} aria-hidden />
             {t('mail.filesAsLinks')}
-          </button>
+          </Button>
         )}
         <div className="flex flex-wrap items-center gap-2">
           {picker.element}
           <Menu
             align="start"
             trigger={
-              <button type="button" disabled={attach.isPending} className={button}>
+              <Button disabled={attach.isPending}>
                 <Paperclip size={16} aria-hidden />
                 {t('mail.attach')}
-              </button>
+              </Button>
             }
           >
             <MenuItem
@@ -815,24 +803,17 @@ function ComposeForm({
               onSelect={() => setPickingNode(true)}
             />
           </Menu>
-          <button
-            type="button"
-            disabled={offline}
-            onClick={() => setScanning(true)}
-            className={button}
-          >
+          <Button disabled={offline} onClick={() => setScanning(true)}>
             <ScanLine size={16} aria-hidden />
             {t('mail.scan')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             disabled={offline && unsentId.current !== undefined}
             onClick={() => (changed || unsentId.current ? setDiscarding(true) : onClose())}
-            className={button}
           >
             <Trash2 size={16} aria-hidden />
             {t('mail.discard')}
-          </button>
+          </Button>
           <span className="flex-1" />
           {kept === 'kept' && (
             <span className="text-sm text-muted">
@@ -840,20 +821,16 @@ function ComposeForm({
             </span>
           )}
           {reply ? (
-            <button type="button" onClick={translation.back} className={button}>
-              {t('translation.edit')}
-            </button>
+            <Button onClick={translation.back}>{t('translation.edit')}</Button>
           ) : (
             translation.offered && (
-              <button
-                type="button"
+              <Button
                 disabled={translation.pending || offline}
                 onClick={() => translation.translate({ subject, html, heading })}
-                className={button}
               >
                 <Languages size={16} aria-hidden />
                 {t(translation.pending ? 'translation.translating' : 'translation.reply')}
-              </button>
+              </Button>
             )
           )}
           {kept instanceof Error && (
@@ -873,23 +850,21 @@ function ComposeForm({
               <Hourglass size={18} aria-hidden />
             </IconButton>
           )}
-          <button
-            type="button"
+          <Button
             disabled={send.isPending || attach.isPending || linked.isPending || translation.pending}
             onClick={() => setAskingWhen(true)}
-            className={button}
           >
             <Clock size={16} aria-hidden />
             {t('mail.later')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={send.isPending || attach.isPending || linked.isPending || translation.pending}
-            className={primaryButton}
+            tone="primary"
           >
             <Send size={16} aria-hidden />
             {t(send.isPending ? 'mail.sending' : 'mail.send')}
-          </button>
+          </Button>
         </div>
       </form>
       {translation.dialog}

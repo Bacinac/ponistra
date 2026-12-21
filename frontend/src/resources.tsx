@@ -9,10 +9,9 @@ import { Cancel, ConfirmDialog, Modal, Picker } from './dialogs';
 import { Loaded, PrimaryAction } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
-import { field, primaryButton } from './styles';
 import { errorMessage } from './tree';
 import { same } from './same';
-import { IconButton } from './controls';
+import { Button, Check, IconButton, Input } from './controls';
 
 const RESOURCES = [...CALENDAR, 'resources'];
 
@@ -60,13 +59,12 @@ function ResourceDialog({ resource, onClose }: { resource?: Resource; onClose: (
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t('resources.name')}
-          <input
+          <Input
             type="text"
             required
             maxLength={200}
             value={form.name}
             onChange={(event) => set({ name: event.target.value })}
-            className={field}
           />
         </label>
         <Picker
@@ -78,44 +76,39 @@ function ResourceDialog({ resource, onClose }: { resource?: Resource; onClose: (
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('resources.capacity')}
-            <input
+            <Input
               type="number"
               min={0}
               max={100000}
               value={form.capacity}
               onChange={(event) => set({ capacity: event.target.value })}
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('resources.place')}
-            <input
+            <Input
               type="text"
               maxLength={200}
               value={form.place}
               onChange={(event) => set({ place: event.target.value })}
-              className={field}
             />
           </label>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.active}
-            onChange={(event) => set({ active: event.target.checked })}
-          />
-          {t('resources.active')}
-        </label>
+        <Check
+          checked={form.active}
+          onChange={(checked) => set({ active: checked })}
+          label={t('resources.active')}
+        />
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button
+          <Button
             type="submit"
             disabled={save.isPending || !form.name.trim() || same(form, initial)}
-            className={primaryButton}
+            tone="primary"
           >
             {t(resource ? 'tree.save' : 'tree.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

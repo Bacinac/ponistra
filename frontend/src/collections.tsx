@@ -11,10 +11,11 @@ import { LANGUAGE_NAMES, LANGUAGES, useI18n, type Language } from './i18n';
 import { accountName, useAccounts, type Person } from './mailData';
 import { useMessageAction } from './mailTriage';
 import { Recipients } from './recipients';
-import { button, field, primaryButton } from './styles';
+import { button, primaryButton } from './styles';
 import { codeText, errorMessage, nodeHref } from './tree';
 import { day } from './when';
 import { same } from './same';
+import { Button, Check, Input, Radio, Select, TextArea } from './controls';
 
 interface Placed {
   id: string;
@@ -182,13 +183,12 @@ function CollectionForm({
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-3">
       <Labelled label={t('collections.name')}>
         {(id) => (
-          <input
+          <Input
             id={id}
             value={given.name}
             maxLength={150}
             required
             onChange={(event) => change({ name: event.target.value })}
-            className={field}
           />
         )}
       </Labelled>
@@ -199,12 +199,11 @@ function CollectionForm({
             <span className="text-sm text-muted">{t('collections.accounts')}</span>
             {accounts.map((account) => (
               <label key={account.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Check
                   checked={chosen.has(account.id)}
-                  onChange={(event) =>
+                  onChange={(checked) =>
                     change({
-                      accounts: event.target.checked
+                      accounts: checked
                         ? [...given.accounts, account.id]
                         : given.accounts.filter((each) => each !== account.id),
                     })
@@ -218,55 +217,50 @@ function CollectionForm({
         )}
         <Labelled label={t('collections.senders')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={senders}
               placeholder="anthropic.com, racuni@example.com"
               onChange={(event) => setSenders(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <Labelled label={t('collections.words')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               value={words}
               placeholder={t('collections.wordsExample')}
               onChange={(event) => setWords(event.target.value)}
-              className={field}
             />
           )}
         </Labelled>
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Check
             checked={given.attached}
-            onChange={(event) => change({ attached: event.target.checked })}
+            onChange={(checked) => change({ attached: checked })}
             className="size-4"
           />
           {t('collections.attached')}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Check
             checked={given.recognise}
             disabled={!ai && !given.recognise}
-            onChange={(event) => change({ recognise: event.target.checked })}
+            onChange={(checked) => change({ recognise: checked })}
             className="size-4"
           />
           {t('collections.recognise')}
         </label>
         <Labelled label={t('collections.since')}>
           {(id) => (
-            <input
+            <Input
               id={id}
               type="date"
               value={given.since}
               max={day(new Date())}
               required
               onChange={(event) => change({ since: event.target.value })}
-              className={field}
             />
           )}
         </Labelled>
@@ -279,13 +273,12 @@ function CollectionForm({
         {accounts.length > 1 && (
           <Labelled label={t('collections.from')}>
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={given.account ?? ''}
                 onChange={(event) =>
                   change({ account: event.target.value ? Number(event.target.value) : null })
                 }
-                className={field}
               >
                 <option value="">{t('collections.fromDefault')}</option>
                 {accounts.map((account) => (
@@ -293,78 +286,74 @@ function CollectionForm({
                     {accountName(account)}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Labelled>
         )}
         <div className="flex flex-wrap gap-3">
           <Labelled label={t('collections.day')}>
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={given.day}
                 onChange={(event) => change({ day: Number(event.target.value) })}
-                className={field}
               >
                 {DAYS.map((each) => (
                   <option key={each} value={each}>
                     {each}.
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Labelled>
           <Labelled label={t('collections.hour')}>
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={given.hour}
                 onChange={(event) => change({ hour: Number(event.target.value) })}
-                className={field}
               >
                 {HOURS.map((each) => (
                   <option key={each} value={each}>
                     {`${String(each).padStart(2, '0')}:00`}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Labelled>
           <Labelled label={t('collections.currency')}>
             {(id) => (
-              <input
+              <Input
                 id={id}
                 value={given.currency}
                 maxLength={3}
                 onChange={(event) =>
                   change({ currency: event.target.value.toUpperCase().replace(/[^A-Z]/g, '') })
                 }
-                className={`${field} w-20`}
+                className="w-20"
               />
             )}
           </Labelled>
           <Labelled label={t('collections.language')}>
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={given.language}
                 onChange={(event) => change({ language: event.target.value as Language })}
-                className={field}
               >
                 {LANGUAGES.map((each) => (
                   <option key={each} value={each}>
                     {LANGUAGE_NAMES[each]}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Labelled>
         </div>
         <div role="radiogroup" aria-label={t('collections.sends')} className="flex flex-col gap-1">
           {(['draft', 'send'] as const).map((each) => (
             <label key={each} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
+              <Radio
                 name="collection-sends"
                 checked={given.sends === each}
                 onChange={() => change({ sends: each })}
@@ -376,41 +365,33 @@ function CollectionForm({
         </div>
         <Labelled label={t('collections.text')}>
           {(id) => (
-            <textarea
+            <TextArea
               id={id}
               rows={4}
               value={given.text}
               onChange={(event) => change({ text: event.target.value })}
-              className={field}
             />
           )}
         </Labelled>
       </fieldset>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Check
           checked={given.active}
-          onChange={(event) => change({ active: event.target.checked })}
+          onChange={(checked) => change({ active: checked })}
           className="size-4"
         />
         {t('collections.active')}
       </label>
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={!ready || unchanged || save.isPending}
-          className={primaryButton}
-        >
+        <Button type="submit" disabled={!ready || unchanged || save.isPending} tone="primary">
           {t('tree.save')}
-        </button>
-        <button type="button" onClick={onDone} className={button}>
-          {t('tree.cancel')}
-        </button>
+        </Button>
+        <Button onClick={onDone}>{t('tree.cancel')}</Button>
         {collection && (
-          <button type="button" onClick={() => setRemoving(true)} className={`${button} ml-auto`}>
+          <Button onClick={() => setRemoving(true)} className="ml-auto">
             {t('collections.remove')}
-          </button>
+          </Button>
         )}
       </div>
       {consentAsked(save.error) && (
@@ -418,9 +399,9 @@ function CollectionForm({
           <p className="text-sm">{t('collections.consent')}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Cancel />
-            <button type="button" className={primaryButton} onClick={() => save.mutate(true)}>
+            <Button tone="primary" onClick={() => save.mutate(true)}>
               {t('collections.consentGive')}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -461,14 +442,14 @@ function ConvertedField({ collection, item }: { collection: Collection; item: Co
   };
   return (
     <span className="flex items-center gap-1">
-      <input
+      <Input
         value={text}
         inputMode="decimal"
         aria-label={`${t('collections.converted')} ${item.supplier}`}
         onChange={(event) => setText(event.target.value)}
         onBlur={saved}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        className={`${field} w-24 text-right`}
+        className="w-24 text-right"
       />
       <span className="text-muted">{collection.currency}</span>
       {item.rated === 'hand' && <span className="text-muted">{t('collections.byHand')}</span>}
@@ -578,15 +559,13 @@ function MonthRow({ collection, month }: { collection: Collection; month: Collec
           </Link>
         )}
         {!month.asked_at && (
-          <button
-            type="button"
+          <Button
             disabled={send.isPending}
             onClick={() => (month.delivered_at ? setAgain(true) : send.mutate())}
-            className={button}
           >
             <Send className="size-4" />
             {t(month.delivered_at ? 'collections.sendAgain' : 'collections.sendNow')}
-          </button>
+          </Button>
         )}
       </span>
       {send.isError && <p className="w-full text-danger">{errorMessage(send.error, t)}</p>}
@@ -628,9 +607,7 @@ function CollectionView({ collection, onEdit }: { collection: Collection; onEdit
               {t('collections.recap')}
             </Link>
           )}
-          <button type="button" onClick={onEdit} className={button}>
-            {t('collections.edit')}
-          </button>
+          <Button onClick={onEdit}>{t('collections.edit')}</Button>
         </span>
       </div>
       {named && <p className="truncate text-sm text-muted">{named}</p>}
@@ -662,14 +639,10 @@ export function Collections() {
       {editing === 'new' ? (
         <CollectionForm collection={null} onDone={done} />
       ) : (
-        <button
-          type="button"
-          onClick={() => setEditing('new')}
-          className={`${primaryButton} self-start`}
-        >
+        <Button onClick={() => setEditing('new')} tone="primary" className="self-start">
           <Plus className="size-4" />
           {t('collections.new')}
-        </button>
+        </Button>
       )}
       {found.data.collections.map((each) =>
         editing === each.id ? (
@@ -724,26 +697,25 @@ export function GatherDialog({
         <form onSubmit={submit} className="flex flex-col gap-3">
           <Labelled label={t('collections.into')}>
             {(id) => (
-              <select
+              <Select
                 id={id}
                 value={chosen ?? ''}
                 onChange={(event) => setInto(Number(event.target.value))}
-                className={field}
               >
                 {collections.map((each) => (
                   <option key={each.id} value={each.id}>
                     {each.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Labelled>
           {gather.isError && <p className="text-sm text-danger">{errorMessage(gather.error, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
-            <button type="submit" disabled={gather.isPending} className={primaryButton}>
+            <Button type="submit" disabled={gather.isPending} tone="primary">
               {t('collections.addConfirm')}
-            </button>
+            </Button>
           </div>
         </form>
       )}

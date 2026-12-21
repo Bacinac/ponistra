@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
-import { button, field, primaryButton } from './styles';
 import { errorMessage } from './tree';
+import { Button, Input } from './controls';
 
 const MORNING = 8;
 
@@ -57,47 +57,44 @@ export function WhenDialog({
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           {offers.map((offer) => (
-            <button
+            <Button
               key={offer.label}
-              type="button"
               disabled={pending}
               onClick={() => onChoose(offer.at)}
-              className={`${button} justify-between`}
+              className="justify-between"
             >
               <span>{offer.label}</span>
               <span className="text-muted">{formatDate(offer.at.toISOString())}</span>
-            </button>
+            </Button>
           ))}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
             {t('when.day')}
-            <input
+            <Input
               type="date"
               value={date}
               min={day(now)}
               onChange={(event) => setDate(event.target.value)}
               required
-              className={field}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('when.time')}
-            <input
+            <Input
               type="time"
               value={time}
               onChange={(event) => setTime(event.target.value)}
               required
-              className={field}
             />
           </label>
         </div>
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Close />
-          <button type="submit" disabled={pending || !valid} className={primaryButton}>
+          <Button type="submit" disabled={pending || !valid} tone="primary">
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

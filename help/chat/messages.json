@@ -7,9 +7,9 @@
     "chat.readBy"
   ],
   "describes": {
-    "frontend/src/chat.tsx#Conversation": "e3502dcf6965",
+    "frontend/src/chat.tsx#Conversation": "a2c8e1ee9ff6",
     "frontend/src/chat.tsx#Messages": "433cdd8e6f01",
-    "frontend/src/chat.tsx#Composer": "48b49d3026e0",
+    "frontend/src/chat.tsx#Composer": "c2dcc05c5389",
     "frontend/src/chat.tsx#useMessages": "cc1687eb9a29",
     "frontend/src/chat.tsx#useRead": "edad1ac93516",
     "backend/apps/chat/conversations.py#announced": "791baa918605",

@@ -4,10 +4,9 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { runJob } from '../jobs';
-import { field, primaryButton } from '../styles';
 import { errorMessage, KindIcon, useTreeChange, type TreeNode } from '../tree';
 import { failure, sealedOf } from './load';
-import { IconButton } from '../controls';
+import { Button, IconButton, Input } from '../controls';
 
 const fileUrl = (id: string) => `/api/nodes/${id}/file`;
 
@@ -58,13 +57,12 @@ export default function JoinDialog({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           {t('tree.name')}
-          <input
+          <Input
             required
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
-            className={field}
           />
         </label>
         <div className="flex flex-col gap-1 text-sm">
@@ -111,9 +109,9 @@ export default function JoinDialog({
         {join.isError && <p className="text-sm text-danger">{errorMessage(join.error, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <button type="submit" disabled={!ready || join.isPending} className={primaryButton}>
+          <Button type="submit" disabled={!ready || join.isPending} tone="primary">
             {t('join.submit')}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

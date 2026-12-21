@@ -2,9 +2,9 @@ import { CircuitBoard, Download, PackageCheck, RefreshCw, RotateCcw } from 'luci
 import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import type { Deployment } from '../machines/api';
+import type { Deployment } from '../machines/contract';
 import { Fact, Facts, Pill, Problem, useFormats } from '../machines/parts';
-import type { Firmware, FirmwareDevice, Updates } from './api';
+import type { Firmware, FirmwareDevice, Updates } from '../machines/contract';
 import { Page, Row, Unread, useAction, useSetting } from './rows';
 import { Button } from '../controls';
 

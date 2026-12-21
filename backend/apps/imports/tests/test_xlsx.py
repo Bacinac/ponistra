@@ -9,6 +9,7 @@ from apps.blobs import store
 from apps.content import formulas, palette
 from apps.content.blocks import Block, key_of
 from apps.content.models import GridRow
+from apps.engine.parse import column_name
 from apps.imports import create, reading, sheetml, xlsx
 from apps.imports.tests import workbooks
 
@@ -560,7 +561,7 @@ def test_a_sheet_that_sets_no_orientation_lies_across_the_page_where_its_columns
             tmp_path,
             {
                 "Narrow": {"A1": "1", "B1": "2"},
-                "Wide": {f"{formulas.column_name(col)}1": "1" for col in range(1, 21)},
+                "Wide": {f"{column_name(col)}1": "1" for col in range(1, 21)},
             },
         ),
         "hr",
@@ -571,7 +572,7 @@ def test_a_sheet_that_sets_no_orientation_lies_across_the_page_where_its_columns
     (upright,) = xlsx.read(
         book(
             tmp_path / "upright",
-            {"Wide": {f"{formulas.column_name(c)}1": "1" for c in range(1, 21)}},
+            {"Wide": {f"{column_name(c)}1": "1" for c in range(1, 21)}},
             parts={"xl/worksheets/sheet1.xml": lambda xml: re.sub(r"<pageMargins[^>]*/>", "", xml)},
             rules='<pageSetup paperWidth="210mm" paperHeight="297mm" orientation="portrait"/>',
         ),

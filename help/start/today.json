@@ -7,15 +7,15 @@
   "quiet": [
     "today.event.one",
     "today.event.few",
-    "today.event.many",
+    "today.event.other",
     "today.birthday.one",
     "today.birthday.few",
-    "today.birthday.many",
+    "today.birthday.other",
     "calendar.birthday",
     "calendar.allDay"
   ],
   "describes": {
-    "frontend/src/TodayPage.tsx#TodayPage": "7450d6b1b30b",
+    "frontend/src/TodayPage.tsx#TodayPage": "4f82c76ef3c7",
     "frontend/src/TodayPage.tsx#Schedule": "170be6927b72",
     "frontend/src/TodayPage.tsx#Waiting": "637108af5e6b",
     "frontend/src/TodayPage.tsx#Recent": "e43922588db7",

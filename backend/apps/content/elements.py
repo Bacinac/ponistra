@@ -10,13 +10,12 @@ from django.db import transaction
 from django.db.models import F, Max, Min, OuterRef, Q, Subquery
 from django.db.models.functions import Greatest
 from django.utils import timezone
-from pycrdt import Doc
 
 from apps.collab.models import Update
 from apps.core.asyncdb import database
 from apps.documents import naming
 from apps.documents.models import Tab
-from apps.versions.history import state_of
+from apps.versions.history import doc_of
 
 from . import blocks, grids, measures
 from .models import Element, Grid
@@ -228,8 +227,7 @@ def derive(tab_id) -> None:
         seen = Update.objects.filter(room__in=rooms).aggregate(at=Max("created_at"))["at"]
         gridded = Grid.objects.filter(tab=tab).aggregate(at=Max("edited_at"))["at"]
         seen = max((each for each in (seen, gridded) if each), default=None)
-        own = Doc()
-        own.apply_update(state_of(tab.document.room))
+        own = doc_of(tab.document.room)
         order = [each.pk for each in tab.document.tabs_in_order()]
         numbering = numbering_of(own, order, tab.pk)
         edited = (
@@ -241,8 +239,7 @@ def derive(tab_id) -> None:
             Tab.objects.filter(pk=tab.pk).update(derived_at=seen)
             measures.measure(tab.document, own)
             return
-        doc = Doc()
-        doc.apply_update(state_of(tab.room))
+        doc = doc_of(tab.room)
         elements = elements_of(blocks.read(doc, grids.placing_of_tab(tab), light=False), numbering)
         for element in elements:
             element.tab = tab

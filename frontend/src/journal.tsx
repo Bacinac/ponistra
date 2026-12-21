@@ -7,8 +7,8 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { problemText } from './problems';
 import { AdminFrame } from './settings';
-import { button, field } from './styles';
 import { errorMessage } from './tree';
+import { Button, Select } from './controls';
 
 // What Ponistra wrote of itself, with no person behind it.
 const OWN = ['problem', 'resolved', 'primary_changed', 'standby_rejoined'];
@@ -189,14 +189,12 @@ function Entries({ group, person }: { group: Group | ''; person: number | null }
       </div>
       {journal.hasNextPage && (
         <div>
-          <button
-            type="button"
-            className={button}
+          <Button
             disabled={journal.isFetchingNextPage}
             onClick={() => void journal.fetchNextPage()}
           >
             {t('journal.more')}
-          </button>
+          </Button>
         </div>
       )}
     </>
@@ -217,23 +215,18 @@ function Journal() {
         <div className="flex flex-wrap gap-3">
           <label className="flex flex-col gap-1 text-sm">
             {t('journal.group')}
-            <select
-              className={field}
-              value={group}
-              onChange={(event) => setGroup(event.target.value as Group | '')}
-            >
+            <Select value={group} onChange={(event) => setGroup(event.target.value as Group | '')}>
               <option value="">{t('journal.group.all')}</option>
               {GROUPS.map((each) => (
                 <option key={each} value={each}>
                   {t(`journal.group.${each}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('journal.person')}
-            <select
-              className={field}
+            <Select
               value={person ?? ''}
               onChange={(event) =>
                 setPerson(event.target.value ? Number(event.target.value) : null)
@@ -245,7 +238,7 @@ function Journal() {
                   {each.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         <Entries group={group} person={person} />

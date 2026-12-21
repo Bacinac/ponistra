@@ -10,12 +10,15 @@ import {
   useMachineWrite,
   useNetwork,
   useSiteState,
-  type CarrierPort,
-  type NetworkAddress,
-  type NetworkConfig,
-  type NetworkLink,
-  type NetworkState,
+  type AddressMode,
 } from './api';
+import type {
+  CarrierPort,
+  NetworkAddress,
+  NetworkConfig,
+  NetworkLink,
+  NetworkState,
+} from './contract';
 import { Interfaces } from './Interfaces';
 import { shown } from './names';
 import { Pair } from './Pair';
@@ -222,7 +225,7 @@ function useAddressText() {
   return (address: NetworkAddress) =>
     address.mode === 'static'
       ? [address.address, address.gateway && `→ ${address.gateway}`].filter(Boolean).join(' ')
-      : t(`machine.network.mode.${address.mode}`);
+      : t(`machine.network.mode.${address.mode as AddressMode}`);
 }
 
 function Summary({ state, site }: { state: NetworkState; site: ReactNode }) {
@@ -274,14 +277,14 @@ function Summary({ state, site }: { state: NetworkState; site: ReactNode }) {
 }
 
 export interface AddressDraft {
-  mode: NetworkAddress['mode'];
+  mode: AddressMode;
   address: string;
   gateway: string;
   dns: string;
 }
 
 export const drafted = (address: NetworkAddress): AddressDraft => ({
-  mode: address.mode,
+  mode: address.mode as AddressMode,
   address: address.address ?? '',
   gateway: address.gateway ?? '',
   dns: (address.dns ?? []).join(', '),
