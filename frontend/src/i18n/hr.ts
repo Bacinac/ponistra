@@ -964,6 +964,8 @@ export const hr = {
   'computers.install.passwordAgain': 'Ponovite lozinku',
   'computers.install.passwordDiffers': 'Lozinke se ne podudaraju.',
   'computers.install.sshKey': 'SSH ključevi administratora',
+  'computers.install.sshExample': 'ssh-ed25519 AAAA… / https://github.com/…keys',
+  'computers.install.onlyDisk': 'Jedini prikladni unutarnji disk',
   'computers.install.collect': 'Preuzmite skriptu za popis opreme na Linuxu',
   'computers.install.direct': 'Preuzmite skriptu za izravni prijenos',
   'computers.install.wait': 'Čekanje popisa opreme s Linuxa',

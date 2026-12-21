@@ -967,6 +967,8 @@ export const en: Record<MessageKey, string> = {
   'computers.install.passwordAgain': 'Repeat the password',
   'computers.install.passwordDiffers': 'The passwords do not match.',
   'computers.install.sshKey': "Administrator's SSH keys",
+  'computers.install.sshExample': 'ssh-ed25519 AAAA… / https://github.com/…keys',
+  'computers.install.onlyDisk': 'Only eligible internal disk',
   'computers.install.collect': 'Download Linux inventory script',
   'computers.install.direct': 'Download direct transfer script',
   'computers.install.wait': 'Waiting for Linux inventory',

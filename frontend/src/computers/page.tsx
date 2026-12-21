@@ -1301,7 +1301,7 @@ function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () 
             value={keys}
             onChange={(event) => setKeys(event.target.value)}
             rows={3}
-            placeholder="ssh-ed25519 AAAA… / https://github.com/…keys"
+            placeholder={t('computers.install.sshExample')}
             className="font-mono"
           />
         </label>
@@ -1341,7 +1341,7 @@ function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () 
           <Input
             value={answers.serial ?? ''}
             maxLength={128}
-            placeholder="auto"
+            placeholder={t('computers.install.onlyDisk')}
             onChange={(e) => {
               set('serial', e.target.value);
               setPolicy('empty');

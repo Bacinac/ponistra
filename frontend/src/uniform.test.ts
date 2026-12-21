@@ -90,7 +90,6 @@ const REMAINING: Record<string, number> = {
   './comments.tsx': 1,
   './compose.tsx': 1,
   './computers/alarms.tsx': 1,
-  './computers/page.tsx': 1,
   './computers/sites.tsx': 1,
   './dialogs.tsx': 3,
   './editor/Rulers.tsx': 2,
