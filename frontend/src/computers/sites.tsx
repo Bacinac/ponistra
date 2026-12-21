@@ -510,11 +510,26 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
               label: t('sites.tab.failover'),
               content: () => (
                 <>
-                  <Check
-                    label={t('sites.routedElsewhere')}
-                    checked={draft.routed_elsewhere}
-                    onChange={(routed_elsewhere) => put({ routed_elsewhere })}
-                  />
+                  {draft.routed_elsewhere ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <strong role="alert" className="text-danger">
+                        {t('sites.routingWarning')}
+                      </strong>
+                      <Button
+                        disabled={saved.isPending || taken.length > 0 || refused.length > 0}
+                        onClick={() => put({ routed_elsewhere: false })}
+                      >
+                        {t('sites.takeOver')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Check
+                      label={t('sites.routedElsewhere')}
+                      checked={false}
+                      disabled={saved.isPending}
+                      onChange={(routed_elsewhere) => put({ routed_elsewhere })}
+                    />
+                  )}
                   <Machines draft={draft} set={set} computers={computers} nameOf={nameOf} />
                   <Ports draft={draft} set={set} nameOf={nameOf} trunkTo={trunkTo} />
                   <Floating draft={draft} set={set} />

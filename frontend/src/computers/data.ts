@@ -181,6 +181,9 @@ export interface Answers {
   ssh_key: string[];
   password: string;
   erase: boolean;
+  beside?: boolean;
+  serial?: string;
+  data_gb?: number;
 }
 
 export interface Made extends Code {

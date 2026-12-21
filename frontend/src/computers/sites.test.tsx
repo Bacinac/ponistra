@@ -311,6 +311,12 @@ test('a site another router runs offers no WAN port and no token address', async
   expect(sent[0]).toMatchObject({ routed_elsewhere: true });
   expect(await uses('Dodaj priključak')).not.toContain('WAN');
   expect(await uses('Dodaj plutajuću adresu')).toEqual(['Ulaz', 'Aplikacija']);
+  const takeover = screen.getByRole('button', { name: 'Preuzmite usmjeravanje' });
+  expect(takeover.previousElementSibling?.textContent).toContain('ostavite ga uključenim');
+  expect(sent).toHaveLength(1);
+  await user.click(takeover);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({ routed_elsewhere: false });
 });
 
 test('devices are found by a part of their name, address or MAC and by segment', async () => {

@@ -8,15 +8,23 @@ import binascii
 import ipaddress
 import os
 import re
+import secrets
+from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
 
 import httpx2
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.api import Refused, api, body
+from apps.identity.views import digest
 
 from . import machine, views
+from .models import InventoryProbe
 
 RELEASE = "https://download.boskovic.biz/ponistra-os/release.json"
 WAIT = 10
@@ -79,6 +87,10 @@ def _network(value: str) -> str:
         if gateway not in address.network or gateway == address.ip:
             raise ValueError
         rest = fields[3:]
+        if len(rest) >= 2 and rest[-2] == "mac":
+            if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", rest[-1]):
+                raise ValueError
+            rest = rest[:-2]
         if rest and (rest[0] != "dns" or len(rest) == 1):
             raise ValueError
         for each in rest[1:]:
@@ -148,14 +160,24 @@ def answers(given: dict) -> list[tuple[str, str]]:
     erase = given.get("erase", False)
     if type(erase) is not bool:
         raise Refused(400, "invalid_erase")
+    beside = given.get("beside", False)
+    if type(beside) is not bool or (beside and erase):
+        raise Refused(400, "invalid_erase")
+    serial = _text(given, "serial")
+    if serial and not SERIAL.fullmatch(serial):
+        raise Refused(400, "invalid_disk")
+    data = given.get("data_gb")
+    if data is not None and (role != "server" or type(data) is not int or not 0 < data < 2**30):
+        raise Refused(400, "invalid_data_gb")
     keys = _keys(given.get("ssh_key", []))
     return [
         ("language", _choice(given, "language", ("en", "hr"))),
         ("keyboard", _choice(given, "keyboard", ("", "us", "hr"))),
         ("role", role),
         ("ponistra_url", ponistra_url()),
-        ("disk", "auto"),
-        ("erase", "all" if erase else "empty"),
+        ("disk", f"serial:{serial}" if serial else "auto"),
+        ("erase", "all" if erase else "free" if beside else "empty"),
+        *([("data_gb", str(data))] if data else []),
         ("hostname", _hostname(_text(given, "hostname").lower())),
         ("network", _network(_text(given, "network") or "dhcp")),
         ("wifi", wifi),
@@ -182,6 +204,161 @@ def install(request):
     return JsonResponse({**made, "conf": written(lines)}, status=201)
 
 
+def inventory_script():
+    source = Path(__file__).with_name("inventory.py").read_text()
+    return source.replace("KEY_TYPES = ()", f"KEY_TYPES = {tuple(sorted(KEY_TYPES))!r}")
+
+
+@api("GET")
+def collector(request):
+    if not request.user.is_staff:
+        raise Refused(403, "forbidden")
+    return FileResponse(
+        BytesIO(inventory_script().encode()),
+        as_attachment=True,
+        filename="ponistra-inventory.py",
+    )
+
+
+SERIAL = re.compile(r"[A-Za-z0-9_.:+ -]{1,128}")
+
+
+@api("POST")
+def invite(request):
+    if not request.user.is_staff:
+        raise Refused(403, "forbidden")
+    base = ponistra_url()
+    now = timezone.now()
+    InventoryProbe.objects.filter(expires_at__lte=now).delete()
+    token = secrets.token_hex(32)
+    script = inventory_script()
+    item = InventoryProbe.objects.create(
+        owner=request.user, digest=digest(token), expires_at=now + timedelta(minutes=10)
+    )
+    url = f"{base}api/computers/install/probe/{item.pk}/submit"
+    script = script.replace('DESTINATION = ""', f"DESTINATION = {url!r}").replace(
+        'BEARER = ""', f"BEARER = {token!r}"
+    )
+    return JsonResponse(
+        {"id": item.pk, "script": script, "expires_at": item.expires_at},
+        headers={"Cache-Control": "no-store"},
+        status=201,
+    )
+
+
+@api("GET")
+def probe(request, pk):
+    if not request.user.is_staff:
+        raise Refused(403, "forbidden")
+    item = InventoryProbe.objects.filter(
+        pk=pk, owner=request.user, expires_at__gt=timezone.now()
+    ).first()
+    if not item:
+        raise Refused(404, "not_found")
+    return JsonResponse({"inventory": item.inventory}, headers={"Cache-Control": "no-store"})
+
+
+def _inventory(data):
+    def check(condition):
+        if not condition:
+            raise Refused(400, "invalid_inventory")
+
+    def text(value):
+        check(isinstance(value, str) and len(value) <= 4096 and (not value or value.isprintable()))
+        return value
+
+    def items(value):
+        check(isinstance(value, list))
+        return value
+
+    def strings(values):
+        return [text(v) for v in items(values)]
+
+    check(data.get("version") == 1 and isinstance(data.get("tpm"), bool))
+    net = data.get("network")
+    check(isinstance(net, dict) and isinstance(net.get("dynamic"), bool))
+    address = text(net.get("address"))
+    gateway = text(net.get("gateway"))
+    dns = strings(net.get("dns"))
+    mac = text(net.get("mac"))
+    check(all(len(v.split()) == 1 and v == v.strip() for v in [address, gateway, mac, *dns]))
+    check("/" in address)
+    servers = " dns " + " ".join(dns) if dns else ""
+    _network(f"{address} gateway {gateway}{servers} mac {mac}")
+    disks = []
+    seen = set()
+    for disk in items(data.get("disks")):
+        check(isinstance(disk, dict))
+        serial = text(disk.get("serial")).strip()
+        check(SERIAL.fullmatch(serial) and serial not in seen)
+        seen.add(serial)
+        size = disk.get("size")
+        check(type(size) is int and 64_000_000_000 <= size < 2**53)
+        disks.append({"model": text(disk.get("model")), "serial": serial, "size": size})
+    check(disks)
+    vlans = items(data.get("vlans"))
+    check(all(type(n) is int and 1 <= n <= 4094 for n in vlans))
+    guests = []
+    for guest in items(data.get("guest_details")):
+        check(isinstance(guest, dict) and guest.get("kind") in ("lxc", "qemu"))
+        number = text(guest.get("id"))
+        check(number.isdigit())
+        guests.append(
+            {
+                "id": number,
+                "kind": guest["kind"],
+                "name": text(guest.get("name")),
+                "mounts": strings(guest.get("mounts")),
+            }
+        )
+    keys = _keys(strings(data.get("ssh_key")))
+    check(all(len(key.split()) == 2 and key.split()[0] in KEY_TYPES for key in keys))
+    return {
+        "version": 1,
+        "hostname": text(data.get("hostname")),
+        "tpm": data["tpm"],
+        "network": {
+            "address": address,
+            "gateway": gateway,
+            "mac": mac,
+            "dns": dns,
+            "dynamic": net["dynamic"],
+            "interface": text(net.get("interface")),
+        },
+        "disks": disks,
+        "vlans": vlans,
+        "guests": [g["id"] for g in guests],
+        "guest_details": guests,
+        "ssh_key": keys,
+        "mounts": strings(data.get("mounts")),
+        "datasets": strings(data.get("datasets")),
+        "serial_devices": strings(data.get("serial_devices")),
+    }
+
+
+@csrf_exempt
+@api("POST", signed_in=False)
+def submit(request, pk):
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme != "Bearer" or not SECRET.fullmatch(token):
+        raise Refused(403, "forbidden")
+    pending = InventoryProbe.objects.filter(
+        pk=pk,
+        digest=digest(token),
+        inventory__isnull=True,
+    )
+    if not pending.filter(
+        expires_at__gt=timezone.now(), owner__is_staff=True, owner__is_active=True
+    ).exists():
+        raise Refused(403, "forbidden")
+    if request.content_type != "application/json" or len(request.body) > 256 * 1024:
+        raise Refused(400, "invalid_inventory")
+    data = _inventory(body(request))
+    if not pending.filter(expires_at__gt=timezone.now()).update(inventory=data, digest=""):
+        raise Refused(403, "forbidden")
+    return JsonResponse({}, status=201)
+
+
 def _stick(given) -> dict:
     if not isinstance(given, dict):
         raise ValueError
@@ -193,10 +370,7 @@ def _stick(given) -> dict:
     return {"url": url, "size": size, "sha256": digest.lower()}
 
 
-@api("GET")
-def sticks(request):
-    """The current release's two sticks: the network one, which downloads the system as it
-    installs, and the full one, which carries it."""
+def published_sticks():
     try:
         with httpx2.Client(timeout=WAIT, trust_env=False) as client:
             answer = client.get(RELEASE)
@@ -208,4 +382,10 @@ def sticks(request):
         found = {"version": version, **{k: _stick(release[k]) for k in ("network", "full")}}
     except httpx2.HTTPError, ValueError, KeyError, TypeError:
         raise Refused(502, "release_unreachable") from None
-    return JsonResponse(found)
+    return found
+
+
+@api("GET")
+def sticks(request):
+    """The network stick downloads the system during installation, the full one carries it."""
+    return JsonResponse(published_sticks())

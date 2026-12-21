@@ -166,6 +166,154 @@ test("a waiting code and a computer without managers carry their actions in the 
   await waitFor(() => expect(calls).toEqual(['delete 9', `take ${OLD}`]));
 });
 
+test('a direct inventory needs explicit SSH approval before remote preparation', async () => {
+  const saved = downloads();
+  const sent: unknown[] = [];
+  const key = 'ssh-ed25519 AAAA';
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
+    'GET /api/computers': () => ({
+      computers: [],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      order: [],
+    }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    'POST /api/computers/install/probe': () => ({
+      id: 'sample',
+      script: 'print(1)',
+      expires_at: '2026-11-26T15:00:00Z',
+    }),
+    'GET /api/computers/install/probe/:id': () => ({
+      inventory: {
+        version: 1,
+        hostname: 'office',
+        tpm: true,
+        network: {
+          address: '192.0.2.20/24',
+          gateway: '192.0.2.1',
+          mac: '02:00:00:00:00:01',
+          dns: ['192.0.2.1'],
+          dynamic: false,
+        },
+        disks: [{ model: 'SSD', serial: 'Ab-123', size: 512000000000 }],
+        guests: ['100'],
+        guest_details: [{ kind: 'lxc', id: '100', name: 'office-app', mounts: ['/mnt/data'] }],
+        mounts: ['/mnt/data'],
+        ssh_key: [key],
+        serial_devices: [],
+        datasets: ['rpool'],
+        vlans: [50],
+      },
+    }),
+    'POST /api/computers/install': async (request) => {
+      sent.push(await request.json());
+      return {
+        id: 3,
+        hint: 'WXYZ',
+        made_at: '2026-11-26T15:00:00Z',
+        expires_at: '2026-12-03T15:00:00Z',
+        code: 'ABCD-EFGH-JKMN-WXYZ',
+        conf: 'test',
+      };
+    },
+    'GET /api/computers/sticks': () => ({
+      version: '0.2.31',
+      network: { url: 'https://example.com/n', size: 100, sha256: 'a'.repeat(64) },
+      full: { url: 'https://example.com/f', size: 200, sha256: 'b'.repeat(64) },
+    }),
+    'POST /api/computers/install/remote': async (request) => {
+      sent.push(await request.json());
+      return { script: 'print(2)' };
+    },
+  });
+  const { user } = open('/computers', { is_admin: true });
+  await user.click(await screen.findByRole('button', { name: 'Dodaj računalo' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Dodaj računalo' }));
+  await user.click(form.getByRole('button', { name: 'Preuzmite skriptu za izravni prijenos' }));
+  expect(await form.findByText(/office-app/)).toBeTruthy();
+  expect((form.getByLabelText('SSH ključevi administratora') as HTMLTextAreaElement).value).toBe(
+    '',
+  );
+  await user.click(form.getByRole('button', { name: /Upotrijebite javne SSH/ }));
+  await user.selectOptions(form.getByLabelText('Prostor za instalaciju'), 'all');
+  await user.type(form.getByLabelText(/ZFS kvota/), '150');
+  await user.type(form.getByLabelText('Lozinka računa admin'), 'admin lozinka');
+  await user.type(form.getByLabelText('Ponovite lozinku'), 'admin lozinka');
+  await user.click(form.getByRole('button', { name: 'Izradi datoteku' }));
+  await user.click(await form.findByRole('button', { name: /pripremu udaljenog pokretanja/ }));
+  await waitFor(() =>
+    expect(saved.map((s) => s.name)).toEqual(['ponistra-inventory-send.py', 'ponistra-remote.py']),
+  );
+  expect(sent).toEqual([
+    expect.objectContaining({
+      ssh_key: [key],
+      serial: 'Ab-123',
+      data_gb: 150,
+      erase: true,
+      network: '192.0.2.20/24 gateway 192.0.2.1 dns 192.0.2.1 mac 02:00:00:00:00:01',
+    }),
+    { conf: 'test' },
+  ]);
+});
+
+test('importing a server pins its wired port and disk and resets erase consent', async () => {
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/network/sites': () => ({ sites: [], computers: [] }),
+    'GET /api/computers': () => ({
+      computers: [],
+      orphaned: [],
+      codes: [],
+      can_add: true,
+      order: [],
+    }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+  });
+  const { user } = open('/computers', { is_admin: true });
+  await user.click(await screen.findByRole('button', { name: 'Dodaj računalo' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Dodaj računalo' });
+  const form = within(dialog);
+  const policy = form.getByLabelText('Prostor za instalaciju');
+  await user.selectOptions(policy, 'all');
+  const info = {
+    version: 1,
+    hostname: 'office',
+    tpm: false,
+    network: {
+      address: '192.0.2.20/24',
+      gateway: '192.0.2.1',
+      mac: '02:00:00:00:00:01',
+      dns: ['192.0.2.1'],
+      dynamic: false,
+    },
+    disks: [{ model: 'SSD', serial: 'Ab-123', size: 512000000000 }],
+    guests: ['100'],
+    datasets: ['rpool'],
+    serial_devices: [],
+    vlans: [50],
+  };
+  const input = dialog.querySelector<HTMLInputElement>('input[type=file]')!;
+  await user.upload(
+    input,
+    new File([JSON.stringify(info)], 'host.json', { type: 'application/json' }),
+  );
+  expect(await form.findByDisplayValue('192.0.2.20/24')).toBeTruthy();
+  expect(form.getByText(/02:00:00:00:00:01/)).toBeTruthy();
+  expect((form.getByLabelText('Serijski broj diska') as HTMLSelectElement).value).toBe('Ab-123');
+  expect((policy as HTMLSelectElement).value).toBe('empty');
+  expect(form.getByRole('alert').textContent).toContain('TPM');
+  await user.upload(
+    input,
+    new File([JSON.stringify({ ...info, disks: [...info.disks, ...info.disks] })], 'bad.json', {
+      type: 'application/json',
+    }),
+  );
+  expect(await form.findByText(/Popis nije valjan/)).toBeTruthy();
+});
+
 test('an administrator makes a stick: the answers, then the code and install.conf to save', async () => {
   const saved = downloads();
   const sent: unknown[] = [];

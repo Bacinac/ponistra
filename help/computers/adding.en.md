@@ -12,10 +12,30 @@ An administrator makes an `install.conf` file with a one-time code for a new com
 6. Under {t:computers.install.network}, choose {t:computers.install.network.dhcp} or {t:computers.install.network.static}. A static address takes the {t:machine.network.cidr}, the {t:machine.network.gateway} and, if wanted, the {t:machine.network.dns}.
 7. For a workstation that connects wirelessly, type the {t:computers.install.wifi} and the {t:computers.install.wifiPassword}. For a server, type the {t:computers.install.sshKey}, one key or address of a key list per line, or `none`.
 8. Type the {t:computers.install.password} and repeat it in {t:computers.install.passwordAgain}.
-9. If the disk may be erased, turn on {t:computers.install.erase}.
+9. Check {t:computers.install.serial}. Under {t:computers.install.disk}, choose {t:computers.install.empty}, {t:computers.install.free} or {t:computers.install.erase}. On a server, leave the quota blank for the standard pool or enter a whole number of GB for the data dataset. The media dataset gets the remaining budget after space for guests and the pool reserve.
 10. Press {t:computers.install.make}. The {t:computers.code} appears with its deadline ({t:computers.code.expires}).
 11. Press {t:computers.install.download}. {t:computers.install.onStick}
 12. Under {t:computers.sticks}, download the current release's {t:computers.stick.network} or {t:computers.stick.full} and write it to the stick before copying the file onto it.
+
+### Importing from Linux
+
+Before entering the answers, choose {t:computers.install.direct}. Run `python3 ponistra-inventory-send.py` on the source computer with access to the settings you want to collect. Keep the form open. The script sends the inventory to this Ponistra over HTTPS using a private, single-use token valid for ten minutes. Delete the script after use.
+
+For a local file, choose {t:computers.install.collect}, run `python3 ponistra-inventory.py > inventory.json` on the source computer, then choose {t:computers.install.import} and select the file.
+
+Check the name, address, gateway, DNS and wired port. The existing router keeps routing. The VLANs, guests, mounts and datasets are for review only. The inventory does not restore data or set up backups. To import the public keys, choose {t:computers.install.useKeys} and check each key before making the file. Each import resets the erase choice. Select a disk if there is more than one. Its serial number must match exactly.
+
+While the form shows {t:computers.install.wait}, check the expiry time. After transfer, {t:computers.install.router} identifies the gateway. Review {t:computers.install.mounts} and {t:computers.install.serialDevices} before moving the guests.
+
+On a server, {t:computers.install.quota} creates separate data and media datasets in one pool. Leave it empty for {t:computers.install.auto}.
+
+### Remote boot trial
+
+For isolated tests only. This procedure has not been verified on physical hardware. Keep it off production machines. Verify an independent way to manage the machine throughout a reboot.
+
+An imported server needs TPM 2.0, UEFI, a name, a static address with DNS, a wired port, direct SSH public keys and an explicit choice to erase the selected disk. After making the file, choose {t:computers.install.remote}. The script contains the enrollment code. Keep it private and use it within two hours.
+
+As root, run `python3 ponistra-remote.py` to check the image without restarting. The `trial --independent-access` arguments restart the computer into RAM. Ponistra must receive a successful trial response for this profile before it allows installation. The `install --independent-access --erase SERIAL` arguments restart the computer and authorize erasure of the disk with the given serial number. Delete the script after use.
 
 ## How it works
 
@@ -28,6 +48,13 @@ The answers are checked as the installation checks them, so the stick does not s
 The {t:computers.stick.network} is smaller and downloads the system during the installation; the {t:computers.stick.full} carries it. Ponistra reads the release list from Ponistra OS's release server.
 
 ## Limits
+
+- {t:computers.install.invalid} Check the disk serial numbers for missing or duplicate values.
+- {t:computers.install.noTpm}
+- {t:computers.install.needsKeys} Check the keys or enter one directly.
+- {t:computers.error.invalid_disk}
+- {t:computers.error.invalid_data_gb}
+- {t:computers.error.remote_unavailable}
 
 - Only an administrator adds a computer, and the code asks you to [confirm it is you](help:account/confirm).
 - {t:computers.install.passwordDiffers}

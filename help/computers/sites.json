@@ -18,7 +18,7 @@
     "sites.map.held"
   ],
   "describes": {
-    "frontend/src/computers/sites.tsx#Editor": "d64a3330ddb5",
+    "frontend/src/computers/sites.tsx#Editor": "32b5e920688b",
     "frontend/src/computers/sites.tsx#Items": "e7cd7efe8748",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
     "frontend/src/computers/sites.tsx#Machines": "8eaf492db231",

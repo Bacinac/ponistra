@@ -1,6 +1,13 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Circle, Pencil, Plus, Settings, Trash2, UserPlus } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   Navigate,
   NavLink,
@@ -34,7 +41,7 @@ import type { MessageKey } from '../i18n/hr';
 import { Placed } from '../machines/Alerts';
 import { useMachine } from '../machines/api';
 import { StateDot } from '../machines/Line';
-import { card } from '../machines/parts';
+import { card, Fact, Facts } from '../machines/parts';
 import { Rename } from '../machines/Rename';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
 import { AddressFields, drafted, type AddressDraft } from '../machines/Network';
@@ -43,7 +50,9 @@ import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { PageHead } from '../pageHead';
 import { usePeople } from '../people';
 import { useMenuPress } from '../press';
-import { Button, Check, Input, TabLinks, TextArea } from '../controls';
+import { Button, Input, TabLinks, TextArea } from '../controls';
+import { useFilePicker } from '../upload';
+import { inventory, useProbe, useInventory, useRemoteInstaller, type Inventory } from './inventory';
 import { sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
 import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
@@ -924,7 +933,7 @@ function RemoveDialog({
 
 function AddDialog({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
-  const [made, setMade] = useState<Made | null>(null);
+  const [made, setMade] = useState<Prepared | null>(null);
   const [system, setSystem] = useState<'os' | 'other'>('os');
   return (
     <Modal heading={t('computers.add')} wide onClose={onClose}>
@@ -962,7 +971,89 @@ function installNetwork(address: AddressDraft): string {
   ].join(' ');
 }
 
-function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => void }) {
+type Prepared = Made & { remote: boolean };
+const directScript = 'ponistra-inventory-send.py';
+
+function WaitingForInventory({
+  id,
+  expires,
+  accept,
+  cancel,
+}: {
+  id: string;
+  expires: string;
+  accept: (info: Inventory) => void;
+  cancel: () => void;
+}) {
+  const { t, formatDate } = useI18n();
+  const result = useInventory(id);
+  const command = 'python3 ' + directScript;
+  const receive = useEffectEvent(accept);
+  useEffect(() => {
+    if (result.data?.inventory) receive(result.data.inventory);
+  }, [result.data]);
+  return (
+    <Headed
+      heading={t('computers.install.wait')}
+      action={<Button onClick={cancel}>{t('tree.cancel')}</Button>}
+    >
+      {result.error ? (
+        <p role="alert" className="text-danger">
+          {refusalText(result.error, t)}
+        </p>
+      ) : (
+        <>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 rounded border border-line bg-panel px-3 py-2 font-mono break-all select-all">
+              {command}
+            </code>
+            <CopyButton text={command} label={t('agents.copyCommand')} />
+          </div>
+          <span role="status">
+            {t('computers.code.expires')} {formatDate(expires)}
+          </span>
+        </>
+      )}
+    </Headed>
+  );
+}
+
+function SourceFacts({ source }: { source: Inventory }) {
+  const { t } = useI18n();
+  return (
+    <Headed heading={source.hostname}>
+      <Facts>
+        <Fact label="computers.install.network">
+          {source.network.mac} · {source.network.address}
+        </Fact>
+        <Fact label="computers.install.router">{source.network.gateway}</Fact>
+        <Fact label="machine.network.dns">{source.network.dns.join(', ') || '—'}</Fact>
+        <Fact label="machine.network.vlans">{source.vlans.join(', ') || '—'}</Fact>
+        <Fact label="machine.backup.datasets">{source.datasets.join(', ') || '—'}</Fact>
+        <Fact label="computers.install.mounts">{source.mounts?.join(', ') || '—'}</Fact>
+        <Fact label="machine.guests">
+          {source.guest_details?.length
+            ? source.guest_details.map((g) => (
+                <div key={g.kind + g.id}>
+                  {[g.kind.toUpperCase(), g.id, g.name, ...g.mounts].filter(Boolean).join(' · ')}
+                </div>
+              ))
+            : source.guests.join(', ') || '—'}
+        </Fact>
+        <Fact label="computers.install.serialDevices">
+          {source.serial_devices.join(', ') || '—'}
+        </Fact>
+      </Facts>
+      {!source.tpm && (
+        <strong role="alert" className="text-danger">
+          {t('computers.install.noTpm')}
+        </strong>
+      )}
+    </Headed>
+  );
+}
+
+function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () => void }) {
   const { t, language } = useI18n();
   const install = useInstall();
   const [answers, setAnswers] = useState<Answers>({
@@ -980,6 +1071,44 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
   const [address, setAddress] = useState<AddressDraft>(() => drafted({ mode: 'dhcp' }));
   const [keys, setKeys] = useState('');
   const [again, setAgain] = useState('');
+  const [source, setSource] = useState<Inventory>();
+  const probe = useProbe();
+  const [invalid, setInvalid] = useState(false);
+  const [policy, setPolicy] = useState<'empty' | 'free' | 'all'>('empty');
+  const [quota, setQuota] = useState('');
+  const accept = (data: Inventory) => {
+    probe.reset();
+    setPolicy('empty');
+    try {
+      const info = inventory(data);
+      setKeys('');
+      setQuota('');
+      setAnswers((before) => ({
+        ...before,
+        hostname: info.hostname,
+        role: 'server',
+        serial: info.disks.length === 1 ? info.disks[0].serial : '',
+      }));
+      setAddress(
+        info.network.dynamic
+          ? drafted({ mode: 'dhcp' })
+          : drafted({ ...info.network, mode: 'static' }),
+      );
+      setSource(info);
+      setInvalid(false);
+    } catch {
+      setInvalid(true);
+    }
+  };
+  const load = async (file: File) => {
+    try {
+      if (file.size > 256 * 1024) throw Error();
+      accept(JSON.parse(await file.text()));
+    } catch {
+      setInvalid(true);
+    }
+  };
+  const picker = useFilePicker(([file]) => void load(file), { accept: '.json', multiple: false });
   const set = <K extends keyof Answers>(key: K, value: Answers[K]) =>
     setAnswers((before) => ({ ...before, [key]: value }));
   const differ = answers.password !== again;
@@ -987,22 +1116,84 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
     address.mode === 'static' && (address.address.trim() === '' || address.gateway.trim() === '');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (differ) return;
+    if (differ || invalid || (source && !answers.serial)) return;
     const workstation = answers.role === 'workstation';
     install.mutate(
       {
         ...answers,
         hostname: answers.hostname.trim() || 'auto',
-        network: installNetwork(address),
+        network:
+          installNetwork(address) +
+          (source && address.mode === 'static' ? ' mac ' + source.network.mac : ''),
+        erase: policy === 'all',
+        ...(policy === 'free' && { beside: true }),
+        ...(!workstation && quota && { data_gb: Number(quota) }),
         wifi: workstation ? answers.wifi : '',
         wifi_password: workstation ? answers.wifi_password : '',
         ssh_key: answers.role === 'server' ? keys.split('\n') : [],
       },
-      { onSuccess: made },
+      {
+        onSuccess: (result) =>
+          made({
+            ...result,
+            remote:
+              !!source?.tpm &&
+              !workstation &&
+              policy === 'all' &&
+              address.mode === 'static' &&
+              !!address.dns.trim() &&
+              !!answers.hostname.trim() &&
+              answers.hostname.trim().toLowerCase() !== 'auto' &&
+              !!keys.trim() &&
+              keys
+                .trim()
+                .split('\n')
+                .every((k) => !k.trim() || /^(ssh-|ecdsa-|sk-)/.test(k.trim())),
+          }),
+      },
     );
   };
+  if (probe.data)
+    return (
+      <WaitingForInventory
+        id={probe.data.id}
+        expires={probe.data.expires_at}
+        accept={accept}
+        cancel={probe.reset}
+      />
+    );
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      {picker.element}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Button
+          disabled={probe.isPending}
+          onClick={() =>
+            probe.mutate(undefined, {
+              onSuccess: (result) => saved(result.script, directScript),
+            })
+          }
+        >
+          {t('computers.install.direct')}
+        </Button>
+        <a href="/api/computers/install/inventory" className="text-link hover:underline" download>
+          {t('computers.install.collect')}
+        </a>
+        <Button disabled={probe.isPending} onClick={picker.open}>
+          {t('computers.install.import')}
+        </Button>
+      </div>
+      {probe.error && (
+        <p role="alert" className="text-danger">
+          {refusalText(probe.error, t)}
+        </p>
+      )}
+      {invalid && (
+        <p role="alert" className="text-danger">
+          {t('computers.install.invalid')}
+        </p>
+      )}
+      {source && <SourceFacts source={source} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Picker
           label={t('computers.install.role')}
@@ -1115,11 +1306,73 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
           />
         </label>
       )}
-      <Check
-        label={t('computers.install.erase')}
-        checked={answers.erase}
-        onChange={(checked) => set('erase', checked)}
+      {answers.role === 'server' && source && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {!!source.ssh_key?.length && (
+            <Button onClick={() => setKeys(source.ssh_key!.join('\n'))}>
+              {t('computers.install.useKeys')}
+            </Button>
+          )}
+          {!keys.trim() && <span className="text-danger">{t('computers.install.needsKeys')}</span>}
+        </div>
+      )}
+      {source ? (
+        <Picker<string>
+          label={t('computers.install.serial')}
+          value={answers.serial ?? ''}
+          onChange={(value) => {
+            set('serial', value);
+            setPolicy('empty');
+          }}
+          options={[
+            ['', '—'],
+            ...source.disks.map(
+              (d) =>
+                [
+                  d.serial,
+                  d.model + ' · ' + d.serial + ' · ' + Math.floor(d.size / 1e9) + ' GB',
+                ] as const,
+            ),
+          ]}
+        />
+      ) : (
+        <label className="flex flex-col gap-1 text-sm">
+          {t('computers.install.serial')}
+          <Input
+            value={answers.serial ?? ''}
+            maxLength={128}
+            placeholder="auto"
+            onChange={(e) => {
+              set('serial', e.target.value);
+              setPolicy('empty');
+            }}
+          />
+        </label>
+      )}
+      <Picker
+        label={t('computers.install.disk')}
+        value={policy}
+        onChange={setPolicy}
+        options={[
+          ['empty', t('computers.install.empty')],
+          ['free', t('computers.install.free')],
+          ['all', t('computers.install.erase')],
+        ]}
       />
+      {answers.role === 'server' && (
+        <label className="flex flex-col gap-1 text-sm">
+          {t('computers.install.quota')}
+          <Input
+            type="number"
+            min={1}
+            max={1073741823}
+            step={1}
+            placeholder={t('computers.install.auto')}
+            value={quota}
+            onChange={(e) => setQuota(e.target.value)}
+          />
+        </label>
+      )}
       {differ && again !== '' && (
         <p role="alert" className="text-sm text-danger">
           {t('computers.install.passwordDiffers')}
@@ -1132,7 +1385,18 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
       )}
       <div className="flex justify-end gap-2">
         <Button onClick={onClose}>{t('tree.cancel')}</Button>
-        <Button type="submit" tone="primary" disabled={install.isPending || differ || unaddressed}>
+        <Button
+          type="submit"
+          tone="primary"
+          disabled={
+            probe.isPending ||
+            install.isPending ||
+            differ ||
+            unaddressed ||
+            invalid ||
+            (!!source && !answers.serial)
+          }
+        >
           {t('computers.install.make')}
         </Button>
       </div>
@@ -1140,16 +1404,17 @@ function Asked({ made, onClose }: { made: (made: Made) => void; onClose: () => v
   );
 }
 
-function saved(conf: string) {
+function saved(conf: string, name = 'install.conf') {
   const address = URL.createObjectURL(new Blob([conf], { type: 'text/plain' }));
   const link = document.createElement('a');
   link.href = address;
-  link.download = 'install.conf';
+  link.download = name;
   link.click();
   URL.revokeObjectURL(address);
 }
 
-function Ready({ made, onClose }: { made: Made; onClose: () => void }) {
+function Ready({ made, onClose }: { made: Prepared; onClose: () => void }) {
+  const remote = useRemoteInstaller();
   const { t, formatDate, formatAmount } = useI18n();
   const sticks = useSticks(true);
   return (
@@ -1167,6 +1432,25 @@ function Ready({ made, onClose }: { made: Made; onClose: () => void }) {
         </Button>
         <span className="text-muted">{t('computers.install.onStick')}</span>
       </div>
+      {made.remote && (
+        <div>
+          <Button
+            disabled={remote.isPending}
+            onClick={() =>
+              remote.mutate(made.conf, {
+                onSuccess: (result) => saved(result.script, 'ponistra-remote.py'),
+              })
+            }
+          >
+            {t('computers.install.remote')}
+          </Button>
+          {remote.error && (
+            <p role="alert" className="text-danger">
+              {refusalText(remote.error, t)}
+            </p>
+          )}
+        </div>
+      )}
       {sticks.data && (
         <Headed heading={`${t('computers.sticks')} ${sticks.data.version}`}>
           <ul className="flex flex-col gap-1">

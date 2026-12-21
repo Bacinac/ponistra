@@ -18,6 +18,7 @@ from apps.computers import install as computer_install
 from apps.computers import installations as computer_installations
 from apps.computers import machine as computer_machine
 from apps.computers import persons as computer_persons
+from apps.computers import remote_install
 from apps.computers import summary as computer_summary
 from apps.computers import targets as computer_targets
 from apps.computers import views as computers
@@ -341,6 +342,12 @@ urlpatterns = [
     path("api/computers", computers.computers),
     path("api/computers/codes/<int:pk>", computers.code),
     path("api/computers/install", computer_install.install),
+    path("api/computers/install/remote", remote_install.prepare),
+    path("api/computers/install/ready", remote_install.ready),
+    path("api/computers/install/inventory", computer_install.collector),
+    path("api/computers/install/probe", computer_install.invite),
+    path("api/computers/install/probe/<uuid:pk>", computer_install.probe),
+    path("api/computers/install/probe/<uuid:pk>/submit", computer_install.submit),
     path("api/computers/sticks", computer_install.sticks),
     path("api/computers/order", computers.order),
     path("api/computers/taskbar", computers.taskbar),

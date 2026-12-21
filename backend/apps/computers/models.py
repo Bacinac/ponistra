@@ -126,6 +126,21 @@ class Person(models.Model):
         return f"{self.user_id} uses {self.computer_id}"
 
 
+class InventoryProbe(models.Model):
+    """Temporary invitation to submit a single computer's installation inventory."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField(db_index=True)
+    inventory = models.JSONField(null=True)
+
+    def __str__(self) -> str:
+        return str(self.pk)
+
+
 class SeatCode(models.Model):
     """A one-time code a workstation hands the browser of the person who just signed in at its
     screen, kept as its sha256: it opens their Ponistra session once, within minutes."""
@@ -176,6 +191,7 @@ class Code(models.Model):
 
     digest = models.CharField(max_length=64, unique=True)
     hint = models.CharField(max_length=4)
+    remote_grant = models.CharField(max_length=135, blank=True, default="")
     made_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
     )
