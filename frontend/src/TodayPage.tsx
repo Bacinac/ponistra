@@ -34,7 +34,7 @@ import { Frame, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { JoinLink } from './meeting';
 import { mailHref, useMailActions, useNodeActions } from './search';
-import { primaryButton } from './styles';
+import { primaryButton, TOUCH } from './styles';
 import { TasksTile } from './tasks';
 import { useDark } from './theme';
 import {
@@ -276,7 +276,7 @@ function Schedule({
         </h2>
         <Link
           to={`/calendar/day/${today}`}
-          className="ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline"
+          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline`}
         >
           {t('rail.calendar')}
           <ChevronRight size={16} aria-hidden />
@@ -471,7 +471,7 @@ function Waiting() {
         </h2>
         <Link
           to="/mail"
-          className="ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline"
+          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline`}
         >
           {t('rail.mail')}
           {waiting.data &&
@@ -602,7 +602,7 @@ function Favourites() {
         <Link
           to="/favourites"
           aria-label={t('favourites.title')}
-          className="ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline"
+          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline`}
         >
           {formatNumber(favourites.data.children.length)}
           <ChevronRight size={16} aria-hidden />
@@ -631,7 +631,7 @@ function Recent() {
         </h2>
         <Link
           to="/documents"
-          className="ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline"
+          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline`}
         >
           {t('rail.documents')}
           <ChevronRight size={16} aria-hidden />

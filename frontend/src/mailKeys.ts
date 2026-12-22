@@ -107,19 +107,6 @@ export function useMailKeys(): { unlocked: boolean; keys: MailKey[]; pending: bo
   return { unlocked: unlocked !== null, keys, pending: unlocked !== null && held.isPending };
 }
 
-/** The keys the server knows for the addresses, the user's own and colleagues' first. */
-export function useKnownKeys(addresses: string[], enabled = true) {
-  const asked = [...new Set(addresses.map((address) => address.toLowerCase()))].sort();
-  return useQuery({
-    queryKey: [...KEYS, ...asked],
-    queryFn: () =>
-      getJson<{ keys: KnownKey[] }>(
-        `/api/mail/keys?${asked.map((address) => `address=${encodeURIComponent(address)}`).join('&')}`,
-      ).then(({ keys }) => keys),
-    enabled: enabled && asked.length > 0,
-  });
-}
-
 /** Every key the user keeps beside their own vault's: their own published and those they met. */
 export function useMyKeys() {
   return useQuery({

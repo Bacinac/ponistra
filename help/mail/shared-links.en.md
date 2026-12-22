@@ -46,6 +46,7 @@ The link shows in the item's [sharing](help:documents/sharing), beside the recip
 - A wrong or expired code says {t:error.wrong_code} After 5 wrong tries: {t:error.too_many_code_tries}
 - A user of the installation without rights to the item gets {t:error.signed_in_inside}
 - Without a mail account of yours that sends (ActiveSync does not) no codes leave.
+- A signed or encrypted message carries no links: {t:chat.fromDocuments} is disabled while {t:mail.sealing.sign} or {t:mail.sealing.encrypt} is chosen.
 
 ## Related
 

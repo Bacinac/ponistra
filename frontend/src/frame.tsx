@@ -91,7 +91,7 @@ import {
   useTheme,
 } from './theme';
 import { Button, IconButton, Segmented } from './controls';
-import { button, menu, menuItem, overlay, primaryButton, sideRow } from './styles';
+import { button, menu, menuItem, overlay, primaryButton, sideRow, TOUCH_SQUARE } from './styles';
 import {
   Breadcrumbs,
   covers,
@@ -750,7 +750,7 @@ function UserMenu() {
         <button
           type="button"
           aria-label={`${t('frame.account')} ${initials(name)}`}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-on-accent"
+          className={`${TOUCH_SQUARE} flex shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-on-accent`}
         >
           {initials(name)}
         </button>
@@ -1070,7 +1070,7 @@ function upOf(pathname: string): Module | null {
 }
 
 const railItem =
-  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.625rem] tracking-tight text-muted md:w-[84px] md:flex-none md:px-0.5 md:text-xs md:tracking-normal';
+  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs text-muted md:w-[84px] md:flex-none md:px-0.5';
 
 /** What waits, counted at the corner of an icon. */
 function CountBadge({ count, label }: { count: number; label: MessageKey }) {
@@ -1079,7 +1079,7 @@ function CountBadge({ count, label }: { count: number; label: MessageKey }) {
   return (
     <span
       aria-label={t(label)}
-      className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] font-semibold leading-4 text-on-accent tabular-nums"
+      className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-xs font-semibold leading-4 text-on-accent tabular-nums"
     >
       {formatNumber(count)}
     </span>
@@ -1465,7 +1465,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                     <NavLink
                       to={home}
                       title={windowTitle}
-                      className="shrink-0 rounded-lg md:hidden"
+                      className={`${TOUCH_SQUARE} grid shrink-0 place-items-center rounded-lg md:hidden`}
                     >
                       {focused ? (
                         <WindowIcon size={18} aria-hidden className="text-accent" />
@@ -1623,7 +1623,7 @@ export function Frame({
             <Link
               to={MODULES.find((module) => module.id === up)!.to}
               title={t(`rail.${up}`)}
-              className={`text-muted hover:text-ink ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`}
+              className={`py-2 text-muted hover:text-ink sm:py-1 ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`}
             >
               {t(`rail.${up}`)}
             </Link>

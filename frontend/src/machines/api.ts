@@ -168,7 +168,6 @@ export function useMachineApi(): MachineApi {
   return api;
 }
 
-export const CHANNELS = ['stable', 'test'] as const;
 export const GROUPS = [
   'workspaces',
   'apps',
@@ -255,9 +254,6 @@ export const olderKeep = (keep: unknown): keep is string => typeof keep === 'str
 /** A guest's snapshot policy; an agent before retention.Keep names it `snapshot_policy`. */
 export const guestKeep = (guest: Guest): Keep | string | null =>
   'keep' in guest ? guest.keep : ((guest as { snapshot_policy?: string }).snapshot_policy ?? null);
-
-/** How often a guest's copy is restore-tested: days, or never. */
-export const BACKUP_TEST = /^(?:never|(?:[1-9]|[1-5]\d|60)d)$/;
 
 /** How often a guest is copied: hours, nightly windows in days, or never. */
 export const BACKUP_EVERY = /^(?:never|(?:[1-9]|1\d|2[0-3])h|(?:[1-9]|[1-5]\d|60)d)$/;

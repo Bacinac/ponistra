@@ -46,6 +46,7 @@ Poveznica se vidi u [dijeljenju](help:documents/sharing) stavke, uz adrese prima
 - Pogrešan ili istekao kôd javlja {t:error.wrong_code} Nakon 5 pogrešnih pokušaja: {t:error.too_many_code_tries}
 - Korisnik instalacije bez prava na stavku dobiva {t:error.signed_in_inside}
 - Bez vašeg računa pošte koji šalje (ActiveSync ne šalje) kodovi ne odlaze.
+- Potpisana ili šifrirana poruka ne nosi poveznice: {t:chat.fromDocuments} je onemogućeno dok je odabrano {t:mail.sealing.sign} ili {t:mail.sealing.encrypt}.
 
 ## Povezano
 

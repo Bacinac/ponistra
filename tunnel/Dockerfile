@@ -1,6 +1,6 @@
 # The VPN tunnels (D54): WireGuard in user space and SoftEther's client, offered to the backend
 # as one SOCKS5 port.
-FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
+FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

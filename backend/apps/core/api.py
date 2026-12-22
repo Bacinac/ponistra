@@ -76,8 +76,9 @@ def api(
         return None
 
     def decorate(view):
-        # A view that waits on another server is a coroutine: Django runs every synchronous view
-        # on one shared thread, which such a wait would hold for everyone.
+        # A view that waits on another server is a coroutine: Django runs each request's
+        # synchronous view on a thread of its own, which such a wait would hold, with the
+        # thread's database connection, for as long as the other server takes.
         if inspect.iscoroutinefunction(view):
 
             @wraps(view)

@@ -13,12 +13,12 @@
     "transfers.skipped"
   ],
   "describes": {
-    "frontend/src/filesPage.tsx#FilesPage": "1c0242a55796",
+    "frontend/src/filesPage.tsx#FilesPage": "425c5660d7bc",
     "frontend/src/filesTree.tsx#FilesGroups": "d654fedb49aa",
     "frontend/src/filesPage.tsx#Overview": "04c59fdce536",
     "frontend/src/filesPage.tsx#ConflictDialog": "cd73ffb968b3",
-    "frontend/src/files.tsx#FileBrowser": "99285c47137d",
-    "frontend/src/filesParts.tsx#AddressBar": "e590eedb3fbd",
+    "frontend/src/files.tsx#FileBrowser": "707b789c2bf4",
+    "frontend/src/filesParts.tsx#AddressBar": "a4a89ae82fdd",
     "frontend/src/filesParts.tsx#Properties": "c882b31bc236",
     "frontend/src/ponistraFiles.tsx#ponistraSource": "2ba934910254",
     "frontend/src/transfers.tsx#Transfers": "277433eb5238",

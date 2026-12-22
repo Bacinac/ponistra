@@ -5,7 +5,7 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { unsupported, useMachineWrite, useUps } from './api';
 import type { UpsGuestState, UpsRule, UpsState } from './contract';
-import { card, Fact, Facts, Failure, Meter, Pill, table, useFormats, type Tone } from './parts';
+import { Fact, Facts, Failure, Meter, Pill, table, useFormats, type Tone } from './parts';
 
 const GUEST_TONES: Record<UpsGuestState, Tone> = {
   stopping: 'quiet',
@@ -25,31 +25,29 @@ export function Ups() {
   const ups = useUps();
   if (ups.error)
     return (
-      <div className={card}>
-        <Headed heading={t('machine.ups')}>
-          {unsupported(ups.error) ? (
-            <p role="alert" className="text-sm text-danger">
-              {t('machine.ups.outdated')}
-            </p>
-          ) : (
-            <Failure error={ups.error} />
-          )}
-        </Headed>
-      </div>
+      <Headed heading={t('machine.ups')}>
+        {unsupported(ups.error) ? (
+          <p role="alert" className="text-sm text-danger">
+            {t('machine.ups.outdated')}
+          </p>
+        ) : (
+          <Failure error={ups.error} />
+        )}
+      </Headed>
     );
   const state = ups.data;
   if (!state || (!state.devices.length && !state.shutdown && !Object.keys(state.errors).length))
     return null;
-  return <UpsCard state={state} />;
+  return <UpsParts state={state} />;
 }
 
-function UpsCard({ state }: { state: UpsState }) {
+function UpsParts({ state }: { state: UpsState }) {
   const { t } = useI18n();
   const format = useFormats();
   const [editing, setEditing] = useState(false);
   const running = !!state.shutdown && !state.shutdown.returned_at;
   return (
-    <div className={card}>
+    <>
       <Headed
         heading={t('machine.ups')}
         action={
@@ -128,7 +126,7 @@ function UpsCard({ state }: { state: UpsState }) {
         {state.shutdown && <Shutdown state={state} />}
       </Headed>
       {editing && <RuleDialog rule={state.rule} onClose={() => setEditing(false)} />}
-    </div>
+    </>
   );
 }
 

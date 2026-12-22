@@ -2963,6 +2963,7 @@ export const en: Record<MessageKey, string> = {
   'mail.sealing.encrypt': 'Encrypt',
   'mail.sealing.noOwnKey': 'Your vault holds no mail key for the address',
   'mail.sealing.noKeys': 'No key to encrypt to for:',
+  'mail.sealing.locked': 'Unlock the vault to sign or encrypt the message.',
   'mail.signed.valid': 'Valid signature',
   'mail.signed.changed': 'The sender signs with a different key than before',
   'mail.signed.accept': 'Accept the new key',

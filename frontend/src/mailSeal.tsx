@@ -120,11 +120,11 @@ export function useSealing(original: Opened | undefined) {
   const answeringSealed = original?.sealed === 'encrypted';
   const [choice, setChoice] = useState<Choice>({ sign: false, encrypt: answeringSealed });
   const mine = useMyKeys();
-  const { unlocked, keys } = useMailKeys();
+  const { unlocked, keys, pending } = useMailKeys();
   const offered =
     answeringSealed || keys.length > 0 || (mine.data ?? []).some((key) => key.own && key.mine);
   const chosen = choice.sign || choice.encrypt;
-  return { choice, setChoice, offered, chosen, unlocked, keys };
+  return { choice, setChoice, offered, chosen, unlocked, pending, keys };
 }
 
 export function SealingToggles({
@@ -160,5 +160,5 @@ export function SealingToggles({
 
 /** The vault's unlocking where the user chose to seal the message and it is locked. */
 export function SealingLocked({ sealing }: { sealing: ReturnType<typeof useSealing> }) {
-  return sealing.chosen && !sealing.unlocked ? <VaultLocked /> : null;
+  return sealing.chosen && !sealing.unlocked ? <VaultLocked text="mail.sealing.locked" /> : null;
 }

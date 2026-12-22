@@ -2953,6 +2953,7 @@ export const hr = {
   'mail.sealing.encrypt': 'Šifriraj',
   'mail.sealing.noOwnKey': 'U sefu nema Vašeg ključa pošte za adresu',
   'mail.sealing.noKeys': 'Nema ključa za šifriranje za:',
+  'mail.sealing.locked': 'Otključajte sef da biste potpisali ili šifrirali poruku.',
   'mail.signed.valid': 'Valjan potpis',
   'mail.signed.changed': 'Pošiljatelj potpisuje drugim ključem nego prije',
   'mail.signed.accept': 'Prihvati novi ključ',

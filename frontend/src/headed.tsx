@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { TOUCH } from './controls';
+import { TOUCH } from './styles';
 
 /** A part of a settings page: its heading with what it does at the right, what it holds below. */
 export function Headed({

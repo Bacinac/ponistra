@@ -29,6 +29,7 @@ import { errorMessage, nodeHref, useOpen } from './tree';
 import { fold, wordsOf } from './vault/search';
 import { type Person, useAccounts } from './mailData';
 import { Button, OptionButton, TextArea } from './controls';
+import { TOUCH_SQUARE } from './styles';
 
 const Compose = lazily(() => import('./compose'), 'Compose');
 
@@ -670,7 +671,7 @@ export function VoiceButton() {
         title={off ? t('speech.off') : `${t('speech.say')} (Alt+M)`}
         disabled={!ready}
         onClick={() => setOpen.current(true)}
-        className="shrink-0 rounded-full bg-ai-soft p-1.5 text-ai hover:ring-1 hover:ring-ai disabled:opacity-40 disabled:hover:ring-0"
+        className={`${TOUCH_SQUARE} flex shrink-0 items-center justify-center rounded-full bg-ai-soft text-ai hover:ring-1 hover:ring-ai disabled:opacity-40 disabled:hover:ring-0`}
       >
         <Mic size={18} aria-hidden />
       </button>

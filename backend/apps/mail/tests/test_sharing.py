@@ -51,9 +51,15 @@ def test_a_mailbox_is_owned_by_its_maker_and_is_no_one_among_the_people(client, 
     assert client.get(f"/api/mail/accounts?box={box.pk}").json()["role"] == "own"
 
 
-def test_a_mailbox_is_shared_only_with_a_grantee_named_by_a_numeric_id(client, people, box):
-    refused = share(client, box, "user", str(people["Ana"].pk), "read")
-    assert (refused.status_code, refused.json()) == (400, {"error": "invalid_grantee"})
+def test_a_mailbox_is_shared_only_with_an_active_grantee_named_by_a_whole_number(
+    client, people, box
+):
+    people["Marko"].is_active = False
+    people["Marko"].save(update_fields=["is_active"])
+    for given in ("Ana", people["Marko"].pk):
+        refused = share(client, box, "user", given, "read")
+        assert (refused.status_code, refused.json()) == (400, {"error": "invalid_grantee"})
+    assert share(client, box, "user", str(people["Ana"].pk), "read").status_code == 201
 
 
 def test_a_colleague_reads_what_the_mailbox_is_shared_with_them_as(client, people, box):

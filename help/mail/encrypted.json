@@ -10,7 +10,7 @@
   "describes": {
     "frontend/src/mailSealed.tsx#SealedBody": "a9beac9b7f9d",
     "frontend/src/mailSealed.tsx#withUnsealed": "eef14f6d6154",
-    "frontend/src/compose.tsx#ComposeForm": "4a4232cd3cdf",
+    "frontend/src/compose.tsx#ComposeForm": "d205a0cbd677",
     "frontend/src/mailKeyList.tsx#MailKeysSection": "eefb646493b7",
     "backend/apps/mail/secured.py#sealed": "b80857a889ad",
     "backend/apps/mail/secured.py#unsealed": "b7474b1ec2d1",

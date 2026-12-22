@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
+import { Folded, Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useAlerts } from './api';
 import { Fault, ignoredIn, Place, placeOf } from './Fault';
-import { card, Failure } from './parts';
+import { Failure, useFormats } from './parts';
 import { useSlots } from './slots';
 
 /** What needs the machine's manager now, or of it what is settled on the page `at`; nothing while
  * nothing does. What its managers ignore stays folded under the rest, on the overview alone. */
 export function Alerts({ at }: { at?: string }) {
   const { t } = useI18n();
+  const format = useFormats();
   const alerts = useAlerts();
   const { ignoring } = useSlots();
   if (!alerts.data) return <Failure error={alerts.error} />;
@@ -26,8 +28,7 @@ export function Alerts({ at }: { at?: string }) {
   const ignored = at === undefined ? raised.filter((alert) => ignoredIn(ignoring, alert)) : [];
   if (heard.length + ignored.length === 0) return null;
   return (
-    <section className={card} aria-label={t('machine.alerts')}>
-      {at === undefined && <h2 className="text-base font-semibold">{t('machine.alerts')}</h2>}
+    <Headed heading={t('machine.alerts')}>
       {heard.length > 0 && (
         <ul className="flex flex-col gap-2">
           {heard.map((alert) => (
@@ -36,43 +37,37 @@ export function Alerts({ at }: { at?: string }) {
         </ul>
       )}
       {ignored.length > 0 && (
-        <details className="text-sm">
-          <summary className="text-muted">
-            {t('machine.alerts.ignored')} ({ignored.length})
-          </summary>
-          <ul className="mt-2 flex flex-col gap-2">
+        <Folded heading={t('machine.alerts.ignored')} note={format.number(ignored.length)}>
+          <ul className="flex flex-col gap-2">
             {ignored.map((alert) => (
               <Fault key={alert.id} alert={alert} />
             ))}
           </ul>
-        </details>
+        </Folded>
       )}
-    </section>
+    </Headed>
   );
 }
 
 /** What stopped needing the machine's manager in the last 30 days. */
 export function ClearedAlerts() {
   const { t } = useI18n();
+  const format = useFormats();
   const alerts = useAlerts();
   const cleared = (alerts.data ?? [])
     .filter((alert) => alert.cleared_at)
     .sort((a, b) => b.cleared_at!.localeCompare(a.cleared_at!));
   if (cleared.length === 0) return null;
   return (
-    <section aria-label={t('machine.alerts')} className={card}>
-      <details className="text-sm">
-        <summary className="text-muted">
-          <span className="text-base font-semibold text-ink">{t('machine.alerts')}</span> ·{' '}
-          {t('machine.alerts.cleared')} ({cleared.length})
-        </summary>
-        <ul className="mt-2 flex flex-col gap-2">
+    <Headed heading={t('machine.alerts')}>
+      <Folded heading={t('machine.alerts.cleared')} note={format.number(cleared.length)}>
+        <ul className="flex flex-col gap-2">
           {cleared.map((alert) => (
             <Fault key={`${alert.id}-${alert.raised_at}`} alert={alert} />
           ))}
         </ul>
-      </details>
-    </section>
+      </Folded>
+    </Headed>
   );
 }
 
@@ -85,7 +80,7 @@ export function Placed({ base, children }: { base: string; children: ReactNode }
   return (
     <Place value={{ base, at }}>
       {at ? (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           <Alerts at={at} />
           {children}
         </div>

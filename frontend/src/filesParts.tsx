@@ -8,6 +8,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
 import { Button, Check, Input } from './controls';
+import { TOUCH } from './styles';
 
 /** The folders from the source's top down to the one shown, each a step back to it; a click
  * beside them, or on the pencil of a keyboard, turns them into the path to type. */
@@ -58,7 +59,7 @@ export function AddressBar({
         />
       </form>
     );
-  const crumb = 'shrink-0 truncate rounded px-1 hover:bg-hover max-w-48';
+  const crumb = `${TOUCH} shrink-0 truncate rounded px-1 hover:bg-hover max-w-48`;
   return (
     <nav
       aria-label={t('files.address')}

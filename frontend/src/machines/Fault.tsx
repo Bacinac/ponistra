@@ -315,7 +315,7 @@ function Restart({ machine, ignore, errors }: At & { machine: Machine }) {
   return (
     <>
       <Cell items={[restart.item, ignore]} errors={errors} />
-      {restart.said}
+      <span className={`${BELOW} flex flex-col gap-1`}>{restart.said}</span>
     </>
   );
 }

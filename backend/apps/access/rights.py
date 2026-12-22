@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
+from django.contrib.auth.models import Group
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
@@ -261,6 +262,27 @@ def orphaned(gone: QuerySet[Grant]) -> QuerySet[Node]:
     return Node.objects.filter(
         parent=None, pk__in=gone.filter(role=Role.OWN).values("node")
     ).exclude(pk__in=living.values("node"))
+
+
+def grantee_of(given) -> dict:
+    """The user, group or everyone that `{kind, id}` names, as a grant's fields: a user is an
+    active one and an id a whole number, given as a number or as its digits."""
+    kind = given.get("kind") if isinstance(given, dict) else None
+    if kind == "everyone":
+        return {"user": None, "group": None}
+    pk = given.get("id") if kind in ("user", "group") else None
+    if isinstance(pk, str) and pk.isascii() and pk.isdigit():
+        pk = int(pk)
+    if type(pk) is int:
+        if kind == "user":
+            found = User.objects.filter(pk=pk, is_active=True).first()
+            if found is not None:
+                return {"user": found, "group": None}
+        else:
+            found = Group.objects.filter(pk=pk).first()
+            if found is not None:
+                return {"user": None, "group": found}
+    raise Refused(400, "invalid_grantee")
 
 
 def grantee(grant: Grant) -> dict:

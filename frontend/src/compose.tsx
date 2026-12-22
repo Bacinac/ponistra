@@ -39,6 +39,8 @@ import { dequeue, queue } from './kept';
 import { reachable, useReachable } from './live';
 import { type Account, accountColor, draftPath, type Person, person } from './mailData';
 import { hold, queueing } from './offline';
+import { sealFailure } from './mailKeys';
+import { sealedFor, SealingLocked, SealingToggles, useSealing } from './mailSeal';
 import { Button, Check, IconButton, Input, LinkButton, Select } from './controls';
 
 export type Way = 'reply' | 'all' | 'forward';
@@ -403,6 +405,8 @@ function ComposeForm({
   const [kept, setKept] = useState<'kept' | Error | null>(null);
   const sending = useRef(false);
   const desktop = useDesktop();
+  const sealing = useSealing(answering?.original);
+  const unsealable = sealing.chosen && (!sealing.unlocked || sealing.pending || offline);
 
   /** Keeps what the user wrote as an unsent message, after whatever keeping went before it. */
   function keep(): Promise<unknown> {
@@ -454,7 +458,7 @@ function ComposeForm({
         files: added.map(({ sha256, name }) => ({ sha256, name })),
       };
       try {
-        if (queueing(reachable())) {
+        if (queueing(reachable()) && !sealing.chosen) {
           await queue({
             key,
             message,
@@ -465,7 +469,19 @@ function ComposeForm({
           });
           return { refused: [], kept: true };
         }
-        const handed = { ...message, unsent: unsentId.current };
+        const unsealed = { ...message, unsent: unsentId.current };
+        const handed = sealing.chosen
+          ? {
+              ...unsealed,
+              sealed: await sealedFor(
+                unsealed,
+                sealing.choice,
+                sender?.address ?? '',
+                [...to, ...cc, ...bcc].map((each) => each.address),
+                sealing.keys,
+              ),
+            }
+          : unsealed;
         await dequeue(key);
         if (at) {
           await postJson('/api/mail/later', { ...handed, at: at.toISOString() });
@@ -515,6 +531,8 @@ function ComposeForm({
     );
   const reshare = (node: string, change: Partial<Shared>) =>
     setShared((kept) => kept.map((each) => (each.node === node ? { ...each, ...change } : each)));
+  const held =
+    send.isPending || attach.isPending || linked.isPending || translation.pending || unsealable;
   const failure = attach.error ?? linked.error ?? send.error ?? translation.failure;
 
   function choose(account: number) {
@@ -769,10 +787,10 @@ function ComposeForm({
             ))}
           </ul>
         )}
-        {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
+        {failure && <p className="text-sm text-danger">{sealFailure(failure, t)}</p>}
         {tooLarge && (
           <Button
-            disabled={linked.isPending || offline}
+            disabled={linked.isPending || offline || sealing.chosen}
             onClick={() => linked.mutate()}
             className="self-start"
           >
@@ -800,6 +818,7 @@ function ComposeForm({
             <MenuItem
               icon={FolderTree}
               label={t('chat.fromDocuments')}
+              disabled={sealing.chosen}
               onSelect={() => setPickingNode(true)}
             />
           </Menu>
@@ -850,23 +869,18 @@ function ComposeForm({
               <Hourglass size={18} aria-hidden />
             </IconButton>
           )}
-          <Button
-            disabled={send.isPending || attach.isPending || linked.isPending || translation.pending}
-            onClick={() => setAskingWhen(true)}
-          >
+          <SealingToggles sealing={sealing} disabled={shared.length > 0 && !sealing.chosen} />
+          <Button disabled={held} onClick={() => setAskingWhen(true)}>
             <Clock size={16} aria-hidden />
             {t('mail.later')}
           </Button>
-          <Button
-            type="submit"
-            disabled={send.isPending || attach.isPending || linked.isPending || translation.pending}
-            tone="primary"
-          >
+          <Button type="submit" disabled={held} tone="primary">
             <Send size={16} aria-hidden />
             {t(send.isPending ? 'mail.sending' : 'mail.send')}
           </Button>
         </div>
       </form>
+      <SealingLocked sealing={sealing} />
       {translation.dialog}
       {askingAwaited && (
         <WhenDialog

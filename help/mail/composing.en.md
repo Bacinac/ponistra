@@ -30,6 +30,12 @@ You write a new message, a reply or a forward in the same form, which keeps what
 3. Paper photographed with a phone is attached as a PDF with {t:mail.scan}, as [Scanning](help:pdf/scan) describes.
 4. You remove an attachment with {t:mail.removeFile}.
 
+### Signing and encrypting
+
+1. When you have a mail key in the vault, {t:mail.sealing.sign} and {t:mail.sealing.encrypt} stand beside {t:mail.later}. Press one or both.
+2. When the vault is locked, the form says {t:mail.sealing.locked} Type the vault's password and press {t:vault.unlock}. Until then {t:mail.send} and {t:mail.later} are disabled.
+3. Press {t:mail.send}.
+
 ### Replying and forwarding
 
 1. In an open message press {t:mail.reply}, {t:mail.replyAll} or {t:mail.forward}.
@@ -52,7 +58,7 @@ Recipient suggestions come from your mail, contacts, colleagues in the installat
 
 The message is sent through the account's server. A link in an application or another page (`mailto:`) opens this form with the fields filled in.
 
-The message form does not offer {t:mail.sealing.sign} or {t:mail.sealing.encrypt}. Replies to encrypted mail are sent without message encryption. Check the quoted text and attachments before sending. See [Encrypted mail](help:mail/encrypted).
+A signed or encrypted message is sealed in the browser with your key for the account it goes from, before it reaches the server. It is encrypted to the key of every recipient, copies and blind copies included, and to your own, so it can also be read in your Sent folder. A reply to an encrypted message starts with {t:mail.sealing.encrypt} pressed. A document from Ponistra cannot go as a link in a sealed message, so {t:chat.fromDocuments} is disabled while sealing is chosen. See [Encrypted mail](help:mail/encrypted).
 
 Without the network, on a device marked to work offline, what you write is saved on the device and the form shows {t:mail.keptOnDevice}. A sent message waits for the network under {t:mail.laterTitle} ([Working offline](help:account/offline)).
 
@@ -61,6 +67,9 @@ Without the network, on a device marked to work offline, what you write is saved
 - {t:mail.imageUnsupported}
 - {t:mail.linkInvalid}
 - If the server refuses some recipients, {t:mail.sentRefused} shows with their addresses. The others have received the message; send it to those refused again after correcting them.
+- When the vault holds no key for the account you send from, it says {t:mail.sealing.noOwnKey} with the address.
+- When a recipient has no key to encrypt to, it says {t:mail.sealing.noKeys} with their addresses. Bring their key as [Encrypted mail](help:mail/encrypted) describes, or send without {t:mail.sealing.encrypt}.
+- A signed or encrypted message cannot be sent without network.
 - {t:mail.sentUnkept} means the message left, but your copy is not in the sent folder.
 - A discarded message cannot be brought back.
 

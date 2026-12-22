@@ -40,7 +40,7 @@ const NEAR = 80;
 // A window's name never takes the meter's room, however long the plan calls it.
 const WINDOWS = 'grid-cols-[fit-content(4.5rem)_minmax(0,1fr)_auto_auto]';
 
-export const HEADING = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
+export const HEADING = 'text-xs font-semibold uppercase tracking-wide text-muted';
 
 function useWhen() {
   const { formatTime, formatShortDay } = useI18n();
@@ -130,7 +130,7 @@ function Measured({
       disabled={!onMeasure || measuring}
       title={t('workspace.limits.measure')}
       aria-busy={measuring}
-      className={`ml-auto rounded text-[11px] text-muted tabular-nums hover:text-accent disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}
+      className={`ml-auto rounded text-xs text-muted tabular-nums hover:text-accent disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}
     >
       {t('workspace.limits.measured')} {at ? when(at) : '–'}
     </button>
@@ -231,7 +231,7 @@ export function AccountLimits({
             <Fragment key={account.id}>
               <h4
                 aria-current={account.active || undefined}
-                className={`col-span-4 flex min-w-0 items-center gap-1 text-[11px] leading-4 font-semibold ${index > 0 ? 'mt-1' : ''} ${account.active ? 'text-ink' : 'text-muted'}`}
+                className={`col-span-4 flex min-w-0 items-center gap-1 text-xs leading-4 font-semibold ${index > 0 ? 'mt-1' : ''} ${account.active ? 'text-ink' : 'text-muted'}`}
               >
                 <button
                   type="button"

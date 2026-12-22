@@ -1,5 +1,5 @@
 FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS node
-RUN npm install -g npm@12.2.2 --no-audit --no-fund
+RUN npm install -g npm@12.2.3 --no-audit --no-fund
 
 FROM node AS deps
 WORKDIR /app
@@ -30,11 +30,19 @@ COPY --from=shots . /shots
 COPY . ./
 RUN npm run build && mkdir /maps && find dist -name '*.map' -exec mv {} /maps/ \;
 
-FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS layer4
+FROM caddy:2-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS layer4
 # Meetings' relay shares 443 with the app through layer4 (S2-2), pinned as it still changes
 # between versions. A commit past v0.1.2: v0.1.2 handed a connection's prefetched bytes to
 # another one (#483), so a proxy keeping connections open got answers to its other requests.
-RUN xcaddy build --with github.com/mholt/caddy-l4@eafc300ef23bcb2a28cc329a18e1e98bcd2b7cee
+# The module cache outlives the layer, so a rebuild downloads only what changed, and a download
+# cut short while parallel builds share the network is tried again rather than failing the gate.
+RUN --mount=type=cache,id=ponistra-gomod,target=/go/pkg/mod \
+    --mount=type=cache,id=ponistra-gobuild,target=/root/.cache/go-build \
+    for attempt in 1 2 3; do \
+        xcaddy build --with github.com/mholt/caddy-l4@eafc300ef23bcb2a28cc329a18e1e98bcd2b7cee \
+            --output /usr/bin/caddy && exit 0; \
+        sleep $((attempt * 10)); \
+    done; exit 1
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy
 COPY --from=layer4 /usr/bin/caddy /usr/bin/caddy

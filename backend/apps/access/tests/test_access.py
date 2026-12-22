@@ -227,6 +227,25 @@ def test_a_document_is_shared_with_a_user_named_by_their_id_as_text(api, ana):
     assert Grant.objects.filter(node=folder, user=ana.user).count() == 1
 
 
+def test_a_grantee_is_an_active_user_or_a_group_named_by_a_whole_number(api, ana):
+    folder = create(api, "folder", "Ponude")
+    sellers = Group.objects.create(name="Prodaja")
+    assert share(api, folder, "read", "group", str(sellers.pk)).status_code == 201
+    gone = User.objects.create_user("gone@example.com", "Kamen-Most-Rijeka-71", is_active=False)
+    for kind, given in [
+        ("user", "x"),
+        ("user", f" {ana.user.pk}"),
+        ("user", float(ana.user.pk)),
+        ("user", True),
+        ("user", None),
+        ("user", gone.pk),
+        ("group", "Prodaja"),
+        ("someone", ana.user.pk),
+    ]:
+        refused = share(api, folder, "read", kind, given)
+        assert (refused.status_code, refused.json()) == (400, {"error": "invalid_grantee"})
+
+
 def test_restoring_into_a_trashed_folder_puts_the_node_on_top_with_its_owners(api, ana):
     folder = create(api, "folder", "Ponude")
     document = create(api, "document", "Cjenik", folder)

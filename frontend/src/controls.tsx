@@ -19,15 +19,14 @@ import {
   sideRow,
   smallField,
   softButton,
+  TOUCH,
+  TOUCH_SQUARE,
 } from './styles';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
 
 const ICON = 'ponistra-command p-1.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-40';
 
-/** The least height of a control: 32 px, and 40 px where a finger presses it (below `sm`). */
-export const TOUCH = 'min-h-10 sm:min-h-8';
-const TOUCH_SQUARE = `${TOUCH} min-w-10 sm:min-w-8`;
 const TOUCH_NARROW = `${TOUCH} min-w-10 sm:min-w-7`;
 
 /** `mini` is a small action beside a line's text, as tall as that text. */

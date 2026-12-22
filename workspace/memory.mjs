@@ -55,8 +55,15 @@ const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
 // The skills of everything, which PONISTRA writes from its records into the folder each engine
 // reads for every project, as its adapter says (engines.mjs). A skill's folder is PONISTRA's while
 // its SKILL.md carries the header it writes; only such a folder or its files are ever removed.
+// Each root's skills are written in the words of the instructions its engine reads: Claude Code's
+// for one that reads CLAUDE.md, those of AGENTS.md for the rest; the first engine of a shared root
+// decides.
 const HOME = 'home';
-const SKILL_ROOTS = [...new Set([...ENGINES.values()].map(({ skills }) => skills))];
+const SKILL_ROOTS = [...ENGINES.values()].reduce(
+  (roots, { skills, agents }) =>
+    roots.some(({ root }) => root === skills) ? roots : [...roots, { root: skills, words: agents ? 'codex' : 'claude' }],
+  [],
+);
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SKILL_PART = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SKILL_DEPTH = 4;
@@ -602,7 +609,7 @@ export const memoryRead = () => {
 // A skill's root, its name and the parts of the path within it, refused unless each is one PONISTRA
 // may write: a root of the engines', a skill's name and at most four plain names below it.
 const skillParts = (file) => {
-  const root = typeof file === 'string' ? SKILL_ROOTS.find((each) => file.startsWith(`${each}/`)) : undefined;
+  const root = typeof file === 'string' ? SKILL_ROOTS.find((each) => file.startsWith(`${each.root}/`))?.root : undefined;
   const [name, ...parts] = root ? file.slice(root.length + 1).split('/') : [];
   if (!root || !SKILL_NAME.test(name ?? '') || parts.length > SKILL_DEPTH || !parts.every((part) => SKILL_PART.test(part)))
     throw new Refusal(400, 'invalid_file');
@@ -652,11 +659,12 @@ const skillFiles = (folder) => {
   return { files, binary };
 };
 
-// Every skill's folder in the engines' roots: whether it is PONISTRA's, and the hash of each of
-// its files of text by its path within it, the rest named as not text.
+// The engines' roots with the words of each, and every skill's folder in them: whether it is
+// PONISTRA's, and the hash of each of its files of text by its path within it, the rest named as
+// not text.
 const skillsListed = () => {
   const skills = [];
-  for (const root of SKILL_ROOTS) {
+  for (const { root } of SKILL_ROOTS) {
     const directory = join(homedir(), root);
     if (!existsSync(directory)) continue;
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -665,7 +673,7 @@ const skillsListed = () => {
       skills.push({ root, name: entry.name, ours: ours(folder), ...skillFiles(folder) });
     }
   }
-  return { skills };
+  return { roots: SKILL_ROOTS, skills };
 };
 
 // Skills' folders or files within them gone, each only within a folder PONISTRA wrote.

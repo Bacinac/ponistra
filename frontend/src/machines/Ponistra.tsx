@@ -17,17 +17,7 @@ import {
 } from './api';
 import type { Guest, LinkState, PonistraLink } from './contract';
 import { NewGuest } from './NewGuest';
-import {
-  card,
-  Fact,
-  Facts,
-  Failure,
-  Loaded,
-  Pill,
-  useFormats,
-  useGuestWords,
-  type Tone,
-} from './parts';
+import { Fact, Facts, Failure, Loaded, Pill, useFormats, useGuestWords, type Tone } from './parts';
 import { Button, Input } from '../controls';
 
 const TONES: Record<LinkState, Tone> = {
@@ -76,64 +66,66 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
   const ready = !!guest && !underway(guest) && guest.status !== 'Error';
   const joinable = ready && !!guest.outputs?.url;
   return (
-    <Headed
-      heading={t('machine.ponistra')}
-      action={
-        local &&
-        (enrolled ? (
-          <ActionsMenu>
-            <MenuItem
-              icon={Unlink}
-              label={t('machine.ponistra.leave')}
-              disabled={leave.isPending}
-              onSelect={() => setLeaving(true)}
-            />
-          </ActionsMenu>
-        ) : (
-          !joinable && (
-            <Button tone="primary" onClick={() => setEnrolling(link.url ?? '')}>
-              {t('machine.ponistra.enroll')}
-            </Button>
-          )
-        ))
-      }
-    >
-      <Facts>
-        <Fact label="machine.state">
-          <span className="flex flex-wrap items-center gap-2">
-            <Pill tone={TONES[link.state]}>{t(STATES[link.state])}</Pill>
-            {link.since && (
-              <span className="text-xs text-muted">
-                {t('machine.ponistra.since')} {format.date(link.since)}
-              </span>
-            )}
-          </span>
-        </Fact>
-        {link.url && (
-          <Fact label="machine.ponistra.url">
-            <a href={link.url} className="text-link hover:underline">
-              {link.url}
-            </a>
+    <>
+      <Headed
+        heading={t('machine.ponistra')}
+        action={
+          local &&
+          (enrolled ? (
+            <ActionsMenu>
+              <MenuItem
+                icon={Unlink}
+                label={t('machine.ponistra.leave')}
+                disabled={leave.isPending}
+                onSelect={() => setLeaving(true)}
+              />
+            </ActionsMenu>
+          ) : (
+            !joinable && (
+              <Button tone="primary" onClick={() => setEnrolling(link.url ?? '')}>
+                {t('machine.ponistra.enroll')}
+              </Button>
+            )
+          ))
+        }
+      >
+        <Facts>
+          <Fact label="machine.state">
+            <span className="flex flex-wrap items-center gap-2">
+              <Pill tone={TONES[link.state]}>{t(STATES[link.state])}</Pill>
+              {link.since && (
+                <span className="text-xs text-muted">
+                  {t('machine.ponistra.since')} {format.date(link.since)}
+                </span>
+              )}
+            </span>
           </Fact>
+          {link.url && (
+            <Fact label="machine.ponistra.url">
+              <a href={link.url} className="text-link hover:underline">
+                {link.url}
+              </a>
+            </Fact>
+          )}
+          {link.enrolled_at && (
+            <Fact label="machine.ponistra.enrolledAt">{format.date(link.enrolled_at)}</Fact>
+          )}
+          {link.error && (
+            <Fact label="machine.ponistra.error">
+              <span className="text-danger">{link.error}</span>
+            </Fact>
+          )}
+        </Facts>
+        {link.recovery_key === 'machine' && (
+          <p role="alert" className="text-sm text-danger">
+            {t('machine.ponistra.keyOnMachine')}
+          </p>
         )}
-        {link.enrolled_at && (
-          <Fact label="machine.ponistra.enrolledAt">{format.date(link.enrolled_at)}</Fact>
+        {link.backup_password === 'machine' && (
+          <p className="text-sm text-muted">{t('machine.ponistra.passwordOnMachine')}</p>
         )}
-        {link.error && (
-          <Fact label="machine.ponistra.error">
-            <span className="text-danger">{link.error}</span>
-          </Fact>
-        )}
-      </Facts>
-      {link.recovery_key === 'machine' && (
-        <p role="alert" className="text-sm text-danger">
-          {t('machine.ponistra.keyOnMachine')}
-        </p>
-      )}
-      {link.backup_password === 'machine' && (
-        <p className="text-sm text-muted">{t('machine.ponistra.passwordOnMachine')}</p>
-      )}
-      <Failure error={leave.error} />
+        <Failure error={leave.error} />
+      </Headed>
       {here && <PonistraHere guest={guest} ready={ready} />}
       {enrolling !== null && <Enroll url={enrolling} onClose={() => setEnrolling(null)} />}
       {leaving && (
@@ -146,7 +138,7 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
           {t('machine.ponistra.leaveText')}
         </ConfirmDialog>
       )}
-    </Headed>
+    </>
   );
 }
 
@@ -171,15 +163,17 @@ function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boole
     </Button>
   );
   return (
-    <section className={card} aria-label={t('machine.ponistra.here')}>
-      <h2 className="text-base font-semibold">{t('machine.ponistra.here')}</h2>
-      {!guest ? (
-        <div>
+    <Headed
+      heading={t('machine.ponistra.here')}
+      action={
+        !guest && (
           <Button tone="primary" onClick={() => setCreating(true)}>
             {t('machine.ponistra.setUp')}
           </Button>
-        </div>
-      ) : !made?.url ? (
+        )
+      }
+    >
+      {!guest ? null : !made?.url ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Link
             to={`../guests/${encodeURIComponent(guest.name)}`}
@@ -219,7 +213,7 @@ function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boole
         </>
       )}
       {creating && <NewGuest preset={PONISTRA_RECIPE} onClose={() => setCreating(false)} />}
-    </section>
+    </Headed>
   );
 }
 

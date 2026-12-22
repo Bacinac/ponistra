@@ -212,6 +212,17 @@ def test_a_location_is_shared_as_a_folder_is(api, ana, spot):
     assert reach.concerned(location["id"]) == {api.user.pk}
 
 
+def test_a_location_is_shared_with_an_active_user_named_by_a_whole_number(api, ana, spot):
+    location = added(api, spot)
+    grants = f"/api/locations/{location['id']}/grants"
+    gone = User.objects.create_user("gone@example.com", "Kamen-Most-Rijeka-71", is_active=False)
+    for given in ("ana", gone.pk, api.user.pk):
+        refused = post(api, grants, {"kind": "user", "id": given, "role": "read"})
+        assert (refused.status_code, refused.json()) == (400, {"error": "invalid_grantee"})
+    shared = post(api, grants, {"kind": "user", "id": str(ana.user.pk), "role": "read"})
+    assert [grant["grantee"]["name"] for grant in shared.json()["grants"]] == ["Ana"]
+
+
 def test_an_administrator_decides_who_adds_locations(api, ana, spot):
     location = added(api, spot)
     Policy.objects.update_or_create(defaults={"locations": Policy.Outside.NOBODY})

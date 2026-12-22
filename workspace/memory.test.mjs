@@ -28,13 +28,18 @@ test('a skill is written into a folder not there yet, and its file is read back'
   assert.deepEqual(read, { text: '<p></p>\n', hash: hashOf('<p></p>\n') });
 });
 
-test('the owners skills are listed with their files, those not of text by name', async () => {
+test('the engines roots are listed with their words, and the owners skills with their files, those not of text by name', async () => {
   const own = join(HOME, '.claude/skills/moja');
   mkdirSync(join(own, '.git'), { recursive: true });
   writeFileSync(join(own, 'SKILL.md'), '---\nname: moja\n---\nMoja.\n');
   writeFileSync(join(own, 'logo.png'), Buffer.from([0x89, 0x50, 0xff, 0xfe]));
   writeFileSync(join(own, '.git', 'HEAD'), 'ref\n');
-  const { skills } = await asked('GET', '/ponistra/memory/skills');
+  const { roots, skills } = await asked('GET', '/ponistra/memory/skills');
+  assert.deepEqual(roots, [
+    { root: '.claude/skills', words: 'claude' },
+    { root: '.agents/skills', words: 'codex' },
+    { root: '.gemini/config/skills', words: 'codex' },
+  ]);
   assert.deepEqual(
     skills.map(({ root, name, ours, files, binary }) => ({ root, name, ours, files: Object.keys(files), binary })),
     [

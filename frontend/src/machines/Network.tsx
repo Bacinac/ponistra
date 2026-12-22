@@ -1,4 +1,4 @@
-import { Activity, Network as NetworkIcon, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
@@ -64,7 +64,6 @@ export function Network() {
         network.error && <Failure error={network.error} />
       )}
       <Headed
-        icon={NetworkIcon}
         heading={t('machine.network.machine')}
         action={
           <Button
@@ -113,14 +112,14 @@ function Carrier() {
   const heading = t('machine.network.losses');
   if (unsupported(history.error))
     return (
-      <Headed icon={Activity} heading={heading}>
+      <Headed heading={heading}>
         <p role="alert" className="text-sm text-danger">
           {t('machine.network.lossesOutdated')}
         </p>
       </Headed>
     );
   return (
-    <Headed icon={Activity} heading={heading}>
+    <Headed heading={heading}>
       <Loaded query={history}>
         {(data) =>
           data.ports.length === 0 ? (
@@ -193,30 +192,35 @@ function Trial({ state }: { state: NetworkState }) {
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   const here = !pending.reach || window.location.hostname === pending.reach;
   return (
-    <section role="status" aria-label={t('machine.network.trial')} className={card}>
-      <h2 className="text-base font-semibold">{t('machine.network.trial')}</h2>
-      <p className="text-sm">{t('machine.network.trialText').replace('{time}', clock)}</p>
-      {!here && (
-        <p className="text-sm">
-          {t('machine.network.reach')}{' '}
-          <a
-            href={`https://${pending.reach}/network`}
-            className="font-medium text-link hover:underline"
-          >
-            {pending.reach}
-          </a>
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button tone="primary" disabled={busy} onClick={() => confirm.mutate(undefined)}>
-          {t('machine.network.confirm')}
-        </Button>
-        <Button disabled={busy} onClick={() => revert.mutate(undefined)}>
-          {t('machine.network.revert')}
-        </Button>
-      </div>
-      <Failure error={confirm.error ?? revert.error} />
-    </section>
+    <div role="status">
+      <Headed
+        heading={t('machine.network.trial')}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button tone="primary" disabled={busy} onClick={() => confirm.mutate(undefined)}>
+              {t('machine.network.confirm')}
+            </Button>
+            <Button disabled={busy} onClick={() => revert.mutate(undefined)}>
+              {t('machine.network.revert')}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm">{t('machine.network.trialText').replace('{time}', clock)}</p>
+        {!here && (
+          <p className="text-sm">
+            {t('machine.network.reach')}{' '}
+            <a
+              href={`https://${pending.reach}/network`}
+              className="font-medium text-link hover:underline"
+            >
+              {pending.reach}
+            </a>
+          </p>
+        )}
+        <Failure error={confirm.error ?? revert.error} />
+      </Headed>
+    </div>
   );
 }
 

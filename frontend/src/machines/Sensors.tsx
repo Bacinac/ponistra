@@ -1,11 +1,10 @@
-import type { ReactNode } from 'react';
 import { CHART_COLORS } from '../editor/colors';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useHardware, useHistory } from './api';
 import type { HardwareState } from './contract';
 import { Plot, Swatch } from './Chart';
-import { card, Meter, table, useFormats } from './parts';
+import { Meter, table, useFormats } from './parts';
 import { Ups } from './Ups';
 
 type Temperature = HardwareState['temperatures'][number];
@@ -63,14 +62,6 @@ export function Sensors() {
   );
 }
 
-function Part({ heading, children }: { heading: string; children: ReactNode }) {
-  return (
-    <div className={card}>
-      <Headed heading={heading}>{children}</Headed>
-    </div>
-  );
-}
-
 function Temperatures({ hardware }: { hardware: HardwareState }) {
   const { t } = useI18n();
   const format = useFormats();
@@ -81,7 +72,7 @@ function Temperatures({ hardware }: { hardware: HardwareState }) {
   const points = history.filter(({ heat }) => heat && drawn.every(({ device }) => device in heat));
   const charted = drawn.length > 0 && points.length > 1;
   return (
-    <Part heading={t('machine.temperatures')}>
+    <Headed heading={t('machine.temperatures')}>
       <ul className="flex flex-col gap-2 text-sm">
         {devices.map((each) => (
           <li key={each.device} className="grid grid-cols-2 items-center gap-3">
@@ -116,7 +107,7 @@ function Temperatures({ hardware }: { hardware: HardwareState }) {
         </summary>
         <SensorTable temperatures={hardware.temperatures} />
       </details>
-    </Part>
+    </Headed>
   );
 }
 
@@ -161,7 +152,7 @@ function SensorParts({ hardware }: { hardware: HardwareState }) {
     <>
       {hardware.temperatures.length > 0 && <Temperatures hardware={hardware} />}
       {hardware.batteries.length > 0 && (
-        <Part heading={t('machine.batteries')}>
+        <Headed heading={t('machine.batteries')}>
           <table className={table}>
             <thead>
               <tr>
@@ -191,7 +182,7 @@ function SensorParts({ hardware }: { hardware: HardwareState }) {
               ))}
             </tbody>
           </table>
-        </Part>
+        </Headed>
       )}
     </>
   );

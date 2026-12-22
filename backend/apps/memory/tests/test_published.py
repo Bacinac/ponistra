@@ -649,3 +649,24 @@ def test_the_skills_of_everything_stand_in_each_engines_home_and_keep_the_owners
     assert recall.read(owner, None, "general", "plan", "page.html")["text"] == "<p>novo</p>\n"
     with pytest.raises(Refused, match="no_file"):
         recall.read(owner, None, "general", "plan", "nema.html")
+
+
+def test_the_skills_of_everything_go_into_the_roots_the_workspace_names_in_their_words(
+    owner, files
+):
+    General.objects.create(owner=owner, published=True)
+    _rule(owner, None, "plan", "Plan; pitaj {{ask}}.", load="topic", kind="skill")
+    files.roots = [
+        {"root": ".claude/skills", "words": "claude"},
+        {"root": ".novi/skills", "words": "codex"},
+    ]
+    assert set(published.published(owner, None)) >= {
+        "~/.claude/skills/plan/SKILL.md",
+        "~/.novi/skills/plan/SKILL.md",
+    }
+    assert "a question at the end" in files.files[("home", ".novi/skills/plan/SKILL.md")]
+    assert ("home", ".agents/skills/plan/SKILL.md") not in files.files
+
+    files.roots = None
+    with pytest.raises(Refused, match="workspace_outdated"):
+        published.published(owner, None)

@@ -1,7 +1,7 @@
 import { Link, matchRoutes, NavLink } from 'react-router';
 import { useI18n } from './i18n';
 import type { HelpResult } from './search';
-import { sideRow } from './styles';
+import { sideRow, TOUCH } from './styles';
 
 export interface HelpSection {
   id: string;
@@ -49,7 +49,9 @@ export function HelpOverview({ sections }: { sections: HelpSection[] }) {
           <ul className="ponistra-help-articles">
             {section.articles.map((article) => (
               <li key={article.id}>
-                <Link to={`/help/${article.id}`}>{article.title}</Link>
+                <Link to={`/help/${article.id}`} className={`${TOUCH} inline-flex items-center`}>
+                  {article.title}
+                </Link>
                 <p>{article.summary}</p>
               </li>
             ))}

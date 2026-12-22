@@ -8,7 +8,7 @@
     "speech.noPerson"
   ],
   "describes": {
-    "frontend/src/voice.tsx#VoiceButton": "847c4f09d1c8",
+    "frontend/src/voice.tsx#VoiceButton": "f8f806f32be1",
     "frontend/src/voice.tsx#VoiceDialog": "e0190a40b6eb",
     "frontend/src/voice.tsx#ConsentDialog": "a71e96485984",
     "frontend/src/voice.tsx#commandsFor": "18b24ffd1e33",

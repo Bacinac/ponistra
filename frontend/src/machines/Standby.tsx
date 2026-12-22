@@ -23,7 +23,7 @@ import {
   type Offered,
 } from './api';
 import type { Standby, StandbyCopy, StandbyMode, Target } from './contract';
-import { card, Fact, Facts, Failure, Loaded, Pill, Problem, table, useFormats } from './parts';
+import { Fact, Facts, Failure, Loaded, Pill, Problem, table, useFormats } from './parts';
 import { Button, Input, Select } from '../controls';
 import { shown } from './names';
 
@@ -70,12 +70,9 @@ export function GuestStandby({ guest }: { guest: string }) {
         // The copy is the guest by now, and only a return makes the one here the guest again.
         const away = standby?.copy === 'runs' || standby?.copy === 'ran';
         return (
-          <section className={card} aria-label={t('machine.standby')}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-semibold">
-                {t('machine.standby')}
-                {standby?.held && <Held reason={standby.held} />}
-              </h2>
+          <Headed
+            heading={t('machine.standby')}
+            action={
               <div className="flex flex-wrap gap-2">
                 {away && (
                   <Button disabled={back.isPending} onClick={() => setReturning(true)}>
@@ -87,7 +84,13 @@ export function GuestStandby({ guest }: { guest: string }) {
                 )}
                 <Button onClick={() => setEditing(true)}>{t('machine.standby.edit')}</Button>
               </div>
-            </div>
+            }
+          >
+            {standby?.held && (
+              <div>
+                <Held reason={standby.held} />
+              </div>
+            )}
             {standby && (
               <Facts>
                 <Fact label="machine.standby.target">{standby.target}</Fact>
@@ -157,7 +160,7 @@ export function GuestStandby({ guest }: { guest: string }) {
                 <Failure error={remove.error} />
               </ConfirmDialog>
             )}
-          </section>
+          </Headed>
         );
       }}
     </Loaded>

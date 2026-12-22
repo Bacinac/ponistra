@@ -441,6 +441,7 @@ test('a message said to someone opens written to them, from the account they are
         unanswered: [],
       }),
       'GET /api/mail/sender': () => ({ account: 2 }),
+      'GET /api/mail/keys': () => ({ keys: [] }),
       'POST /api/mail/unsent': () => ({ id: 1 }),
       'GET /api/mail/accounts': () => ({
         mailboxes: [],

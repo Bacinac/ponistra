@@ -66,16 +66,11 @@ IGNORED = (
     ANTIGRAVITY_RULES,
     *(f"{folder}/{PREFIX}*" for folder in SKILLS.values()),
 )
-# The skills of everything stand in the home, where each engine looks for those of every folder:
-# Claude Code in ~/.claude/skills, Codex in ~/.agents/skills and Antigravity's CLI in
-# ~/.gemini/config/skills, which its app shares. A skill's folder there is ours by the header of
-# its SKILL.md; one of the owner's own is replaced only while it is still what the import took.
+# The skills of everything stand in the home, in the root each engine looks in for those of every
+# folder, which the workspace names with the words of each (`home_listed`). A skill's folder there
+# is ours by the header of its SKILL.md; one of the owner's own is replaced only while it is still
+# what the import took.
 HOME = "home"
-HOME_SKILLS = (
-    (".claude/skills", "claude"),
-    (".agents/skills", "codex"),
-    (".gemini/config/skills", "codex"),
-)
 # Agent Skills hold a skill's name to 64 characters and its description to 1,024.
 SKILL_SAID = 1024
 TIERS = ((100, "Hard limits"), (50, "Working rules"), (-101, "Further rules"))
@@ -280,8 +275,18 @@ def _skill_files(folder: str, skills: str, tool: str, record: Record, name: str)
     ]
 
 
-def targets(owner, scope: Scope | None) -> list[Target]:
-    """The instruction files the records give a project, a host or (no scope) everything."""
+def home_listed() -> dict:
+    """The engines' roots of skills in the home with the words of each, and the skills in them,
+    as the workspace lists them; a workspace a release behind names no roots."""
+    listed = async_to_sync(asked)("GET", "memory/skills")
+    if "roots" not in listed:
+        raise Refused(409, "workspace_outdated")
+    return listed
+
+
+def targets(owner, scope: Scope | None, roots: list[dict] | None = None) -> list[Target]:
+    """The instruction files the records give a project, a host or (no scope) everything, the
+    skills of everything into the home's `roots`, those the workspace lists unless given."""
     files = _given(owner.pk, None, LOCAL)
     if scope is None:
         made = [
@@ -298,8 +303,8 @@ def targets(owner, scope: Scope | None) -> list[Target]:
             for tool, path in GLOBAL_FILES.items()
         ]
         for record in _topics(files, [None]):
-            for skills, tool in HOME_SKILLS:
-                made += _skill_files(HOME, skills, tool, record, skill_name(record))
+            for each in roots if roots is not None else home_listed()["roots"]:
+                made += _skill_files(HOME, each["root"], each["words"], record, skill_name(record))
         return made
     if not scope.folder:
         return []
@@ -565,19 +570,17 @@ def folder_hash(files: dict[str, str]) -> str:
     ).hexdigest()
 
 
-def _home_published(owner_id: int, made: list[Target]) -> list[str]:
+def _home_published(owner_id: int, made: list[Target], listed_now: dict) -> list[str]:
     """The skills of everything written into the home, each skill's SKILL.md first, as it makes
     the folder ours; the files of ours no longer made removed. A folder of the owner's own that
     the import did not take as it is now stays, and is named in the refusal once the rest is
     written."""
-    listed = {
-        f"{each['root']}/{each['name']}": each
-        for each in async_to_sync(asked)("GET", "memory/skills")["skills"]
-    }
+    roots = [each["root"] for each in listed_now["roots"]]
+    listed = {f"{each['root']}/{each['name']}": each for each in listed_now["skills"]}
     taken = dict(Imported.objects.filter(owner_id=owner_id, store=HOME).values_list("file", "hash"))
     by_folder: dict[str, list[Target]] = {}
     for target in made:
-        by_folder.setdefault(_folder_of(target.path), []).append(target)
+        by_folder.setdefault(_folder_of(target.path, roots), []).append(target)
     changed, kept, gone = [], [], []
     for folder, targets_of in by_folder.items():
         now = listed.get(folder)
@@ -595,9 +598,9 @@ def _home_published(owner_id: int, made: list[Target]) -> list[str]:
     return changed + [f"~/{path}" for path in gone]
 
 
-def _folder_of(path: str) -> str:
+def _folder_of(path: str, roots: list[str]) -> str:
     """The skill's folder in the home a published path lies in: its root and the skill's name."""
-    root = next(skills for skills, _ in HOME_SKILLS if path.startswith(skills + "/"))
+    root = next(root for root in roots if path.startswith(root + "/"))
     return f"{root}/{path.removeprefix(root + '/').split('/')[0]}"
 
 
@@ -613,12 +616,13 @@ def published(owner, scope: Scope | None) -> list[str]:
     """The scope's instruction files written from its records, those that changed or went named."""
     if not publishes(owner.pk, scope):
         raise Refused(409, "not_published")
-    made = targets(owner, scope)
+    listed = home_listed() if scope is None else None
+    made = targets(owner, scope, listed and listed["roots"])
     if scope is None:
         written = [target for target in made if target.folder == GLOBAL]
         changed = [f"{target.folder}/{target.path}" for target in written if _written(target)]
         return changed + _home_published(
-            owner.pk, [target for target in made if target.folder == HOME]
+            owner.pk, [target for target in made if target.folder == HOME], listed
         )
     if scope.kind != Scope.Kind.PROJECT or not scope.folder:
         return [f"{target.folder}/{target.path}" for target in made if _written(target)]

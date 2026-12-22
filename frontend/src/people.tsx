@@ -42,15 +42,14 @@ export function reaches(grantee: Grantee, person: Person | undefined): boolean {
   return person.groups.includes(grantee.id!);
 }
 
-export function Badge({ grantee, small }: { grantee: Grantee; small?: boolean }) {
-  const size = small ? 'size-6 text-[0.625rem]' : 'size-8 text-xs';
+export function Badge({ grantee }: { grantee: Grantee }) {
   const shape = grantee.kind === 'user' ? 'rounded-full' : 'rounded';
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center bg-selected font-semibold text-ink ${size} ${shape}`}
+      className={`flex shrink-0 items-center justify-center bg-selected size-8 text-xs font-semibold text-ink ${shape}`}
     >
-      {grantee.kind === 'everyone' ? <Globe size={small ? 12 : 16} /> : initials(grantee.name!)}
+      {grantee.kind === 'everyone' ? <Globe size={16} /> : initials(grantee.name!)}
     </span>
   );
 }

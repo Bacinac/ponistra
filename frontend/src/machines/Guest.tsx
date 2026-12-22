@@ -32,17 +32,7 @@ import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestRename, statusTone } from './Guests';
 import { Load, guestPoints } from './Load';
 import { shown } from './names';
-import {
-  card,
-  Fact,
-  Facts,
-  Failure,
-  Loaded,
-  Pill,
-  Problem,
-  useFormats,
-  useGuestWords,
-} from './parts';
+import { Fact, Facts, Failure, Loaded, Pill, Problem, useFormats, useGuestWords } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
 import { MemoryUsed, Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
@@ -198,7 +188,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
   return (
     <>
       {renaming && <GuestRename guest={guest} onClose={() => setRenaming(false)} />}
-      <section className={card} aria-label={shown(guest)}>
+      <section aria-label={shown(guest)} className="flex min-w-0 flex-col gap-4">
         <PageHead
           nested
           title={shown(guest)}

@@ -20,7 +20,7 @@
   ],
   "describes": {
     "frontend/src/machines/Backups.tsx#BackupParts": "b5dbb954e066",
-    "frontend/src/machines/Backups.tsx#GuestBackup": "c6ed5b275827",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "505fcd782b03",
     "frontend/src/machines/Backups.tsx#CopyList": "7888d49c00aa",
     "frontend/src/machines/BackupRule.tsx#RuleForm": "2483eb0b776f",
     "frontend/src/machines/Covered.tsx#CoveredList": "7f1cc59afacb",

@@ -198,22 +198,47 @@ def when(snapshot: dict) -> datetime:
 
 def found(host: str, *ids: str, env: dict | None = None, options: tuple = ()) -> list[dict]:
     """restic's own record of the snapshots a host took, oldest first."""
+    if ids or env is not None or options:
+        listed = _listed(ids or (f"--host={host}",), env, options, absent=not ids)
+    else:
+        listed = _local()
+    return sorted((snapshot for snapshot in listed if snapshot["hostname"] == host), key=when)
+
+
+def _listed(
+    selected: tuple[str, ...], env: dict | None = None, options: tuple = (), absent: bool = True
+) -> list:
     # Read without a lock, so a listing does not wait for a prune. restic refuses a host filter
-    # beside explicit ids, so the ids' host is checked here.
+    # beside explicit ids, so the ids' host is checked by the caller.
     listed = subprocess.run(
-        ["restic", "--no-lock", *options, "snapshots", "--json", *(ids or (f"--host={host}",))],
+        ["restic", "--no-lock", *options, "snapshots", "--json", *selected],
         capture_output=True,
         text=True,
         env=env,
     )
-    if listed.returncode == NO_REPOSITORY and not ids:
+    if listed.returncode == NO_REPOSITORY and absent:
         return []
     if listed.returncode:
         raise Failed(f"restic snapshots: {listed.stderr.strip()}")
-    taken = [
-        snapshot for snapshot in json.loads(listed.stdout or "[]") if snapshot["hostname"] == host
-    ]
-    return sorted(taken, key=when)
+    return json.loads(listed.stdout or "[]")
+
+
+# The local repository's snapshots as last listed, by the names of its snapshot files: restic
+# writes each snapshot once, under the hash of its content, so the same names are the same
+# snapshots, whoever took or forgot them since.
+_kept: tuple[tuple, list] | None = None
+
+
+def _local() -> list:
+    global _kept
+    root = Path(os.environ["RESTIC_REPOSITORY"])
+    try:
+        names = (root, frozenset(os.listdir(root / "snapshots")))
+    except FileNotFoundError:
+        return _listed(())
+    if _kept is None or _kept[0] != names:
+        _kept = (names, _listed(()))
+    return _kept[1]
 
 
 def snapshots(*ids: str) -> list[dict]:

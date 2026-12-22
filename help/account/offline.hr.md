@@ -46,7 +46,7 @@ Iz pošte uređaj sprema vaše račune, prvu stranicu svake mape, poruke iz zadn
 
 Poruka napisana bez mreže odlazi kroz isti red kao [poruke poslane kasnije](help:mail/later) i odlazi samo jednom, i kad se veza prekine usred predaje. Ako je poslužitelj odbije, pod {t:mail.laterTitle} piše razlog, a u izborniku poruke ili na traci odabira možete odabrati {t:mail.queuedAgain} ili {t:mail.discard}.
 
-Bez mreže je onemogućeno sve što obavlja poslužitelj: pretraživanje (u polju za pretraživanje piše {t:offline.needed}), radnje i AI nad dokumentom, novi dokument, nova bilješka, premještanje, preimenovanje i brisanje u mapama te u pošti premještanje, brisanje, oznake, odgoda, čekanje odgovora, reakcije, pravila, postavke računa, prilaganje datoteka s računala, skeniranje i slike u tekstu poruke. Omogućuje se samo od sebe čim se veza s poslužiteljem vrati.
+Bez mreže je onemogućeno sve što obavlja poslužitelj: pretraživanje (u polju za pretraživanje piše {t:offline.needed}), radnje i AI nad dokumentom, novi dokument, nova bilješka, premještanje, preimenovanje i brisanje u mapama te u pošti premještanje, brisanje, oznake, odgoda, čekanje odgovora, reakcije, pravila, postavke računa, prilaganje datoteka s računala, skeniranje, slike u tekstu poruke te slanje poruke s odabranim {t:mail.sealing.sign} ili {t:mail.sealing.encrypt}; bez njih poruka čeka u redu kao i inače. Omogućuje se samo od sebe čim se veza s poslužiteljem vrati.
 
 U popisu prijavljenih uređaja uređaj koji čuva dokumente nosi oznaku {t:offline.marked}, pa i vi i administrator vidite gdje postoje kopije.
 

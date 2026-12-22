@@ -48,6 +48,7 @@ import {
 } from './tree';
 import { idIn } from './address';
 import { Button, IconButton } from './controls';
+import { TOUCH } from './styles';
 
 /** A folder shown in a pane: the source it lies in, by key, and its path there. */
 interface Pane {
@@ -680,7 +681,7 @@ export function FilesPage() {
                         type="button"
                         aria-current={index === tabs.current || undefined}
                         onClick={() => showTab(index)}
-                        className="min-w-0 truncate px-2 py-1"
+                        className={`${TOUCH} min-w-0 truncate px-2 py-1`}
                       >
                         {name ?? pane.source}
                       </button>

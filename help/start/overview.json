@@ -8,15 +8,15 @@
     "chat.unread"
   ],
   "describes": {
-    "frontend/src/frame.tsx#Shell": "a805ec4b4792",
+    "frontend/src/frame.tsx#Shell": "86b3acc9614d",
     "frontend/src/frame.tsx#Rail": "ddc5596f43ef",
     "frontend/src/frame.tsx#NextUp": "3101d861dfaf",
-    "frontend/src/frame.tsx#UserMenu": "cd8b4288fc1a",
+    "frontend/src/frame.tsx#UserMenu": "516c72be1772",
     "frontend/src/frame.tsx#FolderTree": "8dd4b41f8f58",
-    "frontend/src/frame.tsx#Frame": "b1fff49b0a7b",
+    "frontend/src/frame.tsx#Frame": "75d7e0d23682",
     "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
     "frontend/src/split.tsx#Splitter": "4e0f68188d22",
     "frontend/src/split.tsx#useWidth": "fce6f8d49e32",
-    "frontend/src/about.tsx#VersionButton": "9cd00ec941af"
+    "frontend/src/about.tsx#VersionButton": "8a8ce3b204e0"
   }
 }

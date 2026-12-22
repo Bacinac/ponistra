@@ -33,6 +33,18 @@
 	}
 }
 
+(backend) {
+	header_up X-Forwarded-For {client_ip}
+	header_up -CF-Connecting-IP
+}
+
+# While an update starts the backend again, a request waits for it instead of failing in the
+# page's hands: a new backend took 42 s to listen on production (1.0.338).
+(waits) {
+	lb_try_duration 90s
+	lb_try_interval 250ms
+}
+
 (app) {
 	encode zstd gzip
 	# The backend's own answers keep what they set; a browser takes HSTS only
@@ -47,9 +59,15 @@
 		request_body {
 			max_size 100MB
 		}
+		# The page learns from these two at once that the server cannot be reached, and says so;
+		# waiting on them would leave a page opened meanwhile blank for minutes.
+		@reached path /api/live /api/auth/session
+		reverse_proxy @reached backend:8030 {
+			import backend
+		}
 		reverse_proxy backend:8030 {
-			header_up X-Forwarded-For {client_ip}
-			header_up -CF-Connecting-IP
+			import waits
+			import backend
 		}
 	}
 	@dav path /dav /dav/* /.well-known/carddav /.well-known/caldav /.well-known/oauth-*
@@ -58,8 +76,8 @@
 			max_size 20MB
 		}
 		reverse_proxy backend:8030 {
-			header_up X-Forwarded-For {client_ip}
-			header_up -CF-Connecting-IP
+			import waits
+			import backend
 		}
 	}
 	# The phone app's shelf: a file that is missing is missing, not the app's page, and the tunnel
@@ -82,7 +100,25 @@
 		# vault's Argon2 and PDF.js's decoders.
 		header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
 		header *.webmanifest Content-Type application/manifest+json
-		try_files {path} /index.html
+		# A built file is named by its content and never changes; everything else, the app's page
+		# first, is asked of the server each time, or a browser keeps a page a release behind.
+		# Only a built file that exists is kept: a page asking for one of an older release gets
+		# 404, not the app's page in its place.
+		@built {
+			path /assets/*
+			file
+		}
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		@asked not {
+			path /assets/*
+			file
+		}
+		header @asked Cache-Control no-cache
+		@page {
+			not path /assets/*
+			not file
+		}
+		rewrite @page /index.html
 		file_server
 	}
 }

@@ -17,7 +17,7 @@
     "frontend/src/vault/page.tsx#CollectionLink": "4a88d4a6ce31",
     "frontend/src/vault/page.tsx#VaultOpen": "d404acc4eca7",
     "frontend/src/access.tsx#AddGrant": "d2e3e910ceca",
-    "backend/apps/vault/views.py#members": "a1eb20f51add",
+    "backend/apps/vault/views.py#members": "432e5cfc91fa",
     "backend/apps/vault/views.py#member": "6d6a78b9f91f",
     "backend/apps/vault/views.py#keys": "6780f5d823ce",
     "backend/apps/vault/views.py#logged": "1e8a0ad3a3fd",

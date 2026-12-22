@@ -142,7 +142,7 @@ export function Audience({ node }: { node: ListedNode }) {
       ) : (
         <>
           {others.slice(0, 3).map((who) => (
-            <Badge key={`${who.kind}-${who.id}`} grantee={who} small />
+            <Badge key={`${who.kind}-${who.id}`} grantee={who} />
           ))}
           {others.length > 3 && `+${formatNumber(others.length - 3)}`}
         </>

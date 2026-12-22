@@ -10,7 +10,7 @@ from django.core.management import CommandError, call_command
 from apps.memory import importing, ledger
 from apps.memory.models import General, Imported, Link, Record, Revision, Scope
 from apps.memory.records import ranked, standing
-from apps.memory.tests.workspace import skills_of
+from apps.memory.tests.workspace import HOME_ROOTS, skills_of
 
 pytestmark = pytest.mark.django_db
 
@@ -92,7 +92,7 @@ class Workspace:
             text = self.files.get((asked["store"], asked["file"]))
             return httpx2.Response(200, json={"text": text, "hash": ledger.hash_of(text)})
         if path == "memory/skills":
-            return httpx2.Response(200, json={"skills": skills_of(self.files)})
+            return httpx2.Response(200, json={"roots": HOME_ROOTS, "skills": skills_of(self.files)})
         if path == "files/read":
             text = self.folders.get(asked["folder"])
             if text is None:

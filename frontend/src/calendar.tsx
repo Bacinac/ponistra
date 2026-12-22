@@ -81,6 +81,7 @@ import { BoxContext, inBox, type Person, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { same } from './same';
 import { Button, Check, IconButton, Input, LinkButton, Radio, TextArea } from './controls';
+import { TOUCH, TOUCH_SQUARE } from './styles';
 
 export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
 export type View = (typeof VIEWS)[number];
@@ -333,7 +334,7 @@ function CalendarShown() {
                   type="button"
                   aria-pressed={each === view}
                   onClick={() => go(each, day)}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-ink aria-pressed:bg-selected sm:px-3 aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm"
+                  className={`${TOUCH} flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-ink aria-pressed:bg-selected sm:px-3 aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm`}
                 >
                   <Icon size={16} aria-hidden className="hidden sm:block" />
                   {t(`calendar.view.${each}`)}
@@ -663,7 +664,7 @@ export function MiniMonth({ day, view }: { day: string; view: View }) {
           <ChevronRight size={14} aria-hidden />
         </IconButton>
       </div>
-      <div className="grid grid-cols-7 text-center text-[0.65rem] text-muted">
+      <div className="grid grid-cols-7 text-center text-xs text-muted">
         {weekdays.map((each, index) => (
           <span key={index}>{each}</span>
         ))}
@@ -674,7 +675,7 @@ export function MiniMonth({ day, view }: { day: string; view: View }) {
             key={each}
             to={inBox(`/calendar/${view}/${each}`, box)}
             aria-current={each === day ? 'date' : undefined}
-            className={`flex h-6 items-center justify-center rounded-full text-xs hover:bg-hover aria-[current=date]:bg-accent aria-[current=date]:text-on-accent ${
+            className={`${TOUCH} flex items-center justify-center rounded-full text-xs hover:bg-hover aria-[current=date]:bg-accent aria-[current=date]:text-on-accent ${
               each === today && each !== day
                 ? 'font-bold text-link'
                 : monthOf(each) !== month
@@ -709,8 +710,10 @@ function Chip({
   const time = occurrence.all_day ? '' : formatTime(new Date(occurrence.start));
   const cancelled = occurrence.status === 'cancelled';
   return (
+    // data-dense: the calendar's grid sets this height, not a control's least size.
     <button
       type="button"
+      data-dense
       onClick={() => onOpen(occurrence)}
       title={occurrence.summary}
       className={`flex w-full min-w-0 items-center gap-1 rounded px-1 text-left text-xs hover:bg-hover ${
@@ -832,7 +835,7 @@ function Month({
                 type="button"
                 onClick={() => onDay(each)}
                 aria-label={formatDay(fromDay(each))}
-                className={`grid size-6 shrink-0 place-items-center self-start rounded-full text-xs tabular-nums hover:bg-hover ${
+                className={`${TOUCH_SQUARE} grid shrink-0 place-items-center self-start rounded-full text-xs tabular-nums hover:bg-hover ${
                   each === today
                     ? 'bg-accent font-semibold text-on-accent'
                     : off.has(each)
@@ -852,7 +855,12 @@ function Month({
                 />
               ))}
               {more > 0 && (
-                <LinkButton onClick={() => onDay(each)} className="self-start px-1 text-xs" inText>
+                <LinkButton
+                  data-dense
+                  onClick={() => onDay(each)}
+                  className="self-start px-1 text-xs"
+                  inText
+                >
                   +{more}
                 </LinkButton>
               )}
@@ -1042,7 +1050,7 @@ function Week({
             <button
               type="button"
               onClick={() => onDay(each)}
-              className="flex items-center gap-1 self-start rounded px-1 text-sm hover:bg-hover"
+              className={`${TOUCH} flex items-center gap-1 self-start rounded px-1 text-sm hover:bg-hover`}
             >
               <span className={off.has(each) ? 'text-day-off-ink' : 'text-muted'}>
                 {weekday.format(fromDay(each))}
@@ -1072,7 +1080,7 @@ function Week({
             <button
               type="button"
               onClick={() => onCreate(each, undefined, true)}
-              className="self-start px-1 text-xs text-muted hover:text-link"
+              className={`${TOUCH} self-start px-1 text-xs text-muted hover:text-link`}
             >
               {t('calendar.addAllDay')}
             </button>
@@ -1093,7 +1101,7 @@ function Week({
             {HOURS.map((hour) => (
               <span
                 key={hour}
-                className="absolute right-1 -translate-y-1/2 text-[0.65rem] text-muted"
+                className="absolute right-1 -translate-y-1/2 text-xs text-muted"
                 style={{ top: hour * HOUR }}
               >
                 {hour === 0 ? '' : formatTime(new Date(2000, 0, 1, hour))}
@@ -1136,9 +1144,11 @@ function Week({
                     backgroundColor: `color-mix(in srgb, ${color} 12%, var(--raised))`,
                   };
                   return (
+                    // data-dense: the block is as tall as the event is long, not a control's least size.
                     <button
                       key={`${occurrence.event}:${occurrence.recurrence_id ?? ''}`}
                       type="button"
+                      data-dense
                       onClick={() => onOpen(occurrence)}
                       title={occurrence.summary}
                       style={style}

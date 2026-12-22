@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { Alerts } from './Alerts';
 import {
@@ -14,7 +15,7 @@ import type { Guest } from './contract';
 import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
 import { shown as shownAs } from './names';
-import { card, Fact, Facts, Failure, Loaded, Pill, useFormats, useGuestWords } from './parts';
+import { Fact, Facts, Failure, Loaded, Pill, useFormats, useGuestWords } from './parts';
 import { Sampled } from './Pressure';
 import { Outdated } from './Resources';
 import { useSlots } from './slots';
@@ -28,7 +29,7 @@ export function Overview() {
   const history = useHistory('90m');
   const { failedContainers } = useSlots();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <Loaded query={machine}>
         {({ hardware, os }) => (
           <>
@@ -61,17 +62,15 @@ function Allotted() {
   const usage = useGuestUsage();
   if (unsupported(usage.error))
     return (
-      <section className={card} aria-label={t('machine.allotted')}>
-        <h2 className="text-base font-semibold">{t('machine.allotted')}</h2>
+      <Headed heading={t('machine.allotted')}>
         <Outdated />
-      </section>
+      </Headed>
     );
   if (!usage.data) return <Failure error={usage.error} />;
   const { cpu, memory } = usage.data;
   const over = <Pill tone="bad">{t('machine.allotted.over')}</Pill>;
   return (
-    <section className={card} aria-label={t('machine.allotted')}>
-      <h2 className="text-base font-semibold">{t('machine.allotted')}</h2>
+    <Headed heading={t('machine.allotted')}>
       <Facts>
         <Fact label="machine.resource.cpu">
           <span className="flex flex-wrap items-center gap-2 tabular-nums">
@@ -93,7 +92,7 @@ function Allotted() {
           </span>
         </Fact>
       </Facts>
-    </section>
+    </Headed>
   );
 }
 
@@ -113,8 +112,7 @@ function DownGuests() {
   const shown = guests.data.filter(down);
   if (shown.length === 0) return null;
   return (
-    <section className={card} aria-label={t('machine.guests.down')}>
-      <h2 className="text-base font-semibold">{t('machine.guests.down')}</h2>
+    <Headed heading={t('machine.guests.down')}>
       <ul className="flex flex-col gap-2 text-sm">
         {shown.map((guest) => {
           const held = standbys.data?.find((each) => each.guest === guest.name)?.held;
@@ -133,6 +131,6 @@ function DownGuests() {
           );
         })}
       </ul>
-    </section>
+    </Headed>
   );
 }

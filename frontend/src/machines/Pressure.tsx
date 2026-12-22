@@ -19,7 +19,6 @@ import { Chart } from './Chart';
 import { Outdated } from './Resources';
 import {
   amount,
-  card,
   Fact,
   Facts,
   Loaded,
@@ -76,11 +75,10 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
   const { machine } = now;
   return (
     <>
-      <section className={card} aria-label={t('machine.pressure.causes')}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{t('machine.pressure.causes')}</h2>
-          <span className="text-xs text-muted">{format.date(now.at)}</span>
-        </div>
+      <Headed
+        heading={t('machine.pressure.causes')}
+        action={<span className="text-xs text-muted">{format.date(now.at)}</span>}
+      >
         {now.causes.length === 0 ? (
           <p className="text-sm text-muted">{t('machine.pressure.calm')}</p>
         ) : (
@@ -97,7 +95,7 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
             ))}
           </ul>
         )}
-      </section>
+      </Headed>
       <Headed heading={t('machine.pressure.lastMinute')}>
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 text-sm">
           {(

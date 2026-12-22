@@ -30,6 +30,12 @@ Novu poruku, odgovor ili prosljeđivanje pišete u istom obrascu, koji sam čuva
 3. Papir snimljen mobitelom prilažete kao PDF pomoću {t:mail.scan}, kako opisuje [Skeniranje](help:pdf/scan).
 4. Privitak uklanjate pomoću {t:mail.removeFile}.
 
+### Potpisivanje i šifriranje
+
+1. Kad u sefu imate ključ pošte, uz {t:mail.later} stoje {t:mail.sealing.sign} i {t:mail.sealing.encrypt}. Pritisnite jedno ili oboje.
+2. Kad je sef zaključan, obrazac piše {t:mail.sealing.locked} Upišite lozinku sefa i pritisnite {t:vault.unlock}. Dotad su {t:mail.send} i {t:mail.later} onemogućeni.
+3. Pritisnite {t:mail.send}.
+
 ### Odgovor i prosljeđivanje
 
 1. U otvorenoj poruci pritisnite {t:mail.reply}, {t:mail.replyAll} ili {t:mail.forward}.
@@ -52,7 +58,7 @@ Prijedlozi primatelja dolaze iz vaše pošte, kontakata, kolega u instalaciji i 
 
 Poruka se šalje kroz poslužitelj računa. Poveznica u poruci iz aplikacije ili druge stranice (`mailto:`) otvara ovaj obrazac s popunjenim poljima.
 
-Obrazac poruke ne nudi {t:mail.sealing.sign} ni {t:mail.sealing.encrypt}. Odgovor na šifriranu poruku šalje se bez šifriranja sadržaja. Prije slanja provjerite citirani tekst i privitke. Više u [Šifrirana pošta](help:mail/encrypted).
+Potpisana ili šifrirana poruka pečati se u pregledniku Vašim ključem za račun s kojeg odlazi, prije nego što stigne na poslužitelj. Šifrira se ključem svakog primatelja, uključujući kopije i skrivene kopije, i Vašim, pa se može pročitati i u mapi poslane pošte. Odgovor na šifriranu poruku počinje s pritisnutim {t:mail.sealing.encrypt}. Dokument iz Ponistre ne može otići kao poveznica u zapečaćenoj poruci, pa je {t:chat.fromDocuments} onemogućeno dok je pečaćenje odabrano. Više u [Šifrirana pošta](help:mail/encrypted).
 
 Bez mreže, na uređaju označenom za rad bez mreže, ono što pišete sprema se na uređaj, a obrazac prikazuje {t:mail.keptOnDevice}. Poslana poruka čeka mrežu pod {t:mail.laterTitle} ([Rad bez mreže](help:account/offline)).
 
@@ -61,6 +67,9 @@ Bez mreže, na uređaju označenom za rad bez mreže, ono što pišete sprema se
 - {t:mail.imageUnsupported}
 - {t:mail.linkInvalid}
 - Ako poslužitelj odbije neke primatelje, prikazuje se {t:mail.sentRefused} s njihovim adresama. Ostali su poruku primili; pošaljite je odbijenima ponovno nakon ispravka.
+- Kad u sefu nema ključa za račun s kojeg šaljete, piše {t:mail.sealing.noOwnKey} s adresom.
+- Kad primatelj nema ključ za šifriranje, piše {t:mail.sealing.noKeys} s njegovim adresama. Dodajte njegov ključ kako opisuje [Šifrirana pošta](help:mail/encrypted) ili pošaljite bez {t:mail.sealing.encrypt}.
+- Potpisana ili šifrirana poruka ne može se poslati bez mreže.
 - {t:mail.sentUnkept} znači da je poruka otišla, ali se u mapi poslane pošte ne nalazi vaša kopija.
 - Odbačena poruka ne može se vratiti.
 

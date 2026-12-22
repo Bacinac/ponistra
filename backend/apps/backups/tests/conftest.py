@@ -44,6 +44,8 @@ def repository(tmp_path, monkeypatch, settings):
     revision = tmp_path / "revision.json"
     revision.write_text(json.dumps({"version": "0.1.99"}))
     settings.REVISION_FILE = revision
+    settings.WORKSPACE = ""
+    settings.WORKSPACE_ROOT = tmp_path / "workspace"
     spool = tmp_path / "wal"
     spool.mkdir()
     monkeypatch.setattr(backups, "SPOOL", spool)

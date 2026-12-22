@@ -241,6 +241,28 @@ def test_between_snapshots_the_newest_holding_each_oldest_segment_is_kept(reposi
     assert len(backups.found(backups.BETWEEN)) == 2
 
 
+def test_the_snapshots_are_listed_again_only_when_the_repository_holds_others(
+    repository, monkeypatch
+):
+    (repository / "000000010000000000000001.gz").write_bytes(b"one")
+    backups.between()
+    listings = []
+    listed = backups._listed
+
+    def counted(*given, **named):
+        listings.append(given)
+        return listed(*given, **named)
+
+    monkeypatch.setattr(backups, "_listed", counted)
+    monkeypatch.setattr(backups, "_kept", None)
+    [taken] = backups.found(backups.BETWEEN)
+    assert backups.found(backups.HOST) == []
+    assert len(listings) == 1
+    (repository / "000000010000000000000002.gz").write_bytes(b"two")
+    backups.between()
+    assert backups.found(backups.BETWEEN)[-1]["id"] != taken["id"]
+
+
 def test_a_segment_waiting_to_be_taken_makes_the_archive_late(repository):
     segment = repository / "000000010000000000000001.gz"
     segment.write_bytes(b"")
@@ -257,13 +279,11 @@ def test_a_segment_waiting_to_be_taken_makes_the_archive_late(repository):
 
 
 def test_the_code_workspace_kept_here_is_in_the_snapshot_and_comes_back_with_a_restore(
-    settings, tmp_path, into
+    settings, into
 ):
-    settings.WORKSPACE_ROOT = tmp_path / "workspace"
     kept = settings.WORKSPACE_ROOT / "projekt" / "main.py"
     kept.parent.mkdir(parents=True)
     kept.write_text("print(1)\n")
-    settings.WORKSPACE = ""
     assert str(kept) not in listed(backups.backup())
     settings.WORKSPACE = "ivo@example.com"
     settings.WORKSPACE_URL = "https://code.example.com"

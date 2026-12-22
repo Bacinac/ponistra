@@ -10,6 +10,11 @@ Ponistra opens encrypted messages with a key in your vault and checks signatures
 2. When the vault is locked, it says {t:mail.sealed.locked} Type the vault's password and press {t:vault.unlock}, or unlock it with a passkey.
 3. The message opens with its text, images and attachments. Press an attachment's name to save it.
 
+### Sending a signed or encrypted message
+
+1. In the message form press {t:mail.sealing.sign} or {t:mail.sealing.encrypt}, as [Writing a message](help:mail/composing) describes.
+2. A reply to an encrypted message starts encrypted.
+
 ### Checking a signature
 
 Above a signed message the outcome of the check is shown:
@@ -36,7 +41,6 @@ A sender's key is kept the first time you read a validly signed message of their
 
 ## Limits
 
-- The message form does not offer {t:mail.sealing.sign} or {t:mail.sealing.encrypt}. Replies to encrypted mail go out without message encryption. Check any quoted text and attachments before sending.
 - The subject, sender and recipients are not encrypted, only the body and attachments.
 - Ponistra checks that a signature is valid and that the certificate is for the sender's address, and keeps the key with the first message. It does not check the certificate chain up to its issuer or its revocation.
 - The search does not find the text of encrypted messages.

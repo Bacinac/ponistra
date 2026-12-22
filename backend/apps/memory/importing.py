@@ -18,7 +18,7 @@ from apps.workspace.remote import FILES_PASSED, asked
 
 from . import ledger
 from .models import SKILL, Imported, Record, Scope
-from .published import HOME, HOME_SKILLS, folder_hash, publishes
+from .published import HOME, folder_hash, publishes
 from .records import fields_of, linked, removed, revised
 from .scopes import hosted, made
 
@@ -216,10 +216,8 @@ def _skills(owner_id: int) -> tuple[list[dict], dict]:
     """The owner's own skills in the engines' roots of the home, each name once, the first root's
     where two hold it, and the text of each of their files; a folder without a SKILL.md is no
     skill, and one holding a file that is not text cannot be kept as records."""
-    listed = async_to_sync(asked)("GET", "memory/skills")["skills"]
-    order = [skills for skills, _ in HOME_SKILLS]
     chosen: dict[str, dict] = {}
-    for each in sorted(listed, key=lambda each: order.index(each["root"])):
+    for each in async_to_sync(asked)("GET", "memory/skills")["skills"]:
         if each["ours"] or "SKILL.md" not in each["files"] or each["name"] in chosen:
             continue
         if each["binary"]:

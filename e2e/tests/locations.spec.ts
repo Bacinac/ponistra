@@ -43,6 +43,10 @@ test('a location on the network is set up, browsed in Files, changed and copied 
   await page.getByRole('menuitem', { name: 'Kopiraj', exact: true }).click();
   await tree.getByRole('link', { name: 'Moji dokumenti' }).click();
   const mine = page.getByRole('region', { name: 'Moji dokumenti' });
+  await expect(mine.getByRole('navigation', { name: 'Adresa' })).toBeVisible();
+  // The room below the last row stays at the foot of the pane once the list is scrolled to its end.
+  await mine.hover();
+  await page.mouse.wheel(0, 100_000);
   const box = (await mine.boundingBox())!;
   await mine.click({ button: 'right', position: { x: box.width / 2, y: box.height - 8 } });
   await page.getByRole('menuitem', { name: 'Zalijepi', exact: true }).click();

@@ -20,18 +20,12 @@ export function nativeLightDark(): Plugin {
   };
 }
 
-/** A page a machine serves loads the chosen language alone: `src/i18n` reads its dictionaries
- * from `dictionaries.page.ts`, and a build whose entry reaches one without asking fails. */
+/** A page loads the chosen language alone: a build whose entry reaches a dictionary without
+ * asking for it fails. */
 export function oneLanguage(): Plugin {
   const dictionary = /\/src\/i18n\/(?:hr|en)\.ts$/;
   return {
     name: 'one-language',
-    enforce: 'pre',
-    resolveId(source, importer) {
-      if (source === './dictionaries' && importer?.endsWith('/src/i18n/index.tsx')) {
-        return fileURLToPath(new URL('./src/i18n/dictionaries.page.ts', import.meta.url));
-      }
-    },
     generateBundle(_, bundle) {
       const reached = new Set<string>();
       const reach = (fileName: string) => {

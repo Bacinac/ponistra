@@ -324,7 +324,7 @@ test('the version alone opens About at the foot of the sidebar', async ({
   await expect(signature).toHaveText(`v${version}`);
   const box = (await signature.boundingBox())!;
   const within = (await rail.boundingBox())!;
-  expect(box.height).toBeLessThan(30);
+  expect(box.height).toBe(32);
   expect(box.x).toBeGreaterThanOrEqual(within.x + within.width);
   expect(await signature.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
     true,

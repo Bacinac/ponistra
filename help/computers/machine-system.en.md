@@ -31,7 +31,7 @@
 
 ### A server without Ponistra
 
-1. On the server's own page, under {t:machine.ponistra.here}, press {t:machine.ponistra.setUp}.
+1. On the server's own page, press {t:machine.ponistra.setUp} beside {t:machine.ponistra.here}.
 2. Enter the guest's {t:machine.name} and the domain Ponistra will be opened at, then press {t:machine.guest.create}.
 3. Once the guest runs, {t:machine.ponistra.open} the address shown {t:machine.ponistra.setupCode} shown: you become that Ponistra's administrator.
 4. Back on the server's page, press {t:machine.ponistra.enroll}. The server takes the enrolment code from that Ponistra itself, so nothing is typed.

@@ -33,6 +33,7 @@ import type { User } from './auth';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { Menu } from './menu';
+import { TOUCH } from './styles';
 
 export type NodeKind = 'folder' | 'document' | 'file' | 'link';
 
@@ -685,7 +686,7 @@ export function Breadcrumbs({
   const crumbs = alone ? way.slice(-1) : way;
   // A compact trail gives way from its folders first, so the page's own name stays readable
   // longest; the padding inside the clip keeps the steps' focus outlines.
-  const step = `text-muted hover:text-ink ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`;
+  const step = `py-2 text-muted hover:text-ink sm:py-1 ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`;
   const chevron = `shrink-0 text-muted ${compact ? 'hidden sm:block' : ''}`;
   const whole = compact ? 'truncate' : 'min-w-0 break-words';
   return (
@@ -704,7 +705,7 @@ export function Breadcrumbs({
                   <button
                     type="button"
                     aria-current="page"
-                    className="flex min-w-0 items-center gap-1 rounded px-1 text-left font-semibold hover:bg-hover"
+                    className={`${TOUCH} flex min-w-0 items-center gap-1 rounded px-1 text-left font-semibold hover:bg-hover`}
                   >
                     <span className={whole}>{crumb.title}</span>
                     <ChevronDown size={14} aria-hidden className="shrink-0 text-muted" />

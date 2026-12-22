@@ -46,7 +46,7 @@ Of the mail the device saves your accounts, the first page of each folder, the m
 
 A message written without the network leaves through the same queue as [messages sent later](help:mail/later), and leaves only once, even when the connection breaks while it is handed over. If the server refuses it, the reason shows under {t:mail.laterTitle}, and in the message's menu or on the choice bar you can choose {t:mail.queuedAgain} or {t:mail.discard}.
 
-Without the network everything the server does is disabled: search (the search field reads {t:offline.needed}), actions and AI on a document, a new document, a new note, moving, renaming and deleting in folders, and in mail moving, deleting, flags, snoozing, waiting for an answer, reactions, rules, account settings, attaching files from the computer, scanning and images in a message's text. It is enabled again by itself as soon as the connection to the server is back.
+Without the network everything the server does is disabled: search (the search field reads {t:offline.needed}), actions and AI on a document, a new document, a new note, moving, renaming and deleting in folders, and in mail moving, deleting, flags, snoozing, waiting for an answer, reactions, rules, account settings, attaching files from the computer, scanning, images in a message's text, and sending a message with {t:mail.sealing.sign} or {t:mail.sealing.encrypt} chosen; without them it waits in the queue as usual. It is enabled again by itself as soon as the connection to the server is back.
 
 In the list of signed-in devices a device that keeps documents carries the mark {t:offline.marked}, so you and the administrator see where copies exist.
 

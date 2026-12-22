@@ -6,6 +6,7 @@ import { Brand } from './Brand';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
+import { TOUCH } from './styles';
 
 const SOURCE = 'https://github.com/Bacinac/ponistra';
 const AUTHOR = 'Ivo Bošković';
@@ -41,7 +42,7 @@ export function VersionButton() {
         type="button"
         title={t('about.title')}
         onClick={() => setOpen(true)}
-        className="min-h-6 self-start truncate rounded px-1 text-xs text-accent tabular-nums hover:underline"
+        className={`${TOUCH} inline-flex items-center self-start truncate rounded px-1 text-xs text-accent tabular-nums hover:underline`}
       >
         {revision.isSuccess ? `v${revision.data.version}` : t('about.title')}
       </button>

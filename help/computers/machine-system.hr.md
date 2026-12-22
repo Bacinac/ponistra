@@ -31,7 +31,7 @@
 
 ### Poslužitelj bez Ponistre
 
-1. Na vlastitoj stranici poslužitelja, pod {t:machine.ponistra.here}, pritisnite {t:machine.ponistra.setUp}.
+1. Na vlastitoj stranici poslužitelja pritisnite {t:machine.ponistra.setUp} uz {t:machine.ponistra.here}.
 2. Upišite naziv gosta ({t:machine.name}) i domenu na kojoj će se Ponistra otvarati, pa pritisnite {t:machine.guest.create}.
 3. Kad gost radi, slijedite {t:machine.ponistra.open} s prikazanom adresom {t:machine.ponistra.setupCode} koji piše: postajete administrator te Ponistre.
 4. Natrag na stranici poslužitelja pritisnite {t:machine.ponistra.enroll}. Poslužitelj sam uzima kod za upis od te Ponistre, pa se ništa ne upisuje.

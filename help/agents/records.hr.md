@@ -87,7 +87,7 @@ Za projekt nastaju pet datoteka s napomenom da su izdane iz baze i da se ne ure�
 - `.agents/rules/memory.md` za Antigravity, uz `AGENTS.md` projekta, nosi pravila domaćina, interna pravila projekta, gdje stoji plan i kazalo činjenica u jednoj datoteci do 24.000 bajtova, jer Antigravity svaku datoteku pravila reže ondje i ne čita ništa iznad mape projekta.
 - `.claude/skills/memory-<ime>/SKILL.md` i `.agents/skills/memory-<ime>/SKILL.md` nose svako pravilo na temu iz projekta i njegova domaćina, za Claude i za Codex isti tekst, a skillove Codexa čita i Antigravity. Skill pravila koje više nije na temu briše se.
 
-Pravila na temu za sve, a među njima i vještine, izdaju se jednom u dom, gdje svaki pogon čita vještine za svaku mapu: `~/.claude/skills` za Claude Code, `~/.agents/skills` za Codex i `~/.gemini/config/skills` za Antigravityjev CLI, svaki s riječima svog alata. Vještina zadržava svoje ime, a svako drugo pravilo dobiva prefiks `memory-`; datoteke vještine stoje pokraj njezina `SKILL.md`, a one u Markdownu također s riječima alata. Mapa ondje je Ponistrina dok njezin `SKILL.md` kaže da je izdan iz baze, i samo se takva mapa ili njezine datoteke ikad mijenjaju ili brišu. Vlasnikova mapa istog imena ostaje kakva jest i izdavanje je tada imenuje porukom `skills_kept`, osim ako ju je uvoz uzeo i otad se nije promijenila: tada se zamijeni.
+Pravila na temu za sve, a među njima i vještine, izdaju se jednom u dom, u mape koje navodi radni prostor, gdje svaki pogon čita vještine za svaku mapu: `~/.claude/skills` za Claude Code, `~/.agents/skills` za Codex i `~/.gemini/config/skills` za Antigravityjev CLI. Svaka mapa dobiva riječi uputa koje čita njezin pogon: Claudeove za pogon koji čita `CLAUDE.md`, a riječi `AGENTS.md` za ostale. Pogon koji radni prostor doda dobiva vještine bez izmjene u Ponistri. Vještina zadržava svoje ime, a svako drugo pravilo dobiva prefiks `memory-`; datoteke vještine stoje pokraj njezina `SKILL.md`, a one u Markdownu također s riječima alata. Mapa ondje je Ponistrina dok njezin `SKILL.md` kaže da je izdan iz baze, i samo se takva mapa ili njezine datoteke ikad mijenjaju ili brišu. Vlasnikova mapa istog imena ostaje kakva jest i izdavanje je tada imenuje porukom `skills_kept`, osim ako ju je uvoz uzeo i otad se nije promijenila: tada se zamijeni.
 
 Uvoz iz te tri mape uzima i vlasnikove vještine, i dok se opće upute izdaju iz baze, jer vlasnikova mapa nije datoteka koju piše Ponistra. Svako ime uzima jednom, najprije iz mape Claudea, pa Codexa, pa Antigravityja: jedan zapis po vještini, s njezinim `SKILL.md` i datotekama, uspoređen s njima do bajta. Mapa bez `SKILL.md` nije vještina. Vještina s datotekom koja nije tekst zaustavlja uvoz uz svoje ime, jer zapis čuva samo tekst.
 
@@ -118,6 +118,7 @@ Poruke koje agent može dobiti:
 - `skill_too_large`: datoteke vještine zajedno prelaze 1 MB.
 - `no_file`: vještina nema datoteke tog puta.
 - `skills_kept`: mapa vještine u domu je vlasnikova i uvoz je nije uzeo ovakvu kakva je sad; ostalo se izdaje, a ta mapa ostaje.
+- `workspace_outdated`: radni prostor je izdanje iza i ne navodi mape vještina; vještine za sve izdaju se kad se ažurira.
 - `kept_whole`: upute uvezene u cjelini ne mijenjaju se kao zapis.
 - `invalid_reason`: prijedlog pravila nema razlog.
 - `unchanged`: prijedlog ne mijenja ništa.

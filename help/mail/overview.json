@@ -13,7 +13,7 @@
   ],
   "describes": {
     "frontend/src/mail.tsx#MailPage": "b63f088096ab",
-    "frontend/src/mail.tsx#AccountsPanel": "e48f6212b7cd",
+    "frontend/src/mail.tsx#AccountsPanel": "bbd3e9a9da92",
     "frontend/src/mail.tsx#SortMenu": "f06ec8508aa1",
     "frontend/src/mail.tsx#Waiting": "9981bb698aa5",
     "backend/apps/mail/views.py#messages": "e55d3de6220a",

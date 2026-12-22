@@ -25,22 +25,6 @@ def describe(grant: Grant) -> dict:
     }
 
 
-def grantee_of(data: dict) -> dict:
-    grantee = data.get("grantee")
-    kind = isinstance(grantee, dict) and grantee.get("kind")
-    if kind == "everyone":
-        return {"user": None, "group": None}
-    if kind == "user":
-        user = User.objects.filter(pk=grantee.get("id"), is_active=True).first()
-        if user is not None:
-            return {"user": user, "group": None}
-    if kind == "group":
-        group = Group.objects.filter(pk=grantee.get("id")).first()
-        if group is not None:
-            return {"user": None, "group": group}
-    raise Refused(400, "invalid_grantee")
-
-
 @api("GET")
 def access(request, pk):
     node, reach = documents.live(request.user, pk)
@@ -88,7 +72,7 @@ def grants(request, pk):
     documents.laid_out(node)
     data = body(request)
     role = rights.role_of(data)
-    grantee = grantee_of(data)
+    grantee = rights.grantee_of(data.get("grantee"))
     with transaction.atomic():
         grant = Grant.objects.filter(node=node, **grantee).first()
         if grant is not None:

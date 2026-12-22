@@ -802,7 +802,7 @@ function Messages({
       {unread > 0 && !talking && (
         <span
           aria-label={t('chat.unread')}
-          className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] leading-4 font-semibold text-on-accent tabular-nums"
+          className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-xs leading-4 font-semibold text-on-accent tabular-nums"
         >
           {formatNumber(unread)}
         </span>

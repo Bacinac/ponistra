@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { IMPORTED } from './src/importable.ts';
-import { CHUNK_LIMIT, nativeLightDark } from './vite.page.ts';
+import { CHUNK_LIMIT, nativeLightDark, oneLanguage } from './vite.page.ts';
 
 const require = createRequire(import.meta.url);
 const PDFJS = dirname(require.resolve('pdfjs-dist/package.json'));
@@ -593,6 +593,7 @@ export default defineConfig(({ command, mode }) => ({
     installable(mode === 'demo' ? 'demo/sw.js' : 'src/sw.js'),
     helpShots(),
     nativeLightDark(),
+    oneLanguage(),
     ...(mode === 'demo' ? demo() : []),
   ],
   build: {
@@ -633,6 +634,7 @@ export default defineConfig(({ command, mode }) => ({
   test: {
     // lib0, under Yjs, probes localStorage on import, and Node's own warns when it has no file.
     execArgv: ['--no-experimental-webstorage'],
+    setupFiles: ['src/i18n/languages.setup.ts'],
     // Above testing.tsx's asyncUtilTimeout, so a find that may wait 10 s under a loaded gate is
     // not cut off by the test's own limit first.
     testTimeout: 20_000,

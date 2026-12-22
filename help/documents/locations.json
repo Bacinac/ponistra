@@ -13,7 +13,7 @@
     "backend/apps/locations/views.py#location": "0c39c7e4bb88",
     "backend/apps/locations/views.py#_given": "9f549f0b87f1",
     "backend/apps/locations/views.py#_tried": "7224f5dbf762",
-    "backend/apps/locations/views.py#_granted": "0e52dd3db1d7",
+    "backend/apps/locations/views.py#_granted": "a991718ee318",
     "backend/apps/locations/reach.py#reached": "67de206729d0",
     "backend/apps/locations/reach.py#role_on": "57e73778b1c4",
     "backend/apps/locations/views.py#_chosen": "65bf753304c6",

@@ -78,6 +78,7 @@ import {
 } from './mailData';
 import { useReachable } from './live';
 import { IconButton } from './controls';
+import { TOUCH } from './styles';
 
 export const KINDS = [
   'document',
@@ -1105,7 +1106,7 @@ export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="w-full rounded border border-transparent bg-surface py-1.5 pr-2 pl-8 text-sm text-ink outline-none placeholder:text-muted focus:border-focus max-sm:cursor-pointer max-sm:text-transparent max-sm:placeholder:text-transparent max-sm:focus:cursor-text max-sm:focus:text-ink max-sm:focus:placeholder:text-muted sm:border-line sm:pr-16"
+        className={`${TOUCH} w-full rounded border border-transparent bg-surface py-1.5 pr-2 pl-8 text-sm text-ink outline-none placeholder:text-muted focus:border-focus max-sm:cursor-pointer max-sm:text-transparent max-sm:placeholder:text-transparent max-sm:focus:cursor-text max-sm:focus:text-ink max-sm:focus:placeholder:text-muted sm:border-line sm:pr-16`}
       />
       {!q && (
         <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-line px-1 font-sans text-xs text-muted sm:block">

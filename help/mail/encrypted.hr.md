@@ -10,6 +10,11 @@ Ponistra otvara šifrirane poruke ključem iz sefa i provjerava potpise na priml
 2. Kad je sef zaključan, piše {t:mail.sealed.locked} Upišite lozinku sefa i pritisnite {t:vault.unlock}, ili ga otključajte pristupnim ključem.
 3. Poruka se otvara s tekstom, slikama i privitcima. Privitak preuzimate pritiskom na njegov naziv.
 
+### Slanje potpisane ili šifrirane poruke
+
+1. U obrascu poruke pritisnite {t:mail.sealing.sign} ili {t:mail.sealing.encrypt}, kako opisuje [Pisanje poruke](help:mail/composing).
+2. Odgovor na šifriranu poruku počinje šifriran.
+
 ### Provjera potpisa
 
 Iznad potpisane poruke piše ishod provjere:
@@ -36,7 +41,6 @@ Ključ pošiljatelja pamti se kad prvi put pročitate njegovu valjano potpisanu 
 
 ## Ograničenja
 
-- Obrazac poruke ne nudi {t:mail.sealing.sign} ni {t:mail.sealing.encrypt}. Odgovor na šifriranu poruku šalje se bez šifriranja sadržaja. Prije slanja provjerite citirani tekst i privitke.
 - Predmet, pošiljatelj i primatelji nisu šifrirani, samo tijelo i privitci.
 - Ponistra provjerava da je potpis valjan i da certifikat glasi na adresu pošiljatelja, a ključ pamti pri prvoj poruci. Ne provjerava lanac certifikata do izdavatelja ni njegov opoziv.
 - Tražilica ne pronalazi tekst šifriranih poruka.

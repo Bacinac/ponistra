@@ -6,7 +6,7 @@ FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09
 RUN apt-get update \
     && apt-get install -y --no-install-recommends chromium-headless-shell fontconfig fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install -g npm@12.2.1 --no-audit --no-fund
+RUN npm install -g npm@12.2.3 --no-audit --no-fund
 WORKDIR /srv
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

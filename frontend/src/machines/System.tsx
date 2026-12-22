@@ -7,7 +7,7 @@ import { useMachine } from './api';
 import type { Machine } from './contract';
 import { Image } from './Image';
 import { Interfaces } from './Interfaces';
-import { card, Fact, Facts, Loaded, useFormats } from './parts';
+import { Fact, Facts, Loaded, useFormats } from './parts';
 import { Ponistra, RenameMachine } from './Ponistra';
 import { useRestart } from './Restart';
 import { Sensors } from './Sensors';
@@ -24,8 +24,8 @@ export function System() {
   const machine = useMachine();
   const { access } = useSlots();
   return (
-    <div className="@container flex flex-col gap-4">
-      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
+    <div className="@container flex flex-col gap-6">
+      <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 @4xl:grid-cols-2">
         <div className={column}>
           <Loaded query={machine}>
             {(data) => (
@@ -40,9 +40,7 @@ export function System() {
           {machine.data && (
             <>
               <Sensors />
-              <div className={card}>
-                <Ponistra />
-              </div>
+              <Ponistra />
             </>
           )}
           {access}
@@ -51,15 +49,11 @@ export function System() {
       {machine.data && (
         <>
           {machine.data.os.variant !== 'base' && (
-            <div className={card}>
-              <Headed heading={t('machine.page.network')}>
-                <Interfaces />
-              </Headed>
-            </div>
+            <Headed heading={t('machine.page.network')}>
+              <Interfaces />
+            </Headed>
           )}
-          <div className={card}>
-            <Tasks />
-          </div>
+          <Tasks />
           <ClearedAlerts />
         </>
       )}
@@ -67,7 +61,7 @@ export function System() {
   );
 }
 
-const column = 'flex min-w-0 flex-col gap-4';
+const column = 'flex min-w-0 flex-col gap-6';
 
 /** What a board's maker left in its firmware instead of a name or a number. */
 const UNFILLED =
@@ -88,44 +82,36 @@ function MachinePart({ machine }: { machine: Machine }) {
         ? 'machine.secureBoot.on'
         : 'machine.secureBoot.off';
   return (
-    <div className={card}>
-      <Headed
-        heading={t('machine.machine')}
-        action={
-          <ActionsMenu>
-            <MenuItem
-              icon={Pencil}
-              label={t('machine.rename')}
-              onSelect={() => setRenaming(true)}
-            />
-            {restart.item && (
-              <>
-                <MenuSeparator />
-                {restart.item}
-              </>
-            )}
-          </ActionsMenu>
-        }
-      >
-        {restart.said}
-        {renaming && (
-          <RenameMachine current={machine.hostname} onClose={() => setRenaming(false)} />
-        )}
-        <Facts>
-          <Fact label="machine.hostname">{machine.hostname}</Fact>
-          <Fact label="machine.bootedAt">{format.date(machine.booted_at)}</Fact>
-          <Fact label="machine.hardware">
-            {[hardware.vendor, hardware.product, hardware.version].filter(filled).join(' ')}
-          </Fact>
-          {filled(hardware.serial) && <Fact label="machine.serial">{hardware.serial}</Fact>}
-          <Fact label="machine.cpu">
-            {hardware.cpu} · {tCount('machine.cores', hardware.cpus)}
-          </Fact>
-          <Fact label="machine.memory">{format.space(hardware.memory)}</Fact>
-          <Fact label="machine.secureBoot">{t(secureBoot)}</Fact>
-          <Fact label="machine.tpm">{security.tpm || t('machine.tpm.none')}</Fact>
-        </Facts>
-      </Headed>
-    </div>
+    <Headed
+      heading={t('machine.machine')}
+      action={
+        <ActionsMenu>
+          <MenuItem icon={Pencil} label={t('machine.rename')} onSelect={() => setRenaming(true)} />
+          {restart.item && (
+            <>
+              <MenuSeparator />
+              {restart.item}
+            </>
+          )}
+        </ActionsMenu>
+      }
+    >
+      {restart.said}
+      {renaming && <RenameMachine current={machine.hostname} onClose={() => setRenaming(false)} />}
+      <Facts>
+        <Fact label="machine.hostname">{machine.hostname}</Fact>
+        <Fact label="machine.bootedAt">{format.date(machine.booted_at)}</Fact>
+        <Fact label="machine.hardware">
+          {[hardware.vendor, hardware.product, hardware.version].filter(filled).join(' ')}
+        </Fact>
+        {filled(hardware.serial) && <Fact label="machine.serial">{hardware.serial}</Fact>}
+        <Fact label="machine.cpu">
+          {hardware.cpu} · {tCount('machine.cores', hardware.cpus)}
+        </Fact>
+        <Fact label="machine.memory">{format.space(hardware.memory)}</Fact>
+        <Fact label="machine.secureBoot">{t(secureBoot)}</Fact>
+        <Fact label="machine.tpm">{security.tpm || t('machine.tpm.none')}</Fact>
+      </Facts>
+    </Headed>
   );
 }

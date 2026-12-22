@@ -7,7 +7,11 @@ from apps.memory import recall
 from apps.memory.models import Imported, Record
 
 FOLDER = "/mnt/docker/ponistra"
-HOME_ROOTS = (".claude/skills", ".agents/skills", ".gemini/config/skills")
+HOME_ROOTS = [
+    {"root": ".claude/skills", "words": "claude"},
+    {"root": ".agents/skills", "words": "codex"},
+    {"root": ".gemini/config/skills", "words": "codex"},
+]
 IGNORED = (
     "node_modules\nCLAUDE.local.md\n/AGENTS.override.md\n.agents/rules/memory.md\n"
     ".claude/skills/memory-*/\n/.agents/skills/memory-*\n"
@@ -18,13 +22,16 @@ def hash_of(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def skills_of(files: dict[tuple[str, str], str]) -> list[dict]:
-    """The home's skills as the workspace lists them, by the engines' roots."""
+def skills_of(files: dict[tuple[str, str], str], given: list[dict] = HOME_ROOTS) -> list[dict]:
+    """The home's skills as the workspace lists them, in the order of the engines' roots."""
+    roots = [each["root"] for each in given]
     found: dict[tuple[str, str], dict] = {}
     for (store, path), text in files.items():
         if store != "home":
             continue
-        root = next(each for each in HOME_ROOTS if path.startswith(each + "/"))
+        root = next((each for each in roots if path.startswith(each + "/")), None)
+        if root is None:
+            continue
         name, _, rest = path.removeprefix(root + "/").partition("/")
         each = found.setdefault(
             (root, name), {"root": root, "name": name, "ours": False, "files": {}, "binary": []}
@@ -35,7 +42,7 @@ def skills_of(files: dict[tuple[str, str], str]) -> list[dict]:
         each["files"][rest] = hash_of(text)
         if rest == "SKILL.md":
             each["ours"] = "<!-- Published from the memory in Ponistra" in text
-    return list(found.values())
+    return sorted(found.values(), key=lambda each: roots.index(each["root"]))
 
 
 class Files:
@@ -46,6 +53,7 @@ class Files:
         self.writes: list[str] = []
         self.folders: set[tuple[str, str]] = set()
         self.removed: list[str] = []
+        self.roots: list[dict] | None = HOME_ROOTS
         self.projects = [
             {"name": None, "path": "/mnt/docker"},
             {"name": "ponistra", "path": FOLDER},
@@ -58,7 +66,7 @@ class Files:
         )
 
     def skills(self) -> list[dict]:
-        return skills_of(self.files)
+        return skills_of(self.files, self.roots or HOME_ROOTS)
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         path = urlsplit(str(request.url)).path.removeprefix("/ponistra/")
@@ -120,7 +128,8 @@ class Files:
             self.writes.append(f"{sent['store']}/{sent['file']}")
             return httpx2.Response(200, json={"hash": hash_of(sent["text"])})
         if path == "memory/skills":
-            return httpx2.Response(200, json={"skills": self.skills()})
+            roots = {} if self.roots is None else {"roots": self.roots}
+            return httpx2.Response(200, json=roots | {"skills": self.skills()})
         if path == "memory/skills/remove":
             sent = httpx2.Response(200, content=request.content).json()
             for gone in sent["paths"]:

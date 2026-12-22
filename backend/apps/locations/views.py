@@ -9,12 +9,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils.http import content_disposition_header
 
+from apps.access import rights
 from apps.access.models import Role
 from apps.blobs import store
 from apps.blobs.models import Upload
@@ -35,7 +34,6 @@ from . import devices, guests, held, reach, seats, sftp
 from .models import Grant, Location
 from .remote import EDITED, Entry, Failed, Remote, asked, joined, name_of, ordered
 
-User = get_user_model()
 # A file drawn small is read whole first; a larger one is shown without its picture.
 PICTURED = 64 * 1024 * 1024
 SNIFFED = 1024
@@ -291,21 +289,9 @@ def _grants(found: Location) -> list[dict]:
 
 
 def _granted(found: Location, data: dict) -> None:
-    kind, given, role = data.get("kind"), data.get("id"), data.get("role")
-    if role not in Role.values:
-        raise Refused(400, "invalid_role")
-    where = {"user": None, "group": None}
-    if kind == "user":
-        where["user"] = (
-            User.objects.filter(pk=given, visitor=False).first() if type(given) is int else None
-        )
-        if where["user"] is None or where["user"].pk == found.owner_id:
-            raise Refused(400, "invalid_grantee")
-    elif kind == "group":
-        where["group"] = Group.objects.filter(pk=given).first() if type(given) is int else None
-        if where["group"] is None:
-            raise Refused(400, "invalid_grantee")
-    elif kind != "everyone":
+    role = rights.role_of(data)
+    where = rights.grantee_of(data)
+    if where["user"] is not None and (where["user"].visitor or where["user"].pk == found.owner_id):
         raise Refused(400, "invalid_grantee")
     with transaction.atomic():
         Grant.objects.update_or_create(location=found, **where, defaults={"role": role})

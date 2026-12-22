@@ -7,7 +7,6 @@ import uuid
 from collections import defaultdict
 from datetime import timedelta
 
-from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q, QuerySet
 from django.db.models.functions import Lower
@@ -15,7 +14,7 @@ from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
 from apps.access.models import Role
-from apps.access.rights import covers, grantee, reaching, role_of, strongest
+from apps.access.rights import covers, grantee, grantee_of, reaching, role_of, strongest
 from apps.ai import installation
 from apps.blobs import store
 from apps.blobs.models import Blob
@@ -455,24 +454,6 @@ def describe_members(collection: Collection, role: Role) -> dict:
     return described
 
 
-def grantee_of(data: dict) -> dict:
-    """The user, group or everyone a role is given to, as the member's fields."""
-    given = data.get("grantee")
-    kind = given.get("kind") if isinstance(given, dict) else None
-    pk = given.get("id") if isinstance(given, dict) else None
-    if kind == "everyone":
-        return {"user": None, "group": None}
-    if kind == "user" and type(pk) is int:
-        found = User.objects.filter(pk=pk, is_active=True).first()
-        if found:
-            return {"user": found, "group": None}
-    if kind == "group" and type(pk) is int:
-        found = Group.objects.filter(pk=pk).first()
-        if found:
-            return {"user": None, "group": found}
-    raise Refused(400, "invalid_grantee")
-
-
 def confirm(collection: Collection, by, entries) -> None:
     """The collection's key sealed to each user given, by an owner who holds it; or, for a
     company collection nobody holds a key to yet, its first, by an owner to themselves."""
@@ -508,7 +489,7 @@ def members(request, pk):
         if found.kind == Collection.Kind.COMPANY:
             raise Refused(400, "not_shared")
         data = body(request)
-        who, given = grantee_of(data), role_of(data)
+        who, given = grantee_of(data.get("grantee")), role_of(data)
         with transaction.atomic():
             member, _ = Member.objects.update_or_create(
                 collection=found, **who, defaults={"role": given, "created_by": request.user}

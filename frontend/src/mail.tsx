@@ -113,7 +113,7 @@ import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } 
 import { steady, useLongPress, useMenuPress } from './press';
 import { mailto } from './recipients';
 import { Splitter, useWidth, type Column } from './split';
-import { sideRow } from './styles';
+import { sideRow, TOUCH, TOUCH_SQUARE } from './styles';
 import { TaskDialog } from './tasks';
 import { useMessageTranslation } from './translation';
 import { errorMessage, nodeHref, useTreeChange } from './tree';
@@ -774,7 +774,7 @@ function AccountsPanel({
                   title={t('mail.together')}
                   disabled={shown.isPending || !reachable}
                   onClick={() => shown.mutate({ account, change: { together: !account.together } })}
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-hover"
+                  className={`${TOUCH_SQUARE} flex shrink-0 items-center justify-center rounded-full hover:bg-hover`}
                 >
                   <span
                     aria-hidden
@@ -788,7 +788,7 @@ function AccountsPanel({
                         `/mail/${shared.id}${only === account.id ? '' : `?account=${account.id}`}`,
                       )}
                       aria-current={only === account.id ? 'true' : undefined}
-                      className={`flex min-w-0 items-center gap-2 rounded px-1 ${account.together ? '' : 'text-muted'} ${only === account.id ? 'bg-selected' : 'hover:bg-hover'}`}
+                      className={`${TOUCH} flex min-w-0 items-center gap-2 rounded px-1 ${account.together ? '' : 'text-muted'} ${only === account.id ? 'bg-selected' : 'hover:bg-hover'}`}
                     >
                       <span title={account.address} className="min-w-0 flex-1 truncate">
                         {accountName(account)}

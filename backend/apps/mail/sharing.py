@@ -9,12 +9,11 @@ import uuid
 from functools import partial, wraps
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import Q
 
 from apps.access.models import RANK, Role
-from apps.access.rights import role_of
+from apps.access.rights import grantee_of, role_of
 from apps.core.api import Refused, body
 from apps.core.asyncdb import database
 
@@ -164,21 +163,7 @@ def describe_grant(grant: Grant) -> dict:
 
 def granted(box, person, data: dict) -> Grant:
     """Gives the grantee the role in the mailbox, or changes the one they hold."""
-    kind, given = data.get("kind"), data.get("id")
-    role = role_of(data)
-    where = {"user": None, "group": None}
-    if kind == "user":
-        found = User.objects.filter(pk=given).first() if type(given) is int else None
-        if found is None:
-            raise Refused(400, "invalid_grantee")
-        where["user"] = found
-    elif kind == "group":
-        found = Group.objects.filter(pk=given).first() if type(given) is int else None
-        if found is None:
-            raise Refused(400, "invalid_grantee")
-        where["group"] = found
-    elif kind != "everyone":
-        raise Refused(400, "invalid_grantee")
+    role, where = role_of(data), grantee_of(data)
     with transaction.atomic():
         grant, _ = Grant.objects.update_or_create(
             mailbox=box,

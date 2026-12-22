@@ -12,6 +12,7 @@ import { Link } from 'react-router';
 import { getJson, postBytes } from './api';
 import { formatSize } from './explorer';
 import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/hr';
 import type { Opened } from './mail';
 import { HtmlBody } from './mailBody';
 import { met, sealFailure, smimeKey, useMailKeys, type KnownKey } from './mailKeys';
@@ -363,7 +364,7 @@ function OpenedFiles({ files }: { files: OpenedFile[] }) {
 }
 
 /** The vault's unlocking in place, for mail that needs its keys. */
-export function VaultLocked() {
+export function VaultLocked({ text = 'mail.sealed.locked' }: { text?: MessageKey }) {
   const { t } = useI18n();
   const { unlock } = useVault();
   const vault = useVaultData();
@@ -380,7 +381,7 @@ export function VaultLocked() {
   }
   return (
     <div className="flex max-w-sm flex-col gap-2">
-      <p>{t('mail.sealed.locked')}</p>
+      <p>{t(text)}</p>
       <UnlockForm vault={vault.data} mode="password" onOpened={(unlocked) => unlock(unlocked)} />
     </div>
   );

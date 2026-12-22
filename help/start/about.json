@@ -18,7 +18,7 @@
   ],
   "describes": {
     "frontend/src/about.tsx#AboutDialog": "ebcefcd773a4",
-    "frontend/src/about.tsx#VersionButton": "9cd00ec941af",
+    "frontend/src/about.tsx#VersionButton": "8a8ce3b204e0",
     "frontend/src/about.tsx#useRevision": "9f7d95709a1e"
   }
 }

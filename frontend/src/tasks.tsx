@@ -22,6 +22,7 @@ import { Frame, Loaded, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { errorMessage } from './tree';
 import { Button, Check, IconButton, Input } from './controls';
+import { TOUCH } from './styles';
 
 export const TASKS = ['tasks'] as const;
 
@@ -436,7 +437,7 @@ export function TasksTile() {
         </IconButton>
         <Link
           to="/tasks"
-          className="ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline"
+          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline`}
         >
           {t('tasks.title')}
           <ChevronRight size={16} aria-hidden />

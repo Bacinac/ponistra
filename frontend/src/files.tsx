@@ -58,7 +58,7 @@ import { useReachable } from './live';
 import { filesHref } from './locationsData';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
-import { button } from './styles';
+import { button, TOUCH } from './styles';
 import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
 import { SearchField } from './searchField';
@@ -1227,7 +1227,7 @@ export function FileBrowser({
                   event.stopPropagation();
                   sortBy(column.key);
                 }}
-                className="inline-flex items-center gap-1 hover:text-ink"
+                className={`${TOUCH} inline-flex items-center gap-1 hover:text-ink`}
               >
                 {t(column.label)}
                 {sort.key === column.key &&
@@ -1521,6 +1521,8 @@ export function FileBrowser({
                 {errorMessage(changing.error, t)}
               </p>
             )}
+            {/* Below a list that fills the pane, room to open the folder's own menu. */}
+            <div aria-hidden className="min-h-16 flex-1" />
           </div>
         </ContextMenuArea>
         {picker.element}

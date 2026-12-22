@@ -23,7 +23,7 @@ import type { BackupStatus, Copy, Coverage, Guest, Keep } from './contract';
 import { RuleForm, useTestEvery } from './BackupRule';
 import { CoveredList, DatasetName, Exception } from './Covered';
 import { shown } from './names';
-import { amount, card, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { amount, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
 import { Button, Input } from '../controls';
@@ -391,10 +391,10 @@ export function GuestBackup({ guest }: { guest: Guest }) {
         const coverage = status.guests?.find((each) => each.guest === guest.name);
         const testing = !!coverage && status.rule?.test !== undefined;
         return (
-          <section className={card} aria-label={t('machine.backup')}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">{t('machine.backup')}</h2>
-              {coverage && (
+          <Headed
+            heading={t('machine.backup')}
+            action={
+              coverage && (
                 <div className="flex flex-wrap gap-2">
                   {testing && (
                     <Button
@@ -411,8 +411,9 @@ export function GuestBackup({ guest }: { guest: Guest }) {
                     {t('machine.backup.exceptionEdit')}
                   </Button>
                 </div>
-              )}
-            </div>
+              )
+            }
+          >
             <Failure error={test.error} />
             {!status.rule && <p className="text-sm text-muted">{t('machine.backup.none')}</p>}
             {coverage && (
@@ -456,7 +457,7 @@ export function GuestBackup({ guest }: { guest: Guest }) {
             {excepting && coverage && (
               <Exception guests={[coverage]} onClose={() => setExcepting(false)} />
             )}
-          </section>
+          </Headed>
         );
       }}
     </Loaded>
