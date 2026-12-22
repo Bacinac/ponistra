@@ -10,6 +10,7 @@
     "action:site.device",
     "action:site.device.remove",
     "route:/computers/sites",
+    "route:/computers/sites/drafts",
     "route:/computers/sites/:site"
   ],
   "quiet": [
@@ -18,6 +19,10 @@
     "sites.map.held"
   ],
   "describes": {
+    "frontend/src/computers/sites.tsx#Drafts": "eb71210291c1",
+    "frontend/src/computers/sites.tsx#ProposeRouter": "31aa109df13b",
+    "frontend/src/computers/sites.tsx#DraftEditor": "6b1ad1dd67ed",
+    "backend/apps/network/proposals.py": "365b39faae0e",
     "frontend/src/computers/sites.tsx#Editor": "32b5e920688b",
     "frontend/src/computers/sites.tsx#Items": "e7cd7efe8748",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",
@@ -37,7 +42,7 @@
     "backend/apps/network/views.py#site_map": "8496672e77e8",
     "backend/apps/agents/tools.py#_site_acted": "7fd8d809a09e",
     "backend/apps/network/acting.py": "6b0d61c1bbd8",
-    "frontend/src/computers/sites.tsx#SiteSide": "83a7a2f6e647",
+    "frontend/src/computers/sites.tsx#SiteSide": "453dba1c1434",
     "frontend/src/computers/sites.tsx#SiteFirst": "51764a7f2ac4",
     "frontend/src/computers/sites.tsx#Internet": "db94190994f6",
     "backend/apps/network/internet.py": "ce98821c01c0",

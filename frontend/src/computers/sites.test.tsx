@@ -79,6 +79,34 @@ function kept(given: object, sent: Record<string, unknown>[], after = {}) {
   };
 }
 
+test('a router draft opens without delivering a network and separates incomplete observations', async () => {
+  const live: Record<string, unknown>[] = [];
+  const draft = {
+    id: 7,
+    revision: 1,
+    model: { ...site, machines: [], ports: [], routed_elsewhere: true },
+    observations: [],
+    vlans: [30],
+    review: [
+      { name: 'Radio', address: '192.0.2.19', mac: '', source: 'service', problem: 'noMac' },
+    ],
+  };
+  serve({
+    'GET /api/watches': () => ({ watches: [] }),
+    'GET /api/computers': () => ({ ...LIST, can_add: true }),
+    'GET /api/containers/all': () => ({ hosts: [] }),
+    ...kept(site, live),
+    'GET /api/network/drafts': () => ({ drafts: [{ id: 7, name: site.name }] }),
+    'GET /api/network/drafts/7': () => draft,
+  });
+  const { user } = open('/computers/sites/drafts?draft=7', { is_admin: true });
+  expect(await screen.findByText(/VLAN-ovi bez segmenta/)).toBeTruthy();
+  await user.click(screen.getByRole('tab', { name: 'Za provjeru 1' }));
+  expect(screen.getByText(/Radio.*Nedostaje MAC/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Preuzmite usmjeravanje' })).toBeNull();
+  expect(live).toHaveLength(0);
+});
+
 test('a device changed in its row is saved at once, what points at it following', async () => {
   const sent: Record<string, unknown>[] = [];
   serve({

@@ -20,6 +20,16 @@ A site network is one document in Ponistra from which the Ponistra OS computers 
 
 The lists stand in tables with aligned columns; {t:sites.search.services}, {t:sites.search.forwards} and {t:sites.search.names} find an item by a part of what it shows, and each row ends with {t:sites.edit} and {t:sites.delete}. A list item opens when pressed, and its dialog saves it with {t:sites.save} (a new item: {t:sites.addItem}) or closes without a change; a refused change is told in the dialog, which stays open. A right click or long press offers {t:sites.edit} and {t:sites.delete}. A whole site is deleted from the left column, in its row's menu (a right click or a long press): {t:sites.remove}.
 
+### {t:sites.drafts}
+
+When adding a computer, use {t:sites.draftMake} after loading its inventory, then {t:sites.draftOpen}. For a blank proposal choose {t:sites.draftNew} under {t:sites.drafts}. An {t:sites.draft} is private to its author. Editing or choosing {t:sites.draftRemove} leaves the active network unchanged.
+
+{t:sites.draftObserved} shows the source of each entry, such as {t:sites.source.host}, {t:sites.source.guest}, {t:sites.source.neighbour}, {t:sites.source.device} or {t:sites.source.service}. The suggested DHCP range avoids observed addresses. Check it against existing leases and offline devices.
+
+Check {t:sites.draftVlans} and {t:sites.draftReview}. Verify entries marked {t:sites.draft.noName} or {t:sites.draft.noMac} before assigning a name or MAC. For {t:sites.draft.outside}, check the subnet. For {t:sites.draft.conflict}, verify the address on the device. Keep {t:sites.draft.gateway} out of reservations.
+
+If you see “{t:sites.error.draft_changed}”, reopen the draft before editing. For “{t:sites.error.invalid_inventory}”, check the inventory and load it again.
+
 ## How it works
 
 When another router runs the site, {t:sites.takeOver} on {t:sites.tab.failover} applies the change immediately. {t:sites.routingWarning}

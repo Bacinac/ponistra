@@ -186,6 +186,13 @@ test('a direct inventory needs explicit SSH approval before remote preparation',
       script: 'print(1)',
       expires_at: '2026-11-26T15:00:00Z',
     }),
+    'POST /api/network/drafts': async (request) => {
+      const observed = await request.json();
+      expect(observed.hostname).toBe('office');
+      expect(observed.ssh_key).toBeUndefined();
+      expect(observed.disks).toBeUndefined();
+      return { id: 42, model: { name: 'office' } };
+    },
     'GET /api/computers/install/probe/:id': () => ({
       inventory: {
         version: 1,
@@ -234,6 +241,10 @@ test('a direct inventory needs explicit SSH approval before remote preparation',
   const form = within(await screen.findByRole('dialog', { name: 'Dodaj računalo' }));
   await user.click(form.getByRole('button', { name: 'Preuzmite skriptu za izravni prijenos' }));
   expect(await form.findByText(/office-app/)).toBeTruthy();
+  await user.click(form.getByRole('button', { name: 'Predloži postavke usmjernika' }));
+  expect((await form.findByRole('link', { name: /Otvori nacrt/ })).getAttribute('href')).toBe(
+    '/computers/sites/drafts?draft=42',
+  );
   expect((form.getByLabelText('SSH ključevi administratora') as HTMLTextAreaElement).value).toBe(
     '',
   );

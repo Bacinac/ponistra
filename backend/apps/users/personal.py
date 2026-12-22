@@ -142,6 +142,7 @@ LEFT: dict[tuple[str, str], str] = {
     ("computers.Computer", "managers"): "through computers.Manager",
     ("computers.Computer", "persons"): "through computers.Person",
     ("computers.InventoryProbe", "owner"): "a ten-minute handoff of the server's inventory",
+    ("network.RouterDraft", "owner"): "a private draft of the organisation's network",
     ("computers.SeatCode", "user"): "a sign-in code living two minutes, gone once used",
     ("documents.Node", "updated_by"): "the last to change a node, replaced by the next",
     ("computers.Taskbar", "changed_by"): "the last to change the taskbar, replaced by the next",

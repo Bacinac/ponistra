@@ -62,7 +62,7 @@ def network(root, resolv):
     }
 
 
-def guests(root):
+def guests(root, links=None):
     results = []
     for path in sorted(root.glob("*/*.conf")):
         if not path.stem.isdigit() or path.parent.name not in ("lxc", "qemu-server"):
@@ -79,6 +79,17 @@ def guests(root):
             key, _, value = line.partition(":")
             if key in ("hostname", "name"):
                 item["name"] = value.strip()
+            elif links is not None and re.fullmatch(r"net[0-9]+", key):
+                options = dict(
+                    field.split("=", 1) for field in value.strip().split(",") if "=" in field
+                )
+                mac = next(
+                    (options[k] for k in ("hwaddr", "virtio", "e1000", "vmxnet3") if k in options),
+                    "",
+                )
+                ip = options.get("ip", "").split("/")[0]
+                if mac:
+                    links.append((item, options.get("bridge"), options.get("tag"), mac, ip))
             elif re.fullmatch(r"mp[0-9]+", key):
                 for field in value.split(","):
                     if field.startswith("mp=/"):
@@ -109,15 +120,57 @@ def mountpoints(path):
     return sorted(mounts)
 
 
+def neighbours(net, links, hosts):
+    """Only observations already held by the source host, never a sweep of the subnet."""
+    names = {}
+    for line in hosts.read_text().splitlines():
+        fields = line.partition("#")[0].split()
+        if len(fields) >= 2:
+            names[fields[0]] = fields[1]
+    rows = []
+    for guest, bridge, tag, mac, ip in links:
+        if bridge != net["interface"] or tag:
+            continue
+        if ip and ip not in ("dhcp", "manual"):
+            rows.append(
+                {"name": guest["name"], "mac": mac.lower(), "address": ip, "source": "guest"}
+            )
+    known = {(r["mac"], r["address"]) for r in rows}
+    for entry in json.loads(read("ip", "-j", "-4", "neigh", "show", "dev", net["interface"])):
+        addr, mac = entry.get("dst"), entry.get("lladdr", "").lower()
+        if not addr or not mac or (mac, addr) in known or addr == net["gateway"]:
+            continue
+        name = next(
+            (
+                guest["name"]
+                for guest, bridge, tag, hw, _ in links
+                if bridge == net["interface"] and not tag and hw.lower() == mac
+            ),
+            "",
+        )
+        rows.append(
+            {
+                "name": name or names.get(addr, ""),
+                "mac": mac,
+                "address": addr,
+                "source": "neighbour",
+            }
+        )
+    return rows
+
+
 def inventory():
-    details = guests(Path("/etc/pve/local"))
+    links = []
+    details = guests(Path("/etc/pve/local"), links)
+    net = network(Path("/sys/class/net"), Path("/etc/resolv.conf"))
     disks = json.loads(read("lsblk", "-Jbd", "-o", "NAME,TYPE,MODEL,SERIAL,SIZE,RM,HOTPLUG,TRAN"))[
         "blockdevices"
     ]
     return {
         "version": 1,
         "hostname": socket.gethostname().split(".")[0],
-        "network": network(Path("/sys/class/net"), Path("/etc/resolv.conf")),
+        "network": net,
+        "neighbours": neighbours(net, links, Path("/etc/hosts")),
         "disks": [
             {"serial": d["serial"], "model": d["model"] or d["name"], "size": d["size"]}
             for d in disks

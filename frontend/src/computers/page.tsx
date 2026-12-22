@@ -96,7 +96,7 @@ import {
 import { hostsOf, machinesOf, type Machine } from './order';
 import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
-import { SiteFirst, SiteSide, SiteView } from './sites';
+import { Drafts, ProposeRouter, SiteFirst, SiteSide, SiteView } from './sites';
 import { TaskbarApps, workstation } from './taskbar';
 
 /** Infrastructure (C4): the computers the person manages, each with its machine's own pages run
@@ -139,6 +139,10 @@ export function ComputersPage() {
           <Route
             path="sites"
             element={data.can_add ? <SiteFirst /> : <Navigate to="/computers" replace />}
+          />
+          <Route
+            path="sites/drafts"
+            element={data.can_add ? <Drafts /> : <Navigate to="/computers" replace />}
           />
           <Route
             path="sites/:site"
@@ -1072,6 +1076,7 @@ function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () 
   const [keys, setKeys] = useState('');
   const [again, setAgain] = useState('');
   const [source, setSource] = useState<Inventory>();
+  const [inventoryRevision, setInventoryRevision] = useState(0);
   const probe = useProbe();
   const [invalid, setInvalid] = useState(false);
   const [policy, setPolicy] = useState<'empty' | 'free' | 'all'>('empty');
@@ -1095,6 +1100,7 @@ function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () 
           : drafted({ ...info.network, mode: 'static' }),
       );
       setSource(info);
+      setInventoryRevision((revision) => revision + 1);
       setInvalid(false);
     } catch {
       setInvalid(true);
@@ -1193,7 +1199,12 @@ function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () 
           {t('computers.install.invalid')}
         </p>
       )}
-      {source && <SourceFacts source={source} />}
+      {source && (
+        <>
+          <SourceFacts source={source} />
+          <ProposeRouter key={inventoryRevision} source={source} />
+        </>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Picker
           label={t('computers.install.role')}

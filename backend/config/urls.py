@@ -47,6 +47,7 @@ from apps.mail import secured as mail_secured
 from apps.mail import views as mail
 from apps.meetings import views as meetings
 from apps.memory import views as memory
+from apps.network import proposals
 from apps.network import views as network
 from apps.push import views as push
 from apps.reader import views as reader
@@ -75,6 +76,8 @@ urlpatterns = [
     path("api/network/printers", network.printer_list),
     path("api/network/tunnels", network.tunnel_list),
     path("api/network/tunnels/<int:pk>", network.tunnel),
+    path("api/network/drafts", proposals.drafts),
+    path("api/network/drafts/<int:pk>", proposals.drafts),
     path("api/network/sites", network.site_list),
     path("api/network/sites/<int:pk>", network.site),
     path("api/network/sites/<int:pk>/map", network.site_map),

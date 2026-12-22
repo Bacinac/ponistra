@@ -1,6 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getFreshJson, postJson } from '../api';
 
+export interface ObservedDevice {
+  name: string;
+  mac: string;
+  address: string;
+  source: 'guest' | 'neighbour' | 'host' | 'device' | 'service';
+}
+
 export interface Inventory {
   version: number;
   hostname: string;
@@ -19,6 +26,7 @@ export interface Inventory {
   serial_devices: string[];
   datasets: string[];
   vlans: number[];
+  neighbours?: ObservedDevice[];
   tpm: boolean;
 }
 
@@ -30,6 +38,11 @@ export function inventory(info: Inventory): Inventory {
     ![info.hostname, network.address, network.gateway, network.mac].every(text) ||
     typeof network.dynamic !== 'boolean' ||
     typeof info.tpm !== 'boolean' ||
+    (info.neighbours !== undefined &&
+      (!Array.isArray(info.neighbours) ||
+        !info.neighbours.every((row) =>
+          [row.name, row.address, row.mac, row.source].every(text),
+        ))) ||
     ![
       network.dns,
       info.guests,

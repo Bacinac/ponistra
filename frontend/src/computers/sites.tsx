@@ -1,7 +1,7 @@
 import { NeighboursOutdated } from './NeighboursOutdated';
 import { Chart } from '../machines/Chart';
 import { InternetGauge } from './InternetGauge';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Globe,
   Cable,
@@ -22,7 +22,8 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
-import { ApiError } from '../api';
+import { ApiError, deleteJson, getFreshJson, postJson, putJson } from '../api';
+import type { Inventory, ObservedDevice } from './inventory';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { SearchField } from '../searchField';
 import { Close, ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
@@ -125,6 +126,11 @@ export function SiteSide({ heading }: { heading: ReactNode }) {
   return (
     <section aria-label={t('sites.title')} className="flex flex-col gap-1">
       {heading}
+      {pathname.startsWith('/computers/sites') && (
+        <NavLink to="/computers/sites/drafts" className={sideRow}>
+          {t('sites.drafts')}
+        </NavLink>
+      )}
       {listed.error && <Refusal error={listed.error} />}
       {listed.data && pathname.startsWith('/computers/sites') && (
         <ChoiceList
@@ -280,6 +286,234 @@ function Refusal({ error }: { error: Error }) {
       {refusalText(error, t)}
       {at ? ` (${at})` : ''}
     </p>
+  );
+}
+
+interface RouterDraft {
+  id: number;
+  revision: number;
+  model: SiteDoc;
+  vlans: number[];
+  observations: ObservedDevice[];
+  review: (ObservedDevice & { problem: 'noName' | 'outside' | 'conflict' | 'gateway' | 'noMac' })[];
+}
+
+const draftPath = '/api/network/drafts';
+const draftKey = ['network', 'drafts'];
+
+function useProposal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      source: Pick<Inventory, 'hostname' | 'network' | 'vlans' | 'neighbours'> | { name: string },
+    ) => postJson<RouterDraft>(draftPath, source),
+    onSuccess: (proposal) => {
+      client.setQueryData([...draftKey, proposal.id], proposal);
+      void client.invalidateQueries({ queryKey: draftKey, exact: true });
+    },
+  });
+}
+
+export function ProposeRouter({ source }: { source: Inventory }) {
+  const { t } = useI18n();
+  const create = useProposal();
+  const { hostname, network, neighbours, vlans } = source;
+  return (
+    <div className={inline}>
+      {create.data ? (
+        <a
+          className="text-link hover:underline"
+          href={'/computers/sites/drafts?draft=' + create.data.id}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t('sites.draftOpen')} · {create.data.model.name}
+        </a>
+      ) : (
+        <Button
+          disabled={create.isPending}
+          onClick={() => create.mutate({ hostname, network, neighbours, vlans })}
+        >
+          {t('sites.draftMake')}
+        </Button>
+      )}
+      {create.error && <Refusal error={create.error} />}
+    </div>
+  );
+}
+
+export function Drafts() {
+  const { t } = useI18n();
+  const [search, choose] = useSearchParams();
+  const id = Number(search.get('draft'));
+  const [adding, setAdding] = useState(false);
+  const create = useProposal();
+  const list = useQuery({
+    queryKey: draftKey,
+    queryFn: () => getFreshJson<{ drafts: { id: number; name: string }[] }>(draftPath),
+  });
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHead title={t('sites.drafts')} />
+      <div className={inline}>
+        {list.data && list.data.drafts.length > 0 && (
+          <Picker<number>
+            label={t('sites.draft')}
+            value={id}
+            options={[[0, '—'], ...list.data.drafts.map((d) => [d.id, d.name] as const)]}
+            onChange={(value) => choose(value ? { draft: String(value) } : {})}
+          />
+        )}
+        <Button onClick={() => setAdding(true)}>
+          <Plus size={16} aria-hidden />
+          {t('sites.draftNew')}
+        </Button>
+      </div>
+      {adding && (
+        <Kept
+          label={t('sites.name')}
+          value=""
+          opened
+          onCancel={() => setAdding(false)}
+          onCommit={(name) => {
+            setAdding(false);
+            create.mutate({ name }, { onSuccess: (d) => choose({ draft: String(d.id) }) });
+          }}
+        />
+      )}
+      {list.error && <Refusal error={list.error} />}
+      {create.error && <Refusal error={create.error} />}
+      {id > 0 && <DraftEditor key={id} id={id} close={() => choose({})} />}
+    </div>
+  );
+}
+
+function DraftEditor({ id, close }: { id: number; close: () => void }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const [removing, setRemoving] = useState(false);
+  const url = draftPath + '/' + id;
+  const queryKey = [...draftKey, id];
+  const result = useQuery({ queryKey, queryFn: () => getFreshJson<RouterDraft>(url) });
+  const save = useMutation({
+    mutationFn: (payload: { model: SiteDoc; revision: number }) =>
+      putJson<RouterDraft>(url, payload),
+    onSuccess: (next) => {
+      client.setQueryData(queryKey, next);
+      void client.invalidateQueries({ queryKey: draftKey, exact: true });
+    },
+    onError: () => void result.refetch(),
+  });
+  const remove = useMutation({
+    mutationFn: (revision: number) => deleteJson(url, { revision }),
+    onSuccess: () => {
+      close();
+      void client.invalidateQueries({ queryKey: draftKey, exact: true });
+    },
+  });
+  if (result.error) return <Refusal error={result.error} />;
+  if (!result.data) return <p role="status">{t('computers.loading')}</p>;
+  const { model: draft, revision, review, observations, vlans } = result.data;
+  const set: Part['set'] = (change) =>
+    save.mutateAsync({ model: { ...draft, ...change }, revision });
+  const put = (change: Partial<SiteDoc>) =>
+    save.mutate({ model: { ...draft, ...change }, revision });
+  return (
+    <>
+      {save.error && <Refusal error={save.error} />}
+      <Tabs
+        label={t('sites.draft')}
+        tabs={narrow([
+          {
+            id: 'network',
+            label: t('sites.tab.network'),
+            content: () => (
+              <>
+                <Kept
+                  label={t('sites.name')}
+                  value={draft.name}
+                  onCommit={(name) => put({ name })}
+                />
+                <Segments draft={draft} set={set} nameOf={(value) => value} />
+                {vlans.length > 0 && (
+                  <p role="status" className="text-danger">
+                    {t('sites.draftVlans')} · {vlans.join(', ')}
+                  </p>
+                )}
+              </>
+            ),
+          },
+          {
+            id: 'devices',
+            label: t('sites.tab.devices') + ' ' + draft.devices.length,
+            content: () => <Devices draft={draft} set={set} />,
+          },
+          {
+            id: 'dns',
+            label: t('sites.tab.dns'),
+            content: () => (
+              <>
+                <Kept
+                  label={t('sites.domain')}
+                  value={draft.domain}
+                  onCommit={(domain) => put({ domain })}
+                />
+                <Records draft={draft} set={set} />
+                <Kept
+                  label={t('sites.blocked')}
+                  value={draft.blocked.join('\n')}
+                  lines
+                  onCommit={(blocked) => put({ blocked: blocked ? blocked.split('\n') : [] })}
+                />
+              </>
+            ),
+          },
+          {
+            id: 'review',
+            label: t('sites.draftReview') + ' ' + review.length,
+            content: () => (
+              <>
+                <Headed heading={t('sites.draftReview')}>
+                  {review.map((row) => (
+                    <div key={row.address + row.mac} className="text-danger">
+                      {[row.name, row.address, row.mac, t(`sites.draft.${row.problem}`)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  ))}
+                </Headed>
+                <Headed heading={t('sites.draftObserved')}>
+                  {observations.map((row) => (
+                    <div key={row.address + row.mac}>
+                      {[row.name, row.address, row.mac, t(`sites.source.${row.source}`)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  ))}
+                </Headed>
+              </>
+            ),
+          },
+        ])}
+      />
+      <div className={inline}>
+        <Button disabled={save.isPending} onClick={() => setRemoving(true)}>
+          <Trash2 size={16} aria-hidden />
+          {t('sites.draftRemove')}
+        </Button>
+      </div>
+      {removing && (
+        <ConfirmDialog
+          heading={t('sites.draftRemove')}
+          confirmLabel={t('sites.draftRemove')}
+          onClose={() => setRemoving(false)}
+          onConfirm={() => remove.mutate(revision)}
+        >
+          {draft.name}
+          {remove.error && <Refusal error={remove.error} />}
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
 

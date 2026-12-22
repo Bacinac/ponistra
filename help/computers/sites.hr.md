@@ -20,6 +20,16 @@ Mreža lokacije jedan je dokument u Ponistri iz kojeg računala s Ponistra OS-om
 
 Popisi stoje u tablicama s poravnatim stupcima; {t:sites.search.services}, {t:sites.search.forwards} i {t:sites.search.names} nalaze stavku po dijelu onoga što prikazuje, a svaki redak na kraju nudi {t:sites.edit} i {t:sites.delete}. Stavku popisa otvarate pritiskom, a dijalog je sprema gumbom {t:sites.save} (nova stavka: {t:sites.addItem}) ili zatvara bez promjene; odbijenu izmjenu dijalog navodi i ostaje otvoren. Desni klik ili dugi pritisak nudi {t:sites.edit} i {t:sites.delete}. Cijelu lokaciju brišete u lijevom stupcu, u izborniku njezina retka (desni klik ili dugi pritisak): {t:sites.remove}.
 
+### {t:sites.drafts}
+
+Pri dodavanju računala nakon učitavanja popisa opreme odaberite {t:sites.draftMake}, zatim {t:sites.draftOpen}. Za prazan prijedlog u odjeljku {t:sites.drafts} odaberite {t:sites.draftNew}. {t:sites.draft} dostupan je samo autoru. Uređivanje i naredba {t:sites.draftRemove} ne mijenjaju aktivnu mrežu.
+
+Odjeljak {t:sites.draftObserved} prikazuje izvor svakog zapisa, primjerice {t:sites.source.host}, {t:sites.source.guest}, {t:sites.source.neighbour}, {t:sites.source.device} ili {t:sites.source.service}. Predloženi raspon DHCP-a izostavlja opažene adrese. Usporedite ga s postojećim dodjelama i adresama isključenih uređaja.
+
+Pregledajte odjeljke {t:sites.draftVlans} i {t:sites.draftReview}. Prije unosa naziva ili MAC adrese provjerite zapise s oznakama {t:sites.draft.noName} ili {t:sites.draft.noMac}. Za oznaku {t:sites.draft.outside} provjerite podmrežu, a za {t:sites.draft.conflict} adresu na uređaju. Adresu s oznakom {t:sites.draft.gateway} izostavite iz rezervacija.
+
+Ako se prikaže „{t:sites.error.draft_changed}”, ponovno otvorite nacrt prije uređivanja. Za poruku „{t:sites.error.invalid_inventory}” provjerite popis opreme i ponovno ga učitajte.
+
 ## Kako radi
 
 Kad mrežu vodi drugi usmjernik, {t:sites.takeOver} na kartici {t:sites.tab.failover} odmah primjenjuje promjenu. {t:sites.routingWarning}

@@ -63,6 +63,20 @@ class Tunnel(models.Model):
         return self.name
 
 
+class RouterDraft(models.Model):
+    """A private proposal with no membership, delivery or routing side effects."""
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.DB_CASCADE, related_name="+"
+    )
+    model = models.JSONField()
+    observations = models.JSONField()
+    revision = models.PositiveIntegerField(default=1)
+
+    def __str__(self):
+        return self.model["name"]
+
+
 class Site(models.Model):
     """A site's network (N2): one document in `model` of what its machines running Ponistra OS
     make of it, ports, segments, devices, names, services and forwards, floating addresses and
