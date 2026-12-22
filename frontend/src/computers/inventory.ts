@@ -9,6 +9,7 @@ export interface ObservedDevice {
 }
 
 export interface Inventory {
+  ethernet?: { name: string; pci: string; mac: string; lan: boolean; unused: boolean }[];
   version: number;
   hostname: string;
   network: {
@@ -38,6 +39,15 @@ export function inventory(info: Inventory): Inventory {
     ![info.hostname, network.address, network.gateway, network.mac].every(text) ||
     typeof network.dynamic !== 'boolean' ||
     typeof info.tpm !== 'boolean' ||
+    (info.ethernet !== undefined &&
+      (!Array.isArray(info.ethernet) ||
+        !info.ethernet.every(
+          (p) =>
+            p &&
+            [p.name, p.pci, p.mac].every(text) &&
+            typeof p.lan === 'boolean' &&
+            typeof p.unused === 'boolean',
+        ))) ||
     (info.neighbours !== undefined &&
       (!Array.isArray(info.neighbours) ||
         !info.neighbours.every((row) =>

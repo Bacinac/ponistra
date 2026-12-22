@@ -16,6 +16,44 @@ PROFILE = {
 BASE = "/api/network/drafts"
 
 
+@pytest.mark.django_db
+def test_direct_wan_uses_pci_and_never_activates(tmp_path, monkeypatch):
+    mac = PROFILE["network"]["mac"]
+    root = tmp_path / "net"
+    for n in (1, 2, 3):
+        nic = root / f"eth{n}"
+        nic.mkdir(parents=True)
+        path = tmp_path / f"0000:0{n}:00.0"
+        path.mkdir()
+        (nic / "device").symlink_to(path)
+        (nic / "type").write_text("1")
+        (nic / "flags").write_text("0x1003" if n == 2 else "0x1002")
+        (nic / "address").write_text(mac)
+    (root / "eth3/master").mkdir()
+    monkeypatch.setattr(inventory, "read", lambda *args: '[{"addr_info":[]}]')
+    ports = inventory.ethernet(root, "eth2")
+    assert [p["unused"] for p in ports] == [True, False, False]
+    admin = administrator()
+
+    def create():
+        return admin.post(BASE, {**PROFILE, "ethernet": ports}, content_type=JSON)
+
+    result = create().json()
+    assert result["wan"] == "0000:01:00.0"
+    assert result["model"]["ports"] == [] and result["model"]["routed_elsewhere"]
+    ports[2]["unused"] = True
+    assert create().json()["wan"] is None
+    ports[2]["unused"] = False
+    ports[1]["lan"] = False
+    assert create().json()["wan"] is None
+    ports[1]["lan"] = True
+    ports[0]["pci"] = ports[1]["pci"]
+    assert create().json()["wan"] is None
+    ports[0]["lan"] = True
+    assert create().status_code == 400
+    assert not Site.objects.exists()
+
+
 def test_guest_and_passive_observations(tmp_path, monkeypatch):
     (tmp_path / "lxc").mkdir()
     (tmp_path / "lxc/101.conf").write_text(

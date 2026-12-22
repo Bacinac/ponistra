@@ -20,9 +20,9 @@
   ],
   "describes": {
     "frontend/src/computers/sites.tsx#Drafts": "eb71210291c1",
-    "frontend/src/computers/sites.tsx#ProposeRouter": "31aa109df13b",
-    "frontend/src/computers/sites.tsx#DraftEditor": "6b1ad1dd67ed",
-    "backend/apps/network/proposals.py": "365b39faae0e",
+    "frontend/src/computers/sites.tsx#ProposeRouter": "4f90c19ebb64",
+    "frontend/src/computers/sites.tsx#DraftEditor": "319152a1fbd0",
+    "backend/apps/network/proposals.py": "f2df29ae93aa",
     "frontend/src/computers/sites.tsx#Editor": "32b5e920688b",
     "frontend/src/computers/sites.tsx#Items": "e7cd7efe8748",
     "frontend/src/computers/sites.tsx#Mac": "c5f390cc9e2e",

@@ -12,6 +12,33 @@ from . import sites
 from .models import RouterDraft
 
 
+def ethernet(ports, mac):
+    if not isinstance(ports, list) or len(ports) > 64:
+        raise Refused(400, "invalid_inventory")
+    result = []
+    for port in ports:
+        if not isinstance(port, dict):
+            raise Refused(400, "invalid_inventory")
+        name, pci, address = (port.get(k) for k in ("name", "pci", "mac"))
+        lan, unused = port.get("lan"), port.get("unused")
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", name)
+            or not isinstance(pci, str)
+            or not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]", pci)
+            or not isinstance(address, str)
+            or not sites.MAC.fullmatch(address)
+            or type(lan) is not bool
+            or type(unused) is not bool
+            or lan
+            and (unused or address != mac)
+            or any(p["name"] == name or lan and p["lan"] for p in result)
+        ):
+            raise Refused(400, "invalid_inventory")
+        result.append(dict(name=name, pci=pci, mac=address, lan=lan, unused=unused))
+    return result
+
+
 def observations(rows):
     if not isinstance(rows, list) or len(rows) > 1000:
         raise Refused(400, "invalid_inventory")
@@ -165,7 +192,11 @@ def proposed(given):
                     "segment": segment["name"],
                 }
             )
-    return checked(model), {"rows": rows, "vlans": sorted(set(vlans))}
+    return checked(model), {
+        "rows": rows,
+        "vlans": sorted(set(vlans)),
+        "ethernet": ethernet(given.get("ethernet", []), own["mac"]),
+    }
 
 
 def shown(draft):
@@ -193,7 +224,17 @@ def shown(draft):
         else:
             continue
         review.append({**row, "problem": problem})
+    ports = seen.get("ethernet", [])
+    lan = next((p for p in ports if p["lan"]), None)
+    spare = [p for p in ports if p["unused"]]
+    wan = (
+        spare[0]
+        if lan and len(spare) == 1 and len({p["pci"] for p in ports}) == len(ports)
+        else None
+    )
     return {
+        "ethernet": ports,
+        "wan": wan["pci"] if wan else None,
         "id": draft.pk,
         "revision": draft.revision,
         "model": doc,

@@ -22,6 +22,8 @@ The lists stand in tables with aligned columns; {t:sites.search.services}, {t:si
 
 ### {t:sites.drafts}
 
+Under {t:sites.ports}, match {t:sites.draftLan} to the cable used during installation. A single unused PCI Ethernet port can appear as {t:sites.draftWan}. Verify the cable and the upstream router's DHCP settings. If you see {t:sites.sharedMac}, identify ports by PCI address. Leave only the LAN connected during installation and check both port addresses after the first start. The draft does not enable WAN.
+
 When adding a computer, use {t:sites.draftMake} after loading its inventory, then {t:sites.draftOpen}. For a blank proposal choose {t:sites.draftNew} under {t:sites.drafts}. An {t:sites.draft} is private to its author. Editing or choosing {t:sites.draftRemove} leaves the active network unchanged.
 
 {t:sites.draftObserved} shows the source of each entry, such as {t:sites.source.host}, {t:sites.source.guest}, {t:sites.source.neighbour}, {t:sites.source.device} or {t:sites.source.service}. The suggested DHCP range avoids observed addresses. Check it against existing leases and offline devices.

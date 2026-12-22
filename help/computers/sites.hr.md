@@ -22,6 +22,8 @@ Popisi stoje u tablicama s poravnatim stupcima; {t:sites.search.services}, {t:si
 
 ### {t:sites.drafts}
 
+U odjeljku {t:sites.ports} provjerite odgovara li oznaka {t:sites.draftLan} kabelu za instalaciju. Ako postoji jedan slobodan PCI Ethernet priključak, može dobiti oznaku {t:sites.draftWan}. Provjerite kabel i postavke DHCP-a na ulaznom usmjerniku. Ako se prikaže {t:sites.sharedMac}, razlikujte priključke prema PCI adresi. Tijekom instalacije ostavite spojen samo LAN i nakon prvog pokretanja provjerite adrese obaju priključaka. Nacrt ne uključuje WAN.
+
 Pri dodavanju računala nakon učitavanja popisa opreme odaberite {t:sites.draftMake}, zatim {t:sites.draftOpen}. Za prazan prijedlog u odjeljku {t:sites.drafts} odaberite {t:sites.draftNew}. {t:sites.draft} dostupan je samo autoru. Uređivanje i naredba {t:sites.draftRemove} ne mijenjaju aktivnu mrežu.
 
 Odjeljak {t:sites.draftObserved} prikazuje izvor svakog zapisa, primjerice {t:sites.source.host}, {t:sites.source.guest}, {t:sites.source.neighbour}, {t:sites.source.device} ili {t:sites.source.service}. Predloženi raspon DHCP-a izostavlja opažene adrese. Usporedite ga s postojećim dodjelama i adresama isključenih uređaja.

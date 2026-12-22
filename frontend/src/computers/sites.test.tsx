@@ -85,6 +85,11 @@ test('a router draft opens without delivering a network and separates incomplete
     id: 7,
     revision: 1,
     model: { ...site, machines: [], ports: [], routed_elsewhere: true },
+    ethernet: [
+      { name: 'eth0', pci: '0000:01:00.0', mac: '02:00:00:00:00:01', lan: true, unused: false },
+      { name: 'eth1', pci: '0000:02:00.0', mac: '02:00:00:00:00:01', lan: false, unused: true },
+    ],
+    wan: '0000:02:00.0',
     observations: [],
     vlans: [30],
     review: [
@@ -100,6 +105,9 @@ test('a router draft opens without delivering a network and separates incomplete
     'GET /api/network/drafts/7': () => draft,
   });
   const { user } = open('/computers/sites/drafts?draft=7', { is_admin: true });
+  expect(await screen.findByText(/Postojeći LAN.*eth0/)).toBeTruthy();
+  expect(screen.getByText(/Predloženi WAN.*eth1/)).toBeTruthy();
+  expect(screen.getByText('Zajednička MAC adresa')).toBeTruthy();
   expect(await screen.findByText(/VLAN-ovi bez segmenta/)).toBeTruthy();
   await user.click(screen.getByRole('tab', { name: 'Za provjeru 1' }));
   expect(screen.getByText(/Radio.*Nedostaje MAC/)).toBeTruthy();

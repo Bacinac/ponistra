@@ -62,6 +62,37 @@ def network(root, resolv):
     }
 
 
+def ethernet(root, interface):
+    lan = wired(interface, root)[0]
+    result = []
+    for port in sorted(root.iterdir()):
+        device = port / "device"
+        if not device.exists() or (port / "wireless").exists() or (port / "phy80211").exists():
+            continue
+        pci = device.resolve().name
+        if not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]", pci):
+            continue
+        if (port / "type").read_text().strip() != "1":
+            continue
+        result.append(
+            {
+                "name": port.name,
+                "pci": pci,
+                "mac": (port / "address").read_text().strip(),
+                "lan": port.name == lan,
+                "unused": port.name != lan
+                and not (port / "master").exists()
+                and not any(port.glob("upper_*"))
+                and not int((port / "flags").read_text().strip(), 16) & 1
+                and not any(
+                    i.get("addr_info")
+                    for i in json.loads(read("ip", "-j", "address", "show", "dev", port.name))
+                ),
+            }
+        )
+    return result
+
+
 def guests(root, links=None):
     results = []
     for path in sorted(root.glob("*/*.conf")):
@@ -170,6 +201,7 @@ def inventory():
         "version": 1,
         "hostname": socket.gethostname().split(".")[0],
         "network": net,
+        "ethernet": ethernet(Path("/sys/class/net"), net["interface"]),
         "neighbours": neighbours(net, links, Path("/etc/hosts")),
         "disks": [
             {"serial": d["serial"], "model": d["model"] or d["name"], "size": d["size"]}

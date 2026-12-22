@@ -22,7 +22,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from apps.core.api import Refused, api, body
 from apps.identity.views import digest
-from apps.network.proposals import observations
+from apps.network.proposals import ethernet, observations
 
 from . import machine, views
 from .models import InventoryProbe
@@ -331,6 +331,7 @@ def _inventory(data):
         "guests": [g["id"] for g in guests],
         "guest_details": guests,
         **({"neighbours": observations(data["neighbours"])} if "neighbours" in data else {}),
+        **({"ethernet": ethernet(data["ethernet"], mac)} if "ethernet" in data else {}),
         "ssh_key": keys,
         "mounts": strings(data.get("mounts")),
         "datasets": strings(data.get("datasets")),

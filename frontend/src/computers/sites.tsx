@@ -290,6 +290,8 @@ function Refusal({ error }: { error: Error }) {
 }
 
 interface RouterDraft {
+  ethernet: NonNullable<Inventory['ethernet']>;
+  wan: string | null;
   id: number;
   revision: number;
   model: SiteDoc;
@@ -305,7 +307,9 @@ function useProposal() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (
-      source: Pick<Inventory, 'hostname' | 'network' | 'vlans' | 'neighbours'> | { name: string },
+      source:
+        | Pick<Inventory, 'hostname' | 'network' | 'vlans' | 'neighbours' | 'ethernet'>
+        | { name: string },
     ) => postJson<RouterDraft>(draftPath, source),
     onSuccess: (proposal) => {
       client.setQueryData([...draftKey, proposal.id], proposal);
@@ -317,7 +321,7 @@ function useProposal() {
 export function ProposeRouter({ source }: { source: Inventory }) {
   const { t } = useI18n();
   const create = useProposal();
-  const { hostname, network, neighbours, vlans } = source;
+  const { hostname, network, neighbours, vlans, ethernet } = source;
   return (
     <div className={inline}>
       {create.data ? (
@@ -332,7 +336,7 @@ export function ProposeRouter({ source }: { source: Inventory }) {
       ) : (
         <Button
           disabled={create.isPending}
-          onClick={() => create.mutate({ hostname, network, neighbours, vlans })}
+          onClick={() => create.mutate({ hostname, network, neighbours, vlans, ethernet })}
         >
           {t('sites.draftMake')}
         </Button>
@@ -413,7 +417,7 @@ function DraftEditor({ id, close }: { id: number; close: () => void }) {
   });
   if (result.error) return <Refusal error={result.error} />;
   if (!result.data) return <p role="status">{t('computers.loading')}</p>;
-  const { model: draft, revision, review, observations, vlans } = result.data;
+  const { model: draft, revision, review, observations, vlans, ethernet, wan } = result.data;
   const set: Part['set'] = (change) =>
     save.mutateAsync({ model: { ...draft, ...change }, revision });
   const put = (change: Partial<SiteDoc>) =>
@@ -434,6 +438,27 @@ function DraftEditor({ id, close }: { id: number; close: () => void }) {
                   value={draft.name}
                   onCommit={(name) => put({ name })}
                 />
+                {ethernet.length > 0 && (
+                  <Headed heading={t('sites.ports')}>
+                    {ethernet.map((p) => (
+                      <div key={p.name}>
+                        {[
+                          p.lan ? t('sites.draftLan') : p.pci === wan ? t('sites.draftWan') : '',
+                          p.name,
+                          p.pci,
+                          p.mac,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    ))}
+                    {new Set(ethernet.map((p) => p.mac)).size < ethernet.length && (
+                      <p role="status" className="text-danger">
+                        {t('sites.sharedMac')}
+                      </p>
+                    )}
+                  </Headed>
+                )}
                 <Segments draft={draft} set={set} nameOf={(value) => value} />
                 {vlans.length > 0 && (
                   <p role="status" className="text-danger">
