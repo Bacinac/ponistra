@@ -3017,12 +3017,14 @@ function Conversation({
               }
             />
             <PictureButton pictures={pictures} />
-            {QUICK.map((quick) => (
-              <Button key={quick.text} disabled={sent.isPending} onClick={() => say(quick.text)}>
-                {t(quick.label)}
-              </Button>
-            ))}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:order-first max-sm:w-full">
+              {QUICK.map((quick) => (
+                <Button key={quick.text} disabled={sent.isPending} onClick={() => say(quick.text)}>
+                  {t(quick.label)}
+                </Button>
+              ))}
+            </div>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <ModelChoice chat={chat} models={models} />
               <EffortChoice chat={chat} models={models} />
               {AT_WORK.has(chat.state) && (
@@ -3031,7 +3033,7 @@ function Conversation({
                   onClick={() => sent.mutate({ kind: 'stop', session: chat.id })}
                 >
                   <Square size={16} aria-hidden />
-                  {t('workspace.stop')}
+                  <span className="sr-only sm:not-sr-only">{t('workspace.stop')}</span>
                 </Button>
               )}
               <Button
@@ -3044,7 +3046,7 @@ function Conversation({
                 ) : (
                   <Send size={16} aria-hidden />
                 )}
-                {t('workspace.send')}
+                <span className="sr-only sm:not-sr-only">{t('workspace.send')}</span>
               </Button>
             </div>
           </div>
