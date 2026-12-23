@@ -43,6 +43,9 @@ pytestmark = [pytest.mark.anyio, pytest.mark.django_db(transaction=True)]
 
 JSON = "application/json"
 BACK = "http://localhost:9/back"
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
 MCP_HEADERS = {
     "Accept": "application/json, text/event-stream",
     "Content-Type": JSON,
@@ -608,6 +611,56 @@ def _carrying(message: Message, part: str, name: str, content: bytes, inline: bo
         name=name,
         type="application/octet-stream",
         inline=inline,
+    )
+
+
+def _shown(message: Message, part: str, content: bytes) -> None:
+    Attachment.objects.create(
+        message=message,
+        blob=store.put(io.BytesIO(content)),
+        part=part,
+        type="image/png",
+        cid=f"{part}@example.com",
+        inline=True,
+    )
+
+
+async def test_an_agent_reaches_the_images_a_message_shows_but_no_logo(doors):
+    user, browser = await signed_in()
+    await doors.register()
+    verifier = secrets.token_urlsafe(48)
+    await doors.exchange((await let_in(doors, browser, verifier))["code"], verifier)
+    message = await sync_to_async(stored)(user, "Odbijeni T1")
+    logo = PNG + b"logo"
+    await sync_to_async(_shown)(message, "1.2", PNG + b"snimka")
+    await sync_to_async(_shown)(message, "1.3", logo)
+    for subject in ("Ponuda", "Re: Račun", "Fwd: Sastanak"):
+        await sync_to_async(_shown)(await sync_to_async(_kept_as)(message, subject), "1.2", logo)
+
+    read = await doors.call("read_message", message=message.pk)
+    size = len(PNG) + len(b"snimka")
+    assert read["images"] == [
+        {"part": "1.2", "name": "image-1.2.png", "type": "image/png", "size": size}
+    ]
+    assert read["attachments"] == []
+    saved = await doors.call(
+        "save_attachment", message=message.pk, part="1.2", place="ponistra:mine"
+    )
+    assert saved["name"] == "image-1.2.png"
+    assert "not_found" in await doors.refused(
+        "save_attachment", message=message.pk, part="1.3", place="ponistra:mine"
+    )
+
+
+def _kept_as(message: Message, subject: str) -> Message:
+    return Message.objects.create(
+        owner=message.owner,
+        folder=message.folder,
+        account=message.account,
+        key=subject,
+        raw=message.raw,
+        subject=subject,
+        date=message.date,
     )
 
 

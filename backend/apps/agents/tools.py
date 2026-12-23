@@ -60,7 +60,7 @@ from apps.documents.views import (
 )
 from apps.files import single
 from apps.help import library
-from apps.mail import acting, reactions, sharing
+from apps.mail import acting, pictures, reactions, sharing
 from apps.mail.models import Account, Draft, DraftFile, Message
 from apps.mail.models import Role as FolderRole
 from apps.mail.sending import WAYS
@@ -534,6 +534,7 @@ def _message(user, pk: int) -> dict[str, Any]:
         describe_message(found)
         | {"mailbox": None if owner is user else owner.pk}
         | {"cc": found.cc, "reply_to": found.reply_to, "attachments": describe_files(found)}
+        | {"images": pictures.content(found)}
         | {"text": quoted_text(found)}
         | {"drafts": [describe_draft(each) for each in found.drafts.filter(owner=owner)]}
     )
@@ -587,8 +588,8 @@ async def _attachment_saved(
 
 def _attached_file(user, pk: int, part: str):
     found = loaded(_whose(user, [pk], sharing.READ), pk)
-    found = found.files.select_related("blob").filter(part=part, inline=False).first()
-    if found is None:
+    found = found.files.select_related("blob", "message").filter(part=part).first()
+    if found is None or found.inline and not pictures.listed(found):
         raise Refused(404, "not_found")
     return found
 
@@ -1025,19 +1026,20 @@ async def list_mail(
 
 @server.tool()
 async def read_message(message: int) -> dict[str, Any]:
-    """A mail message by its id, with its text, attachments, the drafts waiting on it and the
-    shared mailbox it is in, none in the user's own."""
+    """A mail message by its id, with its text, attachments, the images its text shows that are
+    no logo or signature's picture, the drafts waiting on it and the shared mailbox it is in, none
+    in the user's own."""
     grant = await _signed()
     return await call(_message, grant.user, message)
 
 
 @server.tool()
 async def read_attachment(message: int, part: str) -> dict[str, Any]:
-    """The text of a file a message carries, page by page, by the part read_message lists it
-    under: its text only, never the file. Where there is no text `unread` says why: "waiting"
-    (not read yet), "not_text" (a kind of file whose text is not read, as an archive or an image)
-    or "failed". `cut` means the text runs past what one reading carries; `ocr` gives the state
-    of the reading of pages without text, where it is not done."""
+    """The text of a file a message carries, page by page, by the part read_message lists it or
+    an image under: its text only, never the file. Where there is no text `unread` says why:
+    "waiting" (not read yet), "not_text" (a kind of file whose text is not read, as an archive or
+    an image) or "failed". `cut` means the text runs past what one reading carries; `ocr` gives
+    the state of the reading of pages without text, where it is not done."""
     grant = await _signed()
     return await call(_attachment, grant.user, message, part)
 
@@ -1057,12 +1059,12 @@ async def list_places() -> dict[str, Any]:
 async def save_attachment(
     message: int, part: str, place: str, folder: str = "", name: str | None = None
 ) -> dict[str, Any]:
-    """Saves a file a message carries, by the part read_message lists it under, as a new file
-    into Files: `place` as list_places gives it, `folder` the path below it (made where it is
-    missing; in Ponistra's tree the chain of folder ids, as "<id>/<id>", which must exist) and
-    `name` the file's, its own by default. A name the folder holds already is never replaced:
-    the file takes the first free number, "offer (2).xlsx". Gives the `place`, `path` and
-    `name` it was saved under, which a draft's `attachments` take."""
+    """Saves a file a message carries or an image it shows, by the part read_message lists it
+    under, as a new file into Files: `place` as list_places gives it, `folder` the path below it
+    (made where it is missing; in Ponistra's tree the chain of folder ids, as "<id>/<id>", which
+    must exist) and `name` the file's, its own by default. A name the folder holds already is
+    never replaced: the file takes the first free number, "offer (2).xlsx". Gives the `place`,
+    `path` and `name` it was saved under, which a draft's `attachments` take."""
     grant = await _signed()
     return await _attachment_saved(grant, message, part, place, folder, name)
 

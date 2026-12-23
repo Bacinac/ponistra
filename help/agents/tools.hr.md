@@ -18,7 +18,7 @@ Agent može čitati:
 - sadržaj mape, vaše dokumente, ono što je podijeljeno s vama i mape tvrtke;
 - kartice dokumenta, tekst datoteke stranicu po stranicu i stranicu ploče;
 - najnovije poruke mape, vaše ili zajedničkog sandučića koji čitate, samo nepročitane ako to zatraži;
-- poruku s privicima i tekst privitka; samu datoteku samo tako da je spremi u Datoteke;
+- poruku s privicima, slikama u njezinu tekstu osim logotipa i slika iz potpisa, i tekst privitka; samu datoteku samo tako da je spremi u Datoteke;
 - mjesta u Datotekama koja smije koristiti: vaše dokumente, mape tvrtke i mrežne lokacije do kojih dopirete;
 - vaše kalendare, događaje, zadatke i kontakte;
 - vaše [zbirke](help:mail/collections) pošte;

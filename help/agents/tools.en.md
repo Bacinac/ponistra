@@ -18,7 +18,7 @@ An agent can read:
 - a folder's content, your documents, what is shared with you and the company's folders;
 - a document's tabs, a file's text page by page and a board's page;
 - the latest messages of a folder, yours or a shared mailbox's you read, the unread alone if it asks;
-- a message with its attachments and an attachment's text; the file itself only by saving it into Files;
+- a message with its attachments, the images its text shows but logos and signatures' pictures, and an attachment's text; the file itself only by saving it into Files;
 - the places of Files it may use: your documents, the company's folders and the network locations you reach;
 - your calendars, events, tasks and contacts;
 - your mail [collections](help:mail/collections);

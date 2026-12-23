@@ -16,6 +16,7 @@ from apps.core.asyncdb import database
 from apps.locations import reach
 from apps.locations.models import Location
 from apps.locations.remote import Remote, asked, joined, name_of
+from apps.mail import pictures
 
 from .sources import opened, source
 from .transfer import Item, _both, _node_of, _RemoteReader, _RemoteWriter, _TreeReader, _TreeWriter
@@ -107,7 +108,7 @@ async def taken(user, key: str, path: str, site: str) -> tuple[str, Blob]:
 async def attachment_saved(user, attached, parameters: dict) -> dict:
     """The registry's `mail.attachment.save`: the file a message carries, saved into Files under
     its own name or the one given."""
-    name = parameters.get("name") or attached.name
+    name = parameters.get("name") or pictures.name(attached)
     return await saved(user, parameters["place"], parameters.get("folder", ""), name, attached.blob)
 
 
