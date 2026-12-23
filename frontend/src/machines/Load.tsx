@@ -4,6 +4,7 @@ import type { MessageKey } from '../i18n/hr';
 import type { History } from './contract';
 import { Plot, Swatch } from './Chart';
 import { LEAST, useFormats } from './parts';
+import { Wide } from '../controls';
 
 /** What something that runs takes at one time, `cpu` in percent of the whole it runs on. */
 export interface Point {
@@ -54,7 +55,7 @@ export function Load({
   const uncached = points.at(-1)?.memory_used !== undefined;
   return (
     <div className="@container">
-      <div className="flex snap-x gap-3 overflow-x-auto @2xl:grid @2xl:grid-cols-2 @6xl:grid-cols-4">
+      <Wide className="flex snap-x gap-3 @2xl:grid @2xl:grid-cols-2 @6xl:grid-cols-4">
         <LoadTile
           title="machine.resource.cpu"
           points={points}
@@ -101,7 +102,7 @@ export function Load({
           format={format.rate}
           least={LEAST.rate}
         />
-      </div>
+      </Wide>
     </div>
   );
 }

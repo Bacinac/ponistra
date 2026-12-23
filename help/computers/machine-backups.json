@@ -20,10 +20,10 @@
   ],
   "describes": {
     "frontend/src/machines/Backups.tsx#BackupParts": "b5dbb954e066",
-    "frontend/src/machines/Backups.tsx#GuestBackup": "505fcd782b03",
-    "frontend/src/machines/Backups.tsx#CopyList": "7888d49c00aa",
+    "frontend/src/machines/Backups.tsx#GuestBackup": "532dc991d8b7",
+    "frontend/src/machines/Backups.tsx#CopyList": "ceceabee5047",
     "frontend/src/machines/BackupRule.tsx#RuleForm": "2483eb0b776f",
-    "frontend/src/machines/Covered.tsx#CoveredList": "7f1cc59afacb",
+    "frontend/src/machines/Covered.tsx#CoveredList": "0257a57fa4aa",
     "frontend/src/machines/Backups.tsx#CopyFiles": "8da6ed5a5255",
     "backend/apps/computers/cloud.py#cloud": "18d0c9168270",
     "backend/apps/computers/cloud.py#returned": "35094ceea539",

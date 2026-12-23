@@ -839,6 +839,7 @@ export const en: Record<MessageKey, string> = {
   'machine.backup.exceptionEdit': "Guest's exception",
   'machine.backup.copies': 'Copies in the repository',
   'machine.backup.noCopies': 'No copies yet.',
+  'machine.backup.olderCopies': 'Older copies',
   'machine.backup.copy': 'Copy',
   'machine.backup.of': 'Of',
   'machine.backup.host': 'Machine',

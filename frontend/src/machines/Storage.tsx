@@ -4,6 +4,7 @@ import { useResources } from './api';
 import { Datasets } from './Datasets';
 import { Disks } from './Disks';
 import { amount, Loaded, Space, SpaceHead, table, useFormats } from './parts';
+import { Wide } from '../controls';
 
 /** The machine's disks and file systems and, on the hypervisor, its data and pools. */
 export function Storage({ base }: { base: boolean }) {
@@ -35,7 +36,7 @@ export function FilesystemTable({
   const format = useFormats();
   return (
     <Headed heading={t('machine.filesystems')}>
-      <div className="overflow-x-auto">
+      <Wide>
         <table className={table}>
           <thead>
             <tr>
@@ -54,7 +55,7 @@ export function FilesystemTable({
             ))}
           </tbody>
         </table>
-      </div>
+      </Wide>
     </Headed>
   );
 }

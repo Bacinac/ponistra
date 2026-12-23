@@ -4,7 +4,7 @@ import { isMessageKey, useI18n } from '../i18n';
 import { useTasks } from './api';
 import type { Task } from './contract';
 import { Loaded, Pill, table, useFormats, type Tone } from './parts';
-import { Button } from '../controls';
+import { Button, Wide } from '../controls';
 
 const TONES: Record<Task['status'], Tone> = { running: 'quiet', ok: 'ok', error: 'bad' };
 
@@ -32,7 +32,7 @@ export function Tasks({ target }: { target?: string }) {
           data.length === 0 ? (
             <p className="text-sm text-muted">{t('machine.tasks.none')}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <Wide>
               <table className={table}>
                 <thead>
                   <tr>
@@ -70,7 +70,7 @@ export function Tasks({ target }: { target?: string }) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </Wide>
           )
         }
       </Loaded>

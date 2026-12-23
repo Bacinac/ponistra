@@ -34,7 +34,7 @@ import {
   table,
   useFormats,
 } from './parts';
-import { Button, Check, Select } from '../controls';
+import { Button, Check, Select, Wide } from '../controls';
 
 type Disk = HardwareState['disks'][number];
 // The machine's own pool, a partition of the disk it runs from, which moves with that disk.
@@ -90,7 +90,7 @@ function DiskTable({ disks }: { disks: Disk[] }) {
   const { t } = useI18n();
   return (
     <Headed heading={t('machine.disks')}>
-      <div className="overflow-x-auto">
+      <Wide>
         <table className={table}>
           <thead>
             <tr>
@@ -105,7 +105,7 @@ function DiskTable({ disks }: { disks: Disk[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Wide>
     </Headed>
   );
 }
@@ -118,7 +118,7 @@ function Pools({ hardware }: { hardware: HardwareState }) {
   return (
     <Headed heading={t('machine.disks')}>
       <Failure error={pools.data ? null : pools.error} />
-      <div className="overflow-x-auto">
+      <Wide>
         <table className={table}>
           <thead>
             <tr>
@@ -148,7 +148,7 @@ function Pools({ hardware }: { hardware: HardwareState }) {
               ))}
           </tbody>
         </table>
-      </div>
+      </Wide>
     </Headed>
   );
 }

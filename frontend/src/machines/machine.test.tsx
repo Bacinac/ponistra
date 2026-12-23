@@ -1155,6 +1155,39 @@ test("another account's guest offers no console, and its exception and copies ar
   ).toBeTruthy();
 });
 
+test('copies stand twenty at a time, older ones once asked for', async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/desk-1': { body: guest('desk-1') },
+    'GET /api/v1/guests/desk-1/snapshots': { body: [] },
+    'GET /api/v1/backup': { body: backup },
+    'GET /api/v1/backup/copies': {
+      body: Array.from({ length: 25 }, (_, at) => ({
+        id: `c${String(at).padStart(7, '0')}`,
+        time: `2026-11-${String(28 - at).padStart(2, '0')}T01:40:00Z`,
+        host: 'office-pc',
+        guest: 'desk-1',
+        kind: 'lxc',
+        run: 'r',
+        parts: ['files'],
+        bytes: 5e9,
+      })),
+    },
+  });
+  open('/guests/desk-1');
+  await user.click(await screen.findByRole('tab', { name: 'Backups' }));
+  const copies = await screen.findByRole('region', { name: 'Copies in the repository' });
+  await within(copies).findByText('c0000000');
+  expect(within(copies).getAllByRole('button', { name: 'Restore' })).toHaveLength(20);
+  expect(within(copies).queryByText('c0000020')).toBeNull();
+
+  await user.click(within(copies).getByRole('button', { name: 'Older copies' }));
+  expect(within(copies).getAllByRole('button', { name: 'Restore' })).toHaveLength(25);
+  expect(within(copies).getByText('c0000024')).toBeTruthy();
+  expect(within(copies).queryByRole('button', { name: 'Older copies' })).toBeNull();
+});
+
 test('an exception keeps snapshots by tier, and a machine on the older form only shows them', async () => {
   const user = userEvent.setup();
   const older = { ...backup, guests: [coverage('desk-1', { snapshots: 'hourly=6' })] };

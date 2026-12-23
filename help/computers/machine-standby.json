@@ -7,9 +7,9 @@
     "frontend/src/machines/Standby.tsx#GuestStandby": "62b938f69bc2",
     "frontend/src/machines/Standby.tsx#EditStandby": "401264448b9c",
     "frontend/src/machines/Standby.tsx#StandbyCopies": "75a689e30b9d",
-    "frontend/src/machines/Standby.tsx#CopyTable": "fd2471b23fd0",
+    "frontend/src/machines/Standby.tsx#CopyTable": "308be85f964b",
     "frontend/src/machines/Standby.tsx#Held": "a67dbcde609e",
-    "frontend/src/machines/Standby.tsx#StandbyTargets": "02ad1f74efd8",
+    "frontend/src/machines/Standby.tsx#StandbyTargets": "ad0b668bd706",
     "frontend/src/machines/Standby.tsx#AddTarget": "c64549111fdd",
     "backend/apps/computers/targets.py#targets": "d65e102dfd77"
   }

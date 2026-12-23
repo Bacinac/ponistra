@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { BackLink, Segmented } from '../controls';
+import { BackLink, Segmented, Wide } from '../controls';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -122,7 +122,7 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
         <Headed heading={t('machine.pressure.guests')}>
           {now.guests.some((guest) => guest.cores === undefined) && <Outdated />}
           {machine.memory_used === undefined && <Outdated memory />}
-          <div className="overflow-x-auto">
+          <Wide>
             <table className={table}>
               <thead>
                 <tr>
@@ -167,7 +167,7 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Wide>
         </Headed>
       )}
     </>

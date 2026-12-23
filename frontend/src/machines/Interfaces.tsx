@@ -8,6 +8,7 @@ import type { MachineInterface, NetworkState } from './contract';
 import { shown } from './names';
 import { Rename } from './Rename';
 import { Loaded, Pill, table, useFormats } from './parts';
+import { Wide } from '../controls';
 
 type Kind = 'port' | 'bridge' | 'vlan' | 'wifi' | 'bond';
 
@@ -53,7 +54,7 @@ function InterfaceTable({ rows, network }: { rows: Row[]; network?: NetworkState
   const { t } = useI18n();
   if (rows.length === 0) return null;
   return (
-    <div className="overflow-x-auto">
+    <Wide>
       <table className={table}>
         <thead>
           <tr>
@@ -70,7 +71,7 @@ function InterfaceTable({ rows, network }: { rows: Row[]; network?: NetworkState
           ))}
         </tbody>
       </table>
-    </div>
+    </Wide>
   );
 }
 

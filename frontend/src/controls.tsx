@@ -3,6 +3,7 @@ import {
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type ChangeEvent,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
@@ -206,6 +207,15 @@ export function Segmented<T extends string>({
   );
 }
 
+// Positioned, so that what stands inside absolutely (an `sr-only` label in a table's head) is
+// clipped with the rest instead of widening the whole page.
+const SIDEWAYS = 'relative overflow-x-auto';
+
+/** What may be wider than the screen, a table or a row of tiles, sliding sideways in itself. */
+export function Wide({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={join(SIDEWAYS, className)} {...rest} />;
+}
+
 export interface Tab {
   id: string;
   label: string;
@@ -216,7 +226,8 @@ const TAB = join(
   'shrink-0 rounded px-2 py-1 text-sm text-muted hover:bg-hover aria-selected:bg-selected aria-selected:font-semibold aria-selected:text-accent aria-[current=page]:bg-selected aria-[current=page]:font-semibold aria-[current=page]:text-accent',
   TOUCH,
 );
-const TAB_ROW = 'flex gap-1 overflow-x-auto border-b border-line pb-2';
+const TAB_LINE = `${SIDEWAYS} flex gap-1`;
+const TAB_ROW = `${TAB_LINE} border-b border-line pb-2`;
 
 /** The details of one thing, one kind at a time: the one `?tab=` names, else `initial`, else the
  * first. Choosing one replaces the address, so Back leaves the page instead of the tab. */
@@ -261,14 +272,14 @@ export function Tabs({ label, tabs, initial }: { label: string; tabs: Tab[]; ini
 export function TabLinks({
   label,
   links,
-  className = TAB_ROW,
+  className,
 }: {
   label: string;
   links: { to: string; label: string; end?: boolean }[];
   className?: string;
 }) {
   return (
-    <nav aria-label={label} className={className}>
+    <nav aria-label={label} className={className ? join(TAB_LINE, className) : TAB_ROW}>
       {links.map((each) => (
         <NavLink key={each.to} to={each.to} end={each.end} className={TAB}>
           {each.label}

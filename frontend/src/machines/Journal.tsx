@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, Input, Select } from '../controls';
+import { Button, Input, Select, Wide } from '../controls';
 import { Labelled } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -187,7 +187,7 @@ function Read({
 function Entries({ entries }: { entries: JournalEntry[] }) {
   const { t, formatSecond } = useI18n();
   return (
-    <div className="overflow-x-auto">
+    <Wide>
       <table className={table}>
         <thead>
           <tr>
@@ -230,6 +230,6 @@ function Entries({ entries }: { entries: JournalEntry[] }) {
           })}
         </tbody>
       </table>
-    </div>
+    </Wide>
   );
 }

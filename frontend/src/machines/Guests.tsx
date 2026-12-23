@@ -42,7 +42,7 @@ import { Outdated } from './Resources';
 import { useSlots, type Carrier } from './slots';
 import { Held, StandbyCopies, StandbyTargets } from './Standby';
 import { Receive, Send } from './Transfer';
-import { Button } from '../controls';
+import { Button, Wide } from '../controls';
 
 /** A guest put aside by a restore or standing by as another machine's copy rests as it should. */
 export function statusTone({ status, replaced_at, standby_copy }: Guest): Tone {
@@ -182,7 +182,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
       {guests.some((guest) => !guest.resources) && <Outdated />}
       <Failure error={act.error} />
       {renaming && <GuestRename guest={renaming} onClose={() => setRenaming(null)} />}
-      <div className="overflow-x-auto">
+      <Wide>
         <ChoiceList
           items={shown}
           idOf={(guest) => guest.name}
@@ -227,7 +227,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
             />
           )}
         </ChoiceList>
-      </div>
+      </Wide>
     </div>
   );
 }

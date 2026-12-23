@@ -9,7 +9,7 @@ import { GUEST_NAME, snapshotPath, guestPath, useMachineWrite, useSnapshots } fr
 import type { Guest, Snapshot } from './contract';
 import { shown } from './names';
 import { amount, Failure, Loaded, table, useFormats } from './parts';
-import { Button, Input } from '../controls';
+import { Button, Input, Wide } from '../controls';
 
 type Asked = { snapshot: Snapshot; what: 'restore' | 'copy' } | { snapshots: Snapshot[] };
 
@@ -73,7 +73,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
           data.length === 0 ? (
             <p className="text-sm text-muted">{t('machine.snapshots.none')}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <Wide>
               <ChoiceList
                 items={sorted}
                 idOf={(snapshot) => snapshot.name}
@@ -126,7 +126,7 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                   </>
                 )}
               </ChoiceList>
-            </div>
+            </Wide>
           )
         }
       </Loaded>

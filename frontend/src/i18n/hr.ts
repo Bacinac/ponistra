@@ -836,6 +836,7 @@ export const hr = {
   'machine.backup.exceptionEdit': 'Iznimka gosta',
   'machine.backup.copies': 'Kopije u repozitoriju',
   'machine.backup.noCopies': 'Još nema kopija.',
+  'machine.backup.olderCopies': 'Starije kopije',
   'machine.backup.copy': 'Kopija',
   'machine.backup.of': 'Čega',
   'machine.backup.host': 'Stroj',

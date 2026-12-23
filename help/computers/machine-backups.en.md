@@ -29,7 +29,7 @@
 
 ### Restoring
 
-1. Under {t:machine.backup.copies} each {t:machine.backup.copy} shows what it is {t:machine.backup.of}, a guest or a {t:machine.backup.dataset}, and the {t:machine.backup.host} it came from. With none it says {t:machine.backup.noCopies}
+1. Under {t:machine.backup.copies} each {t:machine.backup.copy} shows what it is {t:machine.backup.of}, a guest or a {t:machine.backup.dataset}, and the {t:machine.backup.host} it came from. With none it says {t:machine.backup.noCopies} The newest 20 stand first; {t:machine.backup.olderCopies} shows the next 20.
 2. Press {t:machine.backup.restore} on a copy and enter a free name. For a guest: {t:machine.backup.restoreGuest} For a dataset: {t:machine.backup.restoreDataset}
 3. To bring back a single file, open a container's or a dataset's copy, find the file and press {t:machine.files.restore}.
 4. To delete copies, choose {t:machine.backup.deleteCopy} on one, or long-press a copy or press it with {k:Mod}, add the others, then choose {t:machine.backup.deleteCopy} on the choice bar or press {k:Delete} and confirm.

@@ -8,7 +8,7 @@ import { MachineError, snapshotPath, useFiles, useMachineWrite } from './api';
 import type { SnapshotFile } from './contract';
 import { Failure, table, useFormats } from './parts';
 import { CopySnapshot } from './Snapshots';
-import { BackLink, Button, IconButton, LinkButton } from '../controls';
+import { BackLink, Button, IconButton, LinkButton, Wide } from '../controls';
 
 const join = (folder: string, name: string) => `${folder.replace(/\/$/, '')}/${name}`;
 
@@ -117,7 +117,7 @@ export function FileBrowser({
         ) : sorted.length === 0 ? (
           <p className="text-sm text-muted">{t('machine.files.empty')}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <Wide>
             <table className={table}>
               <thead>
                 <tr>
@@ -144,7 +144,7 @@ export function FileBrowser({
                 ))}
               </tbody>
             </table>
-          </div>
+          </Wide>
         )}
       </Headed>
       {asked && (

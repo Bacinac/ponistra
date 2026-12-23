@@ -14,9 +14,9 @@
     "machine.files.restoreText"
   ],
   "describes": {
-    "frontend/src/machines/Snapshots.tsx#Snapshots": "a22084d2f766",
+    "frontend/src/machines/Snapshots.tsx#Snapshots": "f7a10f2e43c6",
     "frontend/src/machines/Snapshots.tsx#NewSnapshot": "627530c99394",
     "frontend/src/machines/Snapshots.tsx#CopySnapshot": "c78a147c834e",
-    "frontend/src/machines/SnapshotFiles.tsx#FileBrowser": "4f7455f5b718"
+    "frontend/src/machines/SnapshotFiles.tsx#FileBrowser": "f6ef6912417e"
   }
 }

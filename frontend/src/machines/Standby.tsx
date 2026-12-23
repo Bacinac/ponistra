@@ -24,7 +24,7 @@ import {
 } from './api';
 import type { Standby, StandbyCopy, StandbyMode, Target } from './contract';
 import { Fact, Facts, Failure, Loaded, Pill, Problem, table, useFormats } from './parts';
-import { Button, Input, Select } from '../controls';
+import { Button, Input, Select, Wide } from '../controls';
 import { shown } from './names';
 
 /** 1m to 59m or 1h to 24h, as the agent takes it. */
@@ -403,7 +403,7 @@ export function StandbyTargets() {
       <Failure error={targets.error} />
       <Problem message={left && `${t('machine.standby.trustLeft')} ${left}`} />
       {kept.length > 0 && (
-        <div className="overflow-x-auto">
+        <Wide>
           <ChoiceList
             items={kept}
             idOf={(each) => each.name}
@@ -440,7 +440,7 @@ export function StandbyTargets() {
               </>
             )}
           </ChoiceList>
-        </div>
+        </Wide>
       )}
       {adding && <AddTarget unjoined={unjoined} onClose={() => setAdding(false)} />}
       {removing && (
@@ -536,7 +536,7 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
   return (
     <Headed heading={t('machine.standby.copies')}>
       <Failure error={start.error} />
-      <div className="overflow-x-auto">
+      <Wide>
         <ChoiceList
           items={copies}
           idOf={(copy) => copy.guest}
@@ -612,7 +612,7 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
             </>
           )}
         </ChoiceList>
-      </div>
+      </Wide>
     </Headed>
   );
 }

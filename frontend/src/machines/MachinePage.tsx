@@ -302,7 +302,7 @@ function Shell({ account, signOut }: { account: Account; signOut: () => void }) 
         </div>
         <TabLinks
           label={t('machine.pages')}
-          className="order-last flex min-w-0 flex-1 basis-full gap-1 overflow-x-auto md:order-none md:basis-0"
+          className="order-last min-w-0 flex-1 basis-full md:order-none md:basis-0"
           links={MACHINE_PAGES.filter((page) => !page.base || base).map((page) => ({
             to: `/${page.path}`,
             end: page.path === '',

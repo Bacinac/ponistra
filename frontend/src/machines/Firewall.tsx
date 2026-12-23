@@ -16,7 +16,7 @@ import {
 } from './api';
 import { Fact, Facts, Failure, Loaded, Pill, table } from './parts';
 import { same } from '../same';
-import { Button, IconButton, Input, Select } from '../controls';
+import { Button, IconButton, Input, Select, Wide } from '../controls';
 
 type Way = 'ingress' | 'egress';
 
@@ -89,7 +89,7 @@ function Rules({ way, rules }: { way: Way; rules: Rule[] }) {
       {rules.length === 0 ? (
         <p className="text-sm text-muted">{t('machine.firewall.noRules')}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <Wide>
           <table className={table}>
             <thead>
               <tr>
@@ -121,7 +121,7 @@ function Rules({ way, rules }: { way: Way; rules: Rule[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       )}
     </section>
   );

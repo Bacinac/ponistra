@@ -18,7 +18,7 @@ import { LastCopy, Policy, useEvery, useGuestShown, useKeeps, when } from './Bac
 import { titleOf } from './names';
 import { Failure, table, useFormats } from './parts';
 import { same } from '../same';
-import { Button, Check, Input, LinkButton } from '../controls';
+import { Button, Check, Input, LinkButton, Wide } from '../controls';
 
 const INTERVALS = ['1h', '3h', '6h', '12h', '2d', '7d', '30d'];
 
@@ -120,7 +120,7 @@ export function CoveredList({
     >
       <Failure error={remove.error} />
       {items.length > 0 && (
-        <div className="overflow-x-auto">
+        <Wide>
           <ChoiceList
             items={items}
             idOf={(each) => each.id}
@@ -200,7 +200,7 @@ export function CoveredList({
               )
             }
           </ChoiceList>
-        </div>
+        </Wide>
       )}
       {editing &&
         (guestsOf(editing).length > 0 ? (

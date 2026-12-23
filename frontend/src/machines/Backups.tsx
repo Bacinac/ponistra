@@ -26,7 +26,7 @@ import { shown } from './names';
 import { amount, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
-import { Button, Input } from '../controls';
+import { Button, Input, Wide } from '../controls';
 
 /** Go's zero time, which the agent sends for a moment that has not come yet. */
 export const when = (iso: string | undefined) =>
@@ -464,13 +464,17 @@ export function GuestBackup({ guest }: { guest: Guest }) {
   );
 }
 
-/** The copies in the repository, of one guest when named, newest first. */
+/** How many copies stand on the page until older ones are asked for. */
+const COPIES_PAGE = 20;
+
+/** The copies in the repository, of one guest when named, newest first, a page at a time. */
 function CopyList({ guest }: { guest?: string }) {
   const { t, formatNumber } = useI18n();
   const format = useFormats();
   const guestShown = useGuestShown();
   const copies = useCopies(guest ? { guest } : {});
-  const choice = useChoice((copies.data ?? []).map((copy) => copy.id));
+  const [shown, setShown] = useState(COPIES_PAGE);
+  const choice = useChoice((copies.data ?? []).slice(0, shown).map((copy) => copy.id));
   const [restoring, setRestoring] = useState<Copy | null>(null);
   const [deleting, setDeleting] = useState<Copy[] | null>(null);
   const [restored, setRestored] = useState('');
@@ -505,64 +509,73 @@ function CopyList({ guest }: { guest?: string }) {
           data.length === 0 ? (
             <p className="text-sm text-muted">{t('machine.backup.noCopies')}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <ChoiceList
-                items={data}
-                idOf={(copy) => copy.id}
-                choice={choice}
-                label={t('machine.backup.copies')}
-                shape="table"
-                className={table}
-                head={
-                  <>
-                    <th>{t('machine.backup.copy')}</th>
-                    {!guest && <th>{t('machine.backup.of')}</th>}
-                    <th>{t('machine.backup.host')}</th>
-                    <th className="text-right!">{t('machine.size')} GB</th>
-                    <th>
-                      <span className="sr-only">{t('machine.actions')}</span>
-                    </th>
-                  </>
-                }
-                actions={actionsOf}
-                onRemove={setDeleting}
-              >
-                {(copy, { opener, choosing }) => (
-                  <>
-                    <td>
-                      {copy.kind === 'vm' ? (
-                        <span {...opener} tabIndex={0}>
-                          {format.date(copy.time)}
-                        </span>
-                      ) : (
-                        <Link
-                          {...opener}
-                          to={`copies/${encodeURIComponent(copy.id)}`}
-                          className="text-link hover:underline"
-                        >
-                          {format.date(copy.time)}
-                        </Link>
-                      )}
-                      <span className="block font-mono text-xs text-muted">{copy.id}</span>
-                    </td>
-                    {!guest && (
+            <>
+              <Wide>
+                <ChoiceList
+                  items={data.slice(0, shown)}
+                  idOf={(copy) => copy.id}
+                  choice={choice}
+                  label={t('machine.backup.copies')}
+                  shape="table"
+                  className={table}
+                  head={
+                    <>
+                      <th>{t('machine.backup.copy')}</th>
+                      {!guest && <th>{t('machine.backup.of')}</th>}
+                      <th>{t('machine.backup.host')}</th>
+                      <th className="text-right!">{t('machine.size')} GB</th>
+                      <th>
+                        <span className="sr-only">{t('machine.actions')}</span>
+                      </th>
+                    </>
+                  }
+                  actions={actionsOf}
+                  onRemove={setDeleting}
+                >
+                  {(copy, { opener, choosing }) => (
+                    <>
                       <td>
-                        {copy.guest ? (
-                          guestShown(copy.guest)
+                        {copy.kind === 'vm' ? (
+                          <span {...opener} tabIndex={0}>
+                            {format.date(copy.time)}
+                          </span>
                         ) : (
-                          <DatasetName name={copy.dataset ?? ''} />
+                          <Link
+                            {...opener}
+                            to={`copies/${encodeURIComponent(copy.id)}`}
+                            className="text-link hover:underline"
+                          >
+                            {format.date(copy.time)}
+                          </Link>
                         )}
+                        <span className="block font-mono text-xs text-muted">{copy.id}</span>
                       </td>
-                    )}
-                    <td>{copy.host}</td>
-                    <td className={amount}>{format.gb(copy.bytes)}</td>
-                    <td className="pr-0! text-right whitespace-nowrap">
-                      {!choosing && <ActionButtons actions={actionsOf([copy])} />}
-                    </td>
-                  </>
-                )}
-              </ChoiceList>
-            </div>
+                      {!guest && (
+                        <td>
+                          {copy.guest ? (
+                            guestShown(copy.guest)
+                          ) : (
+                            <DatasetName name={copy.dataset ?? ''} />
+                          )}
+                        </td>
+                      )}
+                      <td>{copy.host}</td>
+                      <td className={amount}>{format.gb(copy.bytes)}</td>
+                      <td className="pr-0! text-right whitespace-nowrap">
+                        {!choosing && <ActionButtons actions={actionsOf([copy])} />}
+                      </td>
+                    </>
+                  )}
+                </ChoiceList>
+              </Wide>
+              {data.length > shown && (
+                <div>
+                  <Button onClick={() => setShown(shown + COPIES_PAGE)}>
+                    {t('machine.backup.olderCopies')}
+                  </Button>
+                </div>
+              )}
+            </>
           )
         }
       </Loaded>

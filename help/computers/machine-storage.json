@@ -27,8 +27,8 @@
   ],
   "describes": {
     "frontend/src/machines/Storage.tsx#Storage": "4aa908eaf29c",
-    "frontend/src/machines/Datasets.tsx#Datasets": "8935a8c4fb3d",
-    "frontend/src/machines/Disks.tsx#Pools": "7d135da1e9e9",
+    "frontend/src/machines/Datasets.tsx#Datasets": "693e75c2d5a1",
+    "frontend/src/machines/Disks.tsx#Pools": "0ea84b92cf62",
     "frontend/src/machines/Disks.tsx#Disks": "00faef54a845"
   }
 }

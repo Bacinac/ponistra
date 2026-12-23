@@ -29,7 +29,7 @@
 
 ### Vraćanje
 
-1. Pod {t:machine.backup.copies} svaka kopija ({t:machine.backup.copy}) pokazuje čija je ({t:machine.backup.of}), gosta ili skupa podataka ({t:machine.backup.dataset}), i s kojeg je računala ({t:machine.backup.host}). Bez kopija piše {t:machine.backup.noCopies}
+1. Pod {t:machine.backup.copies} svaka kopija ({t:machine.backup.copy}) pokazuje čija je ({t:machine.backup.of}), gosta ili skupa podataka ({t:machine.backup.dataset}), i s kojeg je računala ({t:machine.backup.host}). Bez kopija piše {t:machine.backup.noCopies} Najprije stoji 20 najnovijih; {t:machine.backup.olderCopies} pokazuje sljedećih 20.
 2. Na kopiji pritisnite {t:machine.backup.restore} i upišite slobodan naziv. Za gosta: {t:machine.backup.restoreGuest} Za skup podataka: {t:machine.backup.restoreDataset}
 3. Za jednu datoteku otvorite kopiju kontejnera ili skupa podataka, nađite datoteku i pritisnite {t:machine.files.restore}.
 4. Za brisanje kopija na jednoj odaberite {t:machine.backup.deleteCopy}, ili dugo pritisnite kopiju ili je pritisnite uz {k:Mod}, dodajte ostale, pa odaberite {t:machine.backup.deleteCopy} na traci izbora ili pritisnite {k:Delete} i potvrdite.
