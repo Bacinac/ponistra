@@ -5,6 +5,7 @@ image's Content-ID; an image Traveler no longer holds comes back as the same sta
 import base64
 import binascii
 import io
+import time
 from logging import getLogger
 from urllib.parse import quote
 
@@ -12,13 +13,15 @@ from apps.blobs import store
 
 from .. import mime
 from ..imap import Failed
-from ..models import Account, Attachment
+from ..models import Account, Attachment, Message
 from .client import Session
 from .wbxml import element as e
 
 STAND_IN = b"sdik_"
 # Longer than any stand-in: its name and the image's Content-ID.
 LONGEST = 1024
+# How long one turn of filling the mail kept before lasts, between the account's new mail.
+TURN = 30
 log = getLogger(__name__)
 
 
@@ -68,13 +71,19 @@ def filled(client: Session, raw: bytes) -> bytes:
     return raw
 
 
-def refilled(client: Session, account: Account) -> None:
-    """Puts each image Traveler left as a stand-in in the account's mail already kept in its
-    place."""
-    small = Attachment.objects.filter(
-        inline=True, blob__size__lte=LONGEST, message__arrivals__source__account=account
-    ).distinct()
-    for each in small:
+def refilled(client: Session, account: Account, tried: set[int]) -> None:
+    """Puts the images Traveler left as stand-ins in the account's mail already kept in their
+    place, the newest mail first, for a turn at most; `tried` holds those asked for already while
+    the account is followed, each asked for once."""
+    until = time.monotonic() + TURN
+    mail = Message.objects.filter(arrivals__source__account=account)
+    small = Attachment.objects.filter(inline=True, blob__size__lte=LONGEST, message__in=mail)
+    for each in small.order_by("-message_id", "pk").iterator():
+        if time.monotonic() > until:
+            return
+        if each.pk in tried:
+            continue
+        tried.add(each.pk)
         if not store.path_of(each.blob_id).read_bytes().startswith(STAND_IN):
             continue
         if (found := picture(client, each.cid)) is not None:

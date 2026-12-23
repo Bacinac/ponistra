@@ -233,7 +233,6 @@ def everything(client: Session, account: Account) -> None:
     hierarchy(client, account)
     for source in sorted(account.sources.all(), key=taking.first):
         caught_up(client, source)
-    pictures.refilled(client, account)
     for book in account.contact_books.all():
         contacts.caught_up(client, book)
     for feed in account.calendar_feeds.all():
@@ -278,6 +277,7 @@ def keep(account: Account, password: str, stop: threading.Event) -> None:
     try:
         with session(account, password) as client:
             everything(client, account)
+            tried: set[int] = set()
             heartbeat = HEARTBEAT
             most = (
                 len(account.sources.all())
@@ -285,6 +285,7 @@ def keep(account: Account, password: str, stop: threading.Event) -> None:
                 + len(account.calendar_feeds.all())
             )
             while not stop.is_set():
+                pictures.refilled(client, account, tried)
                 try:
                     answer = pinged(client, account, heartbeat, most)
                 except Interrupted:

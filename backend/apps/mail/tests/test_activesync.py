@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.blobs import store
 from apps.core import sealed
 from apps.mail import servers, sync, taking
+from apps.mail.activesync import pictures as activesync_pictures
 from apps.mail.activesync import sync as activesync
 from apps.mail.activesync import wbxml
 from apps.mail.activesync.wbxml import element as e
@@ -187,9 +188,13 @@ def test_images_traveler_sends_as_stand_ins_come_through_item_operations(account
     everything(account)
     assert pictures("Odbijeni T1") == {held: PNG, gone: b"sdik_" + gone.encode()}
     box.pictures[gone] = PNG
-    everything(account)
-    assert pictures("Odbijeni T1") == {held: PNG, gone: PNG}
-    assert box.commands.count("ItemOperations") == 4
+    tried = set()
+    account.refresh_from_db()
+    with activesync.session(account, eas.PASSWORD) as client:
+        activesync_pictures.refilled(client, account, tried)
+        assert pictures("Odbijeni T1") == {held: PNG, gone: PNG}
+        activesync_pictures.refilled(client, account, tried)
+    assert box.commands.count("ItemOperations") == 3
 
 
 def test_a_wiped_device_loses_the_accounts_mail_and_is_not_followed(account, box):
