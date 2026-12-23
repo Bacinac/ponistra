@@ -22,6 +22,7 @@ httpx2==2.16.0
 cryptography==50.0.2
 webauthn==3.0.1
 IMAPClient==4.1.0
+dnspython==2.9.2
 smbprotocol==1.17.0
 nh3==0.3.7
 lingua-language-detector==2.2.0

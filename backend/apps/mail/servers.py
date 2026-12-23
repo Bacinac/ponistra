@@ -1,6 +1,7 @@
 """Which servers an address's mail is on: those of a provider PONISTRA knows, else what the
-provider itself publishes as autoconfig, else IMAP under the name most providers use, else an
-ActiveSync server under one of the names Exchange and HCL Traveler are usually given."""
+provider itself publishes as autoconfig, else those of Google Workspace or Microsoft 365 where the
+domain's MX records point there, else IMAP under the name most providers use, else an ActiveSync
+server under one of the names Exchange and HCL Traveler are usually given."""
 
 import http.client
 import ipaddress
@@ -11,6 +12,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
+import dns.exception
+import dns.resolver
 from lxml import etree
 
 from . import signin
@@ -31,6 +34,11 @@ APP_PASSWORDS = {"imap.gmail.com": "https://myaccount.google.com/apppasswords"}
 SOCKETS = {"SSL": Security.TLS, "STARTTLS": Security.STARTTLS}
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
 ACTIVESYNC = ("autodiscover", "traveler", "mail", "outlook", "")
+# The endings of the mail exchangers of an organisation's domain whose mail a provider hosts.
+HOSTED = {
+    Provider.GOOGLE: (".google.com", ".googlemail.com"),
+    Provider.MICROSOFT: (".mail.protection.outlook.com", ".mx.microsoft"),
+}
 
 
 def _server(element, address: str) -> dict | None:
@@ -66,6 +74,24 @@ def _published(address: str, domain: str) -> dict | None:
         outgoing = _first(config, "outgoingServer", "smtp", address)
         if incoming and outgoing:
             return {"imap": incoming, "smtp": outgoing}
+    return None
+
+
+def _exchangers(domain: str) -> list[str]:
+    """The names of the servers the domain's MX records send its mail to."""
+    try:
+        answer = dns.resolver.resolve(domain, "MX", lifetime=TIMEOUT)
+    except dns.exception.DNSException:
+        return []
+    return [str(record.exchange).rstrip(".").lower() for record in answer]
+
+
+def _hosted(domain: str) -> str | None:
+    """The provider hosting the domain's mail, by where its MX records point."""
+    exchangers = _exchangers(domain)
+    for provider, endings in HOSTED.items():
+        if any(name.endswith(endings) for name in exchangers):
+            return provider
     return None
 
 
@@ -144,7 +170,14 @@ def guessed(address: str) -> dict:
         named = False
     if not named:
         return found
-    found |= _published(address, domain) or {}
+    if published := _published(address, domain):
+        found |= published
+    elif hosted := _hosted(domain):
+        way = signin.WAYS[hosted]
+        for kind, (host, port, security) in (("imap", way.imap), ("smtp", way.smtp)):
+            found[kind] |= {"host": host, "port": port, "security": security}
+        # Exchange Online lets mail in through Microsoft's sign-in only, never a password.
+        return found | ({"signin": hosted} if hosted == Provider.MICROSOFT else {})
     if not _imap_answers(found["imap"]) and (activesync := _activesync(domain)):
         found["protocol"], found["activesync"]["host"] = Account.Protocol.ACTIVESYNC, activesync
     return found

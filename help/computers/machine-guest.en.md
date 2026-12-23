@@ -34,6 +34,12 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 4. Press {t:machine.backup.save}, or {t:machine.guest.nic.remove} to take the card away. What a running virtual machine cannot take at once, the server names, and the button becomes {t:machine.guest.saveRestart}; any other refusal stands with its reason in the form.
 5. On an older Ponistra OS the tab says: {t:machine.guest.network.outdated}
 
+### Storage
+
+1. Open the tab {t:machine.page.storage}. The guest's root `/` stands first, then each of its volumes by {t:machine.guest.disk.path}, with its {t:machine.guest.disk.volume}, how much is {t:machine.used} and {t:machine.free}, its {t:machine.size} and, for the root, how much of that its {t:machine.snapshots} hold. All amounts are in GB.
+2. Press {t:machine.guest.disk.resize} (pencil) on a row, enter the new {t:machine.size} in whole GB and press {t:tree.save}. A container's disk grows and shrinks while it runs; a virtual machine's root only grows. The size cannot go below what the disk holds, and the server names any other refusal with its reason in the form.
+3. On an older Ponistra OS the tab says: {t:machine.guest.storage.outdated}
+
 ### Firewall
 
 1. Open the tab {t:machine.firewall}. It shows {t:machine.firewall.ingressDefault} and {t:machine.firewall.egressDefault}, the rules for {t:machine.firewall.ingress} and {t:machine.firewall.egress} ({t:machine.firewall.noRules} when there are none) and under {t:machine.firewall.nics} each network card as {t:machine.firewall.attached} or {t:machine.firewall.unattached}.
@@ -51,6 +57,8 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 ## How it works
 
 After a restore the guest says {t:machine.guest.restoredFrom} with the snapshot or copy, and {t:machine.guest.previousKept} with the name of the guest as it was. That one says {t:machine.guest.replaced} with the date. {t:machine.guest.replacedDelete}
+
+A guest's snapshots are snapshots of its root alone. A volume holds what the guest pulls or builds again, such as Docker's store, so the guest's snapshots never keep what it replaced; volumes still go with the guest's backup copies, its standby copy and a send to another server. The root's size counts its snapshots too, and the server warns when they hold more than half of it.
 
 A firewall rule's source and destination are addresses, networks or ranges, separated by commas, empty for any; a port needs TCP or UDP. The firewall remembers connections: answers to the guest's own connections always come back. Addresses, DHCP and the server's DNS always pass, and broadcasts reach every guest. The firewall travels with the guest's copies, snapshots and transfers. A network card that is not on one of the server's bridges cannot be filtered, and the page says why.
 

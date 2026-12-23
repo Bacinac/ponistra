@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import count
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from apps.mail.activesync import sync, wbxml
 from apps.mail.activesync.wbxml import element as e
@@ -70,6 +70,9 @@ class Mailbox:
     domino: list[dict] | None = None
     # Whether Domino refuses to open the mail file.
     sealed: bool = False
+    # The images Traveler gives through ItemOperations, by Content-ID, which the MIME it sends
+    # carries only as stand-ins.
+    pictures: dict[str, bytes] = field(default_factory=dict)
 
     def put(self, folder: str, item: Item) -> str:
         with self.lock:
@@ -333,6 +336,27 @@ class Handler(BaseHTTPRequestHandler):
                 mime=mime, date="2026-10-24T09:00:00.000Z", read=True
             )
         return None
+
+    def _ItemOperations(self, given):
+        """An image by its Content-ID, or the stand-in where Traveler holds none."""
+        cid = unquote(given.text("Fetch/FileReference"))
+        found = self.mailbox.pictures.get(cid, b"sdik_" + cid.encode())
+        return e(
+            "ItemOperations:ItemOperations",
+            e("ItemOperations:Status", "1"),
+            e(
+                "ItemOperations:Response",
+                e(
+                    "ItemOperations:Fetch",
+                    e("ItemOperations:Status", "1"),
+                    e("AirSyncBase:FileReference", quote(cid, safe="")),
+                    e(
+                        "ItemOperations:Properties",
+                        e("ItemOperations:Data", base64.b64encode(found)),
+                    ),
+                ),
+            ),
+        )
 
     def _Search(self, given):
         """Finds the people of the directory whose names hold the query, as Traveler does."""

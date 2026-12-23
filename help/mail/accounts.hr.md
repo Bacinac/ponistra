@@ -14,6 +14,8 @@ Ponistru povezujete s postojećim sandučićima kod bilo kojeg pružatelja, a sv
 
 ### Postavke poslužitelja
 
+Ponistra pronalazi poslužitelje iz adrese, a za vlastitu domenu organizacije prepoznaje i poštu koju vodi Google Workspace ili Microsoft 365.
+
 1. Ako Ponistra ne pronađe poslužitelje sama, otvorite {t:mail.servers}.
 2. Odaberite {t:mail.protocol}: {t:mail.protocol.imap} ili {t:mail.protocol.activesync}.
 3. Upišite {t:mail.username}.

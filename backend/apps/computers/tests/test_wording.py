@@ -101,6 +101,14 @@ SAID = [
         " since 13 Dec 2026 22:00",
     ),
     (
+        "guest-snapshots",
+        "dida",
+        {"percent": 62, "snapshots": 12_400_000_000, "size": 20_000_000_000},
+        "Snimke gosta dida drže 12,4 GB od 20,0 GB njegova korijena (62 %):"
+        " obrišite starije snimke",
+        "Snapshots of guest dida hold 12.4 GB of its root's 20.0 GB (62 %): delete older snapshots",
+    ),
+    (
         "battery",
         "BAT0",
         {"percent": 12},

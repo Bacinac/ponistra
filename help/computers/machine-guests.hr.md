@@ -18,8 +18,8 @@
 1. Pritisnite {t:machine.guest.new} i odaberite recept iz njegove skupine. {t:machine.recipes.back} vraća na popis recepata.
 2. Upišite {t:machine.guest.name}. Ako ne odgovara, obrazac kaže: {t:machine.guest.nameRule}
 3. Odaberite razred ({t:machine.guest.class}): {t:machine.class.production}, {t:machine.class.work} ili {t:machine.class.build}. Razred određuje koliko se često gost kopira.
-4. Promijenite procesor, memoriju i {t:machine.disk} ako ono što daje recept nije dovoljno.
-5. Ispunite ono što recept traži. Slika se bira kroz {t:machine.iso.choose}, žičani priključak kroz {t:machine.port.choose}, izbor kroz {t:machine.choice.choose}.
+4. Promijenite procesor, memoriju i {t:machine.disk} ako ono što daje recept nije dovoljno. Volumeni recepta ({t:machine.guest.volumes}) stoje ispod s putanjama i veličinama; veličina im se mijenja na stranici gosta kad je napravljen.
+5. Ispunite ono što recept traži. Slika se bira kroz {t:machine.iso.choose}, žičani priključak kroz {t:machine.port.choose}, izbor kroz {t:machine.choice.choose}. Mapa ovog poslužitelja koju recept predlaže, kao `/mnt/apps/` s imenom gosta, prati ime dok ga upisujete; poslužitelj je stvara s gostom i zadržava kad se gost obriše. Prazna znači da gost ne dobiva mapu.
 6. Za radno okruženje upišite vlasnika ({t:machine.guest.owner}): račun ili e-adresu računa Ponistre; prazno polje znači vaš račun. Konzolu i datoteke gosta otvara samo vlasnik.
 7. Pod {t:machine.network} ostavite {t:machine.network.recipe}, odnosno {t:machine.network.nat} za recept bez vlastite mreže, ili odaberite {t:machine.network.lan} ili drugu mrežu poslužitelja; odaberite ili upišite {t:machine.network.vlan} ako gost pripada nekom; na {t:machine.network.lan} to je jedan od onih koje nudi poslužitelj.
 8. Ispod obrasca recept kaže što njegov vatrozid propušta ({t:machine.recipe.opens}), ili: {t:machine.recipe.opensAll}

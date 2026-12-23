@@ -14,6 +14,8 @@ You connect Ponistra to existing mailboxes at any provider, and each account kee
 
 ### Server settings
 
+Ponistra finds the servers from the address, and for an organisation's own domain also recognises mail that Google Workspace or Microsoft 365 hosts.
+
 1. If Ponistra does not find the servers itself, open {t:mail.servers}.
 2. Choose {t:mail.protocol}: {t:mail.protocol.imap} or {t:mail.protocol.activesync}.
 3. Type {t:mail.username}.

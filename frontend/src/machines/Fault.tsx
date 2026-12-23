@@ -43,6 +43,8 @@ export function placeOf({ kind, subject }: { kind?: AlertKind; subject?: string 
       return subject ? `guests/${encodeURIComponent(subject)}` : 'guests';
     case 'guest-updates':
       return subject ? `guests/${encodeURIComponent(subject)}?tab=details` : 'guests';
+    case 'guest-snapshots':
+      return subject ? `guests/${encodeURIComponent(subject)}?tab=storage` : 'guests';
     case 'standby':
     case 'backup-test':
       return subject ? `guests/${encodeURIComponent(subject)}?tab=backup` : 'guests';

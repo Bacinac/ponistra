@@ -459,6 +459,7 @@ type AlertKind = Literal[
     "disk",
     "guest",
     "guest-updates",
+    "guest-snapshots",
     "backup",
     "backup-test",
     "backup-repository",
@@ -746,6 +747,15 @@ class GuestResources(TypedDict):
     memory: GuestMemory
 
 
+class GuestDisk(TypedDict):
+    device: str
+    path: str
+    volume: NotRequired[str]
+    size: NotRequired[int]
+    used: NotRequired[int]
+    snapshots: NotRequired[int]
+
+
 class GuestAddress(TypedDict):
     interface: str
     address: str
@@ -841,7 +851,7 @@ class Guest(TypedDict):
     memory: int
     memory_peak: int
     cpu_time: int
-    disk: dict[str, int]
+    disks: list[GuestDisk]
     addresses: list[GuestAddress]
     nics: list[GuestNic]
     processes: int
@@ -906,6 +916,12 @@ class RecipeInput(TypedDict):
     default: NotRequired[str]
 
 
+class RecipeVolume(TypedDict):
+    name: str
+    path: str
+    size: str
+
+
 class GuestOutput(TypedDict):
     name: str
     title: str
@@ -927,6 +943,7 @@ Recipe = TypedDict(
         "open": NotRequired[str],
         "network": NotRequired[str],
         "grants": NotRequired[list[str]],
+        "volumes": NotRequired[list[RecipeVolume]],
         "outputs": NotRequired[list[GuestOutput]],
     },
 )
@@ -1037,6 +1054,11 @@ class GuestResourcesChange(TypedDict):
     memory: NotRequired[MemoryChange | None]
 
 
+class DiskChange(TypedDict):
+    device: NotRequired[str]
+    size: NotRequired[int]
+
+
 class GuestIpChange(TypedDict):
     mode: NotRequired[IPMode]
     address: NotRequired[str]
@@ -1054,6 +1076,7 @@ class GuestNicChange(TypedDict):
 
 class GuestSettingsChange(TypedDict):
     resources: NotRequired[GuestResourcesChange | None]
+    disks: NotRequired[list[DiskChange]]
     autostart: NotRequired[bool | None]
     title: NotRequired[str | None]
     group: NotRequired[Group | None]

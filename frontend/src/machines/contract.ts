@@ -474,6 +474,7 @@ export type AlertKind =
   | 'disk'
   | 'guest'
   | 'guest-updates'
+  | 'guest-snapshots'
   | 'backup'
   | 'backup-test'
   | 'backup-repository'
@@ -796,6 +797,23 @@ export interface GuestResources {
   memory: GuestMemory;
 }
 
+/**
+ * GuestDisk is one of a guest's disks in the guest pool: its root or a custom volume mounted
+ * at a path (API.md, Storage).
+ */
+export interface GuestDisk {
+  device: string;
+  path: string;
+  volume?: string;
+  /**
+   * Size is the most it may hold in bytes, Used what it holds; the root's both count its
+   * snapshots, of which Snapshots is the part they alone hold.
+   */
+  size?: number;
+  used?: number;
+  snapshots?: number;
+}
+
 export interface GuestAddress {
   interface: string;
   address: string;
@@ -916,7 +934,8 @@ export interface Guest {
   memory_peak: number;
   /** CPUTime is the CPU time in nanoseconds since the guest started. */
   cpu_time: number;
-  disk: Record<string, number>;
+  /** Disks are its root and its volumes (API.md, Storage). */
+  disks: GuestDisk[];
   addresses: GuestAddress[];
   nics: GuestNic[];
   processes: number;
@@ -992,10 +1011,21 @@ export interface RecipeInput {
   pattern?: string;
   options?: RecipeOption[];
   /**
-   * Default, even an empty one, makes the input optional; a secret's and a path's is empty,
-   * and a path left empty leaves its disk out.
+   * Default, even an empty one, makes the input optional; a secret's is empty, a path's
+   * empty or a folder of /mnt ending in GuestPlaceholder, which the agent makes for the
+   * guest, and a path left empty leaves its disk out.
    */
   default?: string;
+}
+
+/**
+ * RecipeVolume is a volume a recipe gives its guest: <guest>-<name>, of Size, at Path as
+ * the device store-<name>.
+ */
+export interface RecipeVolume {
+  name: string;
+  path: string;
+  size: string;
 }
 
 /** Output is one value of a made guest: an address, a code or a line of text. */
@@ -1034,6 +1064,11 @@ export interface Recipe {
    * the machine's /metrics with the machine's address and certificate.
    */
   grants?: string[];
+  /**
+   * Volumes are custom volumes of the guest pool the agent makes with a container and
+   * deletes with it: what the guest pulls or builds again, kept out of its snapshots.
+   */
+  volumes?: RecipeVolume[];
   /**
    * Outputs are the values a page reads from the guest once it is made, each printed by
    * its own script after the result.
@@ -1145,6 +1180,12 @@ export interface GuestResourcesChange {
   memory?: MemoryChange | null;
 }
 
+/** DiskChange is a disk's new size in bytes, whole GB. */
+export interface DiskChange {
+  device?: string;
+  size?: number;
+}
+
 /** IP is a NIC's address as the agent writes it into the guest. */
 export interface GuestIpChange {
   mode?: IPMode;
@@ -1165,6 +1206,8 @@ export interface GuestNicChange {
 /** Settings are the changes to a guest; a field left out stays as it is. */
 export interface GuestSettingsChange {
   resources?: GuestResourcesChange | null;
+  /** Disks are new sizes of the guest's disks (API.md, Storage). */
+  disks?: DiskChange[];
   autostart?: boolean | null;
   title?: string | null;
   group?: Group | null;

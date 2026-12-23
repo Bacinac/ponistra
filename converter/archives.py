@@ -28,6 +28,9 @@ DANGEROUS = "Dangerous link path was ignored"
 LOCKED = re.compile(r"passphrase|encrypt|password", re.IGNORECASE)
 # Formats libarchive finds in plain text, which a compressed text file is not.
 TEXTUAL = (b"mtree",)
+# A name not in UTF-8 is in the code page Windows packed it with: Central European, whose accented
+# letters a Croatian Windows writes and whose Western ones (é, ü, Ä…) sit where US Windows has them.
+OEM = "cp852"
 
 
 class Locked(Exception):
@@ -63,6 +66,12 @@ def _moment(entry, local: bool) -> str | None:
         return None
     moment = datetime.fromtimestamp(entry.mtime, UTC)
     return (moment.replace(tzinfo=None) if local else moment).isoformat()
+
+
+def _path(entry) -> str:
+    """The entry's path; libarchive gives the bytes of one it cannot read as UTF-8."""
+    found = entry.pathname
+    return found.decode(OEM) if isinstance(found, bytes) else found
 
 
 def _reader(path: Path, password: str | None, raw: bool):
@@ -106,7 +115,7 @@ def _listed(path: Path, name: str, password: str | None, raw: bool) -> dict:
                 entries.append(
                     {
                         "n": count,
-                        "path": _stem(name) if raw else entry.pathname,
+                        "path": _stem(name) if raw else _path(entry),
                         "size": None if raw or entry.isdir else entry.size,
                         "modified": _moment(entry, archive.format_name.startswith(b"ZIP")),
                         "folder": entry.isdir,
@@ -141,7 +150,7 @@ def _unpacked(path: Path, name: str, password: str | None, number: int, raw: boo
             size = None if raw else entry.size
             if size is not None and size > UNPACKED:
                 raise Overflow(f"{size} bytes")
-            named = _stem(name) if raw else PurePosixPath(entry.pathname).name
+            named = _stem(name) if raw else PurePosixPath(_path(entry)).name
 
             return named, size, _sent(held, first, blocks)
     except BaseException:
@@ -191,7 +200,7 @@ def _packed(path: Path, name: str, password: str | None, into: Path, raw: bool) 
                     if told > UNPACKED:
                         raise Overflow(f"more than {UNPACKED} bytes")
                     file.write(block)
-            _added(tar, spooled, _stem(name) if raw else entry.pathname, entry.mtime)
+            _added(tar, spooled, _stem(name) if raw else _path(entry), entry.mtime)
     spooled.unlink(missing_ok=True)
 
 

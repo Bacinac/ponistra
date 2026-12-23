@@ -7,13 +7,14 @@ from email.utils import format_datetime
 import pytest
 from django.utils import timezone
 
+from apps.blobs import store
 from apps.core import sealed
 from apps.mail import servers, sync, taking
 from apps.mail.activesync import sync as activesync
 from apps.mail.activesync import wbxml
 from apps.mail.activesync.wbxml import element as e
 from apps.mail.imap import Failed
-from apps.mail.models import Account, Correspondent, Folder, Message, Named, Source
+from apps.mail.models import Account, Attachment, Correspondent, Folder, Message, Named, Source
 from apps.users.models import User
 
 from . import eas
@@ -163,6 +164,34 @@ def test_a_message_opens_from_what_was_taken_and_its_flags_stay_here(client, acc
     assert len(box.commands) == asked
 
 
+def shown(subject: str, *cids: str):
+    """A message whose HTML shows images that Traveler sends only as stand-ins."""
+    message = letter(subject)
+    message.add_alternative("".join(f'<p><img src="cid:{cid}"></p>' for cid in cids), "html")
+    for cid in cids:
+        message.get_payload()[1].add_related(
+            b"sdik_" + cid.encode(), "image", "png", cid=f"<{cid}>", disposition="inline"
+        )
+    return message
+
+
+def pictures(subject: str) -> dict[str, bytes]:
+    found = Attachment.objects.filter(message__subject=subject, inline=True)
+    return {each.cid: store.path_of(each.blob_id).read_bytes() for each in found}
+
+
+def test_images_traveler_sends_as_stand_ins_come_through_item_operations(account, box):
+    held, gone = "aWlfbXkwMnFmbDEzLnBuZw@9BB4D1D3", "aWlfMWEyYTJiMmM0YjNjMjA0YmZjYzEucG5n@9BB4D1D3"
+    box.pictures[held] = PNG
+    box.put("1", item("Odbijeni T1", shown("Odbijeni T1", held, gone)))
+    everything(account)
+    assert pictures("Odbijeni T1") == {held: PNG, gone: b"sdik_" + gone.encode()}
+    box.pictures[gone] = PNG
+    everything(account)
+    assert pictures("Odbijeni T1") == {held: PNG, gone: PNG}
+    assert box.commands.count("ItemOperations") == 4
+
+
 def test_a_wiped_device_loses_the_accounts_mail_and_is_not_followed(account, box):
     box.put("1", item("Povjerljivo"))
     everything(account)
@@ -197,6 +226,7 @@ def test_new_mail_arrives_while_the_account_is_followed(account, box):
 def test_an_activesync_server_is_guessed_where_imap_is_not_let_out(client, monkeypatch):
     client.force_login(User.objects.create_user("ivo@example.com", "Kamen-Most-Rijeka-71"))
     monkeypatch.setattr(servers, "_published", lambda address, domain: None)
+    monkeypatch.setattr(servers, "_exchangers", lambda domain: ["mx.example.org"])
     monkeypatch.setattr(servers, "_imap_answers", lambda host: False)
     monkeypatch.setattr(servers, "_activesync_answers", lambda host: host == "traveler.example.org")
     found = client.post(

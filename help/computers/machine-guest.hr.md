@@ -34,6 +34,12 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 4. Pritisnite {t:machine.backup.save} ili {t:machine.guest.nic.remove} da karticu uklonite. Ono što virtualni stroj koji radi ne može odmah primiti poslužitelj navodi, a gumb postaje {t:machine.guest.saveRestart}; svako drugo odbijanje stoji s razlogom u obrascu.
 5. Na starijem Ponistra OS-u kartica kaže: {t:machine.guest.network.outdated}
 
+### Prostor
+
+1. Otvorite karticu {t:machine.page.storage}. Prvi je korijen gosta `/`, a zatim svaki njegov volumen po putanji ({t:machine.guest.disk.path}), sa svojim volumenom ({t:machine.guest.disk.volume}), koliko je zauzeto ({t:machine.used}) i slobodno ({t:machine.free}), veličinom ({t:machine.size}) i, kod korijena, koliko od toga drže snimke ({t:machine.snapshots}). Sve količine su u GB.
+2. Pritisnite {t:machine.guest.disk.resize} (olovka) u retku, upišite novu veličinu u cijelim GB i pritisnite {t:tree.save}. Disk kontejnera raste i smanjuje se dok kontejner radi; korijen virtualnog stroja samo raste. Veličina ne može biti manja od onoga što disk drži, a svako drugo odbijanje poslužitelj navodi s razlogom u obrascu.
+3. Na starijem Ponistra OS-u kartica kaže: {t:machine.guest.storage.outdated}
+
 ### Vatrozid
 
 1. Otvorite karticu {t:machine.firewall}. Pokazuje {t:machine.firewall.ingressDefault} i {t:machine.firewall.egressDefault}, pravila za {t:machine.firewall.ingress} i {t:machine.firewall.egress} ({t:machine.firewall.noRules} kad ih nema), a pod {t:machine.firewall.nics} svaku mrežnu karticu kao {t:machine.firewall.attached} ili {t:machine.firewall.unattached}.
@@ -51,6 +57,8 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 ## Kako radi
 
 Nakon vraćanja gost kaže {t:machine.guest.restoredFrom} sa snimkom ili kopijom te {t:machine.guest.previousKept} s imenom gosta kakav je bio. Taj gost kaže {t:machine.guest.replaced} s datumom. {t:machine.guest.replacedDelete}
+
+Snimke gosta su snimke samo njegova korijena. Volumen drži ono što gost iznova preuzima ili gradi, kao Dockerovo spremište, pa snimke gosta nikad ne čuvaju ono što je zamijenjeno; volumeni ipak idu sa sigurnosnim kopijama gosta, njegovom pričuvnom kopijom i slanjem na drugi poslužitelj. Veličina korijena broji i njegove snimke, a poslužitelj upozorava kad one drže više od polovice nje.
 
 Izvor i odredište pravila vatrozida su adrese, mreže ili rasponi, odvojeni zarezima, prazno za bilo koje; priključak traži TCP ili UDP. Vatrozid pamti veze: odgovori na gostove vlastite veze uvijek se vraćaju. Adrese, DHCP i DNS poslužitelja uvijek prolaze, a razašiljanja stižu do svakog gosta. Vatrozid putuje s gostovim kopijama, snimkama i prijenosima. Mrežna kartica koja nije na nekom od mostova poslužitelja ne može se filtrirati, i stranica kaže zašto.
 

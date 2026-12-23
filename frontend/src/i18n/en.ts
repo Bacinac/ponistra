@@ -685,6 +685,12 @@ export const en: Record<MessageKey, string> = {
   'machine.network.hour': 'Hour',
   'machine.guest.network.outdated':
     'Update Ponistra OS on this computer to see and change the network of its guests.',
+  'machine.guest.storage.outdated':
+    'Update Ponistra OS on this computer to see and change the disks of its guests.',
+  'machine.guest.disk.path': 'Path',
+  'machine.guest.disk.volume': 'Volume',
+  'machine.guest.disk.resize': 'Change size',
+  'machine.guest.volumes': 'Volumes',
   'machine.guest.nic.add': 'Add a network card',
   'machine.guest.nic.change': 'Change',
   'machine.guest.nic.remove': 'Remove the network card',

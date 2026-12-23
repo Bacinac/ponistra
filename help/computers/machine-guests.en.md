@@ -18,8 +18,8 @@
 1. Press {t:machine.guest.new} and choose a recipe from its group. {t:machine.recipes.back} goes back to the list of recipes.
 2. Enter the {t:machine.guest.name}. If it does not fit, the form says: {t:machine.guest.nameRule}
 3. Choose its {t:machine.guest.class}: {t:machine.class.production}, {t:machine.class.work} or {t:machine.class.build}. The class sets how often the guest is copied.
-4. Change the processor, memory and {t:machine.disk} if the recipe's are not enough.
-5. Fill in what the recipe asks. An image is chosen with {t:machine.iso.choose}, a wired port with {t:machine.port.choose}, a choice with {t:machine.choice.choose}.
+4. Change the processor, memory and {t:machine.disk} if the recipe's are not enough. The recipe's {t:machine.guest.volumes} stand below with their paths and sizes; their size changes on the guest's page once it is made.
+5. Fill in what the recipe asks. An image is chosen with {t:machine.iso.choose}, a wired port with {t:machine.port.choose}, a choice with {t:machine.choice.choose}. A folder of this server that the recipe proposes, such as `/mnt/apps/` with the guest's name, follows the name as you type it; the server makes it with the guest and keeps it when the guest is deleted. Empty, the guest gets no folder.
 6. For a workspace enter the {t:machine.guest.owner}: a local account or a Ponistra account's e-mail; left empty, it is yours. Only the owner opens the guest's console and files.
 7. Under {t:machine.network} keep {t:machine.network.recipe}, or {t:machine.network.nat} for a recipe without a network of its own, or choose {t:machine.network.lan} or another network of the server; choose or enter a {t:machine.network.vlan} if the guest belongs to one; on {t:machine.network.lan} it is one of those the server offers.
 8. Below the form the recipe says what its firewall lets in ({t:machine.recipe.opens}), or: {t:machine.recipe.opensAll}

@@ -29,6 +29,7 @@ import type { Guest as GuestData } from './contract';
 import { Firewall } from './Firewall';
 import { GuestNetwork } from './GuestNetwork';
 import { GuestSettings, UpdatesState } from './GuestSettings';
+import { GuestStorage } from './GuestStorage';
 import { GuestRename, statusTone } from './Guests';
 import { Load, guestPoints } from './Load';
 import { shown } from './names';
@@ -119,7 +120,6 @@ function GuestParts({ guest }: { guest: GuestData }) {
   const failed = act.error instanceof MachineError && act.variables?.action !== 'start';
   const kind = guestClass(guest);
   const others = foreign(guest, useContext(MachineAccount));
-  const disks = Object.entries(guest.disk ?? {});
   const rename = (
     <MenuItem icon={Pencil} label={t('computers.rename')} onSelect={() => setRenaming(true)} />
   );
@@ -159,11 +159,6 @@ function GuestParts({ guest }: { guest: GuestData }) {
             ` · ${t('machine.guest.peak')} ${format.space(guest.memory_peak)}`}
         </span>
       </Fact>
-      {disks.length > 0 && (
-        <Fact label="machine.disk">
-          {disks.map(([device, size]) => `${device} ${format.space(size)}`).join(' · ')}
-        </Fact>
-      )}
       <Fact label="machine.addresses">
         <span className="font-mono text-xs">
           {guest.addresses?.map((each) => `${each.address} (${each.interface})`).join(', ') || '—'}
@@ -317,6 +312,11 @@ function GuestParts({ guest }: { guest: GuestData }) {
                   id: 'network',
                   label: t('machine.network'),
                   content: () => <GuestNetwork guest={guest} />,
+                },
+                {
+                  id: 'storage',
+                  label: t('machine.page.storage'),
+                  content: () => <GuestStorage guest={guest} />,
                 },
                 {
                   id: 'snapshots',

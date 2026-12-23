@@ -764,7 +764,6 @@ test("a guest's firewall shows its rules and replaces them", async () => {
         memory: 0,
         memory_peak: 0,
         cpu_time: 0,
-        disk: null,
         addresses: null,
         processes: 0,
         snapshots: 0,
@@ -812,7 +811,6 @@ const copyOf = (name: string) => ({
   memory: 0,
   memory_peak: 0,
   cpu_time: 0,
-  disk: null,
   addresses: null,
   processes: 0,
   snapshots: 0,
@@ -969,7 +967,6 @@ const guest = (name: string, extra: object = {}) => ({
   memory: 0,
   memory_peak: 0,
   cpu_time: 0,
-  disk: null,
   addresses: null,
   processes: 0,
   snapshots: 2,
@@ -1743,6 +1740,60 @@ test('a disk whose SMART cannot be read shows a dash, and temperatures are whole
   expect(screen.getByText('85 °C')).toBeTruthy();
 });
 
+test("a recipe's folder of this machine follows the guest's name, and emptied leaves the disk out", async () => {
+  const user = userEvent.setup();
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests': { body: [] },
+    'GET /api/v1/isos': { body: [] },
+    'GET /api/v1/guest-networks': { body: [] },
+    'GET /api/v1/recipes': {
+      body: [
+        {
+          ...recipe('docker', 'apps', 'Docker'),
+          inputs: [
+            {
+              name: 'folder',
+              title: 'Folder of this machine',
+              type: 'path',
+              default: '/mnt/apps/{guest}',
+            },
+          ],
+        },
+      ],
+    },
+    'POST /api/v1/guests': { status: 202, body: {} },
+  });
+  open('/guests');
+  const create = async (folder?: string) => {
+    await user.click(await screen.findByRole('button', { name: 'New guest' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: /Docker/ }));
+    const field = dialog.getByLabelText<HTMLInputElement>('Folder of this machine');
+    expect(field.value).toBe('/mnt/apps/');
+    await user.type(dialog.getByLabelText('Name'), 'web');
+    expect(field.value).toBe('/mnt/apps/web');
+    if (folder !== undefined) {
+      await user.clear(field);
+      if (folder) await user.type(field, folder);
+    }
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    return calls.filter((call) => call.method === 'POST').at(-1)?.body;
+  };
+  expect(await create()).toEqual({
+    name: 'web',
+    recipe: 'docker',
+    inputs: { folder: '/mnt/apps/web' },
+  });
+  expect(await create('')).toEqual({ name: 'web', recipe: 'docker', inputs: { folder: '' } });
+  expect(await create('/mnt/data/web')).toEqual({
+    name: 'web',
+    recipe: 'docker',
+    inputs: { folder: '/mnt/data/web' },
+  });
+});
+
 test('a recipe on the LAN goes to the first network of a machine with no br0', async () => {
   const user = userEvent.setup();
   stub({
@@ -1778,6 +1829,10 @@ test('a recipe on the LAN goes to the first network of a machine with no br0', a
           class: 'production',
           resources: { cpu: { cores: 2 }, memory: { limit: 4e9 } },
           disk: '40GiB',
+          volumes: [
+            { name: 'containerd', path: '/var/lib/containerd', size: '120GiB' },
+            { name: 'docker', path: '/var/lib/docker', size: '60GiB' },
+          ],
           inputs: null,
           network: 'lan',
         },
@@ -1789,6 +1844,9 @@ test('a recipe on the LAN goes to the first network of a machine with no br0', a
   await user.click(await screen.findByRole('button', { name: 'New guest' }));
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /Ponistra/ }));
+  expect(
+    within(dialog).getByText('/var/lib/containerd 120GiB · /var/lib/docker 60GiB'),
+  ).toBeTruthy();
   const network = within(dialog).getByLabelText<HTMLSelectElement>('Network');
   await waitFor(() => expect(network.value).toBe('incusbr0'));
   expect(within(network).queryByRole('option', { name: /br0\)$/ })).toBeNull();
@@ -2297,6 +2355,76 @@ test("a guest's settings send only what changed, and a running VM's restart wher
   });
 });
 
+test("a guest's root and volumes show what they hold, and each changes size in whole GB; an older agent says to update", async () => {
+  const dida = guest('dida', {
+    status: 'Stopped',
+    disks: [
+      { device: 'root', path: '/', size: 20e9, used: 9.1e9, snapshots: 5.4e9 },
+      {
+        device: 'store-containerd',
+        path: '/var/lib/containerd',
+        volume: 'dida-containerd',
+        size: 60 * 2 ** 30,
+        used: 1.2e9,
+      },
+    ],
+  });
+  const old = guest('old', { status: 'Stopped' });
+  let tries = 0;
+  stub({
+    ...signedIn('base'),
+    'GET /api/v1/guests/dida': { body: dida },
+    'GET /api/v1/guests/old': { body: old },
+    'GET /api/v1/tasks': { body: [] },
+    'PUT /api/v1/guests/dida': () =>
+      ++tries === 1
+        ? { status: 409, body: { error: 'root holds more in its snapshots: delete some first' } }
+        : { body: dida },
+  });
+  const router = open('/guests/dida');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('tab', { name: 'Storage' }));
+  const part = within(await screen.findByRole('region', { name: 'Storage' }));
+  const [, root, volume] = part.getAllByRole('row');
+  expect(within(root).getByText('/')).toBeTruthy();
+  expect(within(root).getByText('5.40')).toBeTruthy();
+  expect(within(volume).getByText('dida-containerd')).toBeTruthy();
+  expect(within(volume).getByText('64.42')).toBeTruthy();
+
+  await user.click(within(volume).getByRole('button', { name: 'Change size' }));
+  let dialog = within(await screen.findByRole('dialog'));
+  const size = dialog.getByLabelText<HTMLInputElement>('Size (GB)');
+  expect(size.value).toBe('65');
+  expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+  await user.clear(size);
+  await user.type(size, '80');
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  expect(
+    await dialog.findByText('root holds more in its snapshots: delete some first'),
+  ).toBeTruthy();
+  expect(calls).toContainEqual({
+    method: 'PUT',
+    path: '/api/v1/guests/dida',
+    body: { disks: [{ device: 'store-containerd', size: 80e9 }] },
+  });
+  await user.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  await user.click(within(root).getByRole('button', { name: 'Change size' }));
+  dialog = within(await screen.findByRole('dialog'));
+  await user.clear(dialog.getByLabelText('Size (GB)'));
+  await user.type(dialog.getByLabelText('Size (GB)'), '9');
+  expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+  await router.navigate('/guests/old?tab=storage');
+  expect(
+    await screen.findByText(
+      'Update Ponistra OS on this computer to see and change the disks of its guests.',
+    ),
+  ).toBeTruthy();
+});
+
 test("an older agent's guests stay listed, and where their resources would be it says to update", async () => {
   const old = guest('web', { resources: undefined, memory: 2e9 });
   stub({
@@ -2373,6 +2501,7 @@ test('a fault leads to the page it is settled on and stands above it with what c
         alert('guest-updates', 'web', 'Guest web waits for a restart to finish its updates'),
         alert('backup', '', 'No backup rule: web not copied off the machine'),
         alert('update', '', 'A restart applies 1.0.5'),
+        alert('guest-snapshots', 'dida', 'Snapshots of guest dida hold 12.4 GB of its root'),
       ],
     },
     'GET /api/v1/tasks': { body: [] },
@@ -2390,6 +2519,7 @@ test('a fault leads to the page it is settled on and stands above it with what c
   expect(href(/^Guest web waits/)).toBe('/guests/web?tab=details');
   expect(href(/^No backup rule/)).toBe('/backups');
   expect(href(/^A restart applies/)).toBe('/system');
+  expect(href(/^Snapshots of guest dida/)).toBe('/guests/dida?tab=storage');
   expect((await all.findByRole('link', { name: 'Set up backups' })).getAttribute('href')).toBe(
     '/backups?backup=',
   );

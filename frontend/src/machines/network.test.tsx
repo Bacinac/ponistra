@@ -188,7 +188,6 @@ const guest = (extra: object = {}) => ({
   memory: 0,
   memory_peak: 0,
   cpu_time: 0,
-  disk: null,
   addresses: null,
   processes: 0,
   snapshots: 0,

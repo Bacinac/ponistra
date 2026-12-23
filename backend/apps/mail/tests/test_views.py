@@ -5,7 +5,7 @@ import pytest
 
 from apps.blobs import store
 from apps.core import sealed
-from apps.mail import taking
+from apps.mail import servers, taking
 from apps.mail.models import Account, Arrival, Deleted, Folder, Message, Source
 from apps.users.models import User
 
@@ -66,10 +66,11 @@ def test_an_account_is_kept_once_both_servers_let_it_in(client, ivo):
     assert connect(client, password=PASSWORD).json() == {"error": "account_exists"}
 
 
-def test_a_refused_password_keeps_nothing(client, ivo):
+def test_a_refused_password_keeps_nothing_and_logs_why(client, ivo, caplog):
     response = connect(client, password="wrong")
     assert (response.status_code, response.json()) == (400, {"error": "imap_login"})
     assert not Account.objects.exists()
+    assert "Bad Request: /api/mail/accounts (imap_login)" in caplog.text
 
 
 def test_a_server_without_tls_is_refused_unless_it_is_the_test_server(client, ivo):
@@ -106,6 +107,37 @@ def test_servers_are_guessed_from_the_address(client, ivo):
     assert (unknown["imap"]["host"], unknown["smtp"]["port"]) == ("imap.posta.invalid", 465)
     assert "signin" not in unknown
     assert guessed("ana") == {"error": "invalid_email"}
+
+
+def test_an_organisations_domain_is_guessed_by_where_its_mx_records_point(client, ivo, monkeypatch):
+    exchangers = {
+        "firma.example": ["aspmx.l.google.com", "alt1.aspmx.l.google.com"],
+        "tvrtka.example": ["tvrtka-hr.mail.protection.outlook.com"],
+    }
+    monkeypatch.setattr(servers, "_published", lambda address, domain: None)
+    monkeypatch.setattr(servers, "_exchangers", lambda domain: exchangers[domain])
+
+    def guessed(address):
+        return client.post(
+            "/api/mail/servers", {"address": address}, content_type="application/json"
+        ).json()
+
+    google = guessed("ana@firma.example")
+    assert google["imap"] == {
+        "host": "imap.gmail.com",
+        "port": 993,
+        "security": "tls",
+        "username": "ana@firma.example",
+    }
+    assert (google["smtp"]["host"], google["smtp"]["port"]) == ("smtp.gmail.com", 465)
+    assert "signin" not in google
+    microsoft = guessed("ana@tvrtka.example")
+    assert microsoft["signin"] == "microsoft"
+    assert (microsoft["imap"]["host"], microsoft["smtp"]["host"], microsoft["smtp"]["port"]) == (
+        "outlook.office365.com",
+        "smtp.office365.com",
+        587,
+    )
 
 
 def test_an_account_is_changed_and_removed_only_by_its_owner(client, ivo):

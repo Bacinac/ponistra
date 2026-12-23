@@ -16,7 +16,7 @@ from apps.contacts import activesync as contacts
 from .. import taking
 from ..imap import Failed
 from ..models import Account, Message, Source
-from . import directory
+from . import directory, pictures
 from .client import Interrupted, Session, Wiped
 from .wbxml import Element
 from .wbxml import element as e
@@ -179,7 +179,8 @@ def _applied(
             continue
         when = _moment(data.text("DateReceived"))
         item = command.text("ServerId")
-        taking.took(source, mime.value, _flags(data), when, item=item, named=named, fresh=fresh)
+        raw = pictures.filled(client, mime.value)
+        taking.took(source, raw, _flags(data), when, item=item, named=named, fresh=fresh)
     Source.objects.filter(pk=source.pk).update(sync_key=key)
     source.sync_key = key
 
@@ -232,6 +233,7 @@ def everything(client: Session, account: Account) -> None:
     hierarchy(client, account)
     for source in sorted(account.sources.all(), key=taking.first):
         caught_up(client, source)
+    pictures.refilled(client, account)
     for book in account.contact_books.all():
         contacts.caught_up(client, book)
     for feed in account.calendar_feeds.all():

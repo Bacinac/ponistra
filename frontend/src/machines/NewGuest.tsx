@@ -13,7 +13,7 @@ import {
   useRecipes,
 } from './api';
 import type { GuestClass, Recipe, RecipeInput } from './contract';
-import { Failure, Loaded, useFormats } from './parts';
+import { Fact, Facts, Failure, Loaded, useFormats } from './parts';
 import { changeOf, draftOf, ResourceFields } from './Resources';
 import { Button, Input, Select, Tile } from '../controls';
 import { LAN, VlanField } from './GuestNetwork';
@@ -115,6 +115,11 @@ const fits = (input: RecipeInput, value: string | undefined) => {
 
 const RECIPE_NETWORK = '';
 
+/** A path's default names the guest's own folder with `{guest}`, which follows the name typed. */
+const valueOf = (input: RecipeInput, given: string | undefined, name: string) =>
+  given ??
+  (input.type === 'path' && input.default ? input.default.replaceAll('{guest}', name) : '');
+
 function RecipeForm({
   recipe,
   back,
@@ -158,7 +163,7 @@ function RecipeForm({
     GUEST_NAME.test(name) &&
     (vlan === '' || (/^\d+$/.test(vlan) && Number(vlan) <= 4094)) &&
     !(unbridged && network === RECIPE_NETWORK) &&
-    inputs.every((input) => fits(input, given[input.name]));
+    inputs.every((input) => fits(input, valueOf(input, given[input.name], name)));
 
   const resources = changeOf(held, draft);
   const submit = (event: FormEvent) => {
@@ -173,8 +178,10 @@ function RecipeForm({
       ...(inputs.length > 0 && {
         inputs: Object.fromEntries(
           inputs
-            .filter((input) => given[input.name]?.trim())
-            .map((input) => [input.name, given[input.name].trim()]),
+            .map((input) => [input, valueOf(input, given[input.name], name).trim()] as const)
+            // An emptied path whose default is a folder leaves its disk out, which only "" says.
+            .filter(([input, value]) => value || (input.type === 'path' && input.default))
+            .map(([input, value]) => [input.name, value]),
         ),
       }),
       ...(owned && owner.trim() && { owner: owner.trim() }),
@@ -232,11 +239,20 @@ function RecipeForm({
       />
       <ResourceFields kind={recipe.kind} held={held} draft={draft} set={setDraft} />
       {text(t('machine.disk'), disk, setDisk, recipe.disk)}
+      {!!recipe.volumes?.length && (
+        <Facts>
+          <Fact label="machine.guest.volumes">
+            <span className="font-mono text-xs">
+              {recipe.volumes.map((volume) => `${volume.path} ${volume.size}`).join(' · ')}
+            </span>
+          </Fact>
+        </Facts>
+      )}
       {inputs.map((input) => (
         <InputField
           key={input.name}
           input={input}
-          value={given[input.name] ?? ''}
+          value={valueOf(input, given[input.name], name)}
           set={(value) => setGiven({ ...given, [input.name]: value })}
           isos={isos.data?.map((iso) => iso.name) ?? []}
           ports={

@@ -19,7 +19,7 @@
     "backend/apps/reader/views.py#node_shown_part": "ccc84a5d9457",
     "backend/apps/reader/shown.py#kind_of": "9fc86c5d74d8",
     "backend/apps/reader/archives.py#listed": "9f654745a2fd",
-    "converter/archives.py": "43a0d78711b7",
+    "converter/archives.py": "069f18614459",
     "frontend/src/kinds.tsx#ToContacts": "9b0f50662eb3",
     "frontend/src/kinds.tsx#IntoCalendar": "50f9f23337d1",
     "frontend/src/kinds.tsx#Unpack": "d252e47eac46",

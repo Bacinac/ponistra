@@ -7,6 +7,7 @@ from functools import wraps
 from asgiref.sync import sync_to_async
 from django.http import JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware
+from django.utils.log import log_response
 
 from apps.users.sessions import CONFIRMED, CONFIRMED_FOR, DUE, fresh
 
@@ -20,6 +21,20 @@ class Refused(Exception):
         super().__init__(error)
         self.status = status
         self.error = error
+
+
+def _refused(request, refused: Refused) -> JsonResponse:
+    """The refusal as JSON, logged with its reason, which Django's own line for a 4xx leaves out."""
+    response = JsonResponse({"error": refused.error}, status=refused.status)
+    log_response(
+        "%s: %s (%s)",
+        response.reason_phrase,
+        request.path,
+        refused.error,
+        response=response,
+        request=request,
+    )
+    return response
 
 
 def _bearer(request) -> str:
@@ -98,7 +113,7 @@ def api(
                 try:
                     return await view(request, *args, **kwargs)
                 except Refused as refused:
-                    return JsonResponse({"error": refused.error}, status=refused.status)
+                    return _refused(request, refused)
 
             if device:
                 waiting.csrf_exempt = True
@@ -117,7 +132,7 @@ def api(
             try:
                 return view(request, *args, **kwargs)
             except Refused as refused:
-                return JsonResponse({"error": refused.error}, status=refused.status)
+                return _refused(request, refused)
 
         if device:
             wrapper.csrf_exempt = True

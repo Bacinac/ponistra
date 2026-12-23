@@ -58,6 +58,10 @@ WORDS = {
         "guest-updates.made": "nije se ažurirao otkad je napravljen prije {days} dana",
         "guest-updates.updated": "zadnji se put ažurirao prije {days} dana",
         "guest-updates.restart": "čeka ponovno pokretanje da dovrši ažuriranja, od {since}",
+        "guest-snapshots": (
+            "Snimke gosta {subject} drže {snapshots} od {size} njegova korijena ({percent} %):"
+            " obrišite starije snimke"
+        ),
         "battery": "Baterija {subject} na {percent} %, prazni se",
         "update": "Ponovno pokretanje primjenjuje {version}",
         "units": "Neuspjele usluge: {units}",
@@ -183,6 +187,10 @@ WORDS = {
         "guest-updates.made": "has not updated itself since it was made {days} days ago",
         "guest-updates.updated": "last updated itself {days} days ago",
         "guest-updates.restart": "waits for a restart to finish its updates, since {since}",
+        "guest-snapshots": (
+            "Snapshots of guest {subject} hold {snapshots} of its root's {size} ({percent} %):"
+            " delete older snapshots"
+        ),
         "battery": "Battery {subject} at {percent} %, discharging",
         "update": "A restart applies {version}",
         "units": "Failed services: {units}",
@@ -385,6 +393,16 @@ def _updates(w: _Words, subject: str, d: dict) -> str:
     return w.say("guest-updates", subject=subject, parts="; ".join(parts))
 
 
+def _snapshots(w: _Words, subject: str, d: dict) -> str:
+    return w.say(
+        "guest-snapshots",
+        subject=subject,
+        percent=int(d["percent"]),
+        snapshots=w.space(d["snapshots"]),
+        size=w.space(d["size"]),
+    )
+
+
 def _restart(w: _Words, subject: str, d: dict) -> str:
     how = d["how"]
     watchdog = f" ({d['watchdog']})" if d.get("watchdog") else ""
@@ -552,6 +570,7 @@ KINDS: dict[str, Callable[[_Words, str, dict], str]] = {
     "disk": _disk,
     "guest": _guest,
     "guest-updates": _updates,
+    "guest-snapshots": _snapshots,
     "battery": lambda w, subject, d: w.say("battery", subject=subject, percent=d["percent"]),
     "update": lambda w, subject, d: w.say("update", version=d["version"]),
     "units": lambda w, subject, d: w.say("units", units=", ".join(d["units"])),

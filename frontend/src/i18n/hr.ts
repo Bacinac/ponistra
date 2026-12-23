@@ -682,6 +682,12 @@ export const hr = {
   'machine.network.hour': 'Sat',
   'machine.guest.network.outdated':
     'Ažurirajte Ponistra OS na ovom računalu kako biste vidjeli i mijenjali mrežu njegovih gostiju.',
+  'machine.guest.storage.outdated':
+    'Ažurirajte Ponistra OS na ovom računalu kako biste vidjeli i mijenjali diskove njegovih gostiju.',
+  'machine.guest.disk.path': 'Putanja',
+  'machine.guest.disk.volume': 'Volumen',
+  'machine.guest.disk.resize': 'Promijeni veličinu',
+  'machine.guest.volumes': 'Volumeni',
   'machine.guest.nic.add': 'Dodaj mrežnu karticu',
   'machine.guest.nic.change': 'Promijeni',
   'machine.guest.nic.remove': 'Ukloni mrežnu karticu',
