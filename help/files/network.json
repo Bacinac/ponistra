@@ -6,7 +6,7 @@
     "files.deleteBody"
   ],
   "describes": {
-    "frontend/src/files.tsx#FileBrowser": "752504d14aac",
+    "frontend/src/files.tsx#FileBrowser": "431655114564",
     "frontend/src/files.tsx#FileView": "de2ca4cdb361",
     "backend/apps/locations/views.py#files": "143def3de811",
     "backend/apps/locations/views.py#raw": "ffb2beaf032a",

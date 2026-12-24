@@ -85,7 +85,7 @@ Bookmarks belong to the account and show on every device you sign in on. Tabs, p
 
 ## Limits
 
-- Where a source does not support something, it is not offered: search, folder size, checksum, permissions and owner exist only on sources that know them. A shared folder (SMB) has no Unix permissions or owner, but attributes.
+- Where a source does not support something, it is not offered: search in subfolders, folder size, checksum, permissions and owner exist only on sources that know them. A shared folder (SMB) has no Unix permissions or owner, but attributes.
 - Permissions and owner are changed only by an account the server lets do so; otherwise the server's error shows.
 - Nothing can be pasted into the top of Company or Shared, nor into a source you only read.
 - An item cannot be copied or moved into itself or its subfolder.

@@ -8,7 +8,7 @@ Kutija u zaglavlju svake stranice traži kroz dokumente, poštu, događaje, zada
 
 ### Traženje
 
-1. Pritisnite kutiju {t:search.placeholder} u zaglavlju ili pritisnite {k:Alt-/}. Prečac {k:Mod-k} radi ondje gdje ga stranica ne koristi za nešto drugo. Na mobitelu je kutija ikona povećala koja se pritiskom raširi.
+1. Pritisnite kutiju {t:search.placeholder} u zaglavlju ili pritisnite {k:Alt-/}. Prečac {k:Mod-k} radi ondje gdje ga stranica ne koristi za nešto drugo. Kad je prostor ograničen, pritisnite povećalo za otvaranje polja.
 2. Upišite barem dva znaka. Ispod kutije pojavljuju se naredbe i prvi pogoci, po skupinama: {t:search.documents}, {t:search.mail}, {t:search.conversations}, {t:search.events}, {t:search.tasks}, {t:search.people}, {t:search.vault}, {t:search.versions} i {t:search.help}.
    Na stranicama {t:rail.files}, {t:rail.contacts} i {t:links.title} upisivanjem prvo filtrirate otvoreni popis. Rezultati iz drugih odjeljaka prikazuju se ispod njega. Za uklanjanje filtra izbrišite upit ili pritisnite {k:Escape}.
 3. Strelicama {k:ArrowDown} i {k:ArrowUp} odaberite pogodak ili naredbu i pritisnite {k:Enter}, ili ih pritisnite mišem.

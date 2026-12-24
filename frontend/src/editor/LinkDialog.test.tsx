@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NodeSelection, EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -10,7 +10,10 @@ import { AltDialog, LinkDialog } from './LinkDialog';
 import { schema } from './schema';
 
 const views: EditorView[] = [];
-afterEach(() => views.splice(0).forEach((view) => view.destroy()));
+afterEach(() => {
+  cleanup();
+  views.splice(0).forEach((view) => view.destroy());
+});
 
 function viewOf(state: EditorState): EditorView {
   const view = new EditorView(document.body.appendChild(document.createElement('div')), { state });

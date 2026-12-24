@@ -8,7 +8,7 @@ The box in the header of every page searches through documents, mail, events, ta
 
 ### Searching
 
-1. Press the {t:search.placeholder} box in the header or press {k:Alt-/}. The {k:Mod-k} shortcut works wherever the page does not use it for something else. On a phone the box is a magnifier icon that widens when pressed.
+1. Press the {t:search.placeholder} box in the header or press {k:Alt-/}. The {k:Mod-k} shortcut works wherever the page does not use it for something else. When space is limited, press the magnifier to open the box.
 2. Type at least two characters. Below the box commands and the first hits appear, in groups: {t:search.documents}, {t:search.mail}, {t:search.conversations}, {t:search.events}, {t:search.tasks}, {t:search.people}, {t:search.vault}, {t:search.versions} and {t:search.help}.
    In {t:rail.files}, {t:rail.contacts} and {t:links.title}, typing first filters the open list. Results from other sections appear below it. Clear the box or press {k:Escape} to remove the filter.
 3. With {k:ArrowDown} and {k:ArrowUp} choose a hit or a command and press {k:Enter}, or press it with the mouse.

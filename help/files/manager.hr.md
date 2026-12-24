@@ -85,7 +85,7 @@ Oznake pripadaju računu i vide se na svakom uređaju na koji se prijavite. Kart
 
 ## Ograničenja
 
-- Gdje izvor nešto ne podržava, ta stavka se ne nudi: traženje, veličina mape, kontrolni zbroj, prava i vlasnik postoje samo na izvorima koji ih znaju. Dijeljena mapa (SMB) nema Unix prava ni vlasnika, nego atribute.
+- Gdje izvor nešto ne podržava, ta stavka se ne nudi: pretraživanje podmapa, veličina mape, kontrolni zbroj, prava i vlasnik postoje samo na izvorima koji ih znaju. Dijeljena mapa (SMB) nema Unix prava ni vlasnika, nego atribute.
 - Prava i vlasnika mijenja samo račun koji na poslužitelju to smije; inače piše greška poslužitelja.
 - U korijen Tvrtke i Dijeljenog ne može se lijepiti, kao ni u izvor koji samo čitate.
 - Stavka se ne može kopirati ni premjestiti u samu sebe ili u svoju podmapu.

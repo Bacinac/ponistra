@@ -1096,7 +1096,7 @@ export function SearchBox({
   }
 
   return (
-    <div className="relative w-9 shrink-0 max-sm:focus-within:absolute max-sm:focus-within:inset-x-2 max-sm:focus-within:top-2 max-sm:focus-within:z-40 max-sm:focus-within:w-auto sm:w-72 sm:shrink xl:shrink-0">
+    <div className="relative w-10 shrink-0 @max-[46rem]/toolbar:focus-within:absolute @max-[46rem]/toolbar:focus-within:inset-x-2 @max-[46rem]/toolbar:focus-within:top-2 @max-[46rem]/toolbar:focus-within:z-40 @max-[46rem]/toolbar:focus-within:w-auto @min-[46rem]/toolbar:w-72 @min-[46rem]/toolbar:shrink">
       <Search
         size={16}
         aria-hidden
@@ -1122,10 +1122,10 @@ export function SearchBox({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className={`${TOUCH} w-full rounded border border-transparent bg-surface py-1.5 pr-2 pl-8 text-sm text-ink outline-none placeholder:text-muted focus:border-focus max-sm:cursor-pointer max-sm:text-transparent max-sm:placeholder:text-transparent max-sm:focus:cursor-text max-sm:focus:text-ink max-sm:focus:placeholder:text-muted sm:border-line sm:pr-16`}
+        className={`${TOUCH} w-full min-w-0 rounded border border-transparent bg-surface py-1.5 pr-2 pl-8 text-sm text-ink outline-none placeholder:text-muted focus:border-focus @max-[46rem]/toolbar:cursor-pointer @max-[46rem]/toolbar:text-transparent @max-[46rem]/toolbar:placeholder:text-transparent @max-[46rem]/toolbar:focus:cursor-text @max-[46rem]/toolbar:focus:text-ink @max-[46rem]/toolbar:focus:placeholder:text-muted @min-[46rem]/toolbar:border-line @min-[46rem]/toolbar:pr-16`}
       />
       {!q && (
-        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-line px-1 font-sans text-xs text-muted sm:block">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-line px-1 font-sans text-xs text-muted @min-[46rem]/toolbar:block">
           {shortcutLabel('Alt-/')}
         </kbd>
       )}
@@ -1137,7 +1137,7 @@ export function SearchBox({
             className={
               filter
                 ? 'flex max-h-[30dvh] flex-col overflow-y-auto border-t border-line bg-raised p-1 text-ink'
-                : 'absolute top-full right-0 z-50 mt-1 flex max-h-[70dvh] w-[min(30rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded border border-line bg-raised p-1 text-ink shadow-lg max-sm:left-0 max-sm:w-auto'
+                : 'absolute top-full right-0 z-50 mt-1 flex max-h-[70dvh] w-[min(30rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded border border-line bg-raised p-1 text-ink shadow-lg @max-[46rem]/toolbar:left-0 @max-[46rem]/toolbar:w-auto'
             }
           >
             {filters.length > 0 && (

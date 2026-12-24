@@ -1321,7 +1321,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
   const controls = (
     <div
       ref={setActions}
-      className="flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden max-sm:gap-1"
+      className="flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden @max-[32rem]/toolbar:gap-1"
     />
   );
   const lower = (
@@ -1342,10 +1342,10 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 onDragOver={refuseStrayFiles}
                 className="relative flex h-dvh flex-col overflow-clip bg-panel text-ink"
               >
-                <div className="shrink-0 border-b border-line md:border-b-0">
+                <div className="@container/toolbar shrink-0 border-b border-line md:border-b-0">
                   <header
                     ref={setHead}
-                    className="relative flex flex-wrap items-center gap-x-2 gap-y-2 px-2"
+                    className="relative flex items-center gap-2 px-2 @max-[32rem]/toolbar:gap-1"
                   >
                     {visitor ? <BrandIcon /> : <ModulesMenu />}
                     {chrome.drawn && (
@@ -1453,10 +1453,10 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                 />
               )}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <div className="shrink-0 border-b border-line md:border-b-0">
+                <div className="@container/toolbar shrink-0 border-b border-line md:border-b-0">
                   <header
                     ref={setHead}
-                    className="relative flex flex-wrap items-center gap-x-2 gap-y-2 px-2"
+                    className="relative flex items-center gap-2 px-2 @max-[32rem]/toolbar:gap-1"
                   >
                     {desktop &&
                       !visitor &&
@@ -1545,7 +1545,7 @@ export function PrimaryAction({
   return (
     <Button onClick={onClick} disabled={disabled} tone="primary">
       <Icon size={16} aria-hidden />
-      <span className="sr-only sm:not-sr-only">{label}</span>
+      <span className="sr-only @min-[32rem]/toolbar:not-sr-only">{label}</span>
     </Button>
   );
 }

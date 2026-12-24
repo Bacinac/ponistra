@@ -1374,7 +1374,7 @@ export function FileBrowser({
         trigger={
           <Button disabled={!writable} tone="primary">
             <Plus size={16} aria-hidden />
-            <span className="sr-only sm:not-sr-only">{t('create.new')}</span>
+            <span className="sr-only @min-[32rem]/toolbar:not-sr-only">{t('create.new')}</span>
             <ChevronDown size={16} aria-hidden />
           </Button>
         }

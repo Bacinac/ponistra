@@ -2,6 +2,32 @@ import { createHash } from 'node:crypto';
 import { expect, test } from './fixtures';
 import { openLocation, removeLocation } from './helpers/locations';
 
+test('Files keeps the desktop controls on one line beside the open preview', async ({ page }) => {
+  await page.goto('/documents');
+  const header = page.getByRole('banner').filter({ has: page.getByRole('combobox') });
+  const preview = header.getByRole('button', { name: 'Pregled', exact: true });
+  await expect(preview).toBeVisible();
+  if ((await preview.getAttribute('aria-pressed')) !== 'true') await preview.click();
+  for (const width of [1568, 1280, 1024, 900, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(header.getByRole('button', { name: 'Novo' })).toBeVisible();
+    const buttons = header.getByRole('button');
+    await expect
+      .poll(() =>
+        buttons.evaluateAll((items) => {
+          const tops = items.map((item) => item.getBoundingClientRect().top);
+          return Math.max(...tops) - Math.min(...tops);
+        }),
+      )
+      .toBeLessThan(2);
+    const search = header.getByRole('combobox', { name: 'Pretraži' });
+    await search.click();
+    await expect(search).toBeFocused();
+    expect((await search.boundingBox())!.width).toBeGreaterThan(150);
+    await search.press('Escape');
+  }
+});
+
 test('Files: a typed address, search by name, properties with a checksum, a bookmark and two panes', async ({
   page,
 }) => {
