@@ -37,7 +37,7 @@ A document or folder you make in {t:tree.root} belongs to you. What you make in 
 
 - {t:create.new} is not available in a folder where you only have the right to read.
 - When an item does not exist or you have no access to it, the page shows a message and the link {t:tree.backToRoot}.
-- On a narrow screen some columns are not shown.
+- Where the list is narrow, on a small screen or beside an open panel, some columns are not shown.
 
 ## Related
 

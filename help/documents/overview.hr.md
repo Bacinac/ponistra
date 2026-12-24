@@ -37,7 +37,7 @@ Dokument ili mapa koju izradite u {t:tree.root} pripada vama. Ono što izradite 
 
 - {t:create.new} nije dostupno u mapi u kojoj imate samo pravo čitanja.
 - Kad stavka ne postoji ili do nje nemate pristup, stranica prikazuje poruku i poveznicu {t:tree.backToRoot}.
-- Na uskom zaslonu dio stupaca se ne prikazuje.
+- Gdje je popis uzak, na malom zaslonu ili uz otvorenu ploču, dio stupaca se ne prikazuje.
 
 ## Povezano
 
