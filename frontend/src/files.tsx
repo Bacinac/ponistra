@@ -1519,7 +1519,9 @@ export function FileBrowser({
                     <ActionsMenu>{itemsFor(chosen)}</ActionsMenu>
                   </ChoiceBar>
                 )}
-                <div className="@container" inert={listed.isPlaceholderData}>{listing}</div>
+                <div className="@container" inert={listed.isPlaceholderData}>
+                  {listing}
+                </div>
               </div>
             )}
             {sending && (
