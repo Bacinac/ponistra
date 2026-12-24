@@ -20,6 +20,7 @@ import {
   PanelRight,
   Pencil,
   Plus,
+  EyeOff,
   RefreshCw,
   Scissors,
   Trash2,
@@ -383,9 +384,9 @@ const savedOf = (source: FileSource, path: string, entry: FileEntry): SavedFile 
 
 const COLUMNS: { key: SortKey; label: MessageKey; className: string }[] = [
   { key: 'title', label: 'tree.name', className: 'w-full' },
-  { key: 'kind', label: 'explorer.kind', className: 'hidden md:table-cell' },
-  { key: 'updated_at', label: 'explorer.updated', className: 'hidden sm:table-cell' },
-  { key: 'size', label: 'explorer.size', className: 'hidden md:table-cell text-right' },
+  { key: 'kind', label: 'explorer.kind', className: 'hidden @3xl:table-cell' },
+  { key: 'updated_at', label: 'explorer.updated', className: 'hidden @lg:table-cell' },
+  { key: 'size', label: 'explorer.size', className: 'hidden @2xl:table-cell text-right' },
 ];
 
 /** A folder of the source to move what was chosen into. */
@@ -615,6 +616,7 @@ export interface Clip {
 export interface Desk {
   view: 'list' | 'grid';
   hidden: boolean;
+  setHidden: (hidden: boolean) => void;
   clip: Clip | null;
   setClip: (clip: Clip | null) => void;
   put: (from: FileSource, paths: string[], to: FileSource, folder: string, move: boolean) => void;
@@ -1313,13 +1315,13 @@ export function FileBrowser({
                     )}
                   </div>
                 </td>
-                <td className={`${cell} hidden text-sm text-muted md:table-cell`}>
+                <td className={`${cell} hidden text-sm text-muted @3xl:table-cell`}>
                   {kindLabel(kindOf(entry), extension, t)}
                 </td>
-                <td className={`${cell} hidden text-sm text-muted sm:table-cell`}>
+                <td className={`${cell} hidden text-sm text-muted @lg:table-cell`}>
                   {entry.modified && formatDate(entry.modified)}
                 </td>
-                <td className={`${cell} hidden text-right text-sm text-muted md:table-cell`}>
+                <td className={`${cell} hidden text-right text-sm text-muted @2xl:table-cell`}>
                   {entry.size !== null &&
                     entry.kind !== 'folder' &&
                     formatSize(entry.size, formatAmount)}
@@ -1347,12 +1349,21 @@ export function FileBrowser({
     title,
     actions: (
       <>
-        <IconButton
-          label={t('files.refresh')}
-          onClick={() => void queryClient.invalidateQueries({ queryKey: ['files', source.key] })}
-        >
-          <RefreshCw size={16} aria-hidden className={listed.isFetching ? 'animate-spin' : ''} />
-        </IconButton>
+        <ActionsMenu>
+          <MenuItem
+            icon={RefreshCw}
+            label={t('files.refresh')}
+            onSelect={() => void queryClient.invalidateQueries({ queryKey: ['files', source.key] })}
+          />
+          {desk && (
+            <MenuItem
+              icon={EyeOff}
+              label={t('files.hidden')}
+              checked={desk.hidden}
+              onSelect={() => desk.setHidden(!desk.hidden)}
+            />
+          )}
+        </ActionsMenu>
         {source.actions?.(path)}
         {wide && (
           <Button
@@ -1508,7 +1519,7 @@ export function FileBrowser({
                     <ActionsMenu>{itemsFor(chosen)}</ActionsMenu>
                   </ChoiceBar>
                 )}
-                <div inert={listed.isPlaceholderData}>{listing}</div>
+                <div className="@container" inert={listed.isPlaceholderData}>{listing}</div>
               </div>
             )}
             {sending && (

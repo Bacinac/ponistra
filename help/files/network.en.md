@@ -9,7 +9,7 @@ The network locations in {t:rail.files} open folders on the organisation's serve
 1. On the module bar, press {t:rail.files}.
 2. In the left column, a connection stands under the device of a site's network it lies on, with the site's name above; one through a tunnel under the tunnel's name, and one on no known device under the name of the server it names ([connections to servers](help:documents/locations)). The same places stand on the {t:rail.files} page while no folder is open.
 3. Press a location, and a folder by pressing its row; the [address bar](help:files/manager) leads back.
-4. {t:files.refresh} reads the folder from the server again.
+4. {t:files.refresh}, under {t:tree.actions} at the top of the pane, reads the folder from the server again.
 
 ### Opening and editing a file
 

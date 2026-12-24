@@ -15,13 +15,13 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 
 1. Iznad popisa stoji put od vrha izvora do otvorene mape; svaki dio vraća u svoju mapu.
 2. Na mrežnoj lokaciji i u radnom prostoru pritisak na prazan dio trake, ili {t:files.typePath} s tipkovnice, pretvara put u polje {t:files.address}. Upišite put od vrha izvora i pritisnite {k:Enter}; {k:Escape} odustaje.
-3. {t:files.refresh} ponovno čita mapu.
+3. {t:tree.actions} na vrhu okna nudi {t:files.refresh}, koji ponovno čita mapu.
 
 ### Popis i rešetka
 
 1. {t:files.grid} na vrhu stranice prikazuje stavke kao pločice sa sličicama slika i PDF-ova; {t:files.list} vraća popis sa stupcima.
 2. U popisu naslov stupca razvrstava po njemu, ponovni pritisak obrće red.
-3. {t:files.hidden} pokazuje ili skriva stavke čiji naziv počinje točkom i one koje mapa na mreži označava skrivenima ili sistemskima.
+3. {t:files.hidden}, pod {t:tree.actions} na vrhu okna, pokazuje ili skriva stavke čiji naziv počinje točkom i one koje mapa na mreži označava skrivenima ili sistemskima.
 4. Uz uključen {t:preview.title} na širokom zaslonu, i uvijek u rešetki, prvi pritisak pokazuje stavku, a otvara je dvostruki pritisak.
 
 ### Dva panela i kartice

@@ -2,8 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
   Columns2,
-  EyeOff,
-  Eye,
   FolderKanban,
   HardDrive,
   LayoutGrid,
@@ -542,6 +540,7 @@ export function FilesPage() {
   const desk: Desk = {
     view: look.view === 'grid' ? 'grid' : 'list',
     hidden: look.hidden,
+    setHidden: (hidden) => setLook({ ...look, hidden }),
     clip,
     setClip,
     sourceOf: (key) => sources.get(key),
@@ -589,14 +588,6 @@ export function FilesPage() {
         ) : (
           <LayoutGrid size={16} aria-hidden />
         )}
-      </IconButton>
-      <IconButton
-        label={t('files.hidden')}
-        aria-pressed={look.hidden}
-        onClick={() => setLook({ ...look, hidden: !look.hidden })}
-        className="aria-pressed:bg-selected"
-      >
-        {look.hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
       </IconButton>
     </>
   );

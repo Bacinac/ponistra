@@ -15,13 +15,13 @@ The {t:rail.files} page gathers every source of files you reach in one tree: My 
 
 1. Above the list stands the path from the source's top to the open folder; each part goes back to its folder.
 2. On a network location and in the workspace, pressing the empty part of the bar, or {t:files.typePath} from the keyboard, turns the path into the {t:files.address} field. Type a path from the source's top and press {k:Enter}; {k:Escape} cancels.
-3. {t:files.refresh} reads the folder again.
+3. {t:tree.actions} at the top of the pane offers {t:files.refresh}, which reads the folder again.
 
 ### List and grid
 
 1. {t:files.grid} at the top of the page shows the items as tiles with thumbnails of pictures and PDFs; {t:files.list} returns to the list with columns.
 2. In the list, a column's heading sorts by it, pressing it again reverses the order.
-3. {t:files.hidden} shows or hides items whose name starts with a dot and those a folder on the network marks hidden or system.
+3. {t:files.hidden}, under {t:tree.actions} at the top of the pane, shows or hides items whose name starts with a dot and those a folder on the network marks hidden or system.
 4. With {t:preview.title} on a wide screen, and always in the grid, the first press shows an item and a double press opens it.
 
 ### Two panes and tabs

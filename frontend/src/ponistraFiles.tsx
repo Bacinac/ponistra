@@ -728,12 +728,12 @@ export function ponistraSource(
     columns: [
       {
         label: 'explorer.updatedBy',
-        className: 'hidden text-sm text-muted lg:table-cell',
+        className: 'hidden text-sm text-muted @4xl:table-cell',
         cell: (_, entry) => entry.by,
       },
       {
         label: 'access.title',
-        className: 'hidden text-sm text-muted sm:table-cell',
+        className: 'hidden text-sm text-muted @xl:table-cell',
         cell: (path) => {
           const node = held.nodes.get(idOf(path));
           return node && <Audience node={node} />;
