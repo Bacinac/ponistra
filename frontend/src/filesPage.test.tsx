@@ -426,6 +426,17 @@ test('a folder already among the bookmarks is not offered to them again', async 
 
 test('the Files window keeps its navigation through folders and back', async () => {
   serve({
+    'GET /api/search': () => ({
+      filters: [],
+      documents: [],
+      mail: [],
+      conversations: [],
+      events: [],
+      tasks: [],
+      people: [],
+      versions: [],
+      help: [{ id: 'files/archive', title: 'Arhiviranje', summary: '' }],
+    }),
     'GET /api/files/bookmarks': () => ({ bookmarks: [] }),
     'GET /api/files/transfers': () => ({ transfers: [] }),
     'GET /api/locations': () => ({
@@ -449,6 +460,10 @@ test('the Files window keeps its navigation through folders and back', async () 
   const search = screen.getByRole('combobox', { name: 'Pretraži' });
   await user.type(search, 'arh');
   expect(main.queryByRole('link', { name: 'Moji dokumenti' })).toBeNull();
+  await screen.findByText('Arhiviranje');
+  await user.keyboard('{Escape}');
+  main.getByRole('link', { name: 'Moji dokumenti' });
+  expect(screen.queryByText('Arhiviranje')).toBeNull();
   await user.click(await main.findByRole('link', { name: 'Arhiva' }));
   await settled();
   const root = router.state.location.pathname;

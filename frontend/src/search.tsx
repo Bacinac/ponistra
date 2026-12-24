@@ -905,7 +905,7 @@ export function SearchBox({
   const [active, setActive] = useState(-1);
   const { pathname } = useLocation();
   const typed = useSettled(q.trim(), 150);
-  const search = useSearch(typed, EVERYWHERE, SHOWN);
+  const search = useSearch(open ? typed : '', EVERYWHERE, SHOWN);
   const found = typed.length >= SHORTEST ? search.data : undefined;
   const filters = found?.filters ?? [];
   const all: Groups = {
