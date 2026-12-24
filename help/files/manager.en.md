@@ -28,7 +28,7 @@ The {t:rail.files} page gathers every source of files you reach in one tree: My 
 
 1. {t:files.twin} at the top of the page splits the space into two panes; the second starts in the same folder. Pressing it again keeps only the pane you work in.
 2. The pane you work in is framed; the page's address and the tree follow it. Pressing into the other pane moves the work there.
-3. {t:files.newTab} opens a new tab with the open folder. Pressing a tab brings back its panes, and {t:files.closeTab} closes it.
+3. {t:files.newTab} opens a new tab with the open folder. The tab bar appears when two or more tabs are open. Pressing a tab brings back its panes, and {t:files.closeTab} closes it.
 
 ### Searching by name
 

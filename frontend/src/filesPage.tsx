@@ -626,6 +626,12 @@ export function FilesPage() {
       </Frame>
     );
   const twin = panes.length > 1;
+  const multiple = tabs.tabs.length > 1;
+  const newTab = (
+    <IconButton label={t('files.newTab')} onClick={openTab}>
+      <Plus size={16} aria-hidden />
+    </IconButton>
+  );
   return (
     <DeskContext.Provider value={desk}>
       <Addressed href={placed.href}>
@@ -637,6 +643,7 @@ export function FilesPage() {
           actions={
             <>
               {looks}
+              {!multiple && (file || missing) && newTab}
               <IconButton
                 label={t('files.twin')}
                 aria-pressed={twin}
@@ -651,7 +658,7 @@ export function FilesPage() {
           panel={<div ref={setPanelAt} className="contents" />}
         >
           <div className="flex h-full min-h-0 flex-col gap-2">
-            {tabs.tabs.length > 1 || tab ? (
+            {multiple && (
               <div
                 role="group"
                 aria-label={t('files.tabs')}
@@ -678,19 +685,15 @@ export function FilesPage() {
                       >
                         {name ?? pane.source}
                       </button>
-                      {tabs.tabs.length > 1 && (
-                        <IconButton label={t('files.closeTab')} onClick={() => closeTab(index)}>
-                          <X size={14} aria-hidden />
-                        </IconButton>
-                      )}
+                      <IconButton label={t('files.closeTab')} onClick={() => closeTab(index)}>
+                        <X size={14} aria-hidden />
+                      </IconButton>
                     </div>
                   );
                 })}
-                <IconButton label={t('files.newTab')} onClick={openTab}>
-                  <Plus size={16} aria-hidden />
-                </IconButton>
+                {newTab}
               </div>
-            ) : null}
+            )}
             <div className="flex min-h-0 flex-1 gap-3">
               {panes.map((pane, index) => {
                 const source = sources.get(pane.source);
@@ -706,6 +709,7 @@ export function FilesPage() {
                     ) : (
                       <FileBrowser
                         key={pane.source}
+                        newTab={focused && !multiple && !missing && newTab}
                         query={focused ? query.trim() : ''}
                         source={source}
                         path={pane.path}

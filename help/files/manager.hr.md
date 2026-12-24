@@ -28,7 +28,7 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 
 1. {t:files.twin} na vrhu stranice dijeli prostor na dva panela; drugi počinje u istoj mapi. Ponovni pritisak ostavlja samo panel u kojem radite.
 2. Panel u kojem radite je uokviren; adresa stranice i stablo prate njega. Pritisak u drugi panel prebacuje rad u njega.
-3. {t:files.newTab} otvara novu karticu s mapom koja je otvorena. Pritisak na karticu vraća njezine panele, a {t:files.closeTab} je zatvara.
+3. {t:files.newTab} otvara novu karticu s mapom koja je otvorena. Traka s karticama prikazuje se kad su otvorene barem dvije kartice. Pritisak na karticu vraća njezine panele, a {t:files.closeTab} je zatvara.
 
 ### Traženje po imenu
 

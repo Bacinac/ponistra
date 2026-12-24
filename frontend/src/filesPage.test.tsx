@@ -281,6 +281,37 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
   await settled();
 });
 
+test('A single guest tab shows its name once, with the host and new tab actions', async () => {
+  serve({
+    'GET /api/guests': () => ({
+      computers: [
+        {
+          id: URED,
+          name: 'ured',
+          guests: [{ name: 'dok', kind: 'lxc', status: 'Running', locations: [] }],
+          locations: [],
+        },
+      ],
+    }),
+    'GET /api/guests/:computer/:guest/files': () => ({ path: '', entries: [] }),
+    'GET /api/containers/guests/:computer/:guest/stack': () => ({ file: null }),
+    'GET /api/containers/guests/:computer/:guest': () => ({}),
+  });
+  const { user, settled } = open(`/files/${encodeURIComponent(`computer:${URED}/dok`)}`);
+  await settled();
+  const main = within(screen.getByRole('main'));
+  await main.findByRole('link', { name: 'Domaćin' });
+  expect(main.getAllByText('dok')).toHaveLength(1);
+  const tabs = () => main.queryByRole('group', { name: 'Kartice' });
+  expect(tabs()).toBeNull();
+  await user.click(main.getByRole('button', { name: 'Nova kartica' }));
+  const close = within(tabs()!).getAllByRole('button', { name: 'Zatvori karticu' });
+  expect(close).toHaveLength(2);
+  await user.click(close[1]);
+  expect(tabs()).toBeNull();
+  expect(main.getAllByText('dok')).toHaveLength(1);
+});
+
 test('A guest without Docker in Files: its folder with a compose file shows no stack and no host', async () => {
   const asked: string[] = [];
   serve({

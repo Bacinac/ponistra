@@ -207,16 +207,14 @@ export function ContainersAside({
     return (
       <section
         aria-label={t('docker.stack')}
-        className="flex flex-col gap-2 border-b border-line pb-3"
+        className="flex w-full flex-col gap-2 border-b border-line pb-3"
       >
         <p className="text-sm whitespace-pre-wrap text-danger">{dockerError(stack.error, t)}</p>
         {path === '' && <div>{toHost}</div>}
       </section>
     );
   if (!stack.data?.file)
-    return path === '' && stack.isSuccess && !reached.isLoading ? (
-      <div className="pb-2">{toHost}</div>
-    ) : null;
+    return path === '' && stack.isSuccess && !reached.isLoading ? toHost : null;
   const { file, containers, said, changed } = stack.data;
   const counts = {
     total: containers.length,
@@ -227,7 +225,7 @@ export function ContainersAside({
   return (
     <section
       aria-label={t('docker.stack')}
-      className="flex flex-col gap-2 border-b border-line pb-3"
+      className="flex w-full flex-col gap-2 border-b border-line pb-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         <Boxed size={18} aria-hidden className="text-muted" />

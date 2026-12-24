@@ -716,6 +716,7 @@ function Thumb({ source, path, entry }: { source: FileSource; path: string; entr
  * between panes. The page it stands on lays out what `frame` is given. */
 export function FileBrowser({
   source,
+  newTab,
   query = '',
   path,
   file,
@@ -727,6 +728,7 @@ export function FileBrowser({
   source: FileSource;
   path: string;
   query?: string;
+  newTab?: ReactNode;
   /** The file opened in the browser's place, none while it lists the folder. */
   file: string | null;
   onGo: (path: string, file?: string) => void;
@@ -1457,15 +1459,18 @@ export function FileBrowser({
               setGlance(null);
             }}
             onKeyDown={keys}
-            className={`flex min-h-full w-full flex-col gap-3 rounded ${desk ? 'px-2 pb-2 sm:px-3 sm:pb-3' : 'max-w-5xl'} ${area.over || over === '' ? 'outline-2 -outline-offset-2 outline-dashed outline-muted' : ''}`}
+            className={`flex min-h-full w-full flex-col gap-1 rounded ${desk ? 'pb-2' : 'max-w-5xl'} ${area.over || over === '' ? 'outline-2 -outline-offset-2 outline-dashed outline-muted' : ''}`}
           >
             <div
-              className="flex min-w-0 items-center gap-2"
+              className="flex min-w-0 flex-wrap items-center gap-1 [&>nav]:basis-full"
               onClick={(event) => event.stopPropagation()}
             >
-              <AddressBar source={source} path={path} onGo={(to) => onGo(to)} />
+              <div className="flex min-w-0 flex-[1_1_10rem] items-center gap-1">
+                <AddressBar source={source} path={path} onGo={(to) => onGo(to)} />
+                {newTab}
+              </div>
+              {source.aside?.(path, listed.dataUpdatedAt)}
             </div>
-            {source.aside?.(path, listed.dataUpdatedAt)}
             {keptHere && (
               <p className="flex items-center gap-2 text-sm text-muted">
                 <Lock size={14} aria-hidden />
