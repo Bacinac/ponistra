@@ -3017,9 +3017,14 @@ function Conversation({
               }
             />
             <PictureButton pictures={pictures} />
-            <div className="flex flex-wrap items-center gap-2 max-sm:order-first max-sm:w-full">
+            <div className="flex items-center gap-2 max-sm:order-first max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:gap-1">
               {QUICK.map((quick) => (
-                <Button key={quick.text} disabled={sent.isPending} onClick={() => say(quick.text)}>
+                <Button
+                  className="justify-center max-sm:px-1"
+                  key={quick.text}
+                  disabled={sent.isPending}
+                  onClick={() => say(quick.text)}
+                >
                   {t(quick.label)}
                 </Button>
               ))}
@@ -3945,13 +3950,15 @@ function RestartButton({
     <>
       <Button disabled={restarted.isPending || going} onClick={() => setAsking(true)}>
         <RotateCw size={16} aria-hidden />
-        {t(
-          going
-            ? 'workspace.restarting'
-            : pending
-              ? 'workspace.restartWaiting'
-              : 'workspace.restart',
-        )}
+        <span className="sr-only sm:not-sr-only">
+          {t(
+            going
+              ? 'workspace.restarting'
+              : pending
+                ? 'workspace.restartWaiting'
+                : 'workspace.restart',
+          )}
+        </span>
       </Button>
       {restarted.isError && (
         <span className="text-sm text-danger">{errorMessage(restarted.error, t)}</span>

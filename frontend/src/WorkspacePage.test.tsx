@@ -1717,7 +1717,7 @@ test('the latest coordinator is read here, a message going to its panel by Enter
   await user.keyboard('{Shift>}{Enter}{/Shift}');
   expect(field).toHaveProperty('value', 'objedini kad budu gotovi\n');
   await user.keyboard('{Enter}');
-  await user.click(within(chat).getByRole('button', { name: 'Gdje smo' }));
+  await user.click(within(chat).getByRole('button', { name: 'Catchup' }));
   await waitFor(() =>
     expect(asked).toEqual([
       { kind: 'say', session: 'lead', text: 'objedini kad budu gotovi' },

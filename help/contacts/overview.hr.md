@@ -7,7 +7,7 @@ Adresar drži osobe s kojima se dopisujete: adrese e-pošte, brojeve telefona, a
 ### Traženje i otvaranje
 
 1. Otvorite [kontakte](/contacts) na traci s lijeve strane.
-2. U polje {t:contacts.search} upišite početak imena, tvrtke, radnog mjesta, adrese ili broja.
+2. U polje {t:search.placeholder} upišite početak imena, tvrtke, radnog mjesta, adrese ili broja.
 3. Kliknite kontakt. Na širokom zaslonu otvara se uz popis, a dok ništa nije odabrano piše {t:contacts.choose}
 
 ### Kontakt

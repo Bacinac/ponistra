@@ -10,7 +10,6 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { SearchField } from './searchField';
 import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -99,12 +98,11 @@ interface Spot {
 
 /** Files with no folder open: the column's places as a list, each machine and each device of a
  * site once with what lies on it (DT14, DT17). */
-function Overview(known: ReturnType<typeof useSources>) {
+function Overview(known: ReturnType<typeof useSources> & { query: string }) {
   const { t } = useI18n();
   const { sources, locations, seats } = known;
   const layout = useLayout(known);
-  const desktop = useContext(WindowTabs);
-  const [query, setQuery] = useState('');
+  const { query } = known;
   const bookmarks = useBookmarks();
   const located = (location: Location, under?: boolean): Spot => ({
     href: filesHref(sourceKey(location.id)),
@@ -163,14 +161,6 @@ function Overview(known: ReturnType<typeof useSources>) {
   };
   return (
     <div className="w-full max-w-5xl columns-[19rem] gap-4">
-      {desktop && (
-        <SearchField
-          label={t('files.search')}
-          value={query}
-          onChange={setQuery}
-          className="mb-4 block w-full max-w-sm [column-span:all]"
-        />
-      )}
       {section(
         'bookmarks',
         t('files.bookmarks'),
@@ -418,6 +408,15 @@ export function FilesPage() {
   const [look, setLook] = useState(() => stored(LOOK, { view: 'list', hidden: false }));
   const [clip, setClip] = useState<Clip | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
+  const [actionsAt, setActionsAt] = useState<HTMLElement | null>(null);
+  const filter = useState('');
+  const [query, setQuery] = filter;
+  const location = useLocation();
+  const [place, setPlace] = useState(location.key);
+  if (place !== location.key) {
+    setPlace(location.key);
+    setQuery('');
+  }
   const [panelAt, setPanelAt] = useState<HTMLElement | null>(null);
   const [failure, setFailure] = useState<Error | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -602,6 +601,7 @@ export function FilesPage() {
   if (!here)
     return (
       <Frame
+        filter={filter}
         title={t('rail.files')}
         actions={
           <>
@@ -612,7 +612,7 @@ export function FilesPage() {
           </>
         }
       >
-        <Overview {...known} />
+        <Overview {...known} query={query.trim()} />
         {adding && <AddLocation preset={adding.preset} onClose={() => void navigate('/files')} />}
       </Frame>
     );
@@ -630,6 +630,7 @@ export function FilesPage() {
     <DeskContext.Provider value={desk}>
       <Addressed href={placed.href}>
         <Frame
+          filter={file ? undefined : filter}
           title={placed.trail ? placed.trail.title && t(placed.trail.title) : t('rail.files')}
           path={placed.trail?.path}
           root={placed.trail?.root}
@@ -644,6 +645,7 @@ export function FilesPage() {
               >
                 <Columns2 size={16} aria-hidden />
               </IconButton>
+              <div ref={setActionsAt} className="contents" />
             </>
           }
           panel={<div ref={setPanelAt} className="contents" />}
@@ -697,13 +699,14 @@ export function FilesPage() {
                   <section
                     key={`${index}:${pane.source}`}
                     aria-label={source?.name ?? pane.source}
-                    className={`ponistra-card flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden ${twin && focused ? 'ring-2 ring-focus' : ''}`}
+                    className={`flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden ${twin && focused ? 'ring-2 ring-focus' : ''}`}
                   >
                     {!source ? (
                       <p className="text-sm text-danger">{t('error.not_found')}</p>
                     ) : (
                       <FileBrowser
                         key={pane.source}
+                        query={focused ? query.trim() : ''}
                         source={source}
                         path={pane.path}
                         file={focused ? file : null}
@@ -712,10 +715,15 @@ export function FilesPage() {
                         onDirty={focused ? setDirty : undefined}
                         frame={({ actions, primary, panel, children }) => (
                           <>
-                            <div className="flex items-center justify-end gap-2 px-2 pt-2 sm:px-3 sm:pt-3">
-                              {actions}
-                              {primary}
-                            </div>
+                            {focused &&
+                              actionsAt &&
+                              createPortal(
+                                <>
+                                  {actions}
+                                  {primary}
+                                </>,
+                                actionsAt,
+                              )}
                             <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
                             {focused && panelAt && panel && createPortal(panel, panelAt)}
                           </>

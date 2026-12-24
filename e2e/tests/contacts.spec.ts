@@ -39,7 +39,7 @@ test('a contact is made, found by any word, changed, given a photo and deleted',
     'tel:+385912345678',
   );
 
-  const search = page.getByRole('searchbox', { name: 'Traži kontakte' });
+  const search = page.getByRole('combobox', { name: 'Pretraži' });
   for (const typed of ['horv', 'brodogradiliste', 'ana@', '091']) {
     await search.fill(typed);
     await expect(page.getByRole('link', { name: /Ana Horvat/ })).toBeVisible();

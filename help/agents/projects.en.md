@@ -120,7 +120,7 @@ A coordinator dragged onto another round brings its whole round along: its chats
 
 ### Restarting the workspace
 
-1. On the {t:rail.projects} page press {t:workspace.restart} in the header.
+1. On the {t:rail.projects} page press {t:workspace.restart} in the header. On a phone the button shows the restart icon.
 2. If no chat is working, the dialog {t:workspace.restartTitle} asks you to confirm: press {t:workspace.restart}. The button then reads {t:workspace.restarting}, and the page comes back once the workspace answers again.
 3. If chats are busy, click a chat in the dialog to open it. With {t:workspace.restartFinish} the button reads {t:workspace.restartWaiting} until all chats are idle. The workspace then restarts. {t:workspace.restartForce} interrupts them immediately.
 4. While the restart waits, pressing the button again shows the chats still working; {t:workspace.restartCancel} cancels it, and {t:workspace.restartForce} waits no longer.

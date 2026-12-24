@@ -301,7 +301,6 @@ function ContactsShown() {
   const wide = useWide();
   const list = (
     <div className="flex flex-col gap-2">
-      <SearchField label={t('contacts.search')} value={query} onChange={setQuery} />
       {book.data?.failed.map((each) => (
         <p key={each.account} className="text-sm text-danger">
           {each.account}: {codeText(each.error, t)}
@@ -405,6 +404,7 @@ function ContactsShown() {
 
   return (
     <Frame
+      filter={[query, setQuery]}
       title={contact?.name || t('rail.contacts')}
       folders={false}
       primary={

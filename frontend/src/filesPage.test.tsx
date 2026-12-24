@@ -446,7 +446,7 @@ test('the Files window keeps its navigation through folders and back', async () 
   await settled();
   expect(screen.queryByRole('navigation', { name: 'Moduli' })).toBeNull();
   const main = within(screen.getByRole('main'));
-  const search = main.getByRole('searchbox', { name: 'Traži po imenu' });
+  const search = screen.getByRole('combobox', { name: 'Pretraži' });
   await user.type(search, 'arh');
   expect(main.queryByRole('link', { name: 'Moji dokumenti' })).toBeNull();
   await user.click(await main.findByRole('link', { name: 'Arhiva' }));

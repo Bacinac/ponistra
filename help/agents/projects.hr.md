@@ -120,7 +120,7 @@ Koordinator povučen na drugi krug donosi cijeli svoj krug: njegovi razgovori i 
 
 ### Restart radnog prostora
 
-1. Na stranici {t:rail.projects} pritisnite {t:workspace.restart} u zaglavlju.
+1. Na stranici {t:rail.projects} pritisnite {t:workspace.restart} u zaglavlju. Na telefonu se prikazuje ikona za ponovno pokretanje.
 2. Ako nijedan razgovor ne radi, u dijalogu {t:workspace.restartTitle} potvrdite s {t:workspace.restart}. Gumb tada glasi {t:workspace.restarting}, a stranica se vrati kad se radni prostor ponovno javi.
 3. Ako razgovori rade, u dijalogu kliknite razgovor da biste ga otvorili. Kad odaberete {t:workspace.restartFinish}, na gumbu piše {t:workspace.restartWaiting} dok se svi razgovori ne smire. Tada se radni prostor ponovno pokreće. {t:workspace.restartForce} odmah prekida razgovore.
 4. Dok restart čeka, ponovni pritisak na gumb pokazuje razgovore koji još rade; {t:workspace.restartCancel} ga otkazuje, a {t:workspace.restartForce} ne čeka dalje.

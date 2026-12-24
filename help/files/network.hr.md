@@ -9,7 +9,7 @@ Lokacije na mreži u {t:rail.files} otvaraju mape na poslužiteljima organizacij
 1. Na traci modula pritisnite {t:rail.files}.
 2. U lijevom stupcu veza stoji pod uređajem mreže lokacije na kojem leži, s imenom lokacije iznad; veza kroz tunel pod imenom tunela, a veza ni na jednom poznatom uređaju pod imenom poslužitelja koji navodi ([veze s poslužiteljima](help:documents/locations)). Ista mjesta stoje na stranici {t:rail.files} dok nijedna mapa nije otvorena.
 3. Pritisnite lokaciju, a mapu pritiskom na njezin redak; natrag vodi [adresna traka](help:files/manager).
-4. {t:files.refresh}, pod {t:tree.actions} na vrhu okna, ponovno čita mapu s poslužitelja.
+4. {t:files.refresh}, pod {t:tree.actions} u zaglavlju stranice, ponovno čita mapu s poslužitelja.
 
 ### Otvaranje i uređivanje datoteke
 

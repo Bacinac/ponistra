@@ -12,7 +12,7 @@
   ],
   "describes": {
     "frontend/src/ponistraFiles.tsx#ponistraSource": "6dd186335e1d",
-    "frontend/src/files.tsx#FileBrowser": "4c5815ef7ba7",
+    "frontend/src/files.tsx#FileBrowser": "752504d14aac",
     "frontend/src/filesPage.tsx#useHere": "56f4bfd10820",
     "frontend/src/frame.tsx#FolderTree": "8dd4b41f8f58",
     "frontend/src/tree.tsx#kindOf": "e4ac5ca1ade6",

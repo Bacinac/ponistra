@@ -7,7 +7,7 @@ The address book holds the people you correspond with: email addresses, phone nu
 ### Finding and opening
 
 1. Open [contacts](/contacts) on the rail on the left.
-2. In the {t:contacts.search} field type the start of a name, company, job title, address or number.
+2. In the {t:search.placeholder} field type the start of a name, company, job title, address or number.
 3. Click a contact. On a wide screen it opens beside the list, and while nothing is chosen it says {t:contacts.choose}
 
 ### A contact

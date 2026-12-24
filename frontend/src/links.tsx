@@ -753,12 +753,14 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
         {picker.element}
         {(!alone || editing) && (
           <div className="flex flex-wrap items-center gap-3">
-            <SearchField
-              label={t('links.find')}
-              value={query}
-              onChange={search}
-              className="w-full max-w-sm"
-            />
+            {alone && (
+              <SearchField
+                label={t('links.find')}
+                value={query}
+                onChange={search}
+                className="w-full max-w-sm"
+              />
+            )}
             <Check label={t('favourites.title')} checked={starred} onChange={star} />
             {pin.isSuccess && (
               <span role="status" className="text-sm text-accent">
@@ -894,7 +896,12 @@ export function LinksPage({ alone = false }: { alone?: boolean }) {
       {content}
     </Alone>
   ) : (
-    <Frame title={t('links.title')} primary={primary} folders={desktop !== 'links'}>
+    <Frame
+      filter={[query, search]}
+      title={t('links.title')}
+      primary={primary}
+      folders={desktop !== 'links'}
+    >
       {content}
     </Frame>
   );

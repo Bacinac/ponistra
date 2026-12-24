@@ -1,4 +1,3 @@
-import { useDesktop } from './desktop';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -62,7 +61,7 @@ import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './m
 import { button, TOUCH } from './styles';
 import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
-import { SearchField } from './searchField';
+import { useSettled } from './settled';
 import { Button, Check, IconButton, OptionButton } from './controls';
 
 export interface FileEntry {
@@ -644,11 +643,13 @@ function Searched({
   source,
   path,
   query,
+  localCount,
   onOpen,
 }: {
   source: FileSource;
   path: string;
   query: string;
+  localCount: number;
   onOpen: (found: Found) => void;
 }) {
   const { t, formatNumber } = useI18n();
@@ -658,11 +659,12 @@ function Searched({
   });
   if (found.isPending) return <Loading />;
   if (found.isError) return <p className="text-sm text-danger">{errorMessage(found.error, t)}</p>;
-  const { entries, partial } = found.data;
+  const { partial } = found.data;
+  const entries = found.data.entries.filter((entry) => above(entry.path) !== path);
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted" role="status">
-        {`${t('files.found')} ${formatNumber(entries.length)}`}
+        {`${t('files.found')} ${formatNumber(entries.length + localCount)}`}
         {partial && ` (${t('files.partial')})`}
       </p>
       <ul className="flex flex-col">
@@ -714,6 +716,7 @@ function Thumb({ source, path, entry }: { source: FileSource; path: string; entr
  * between panes. The page it stands on lays out what `frame` is given. */
 export function FileBrowser({
   source,
+  query = '',
   path,
   file,
   onGo,
@@ -723,6 +726,7 @@ export function FileBrowser({
 }: {
   source: FileSource;
   path: string;
+  query?: string;
   /** The file opened in the browser's place, none while it lists the folder. */
   file: string | null;
   onGo: (path: string, file?: string) => void;
@@ -735,7 +739,6 @@ export function FileBrowser({
   const { t, formatDate, formatNumber, formatAmount } = useI18n();
   const queryClient = useQueryClient();
   const desk = useContext(DeskContext);
-  const localSearch = useDesktop() === 'files' && desk && !source.search;
   const wide = useWide();
   const [sort, setSort] = useState<Sort>(storedSort);
   const showing = source.showing?.(path) ?? false;
@@ -749,17 +752,8 @@ export function FileBrowser({
   const sidePanel = usePanel(path);
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
   const [removing, setRemoving] = useState<string[]>([]);
-  const [typed, setTyped] = useState('');
-  const [query, setQuery] = useState('');
   const [over, setOver] = useState<string | null>(null);
-  useEffect(() => {
-    const wait = setTimeout(() => setQuery(typed.trim()), 300);
-    return () => clearTimeout(wait);
-  }, [typed]);
-  useEffect(() => {
-    setTyped('');
-    setQuery('');
-  }, [path, source.key]);
+  const settledQuery = useSettled(query, 300);
   const listed = useQuery({
     queryKey: listKey(source, path),
     queryFn: () => source.list(path),
@@ -782,9 +776,7 @@ export function FileBrowser({
         (entry) =>
           (hidden || !hiddenName(entry)) &&
           !removing.includes(entry.name) &&
-          (!localSearch ||
-            !query ||
-            shownName(entry).toLocaleLowerCase().includes(query.toLocaleLowerCase())),
+          (!query || shownName(entry).toLocaleLowerCase().includes(query.toLocaleLowerCase())),
       ),
       sort,
     ),
@@ -1366,14 +1358,14 @@ export function FileBrowser({
         </ActionsMenu>
         {source.actions?.(path)}
         {wide && (
-          <Button
+          <IconButton
+            label={t('preview.title')}
             aria-pressed={previewing}
             onClick={() => preview(!previewing)}
             className="aria-pressed:bg-selected"
           >
             <PanelRight size={16} aria-hidden />
-            <span className="sr-only lg:not-sr-only">{t('preview.title')}</span>
-          </Button>
+          </IconButton>
         )}
       </>
     ),
@@ -1472,15 +1464,6 @@ export function FileBrowser({
               onClick={(event) => event.stopPropagation()}
             >
               <AddressBar source={source} path={path} onGo={(to) => onGo(to)} />
-              {(source.search || localSearch) && (
-                <SearchField
-                  label={t('files.search')}
-                  value={typed}
-                  onChange={setTyped}
-                  className="w-36 shrink-0 sm:w-48"
-                  inputClass="text-sm"
-                />
-              )}
             </div>
             {source.aside?.(path, listed.dataUpdatedAt)}
             {keptHere && (
@@ -1489,14 +1472,18 @@ export function FileBrowser({
                 {t('confined.hint')}
               </p>
             )}
-            {query && source.search ? (
-              <Searched source={source} path={path} query={query} onOpen={openFound} />
-            ) : listed.isPending ? (
+            {listed.isPending ? (
               <Loading />
             ) : listed.isError ? (
               <p className="text-sm text-danger">{errorMessage(listed.error, t)}</p>
             ) : entries.length === 0 ? (
-              <p className="text-muted">{t(source.empty?.(path) ?? 'workspace.files.empty')}</p>
+              <p className="text-muted">
+                {query
+                  ? source.search
+                    ? null
+                    : `${t('search.none')} „${query}”.`
+                  : t(source.empty?.(path) ?? 'workspace.files.empty')}
+              </p>
             ) : (
               <div>
                 {chosen.length > 0 && (
@@ -1523,6 +1510,15 @@ export function FileBrowser({
                   {listing}
                 </div>
               </div>
+            )}
+            {query && source.search && settledQuery === query && (
+              <Searched
+                source={source}
+                path={path}
+                query={query}
+                localCount={entries.length}
+                onOpen={openFound}
+              />
             )}
             {sending && (
               <p className="text-sm text-muted" role="status">

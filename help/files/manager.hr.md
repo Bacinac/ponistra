@@ -15,13 +15,13 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 
 1. Iznad popisa stoji put od vrha izvora do otvorene mape; svaki dio vraća u svoju mapu.
 2. Na mrežnoj lokaciji i u radnom prostoru pritisak na prazan dio trake, ili {t:files.typePath} s tipkovnice, pretvara put u polje {t:files.address}. Upišite put od vrha izvora i pritisnite {k:Enter}; {k:Escape} odustaje.
-3. {t:tree.actions} na vrhu okna nudi {t:files.refresh}, koji ponovno čita mapu.
+3. {t:tree.actions} u zaglavlju stranice nudi {t:files.refresh}, koji ponovno čita mapu.
 
 ### Popis i rešetka
 
 1. {t:files.grid} na vrhu stranice prikazuje stavke kao pločice sa sličicama slika i PDF-ova; {t:files.list} vraća popis sa stupcima.
 2. U popisu naslov stupca razvrstava po njemu, ponovni pritisak obrće red.
-3. {t:files.hidden}, pod {t:tree.actions} na vrhu okna, pokazuje ili skriva stavke čiji naziv počinje točkom i one koje mapa na mreži označava skrivenima ili sistemskima.
+3. {t:files.hidden}, pod {t:tree.actions} u zaglavlju stranice, pokazuje ili skriva stavke čiji naziv počinje točkom i one koje mapa na mreži označava skrivenima ili sistemskima.
 4. Uz uključen {t:preview.title} na širokom zaslonu, i uvijek u rešetki, prvi pritisak pokazuje stavku, a otvara je dvostruki pritisak.
 
 ### Dva panela i kartice
@@ -32,11 +32,11 @@ Stranica {t:rail.files} u jednom stablu okuplja sve izvore datoteka koje doseže
 
 ### Traženje po imenu
 
-1. U polje {t:files.search} uz adresnu traku upišite dio naziva.
+1. U polje {t:search.placeholder} u zaglavlju upišite dio naziva. U aktivnom oknu prvo se prikazuju stavke iz otvorene mape.
 2. Ispod se pojavljuje {t:files.found} s brojem i stavkama ispod otvorene mape, svaka sa svojom mapom. Pritisak na stavku otvara je, a na mapu ulazi u nju.
 3. Kad je traženje stalo prije kraja, uz broj piše {t:files.partial}.
 
-Polje stoji samo uz izvore koji traže po imenu.
+Ako izvor podržava pretraživanje podmapa, njihovi se rezultati prikazuju ispod stavki iz otvorene mape. Za povratak na cijeli popis izbrišite upit.
 
 ### Kopiranje, izrezivanje i lijepljenje
 

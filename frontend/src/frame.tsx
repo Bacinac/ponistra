@@ -70,7 +70,7 @@ import { useNoteShortcut } from './notes';
 import { initials } from './people';
 import { PaletteProvider } from './palette';
 import { useKeeper } from './offline';
-import { SearchBox } from './search';
+import { SearchBox, type PageFilter } from './search';
 import { VoiceButton } from './voice';
 import { useGoToProjects } from './workspace';
 import { useHasComputers } from './computers/data';
@@ -941,6 +941,7 @@ export function Missing() {
 }
 
 interface Chrome {
+  filter?: PageFilter;
   searchable: boolean;
   /** Whether the page's own side column, a document's tabs and headings, has moved the folders
       of the documents into the drawer. A module's own panel, as Mail's, takes their place. */
@@ -1022,6 +1023,8 @@ function useOverflowing(
 
 function same(a: Chrome, b: Chrome): boolean {
   return (
+    a.filter?.[0] === b.filter?.[0] &&
+    a.filter?.[1] === b.filter?.[1] &&
     a.searchable === b.searchable &&
     a.sided === b.sided &&
     a.drawn === b.drawn &&
@@ -1300,6 +1303,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
   const whole = useOverflowing(head, beside, under);
   const crumbs = whole || !wide ? under : beside;
   const below = crumbs === under;
+  const [results, setResults] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [side, setSide] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
@@ -1314,6 +1318,18 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
     [crumbs, below, actions, side, panel, drawer, report, alone],
   );
 
+  const controls = (
+    <div
+      ref={setActions}
+      className="flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden max-sm:gap-1"
+    />
+  );
+  const lower = (
+    <div className="flex items-center gap-2 px-3 has-[>:not(:empty)]:pb-2">
+      <div ref={setUnder} className="min-w-0 flex-1 empty:hidden" />
+      {!wide && controls}
+    </div>
+  );
   if (alone) {
     return (
       <ExpansionContext value={expansion}>
@@ -1342,10 +1358,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                       </IconButton>
                     )}
                     <div ref={setBeside} className="ponistra-crumbs h-12 min-w-0 flex-1" />
-                    <div
-                      ref={setActions}
-                      className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
-                    />
+                    {wide && controls}
                     <HelpButton />
                     <UserMenu />
                     <IconButton
@@ -1356,7 +1369,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                       <X size={18} aria-hidden />
                     </IconButton>
                   </header>
-                  <div ref={setUnder} className="px-3 pb-2 empty:hidden" />
+                  {lower}
                 </div>
                 <div className="flex min-h-0 flex-1">
                   <div
@@ -1483,18 +1496,15 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                       </IconButton>
                     )}
                     <div ref={setBeside} className="ponistra-crumbs h-12 min-w-0 flex-1" />
-                    <div
-                      ref={setActions}
-                      className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden"
-                    />
-                    {chrome.searchable && !visitor && focused !== 'files' && (
-                      <SearchBox here={chrome.here} />
+                    {wide && controls}
+                    {chrome.searchable && !visitor && (
+                      <SearchBox results={results} filter={chrome.filter} here={chrome.here} />
                     )}
                     {!visitor && !focused && <VoiceButton />}
                     <HelpButton />
                     <UserMenu />
                   </header>
-                  <div ref={setUnder} className="px-3 pb-2 empty:hidden" />
+                  {lower}
                 </div>
                 <div className="flex min-h-0 flex-1 md:pr-2 md:pb-2">
                   <main className="ponistra-pane min-w-0 flex-1 overflow-y-auto bg-surface p-4 md:rounded-2xl md:shadow-sm">
@@ -1506,6 +1516,7 @@ export function Shell({ children, alone = false }: { children: ReactNode; alone?
                   </main>
                   <div ref={setPanel} className="contents" />
                 </div>
+                <div ref={setResults} className="shrink-0 empty:hidden" />
               </div>
               <Drawer open={drawerAt === key} onClose={() => setDrawerAt(null)}>
                 <div ref={setDrawer} className="contents" />
@@ -1573,6 +1584,7 @@ export function Frame({
   more,
   side,
   panel,
+  filter,
   searchable = true,
   folders = true,
   children,
@@ -1588,6 +1600,7 @@ export function Frame({
   more?: ReactNode;
   side?: ReactNode;
   panel?: ReactNode;
+  filter?: PageFilter;
   searchable?: boolean;
   /** Whether the folders of the documents are at hand: in the side column, or the drawer. */
   folders?: boolean;
@@ -1602,8 +1615,8 @@ export function Frame({
   const drawn = Boolean(side) || (folders && !slots.alone);
   const here = path?.findLast((node) => node.kind === 'folder');
   useLayoutEffect(
-    () => report({ searchable, sided, drawn, here }),
-    [report, searchable, sided, drawn, here],
+    () => report({ filter, searchable, sided, drawn, here }),
+    [report, filter, searchable, sided, drawn, here],
   );
   const name = title ?? path?.at(-1)?.title;
   useTitle(name);

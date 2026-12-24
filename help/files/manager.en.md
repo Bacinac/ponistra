@@ -15,13 +15,13 @@ The {t:rail.files} page gathers every source of files you reach in one tree: My 
 
 1. Above the list stands the path from the source's top to the open folder; each part goes back to its folder.
 2. On a network location and in the workspace, pressing the empty part of the bar, or {t:files.typePath} from the keyboard, turns the path into the {t:files.address} field. Type a path from the source's top and press {k:Enter}; {k:Escape} cancels.
-3. {t:tree.actions} at the top of the pane offers {t:files.refresh}, which reads the folder again.
+3. {t:tree.actions} in the page header offers {t:files.refresh}, which reads the folder again.
 
 ### List and grid
 
 1. {t:files.grid} at the top of the page shows the items as tiles with thumbnails of pictures and PDFs; {t:files.list} returns to the list with columns.
 2. In the list, a column's heading sorts by it, pressing it again reverses the order.
-3. {t:files.hidden}, under {t:tree.actions} at the top of the pane, shows or hides items whose name starts with a dot and those a folder on the network marks hidden or system.
+3. {t:files.hidden}, under {t:tree.actions} in the page header, shows or hides items whose name starts with a dot and those a folder on the network marks hidden or system.
 4. With {t:preview.title} on a wide screen, and always in the grid, the first press shows an item and a double press opens it.
 
 ### Two panes and tabs
@@ -32,11 +32,11 @@ The {t:rail.files} page gathers every source of files you reach in one tree: My 
 
 ### Searching by name
 
-1. In the {t:files.search} field beside the address bar, type part of a name.
+1. In {t:search.placeholder} in the header, type part of a name. The active pane shows matching items first.
 2. Below appears {t:files.found} with the count and the items below the open folder, each with its folder. Pressing an item opens it, pressing a folder enters it.
 3. When the search stopped before the end, the count reads {t:files.partial}.
 
-The field stands only beside sources that search by name.
+Sources that support searching subfolders also show those matches below the current folder. Clear the box to restore the full list.
 
 ### Copy, cut and paste
 

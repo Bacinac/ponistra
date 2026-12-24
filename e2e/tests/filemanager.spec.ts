@@ -38,7 +38,7 @@ test('Files: a typed address, search by name, properties with a checksum, a book
   const made = pane.getByRole('row').filter({ hasText: folder });
   await expect(made).toBeVisible();
 
-  const search = pane.getByRole('searchbox', { name: 'Traži po imenu' });
+  const search = page.getByRole('combobox', { name: 'Pretraži' });
   await search.fill(`popis ${stamp}`);
   await expect(pane.getByRole('status')).toHaveText('Pronađeno: 1');
   await pane.getByRole('button', { name: file }).click();

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import {
   keepPreviousData,
   useMutation,
@@ -883,13 +884,23 @@ function wantsSearch(event: globalThis.KeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k';
 }
 
-export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
+export type PageFilter = [string, (value: string) => void];
+export function SearchBox({
+  here,
+  filter,
+  results,
+}: {
+  here?: Pick<TreeNode, 'id' | 'title'>;
+  filter?: PageFilter;
+  results?: HTMLElement | null;
+}) {
   const { t } = useI18n();
   const reachable = useReachable();
   const opened = useOpen();
   const input = useRef<HTMLInputElement>(null);
   const list = useId();
-  const [q, setQ] = useState('');
+  const own = useState('');
+  const [q, setQ] = filter ?? own;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const { pathname } = useLocation();
@@ -1012,7 +1023,7 @@ export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
   // followed, and what is typed meanwhile stays.
   useEffect(() => {
     if (document.activeElement === input.current) return;
-    setQ('');
+    own[1]('');
     setOpen(false);
     setActive(-1);
   }, [pathname]);
@@ -1031,6 +1042,10 @@ export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
       if (box === own) box = null;
     };
   }, []);
+
+  function placeResults(content: ReactNode) {
+    return filter && results ? createPortal(content, results) : content;
+  }
 
   function close() {
     setOpen(false);
@@ -1075,6 +1090,7 @@ export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
       event.preventDefault();
       submit();
     } else if (event.key === 'Escape') {
+      if (filter) setQ('');
       close();
     }
   }
@@ -1113,123 +1129,131 @@ export function SearchBox({ here }: { here?: Pick<TreeNode, 'id' | 'title'> }) {
           {shortcutLabel('Alt-/')}
         </kbd>
       )}
-      {open && (
-        <div
-          onMouseDown={(event) => event.preventDefault()}
-          className="absolute top-full right-0 z-50 mt-1 flex max-h-[70dvh] w-[min(30rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded border border-line bg-raised p-1 text-ink shadow-lg max-sm:left-0 max-sm:w-auto"
-        >
-          {filters.length > 0 && (
-            <div className="px-1 pt-1 pb-1.5">
-              <FilterChips text={text} filters={filters} onChange={setQ} />
-            </div>
-          )}
-          {options > 0 && (
-            <div id={list} role="listbox" aria-label={t('search.label')}>
-              {commands.map((choice, index) => (
-                <div
-                  key={choice.id}
-                  id={`${list}-${index}`}
-                  role="option"
-                  aria-selected={index === active}
-                  aria-disabled={choice.disabled}
-                  onClick={() => perform(choice)}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-hover aria-disabled:cursor-default aria-disabled:opacity-40 aria-selected:bg-selected"
-                >
-                  <choice.icon size={16} aria-hidden className="text-muted" />
-                  <span className="grow">{choice.label}</span>
-                  {choice.keys && (
-                    <kbd className="font-sans text-xs text-muted">{shortcutLabel(choice.keys)}</kbd>
-                  )}
-                </div>
-              ))}
-              {sections.map((section, at) => {
-                const before =
-                  commands.length +
-                  sections.slice(0, at).reduce((sum, each) => sum + each.items.length, 0);
-                return (
+      {open &&
+        (!filter || text) &&
+        placeResults(
+          <div
+            onMouseDown={(event) => event.preventDefault()}
+            className={
+              filter
+                ? 'flex max-h-[30dvh] flex-col overflow-y-auto border-t border-line bg-raised p-1 text-ink'
+                : 'absolute top-full right-0 z-50 mt-1 flex max-h-[70dvh] w-[min(30rem,calc(100vw-1rem))] flex-col overflow-y-auto rounded border border-line bg-raised p-1 text-ink shadow-lg max-sm:left-0 max-sm:w-auto'
+            }
+          >
+            {filters.length > 0 && (
+              <div className="px-1 pt-1 pb-1.5">
+                <FilterChips text={text} filters={filters} onChange={setQ} />
+              </div>
+            )}
+            {options > 0 && (
+              <div id={list} role="listbox" aria-label={t('search.label')}>
+                {commands.map((choice, index) => (
                   <div
-                    key={section.group}
-                    role="group"
-                    aria-labelledby={`${list}-${section.group}`}
+                    key={choice.id}
+                    id={`${list}-${index}`}
+                    role="option"
+                    aria-selected={index === active}
+                    aria-disabled={choice.disabled}
+                    onClick={() => perform(choice)}
+                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-hover aria-disabled:cursor-default aria-disabled:opacity-40 aria-selected:bg-selected"
                   >
-                    {sections.length > 1 && (
-                      <div id={`${list}-${section.group}`} className={GROUP_HEADING}>
-                        {t(`search.${section.group}`)}
-                      </div>
+                    <choice.icon size={16} aria-hidden className="text-muted" />
+                    <span className="grow">{choice.label}</span>
+                    {choice.keys && (
+                      <kbd className="font-sans text-xs text-muted">
+                        {shortcutLabel(choice.keys)}
+                      </kbd>
                     )}
-                    {section.items.map((item, index) => (
-                      <PlaceLink
-                        key={item.key}
-                        id={`${list}-${before + index}`}
-                        role="option"
-                        aria-selected={before + index === active}
-                        to={item.href}
-                        onClick={close}
-                        className="flex rounded px-2 py-1.5 hover:bg-hover aria-selected:bg-selected"
-                      >
-                        {item.shown}
-                      </PlaceLink>
-                    ))}
                   </div>
-                );
-              })}
-            </div>
-          )}
-          <div className="px-2">
-            <FilterErrors filters={filters} />
-            <VaultLocked shown={found !== undefined && asksVault(filters)} />
-            {translator.pending && (
-              <p className="py-1.5 text-sm text-muted">{t('search.ai.translating')}</p>
+                ))}
+                {sections.map((section, at) => {
+                  const before =
+                    commands.length +
+                    sections.slice(0, at).reduce((sum, each) => sum + each.items.length, 0);
+                  return (
+                    <div
+                      key={section.group}
+                      role="group"
+                      aria-labelledby={`${list}-${section.group}`}
+                    >
+                      {sections.length > 1 && (
+                        <div id={`${list}-${section.group}`} className={GROUP_HEADING}>
+                          {t(`search.${section.group}`)}
+                        </div>
+                      )}
+                      {section.items.map((item, index) => (
+                        <PlaceLink
+                          key={item.key}
+                          id={`${list}-${before + index}`}
+                          role="option"
+                          aria-selected={before + index === active}
+                          to={item.href}
+                          onClick={close}
+                          className="flex rounded px-2 py-1.5 hover:bg-hover aria-selected:bg-selected"
+                        >
+                          {item.shown}
+                        </PlaceLink>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             )}
-            {translator.failed && (
-              <p className="py-1.5 text-sm text-danger">
-                {errorMessage(translator.failed, t)}{' '}
-                <button
-                  type="button"
-                  onClick={() => go(searchHref(translator.sentence ?? text))}
-                  className="underline underline-offset-2"
-                >
-                  {t('search.ai.literal')}
-                </button>
-              </p>
-            )}
-          </div>
-          {typed.length < SHORTEST ? (
-            commands.length === 0 && (
-              <p className="px-2 py-1.5 text-sm text-muted">{t('search.hint')}</p>
-            )
-          ) : search.isError ? (
-            <p className="px-2 py-1.5 text-sm text-danger">{errorMessage(search.error, t)}</p>
-          ) : (
-            options === 0 &&
-            !search.isFetching && (
-              <p className="px-2 py-1.5 text-sm text-muted">
-                {t('search.none')} „{typed}”.
-              </p>
-            )
-          )}
-          {typed.length >= SHORTEST && (
-            <div className="mt-1 flex flex-wrap gap-1 border-t border-line pt-1 text-sm">
-              <button
-                type="button"
-                onClick={() => showAll()}
-                className="rounded px-2 py-1 hover:bg-hover"
-              >
-                {t('search.all')}
-              </button>
-              {here && (
-                <button
-                  type="button"
-                  onClick={() => showAll(here.id)}
-                  className="min-w-0 truncate rounded px-2 py-1 text-muted hover:bg-hover hover:text-ink"
-                >
-                  {t('search.in')} „{here.title}”
-                </button>
+            <div className="px-2">
+              <FilterErrors filters={filters} />
+              <VaultLocked shown={found !== undefined && asksVault(filters)} />
+              {translator.pending && (
+                <p className="py-1.5 text-sm text-muted">{t('search.ai.translating')}</p>
+              )}
+              {translator.failed && (
+                <p className="py-1.5 text-sm text-danger">
+                  {errorMessage(translator.failed, t)}{' '}
+                  <button
+                    type="button"
+                    onClick={() => go(searchHref(translator.sentence ?? text))}
+                    className="underline underline-offset-2"
+                  >
+                    {t('search.ai.literal')}
+                  </button>
+                </p>
               )}
             </div>
-          )}
-        </div>
-      )}
+            {typed.length < SHORTEST ? (
+              commands.length === 0 && (
+                <p className="px-2 py-1.5 text-sm text-muted">{t('search.hint')}</p>
+              )
+            ) : search.isError ? (
+              <p className="px-2 py-1.5 text-sm text-danger">{errorMessage(search.error, t)}</p>
+            ) : (
+              options === 0 &&
+              !search.isFetching && (
+                <p className="px-2 py-1.5 text-sm text-muted">
+                  {t('search.none')} „{typed}”.
+                </p>
+              )
+            )}
+            {typed.length >= SHORTEST && (
+              <div className="mt-1 flex flex-wrap gap-1 border-t border-line pt-1 text-sm">
+                <button
+                  type="button"
+                  onClick={() => showAll()}
+                  className="rounded px-2 py-1 hover:bg-hover"
+                >
+                  {t('search.all')}
+                </button>
+                {here && (
+                  <button
+                    type="button"
+                    onClick={() => showAll(here.id)}
+                    className="min-w-0 truncate rounded px-2 py-1 text-muted hover:bg-hover hover:text-ink"
+                  >
+                    {t('search.in')} „{here.title}”
+                  </button>
+                )}
+              </div>
+            )}
+          </div>,
+        )}
       {translator.dialog}
     </div>
   );

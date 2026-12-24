@@ -263,6 +263,23 @@ const gapAbove = (page: Page) =>
     return Math.round(bar.getBoundingClientRect().top - scroller!.getBoundingClientRect().top);
   });
 
+test('Projects keeps the three quick replies together on a phone', async ({ page }) => {
+  await chats(page, ['Projekt']);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/workspace?chat=chat-0');
+  const chat = page.getByRole('region', { name: 'Razgovor' });
+  const replies = chat.getByRole('button', { name: /^(Catchup|Nastavi|Predaj)$/ });
+  await expect(replies).toHaveCount(3);
+  const bounds = await replies.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { x, y, right } = button.getBoundingClientRect();
+      return { x, y, right, fits: button.scrollWidth <= button.clientWidth };
+    }),
+  );
+  expect(new Set(bounds.map(({ y }) => y)).size).toBe(1);
+  expect(bounds.every(({ x, right, fits }) => x >= 0 && right <= 360 && fits)).toBe(true);
+});
+
 for (const list of LISTS) {
   test(`${list.name} are chosen the same way as every other list`, async ({ page }) => {
     await page.goto('/');
