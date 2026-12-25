@@ -11,6 +11,7 @@ from apps.documents import ipp, raster
 from apps.documents.tests.unrastered import urf
 from apps.network import printers
 from apps.network.models import Printer, Site
+from apps.push import notices
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -166,6 +167,12 @@ def test_a_printer_that_stops_answering_is_a_fault_until_it_answers(printer, sit
         [1],
         f"/computers/sites/{site.pk}",
     )
+    assert [
+        notices.wrong(printers.SOURCE, fault.kind, fault.detail, each) for each in "hr en".split()
+    ] == [
+        "Pisač Printer ne javlja se na mreži.",
+        "The printer Printer does not answer on the network.",
+    ]
     monkeypatch.setattr(ipp, "PORT", answering)
     assert async_to_sync(printers.faults)() == []
     # The device is taken off the site's network: the printer is forgotten.

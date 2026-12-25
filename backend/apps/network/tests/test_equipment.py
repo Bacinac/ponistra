@@ -14,6 +14,7 @@ from apps.access.tests.test_access import JSON, person
 from apps.computers.tests.test_computers import administrator
 from apps.network import equipment, unifi
 from apps.network.models import Connector
+from apps.push import notices
 
 from .test_graph import told  # noqa: F401
 from .test_sites import SITES, agents, house, machines  # noqa: F401
@@ -381,9 +382,15 @@ def test_faults_tell_an_unread_connector_and_equipment_offline(unifi_answers, mo
     assert [(each.key, each.kind, each.name) for each in found] == [
         (f"{connector.pk}/{AP}", "offline", "U6 LR North")
     ]
+    assert notices.wrong(equipment.SOURCE, "offline", found[0].detail, "en") == (
+        "U6 LR North is not connected."
+    )
     state["refusing"] = True
     found = async_to_sync(equipment.faults)()
     assert found[0].kind == "connector_secret"
+    assert notices.wrong(equipment.SOURCE, "connector_secret", found[0].detail, "en") == (
+        "The system at https://192.168.1.110:11443 refuses the key."
+    )
     assert found[0].url == f"/computers/sites/{site.pk}"
     assert found[1] == Held(prefix=f"{connector.pk}/")
 

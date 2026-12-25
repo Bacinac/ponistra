@@ -373,6 +373,7 @@ async def faults():
                     kind=connector.error,
                     users=told,
                     name=connector.address,
+                    detail={"name": connector.address},
                     url=url,
                     grace=GRACE,
                 )
@@ -385,6 +386,7 @@ async def faults():
                 kind="offline",
                 users=told,
                 name=device.name,
+                detail={"name": device.name},
                 url=url,
                 grace=GRACE,
             )

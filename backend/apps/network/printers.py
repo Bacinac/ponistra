@@ -329,6 +329,7 @@ async def faults():
             users=told,
             severity=CRITICAL,
             name=device.title or device.name,
+            detail={"name": device.title or device.name},
             url=f"/computers/sites/{device.site}",
             grace=GRACE,
         )
