@@ -38,6 +38,12 @@ def _code(language: Language) -> str:
     return SAME.get(code, code)
 
 
+def confident_language(text: str, minimum: float) -> str | None:
+    """Classify a single passage, leaving ambiguous technical vocabulary undecided."""
+    best = _detector().compute_language_confidence_values(text)[0]
+    return _code(best.language) if best.value >= minimum else None
+
+
 KNOWN = sorted({_code(language) for language in Language.all()})
 
 

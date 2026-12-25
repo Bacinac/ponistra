@@ -232,8 +232,6 @@ def written(
             and (not standing or standing.priority < 100)
             and not entry._alike(owner, scope, name, values["hook"])
         )
-        if direct:
-            entry.english(values)
         proposal = proposing.proposed(
             owner, scope, name, given, reason, agent, replaces=replaces, tell=not direct
         )

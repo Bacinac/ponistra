@@ -9,7 +9,7 @@ from django.db import transaction
 
 from apps.core.api import Refused
 
-from .entry import checked, held_by_files, replaced_ones, republished
+from .entry import checked, english, held_by_files, replaced_ones, republished
 from .models import Advice, Proposal, Record, Scope
 from .records import fields_of, linked, removed, revised
 
@@ -137,6 +137,7 @@ def proposed(
         after = None
     else:
         after = _stored(checked(values, record, name))
+        english(after)
     if replaces is not None:
         if remove:
             raise Refused(404, "no_replaced")
@@ -184,6 +185,7 @@ def applied(proposal: Proposal) -> bool:
         removed(record, by, why, proposal)
     else:
         values = {name: proposal.values[name] for name in WRITTEN if name in proposal.values}
+        english(values)
         before = fields_of(record) if record else None
         if record is None:
             record = Record(owner_id=proposal.owner_id, scope=scope, name=proposal.file)

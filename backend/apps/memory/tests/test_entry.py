@@ -166,7 +166,7 @@ def test_a_decomposition_is_proposed_at_once_and_stands_in_place_of_the_instruct
             "action": "accept",
             "records": [
                 {**RULE, "name": "jezik", "replaces": "instructions", "said_on": None},
-                {**RULE, "name": "vrijeme", "hook": "Vrijeme u CET/CEST.", "load": "topic"},
+                {**RULE, "name": "vrijeme", "hook": "Use CET/CEST.", "load": "topic"},
             ],
         }
     ]
@@ -203,7 +203,7 @@ def test_duplicates_of_several_scopes_give_way_to_one_general_rule_and_come_back
     host, project = scopes
     _imported(_fact(owner, host, "feedback-pitaj-jednom", "Rizik navesti jednom."))
     _fact(owner, project, "feedback-jedan-oprez", "Jedan oprez pa izvrši.")
-    record = {**RULE, "name": "one-caution", "hook": "Navedi rizik jednom, pa izvrši."}
+    record = {**RULE, "name": "one-caution", "hook": "State the risk once and proceed."}
 
     for wrong in ("docker/nema", "nema/feedback-jedan-oprez", "feedback-jedan-oprez", []):
         with pytest.raises(Refused, match="no_replaced|invalid_replaces"):

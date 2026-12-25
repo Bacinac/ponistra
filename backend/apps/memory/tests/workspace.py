@@ -166,7 +166,7 @@ def _written(owner, scope, name, body, hook, grade="fact", reason="", **given):
         given.setdefault("cause", "Fixture observation")
     replaces, new = given.pop("replaces", None), given.pop("new", False)
     if grade == "rule":
-        given.setdefault("why", "Ponavlja se.")
+        given.setdefault("why", "It recurs.")
     evidence = (
         {"confirmed": True, "session": "test", "citation": "Fixture observation"}
         if grade == "fact"

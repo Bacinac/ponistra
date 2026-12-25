@@ -79,6 +79,27 @@ def test_controlled_kinds_levels_and_language():
         )
 
 
+@pytest.mark.parametrize("key", ["hook", "title", "body", "why", "how"])
+def test_short_croatian_in_a_field_cannot_hide_behind_english(owner, scopes, key):
+    values = RULE | {"body": "Read the documentation. " * 60, key: "Provjeri izvor."}
+    with pytest.raises(Refused, match="memory_english"):
+        recall.written(owner, "Astra", "ponistra", "docs", values, reason="Review")
+    assert not ledger.Proposal.objects.filter(file="docs").exists()
+
+
+def test_memory_checks_late_prose_but_keeps_examples_and_commands():
+    entry.english({"hook": "Run tests.", "body": "Use “Provjeri izvor” or `Novi zapis`."})
+    entry.english({"body": "dev: `/mnt/data`, mlaka: `/mnt/docker`."})
+    with pytest.raises(Refused, match="memory_english"):
+        entry.english({"body": "Read it.  " * 100 + "Ovo je test."})
+
+
+@pytest.mark.parametrize("text", ["Novi zapis", "Push čeka testove.", "Ne briši."])
+def test_short_facts_are_checked_before_writing(owner, scopes, text):
+    with pytest.raises(Refused, match="memory_english"):
+        entry.entered(owner, None, "docs", {"grade": "fact", "hook": text}, "Astra")
+
+
 def test_rebinding_one_installation_keeps_the_others(owner, scopes):
     _, project = scopes
     a = Computer.objects.create(name="a", running=["guest"])

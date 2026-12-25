@@ -256,15 +256,17 @@ def test_an_agent_writes_facts_anywhere_but_over_what_the_files_still_keep(owner
     ):
         with pytest.raises(Refused, match=error):
             _written(owner, scope, name, "tijelo", "kuka")
-    assert "published" not in _written(owner, "docker", "host-new", "novo", "nova kuka")
+    assert "published" not in _written(owner, "docker", "host-new", "new", "new hook")
 
-    done = _written(owner, "ponistra", "project-mb", "MB u bazi", "MB memorija u bazi", step="MB-3")
+    done = _written(
+        owner, "ponistra", "project-mb", "MB in the database", "MB database memory", step="MB-3"
+    )
     assert done["name"] == "project-mb" and f"{FOLDER}/CLAUDE.local.md" in done["published"]
     record = Record.objects.get(name="project-mb")
     assert (record.grade, record.step, record.scope) == ("fact", "MB-3", project)
     assert (record.origin, record.said_on) == ("agent", timezone.localdate())
     with pytest.raises(Refused, match="alike: project-mb"):
-        _written(owner, "ponistra", "project-mb2", "x", "MB memorija u bazi")
+        _written(owner, "ponistra", "project-mb2", "x", "MB database memory")
 
     _written(
         owner,
@@ -420,8 +422,8 @@ def test_a_rule_an_agent_writes_waits_for_the_owner_and_is_taken_back_as_it_came
         owner,
         "ponistra",
         "deploy",
-        "Koraci izdanja.",
-        "Kad se izdaje: release.sh pa update.",
+        "Release steps.",
+        "Run release.sh before updating.",
         "rule",
         load="topic",
         reason="Ponavlja se u svakoj sesiji.",
@@ -465,7 +467,7 @@ def test_a_proposal_over_a_record_that_moved_on_goes_stale_and_a_removal_waits_t
     _, project = scopes
     rule = _rule(owner, project, "jezik", "Odgovaraj na hrvatskom.")
     changed = _written(
-        owner, "ponistra", "jezik", "Hrvatski.", "Hrvatski, ne srpski.", "rule", reason="r"
+        owner, "ponistra", "jezik", "Croatian.", "Use Croatian only.", "rule", reason="r"
     )["proposal"]
     removal = recall.taken_away(owner, "Claude", "ponistra", "jezik", "Zastarjelo.")["proposal"]
     rule.hook = "Odgovaraj na hrvatskom jeziku."
@@ -555,7 +557,9 @@ def test_a_scope_publishes_once_switched_on_and_only_when_taken_apart(owner, sco
     assert "Odgovaraj na hrvatskom" in files.files[("global", "CLAUDE.md")]
     assert "`AskUserQuestion`" not in files.files[("global", "AGENTS.md")]
     assert recall.scopes(owner)[0]["published"] and not entry.held_by_files(whole, None)
-    assert "published" in _written(owner, "general", "hosts", "dev, mlaka", "dev i mlaka", new=True)
+    assert "published" in _written(
+        owner, "general", "hosts", "`dev`, `mlaka`", "Hosts dev and mlaka", new=True
+    )
 
     done = recall.switched(owner, "ponistra", True)
     assert f"{FOLDER}/CLAUDE.local.md" in done["written"]

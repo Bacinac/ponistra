@@ -501,7 +501,7 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
         client_id="drugi", name="Codex", registered={}
     )
     hidden = await Record.objects.acreate(
-        owner=user, scope=scope, name="samo-codex", grade="fact", hook="vrata codexa", body="x"
+        owner=user, scope=scope, name="samo-codex", grade="fact", hook="Codex gate", body="x"
     )
     await Reader.objects.acreate(record=hidden, agent=other)
 
@@ -511,8 +511,8 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
         name="project-gate",
         cause="Deployment check in scripts/check.sh",
         evidence="Check deployment before pushing.",
-        hook="vrata",
-        body="Push čeka testove.",
+        hook="gate",
+        body="Push waits for tests.",
     )
     assert written == {"scope": "ponistra", "name": "project-gate", "published": []}
     asked = await doors.call(
@@ -530,15 +530,15 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     )
     assert set(asked) == {"scope", "name", "proposal"}
     assert not await Record.objects.filter(name="r").aexists()
-    found = await doors.call("memory_search", query="vrata")
+    found = await doors.call("memory_search", query="gate")
     assert [record["name"] for record in found["records"]] == ["project-gate"]
     read = await doors.call("memory_read", scope="ponistra", name="project-gate")
-    assert (read["body"], read["grade"]) == ("Push čeka testove.", "fact")
+    assert (read["body"], read["grade"]) == ("Push waits for tests.", "fact")
     prompt = await doors.call("memory_prompt", scope="ponistra", budget=2000)
     assert "- izdanje `[ponistra/deploy]`" in prompt["prompt"]
     assert "ponistra/project-gate" in prompt["prompt"]
     assert "samo-codex" not in prompt["prompt"]
-    focused = await doors.call("memory_prompt", scope="ponistra", tool="antigravity", query="vrata")
+    focused = await doors.call("memory_prompt", scope="ponistra", tool="antigravity", query="gate")
     assert "project-gate" in focused["prompt"] and "samo-codex" not in focused["prompt"]
     assert await doors.call("memory_health", scope="ponistra") == {
         "records": 2,
@@ -577,8 +577,8 @@ async def test_an_agent_lists_its_users_skills_reads_their_files_and_proposes_a_
         grade="rule",
         load="topic",
         kind="skill",
-        hook="Plan aplikacije na ploči.",
-        body="Stranica je page.html.",
+        hook="Application plan on a board.",
+        body="Use page.html.",
         files={"page.html": "<main></main>"},
     )
 
@@ -588,7 +588,7 @@ async def test_an_agent_lists_its_users_skills_reads_their_files_and_proposes_a_
             {
                 "scope": "general",
                 "name": "plan",
-                "hook": "Plan aplikacije na ploči.",
+                "hook": "Application plan on a board.",
                 "files": ["page.html"],
             }
         ]
@@ -601,8 +601,8 @@ async def test_an_agent_lists_its_users_skills_reads_their_files_and_proposes_a_
         "memory_write",
         scope="general",
         name="plan",
-        hook="Plan aplikacije na ploči.",
-        body="Stranica je page.html.",
+        hook="Application plan on a board.",
+        body="Use page.html.",
         grade="rule",
         load="topic",
         kind="skill",

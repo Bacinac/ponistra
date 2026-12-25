@@ -6,11 +6,13 @@ its text is refused, mechanically and without a model."""
 import logging
 import re
 from datetime import date
+from functools import cache
 
 from django.db.models import FloatField, Func, Value
 from django.utils import timezone
+from lingua import Language, LanguageDetectorBuilder
 
-from apps.ai.detection import language_in
+from apps.ai.detection import confident_language
 from apps.core.api import Refused
 from apps.search.text import Folded
 
@@ -230,10 +232,30 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
     return out
 
 
+@cache
+def _bilingual():
+    return LanguageDetectorBuilder.from_languages(Language.ENGLISH, Language.CROATIAN).build()
+
+
 def english(values: dict) -> None:
-    prose = _prose(" ".join(values[key] for key in TEXTS))
-    if len(re.findall(r"[^\W\d_]", prose)) >= 30 and language_in(prose) not in (None, "en"):
-        raise Refused(400, "memory_english")
+    for key in ("title", *TEXTS):
+        prose = _prose(values.get(key, ""))
+        prose = re.sub(r'https?://\S+|\[\[.*?\]\]|„[^”\n]+”|“[^”\n]+”|"[^"\n]+"', " ", prose)
+        for start in range(0, len(prose), 1000):
+            part = prose[start : start + 1000]
+            words = re.findall(r"\b[^\W\d_]+\b", part)
+            if not words:
+                continue
+            text = " ".join(words)
+            if len(text) >= 30 and confident_language(text, 0.98) not in (None, "en"):
+                raise Refused(400, "memory_english")
+            marked = re.search("[čćđšž]", text, re.I)
+            if not marked and len(words) < 2:
+                continue
+            # Short names and identifiers often look Croatian in a two-language comparison.
+            threshold = 0.79 if marked or len(words) >= 3 else 0.94
+            if _bilingual().compute_language_confidence(text, Language.CROATIAN) >= threshold:
+                raise Refused(400, "memory_english")
 
 
 def held_by_files(record: Record | None, scope: Scope | None) -> bool:
