@@ -48,7 +48,7 @@ The form has the fields:
 
 ### Writing a record
 
-1. The agent writes in English with `memory_write`. For a fact, it supplies the source in `cause` and the exact passage from a file at HEAD or a tool result in `evidence`. A new fact without evidence stays unverified and is withheld from agents.
+1. The agent writes in English with `memory_write`. Ponistra checks the title, hook, body, rationale and instructions separately, including when a proposal is submitted and applied. Keep commands in backticks and put literal examples in quotation marks. For a fact, it supplies the source in `cause` and the exact passage from a file at HEAD or a tool result in `evidence`. A new fact without evidence stays unverified and is withheld from agents.
 2. A record of the same name is changed, and its state before stays as a revision.
 3. Ponistra refreshes published instructions for verified records.
 4. For an explicit decision, the agent supplies the latest owner message in `evidence`. The workspace checks it against the conversation and Claude Code independently compares the meaning. Confirmed standard rules and preferences without conflicts apply automatically. Mandatory rules, replacements, file changes and unresolved decisions appear on the [Agent’s memory](help:agents/memory) tab.
