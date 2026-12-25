@@ -7,7 +7,7 @@ import { useI18n } from './i18n';
 import { useKeepDevice, useKeeping, usePass } from './offline';
 import { Headed } from './headed';
 import { errorMessage } from './tree';
-import { Button } from './controls';
+import { Button, IconButton, Status, type State } from './controls';
 
 interface Device {
   id: string;
@@ -59,12 +59,14 @@ function ThisDevice() {
     keep.mutate(next, {
       onSettled: () => queryClient.invalidateQueries({ queryKey: ['devices', 'mine'] }),
     });
-  let status = t('offline.off');
-  if (on && pass.running) status = t('offline.keeping');
-  else if (on && pass.failed) status = `${t('offline.failed')} ${pass.failed}`;
-  else if (on && pass.at)
-    status = `${t('offline.kept')} ${formatDate(new Date(pass.at).toISOString())}`;
-  else if (on) status = t('offline.keeping');
+  const kept = on && !pass.running && !pass.failed && pass.at;
+  const status: [State, string] = !on
+    ? ['off', t('offline.off')]
+    : pass.failed && !pass.running
+      ? ['critical', `${t('offline.failed')} ${pass.failed}`]
+      : kept
+        ? ['ok', t('offline.kept')]
+        : ['busy', t('offline.keeping')];
   return (
     <Headed
       heading={t('offline.title')}
@@ -75,7 +77,10 @@ function ThisDevice() {
         </Button>
       }
     >
-      <p className={`text-sm ${on && pass.failed ? 'text-danger' : ''}`}>{status}</p>
+      <p className="flex items-center gap-2 text-sm">
+        <Status state={status[0]} label={status[1]} />
+        {kept && formatDate(new Date(pass.at!).toISOString())}
+      </p>
       {keep.error && <p className="text-sm text-danger">{errorMessage(keep.error, t)}</p>}
     </Headed>
   );
@@ -151,10 +156,13 @@ export function Devices({
                   {device.current ? (
                     <span className="text-sm text-muted">{t('devices.this')}</span>
                   ) : (
-                    <Button disabled={end.isPending} onClick={() => end.mutate(device)}>
+                    <IconButton
+                      label={t('devices.end')}
+                      disabled={end.isPending}
+                      onClick={() => end.mutate(device)}
+                    >
                       <LogOut size={16} aria-hidden />
-                      {t('devices.end')}
-                    </Button>
+                    </IconButton>
                   )}
                 </td>
               </tr>

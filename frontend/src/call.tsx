@@ -64,7 +64,7 @@ import {
 import { useHeldRelease } from './release';
 import { errorMessage } from './tree';
 import { CAMERA, ROOM_VIDEO } from './videoQuality';
-import { Button, Input } from './controls';
+import { Button, IconButton, Input, LinkButton, Wide } from './controls';
 import { useFilePicker } from './upload';
 
 type Stage = 'before' | 'inside' | 'left' | 'dropped';
@@ -446,9 +446,9 @@ function Before({
           </Button>
         )}
         {guest ? (
-          <button type="button" onClick={guest.signIn} className="ml-auto text-sm underline">
+          <LinkButton onClick={guest.signIn} className="ml-auto text-sm">
             {t('meeting.signIn')}
-          </button>
+          </LinkButton>
         ) : (
           <>
             {meeting.planned ? (
@@ -612,10 +612,9 @@ function Inside({
           {everyone.length}
         </span>
         {hasScreens() && (
-          <Button onClick={() => moving.mutate()} title={t('meeting.nextScreen')}>
-            <Monitor size={16} aria-hidden />
-            <span className="sr-only sm:not-sr-only">{t('meeting.nextScreen')}</span>
-          </Button>
+          <IconButton label={t('meeting.nextScreen')} onClick={() => moving.mutate()}>
+            <Monitor size={18} aria-hidden />
+          </IconButton>
         )}
         {!guest &&
           (meeting.planned ? <CopyLink link={meeting.link} /> : <AddPeople meeting={meeting} />)}
@@ -850,10 +849,11 @@ function Tiles({
   const layout = beside
     ? wide
       ? 'flex w-56 shrink-0 flex-col gap-2 overflow-y-auto'
-      : 'flex h-28 shrink-0 gap-2 overflow-x-auto'
+      : 'flex h-28 shrink-0 gap-2'
     : 'grid min-h-0 flex-1 auto-rows-fr gap-2';
+  const Holder = beside && !wide ? Wide : 'div';
   return (
-    <div
+    <Holder
       className={layout}
       style={beside ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
@@ -883,7 +883,7 @@ function Tiles({
           </div>
         );
       })}
-    </div>
+    </Holder>
   );
 }
 
@@ -1014,13 +1014,9 @@ function Devices({
       <Menu
         align="start"
         trigger={
-          <Button
-            aria-label={t('meeting.devices')}
-            title={t('meeting.devices')}
-            className="bg-surface"
-          >
-            <Settings size={16} aria-hidden />
-          </Button>
+          <IconButton label={t('meeting.devices')} className="bg-surface">
+            <Settings size={18} aria-hidden />
+          </IconButton>
         }
       >
         {kinds.map(({ kind, label, icon }) => (

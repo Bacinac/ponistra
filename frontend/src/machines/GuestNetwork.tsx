@@ -1,8 +1,9 @@
+import { Pencil, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { Button, Input } from '../controls';
+import { Button, IconButton, Input } from '../controls';
 import { same } from '../same';
 import {
   guestPath,
@@ -47,7 +48,7 @@ function within(address: string, subnet: string): boolean {
 const unicast = (mac: string) => MAC.test(mac) && (parseInt(mac.slice(0, 2), 16) & 1) === 0;
 
 /** A VLAN on the LAN as people read it: its number and the site segment's name. */
-export function vlanText(vlan: number, offered: GuestVlan[] | undefined, untagged: string) {
+function vlanText(vlan: number, offered: GuestVlan[] | undefined, untagged: string) {
   const found = offered?.find((each) => each.vlan === vlan);
   if (vlan === 0) return found?.name ?? untagged;
   return found?.name ? `${vlan} · ${found.name}` : String(vlan);
@@ -116,7 +117,11 @@ export function GuestNetwork({ guest }: { guest: Guest }) {
   return (
     <Headed
       heading={heading}
-      action={<Button onClick={() => setEditing('new')}>{t('machine.guest.nic.add')}</Button>}
+      action={
+        <IconButton onClick={() => setEditing('new')} label={t('machine.guest.nic.add')}>
+          <Plus size={16} aria-hidden />
+        </IconButton>
+      }
     >
       <Failure error={state.error} />
       <div className="grid gap-3 sm:grid-cols-2">
@@ -131,7 +136,9 @@ export function GuestNetwork({ guest }: { guest: Guest }) {
                   </span>
                 )}
               </h3>
-              <Button onClick={() => setEditing(nic)}>{t('machine.guest.nic.change')}</Button>
+              <IconButton onClick={() => setEditing(nic)} label={t('machine.guest.nic.change')}>
+                <Pencil size={16} aria-hidden />
+              </IconButton>
             </div>
             <Facts>
               <Fact label="machine.network">

@@ -6,7 +6,7 @@ import { useI18n } from './i18n';
 import { answerOf } from './jobs';
 import { errorMessage, nodeHref, type TreeNode } from './tree';
 import { loose, useUploads } from './upload';
-import { Button } from './controls';
+import { Button, TabLinks } from './controls';
 
 // The Launch Handler and File Handling APIs, which TypeScript's DOM library does not describe yet.
 interface LaunchParams {
@@ -102,7 +102,7 @@ export function opener(): Opener | null {
   return kept ? (JSON.parse(kept) as Opener) : null;
 }
 
-export function forgetOpener() {
+function forgetOpener() {
   sessionStorage.removeItem(OPENER);
 }
 
@@ -431,8 +431,6 @@ export async function signInToSave() {
  * join them, the others are a click away, and the window that goes removes them. */
 export function OpenerLaunches() {
   const { t } = useI18n();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   const [failed, setFailed] = useState<Error | null>(null);
   useLaunches(({ files }) => {
     if (files.length === 0) return false;
@@ -454,19 +452,11 @@ export function OpenerLaunches() {
     <LaunchBar>
       {failed && <p className="text-danger">{errorMessage(failed, t)}</p>}
       {files.length > 1 && (
-        <nav aria-label={t('device.files')} className="flex flex-wrap gap-1">
-          {files.map((file) => (
-            <button
-              key={file.id}
-              type="button"
-              aria-current={pathname === nodeHref(file) ? 'page' : undefined}
-              onClick={() => void navigate(nodeHref(file))}
-              className="max-w-48 truncate rounded-full px-3 py-1 text-muted aria-[current=page]:bg-selected aria-[current=page]:text-ink"
-            >
-              {file.title}
-            </button>
-          ))}
-        </nav>
+        <TabLinks
+          label={t('device.files')}
+          links={files.map((file) => ({ to: nodeHref(file), label: file.title, end: true }))}
+          className="min-w-0"
+        />
       )}
     </LaunchBar>
   );

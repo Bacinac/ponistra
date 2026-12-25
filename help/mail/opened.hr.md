@@ -6,7 +6,7 @@ Pošiljatelj vidi koje su kolege u istoj instalaciji otvorile njegovu poruku i k
 
 1. Pošaljite poruku kolegama u istoj instalaciji.
 2. U mapi poslane pošte uz poruku se prikazuje koliko ju je kolega otvorilo. Kad su je otvorili svi, oznaka je {t:mail.openedAll}.
-3. Otvorite poruku. Ispod zaglavlja, kao {t:mail.openedBy}, stoji koliko ih je otvorilo od ukupnog broja, zatim popis kolega s datumom ili oznakom {t:mail.notOpened}.
+3. Otvorite poruku. Ispod zaglavlja, kao {t:mail.openedBy}, stoji koliko ih je otvorilo od ukupnog broja, zatim popis kolega s datumom ili precrtanim okom čiji je opis {t:mail.notOpened}.
 4. {t:mail.outside} prikazuje koliko je primatelja izvan instalacije; za njih se otvaranje ne prati.
 
 ## Kako radi

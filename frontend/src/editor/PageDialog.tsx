@@ -118,7 +118,6 @@ export function PageDialog({
           {!mine && owned && ownsParts(own, tab) && (
             <p className="text-sm text-danger">{t('page.dropsParts')}</p>
           )}
-          {!mine && several && <p className="text-sm text-muted">{t('page.forAll')}</p>}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
@@ -232,7 +231,6 @@ export function PageDialog({
           disabled={!numbered || draft.start === null}
           onChange={(start) => change({ start: Math.round(start) })}
         />
-        {!numbered && <p className="col-span-full text-sm text-muted">{t('page.continues')}</p>}
       </div>
       {!fits && <p className="text-sm text-danger">{t('page.noRoom')}</p>}
       <div className="flex flex-wrap justify-end gap-2">

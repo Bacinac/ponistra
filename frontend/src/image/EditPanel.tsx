@@ -181,7 +181,6 @@ export function EditPanel({
               onTool(null);
               onCropping(cropping === undefined ? null : undefined);
             }}
-            className="aria-pressed:bg-selected"
           >
             <Crop size={16} aria-hidden />
             {t('image.crop')}
@@ -276,7 +275,6 @@ export function EditPanel({
                   onCropping(undefined);
                   onTool(tool === each ? null : each);
                 }}
-                className="aria-pressed:bg-selected"
               >
                 <Icon size={16} aria-hidden />
               </IconButton>

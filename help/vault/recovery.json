@@ -3,16 +3,13 @@
   "audience": "everyone",
   "covers": [],
   "quiet": [
-    "vault.codeAbout",
-    "vault.enrolling",
     "vault.handed",
     "vault.passkeysNote",
-    "vault.restartWarning",
-    "vault.unrecoverable"
+    "vault.restartWarning"
   ],
   "describes": {
-    "frontend/src/vault/settings.tsx#SettingsDialog": "d308a0ecc311",
-    "frontend/src/vault/page.tsx#Locked": "93b416e9f79b",
+    "frontend/src/vault/settings.tsx#SettingsDialog": "8d2b1293fc16",
+    "frontend/src/vault/page.tsx#Locked": "0388dc9fea35",
     "frontend/src/vault/unlock.tsx#UnlockForm": "971387df91bf",
     "frontend/src/vault/page.tsx#VaultOpen": "d404acc4eca7",
     "frontend/src/vault/state.tsx#withCode": "c9beadf527f1",

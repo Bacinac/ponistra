@@ -1,6 +1,6 @@
 import { Copy, History, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
@@ -9,7 +9,7 @@ import { GUEST_NAME, snapshotPath, guestPath, useMachineWrite, useSnapshots } fr
 import type { Guest, Snapshot } from './contract';
 import { shown } from './names';
 import { amount, Failure, Loaded, table, useFormats } from './parts';
-import { Button, Input, Wide } from '../controls';
+import { Button, Input, TextLink, Wide } from '../controls';
 
 type Asked = { snapshot: Snapshot; what: 'restore' | 'copy' } | { snapshots: Snapshot[] };
 
@@ -99,13 +99,9 @@ export function Snapshots({ guest, files }: { guest: Guest; files: boolean }) {
                   <>
                     <td>
                       {guest.kind === 'lxc' && files ? (
-                        <Link
-                          {...opener}
-                          to={`snapshots/${encodeURIComponent(snapshot.name)}`}
-                          className="text-link hover:underline"
-                        >
+                        <TextLink {...opener} to={`snapshots/${encodeURIComponent(snapshot.name)}`}>
                           {snapshot.name}
-                        </Link>
+                        </TextLink>
                       ) : (
                         <span {...opener} tabIndex={0}>
                           {snapshot.name}

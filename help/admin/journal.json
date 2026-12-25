@@ -25,7 +25,7 @@
   ],
   "describes": {
     "frontend/src/journal.tsx#Journal": "95a8d293cb86",
-    "frontend/src/journal.tsx#Entries": "03f03def84f7",
+    "frontend/src/journal.tsx#Entries": "754eaddde480",
     "frontend/src/journal.tsx#told": "5c880d14e31c",
     "backend/apps/journal/views.py#journal": "e527e8d872ba",
     "backend/apps/journal/entries.py#signed_in": "7ca92e806157",

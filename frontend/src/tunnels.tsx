@@ -8,12 +8,20 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { errorMessage } from './tree';
-import { Button, Check, Input, TextArea } from './controls';
+import { Button, Check, Input, Status, TextArea, type State as Standing } from './controls';
 import { useFilePicker } from './upload';
 
 const KINDS = ['wireguard', 'softether'] as const;
 type Kind = (typeof KINDS)[number];
 type State = 'connecting' | 'up' | 'failed' | 'off' | 'unreached';
+
+const TUNNEL_STATES: Record<State, Standing> = {
+  connecting: 'busy',
+  up: 'ok',
+  failed: 'critical',
+  off: 'off',
+  unreached: 'unreachable',
+};
 
 /** A VPN tunnel of the installation as the backend shows it: never what lets it in. */
 export interface Tunnel {
@@ -37,7 +45,7 @@ export interface Tunnel {
   used: boolean;
 }
 
-export const TUNNELS = ['network', 'tunnels'];
+const TUNNELS = ['network', 'tunnels'];
 const ERRORS = ['no_answer', 'refused', 'no_hub', 'no_device', 'dhcp', 'resolve', 'sealed'];
 
 function useTunnelChange<V>(mutationFn: (variables: V) => Promise<unknown>) {
@@ -257,18 +265,14 @@ export function TunnelsSection() {
                   </p>
                   <Problem tunnel={tunnel} />
                 </div>
-                <span
-                  className={`text-sm whitespace-nowrap ${
-                    tunnel.state === 'up'
-                      ? 'text-accent'
-                      : tunnel.state === 'off'
-                        ? 'text-muted'
-                        : 'text-danger'
-                  }`}
-                  title={tunnel.since ? formatDate(tunnel.since) : undefined}
-                >
-                  {t(`network.state.${tunnel.state}`)}
-                </span>
+                <Status
+                  state={TUNNEL_STATES[tunnel.state]}
+                  label={
+                    tunnel.since
+                      ? `${t(`network.state.${tunnel.state}`)} · ${formatDate(tunnel.since)}`
+                      : t(`network.state.${tunnel.state}`)
+                  }
+                />
                 <ActionsMenu>
                   <MenuItem
                     icon={Pencil}

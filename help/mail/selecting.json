@@ -13,7 +13,7 @@
     "mail.deleteChosenWarning"
   ],
   "describes": {
-    "frontend/src/mail.tsx#Messages": "a75af81dbfc2",
+    "frontend/src/mail.tsx#Messages": "76c477f04ad5",
     "backend/apps/mail/views.py#chosen": "a5f04cc5dfa6",
     "backend/apps/mail/views.py#flagged_chosen": "0954cec22e00"
   }

@@ -116,12 +116,7 @@ export function FilterDialog({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div role="group" aria-label={t('filter.way')} className="flex gap-1">
           {ways.map(([each, label]) => (
-            <Button
-              key={each}
-              aria-pressed={each === way}
-              onClick={() => setWay(each)}
-              className="aria-pressed:bg-selected"
-            >
+            <Button key={each} aria-pressed={each === way} onClick={() => setWay(each)}>
               {label}
             </Button>
           ))}

@@ -38,7 +38,7 @@ Na stranici {t:users.title} administrator otvara račune, mijenja ih, odjavljuje
 
 ## Kako radi
 
-Popis pokazuje ime, adresu e-pošte, grupe i {t:users.lastLogin}, a uz ime oznake {t:users.admin} i {t:users.inactive}. Korisnik koji se nikad nije prijavio ima {t:users.never}.
+Popis pokazuje ime, adresu e-pošte, grupe i {t:users.lastLogin}, ispod imena {t:users.admin} za administratora i izvore prijave, a uz ime ikonu {t:users.inactive} za isključenog korisnika. Korisnik koji se nikad nije prijavio ima {t:users.never}.
 
 Deaktiviran korisnik ne može se prijaviti i odjavljuje se sa svih uređaja. Njegovi dokumenti ostaju na računu i vraćaju se kad ga ponovno aktivirate.
 

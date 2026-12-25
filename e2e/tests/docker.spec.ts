@@ -90,7 +90,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   await page.keyboard.press('Escape');
 
   const app = stack.getByRole('listitem').filter({ hasText: 'app' });
-  await expect(app).toContainText('radi');
+  await expect(app.getByRole('img', { name: /^radi/ })).toBeVisible();
   await app.getByRole('button', { name: 'Radnje' }).click();
   await page.getByRole('menuitem', { name: 'Zapisi' }).click();
   const logs = page.getByRole('dialog', { name: /^Zapisi: / });
@@ -105,7 +105,7 @@ test('a stack on a Docker host is brought up from Files, read and taken down', a
   await expect(line).toContainText('1 / 1');
   await line.getByRole('button', { name: folder }).click();
   const container = page.getByRole('article', { name: `${folder}-app-1` });
-  await expect(container).toContainText('radi');
+  await expect(container.getByRole('img', { name: /^radi/ })).toBeVisible();
   await page.getByRole('tab', { name: 'Slike' }).click();
   await page.getByText('U upotrebi').click();
   await expect(page.getByRole('listitem').filter({ hasText: 'ponistra/test:1' })).toBeVisible();

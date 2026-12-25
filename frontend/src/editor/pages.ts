@@ -76,7 +76,7 @@ export function partsOf(own: Y.Doc, tab: string | null): Partial<Record<Part, Y.
 }
 
 /** The tab's header or footer to write in, made where its own pages have none yet. */
-export function partFragment(own: Y.Doc, tab: string | null, part: Part): Y.XmlFragment {
+function partFragment(own: Y.Doc, tab: string | null, part: Part): Y.XmlFragment {
   const mine = ownPages(own, tab);
   if (!mine) return own.getXmlFragment(part);
   const found = mine.get(part);
@@ -536,7 +536,7 @@ export interface Row {
 
 /** A footnote whose mark stands in a block: the note's place among the tab's footnotes, how far
  * down the block its mark ends and how tall the note shows at the foot of the page. */
-export interface Footnote {
+interface Footnote {
   index: number;
   y: number;
   height: number;
@@ -565,7 +565,7 @@ export interface Measured {
  * `row` of the table at `pos`; `gap` is how far the next page's first line stands below. A table's
  * header rows stand again in the last `header` pixels of the gap before a row of its body. A break
  * after a block, line or row taller than its page turns the `pages` it runs on over. */
-export type Break = (
+type Break = (
   | { kind: 'block'; pos: number; gap: number }
   | { kind: 'line'; pos: number; gap: number }
   | { kind: 'row'; pos: number; row: number; gap: number; header?: number }
@@ -573,7 +573,7 @@ export type Break = (
 ) & { pages?: number };
 
 /** A footnote set at the foot of page `page`, `top` from the top of the first page. */
-export interface Foot {
+interface Foot {
   index: number;
   page: number;
   top: number;
@@ -836,7 +836,7 @@ function fitsAny(block: Measured, pieces: readonly (Line | Row)[], space: number
   return block.lines ? Math.min(fit, pieces.length - WIDOWS) >= ORPHANS : fit > 0;
 }
 
-export function sameLaid(a: Laid | null, b: Laid): boolean {
+function sameLaid(a: Laid | null, b: Laid): boolean {
   if (!a || a.pages !== b.pages || a.breaks.length !== b.breaks.length) return false;
   if (a.sections.some((section, page) => section !== b.sections[page])) return false;
   if (a.feet.length !== b.feet.length) return false;
@@ -887,7 +887,7 @@ const KEEPS = new Set(['heading', 'title', 'subtitle']);
 const FORCES = new Set(['pageBreak', 'sectionBreak']);
 
 /** The tab's blocks as they would lie without the page gaps, its endnotes after them. */
-export function measure(view: EditorView): Measured[] {
+function measure(view: EditorView): Measured[] {
   const scale = scaleOf(view.dom);
   const blocks: Measured[] = [];
   const footnotes = shownNotes(view, 'foot').notes;
@@ -1144,7 +1144,7 @@ interface Paging {
   decorations: DecorationSet;
 }
 
-export const pagesKey = new PluginKey<Paging>('pages');
+const pagesKey = new PluginKey<Paging>('pages');
 
 type Meta = { sheets: readonly Geometry[] | null } | { laid: Laid };
 

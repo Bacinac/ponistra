@@ -10,10 +10,10 @@
   ],
   "describes": {
     "frontend/src/seat/updates.tsx#UpdatesPage": "3aa922f8071a",
-    "frontend/src/seat/updates.tsx#UpdatesParts": "e9a93073554c",
+    "frontend/src/seat/updates.tsx#UpdatesParts": "c9f2df4bdfd0",
     "frontend/src/seat/updates.tsx#Restart": "31c276760c52",
-    "frontend/src/seat/updates.tsx#JobLine": "ce2b2e16d6d9",
-    "frontend/src/seat/updates.tsx#FirmwareParts": "d5491f847634",
-    "frontend/src/seat/updates.tsx#FirmwareRow": "463b335b3cd8"
+    "frontend/src/seat/updates.tsx#JobLine": "a9378f79823e",
+    "frontend/src/seat/updates.tsx#FirmwareParts": "ee74c04ac05e",
+    "frontend/src/seat/updates.tsx#FirmwareRow": "1eda1f5f6376"
   }
 }

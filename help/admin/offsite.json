@@ -4,8 +4,6 @@
   "covers": [],
   "quiet": [
     "health.offsite.none",
-    "health.offsite.how",
-    "health.offsite.howDays",
     "health.offsite.unprotectedNote",
     "health.offsite.error",
     "health.offsite.checkError",
@@ -20,9 +18,9 @@
     "health.kit.renewWarning"
   ],
   "describes": {
-    "frontend/src/health.tsx#OffsiteSection": "c4f8c001fbfd",
-    "frontend/src/health.tsx#OffsiteForm": "e3f7c19c96cd",
-    "frontend/src/health.tsx#KitDialog": "ab672cc3aed3",
+    "frontend/src/health.tsx#OffsiteSection": "c8a46c4548e8",
+    "frontend/src/health.tsx#OffsiteForm": "3926badabb80",
+    "frontend/src/health.tsx#KitDialog": "a29b14097ef1",
     "frontend/src/health.tsx#kitText": "8e7fb6f60339",
     "backend/apps/backups/offsite.py#checked": "e5d58b5444e4",
     "backend/apps/backups/offsite.py#change": "2a8e0639b539",
@@ -30,6 +28,7 @@
     "backend/apps/backups/offsite.py#verify": "78d554467ce4",
     "backend/apps/backups/offsite.py#attempt": "f4c3254f5300",
     "backend/apps/backups/offsite.py#examined": "aa52a3b836e7",
-    "backend/apps/backups/offsite.py#follow": "33bf8f761cc6"
+    "backend/apps/backups/offsite.py#follow": "33bf8f761cc6",
+    "backend/apps/backups/offsite.py#LOCKED": "c9c165079f81"
   }
 }

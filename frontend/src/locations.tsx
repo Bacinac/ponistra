@@ -6,7 +6,7 @@ import { AddGrant } from './access';
 import { ApiError, deleteJson, getJson, patchJson, postJson, upload } from './api';
 import { GUESTS } from './filesGuests';
 import type { Opened, Written } from './codeEditor';
-import { ConfirmDialog, Modal } from './dialogs';
+import { Close, ConfirmDialog, Modal } from './dialogs';
 import { segment, type FileSource, type FileStat, type Listed } from './files';
 import { Loading } from './frame';
 import { inline, inlineField } from './headed';
@@ -169,7 +169,7 @@ function SharingDialog({ location, onClose }: { location: Location; onClose: () 
         </ul>
       )}
       <div className="flex justify-end">
-        <Button onClick={onClose}>{t('frame.close')}</Button>
+        <Close />
       </div>
     </Modal>
   );

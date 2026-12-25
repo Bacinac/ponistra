@@ -99,7 +99,7 @@ test('the print lays every tab on its own paper, numbering the pages through the
   await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
   await page.getByRole('menuitem', { name: 'Ispis…' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-print-dialog', 'shown');
-  await expect(page.getByText('Priprema ispisa…')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Priprema ispisa…' })).toHaveCount(0);
 
   const download = page.waitForEvent('download');
   await page.getByRole('navigation', { name: 'Putanja' }).locator('button[aria-current="page"]').click();
@@ -108,7 +108,7 @@ test('the print lays every tab on its own paper, numbering the pages through the
   const saved = await download;
   expect(saved.suggestedFilename()).toBe('Ugovor za ispis.pdf');
   const pdf = await readFile((await saved.path())!);
-  await expect(page.getByText('Izrada datoteke…')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: 'Izrada datoteke…' })).toHaveCount(0);
 
   await page.goto(`/print/${address.split('/')[2]}`);
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'ready');

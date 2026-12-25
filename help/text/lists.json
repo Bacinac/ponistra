@@ -7,7 +7,7 @@
     "listFormat.levels"
   ],
   "describes": {
-    "frontend/src/editor/ListFormatDialog.tsx": "ff54a7c41230",
+    "frontend/src/editor/ListFormatDialog.tsx": "85be6c927f66",
     "frontend/src/editor/commands.ts#forms": "f00ef83f9fb6",
     "frontend/src/editor/commands.ts#restarting": "42dea039574c",
     "frontend/src/editor/commands.ts#continuing": "229ae5037928",

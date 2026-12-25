@@ -23,7 +23,7 @@ import {
 } from './crypto';
 import { CodeShown } from './parts';
 import { useVault, useVaultData, type Unlocked } from './state';
-import { Button } from '../controls';
+import { Button, Status } from '../controls';
 
 interface Waiting extends User {
   public_key: string;
@@ -149,7 +149,7 @@ export function RecoverySection() {
             <div className="flex flex-col gap-2 rounded border border-line p-2">
               <p className="text-sm font-semibold">{t('recovery.waiting')}</p>
               {!data.sealed ? (
-                <p className="text-sm text-muted">{t('recovery.notHolder')}</p>
+                <Status state="off" label={t('recovery.notHolder')} />
               ) : (
                 !unlocked && <Unlock />
               )}

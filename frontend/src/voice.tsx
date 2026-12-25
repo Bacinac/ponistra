@@ -28,8 +28,7 @@ import { useHeldRelease } from './release';
 import { errorMessage, nodeHref, useOpen } from './tree';
 import { fold, wordsOf } from './vault/search';
 import { type Person, useAccounts } from './mailData';
-import { Button, OptionButton, TextArea } from './controls';
-import { TOUCH_SQUARE } from './styles';
+import { Button, IconButton, OptionButton, TextArea } from './controls';
 
 const Compose = lazily(() => import('./compose'), 'Compose');
 
@@ -665,16 +664,15 @@ export function VoiceButton() {
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={t('speech.say')}
+      <IconButton
+        label={t('speech.say')}
         title={off ? t('speech.off') : `${t('speech.say')} (Alt+M)`}
         disabled={!ready}
         onClick={() => setOpen.current(true)}
-        className={`${TOUCH_SQUARE} flex shrink-0 items-center justify-center rounded-full bg-ai-soft text-ai hover:ring-1 hover:ring-ai disabled:opacity-40 disabled:hover:ring-0`}
+        className="flex shrink-0 items-center justify-center rounded-full bg-ai-soft hover:ring-1 hover:ring-ai disabled:hover:ring-0"
       >
-        <Mic size={18} aria-hidden />
-      </button>
+        <Mic size={18} aria-hidden className="text-ai" />
+      </IconButton>
       {open &&
         ready &&
         (speech.data.given_at ? (

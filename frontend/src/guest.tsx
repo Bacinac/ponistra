@@ -10,7 +10,7 @@ import type { Talk } from './chat';
 import type { Shown } from './MeetingPage';
 import { useTitle } from './title';
 import { errorMessage } from './tree';
-import { Button } from './controls';
+import { Button, LinkButton } from './controls';
 
 const Call = lazy(() => import('./call'));
 
@@ -201,9 +201,9 @@ export function GuestMeetingPage() {
     return (
       <Lobby>
         <LoginForm />
-        <button type="button" onClick={() => setSigningIn(false)} className="text-sm underline">
+        <LinkButton onClick={() => setSigningIn(false)} className="text-sm">
           {t('meeting.asGuest')}
-        </button>
+        </LinkButton>
       </Lobby>
     );
   }

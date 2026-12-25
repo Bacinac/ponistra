@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense, useEffect } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { unavailable } from './api';
 import { Due, LoginForm, SetupForm, useSession } from './auth';
@@ -28,7 +27,7 @@ import { recoverFromCrash, takeNewRelease } from './release';
 import { Ringing } from './ringing';
 import { errorMessage, nodeHref } from './tree';
 import { VaultProvider } from './vault/state';
-import { Button } from './controls';
+import { Button, Status } from './controls';
 
 const AiPage = lazily(() => import('./ai'), 'AiPage');
 const ApplicationsPage = lazily(() => import('./identity'), 'ApplicationsPage');
@@ -144,7 +143,7 @@ function SignedOut({ setup }: { setup: boolean }) {
             </>
           ) : (
             <p className="flex items-center gap-2 text-muted">
-              <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />
+              <Status state="busy" label={t('launch.receiving')} />
               {t('launch.receiving')}
             </p>
           )}
@@ -198,7 +197,7 @@ export default function App() {
       <Lobby>
         {unavailable(session.error) ? (
           <p role="status" className="flex items-center gap-2 text-muted">
-            <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />
+            <Status state="busy" label={t('status.away')} />
             {t('status.away')}
           </p>
         ) : (

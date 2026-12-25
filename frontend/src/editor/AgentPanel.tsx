@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, MessageSquarePlus, SendHorizontal, Square, Undo2 } from 'lucide-react';
+import { MessageSquarePlus, SendHorizontal, Square, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Panel } from '../frame';
 import { useI18n } from '../i18n';
 import { codeText, errorMessage } from '../tree';
 import { conversationOf, useAgent, type Turn } from './agent';
 import { stopRun, undoRun, UNDER_WAY } from './runs';
-import { Button, IconButton, TextArea } from '../controls';
+import { Button, IconButton, Status, TextArea } from '../controls';
 
 const UNDOABLE: ReadonlySet<Turn['state']> = new Set(['done', 'stopped', 'interrupted']);
 const WATCH_EVERY = 2000;
@@ -76,14 +76,9 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
   return (
     <Panel title={t('agent.title')} onClose={onClose}>
       <div className="flex justify-end">
-        <Button
-          onClick={fresh}
-          disabled={busy || !turns.length}
-          className="flex items-center gap-2"
-        >
+        <IconButton label={t('agent.new')} onClick={fresh} disabled={busy || !turns.length}>
           <MessageSquarePlus size={16} aria-hidden />
-          {t('agent.new')}
-        </Button>
+        </IconButton>
       </div>
       <ol className="flex flex-col gap-3">
         {turns.map((turn) => (
@@ -146,14 +141,12 @@ function TurnOf({
   const { t } = useI18n();
   if (UNDER_WAY.has(turn.state)) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />
-        <span className="flex-1">{t('run.writing')}</span>
+      <div className="flex items-center gap-2">
+        <Status state="busy" label={t('run.writing')} />
         {turn.state === 'running' && (
-          <Button onClick={onStop} className="flex items-center gap-2">
+          <IconButton label={t('run.stop')} onClick={onStop}>
             <Square size={14} aria-hidden />
-            {t('run.stop')}
-          </Button>
+          </IconButton>
         )}
       </div>
     );
@@ -171,13 +164,12 @@ function TurnOf({
           ))}
         </div>
       )}
-      {turn.state === 'undone' && <p className="text-muted">{t('agent.undone')}</p>}
-      {turn.state === 'stopped' && <p className="text-muted">{t('run.stopped')}</p>}
+      {turn.state === 'undone' && <Status state="off" label={t('agent.undone')} />}
+      {turn.state === 'stopped' && <Status state="stopped" label={t('run.stopped')} />}
       {turn.changed && UNDOABLE.has(turn.state) && (
-        <Button onClick={onUndo} className="flex items-center gap-2 self-start">
+        <IconButton label={t('agent.undo')} onClick={onUndo} className="self-start">
           <Undo2 size={14} aria-hidden />
-          {t('agent.undo')}
-        </Button>
+        </IconButton>
       )}
     </div>
   );

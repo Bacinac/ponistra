@@ -228,7 +228,7 @@ test('documents chosen in a folder give a row each to a table in a new document 
   expect((posted[0].target as { nodes: string[] }).nodes).toHaveLength(2);
 
   const status = page.getByRole('status').filter({ hasText: 'Izvuci podatke u tablicu' });
-  await expect(status).toContainText('Claude piše…');
+  await expect(status.getByRole('img', { name: 'Claude piše…' })).toBeVisible();
   await expect(status).toContainText('Obrađeno: 1 / 2');
   await expect(status.getByRole('button', { name: 'Zaustavi' })).toBeVisible();
   await expect(status).toContainText('Izvedeno: Izvuci podatke u tablicu · Preskočeno: 1');
@@ -348,7 +348,7 @@ test('a PDF file in a language the user does not read is translated page by page
   expect((posted[0].target as { nodes: string[] }).nodes).toHaveLength(1);
 
   const status = page.getByRole('status').filter({ hasText: 'Prijevod PDF-a' });
-  await expect(status).toContainText('Claude piše…');
+  await expect(status.getByRole('img', { name: 'Claude piše…' })).toBeVisible();
   await expect(status).toContainText('Obrađeno: 1 / 2');
   await expect(status).toContainText('Izvedeno: Prijevod PDF-a · Preskočeno: 1');
   await expect(status).toContainText('Stranica 2: Nema teksta na koji bi se radnja primijenila.');

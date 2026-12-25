@@ -75,7 +75,7 @@ function Link({ link }: { link: SeatInterface }) {
 }
 
 /** Why Ponistra has not opened, with what the person at the seat can do about it. */
-export function Reason({ status }: { status: UseQueryResult<SeatNetwork, Error> }) {
+function Reason({ status }: { status: UseQueryResult<SeatNetwork, Error> }) {
   const { t } = useI18n();
   if (status.error && !status.data) {
     return (

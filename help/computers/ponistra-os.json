@@ -4,6 +4,7 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "ponistra-os:docs/PRODUCT.md": "26a6ce34771a"
+    "ponistra-os:docs/PRODUCT.md": "26a6ce34771a",
+    "ponistra-os:agent/internal/install/form.html": "7385107f7bf0"
   }
 }

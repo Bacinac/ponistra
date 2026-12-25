@@ -50,7 +50,7 @@ Novu poruku, odgovor ili prosljeđivanje pišete u istom obrascu, koji sam čuva
 
 ## Kako radi
 
-Što pišete sprema se samo od sebe nakon kratke stanke, a obrazac tada prikazuje {t:mail.unsentKept}. Nedovršena poruka čuva se u Ponistri i dostupna je na svakom vašem uređaju, ali ne ulazi u mapu skica kod pružatelja.
+Što pišete sprema se samo od sebe nakon kratke stanke, a obrazac tada nosi kvačicu čiji je opis {t:mail.unsentKept}. Nedovršena poruka čuva se u Ponistri i dostupna je na svakom vašem uređaju, ali ne ulazi u mapu skica kod pružatelja.
 
 Nova poruka polazi s računa koji ste označili kao zadani. Čim upišete prvog primatelja, račun se sam mijenja u onaj s kojeg ste tom primatelju zadnji put pisali ili na koji vam je on pisao, dok sami ne odaberete drugi. Odgovor polazi s računa na koji je poruka stigla. Promjenom računa mijenja se i potpis u tekstu.
 
@@ -60,7 +60,7 @@ Poruka se šalje kroz poslužitelj računa. Poveznica u poruci iz aplikacije ili
 
 Potpisana ili šifrirana poruka pečati se u pregledniku Vašim ključem za račun s kojeg odlazi, prije nego što stigne na poslužitelj. Šifrira se ključem svakog primatelja, uključujući kopije i skrivene kopije, i Vašim, pa se može pročitati i u mapi poslane pošte. Odgovor na šifriranu poruku počinje s pritisnutim {t:mail.sealing.encrypt}. Dokument iz Ponistre ne može otići kao poveznica u zapečaćenoj poruci, pa je {t:chat.fromDocuments} onemogućeno dok je pečaćenje odabrano. Više u [Šifrirana pošta](help:mail/encrypted).
 
-Bez mreže, na uređaju označenom za rad bez mreže, ono što pišete sprema se na uređaj, a obrazac prikazuje {t:mail.keptOnDevice}. Poslana poruka čeka mrežu pod {t:mail.laterTitle} ([Rad bez mreže](help:account/offline)).
+Bez mreže, na uređaju označenom za rad bez mreže, ono što pišete sprema se na uređaj, a obrazac nosi kvačicu čiji je opis {t:mail.keptOnDevice}. Poslana poruka čeka mrežu pod {t:mail.laterTitle} ([Rad bez mreže](help:account/offline)).
 
 ## Ograničenja
 

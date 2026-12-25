@@ -50,7 +50,7 @@ import {
   type TreeNode,
 } from './tree';
 import { placed, savedName, useUploads } from './upload';
-import { Button, IconButton } from './controls';
+import { IconButton, Segmented } from './controls';
 
 const JoinDialog = lazy(() => import('./pdf/Join'));
 const ScanDialog = lazily(() => import('./scan'), 'ScanDialog');
@@ -555,38 +555,30 @@ function ShareFolder({ held, path }: { held: Held; path: string }) {
   if (!folder || visitor) return null;
   const shown = params.get('panel') === 'access' && params.get('node') === folder.id;
   return (
-    <Button
+    <IconButton
+      label={t('access.share')}
       aria-pressed={shown}
       onClick={() => setParams(shown ? {} : { panel: 'access', node: folder.id })}
-      className="aria-pressed:bg-selected"
     >
       <Share2 size={16} aria-hidden />
-      <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-    </Button>
+    </IconButton>
   );
 }
 
-function SharedToggle({ root }: { root: Root }) {
+function SharedToggle({ root }: { root: 'shared' | 'sharing' }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   return (
-    <div
-      role="group"
-      aria-label={t('tree.shared')}
-      className="flex self-start rounded-lg bg-raised p-0.5"
-    >
-      {(['shared', 'sharing'] as const).map((each) => (
-        <button
-          key={each}
-          type="button"
-          aria-pressed={each === root}
-          onClick={() => void navigate(PONISTRA_HREFS[each], { replace: true })}
-          className="rounded-md px-3 py-1 text-sm text-muted hover:text-ink aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm"
-        >
-          {t(each === 'sharing' ? 'tree.sharedByMe' : 'tree.sharedWithMe')}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label={t('tree.shared')}
+      value={root}
+      options={[
+        ['shared', t('tree.sharedWithMe')],
+        ['sharing', t('tree.sharedByMe')],
+      ]}
+      onChange={(each) => void navigate(PONISTRA_HREFS[each], { replace: true })}
+      className="self-start"
+    />
   );
 }
 

@@ -2,15 +2,31 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   Activity,
-  CircleAlert,
+  Archive,
+  ArchiveRestore,
+  BatteryWarning,
+  Box,
+  Cable,
+  Camera,
+  Cog,
+  Copy,
+  Database,
   Eye,
   EyeOff,
+  Gauge,
+  HardDrive,
+  Network,
+  Power,
+  RefreshCw,
+  Repeat,
   RotateCw,
   ShieldCheck,
   Square,
-  TriangleAlert,
+  TrendingUp,
+  Wrench,
+  type LucideIcon,
 } from 'lucide-react';
-import { Button } from '../controls';
+import { Button, Status } from '../controls';
 import { useI18n } from '../i18n';
 import { MenuItem, RowActions } from '../menu';
 import { softButton } from '../styles';
@@ -86,12 +102,46 @@ export const Place = createContext<{ base: string; at?: string }>({ base: '', at
 /** Where a line's own note stands under it: beneath its text and its actions. */
 export const BELOW = 'col-span-2 col-start-2 text-xs';
 
+/** What each kind of fault is about, drawn where the fault is listed. */
+const KIND_ICONS: Record<AlertKind, LucideIcon> = {
+  pressure: Gauge,
+  filesystem: HardDrive,
+  'pool-space': Database,
+  'pool-filling': TrendingUp,
+  pool: Database,
+  'pool-export': Database,
+  'pool-sync': Database,
+  scrub: ShieldCheck,
+  disk: HardDrive,
+  guest: Box,
+  'guest-updates': RefreshCw,
+  'guest-snapshots': Camera,
+  battery: BatteryWarning,
+  ups: BatteryWarning,
+  update: RotateCw,
+  units: Cog,
+  restart: Power,
+  network: Network,
+  carrier: Cable,
+  backup: Archive,
+  'backup-test': ArchiveRestore,
+  'backup-repository': Archive,
+  standby: Copy,
+  replication: Repeat,
+  fault: Wrench,
+};
+
 /** One fault's line wherever a fault is shown, of a Ponistra OS machine or of a server without it:
- * how grave, what it is (the way to its place where given) and since when, `actions` at its end
- * (`RowActions`), and `children` under it, each standing in `BELOW`. */
+ * the icon of what it is about (`icon`) coloured by how grave, with its words (`text`) and when it
+ * came in its tooltip; beside it the `names` it is about (the way to its place where given) and
+ * the `figures` that measure it; `actions` at its end (`RowActions`), and `children` under it,
+ * each standing in `BELOW`. A fault given no names shows its `text` instead. */
 export function FaultLine({
   critical,
+  icon,
   text,
+  names,
+  figures = [],
   to,
   since,
   until,
@@ -99,7 +149,10 @@ export function FaultLine({
   children,
 }: {
   critical: boolean;
+  icon?: LucideIcon;
   text: ReactNode;
+  names?: string[];
+  figures?: string[];
   to?: string;
   since?: string | null;
   until?: string | null;
@@ -109,30 +162,36 @@ export function FaultLine({
   const { t } = useI18n();
   const format = useFormats();
   const grave = t(critical ? 'machine.alert.critical' : 'machine.alert.warning');
-  const Icon = critical ? CircleAlert : TriangleAlert;
+  const when = since && `${format.date(since)}${until ? ` – ${format.date(until)}` : ''}`;
+  const shown = names?.length ? names.join(' · ') : names ? '' : text;
+  const name = !shown ? null : to?.startsWith('#') ? (
+    <a href={to} className="font-medium hover:underline">
+      {shown}
+    </a>
+  ) : to ? (
+    <Link to={to} className="font-medium hover:underline">
+      {shown}
+    </Link>
+  ) : (
+    <span className={until ? 'text-muted' : 'font-medium'}>{shown}</span>
+  );
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-0.5 text-sm">
-      <span title={grave} className="flex h-5 items-center">
-        <Icon size={16} aria-hidden className={critical && !until ? 'text-danger' : 'text-muted'} />
-        <span className="sr-only">{grave}</span>
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 text-sm">
+      <span className="flex h-8 items-center">
+        <Status
+          state={critical ? 'critical' : 'warning'}
+          icon={icon}
+          muted={!!until}
+          size={18}
+          label={[typeof text === 'string' ? `${grave}: ${text}` : grave, when]
+            .filter(Boolean)
+            .join(' · ')}
+        />
       </span>
-      <span className="flex min-w-0 flex-col">
-        {to?.startsWith('#') ? (
-          <a href={to} className="hover:underline">
-            {text}
-          </a>
-        ) : to ? (
-          <Link to={to} className="hover:underline">
-            {text}
-          </Link>
-        ) : (
-          <span className={until ? 'text-muted' : ''}>{text}</span>
-        )}
-        {since && (
-          <span className="text-xs text-muted">
-            {format.date(since)}
-            {until && ` – ${format.date(until)}`}
-          </span>
+      <span className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+        {name}
+        {figures.length > 0 && (
+          <span className="text-xs text-muted tabular-nums">{figures.join(' · ')}</span>
         )}
       </span>
       {actions ?? <span />}
@@ -149,10 +208,14 @@ export function Fault({ alert, of }: { alert: WordedAlert; of?: string }) {
   const place = placeOf(alert);
   const raised = !alert.cleared_at;
   const said = alert.said?.[language] ?? alert.text;
+  const brief = alert.brief?.[language];
   return (
     <FaultLine
       critical={alert.severity === 'critical'}
+      icon={alert.kind && KIND_ICONS[alert.kind]}
       text={of ? `${of} · ${said}` : said}
+      names={brief && (of ? [of, ...brief.names] : brief.names)}
+      figures={brief?.figures}
       to={raised && place !== at ? (place ? `${base}/${place}` : base) : undefined}
       since={alert.raised_at}
       until={alert.cleared_at}

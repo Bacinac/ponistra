@@ -28,7 +28,7 @@
 
 ### Par usmjernika
 
-1. Na usmjerniku koji adrese lokacije dijeli s drugim, ispod mreže stoji {t:machine.pair}: njegova {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} ili {t:machine.pair.role.fenced}), {t:machine.pair.reason} koji poslužitelj za nju navodi, redak {t:machine.pair.holder} dok ih ima drugi usmjernik te {t:machine.addresses} para, sive dok ih ovaj poslužitelj ne drži.
+1. Na usmjerniku koji adrese lokacije dijeli s drugim, ispod mreže stoji {t:machine.pair}: njegova {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} ili {t:machine.pair.role.fenced}) s razlogom koji poslužitelj za nju navodi u oblačiću, redak {t:machine.pair.holder} dok ih ima drugi usmjernik te {t:machine.addresses} para, sive dok ih ovaj poslužitelj ne drži.
 2. Na strani koja adrese ne drži pritisnite {t:machine.pair.take}. Stranica pita {t:machine.pair.takeHeading} i upozorava: {t:machine.pair.takeText}
 3. Stranica par prati pola minute i pokazuje novu ulogu i njezin razlog. Odbijanje stoji crveno ispod.
 4. Na strani koja adrese drži {t:machine.pair.peer} kaže je li drugi {t:machine.pair.peer.ready} ili {t:machine.pair.peer.notReady}, s razlogom koji navodi poslužitelj ispod.

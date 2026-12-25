@@ -74,7 +74,7 @@ test('Every Docker host is one line of what its containers take, one that cannot
   show(<ContainersView />, true);
   const host = await screen.findByRole('article', { name: 'Poslužitelj' });
   const down = screen.getByRole('article', { name: 'ured / dok' });
-  expect(within(down).getByText('Docker na domaćinu nije pokrenut.')).toBeTruthy();
+  expect(within(down).getByRole('img', { name: 'Docker na domaćinu nije pokrenut.' })).toBeTruthy();
   for (const shown of ['12,5', '4,0 / 10,0', '61,0 / 100,0', '8 / 9'])
     expect(within(host).getByText(shown)).toBeTruthy();
   expect(within(host).getByRole('link', { name: 'Poslužitelj' }).getAttribute('href')).toBe(
@@ -122,7 +122,9 @@ test('A host shows a line for each stack with its failed containers, all of them
   const stack = await screen.findByRole('article', { name: 'Trgovina' });
   expect(within(stack).getByText('1 / 2')).toBeTruthy();
   expect(within(stack).getByText('app · /srv/app')).toBeTruthy();
-  expect(within(screen.getByRole('article', { name: 'Web' })).getByText('nezdrav')).toBeTruthy();
+  expect(
+    within(screen.getByRole('article', { name: 'Web' })).getByRole('img', { name: /^nezdrav/ }),
+  ).toBeTruthy();
   expect(screen.queryByRole('article', { name: 'Other' })).toBeNull();
   await user.click(within(stack).getByRole('button', { name: 'Trgovina' }));
   const row = screen.getByRole('article', { name: 'Other' });
@@ -379,6 +381,6 @@ test('A Docker host someone stopped says so and counts as no failure', async () 
     </>,
   );
   const host = await screen.findByRole('article', { name: 'ured / dok' });
-  expect(within(host).getByText('Ugašen')).toBeTruthy();
+  expect(within(host).getByRole('img', { name: 'Ugašen' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Kontejneri koji ne rade' })).toBeNull();
 });

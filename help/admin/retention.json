@@ -6,7 +6,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/retention.tsx#Retention": "7191a47b5a5d",
+    "frontend/src/retention.tsx#Retention": "31b0850a6e01",
     "frontend/src/retention.tsx#RuleDialog": "17efa1620f1a",
     "frontend/src/retention.tsx#HoldDialog": "b78fb16b5cf7",
     "backend/apps/retention/views.py#rules": "46e50058717e",

@@ -10,7 +10,7 @@ import { useI18n } from './i18n';
 import { SPEECH } from './voice';
 import { Headed, inline, inlineField } from './headed';
 import { errorMessage, Failure } from './tree';
-import { Button, Check, Input } from './controls';
+import { Button, Check, Input, Wide } from './controls';
 
 /** The installation's AI as the server tells an administrator: never its key, only how it
  * ends. */
@@ -62,7 +62,7 @@ function Usage() {
         {spent.length === 0 ? (
           <p className="text-sm text-muted">{t('ai.usage.none')}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <Wide>
             <table className="w-full border-collapse text-sm">
               <thead className="text-left text-muted">
                 <tr className="border-b border-line">
@@ -100,7 +100,7 @@ function Usage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Wide>
         )}
       </Headed>
       <Headed heading={t('ai.requests.heading')}>

@@ -20,7 +20,7 @@ import { useI18n } from './i18n';
 import { Menu, MenuItem } from './menu';
 import { Shown } from './preview';
 import { useHeldRelease } from './release';
-import { button, primaryButton } from './styles';
+import { primaryButton } from './styles';
 import {
   errorMessage,
   kindOf,
@@ -31,7 +31,7 @@ import {
   type TreeNode,
 } from './tree';
 import { isHidden, placed, useFilePicker } from './upload';
-import { Button, IconButton } from './controls';
+import { Button, IconButton, IconLink, TextLink, Tile } from './controls';
 
 /** A file a message carries: bytes that belong to the conversation (`href`), or a file of the
  * tree (`node`), which is absent for someone without a right to it. */
@@ -179,15 +179,14 @@ export function AttachedChips({ attachments }: { attachments: Attachments }) {
                 <span className="shrink-0 text-muted">{formatSize(each.size, formatAmount)}</span>
               )
             )}
-            <button
-              type="button"
-              aria-label={t('chat.removeFile')}
-              title={t('chat.removeFile')}
+            <IconButton
+              narrow
+              label={t('chat.removeFile')}
               onClick={() => attachments.remove(each.key)}
-              className="shrink-0 text-muted hover:text-ink"
+              className="shrink-0"
             >
               <X size={12} aria-hidden />
-            </button>
+            </IconButton>
           </li>
         );
       })}
@@ -218,7 +217,7 @@ function Beginning({ file }: { file: Carried }) {
   if (missing) return null;
   if (node && ['document', 'table', 'slides'].includes(kindOf(node)))
     return (
-      <div className="pointer-events-none max-h-40 overflow-hidden">
+      <div className="pointer-events-none max-h-40 self-stretch overflow-hidden">
         <Shown node={node} />
       </div>
     );
@@ -272,13 +271,9 @@ function Card({ file, onOpen }: { file: Carried; onOpen: () => void }) {
     );
   const shownSize = node?.size ?? size;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-64 max-w-full flex-col gap-1 overflow-hidden rounded border border-line bg-surface p-1.5 text-left hover:bg-hover"
-    >
+    <Tile onClick={onOpen} className="w-64 max-w-full overflow-hidden bg-surface">
       <Beginning file={file} />
-      <span className="flex items-center gap-2 text-xs">
+      <span className="flex items-center gap-2 self-stretch text-xs">
         {node ? (
           <NodeIcon node={node} size={14} decorative />
         ) : (
@@ -289,7 +284,7 @@ function Card({ file, onOpen }: { file: Carried; onOpen: () => void }) {
           <span className="shrink-0 text-muted">{formatSize(shownSize, formatAmount)}</span>
         ) : null}
       </span>
-    </button>
+    </Tile>
   );
 }
 
@@ -365,27 +360,28 @@ export function FileView({
           <span className="mr-auto text-sm text-muted">{formatSize(size, formatAmount)}</span>
         )}
         {save.data && (
-          <Link to={nodeHref(save.data.node)} className="text-sm text-link hover:underline">
+          <TextLink to={nodeHref(save.data.node)} className="text-sm">
             {t('chat.savedAt')}
-          </Link>
+          </TextLink>
         )}
         {href && canSave && !save.data && (
-          <Button disabled={save.isPending} onClick={() => setChoosing(true)}>
-            <FolderInput size={16} aria-hidden />
-            {t('share.toFolder')}
-          </Button>
+          <IconButton
+            label={t('share.toFolder')}
+            disabled={save.isPending}
+            onClick={() => setChoosing(true)}
+          >
+            <FolderInput size={18} aria-hidden />
+          </IconButton>
         )}
         {href && media_type === 'application/pdf' && (
-          <a href={href} target="_blank" rel="noopener noreferrer" className={button}>
-            <ExternalLink size={16} aria-hidden />
-            {t('tree.open')}
-          </a>
+          <IconLink label={t('tree.open')} href={href} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={18} aria-hidden />
+          </IconLink>
         )}
         {href && (
-          <a href={href} download={name} className={button}>
-            <Download size={16} aria-hidden />
-            {t('file.download')}
-          </a>
+          <IconLink label={t('file.download')} href={href} download={name}>
+            <Download size={18} aria-hidden />
+          </IconLink>
         )}
         {node && (
           <Link to={nodeHref(node)} className={primaryButton}>

@@ -1,6 +1,6 @@
 import { blank, hostOf, type MailKey, type Secret } from './secret';
 
-export type Format = 'bitwarden' | 'chrome' | 'firefox' | 'keepassxc' | 'keepass';
+type Format = 'bitwarden' | 'chrome' | 'firefox' | 'keepassxc' | 'keepass';
 
 export class Unreadable extends Error {
   constructor(readonly reason: 'unknown' | 'encrypted') {

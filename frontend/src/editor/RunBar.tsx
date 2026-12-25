@@ -1,9 +1,9 @@
-import { LoaderCircle, X } from 'lucide-react';
+import { Square, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 import { isMessageKey, useI18n } from '../i18n';
 import { actionLabel } from './actions';
 import type { Missed, Run, Running } from './runs';
-import { IconButton } from '../controls';
+import { IconButton, LinkButton, Status } from '../controls';
 
 /** The runs of actions under way in the tab, whoever started them, a model's with Stop where the
  * user may edit, and the user's last one done or stopped, which they can take back where it
@@ -37,10 +37,12 @@ export function RunBar({
     >
       {running.map((each) => (
         <p key={each.run} className="flex items-center gap-2">
-          <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted" />
+          <Status
+            state="busy"
+            label={each.model ? t('run.writing') : t(actionLabel(each.action))}
+          />
           <span className="truncate">
             {t(actionLabel(each.action))}
-            {each.model && <span className="text-muted"> · {t('run.writing')}</span>}
             {each.of !== undefined && (
               <span className="text-muted">
                 {' '}
@@ -55,17 +57,16 @@ export function RunBar({
             )}
           </span>
           {each.model && onStop && (
-            <button
-              type="button"
+            <IconButton
+              label={t(stopped.has(each.run) ? 'run.stopping' : 'run.stop')}
               disabled={stopped.has(each.run)}
               onClick={() => {
                 setStopped((kept) => new Set(kept).add(each.run));
                 onStop(each.run);
               }}
-              className="shrink-0 rounded px-2 py-1 font-medium text-link hover:bg-hover disabled:text-muted"
             >
-              {t(stopped.has(each.run) ? 'run.stopping' : 'run.stop')}
-            </button>
+              <Square aria-hidden className="size-4" />
+            </IconButton>
           )}
         </p>
       ))}
@@ -82,22 +83,14 @@ export function RunBar({
             )}
           </span>
           {onOpen && (
-            <button
-              type="button"
-              onClick={onOpen}
-              className="shrink-0 rounded px-2 py-1 font-medium text-link hover:bg-hover"
-            >
+            <LinkButton onClick={onOpen} className="shrink-0 px-2 font-medium">
               {t('run.open')}
-            </button>
+            </LinkButton>
           )}
           {done.changed && (
-            <button
-              type="button"
-              onClick={onUndo}
-              className="shrink-0 rounded px-2 py-1 font-medium text-link hover:bg-hover"
-            >
-              {t('run.undo')}
-            </button>
+            <IconButton label={t('run.undo')} onClick={onUndo}>
+              <Undo2 aria-hidden className="size-4" />
+            </IconButton>
           )}
           <IconButton label={t('frame.close')} onClick={onClose}>
             <X aria-hidden className="size-4" />

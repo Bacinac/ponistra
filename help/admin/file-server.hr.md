@@ -12,10 +12,10 @@ Mapu tvrtke možete spojiti s mapom na poslužitelju datoteka vaše mreže, kao 
 
 ### Kopija
 
-1. Nakon spajanja Ponistra čita popis, a uz mapu piše {t:fileServer.reading} pa {t:fileServer.read}.
+1. Nakon spajanja Ponistra čita popis, a ikona stanja uz mapu u oblačiću kaže {t:fileServer.reading} pa {t:fileServer.read}.
 2. Odaberite {t:fileServer.inventory} i u dijalogu {t:fileServer.inventoryTitle} provjerite {t:fileServer.files}, {t:fileServer.folders}, {t:fileServer.size} i {t:fileServer.free}.
-3. Pritisnite {t:fileServer.copy}. Dok traje, piše {t:fileServer.copying} i koliko je datoteka kopirano.
-4. Kad želite raditi samo u Ponistri, odaberite {t:fileServer.move} i potvrdite s {t:fileServer.moveAction} u dijalogu {t:fileServer.moveTitle} Dok traje, uz mapu piše {t:fileServer.moving}
+3. Pritisnite {t:fileServer.copy}. Dok traje, stanje je {t:fileServer.copying}, a uz njega stoji koliko je datoteka kopirano.
+4. Kad želite raditi samo u Ponistri, odaberite {t:fileServer.move} i potvrdite s {t:fileServer.moveAction} u dijalogu {t:fileServer.moveTitle} Dok traje, ikona stanja uz mapu u oblačiću kaže {t:fileServer.moving}
 
 ### Održavanje
 
@@ -25,7 +25,7 @@ Mapu tvrtke možete spojiti s mapom na poslužitelju datoteka vaše mreže, kao 
 
 ## Kako radi
 
-U načinu {t:fileServer.mode.copy} mapa na poslužitelju ostaje izvornik, a kopija se u Ponistri samo čita. Ponistra je čita ponovno svakih pet minuta, a uz mapu piše {t:fileServer.ready} s vremenom zadnjeg čitanja. Preseljenje preuzima posljednje promjene, a nakon toga se mapa uređuje samo u Ponistri i poslužitelj se više ne prati.
+U načinu {t:fileServer.mode.copy} mapa na poslužitelju ostaje izvornik, a kopija se u Ponistri samo čita. Ponistra je čita ponovno svakih pet minuta, a stanje uz mapu je {t:fileServer.ready} s vremenom zadnjeg čitanja. Preseljenje preuzima posljednje promjene, a nakon toga se mapa uređuje samo u Ponistri i poslužitelj se više ne prati.
 
 U načinu {t:fileServer.mode.inbox} Ponistra svakih tridesetak sekundi premješta pristigle datoteke u mapu tvrtke i briše ih s poslužitelja. Uz mapu piše {t:fileServer.taken} i broj preuzetih datoteka.
 

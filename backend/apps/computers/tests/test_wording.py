@@ -425,3 +425,36 @@ def test_the_machines_alerts_pass_to_the_page_with_what_they_say_in_each_languag
     ]
     for answer in (b"not json", b'{"error": "x"}', b"[1]"):
         assert views._alerts_worded(answer) == answer
+
+
+@pytest.mark.parametrize(("kind", "subject", "detail", "hr", "en"), SAID)
+def test_a_listed_alert_is_its_names_and_figures(kind, subject, detail, hr, en):
+    alert = {"id": kind, "kind": kind, "subject": subject, "text": "English", "detail": detail}
+    brief = wording.brief(alert)
+    assert brief is not None
+    for language in ("hr", "en"):
+        shown = brief[language]["names"] + brief[language]["figures"]
+        assert all(shown)
+        # Names and figures only: no word of state of the language's sentences.
+        words = set((hr if language == "hr" else en).lower().replace(",", " ").split())
+        assert not {"nije", "je", "ne", "not", "is", "has", "failed", "uspjela"} & {
+            word for each in shown for word in each.lower().split() if word in words
+        }
+
+
+def test_a_lost_carrier_is_its_port_and_how_often():
+    alert = {
+        "id": "carrier:enp1s0",
+        "kind": "carrier",
+        "subject": "enp1s0",
+        "text": "",
+        "detail": {"last": "2026-12-24T18:41:08Z", "seconds": 13, "times": 20},
+    }
+    assert wording.brief(alert) == {
+        "hr": {"names": ["enp1s0"], "figures": ["20×", "19:41", "13 s"]},
+        "en": {"names": ["enp1s0"], "figures": ["20×", "19:41", "13 s"]},
+    }
+    passed = json.loads(views._alerts_worded(json.dumps([alert]).encode()))
+    assert passed[0]["brief"] == wording.brief(alert)
+    assert wording.brief(alert | {"detail": {"times": 2}}) is None
+    assert set(wording.BRIEFS) == set(wording.KINDS)

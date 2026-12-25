@@ -7,13 +7,12 @@
   "quiet": [
     "seat.bluetooth.connecting",
     "seat.bluetooth.disconnecting",
-    "seat.bluetooth.pairing",
-    "seat.bluetooth.removing"
+    "seat.bluetooth.pairing"
   ],
   "describes": {
     "frontend/src/seat/bluetooth.tsx#BluetoothPage": "8f51594db01e",
-    "frontend/src/seat/bluetooth.tsx#BluetoothSection": "396167d4de7c",
+    "frontend/src/seat/bluetooth.tsx#BluetoothSection": "105e34d6f26a",
     "frontend/src/seat/bluetooth.tsx#Adapter": "2f42404dd10c",
-    "frontend/src/seat/bluetooth.tsx#Device": "4fdf69cbf281"
+    "frontend/src/seat/bluetooth.tsx#Device": "877abc1ee18b"
   }
 }

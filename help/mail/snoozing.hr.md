@@ -13,7 +13,7 @@ Poruka nestaje iz pristigle pošte i vraća se na njezin vrh u trenutku koji oda
 ### Odgođene poruke
 
 1. U lijevom stupcu Pošte otvorite mapu {t:mail.role.snoozed}. Mapa se pojavljuje nakon prve odgode.
-2. Redak pokazuje kada se poruka vraća, a isto piše i iznad otvorene poruke.
+2. Redak pokazuje kada se poruka vraća, a iznad otvorene poruke stoji budilica čiji opis kaže isto.
 3. Za promjenu vremena otvorite poruku, pritisnite {t:mail.snooze} i odaberite novo vrijeme.
 4. Da biste poruku vratili odmah, pritisnite {t:mail.unsnooze}.
 

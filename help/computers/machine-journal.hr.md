@@ -7,7 +7,7 @@
 ### Čitanje dnevnika
 
 1. Otvorite {t:machine.journal}. Na poslužitelju {t:machine.journal.source} bira sam poslužitelj ili jednog od njegovih gostiju; {t:machine.journal} na stranici gosta koji radi izravno otvara njegov dnevnik.
-2. Svaki upis pokazuje {t:machine.journal.at} do sekunde, {t:machine.journal.level}, uslugu i proces koji ga je zapisao te {t:machine.journal.message}. Greške i ozbiljnije su crvene, upozorenja obična, ostalo blijedo.
+2. Svaki upis pokazuje {t:machine.journal.at} do sekunde, {t:machine.journal.level}, uslugu i proces koji ga je zapisao te {t:machine.journal.message}. Njegova {t:machine.journal.level} ikona je čiji je naziv u oblačiću: crvena za greške i ozbiljnije, žuta za upozorenja, siva za ostalo; poruka greške je crvena, ostale blijede.
 3. Gdje je računalo ili gost između dva upisa ponovno pokrenut, između njih stoji {t:machine.journal.boot}.
 4. {t:machine.journal.older} čita sljedeću stranicu unatrag, dok je ima. Kad ništa nije zapisano, piše {t:machine.journal.none}
 

@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError, deleteJson, getJson, postJson } from './api';
@@ -6,7 +7,7 @@ import { useI18n } from './i18n';
 import { Headed, inline, inlineField } from './headed';
 import { Qr } from './phoneApp';
 import { errorMessage } from './tree';
-import { Button, Input } from './controls';
+import { Button, IconButton, Input } from './controls';
 
 interface Kept {
   authenticator: boolean;
@@ -71,9 +72,13 @@ export function Authenticator({ onAdded, headed }: { onAdded?: () => void; heade
 
   const added = kept.data?.authenticator;
   const action = added ? (
-    <Button disabled={!kept.data?.removable} onClick={() => setRemoving(true)}>
-      {t('authenticator.remove')}
-    </Button>
+    <IconButton
+      label={t('authenticator.remove')}
+      disabled={!kept.data?.removable}
+      onClick={() => setRemoving(true)}
+    >
+      <Trash2 size={16} aria-hidden />
+    </IconButton>
   ) : (
     kept.isSuccess &&
     !made && (

@@ -25,7 +25,7 @@ The text can be selected and copied, but not changed.
 
 ## Limits
 
-- At most the first 5 MB of a file are shown. When the file is larger, the bottom line says so, and the whole file is had by downloading it.
+- At most the first 5 MB of a file are shown. When the file is larger, the bottom line shows a warning icon, and the whole file is had by downloading it.
 - The file cannot be edited in Ponistra.
 
 ## Related

@@ -15,6 +15,20 @@ Ponistra OS is the operating system of an office's servers and of the computers 
 2. The computer joins Ponistra with a one-time code and then stands in {t:rail.computers}.
 3. Its page opens from {t:rail.computers} or at `https://` followed by the computer's name, also while Ponistra cannot be reached.
 
+### The installer's form
+
+The form asks only what the stick's `install.conf` did not answer; answers given on the stick are already used.
+
+- Purpose: a server has no screen and is managed from another device; a workstation shows Ponistra on the whole screen for the people of the office.
+- Address of the office's Ponistra: asked only for a workstation, which opens it at every start, for example `https://ponistra.example.com`.
+- Password of the account admin: signs in to the computer's own page, `https://` followed by the computer's name, when Ponistra cannot be reached.
+- Disk for Ponistra OS: each disk shows its model, serial, size, what it holds and its free space. Erase the disk wipes everything on it; Install into its free space keeps what the disk holds.
+- Network: a static address is written as `192.0.2.20/24 gateway 192.0.2.1 dns 1.1.1.1`.
+- Administrator SSH key: asked only for a server; it logs in as root and unlocks the disk over SSH when the TPM refuses. One key per line, or an address such as `https://github.com/<name>.keys`. Without a key the disk is unlocked only at the computer's screen.
+- Disk password: asked only when the computer has no TPM 2.0 to keep the disk key. The disk then asks for it at every start, on its screen, or on a server also over SSH on port 2222 with the administrator key. If it is lost, the recovery key opens the disk. A TPM can be turned on in the firmware settings (TPM, Intel PTT or AMD fTPM) before installing.
+- Recovery key: shown once at the end, with a button to copy it. Write it down or photograph it and keep it away from the computer: it opens the disk when the TPM does not. The computer keeps it, readable only by its administrator, until it joins Ponistra, which then keeps it for the computer's manager.
+- Power off and Restart end the installation: remove the stick before starting a powered off computer again; a restart starts it from its disk.
+
 ## How it works
 
 ### Always reachable

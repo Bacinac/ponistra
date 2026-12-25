@@ -12,7 +12,7 @@
     "chart.kind"
   ],
   "describes": {
-    "frontend/src/editor/ChartDialog.tsx#ChartDialog": "1c401fcce295",
+    "frontend/src/editor/ChartDialog.tsx#ChartDialog": "c72c32a8eac3",
     "frontend/src/editor/ChartDialog.tsx#opening": "673cab1b9f3f",
     "frontend/src/editor/charts.ts": "8b5176679000"
   }

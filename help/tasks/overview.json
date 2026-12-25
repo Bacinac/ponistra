@@ -8,10 +8,10 @@
     "tasks.from.message"
   ],
   "describes": {
-    "frontend/src/tasks.tsx#TaskDialog": "aa67e23b7697",
-    "frontend/src/tasks.tsx#TaskRow": "95bf133ea453",
+    "frontend/src/tasks.tsx#TaskDialog": "93d12d3de0cc",
+    "frontend/src/tasks.tsx#TaskRow": "a5a60169f5be",
     "frontend/src/tasks.tsx#groupOf": "a211154a6d4e",
-    "frontend/src/tasks.tsx#List": "a7eadf229263",
+    "frontend/src/tasks.tsx#List": "85022e462034",
     "frontend/src/tasks.tsx#TaskList": "78d957018908",
     "frontend/src/tasks.tsx#useTaskActions": "2de8fed8b6b4",
     "frontend/src/tasks.tsx#TasksPage": "51fbb6fc09ca",

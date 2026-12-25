@@ -12,7 +12,7 @@ import { TEXT_COLORS } from '../editor/colors';
 import { Floating } from '../floating';
 import { useI18n } from '../i18n';
 import type { Pen } from '../pen';
-import { Button } from '../controls';
+import { IconButton, Input } from '../controls';
 import {
   dragged,
   EDITABLE,
@@ -430,7 +430,8 @@ export function ImageView({
           </>
         )}
         {typed && marking && (
-          <input
+          <Input
+            density="bare"
             ref={field}
             autoFocus
             aria-label={t('image.mark.text')}
@@ -452,7 +453,7 @@ export function ImageView({
               font: fontOf(typedSize),
               color: TEXT_COLORS[marking.pen.color].light,
             }}
-            className="absolute field-sizing-content min-w-8 border border-dashed border-accent bg-transparent p-0 leading-none outline outline-on-accent"
+            className="absolute field-sizing-content min-w-8 border border-dashed border-accent p-0 leading-none ring-1 ring-on-accent"
           />
         )}
         {cropping !== undefined && (
@@ -484,16 +485,15 @@ export function ImageView({
       </div>
       {live && anchor && box && marking && (
         <Floating anchor={anchor} within={box} label={t('image.mark')}>
-          <Button
-            tone="quiet"
+          <IconButton
+            label={t('pdf.remove')}
             onClick={() => {
               marking.onMark(live, null);
               setChosen(null);
             }}
           >
             <Trash2 size={16} aria-hidden />
-            {t('pdf.remove')}
-          </Button>
+          </IconButton>
         </Floating>
       )}
     </div>

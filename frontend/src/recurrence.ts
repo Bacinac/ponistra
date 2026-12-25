@@ -1,5 +1,5 @@
-export const PRESETS = ['daily', 'weekdays', 'weekly', 'monthly', 'nth', 'last', 'yearly'] as const;
-export type Preset = (typeof PRESETS)[number];
+const PRESETS = ['daily', 'weekdays', 'weekly', 'monthly', 'nth', 'last', 'yearly'] as const;
+type Preset = (typeof PRESETS)[number];
 export const REPEATS = ['none', ...PRESETS, 'custom'] as const;
 export type Repeat = (typeof REPEATS)[number];
 export const DAYS_OFF = ['', 'skip', 'before', 'after'] as const;

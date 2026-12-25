@@ -35,9 +35,9 @@ Pošta skuplja poruke svih vaših računa na jedno mjesto, u zajedničke mape i 
 
 Ponistra preuzima poštu od pružatelja u jednom smjeru i čuva je kod sebe. Svaka se poruka čuva jednom, pa se ona koja je stigla na dva računa prikazuje jednom, uz boje obaju računa. Označavanje, premještanje i brisanje vrijede u Ponistri i ne mijenjaju ono što je kod pružatelja. Pružatelju se šalje samo poruka koju vi pošaljete, uz kopiju u njegovoj mapi poslane pošte.
 
-Prvo preuzimanje uzima najprije novu poštu pa stariju, od novije prema starijoj, pa je popis upotrebljiv prije nego što sve stigne. Dok traje, ispod računa piše: {t:mail.syncing} Dok još nema nijedne mape, na stranici piše: {t:mail.firstSync} Ako račun nije povezan, na stranici piše: {t:mail.none} Ispod toga je gumb za povezivanje.
+Prvo preuzimanje uzima najprije novu poštu pa stariju, od novije prema starijoj, pa je popis upotrebljiv prije nego što sve stigne. Dok traje, uz ime računa vrti se kotačić čiji je opis {t:mail.syncing} Dok još nema nijedne mape, na stranici piše: {t:mail.firstSync} Ako račun nije povezan, na stranici piše: {t:mail.none} Ispod toga je gumb za povezivanje.
 
-Nepročitana poruka ima istaknut pošiljatelja i predmet. Spajalica označava {t:mail.attachments}, a zvjezdica da je poruka među omiljenima. Kad je računa više, traka uz poruku ima boju računa na koji je stigla. Poruka bez predmeta prikazuje se kao {t:mail.noSubject}. Prioritet se prikazuje oznakom {t:mail.highPriority} ili {t:mail.lowPriority}, a čita se iz same poruke. Prazna mapa prikazuje: {t:mail.empty} U praznom Omiljenom piše: {t:favourites.noMail}
+Nepročitana poruka ima istaknut pošiljatelja i predmet, a traka uz nju punu boju računa na koji je stigla; kad je pročitana, traka je blijeđa. Spajalica označava {t:mail.attachments}, a zvjezdica da je poruka među omiljenima. Poruka bez predmeta prikazuje se kao {t:mail.noSubject}. Prioritet se prikazuje oznakom {t:mail.highPriority} ili {t:mail.lowPriority}, a čita se iz same poruke. Prazna mapa prikazuje: {t:mail.empty} U praznom Omiljenom piše: {t:favourites.noMail}
 
 Odabrani poredak pamti se u tom pregledniku. Na drugom uređaju popis je poredan po svojem pregledniku.
 

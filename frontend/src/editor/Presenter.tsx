@@ -16,7 +16,7 @@ import {
 import type { GridSource } from './grids';
 import { SpeakerNotes, Stage, useShows } from './Stage';
 import { useTitle } from '../title';
-import { Button, IconButton } from '../controls';
+import { IconButton } from '../controls';
 
 /** The presenter's own window beside a show: its slide and the next, the slide's notes and the
  * time, moving the show as the show moves it. */
@@ -104,10 +104,9 @@ export default function Presenter({
   return (
     <main className="flex h-dvh flex-col gap-3 bg-surface p-3 text-ink">
       <header className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => go('end')}>
+        <IconButton label={t('show.end')} onClick={() => go('end')}>
           <X size={16} aria-hidden />
-          {t('show.end')}
-        </Button>
+        </IconButton>
         <span className="text-sm text-muted">
           {at < run.length
             ? `${t('show.slide')} ${formatNumber(at + 1)} / ${formatNumber(run.length)}`
@@ -169,14 +168,12 @@ export default function Presenter({
         </aside>
       </div>
       <footer className="flex gap-2">
-        <Button onClick={() => go('previous')}>
+        <IconButton label={t('show.previous')} onClick={() => go('previous')}>
           <ChevronLeft size={16} aria-hidden />
-          {t('show.previous')}
-        </Button>
-        <Button onClick={() => go('next')}>
-          {t('show.next')}
+        </IconButton>
+        <IconButton label={t('show.next')} onClick={() => go('next')}>
           <ChevronRight size={16} aria-hidden />
-        </Button>
+        </IconButton>
       </footer>
     </main>
   );

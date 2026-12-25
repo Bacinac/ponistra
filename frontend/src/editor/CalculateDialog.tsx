@@ -146,7 +146,6 @@ export function CalculateDialog({
                 key={each}
                 aria-pressed={each === operation}
                 onClick={() => setOperation(each)}
-                className="aria-pressed:bg-selected"
               >
                 <Icon size={16} aria-hidden />
                 {t(label(each))}
@@ -163,7 +162,6 @@ export function CalculateDialog({
                 aria-pressed={at >= 0}
                 disabled={!each.numbers || (pair && at < 0 && columns.length >= 2)}
                 onClick={() => toggle(each.id)}
-                className="aria-pressed:bg-selected"
               >
                 {pair && at >= 0 && <span className="text-muted">{at + 1}.</span>}
                 {each.header}

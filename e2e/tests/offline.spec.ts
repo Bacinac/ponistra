@@ -5,7 +5,9 @@ import { newDocument } from './helpers/nodes';
 const OFFLINE = /ERR_INTERNET_DISCONNECTED|WebSocket connection|Failed to fetch|did not sync/;
 
 async function kept(page: Page) {
-  await expect(page.getByText('Zadnje spremanje na uređaj:')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('img', { name: 'Zadnje spremanje na uređaj:' })).toBeVisible({
+    timeout: 60_000,
+  });
 }
 
 async function keptStores(page: Page): Promise<string[]> {
@@ -143,7 +145,7 @@ test('a device marked to work offline reads its recent mail with the files it ca
   const reply = page.getByRole('dialog', { name: 'Nova poruka' });
   await expect(reply.getByLabel('Predmet')).toHaveValue(`Re: ${subject}`);
   await reply.getByLabel('Poruka').fill('Primljeno bez mreže.');
-  await expect(reply.getByText('Spremljeno na uređaju')).toBeVisible();
+  await expect(reply.getByRole('img', { name: 'Spremljeno na uređaju' })).toBeVisible();
   await reply.getByRole('button', { name: 'Pošalji', exact: true }).click();
   await expect(reply).toBeHidden();
   await accounts.getByRole('link', { name: /^Za slanje/ }).click();

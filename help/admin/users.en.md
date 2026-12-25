@@ -38,7 +38,7 @@ On the {t:users.title} page an administrator opens accounts, changes them, signs
 
 ## How it works
 
-The list shows the name, email address, groups and {t:users.lastLogin}, and beside the name the badges {t:users.admin} and {t:users.inactive}. A user who has never signed in shows {t:users.never}.
+The list shows the name, email address, groups and {t:users.lastLogin}, under the name {t:users.admin} for an administrator and the sign-in sources, and beside the name the icon {t:users.inactive} for a deactivated user. A user who has never signed in shows {t:users.never}.
 
 A deactivated user cannot sign in and is signed out of every device. Their documents stay on the account and come back when you activate it again.
 

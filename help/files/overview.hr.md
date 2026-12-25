@@ -25,7 +25,7 @@ Preuzeti PDF sadrži bilješke, komentare i upisane vrijednosti obrasca, a tekst
 ## Ograničenja
 
 - U mapi {t:confined.label} datoteka se ne može preuzeti ni otvoriti zasebno.
-- Bilješke i upisane vrijednosti ne mogu se upisati u PDF zaštićen lozinkom. Kad takva datoteka ima bilješke, gumb za preuzimanje glasi {t:file.original} i preuzima datoteku bez njih.
+- Bilješke i upisane vrijednosti ne mogu se upisati u PDF zaštićen lozinkom. Kad takva datoteka ima bilješke, gumb za preuzimanje zove se {t:file.original} i preuzima datoteku bez njih.
 
 ## Povezano
 

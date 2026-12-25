@@ -41,7 +41,7 @@ export function random(size: number): Bytes {
   return crypto.getRandomValues(new Uint8Array(size));
 }
 
-export function joined(...parts: Bytes[]): Bytes {
+function joined(...parts: Bytes[]): Bytes {
   const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let at = 0;
   for (const part of parts) {

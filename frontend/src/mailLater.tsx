@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson } from './api';
 import { UNSENT, type Unsent } from './compose';
+import { RowOpener, Status } from './controls';
 import { ConfirmDialog } from './dialogs';
 import { useI18n } from './i18n';
 import { dequeue, queue, queued, type Queued, subscribeKeeping, subscribeQueue } from './kept';
@@ -194,32 +195,34 @@ export function LaterList({ onEdit }: { onEdit: (unsent: Unsent) => void }) {
           row.queued ? (
             <QueuedRow entry={row.queued} opener={opener} />
           ) : (
-            <button
-              type="button"
+            <RowOpener
               disabled={row.unsent.sending || !reachable}
-              {...opener}
-              onClick={(event) => {
-                opener.onClick(event);
-                if (!event.defaultPrevented) moved.mutate({ on: [row.unsent], at: null });
-              }}
-              className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
+              opener={opener}
+              onOpen={() => moved.mutate({ on: [row.unsent], at: null })}
+              className="px-2 py-2"
             >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">
-                  {[...row.unsent.to, ...row.unsent.cc].map(person).join(', ') ||
-                    t('mail.noRecipients')}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate">
+                    {[...row.unsent.to, ...row.unsent.cc].map(person).join(', ') ||
+                      t('mail.noRecipients')}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">
+                    {row.unsent.sending ? (
+                      <Status state="busy" label={t('mail.sending')} size={14} />
+                    ) : (
+                      row.unsent.send_at && formatDate(row.unsent.send_at)
+                    )}
+                  </span>
                 </span>
-                <span className="shrink-0 text-xs text-muted">
-                  {row.unsent.sending
-                    ? t('mail.sending')
-                    : row.unsent.send_at && formatDate(row.unsent.send_at)}
+                <span className="truncate text-sm">
+                  {row.unsent.subject || t('mail.noSubject')}
                 </span>
+                {row.unsent.failed && (
+                  <span className="text-sm text-danger">{codeText(row.unsent.failed, t)}</span>
+                )}
               </span>
-              <span className="truncate text-sm">{row.unsent.subject || t('mail.noSubject')}</span>
-              {row.unsent.failed && (
-                <span className="text-sm text-danger">{codeText(row.unsent.failed, t)}</span>
-              )}
-            </button>
+            </RowOpener>
           )
         }
       </ChoiceList>

@@ -54,7 +54,7 @@ export interface Styling {
   styles: Record<string, Style>;
 }
 
-export const THEME_FONTS = ['headings', 'text'] as const;
+const THEME_FONTS = ['headings', 'text'] as const;
 
 const ID = /^[A-Za-z0-9_-]{1,32}$/;
 

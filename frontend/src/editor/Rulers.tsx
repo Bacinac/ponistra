@@ -36,6 +36,7 @@ import {
 } from './rulers';
 import { LEADERS, TAB_KINDS, type Leader, type TabKind, type TabStop } from './schema';
 import { addStop, moveStop, removeStop, restyleStop } from './stops';
+import { IconButton } from '../controls';
 
 /** The ruler's thickness, in px at any zoom. */
 const THICKNESS = 20;
@@ -456,16 +457,14 @@ export function HorizontalRuler({
   return (
     <div className="relative">
       {paragraph && !readOnly && (
-        <button
-          type="button"
-          aria-label={`${t('ruler.tabKind')}: ${t(`ruler.tab.${kind}`)}`}
-          title={`${t('ruler.tabKind')}: ${t(`ruler.tab.${kind}`)}`}
-          className="ponistra-tab-kind"
+        <IconButton
+          place="ruler"
+          label={`${t('ruler.tabKind')}: ${t(`ruler.tab.${kind}`)}`}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setKind(TAB_KINDS[(TAB_KINDS.indexOf(kind) + 1) % TAB_KINDS.length])}
         >
           <span aria-hidden className={`ponistra-stop ponistra-stop-${kind}`} />
-        </button>
+        </IconButton>
       )}
       <Ruler
         axis="x"

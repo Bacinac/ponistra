@@ -56,7 +56,7 @@ Skupinu {t:search.conversations} možete tražiti i filtrom vrste {t:search.valu
 
 ## Ograničenja
 
-- Kad je skupina puna, ispod nje piše: {t:search.limited}
+- Kad je skupina puna, ispod nje stoji upozorenje {t:search.limited}
 - Filtar bez vrijednosti javlja: {t:search.error.empty}
 - Nepoznata vrsta javlja: {t:search.error.invalid_kind} Vrijede i ostale vrste s popisa iznad.
 - Datum koji se ne može pročitati javlja: {t:search.error.invalid_date}

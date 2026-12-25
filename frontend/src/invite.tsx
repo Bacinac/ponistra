@@ -84,7 +84,6 @@ function InviteDialog({ meeting, onClose }: { meeting: Meeting; onClose: () => v
         <Labelled label={t('invite.people')}>
           {(id) => <Recipients id={id} people={people} onChange={setPeople} autoFocus />}
         </Labelled>
-        <p className="text-xs text-muted">{t('invite.how')}</p>
         {invite.error && <p className="text-sm text-danger">{errorMessage(invite.error, t)}</p>}
         {told && (
           <p role="status" className="text-sm">
@@ -94,10 +93,9 @@ function InviteDialog({ meeting, onClose }: { meeting: Meeting; onClose: () => v
         <div className="flex flex-wrap items-center gap-2">
           <CopyLink link={meeting.link} />
           {'share' in navigator && (
-            <Button onClick={share}>
+            <IconButton label={t('invite.share')} onClick={share}>
               <Share2 size={16} aria-hidden />
-              {t('invite.share')}
-            </Button>
+            </IconButton>
           )}
           <div className="ml-auto flex gap-2">
             {told ? <Close /> : <Cancel />}

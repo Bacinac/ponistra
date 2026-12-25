@@ -7,7 +7,7 @@
 ### Reading the journal
 
 1. Open {t:machine.journal}. On a server, {t:machine.journal.source} chooses the server itself or one of its guests; {t:machine.journal} on a running guest's page opens its journal directly.
-2. Each entry shows its {t:machine.journal.at} to the second, its {t:machine.journal.level}, the service and process that wrote it, and its {t:machine.journal.message}. Errors and worse are in red, warnings in plain text, the rest faded.
+2. Each entry shows its {t:machine.journal.at} to the second, its {t:machine.journal.level}, the service and process that wrote it, and its {t:machine.journal.message}. Its {t:machine.journal.level} is an icon whose tooltip names it: red for errors and worse, yellow for warnings, a grey one for the rest; the message of an error is in red, the rest faded.
 3. Where the computer or the guest started anew between two entries, {t:machine.journal.boot} stands between them.
 4. {t:machine.journal.older} reads the next page back, while there is one. With nothing written it says {t:machine.journal.none}
 

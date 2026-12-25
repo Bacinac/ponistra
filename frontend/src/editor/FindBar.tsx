@@ -181,20 +181,10 @@ export function FindBar({
       <IconButton label={t('find.next')} disabled={!total} onClick={() => go(1)}>
         <ChevronDown size={16} />
       </IconButton>
-      <IconButton
-        label={t('find.case')}
-        aria-pressed={cased}
-        onClick={() => setCased(!cased)}
-        className="aria-pressed:bg-selected aria-pressed:text-accent"
-      >
+      <IconButton label={t('find.case')} aria-pressed={cased} onClick={() => setCased(!cased)}>
         <CaseSensitive size={16} />
       </IconButton>
-      <IconButton
-        label={t('find.words')}
-        aria-pressed={words}
-        onClick={() => setWords(!words)}
-        className="aria-pressed:bg-selected aria-pressed:text-accent"
-      >
+      <IconButton label={t('find.words')} aria-pressed={words} onClick={() => setWords(!words)}>
         <WholeWord size={16} />
       </IconButton>
       {replace && (

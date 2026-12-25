@@ -6,6 +6,8 @@ import {
   CalendarClock,
   Check,
   ChevronDown,
+  Circle,
+  CirclePause,
   Copy,
   Clock,
   Ellipsis,
@@ -16,7 +18,8 @@ import {
   ArrowUpToLine,
   ClipboardList,
   ImagePlus,
-  LoaderCircle,
+  MailCheck,
+  MessageCircleQuestion,
   Pencil,
   FileDiff,
   FolderKanban,
@@ -25,6 +28,7 @@ import {
   Forward,
   GitMerge,
   History,
+  Hourglass,
   MessageSquarePlus,
   Monitor,
   PictureInPicture2,
@@ -64,6 +68,7 @@ import { getJson, postJson, upload } from './api';
 import { clipboardHeld, typedInto } from './clipboard';
 import { Cancel, Close, ConfirmDialog, Modal, NameDialog } from './dialogs';
 import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './frame';
+import { Unfold } from './headed';
 import { Splitter, useWidth } from './split';
 import { useI18n } from './i18n';
 import { Memory, useMemoryWaiting } from './memory';
@@ -96,7 +101,21 @@ import { hasScreens, toNextScreen } from './meetingWindow';
 import { useFollowed } from './followed';
 import { useTitle } from './title';
 import { lazily } from './lazily';
-import { Button, IconButton, Input, Select, TextArea } from './controls';
+import {
+  Button,
+  IconButton,
+  Input,
+  LinkButton,
+  OptionButton,
+  RowOpener,
+  Segmented,
+  Select,
+  Status,
+  type State as Standing,
+  TextArea,
+  Tile,
+  Wide,
+} from './controls';
 
 /** Above this a chat's next turn costs several times one of a fresh chat. */
 const LARGE_CONTEXT = 300_000;
@@ -240,16 +259,16 @@ interface PastRound {
 }
 
 const ASSIGNMENT_STATES = {
-  pending: 'workspace.state.new',
-  starting: 'workspace.assignment.starting',
-  started: 'workspace.assignment.started',
-  failed: 'workspace.assignment.failed',
-  working: 'workspace.state.working',
-  waiting: 'workspace.state.waiting',
-  done: 'workspace.state.done',
-  replaced: 'workspace.assignment.replaced',
-  closed: 'workspace.state.closed',
-} as const;
+  pending: ['workspace.state.new', 'off'],
+  starting: ['workspace.assignment.starting', 'busy'],
+  started: ['workspace.assignment.started', 'running'],
+  failed: ['workspace.assignment.failed', 'critical'],
+  working: ['workspace.state.working', 'busy'],
+  waiting: ['workspace.state.waiting', 'critical'],
+  done: ['workspace.state.done', 'ok'],
+  replaced: ['workspace.assignment.replaced', 'off'],
+  closed: ['workspace.state.closed', 'off'],
+} as const satisfies Record<string, readonly [MessageKey, Standing]>;
 
 interface Round {
   favorite?: string;
@@ -465,17 +484,17 @@ function pastOf({ id, title, engine }: Link): Viewed {
   };
 }
 
-const STATES: Record<Look, { label: MessageKey; look: string }> = {
-  new: { label: 'workspace.state.new', look: 'text-muted' },
-  working: { label: 'workspace.state.working', look: 'text-accent' },
-  background: { label: 'workspace.state.background', look: 'text-accent' },
-  waiting: { label: 'workspace.state.waiting', look: 'font-semibold text-danger' },
-  idle: { label: 'workspace.state.idle', look: 'text-ink' },
-  closed: { label: 'workspace.state.closed', look: 'text-muted' },
-  lost: { label: 'workspace.state.lost', look: 'text-danger' },
-  cut: { label: 'workspace.state.cut', look: 'text-danger' },
-  done: { label: 'workspace.state.done', look: 'text-ink' },
-  unreported: { label: 'workspace.state.unreported', look: 'text-danger' },
+const STATES: Record<Look, { label: MessageKey; status: Standing; icon?: LucideIcon }> = {
+  new: { label: 'workspace.state.new', status: 'off', icon: Circle },
+  working: { label: 'workspace.state.working', status: 'busy' },
+  background: { label: 'workspace.state.background', status: 'running' },
+  waiting: { label: 'workspace.state.waiting', status: 'critical', icon: MessageCircleQuestion },
+  idle: { label: 'workspace.state.idle', status: 'ok', icon: CirclePause },
+  closed: { label: 'workspace.state.closed', status: 'off' },
+  lost: { label: 'workspace.state.lost', status: 'unreachable' },
+  cut: { label: 'workspace.state.cut', status: 'critical' },
+  done: { label: 'workspace.state.done', status: 'ok' },
+  unreported: { label: 'workspace.state.unreported', status: 'warning' },
 };
 
 const COMMANDS = ['workspace', 'commands'];
@@ -486,12 +505,12 @@ const heldBack = (command: Command) =>
   !command.when &&
   (command.kind === 'say' || command.kind === 'chat');
 
-const PROGRESS: Record<Progress, { label: MessageKey; look: string }> = {
-  sent: { label: 'workspace.progress.sent', look: 'text-muted' },
-  waiting: { label: 'workspace.progress.waiting', look: 'text-muted' },
-  taken: { label: 'workspace.progress.taken', look: 'text-accent' },
-  done: { label: 'workspace.progress.done', look: 'text-ink' },
-  failed: { label: 'workspace.progress.failed', look: 'font-semibold text-danger' },
+const PROGRESS: Record<Progress, { label: MessageKey; status: Standing; icon?: LucideIcon }> = {
+  sent: { label: 'workspace.progress.sent', status: 'off', icon: Clock },
+  waiting: { label: 'workspace.progress.waiting', status: 'off', icon: CalendarClock },
+  taken: { label: 'workspace.progress.taken', status: 'running' },
+  done: { label: 'workspace.progress.done', status: 'ok' },
+  failed: { label: 'workspace.progress.failed', status: 'critical' },
 };
 
 /** What the owner keeps saying to a chat, sent at a press. */
@@ -729,15 +748,13 @@ function Pictures({ pictures }: { pictures: Pictured }) {
                     : errorMessage(each.failure, t)}
                 </span>
               )}
-              <button
-                type="button"
-                aria-label={t('workspace.removeImage')}
-                title={t('workspace.removeImage')}
+              <IconButton
+                label={t('workspace.removeImage')}
+                place="corner"
                 onClick={() => pictures.drop(each.key)}
-                className="absolute -top-1.5 -right-1.5 rounded-full border border-line bg-raised p-0.5 text-muted hover:text-ink"
               >
                 <X size={12} aria-hidden />
-              </button>
+              </IconButton>
             </li>
           ))}
         </ul>
@@ -820,7 +837,7 @@ function Line({
   compaction,
 }: {
   title: string;
-  state?: { label: string; look: string; hint?: string };
+  state?: { label: string; status: Standing; icon?: LucideIcon };
   at: string | null;
   meta?: ReactNode;
   compaction?: Compaction | null;
@@ -828,18 +845,13 @@ function Line({
   const { t } = useI18n();
   const when = useWhen();
   const shown = compaction
-    ? { label: t('workspace.state.compacting'), look: 'text-accent' }
+    ? { label: t('workspace.state.compacting'), status: 'busy' as const, icon: undefined }
     : state;
   return (
     <>
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
-        <span
-          className={`max-w-24 shrink-0 truncate rounded-full bg-panel px-2 py-0.5 text-right text-xs empty:hidden ${shown?.look ?? ''}`}
-          title={shown?.hint}
-        >
-          {shown?.label}
-        </span>
+        {shown && <Status state={shown.status} label={shown.label} icon={shown.icon} size={14} />}
         <span className="w-12 shrink-0 text-right text-xs whitespace-nowrap text-muted tabular-nums">
           {at && when(at)}
         </span>
@@ -1016,22 +1028,18 @@ function ChatButton({
   onChoose: Choose;
   children: ReactNode;
 }) {
+  // The row is dragged onto a coordinator, which the opener's own refusal would stop.
+  const dragged = { ...opener, draggable: undefined };
   return (
     <Carried session={session} title={title}>
-      <button
-        type="button"
-        {...opener}
-        // The row is dragged onto a coordinator, which the opener's own refusal would stop.
-        draggable={undefined}
+      <RowOpener
+        opener={dragged}
+        onOpen={() => onChoose(session)}
         aria-current={chosen || undefined}
-        onClick={(event) => {
-          opener.onClick(event);
-          if (!event.defaultPrevented) onChoose(session);
-        }}
         className={`${ROW} ${chosen ? 'bg-selected' : ''}`}
       >
         {children}
-      </button>
+      </RowOpener>
     </Carried>
   );
 }
@@ -1058,7 +1066,11 @@ function MemberLine({
   const line = (
     <Line
       title={member.title}
-      state={{ label: t(state.label), look: state.look, hint: member.waitingFor ?? undefined }}
+      state={{
+        label: member.waitingFor ? `${t(state.label)}: ${member.waitingFor}` : t(state.label),
+        status: state.status,
+        icon: state.icon,
+      }}
       at={member.at}
       compaction={member.compacting}
       meta={
@@ -1131,7 +1143,7 @@ function FavoriteSpend({ usage }: { usage: FavoriteUsage[] }) {
     ['output', 'workspace.spend.output'],
   ] as const;
   return (
-    <div className="overflow-x-auto pb-3">
+    <Wide className="pb-3">
       <table className="w-full text-right text-xs tabular-nums">
         <caption className="mb-2 text-left text-sm font-semibold">
           {t('workspace.favoriteTokens')}
@@ -1182,7 +1194,7 @@ function FavoriteSpend({ usage }: { usage: FavoriteUsage[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </Wide>
   );
 }
 
@@ -1230,9 +1242,11 @@ function RoundHistory({ project, onClose }: { project: Project; onClose: () => v
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <strong>{roleOf(row, t)}</strong>
                   <span>{row.engine}</span>
-                  <span className={row.error ? 'text-danger' : 'text-muted'}>
-                    {t(ASSIGNMENT_STATES[row.status])}
-                  </span>
+                  <Status
+                    state={row.error ? 'critical' : ASSIGNMENT_STATES[row.status][1]}
+                    label={t(ASSIGNMENT_STATES[row.status][0])}
+                    size={14}
+                  />
                   <Measures context={null} changes={row.changes ?? null} />
                 </div>
                 {(
@@ -1572,7 +1586,7 @@ function NewChat({
         {canSave && (
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex min-w-0 items-center gap-2 text-sm">
-              <Star size={15} aria-hidden />
+              <Star size={16} aria-hidden />
               {t('workspace.favorites')}
               <Select
                 density="compact"
@@ -1721,14 +1735,9 @@ function NewChat({
             type="submit"
             disabled={missing || started.isPending || !pictures.ready || (!round && !said.trim())}
             tone="primary"
+            busy={started.isPending && t(round ? 'workspace.openRound' : 'workspace.startChat')}
           >
-            {started.isPending ? (
-              <LoaderCircle size={16} aria-hidden className="animate-spin" />
-            ) : round ? (
-              <UsersRound size={16} aria-hidden />
-            ) : (
-              <Send size={16} aria-hidden />
-            )}
+            {round ? <UsersRound size={16} aria-hidden /> : <Send size={16} aria-hidden />}
             {t(round ? 'workspace.openRound' : 'workspace.startChat')}
           </Button>
         </div>
@@ -1803,12 +1812,7 @@ function ChatLine({
       <Line
         title={chat.title}
         state={
-          chat.open
-            ? {
-                label: t(state.label),
-                look: state.look,
-              }
-            : undefined
+          chat.open ? { label: t(state.label), status: state.status, icon: state.icon } : undefined
         }
         at={chat.at}
         meta={measured && <Measures context={chat.context} changes={chat.changes} />}
@@ -2079,15 +2083,14 @@ function ProjectSection({
           <div className="min-w-0 flex-1">
             <h2 className="ponistra-section truncate text-base">
               {closed ? (
-                <button
-                  type="button"
-                  aria-expanded={archived}
-                  onClick={() => setArchived(!archived)}
-                  className="flex min-w-0 items-center gap-1 rounded hover:text-accent"
+                <Unfold
+                  open={archived}
+                  onToggle={() => setArchived(!archived)}
+                  className="flex items-center gap-1"
                 >
                   <span className="truncate">{name}</span>
                   <span className="text-xs font-normal text-muted">{formatNumber(closed)}</span>
-                </button>
+                </Unfold>
               ) : (
                 name
               )}
@@ -2289,8 +2292,7 @@ function ProjectSection({
                 )}
                 {handing.some((each) => each.from === entry.session) && (
                   <p className="flex items-center gap-1 px-2 text-xs text-muted">
-                    <LoaderCircle size={12} aria-hidden className="animate-spin" />
-                    {t('workspace.handingOver')}
+                    <Status state="busy" label={t('workspace.handingOver')} size={14} />
                   </p>
                 )}
               </div>
@@ -2376,18 +2378,16 @@ function Questions({ session, questions }: { session: string; questions: Questio
             {asked.options.map((option) => {
               const pressed = (chosen[asked.question] ?? []).includes(option.label);
               return (
-                <button
+                <Tile
                   key={option.label}
-                  type="button"
                   aria-pressed={pressed}
                   onClick={() => choose(asked, option.label)}
-                  className="flex min-h-11 flex-col items-start rounded border border-line px-3 py-2 text-left hover:bg-hover aria-pressed:border-accent aria-pressed:bg-selected"
                 >
                   <span className="text-sm font-semibold">{option.label}</span>
                   {option.description && (
                     <span className="text-sm text-muted">{option.description}</span>
                   )}
-                </button>
+                </Tile>
               );
             })}
           </div>
@@ -2476,20 +2476,18 @@ function CopyButton({ text, className = '' }: { text: () => string; className?: 
         : 'workspace.copy',
   );
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
+    <IconButton
+      label={label}
       onClick={() =>
         void navigator.clipboard.writeText(text()).then(
           () => setDone('copied'),
           () => setDone('failed'),
         )
       }
-      className={`rounded p-1 hover:bg-hover hover:text-ink ${done === 'failed' ? 'text-danger' : 'text-muted'} ${className}`}
+      className={`${done === 'failed' ? 'text-danger!' : ''} ${className}`}
     >
       {done === 'copied' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-    </button>
+    </IconButton>
   );
 }
 
@@ -2497,11 +2495,13 @@ function CodeBlock({ node: _, ...props }: ComponentProps<'pre'> & { node?: unkno
   const shown = useRef<HTMLPreElement>(null);
   return (
     <div className="relative my-1">
-      <pre
-        ref={shown}
-        {...props}
-        className="overflow-x-auto rounded bg-surface p-2 pr-8 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0"
-      />
+      <Wide className="rounded bg-surface">
+        <pre
+          ref={shown}
+          {...props}
+          className="p-2 pr-8 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0"
+        />
+      </Wide>
       <CopyButton
         text={() => shown.current?.textContent?.replace(/\n$/, '') ?? ''}
         className="absolute top-1 right-1"
@@ -2529,9 +2529,9 @@ const MARKDOWN: Components = {
   ),
   pre: CodeBlock,
   table: ({ node: _, ...props }) => (
-    <div className="my-1 overflow-x-auto">
+    <Wide className="my-1">
       <table {...props} className="border-collapse text-xs" />
-    </div>
+    </Wide>
   ),
   th: ({ node: _, ...props }) => (
     <th {...props} className="border border-line px-2 py-1 text-left font-semibold" />
@@ -2632,16 +2632,15 @@ function PinnedBubble({ said }: { said: Exclude<Said, { role: 'harness' }> }) {
         {said.text}
       </div>
       {long && (
-        <button
-          type="button"
+        <IconButton
+          label={t(open ? 'frame.collapse' : 'frame.expand')}
+          place="accent"
           aria-expanded={open}
-          aria-label={t(open ? 'frame.collapse' : 'frame.expand')}
-          title={t(open ? 'frame.collapse' : 'frame.expand')}
           onClick={() => setOpen(!open)}
-          className="sticky top-0 flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent-hover"
+          className="sticky top-0 shrink-0"
         >
           <ChevronDown size={14} aria-hidden className={open ? 'rotate-180' : undefined} />
-        </button>
+        </IconButton>
       )}
     </li>
   );
@@ -2825,12 +2824,21 @@ function Conversation({
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex min-w-0 items-center gap-3">
         <span className="ponistra-symbol">
-          <Bot size={19} aria-hidden />
+          <Bot size={20} aria-hidden />
         </span>
         <h2 className="ponistra-section min-w-0 flex-1 truncate text-base">
           {chat.title || transcript.data?.title}
-          <span className={`ml-2 text-xs font-normal ${STATES[chat.shown].look}`}>
-            {t(chat.compacting ? 'workspace.state.compacting' : STATES[chat.shown].label)}
+          <span className="ml-2 inline-flex align-middle">
+            {chat.compacting ? (
+              <Status state="busy" label={t('workspace.state.compacting')} size={14} />
+            ) : (
+              <Status
+                state={STATES[chat.shown].status}
+                label={t(STATES[chat.shown].label)}
+                icon={STATES[chat.shown].icon}
+                size={14}
+              />
+            )}
           </span>
         </h2>
       </div>
@@ -2933,20 +2941,33 @@ function Conversation({
                 </span>
               )}
               {command.text}
-              <span
-                className={`mt-1 block text-xs ${refused(command) ? PROGRESS.failed.look : PROGRESS[command.state].look}`}
-              >
-                {command.state === 'failed' && command.error
-                  ? refusedText(command.error, t)
-                  : refused(command)
-                    ? codeText(refused(command)!, t)
-                    : t(
-                        command.state === 'done'
-                          ? 'workspace.unread'
-                          : heldBack(command)
-                            ? 'workspace.held'
-                            : PROGRESS[command.state].label,
-                      )}
+              <span className="mt-1 flex justify-end">
+                <Status
+                  state={refused(command) ? 'critical' : PROGRESS[command.state].status}
+                  icon={
+                    refused(command) || command.state === 'failed'
+                      ? undefined
+                      : command.state === 'done'
+                        ? MailCheck
+                        : heldBack(command)
+                          ? Hourglass
+                          : PROGRESS[command.state].icon
+                  }
+                  label={
+                    command.state === 'failed' && command.error
+                      ? refusedText(command.error, t)
+                      : refused(command)
+                        ? codeText(refused(command)!, t)
+                        : t(
+                            command.state === 'done'
+                              ? 'workspace.unread'
+                              : heldBack(command)
+                                ? 'workspace.held'
+                                : PROGRESS[command.state].label,
+                          )
+                  }
+                  size={14}
+                />
               </span>
             </li>
           ) : (
@@ -2964,10 +2985,17 @@ function Conversation({
                       : command.kind === 'effort'
                         ? `${t('workspace.effort')}: ${command.text}`
                         : command.text}{' '}
-              <span className={PROGRESS[command.state].look}>
-                {command.state === 'failed' && command.error
-                  ? codeText(command.error, t)
-                  : t(PROGRESS[command.state].label)}
+              <span className="inline-flex align-middle">
+                <Status
+                  state={PROGRESS[command.state].status}
+                  icon={PROGRESS[command.state].icon}
+                  label={
+                    command.state === 'failed' && command.error
+                      ? codeText(command.error, t)
+                      : t(PROGRESS[command.state].label)
+                  }
+                  size={14}
+                />
               </span>
             </li>
           ),
@@ -3045,12 +3073,9 @@ function Conversation({
                 type="submit"
                 disabled={sent.isPending || !text.trim() || !pictures.ready}
                 tone="primary"
+                busy={sent.isPending && t('workspace.send')}
               >
-                {sent.isPending ? (
-                  <LoaderCircle size={16} aria-hidden className="animate-spin" />
-                ) : (
-                  <Send size={16} aria-hidden />
-                )}
+                <Send size={16} aria-hidden />
                 <span className="sr-only sm:not-sr-only">{t('workspace.send')}</span>
               </Button>
             </div>
@@ -3271,24 +3296,24 @@ function Waiting({ known, onChoose }: { known: Map<string, Known>; onChoose: Cho
       <ul className="mt-1 flex flex-col gap-2">
         {waiting.map((chat) => (
           <li key={chat.id} className="rounded border border-line p-2">
-            <button
-              type="button"
+            <LinkButton
+              inText
               onClick={() => onChoose(chat.id)}
-              className="block w-full min-w-0 truncate text-left text-sm font-medium hover:text-accent"
+              className="block w-full truncate text-sm font-medium"
             >
               {chat.title}
               <span className="ml-2 text-xs font-normal text-muted">
                 {titled(chat.project) ?? t('workspace.general')}
               </span>
-            </button>
+            </LinkButton>
             {chat.questions?.length ? (
-              <button
-                type="button"
+              <LinkButton
+                inText
                 onClick={() => onChoose(chat.id)}
-                className="mt-1 block text-left text-sm text-danger hover:text-accent"
+                className="mt-1 block text-sm text-danger!"
               >
                 {t('workspace.questions').replace('{count}', formatNumber(chat.questions.length))}
-              </button>
+              </LinkButton>
             ) : (
               <>
                 {chat.waitingFor && <p className="mt-1 text-sm">{chat.waitingFor}</p>}
@@ -3374,15 +3399,10 @@ function Others({
   return (
     <section aria-label={t('workspace.others')} className="flex flex-col gap-6">
       <h2 className="text-sm font-semibold text-muted">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="flex items-center gap-1 rounded hover:text-accent"
-        >
+        <Unfold open={open} onToggle={() => setOpen(!open)} className="flex items-center gap-1">
           {t('workspace.others')}
           <span className="text-xs font-normal">{formatNumber(projects.length)}</span>
-        </button>
+        </Unfold>
       </h2>
       {open &&
         projects.map((project) => (
@@ -3463,11 +3483,6 @@ const VIEW_ICONS: Record<Tab, LucideIcon> = {
   spend: Gauge,
 };
 
-function ViewIcon({ tab }: { tab: Tab }) {
-  const Icon = VIEW_ICONS[tab];
-  return <Icon aria-hidden size={16} className="hidden sm:inline" />;
-}
-
 const VIEWS: Record<Tab, MessageKey> = {
   overview: 'workspace.view.overview',
   chat: 'workspace.view.chat',
@@ -3476,6 +3491,17 @@ const VIEWS: Record<Tab, MessageKey> = {
   hours: 'workspace.view.hours',
   spend: 'workspace.view.spend',
 };
+
+function Tucked({ tab }: { tab: Tab }) {
+  const { t } = useI18n();
+  const Icon = VIEW_ICONS[tab];
+  return (
+    <>
+      <Icon size={16} aria-hidden />
+      <span className="sr-only">{t(VIEWS[tab])}</span>
+    </>
+  );
+}
 
 const TerminalPanel = lazily(() => import('./Terminal'), 'TerminalPanel');
 
@@ -3710,69 +3736,63 @@ function Pult({
   const tucked = views.find((each) => TUCKED.has(each) && each === shown);
   const counted = (each: Tab) => {
     const count = each === 'overview' ? waiting : each === 'memory' ? proposals : 0;
-    return count > 0 ? (
-      <span className="text-danger tabular-nums">{formatNumber(count)}</span>
-    ) : null;
+    return count > 0 ? formatNumber(count) : undefined;
   };
+  const switcher = (
+    <div className={`flex min-w-0 items-center gap-1 ${wide ? 'mb-3' : ''}`}>
+      <Segmented
+        label={t('rail.projects')}
+        value={shown}
+        options={views
+          .filter((each) => wide || !TUCKED.has(each))
+          .map((each) => [each, t(VIEWS[each]), { icon: VIEW_ICONS[each], count: counted(each) }])}
+        onChange={setView}
+        iconsOnly={!wide}
+        className={wide ? 'min-w-0 flex-wrap' : 'min-w-0'}
+      />
+      {!wide && (
+        <Menu
+          trigger={
+            <Button aria-pressed={!!tucked} className={`ml-auto ${tucked ? 'bg-selected' : ''}`}>
+              {tucked ? (
+                <>
+                  <Tucked tab={tucked} />
+                  <ChevronDown size={14} aria-hidden />
+                </>
+              ) : (
+                <>
+                  <Ellipsis size={16} aria-hidden />
+                  <span className="sr-only">{t('workspace.view.more')}</span>
+                </>
+              )}
+              {shown !== 'memory' && proposals > 0 && (
+                <span className="text-xs text-muted tabular-nums">{counted('memory')}</span>
+              )}
+            </Button>
+          }
+        >
+          {views
+            .filter((each) => TUCKED.has(each))
+            .map((each) => (
+              <MenuItem
+                key={each}
+                icon={VIEW_ICONS[each]}
+                label={
+                  each === 'memory' && proposals > 0
+                    ? `${t(VIEWS[each])} (${formatNumber(proposals)})`
+                    : t(VIEWS[each])
+                }
+                checked={shown === each}
+                onSelect={() => setView(each)}
+              />
+            ))}
+        </Menu>
+      )}
+    </div>
+  );
   const page = (
     <div className={`flex flex-col ${wide ? 'h-full' : ''}`}>
-      <div
-        role="group"
-        aria-label={t('rail.projects')}
-        className="mb-3 flex flex-wrap items-center gap-1 rounded-2xl bg-panel p-1"
-      >
-        {views
-          .filter((each) => wide || !TUCKED.has(each))
-          .map((each) => (
-            <button
-              key={each}
-              type="button"
-              aria-pressed={shown === each}
-              onClick={() => setView(each)}
-              className={`ponistra-command inline-flex min-h-9 items-center gap-1.5 px-2 text-sm hover:bg-hover aria-pressed:bg-raised aria-pressed:font-semibold aria-pressed:text-accent aria-pressed:shadow-sm ${each === 'memory' ? 'ml-auto' : ''}`}
-            >
-              <ViewIcon tab={each} />
-              {t(VIEWS[each])}
-              {counted(each)}
-            </button>
-          ))}
-        {!wide && (
-          <Menu
-            trigger={
-              <Button aria-pressed={!!tucked} className={`ml-auto ${tucked ? 'bg-selected' : ''}`}>
-                {tucked ? (
-                  <>
-                    {t(VIEWS[tucked])}
-                    <ChevronDown size={14} aria-hidden />
-                  </>
-                ) : (
-                  <>
-                    <Ellipsis size={16} aria-hidden />
-                    <span className="sr-only">{t('workspace.view.more')}</span>
-                  </>
-                )}
-                {shown !== 'memory' && counted('memory')}
-              </Button>
-            }
-          >
-            {views
-              .filter((each) => TUCKED.has(each))
-              .map((each) => (
-                <MenuItem
-                  key={each}
-                  icon={VIEW_ICONS[each]}
-                  label={
-                    each === 'memory' && proposals > 0
-                      ? `${t(VIEWS[each])} (${formatNumber(proposals)})`
-                      : t(VIEWS[each])
-                  }
-                  checked={shown === each}
-                  onSelect={() => setView(each)}
-                />
-              ))}
-          </Menu>
-        )}
-      </div>
+      {wide && switcher}
       {(commands.isError || measured.isError) && (
         <p className="mb-2 text-sm text-danger">
           {errorMessage((commands.error ?? measured.error) as Error, t)}
@@ -3850,6 +3870,7 @@ function Pult({
         <div className="flex h-dvh flex-col bg-surface text-ink">
           <header className="flex items-center gap-2 border-b border-line px-4 py-2">
             <h1 className="flex-1 truncate text-base font-semibold">{t('rail.projects')}</h1>
+            {!wide && switcher}
             {hasScreens() && (
               <Button onClick={() => moving.mutate()} title={t('meeting.nextScreen')}>
                 <Monitor size={16} aria-hidden />
@@ -3889,6 +3910,7 @@ function Pult({
           folders={false}
           actions={
             <>
+              {!wide && switcher}
               {restart && <RestartButton restart={restart} named={named} onChoose={choose} />}
               {matchMedia('(pointer: fine)').matches && (
                 <IconButton label={t('workspace.beside')} onClick={() => setBlocked(!setAside())}>
@@ -3984,13 +4006,12 @@ function RestartButton({
               <ul className="flex flex-col gap-1 text-sm">
                 {restart.working.map((session) => (
                   <li key={session.id}>
-                    <button
-                      type="button"
+                    <OptionButton
                       onClick={() => {
                         setAsking(false);
                         onChoose(session.id);
                       }}
-                      className="flex w-full min-w-0 items-baseline gap-2 rounded px-1 text-left hover:text-accent"
+                      className="items-baseline"
                     >
                       <span className="min-w-0 truncate">
                         {session.title ?? session.name ?? session.id}
@@ -3998,10 +4019,13 @@ function RestartButton({
                       <span className="max-w-[40%] truncate text-muted">
                         {session.project === null ? session.folder : named(session.project)}
                       </span>
-                      <span className={`shrink-0 ${STATES[session.state].look}`}>
-                        {t(STATES[session.state].label)}
-                      </span>
-                    </button>
+                      <Status
+                        state={STATES[session.state].status}
+                        label={t(STATES[session.state].label)}
+                        icon={STATES[session.state].icon}
+                        size={14}
+                      />
+                    </OptionButton>
                   </li>
                 ))}
               </ul>

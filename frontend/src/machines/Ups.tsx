@@ -1,19 +1,20 @@
+import { BatteryCharging, Pencil } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button } from '../controls';
+import { Button, IconButton, type State, Status, Tip } from '../controls';
 import { Cancel, Modal, NumberField } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { unsupported, useMachineWrite, useUps } from './api';
 import type { UpsGuestState, UpsRule, UpsState } from './contract';
-import { Fact, Facts, Failure, Meter, Pill, table, useFormats, type Tone } from './parts';
+import { Fact, Facts, Failure, Meter, table, useFormats } from './parts';
 
-const GUEST_TONES: Record<UpsGuestState, Tone> = {
-  stopping: 'quiet',
+const GUEST_STATES: Record<UpsGuestState, State> = {
+  stopping: 'busy',
   stopped: 'stopped',
-  failed: 'bad',
-  starting: 'quiet',
-  started: 'ok',
-  left: 'quiet',
+  failed: 'critical',
+  starting: 'busy',
+  started: 'running',
+  left: 'off',
 };
 
 const minutes = (seconds: number) => Math.round((seconds / 60) * 10) / 10;
@@ -51,15 +52,20 @@ function UpsParts({ state }: { state: UpsState }) {
       <Headed
         heading={t('machine.ups')}
         action={
-          <Button disabled={running} onClick={() => setEditing(true)}>
-            {t('machine.ups.rule')}
-          </Button>
+          <IconButton
+            disabled={running}
+            onClick={() => setEditing(true)}
+            label={t('machine.ups.rule')}
+          >
+            <Pencil size={16} aria-hidden />
+          </IconButton>
         }
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Pill tone={state.power === 'battery' ? 'bad' : 'ok'}>
-            {t(`machine.ups.power.${state.power}`)}
-          </Pill>
+          <Status
+            state={state.power === 'battery' ? 'critical' : state.power === 'none' ? 'off' : 'ok'}
+            label={t(`machine.ups.power.${state.power}`)}
+          />
           {state.since && <span className="text-muted">{format.date(state.since)}</span>}
         </div>
         {state.devices.length > 0 && !state.cycle && (
@@ -95,12 +101,24 @@ function UpsParts({ state }: { state: UpsState }) {
                     <span className="flex flex-wrap items-center gap-1">
                       {[device.vendor, device.product].filter(Boolean).join(' ') || device.id}
                       <span className="text-xs text-muted">{device.id}</span>
-                      {device.charging && <Pill tone="quiet">{t('machine.ups.charging')}</Pill>}
-                      {device.low && <Pill tone="bad">{t('machine.ups.low')}</Pill>}
-                      {device.replace_battery && (
-                        <Pill tone="bad">{t('machine.ups.replaceBattery')}</Pill>
+                      {device.charging && (
+                        <Tip text={t('machine.ups.charging')}>
+                          <BatteryCharging aria-hidden size={14} className="text-muted" />
+                        </Tip>
                       )}
-                      {device.overload && <Pill tone="bad">{t('machine.ups.overload')}</Pill>}
+                      {(device.low || device.replace_battery || device.overload) && (
+                        <Status
+                          state="critical"
+                          size={14}
+                          label={[
+                            device.low && t('machine.ups.low'),
+                            device.replace_battery && t('machine.ups.replaceBattery'),
+                            device.overload && t('machine.ups.overload'),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        />
+                      )}
                     </span>
                   </td>
                   <td>
@@ -167,12 +185,12 @@ function Shutdown({ state }: { state: UpsState }) {
               <tr key={guest.name}>
                 <td>{guest.name}</td>
                 <td>
-                  <span className="flex flex-wrap items-center gap-2">
-                    <Pill tone={GUEST_TONES[guest.state]}>
-                      {t(`machine.ups.guest.${guest.state}`)}
-                    </Pill>
-                    {guest.error && <span className="text-sm text-danger">{guest.error}</span>}
-                  </span>
+                  <Status
+                    state={GUEST_STATES[guest.state]}
+                    label={[t(`machine.ups.guest.${guest.state}`), guest.error]
+                      .filter(Boolean)
+                      .join(': ')}
+                  />
                 </td>
               </tr>
             ))}

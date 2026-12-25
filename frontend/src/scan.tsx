@@ -1,4 +1,4 @@
-import { Camera, ImagePlus, LoaderCircle, Maximize, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, Maximize, Trash2 } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -14,7 +14,7 @@ import type { MessageKey } from './i18n/hr';
 import { runJob } from './jobs';
 import { errorMessage, type TreeNode } from './tree';
 import { useFilePicker } from './upload';
-import { Button, IconButton, Input } from './controls';
+import { Button, IconButton, Input, Status, ThumbButton, Wide } from './controls';
 
 type Point = [number, number];
 /** Top left first and on clockwise, each across and down the upright photo from 0 to 1. */
@@ -68,7 +68,7 @@ type Into =
 /** Pages photographed one after another, each with the corners the server finds on it, which
  * the user may move, made into one PDF file whose text is read (D43). */
 export function ScanDialog({ onClose, ...props }: Into & { onClose: () => void }) {
-  const { t, formatDays } = useI18n();
+  const { t, formatDays, formatNumber } = useI18n();
   const [shots, setShots] = useState<Shot[]>([]);
   const [shown, setShown] = useState<number | null>(null);
   const [title, setTitle] = useState(() => `${t('scan.title')} ${formatDays(today(), today())}`);
@@ -150,26 +150,23 @@ export function ScanDialog({ onClose, ...props }: Into & { onClose: () => void }
           />
         )}
         {shots.length > 0 && (
-          <ol aria-label={t('scan.pages')} className="flex gap-2 overflow-x-auto pb-1">
-            {shots.map((shot, index) => (
-              <li key={shot.key} className="shrink-0">
-                <button
-                  type="button"
-                  aria-label={`${t('scan.page')} ${index + 1}`}
-                  aria-current={shot.key === current?.key}
-                  onClick={() => setShown(shot.key)}
-                  className={`relative block h-20 w-16 overflow-hidden rounded border-2 ${
-                    shot.key === current?.key ? 'border-accent' : 'border-line'
-                  }`}
-                >
-                  <img src={shot.url} alt="" className="size-full object-cover" />
-                  <span className="absolute right-0 bottom-0 rounded-tl bg-raised px-1 text-xs">
-                    {index + 1}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <Wide>
+            <ol aria-label={t('scan.pages')} className="flex gap-2 pb-1">
+              {shots.map((shot, index) => (
+                <li key={shot.key} className="shrink-0">
+                  <ThumbButton
+                    current={shot.key === current?.key}
+                    badge={formatNumber(index + 1)}
+                    aria-label={`${t('scan.page')} ${formatNumber(index + 1)}`}
+                    onClick={() => setShown(shot.key)}
+                    className="h-20 w-16"
+                  >
+                    <img src={shot.url} alt="" className="size-full object-cover" />
+                  </ThumbButton>
+                </li>
+              ))}
+            </ol>
+          </Wide>
         )}
         <div className="flex flex-wrap gap-2">
           {touch && (
@@ -197,8 +194,12 @@ export function ScanDialog({ onClose, ...props }: Into & { onClose: () => void }
         {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
         <div className="flex justify-end gap-2">
           <Cancel />
-          <Button type="submit" disabled={!ready || saving} tone="primary">
-            {saving && <LoaderCircle size={16} aria-hidden className="animate-spin" />}
+          <Button
+            type="submit"
+            disabled={!ready || saving}
+            tone="primary"
+            busy={saving && t(props.attached ? 'scan.attach' : 'scan.save')}
+          >
             {t(props.attached ? 'scan.attach' : 'scan.save')}
           </Button>
         </div>
@@ -272,25 +273,19 @@ function Outline({
           </svg>
         )}
         {corners?.map(([x, y], index) => (
-          <button
+          <IconButton
+            place="handle"
             key={CORNERS[index]}
-            type="button"
-            aria-label={t(CORNERS[index])}
-            title={t(CORNERS[index])}
+            label={t(CORNERS[index])}
             style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
             onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
             onPointerMove={drag(index)}
             onKeyDown={keyed(index)}
-            className="absolute size-9 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border-2 border-accent bg-raised/60"
           />
         ))}
         {!corners && !shot.error && (
           <span className="absolute inset-0 flex items-center justify-center">
-            <LoaderCircle
-              size={32}
-              aria-label={t('scan.preparing')}
-              className="animate-spin text-accent"
-            />
+            <Status state="busy" size={18} label={t('scan.preparing')} />
           </span>
         )}
       </div>

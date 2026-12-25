@@ -1,6 +1,6 @@
-import { LoaderCircle } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { ApiError, deleteJson, getJson, postJson } from './api';
+import { LinkButton, Status } from './controls';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 
@@ -155,19 +155,15 @@ export function JobBar() {
     >
       {jobs.map(({ job, name }) => (
         <p key={job.id} className="flex items-center gap-2">
-          <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted" />
+          <Status state="busy" label={t(DOING[job.kind])} />
           <span className="truncate">
             {t(DOING[job.kind])}: {name}
             <span className="text-muted"> · {t(`job.${job.state as 'waiting' | 'running'}`)}</span>
           </span>
           {job.cancellable && (
-            <button
-              type="button"
-              onClick={() => void cancel(job)}
-              className="shrink-0 rounded px-2 py-1 font-medium text-link hover:bg-hover"
-            >
+            <LinkButton onClick={() => void cancel(job)} className="shrink-0 px-2 font-medium">
               {t('tree.cancel')}
-            </button>
+            </LinkButton>
           )}
         </p>
       ))}

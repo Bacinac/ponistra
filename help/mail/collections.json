@@ -10,12 +10,13 @@
     "collections.sentAt",
     "collections.draftedAt",
     "collections.wordsExample",
-    "collections.addTitle"
+    "collections.addTitle",
+    "collections.sendersExample"
   ],
   "describes": {
     "frontend/src/collections.tsx#Collections": "72c07b5071e2",
-    "frontend/src/collections.tsx#CollectionForm": "e313e501b3cb",
-    "frontend/src/collections.tsx#MonthRow": "083bece95822",
+    "frontend/src/collections.tsx#CollectionForm": "de1966b1aab3",
+    "frontend/src/collections.tsx#MonthRow": "adb32a6988d8",
     "frontend/src/collections.tsx#GatherDialog": "e25da8bad1f1",
     "backend/apps/collecting/views.py#_kept": "cc36d6230ef5",
     "backend/apps/collecting/views.py#month_sent": "76805068702b",

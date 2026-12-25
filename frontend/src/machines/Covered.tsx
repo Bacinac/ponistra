@@ -1,6 +1,5 @@
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
@@ -18,7 +17,7 @@ import { LastCopy, Policy, useEvery, useGuestShown, useKeeps, when } from './Bac
 import { titleOf } from './names';
 import { Failure, table, useFormats } from './parts';
 import { same } from '../same';
-import { Button, Check, Input, LinkButton, Wide } from '../controls';
+import { Button, Check, IconButton, Input, LinkButton, Status, TextLink, Wide } from '../controls';
 
 const INTERVALS = ['1h', '3h', '6h', '12h', '2d', '7d', '30d'];
 
@@ -113,9 +112,13 @@ export function CoveredList({
     <Headed
       heading={t('machine.backup.coverage')}
       action={
-        <Button disabled={locked} onClick={() => setAdding(true)}>
-          {t('machine.backup.datasetAdd')}
-        </Button>
+        <IconButton
+          disabled={locked}
+          onClick={() => setAdding(true)}
+          label={t('machine.backup.datasetAdd')}
+        >
+          <Plus size={16} aria-hidden />
+        </IconButton>
       }
     >
       <Failure error={remove.error} />
@@ -144,14 +147,13 @@ export function CoveredList({
               each.guest ? (
                 <>
                   <td>
-                    <Link
+                    <TextLink
                       {...opener}
                       to={`../guests/${encodeURIComponent(each.guest.guest)}`}
                       relative="path"
-                      className="text-link hover:underline"
                     >
                       {guestShown(each.guest.guest)}
-                    </Link>
+                    </TextLink>
                   </td>
                   <td>
                     <Policy
@@ -188,8 +190,13 @@ export function CoveredList({
                   <td>{every(each.dataset.interval ?? '')}</td>
                   <td>
                     {each.dataset.last?.error ? (
-                      <span className="text-danger" title={each.dataset.last.error}>
-                        {t('machine.backup.failed')} {format.date(each.dataset.last.tried_at)}
+                      <span className="inline-flex items-center gap-1">
+                        <Status
+                          state="critical"
+                          size={14}
+                          label={`${t('machine.backup.failed')}: ${each.dataset.last.error}`}
+                        />
+                        {format.date(each.dataset.last.tried_at)}
                       </span>
                     ) : (
                       format.date(when(each.dataset.last?.ok_at))

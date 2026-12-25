@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Lock, RefreshCw, Wifi, WifiHigh, WifiLow, WifiPen, WifiZero } from 'lucide-react';
+import { Lock, RefreshCw, Trash2, Wifi, WifiHigh, WifiLow, WifiPen, WifiZero } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -8,9 +8,9 @@ import { EVERY, read } from './api';
 import { failure } from './failure';
 import { Row, useAction } from './rows';
 import { Problem } from '../machines/parts';
-import { Button, Input, Select } from '../controls';
+import { Button, IconButton, Input, Select, Status, Tip } from '../controls';
 
-export const WIFI = ['seat', 'wifi'] as const;
+const WIFI = ['seat', 'wifi'] as const;
 
 function strength(dbm: number) {
   if (dbm >= -55) return Wifi;
@@ -48,13 +48,13 @@ function Network({
     });
   };
   const forget = (
-    <Button
-      busy={busy && doing === 'wifi/forget' && t('seat.wifi.forgetting')}
+    <IconButton
       disabled={busy}
       onClick={() => action.mutate({ path: 'wifi/forget', body: { network: network.id } })}
+      label={t('seat.wifi.forget')}
     >
-      {t('seat.wifi.forget')}
-    </Button>
+      <Trash2 size={16} aria-hidden />
+    </IconButton>
   );
 
   return (
@@ -63,14 +63,16 @@ function Network({
       name={network.name}
       state={
         network.connected
-          ? t('seat.wifi.connected')
+          ? { state: 'ok', label: t('seat.wifi.connected') }
           : network.known
-            ? t('seat.wifi.known')
+            ? { state: 'off', label: t('seat.wifi.known') }
             : undefined
       }
       marks={
         network.security !== 'open' && (
-          <Lock size={14} aria-label={t('seat.wifi.secured')} className="shrink-0 text-muted" />
+          <Tip text={t('seat.wifi.secured')} className="text-muted">
+            <Lock size={14} aria-hidden />
+          </Tip>
         )
       }
       open={open}
@@ -258,13 +260,17 @@ export function WifiSection() {
               ))}
             </Select>
           )}
-          <Button
-            disabled={scanning || !device.powered}
-            onClick={() => scan.mutate({ path: 'wifi/scan', body: { device: device.name } })}
-          >
-            <RefreshCw size={16} aria-hidden className={scanning ? 'animate-spin' : ''} />
-            {t('seat.wifi.scan')}
-          </Button>
+          {scanning ? (
+            <Status state="busy" label={t('seat.wifi.scan')} />
+          ) : (
+            <IconButton
+              disabled={!device.powered}
+              onClick={() => scan.mutate({ path: 'wifi/scan', body: { device: device.name } })}
+              label={t('seat.wifi.scan')}
+            >
+              <RefreshCw size={16} aria-hidden />
+            </IconButton>
+          )}
         </div>
       }
     >

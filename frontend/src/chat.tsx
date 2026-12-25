@@ -55,7 +55,18 @@ import { button } from './styles';
 import { errorMessage, type ListedNode } from './tree';
 import type { Person } from './mailData';
 import { SearchField } from './searchField';
-import { Button, Check, IconButton, IconLink, Input, SideButton, TextArea } from './controls';
+import {
+  Button,
+  Check,
+  IconButton,
+  IconLink,
+  Input,
+  LinkButton,
+  SideButton,
+  Status,
+  TextArea,
+  TextLink,
+} from './controls';
 
 interface Message {
   id: number;
@@ -445,15 +456,15 @@ function Linked({ text }: { text: string }) {
     index % 2 === 0 ? (
       part
     ) : (
-      <a
+      <TextLink
         key={index}
         href={part}
         target="_blank"
         rel="noopener noreferrer"
-        className="break-all text-link hover:underline"
+        className="break-all"
       >
         {part}
-      </a>
+      </TextLink>
     ),
   );
 }
@@ -603,7 +614,9 @@ function Messages({
                 <p className="text-sm break-words whitespace-pre-wrap">
                   <Said message={message} />
                   {message.edited && (
-                    <span className="ml-2 text-xs text-muted">{t('chat.edited')}</span>
+                    <span className="ml-2 inline-flex align-middle">
+                      <Status state="off" icon={Pencil} label={t('chat.edited')} size={14} />
+                    </span>
                   )}
                 </p>
               )
@@ -625,10 +638,10 @@ function Messages({
               </p>
             )}
             {onThread && message.thread.replies > 0 && (
-              <button
-                type="button"
+              <LinkButton
+                inText
                 onClick={() => onThread(message.id)}
-                className="mt-1 flex items-center gap-1.5 self-start text-xs font-medium text-accent hover:underline"
+                className="mt-1 flex items-center gap-1.5 self-start text-xs font-medium"
               >
                 <MessagesSquare size={12} aria-hidden />
                 {t('thread.count').replace('{count}', formatNumber(message.thread.replies))}
@@ -640,7 +653,7 @@ function Messages({
                     {formatNumber(message.thread.unread)}
                   </span>
                 )}
-              </button>
+              </LinkButton>
             )}
             {onThread && !readOnly && (
               <IconButton

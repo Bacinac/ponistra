@@ -166,7 +166,7 @@ def _described(found: Computer, replaced: dict) -> dict:
 def _worded(given: list[Alert]) -> list[dict]:
     """A machine's alerts, each with what it says in every language of the interface where
     Ponistra words it (`said`)."""
-    return [{**each, "said": wording.said(each)} for each in given]
+    return [{**each, "said": wording.said(each), "brief": wording.brief(each)} for each in given]
 
 
 def _code(found: Code) -> dict:

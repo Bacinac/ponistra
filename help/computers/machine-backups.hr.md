@@ -37,9 +37,9 @@
 ### Proba vraćanja
 
 1. Pravilo pod {t:machine.backup.test} pokazuje koliko se često kopije probaju.
-2. Na stranici gosta, pod {t:machine.backup}, njegova zadnja proba ({t:machine.backup.test}) kaže {t:machine.backup.test.ok} s vremenom, a za virtualni stroj i je li {t:machine.backup.test.agent} ili samo {t:machine.backup.test.running}; ili {t:machine.backup.test.failed} s razlogom koji daje poslužitelj; prije prve piše {t:machine.backup.test.none} Uz nju stoji {t:machine.backup.test.next}.
+2. Na stranici gosta, pod {t:machine.backup}, njegova zadnja proba ({t:machine.backup.test}) stoji kao datum s ikonom čiji oblačić kaže {t:machine.backup.test.ok}, a za virtualni stroj i je li {t:machine.backup.test.agent} ili samo {t:machine.backup.test.running}; ili {t:machine.backup.test.failed} s razlogom koji daje poslužitelj; prije prve piše {t:machine.backup.test.none} Uz nju stoji {t:machine.backup.test.next}.
 3. {t:machine.backup.test.run} na stranici gosta odmah proba njegovu najnoviju dobru kopiju.
-4. Neuspjela proba stoji i ispod zadnje kopije gosta ({t:machine.backup.last}) u popisu gostiju i u popisu {t:machine.backup.coverage}, a na gostu diže upozorenje dok neka proba ne prođe.
+4. Neuspjela proba stoji i kao crvena ikona uz zadnju kopiju gosta ({t:machine.backup.last}) u popisu gostiju i u popisu {t:machine.backup.coverage}, a na gostu diže upozorenje dok neka proba ne prođe.
 
 ### Prestanak kopiranja
 

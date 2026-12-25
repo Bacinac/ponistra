@@ -81,7 +81,7 @@ test('a file takes highlights, drawings and comments beside it, live, and gives 
   await expect(first.locator('[data-thread]')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Komentar na stranici' }).click();
-  await expect(page.getByText('Kliknite mjesto na stranici')).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Komentar na stranici' })).toBeVisible();
   await signature.scrollIntoViewIfNeeded();
   const signed = (await signature.boundingBox())!;
   await page.mouse.click(signed.x + signed.width + 40, signed.y);
@@ -99,7 +99,10 @@ test('a file takes highlights, drawings and comments beside it, live, and gives 
   await expect(pageAt(other, 1).getByRole('button', { name: 'Isticanje' })).toHaveCount(1);
   await expect(pageAt(other, 2).locator('[data-mark]')).toHaveCount(1);
   await pageAt(other, 1).getByRole('button', { name: 'Isticanje' }).click();
-  await other.getByRole('toolbar', { name: 'Odabrana bilješka' }).getByText('Ukloni').click();
+  await other
+    .getByRole('toolbar', { name: 'Odabrana bilješka' })
+    .getByRole('button', { name: 'Ukloni' })
+    .click();
   await expect(highlight).toHaveCount(0);
   await other.keyboard.press('Control+z');
   await expect(highlight).toHaveCount(1);

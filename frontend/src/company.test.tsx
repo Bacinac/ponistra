@@ -268,7 +268,8 @@ test('an administrator copies a folder of the file server into a company folder 
   await user.click(within(dialog).getByRole('button', { name: 'Spoji' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent).toEqual([{ address, username: 'FIRMA\\ponistra', password: 'tajna', mode: 'copy' }]);
-  await row().findByText(/Popis pročitan, čeka kopiranje · Ostaje izvan: 1/);
+  await row().findByRole('img', { name: 'Popis pročitan, čeka kopiranje' });
+  row().getByText('Ostaje izvan: 1');
 
   await choose('Popis s poslužitelja…');
   const inventory = screen.getByRole('dialog', { name: 'Popis s poslužitelja: Arhiva' });
@@ -277,7 +278,7 @@ test('an administrator copies a folder of the file server into a company folder 
   await user.click(within(inventory).getByRole('button', { name: 'Kopiraj' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(sent[1]).toEqual({ copy: true });
-  await row().findByText(/Osvježeno/);
+  await row().findByRole('img', { name: /^Osvježeno/ });
 
   await choose('Preseli u Ponistru…');
   await user.click(screen.getByRole('button', { name: 'Preseli' }));

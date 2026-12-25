@@ -21,7 +21,7 @@ Ključ pošte u sefu potpisuje Vaše poruke i otvara šifrirane poruke koje Vam 
 
 ### Otvoren ključ
 
-U otvorenoj stavci piše je li to {t:vault.mailkey.smime} ili {t:vault.mailkey.pgp}, za koje adrese vrijedi, njegov otisak i {t:vault.mailkey.expires}, odnosno {t:vault.mailkey.expired}. Pritiskom na {t:vault.mailkey.public} preuzimate javni dio, certifikat `.cer` ili ključ `.asc`, koji šaljete onima koji Vam žele pisati šifrirano.
+U otvorenoj stavci piše je li to {t:vault.mailkey.smime} ili {t:vault.mailkey.pgp}, za koje adrese vrijedi, njegov otisak i {t:vault.mailkey.expires}, a istekao ključ nosi ikonu {t:vault.mailkey.expired} uz datum. Pritiskom na {t:vault.mailkey.public} preuzimate javni dio, certifikat `.cer` ili ključ `.asc`, koji šaljete onima koji Vam žele pisati šifrirano.
 
 ## Kako radi
 

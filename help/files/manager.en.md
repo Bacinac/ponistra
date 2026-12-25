@@ -49,7 +49,7 @@ Dragging works the same way: items dragged onto the empty part of a list or onto
 
 If the destination already holds items of the same names, Ponistra asks once, {t:files.conflict}, and shows them. {t:files.conflict.skip} leaves them alone, {t:files.conflict.replace} replaces them, and {t:files.conflict.keep} keeps both, adding a number to the copy's name (plan (2).docx). The choice holds for everything transferred, in subfolders too.
 
-Between sources the server transfers, not the browser, so a transfer goes on when you close the page. Below the panes, under {t:transfers.title}, each transfer shows {t:transfers.copy} or {t:transfers.move}, the number of items, the source and the destination, a progress bar, how many files of how many have been transferred and the size transferred, and, when the choice was to skip, how many were skipped. {t:tree.cancel} stops a transfer: {t:transfers.cancelled} An ended transfer stays in the list until {t:transfers.dismiss} removes it.
+Between sources the server transfers, not the browser, so a transfer goes on when you close the page. Below the panes, under {t:transfers.title}, each transfer shows {t:transfers.copy} or {t:transfers.move}, the number of items, the source and the destination, a progress bar, how many files of how many have been transferred and the size transferred, and, when the choice was to skip, how many were skipped. The icon at the start of the row is the transfer's state, its name in the tooltip: {t:job.waiting}, {t:job.running}, {t:transfers.done}, {t:transfers.cancelled} or why it failed. {t:tree.cancel} stops a transfer, and what was already transferred stays. An ended transfer stays in the list until {t:transfers.dismiss} removes it.
 
 ### Properties
 
@@ -57,7 +57,7 @@ Between sources the server transfers, not the browser, so a transfer goes on whe
 2. The window shows {t:files.where}, for a symbolic link {t:files.link} and where it leads, the size, the date changed, {t:files.owner}, {t:files.mode} and, on a shared folder, {t:files.attributes}.
 3. For a folder, {t:files.folderSize} adds up all it holds; while it runs it reads {t:files.counting} then the size and the number of files and folders.
 4. For a file, {t:files.checksum} computes its SHA-256 as a job in the background, {t:job.checksum}; while it runs it reads {t:files.summing}
-5. Where the source allows, the boxes for {t:files.mode.owner}, {t:files.mode.group} and {t:files.mode.others} under {t:files.mode.read}, {t:files.mode.write} and {t:files.mode.run} change the permissions; {t:tree.save} writes them. UID and GID with {t:files.changeOwner} change the owner and group.
+5. Where the source allows, the boxes for {t:files.mode.owner}, {t:files.mode.group} and {t:files.mode.others} under {t:files.mode.read}, {t:files.mode.write} and {t:files.mode.run} change the permissions; {t:tree.save} writes them. {t:files.uid} and {t:files.gid} with {t:files.changeOwner} change the owner and group.
 
 ### Bookmarks
 

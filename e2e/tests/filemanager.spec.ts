@@ -55,7 +55,7 @@ test('Files: a typed address, search by name, properties with a checksum, a book
   await expect(row).toBeVisible();
 
   const address = pane.getByRole('navigation', { name: 'Adresa' });
-  await address.getByRole('button', { name: 'Upiši put' }).focus();
+  await pane.getByRole('button', { name: 'Upiši put' }).focus();
   await page.keyboard.press('Enter');
   const typed = pane.getByRole('textbox', { name: 'Adresa' });
   await expect(typed).toHaveValue(`/${folder}`);

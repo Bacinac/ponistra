@@ -13,9 +13,9 @@
     "mail.to"
   ],
   "describes": {
-    "frontend/src/mail.tsx#Reader": "d1cded6014fa",
+    "frontend/src/mail.tsx#Reader": "78d025c4f4e0",
     "frontend/src/mail.tsx#Attachments": "acfaad930023",
-    "frontend/src/mail.tsx#InvitationCard": "ca6b876e219f",
+    "frontend/src/mail.tsx#InvitationCard": "6382b438e84b",
     "frontend/src/mailBody.tsx#HtmlBody": "b340f39a1ff6",
     "backend/apps/mail/views.py#message": "eed00eaa449f",
     "backend/apps/mail/views.py#images": "fc227922d5f4",

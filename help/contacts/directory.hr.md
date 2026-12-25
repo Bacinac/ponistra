@@ -8,7 +8,7 @@ Kolege iz imenika organizacije dodajete u svoje kontakte, a njihovi se podaci iz
 
 1. U kontaktima, u izborniku stranice, odaberite {t:contacts.colleague} Isto se otvara gumbom {t:contacts.searchDirectory} ispod popisa kad u traženje kontakata upišete barem dva slova.
 2. U polje {t:contacts.colleagueSearch} upišite početak imena ili prezimena.
-3. Uz pronađenu osobu pritisnite {t:contacts.add}. Kolega postaje kontakt i odmah se otvara. Uz kolegu koji je već u vašim kontaktima stoji {t:contacts.open}.
+3. Uz pronađenu osobu pritisnite ikonu {t:contacts.add}. Kolega postaje kontakt i odmah se otvara. Uz kolegu koji je već u vašim kontaktima stoji ikona {t:contacts.open}.
 
 ### Kolega u kontaktima
 

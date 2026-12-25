@@ -2,12 +2,9 @@
   "order": 30,
   "audience": "everyone",
   "covers": [],
-  "quiet": [
-    "contacts.colleagueNote",
-    "contacts.directoryNote"
-  ],
+  "quiet": [],
   "describes": {
-    "frontend/src/contacts.tsx#ColleaguesDialog": "3453a1197d39",
+    "frontend/src/contacts.tsx#ColleaguesDialog": "61668941016e",
     "backend/apps/contacts/views.py#colleagues": "d19689e93c4b",
     "backend/apps/mail/activesync/directory.py#directories": "d2e4a5a3772c",
     "backend/apps/contacts/directory.py#met": "46e0d1dfd379",

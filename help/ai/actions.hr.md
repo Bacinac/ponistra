@@ -18,8 +18,8 @@ Radnje su gotovi zahvati nad tekstom, tablicom ili cijelim dokumentom, od kojih 
 
 ### Tijek i poništavanje
 
-1. Dok radnja traje, na dnu stranice stoji njezin naziv, a dok Claude piše i {t:run.writing}
-2. Pritisnite {t:run.stop} da Claude stane nakon koraka na kojem jest. Do tada gumb prikazuje: {t:run.stopping}
+1. Dok radnja traje, na dnu stranice stoji njezin naziv, a dok Claude piše, ikona koja se vrti uz njega je {t:run.writing}
+2. Pritisnite {t:run.stop} da Claude stane nakon koraka na kojem jest. Do tada se gumb zove {t:run.stopping}
 3. Kad radnja završi, piše {t:run.done} ili {t:run.stopped} s nazivom radnje.
 4. Pritisnite {t:run.undo} da vratite sve što je radnja promijenila.
 

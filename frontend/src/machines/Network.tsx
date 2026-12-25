@@ -1,6 +1,6 @@
-import { Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -25,7 +25,7 @@ import { Pair } from './Pair';
 import { card, Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
 import { useSlots } from './slots';
 import { same } from '../same';
-import { Button, Check, IconButton, Input } from '../controls';
+import { Button, Check, IconButton, Input, TextLink } from '../controls';
 
 /** The machine's own network: what it is, and a change put on trial that undoes itself unless it
  * is confirmed from where the machine is reachable after it. While a site's model runs it, the
@@ -66,28 +66,20 @@ export function Network() {
       <Headed
         heading={t('machine.network.machine')}
         action={
-          <Button
+          <IconButton
             disabled={!network.data || !!network.data.pending || !!held}
             onClick={() => setEditing(true)}
+            label={t('machine.network.change')}
           >
-            {t('machine.network.change')}
-          </Button>
+            <Pencil size={16} aria-hidden />
+          </IconButton>
         }
       >
         <Loaded query={network}>
           {(state) => (
             <Summary
               state={state}
-              site={
-                held &&
-                (sitePage ? (
-                  <Link to={sitePage()} className="font-medium text-link hover:underline">
-                    {held}
-                  </Link>
-                ) : (
-                  held
-                ))
-              }
+              site={held && (sitePage ? <TextLink to={sitePage()}>{held}</TextLink> : held)}
             />
           )}
         </Loaded>
@@ -210,12 +202,7 @@ function Trial({ state }: { state: NetworkState }) {
         {!here && (
           <p className="text-sm">
             {t('machine.network.reach')}{' '}
-            <a
-              href={`https://${pending.reach}/network`}
-              className="font-medium text-link hover:underline"
-            >
-              {pending.reach}
-            </a>
+            <TextLink href={`https://${pending.reach}/network`}>{pending.reach}</TextLink>
           </p>
         )}
         <Failure error={confirm.error ?? revert.error} />
@@ -443,13 +430,14 @@ function NetworkForm({
             );
           })}
           <div>
-            <Button
+            <IconButton
               onClick={() =>
                 setVlans([...vlans, { id: '', bridge: true, address: drafted({ mode: 'none' }) }])
               }
+              label={t('machine.network.vlanAdd')}
             >
-              {t('machine.network.vlanAdd')}
-            </Button>
+              <Plus size={16} aria-hidden />
+            </IconButton>
           </div>
         </fieldset>
         {ports.some((link) => link.mac !== uplink) && (

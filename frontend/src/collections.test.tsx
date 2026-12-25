@@ -91,15 +91,14 @@ test('a collection is made with consent to recognise bills, and its month is sen
     currency: 'EUR',
   });
   expect(screen.getByText('Uzeto: 2 · Nije račun: 1')).toBeTruthy();
-  expect(screen.getByText('Nije poslano')).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Nije poslano' })).toBeTruthy();
   await page.user.click(screen.getByRole('button', { name: 'Pošalji sada' }));
   await waitFor(() => expect(asked).toEqual(['7/3']));
 
   await page.user.click(screen.getByRole('button', { name: /listopad 2026/ }));
   expect(await screen.findByText('5,48 USD')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Bez datoteke' }).getAttribute('href')).toBe(
-    '/mail/3/41',
-  );
+  expect(screen.getByRole('img', { name: 'Bez datoteke' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Poruka' }).getAttribute('href')).toBe('/mail/3/41');
   const converted = screen.getByLabelText('Iznos u valuti zbirke OpenAI');
   expect((converted as HTMLInputElement).value).toBe('4,71');
   await page.user.clear(converted);

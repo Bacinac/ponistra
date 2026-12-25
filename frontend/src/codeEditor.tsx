@@ -17,7 +17,7 @@ import { ApiError } from './api';
 import { useI18n } from './i18n';
 import { look, PHRASES, style } from './TextView';
 import { errorMessage } from './tree';
-import { Button } from './controls';
+import { Button, Status } from './controls';
 
 export interface Opened {
   path: string;
@@ -174,13 +174,11 @@ export function CodeEditor({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-2 py-1">
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{path}</span>
-        <span className="text-xs text-muted">
-          {dirty
-            ? t('workspace.files.unsaved')
-            : writing.isSuccess
-              ? t('workspace.files.saved')
-              : ''}
-        </span>
+        {dirty ? (
+          <Status state="warning" label={t('workspace.files.unsaved')} />
+        ) : (
+          writing.isSuccess && <Status state="ok" label={t('workspace.files.saved')} />
+        )}
         <Button disabled={!dirty || writing.isPending} onClick={() => save()} tone="primary">
           <Save size={14} aria-hidden />
           {t('workspace.files.save')}

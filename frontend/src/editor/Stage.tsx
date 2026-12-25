@@ -82,7 +82,7 @@ export function useShows(
 }
 
 /** How large an element is, as it changes. */
-export function useBox(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
+function useBox(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
   const [box, setBox] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const element = ref.current!;

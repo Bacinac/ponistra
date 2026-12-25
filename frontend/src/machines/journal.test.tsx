@@ -170,7 +170,7 @@ test("shows a guest's failed restore test beside its last copy and tests again o
     'POST /api/v1/backup/test': () => ({ status: 202, body: { action: 'backup.test' } }),
   };
   show(<GuestBackup guest={GUEST} />);
-  expect(await screen.findByText('the guest stopped within 30 s')).toBeTruthy();
+  expect(await screen.findByRole('img', { name: /the guest stopped within 30 s/ })).toBeTruthy();
   expect(screen.getByText('Restore test')).toBeTruthy();
   expect(screen.getByText('Next test')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Test restore' }));

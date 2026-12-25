@@ -1,3 +1,4 @@
+import { TextLink } from '../controls';
 import { useI18n } from '../i18n';
 import type { Door } from './data';
 
@@ -15,15 +16,15 @@ export function Doors({ doors }: { doors: Door[] | undefined }) {
           <span key={`${each.port}/${each.protocol}`} className="whitespace-nowrap">
             {index > 0 && ' · '}
             {each.address && !udp ? (
-              <a
+              <TextLink
                 href={`${each.scheme || 'http'}://${at}`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-link hover:underline"
+                className="font-mono"
                 onClick={(event) => event.stopPropagation()}
               >
                 {at}
-              </a>
+              </TextLink>
             ) : (
               <span className="font-mono">
                 {each.address ? at : `:${each.port}`}

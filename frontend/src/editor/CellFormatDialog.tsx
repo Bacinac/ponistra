@@ -47,8 +47,7 @@ export function CellFormatDialog({ view, onClose }: { view: EditorView; onClose:
           />
         </label>
         <p className="text-sm text-muted">
-          {t('cellFormat.hint')} {t('cellFormat.examples')}{' '}
-          <span className="font-mono">{examples.join(' · ')}</span>
+          {t('cellFormat.examples')} <span className="font-mono">{examples.join(' · ')}</span>
         </p>
         <div className="flex justify-end gap-2">
           <Cancel />

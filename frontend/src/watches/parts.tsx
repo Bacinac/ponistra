@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
+import { Status } from '../controls';
 import { table } from '../machines/parts';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { PageHead } from '../pageHead';
@@ -13,7 +14,7 @@ import {
   useChanged,
   useRemoved,
   useSaid,
-  useStateWords,
+  useWatchSaid,
   watchError,
   type Opened,
   type Outage,
@@ -31,8 +32,8 @@ export function WatchHead({
   back: string;
   onEdit: () => void;
 }) {
-  const { t, formatDate } = useI18n();
-  const words = useStateWords();
+  const { t } = useI18n();
+  const said = useWatchSaid();
   const navigate = useNavigate();
   const changed = useChanged();
   const removed = useRemoved();
@@ -43,14 +44,7 @@ export function WatchHead({
     <div className="flex flex-col gap-1">
       <PageHead
         title={watch.name}
-        state={
-          <span
-            className={`text-sm ${watch.state === 'down' ? 'text-danger' : watch.state === 'up' ? 'text-accent' : 'text-muted'}`}
-          >
-            {words(watch)}
-            {watch.since && ` · ${t('watches.since')} ${formatDate(watch.since)}`}
-          </span>
-        }
+        state={<Status {...said(watch)} />}
         menu={edit}
         actions={
           <ActionsMenu>

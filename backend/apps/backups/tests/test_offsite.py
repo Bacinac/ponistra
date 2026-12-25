@@ -443,7 +443,7 @@ def test_the_copy_is_late_once_a_snapshot_waits_too_long_or_the_mirror_fails(fak
 def test_the_health_reports_the_offsite_copy(admin, fake, settings, tmp_path):
     settings.CONVERTER_URL = settings.PRINTER_URL = settings.OCR_URL = "http://127.0.0.1:9"
     (tmp_path / "repository").mkdir()
-    assert admin.get("/api/health").json()["offsite"] == {"locked": offsite.LOCKED, "setting": None}
+    assert admin.get("/api/health").json()["offsite"] == {"setting": None}
     configured()
     described = admin.get("/api/health").json()["offsite"]["setting"]
     assert (described["bucket"], described["hint"], described["protected"]) == (

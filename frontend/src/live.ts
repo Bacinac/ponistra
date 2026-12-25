@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { heardRelease } from './release';
 
 /** A colleague ringing the user into a meeting. */
-export interface Ringing {
+interface Ringing {
   id: number;
   meeting: string;
   title: string;
@@ -58,7 +58,7 @@ export function waitingIn(summary: Summary): number {
 }
 
 /** A guest waiting at the door of a meeting the user is in (S2-2). */
-export interface Waiting {
+interface Waiting {
   id: number;
   meeting: string;
   name: string;

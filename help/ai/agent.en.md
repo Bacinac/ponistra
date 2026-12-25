@@ -11,7 +11,7 @@ The agent is a conversation with Claude beside the open document: each instructi
 3. Type the instruction and press {k:Enter} or {t:agent.send}. A new line in the instruction comes with {k:Shift-Enter}.
 4. While Claude works, press {t:run.stop} for it to stop after the step it is on.
 5. When Claude offers answers to how the instruction is meant, press the one that holds.
-6. Press {t:agent.undo} under a step to take back everything that step changed. The step then reads {t:agent.undone}.
+6. Press {t:agent.undo} under a step to take back everything that step changed. The step then carries the icon {t:agent.undone}.
 7. Press {t:agent.new} to start the conversation afresh, without the earlier steps.
 
 ### Analysing a table

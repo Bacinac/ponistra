@@ -12,10 +12,10 @@ You can connect a company folder to a folder on your network's file server, as a
 
 ### A copy
 
-1. After connecting, Ponistra reads the list, and beside the folder it says {t:fileServer.reading} and then {t:fileServer.read}.
+1. After connecting, Ponistra reads the list, and the state icon beside the folder says in its tooltip {t:fileServer.reading} and then {t:fileServer.read}.
 2. Choose {t:fileServer.inventory} and in the dialog {t:fileServer.inventoryTitle} check the {t:fileServer.files}, {t:fileServer.folders}, {t:fileServer.size} and {t:fileServer.free}.
-3. Press {t:fileServer.copy}. While it runs, it says {t:fileServer.copying} and how many files are copied.
-4. When you want to work only in Ponistra, choose {t:fileServer.move} and confirm with {t:fileServer.moveAction} in the dialog {t:fileServer.moveTitle} While it runs, the folder shows {t:fileServer.moving}
+3. Press {t:fileServer.copy}. While it runs, the state is {t:fileServer.copying}, with how many files are copied beside it.
+4. When you want to work only in Ponistra, choose {t:fileServer.move} and confirm with {t:fileServer.moveAction} in the dialog {t:fileServer.moveTitle} While it runs, the state icon beside the folder says in its tooltip {t:fileServer.moving}
 
 ### Upkeep
 
@@ -25,7 +25,7 @@ You can connect a company folder to a folder on your network's file server, as a
 
 ## How it works
 
-In the mode {t:fileServer.mode.copy} the folder on the server stays the original, and the copy in Ponistra is only read. Ponistra reads it again every five minutes, and beside the folder it says {t:fileServer.ready} with the time of the last reading. Moving takes the last changes, after which the folder is edited only in Ponistra and the server is no longer followed.
+In the mode {t:fileServer.mode.copy} the folder on the server stays the original, and the copy in Ponistra is only read. Ponistra reads it again every five minutes, and the state beside the folder is {t:fileServer.ready} with the time of the last reading. Moving takes the last changes, after which the folder is edited only in Ponistra and the server is no longer followed.
 
 In the mode {t:fileServer.mode.inbox} Ponistra moves arriving files into the company folder about every thirty seconds and deletes them from the server. Beside the folder it says {t:fileServer.taken} and the number of files taken.
 

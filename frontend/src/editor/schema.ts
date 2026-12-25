@@ -32,7 +32,7 @@ export const LISTS = DEFS.list.enum;
 export type ListKind = (typeof LISTS)[number];
 
 /** How deep the contents list headings by default, as Word's do. */
-export const CONTENTS_DEPTH = spec.nodes.contents.attrs.depth.default;
+const CONTENTS_DEPTH = spec.nodes.contents.attrs.depth.default;
 
 export const NOTES = DEFS.note.enum;
 
@@ -78,7 +78,7 @@ function stopsIn(element: HTMLElement): TabStop[] | null {
 }
 
 /** Values a page fills in where a field stands in its header or footer. */
-export const FIELDS = DEFS.field.enum;
+const FIELDS = DEFS.field.enum;
 export type FieldKind = (typeof FIELDS)[number];
 
 function fieldOf(value: string | undefined): FieldKind {
@@ -432,7 +432,7 @@ function point(value: unknown): { row: string; col: string } | null {
   return typeof row === 'string' && typeof col === 'string' ? { row, col } : null;
 }
 
-export function chartRangeOf(value: unknown): ChartRange | null {
+function chartRangeOf(value: unknown): ChartRange | null {
   if (typeof value !== 'object' || value === null) return null;
   const range = value as Record<string, unknown>;
   const from = point(range.from);

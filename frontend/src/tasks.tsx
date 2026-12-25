@@ -12,7 +12,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { MiniMonth } from './calendar';
 import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
@@ -21,7 +21,7 @@ import { Cancel, Modal } from './dialogs';
 import { Frame, Loaded, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { errorMessage } from './tree';
-import { Button, Check, IconButton, Input } from './controls';
+import { Button, Check, IconButton, Input, RowOpener, TextLink } from './controls';
 import { TOUCH } from './styles';
 
 export const TASKS = ['tasks'] as const;
@@ -159,23 +159,22 @@ export function TaskDialog({
         {source && (
           <p className="text-sm text-muted">
             {t(`tasks.from.${source.kind}`)}:{' '}
-            <Link to={source.link} className="text-link hover:underline" onClick={onClose}>
+            <TextLink to={source.link} onClick={onClose}>
               {source.label || source.link}
-            </Link>
+            </TextLink>
           </p>
         )}
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {task && (
-            <Button
+            <IconButton
+              label={t('tasks.delete')}
               onClick={() => remove.mutate(undefined, { onSuccess: onClose })}
               disabled={remove.isPending}
-              tone="danger"
               className="mr-auto"
             >
-              <Trash2 size={16} aria-hidden />
-              {t('tasks.delete')}
-            </Button>
+              <Trash2 size={18} aria-hidden className="text-danger" />
+            </IconButton>
           )}
           <Cancel />
           <Button type="submit" disabled={save.isPending || unchanged} tone="primary">
@@ -213,31 +212,25 @@ function TaskRow({
         aria-label={`${t('tasks.done')}: ${task.text}`}
         className="size-4 shrink-0"
       />
-      <button
-        type="button"
-        {...opener}
-        onClick={(event) => {
-          opener.onClick(event);
-          if (!event.defaultPrevented) onOpen(task);
-        }}
-        className="flex min-w-0 flex-1 flex-col text-left hover:underline"
-      >
-        <span className={`truncate text-sm ${task.done ? 'text-muted line-through' : ''}`}>
-          {task.text}
-        </span>
-        {(task.due || task.source) && (
-          <span className="flex items-center gap-1 truncate text-xs text-muted">
-            {task.due && (
-              <span className={`inline-flex items-center gap-1 ${overdue ? 'text-danger' : ''}`}>
-                <CalendarDays size={12} aria-hidden />
-                {formatDate(task.due)}
-              </span>
-            )}
-            {task.due && task.source && <span>·</span>}
-            {task.source && <span className="truncate">{task.source.label}</span>}
+      <RowOpener opener={opener} onOpen={() => onOpen(task)} className="hover:underline">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className={`truncate text-sm ${task.done ? 'text-muted line-through' : ''}`}>
+            {task.text}
           </span>
-        )}
-      </button>
+          {(task.due || task.source) && (
+            <span className="flex items-center gap-1 truncate text-xs text-muted">
+              {task.due && (
+                <span className={`inline-flex items-center gap-1 ${overdue ? 'text-danger' : ''}`}>
+                  <CalendarDays size={12} aria-hidden />
+                  {formatDate(task.due)}
+                </span>
+              )}
+              {task.due && task.source && <span>·</span>}
+              {task.source && <span className="truncate">{task.source.label}</span>}
+            </span>
+          )}
+        </span>
+      </RowOpener>
     </>
   );
 }
@@ -366,7 +359,7 @@ function List({ tasks }: { tasks: Task[] }) {
         {tasks.length === 0 && (
           <p className="ponistra-card flex items-center gap-3 p-5 text-sm text-muted">
             <span className="ponistra-symbol">
-              <ListTodo size={19} aria-hidden />
+              <ListTodo size={18} aria-hidden />
             </span>
             {t('tasks.none')}
           </p>
@@ -384,7 +377,7 @@ function List({ tasks }: { tasks: Task[] }) {
                 <h2 className="ponistra-section flex items-center gap-3 border-b border-line pb-3">
                   <span className="ponistra-symbol">
                     <Icon
-                      size={19}
+                      size={18}
                       aria-hidden
                       className={key === 'overdue' ? 'text-danger' : ''}
                     />
@@ -427,7 +420,7 @@ export function TasksTile() {
     <section aria-labelledby={heading} className="ponistra-card flex flex-col gap-2 p-4">
       <div className="flex items-center gap-2 px-2">
         <span className="ponistra-symbol">
-          <ListChecks size={19} aria-hidden />
+          <ListChecks size={18} aria-hidden />
         </span>
         <h2 id={heading} className="ponistra-section">
           {t('tasks.due.title')}
@@ -435,13 +428,13 @@ export function TasksTile() {
         <IconButton label={t('tasks.new')} onClick={() => setDialog({})}>
           <Plus size={16} aria-hidden />
         </IconButton>
-        <Link
+        <TextLink
           to="/tasks"
-          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm text-link hover:underline`}
+          className={`${TOUCH} ml-auto flex items-center gap-0.5 rounded text-sm`}
         >
           {t('tasks.title')}
           <ChevronRight size={16} aria-hidden />
-        </Link>
+        </TextLink>
       </div>
       {tasks.isPending ? (
         <Loading />

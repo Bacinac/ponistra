@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { deleteJson, getJson, postJson } from './api';
 import { useVisitor } from './auth';
@@ -7,7 +7,7 @@ import { formatSize } from './explorer';
 import type { FileSource } from './files';
 import { useI18n } from './i18n';
 import { codeText } from './tree';
-import { IconButton } from './controls';
+import { IconButton, Status, type State } from './controls';
 
 /** What a name the target already holds becomes, one answer for the whole transfer. */
 export type Conflict = 'skip' | 'replace' | 'keep';
@@ -159,13 +159,7 @@ function Shown({ transfer, onDismiss }: { transfer: Transfer; onDismiss: () => v
   return (
     <li className="flex flex-col gap-1 rounded-md border border-line px-3 py-2 text-sm">
       <div className="flex min-w-0 items-center gap-2">
-        {going ? (
-          <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted" />
-        ) : transfer.state === 'done' ? (
-          <Check aria-hidden className="size-4 shrink-0 text-accent" />
-        ) : (
-          <CircleAlert aria-hidden className="size-4 shrink-0 text-danger" />
-        )}
+        <Status {...stateOf(transfer, t)} />
         <span className="shrink-0 font-medium">
           {t(transfer.move ? 'transfers.move' : 'transfers.copy')}
         </span>
@@ -177,13 +171,12 @@ function Shown({ transfer, onDismiss }: { transfer: Transfer; onDismiss: () => v
         </span>
         <div className="flex-1" />
         {going && transfer.cancellable && (
-          <button
-            type="button"
+          <IconButton
+            label={t('tree.cancel')}
             onClick={() => void deleteJson(`/api/jobs/${transfer.id}`)}
-            className="shrink-0 rounded px-2 py-1 font-medium text-link hover:bg-hover"
           >
-            {t('tree.cancel')}
-          </button>
+            <X size={14} aria-hidden />
+          </IconButton>
         )}
         {!going && (
           <IconButton label={t('transfers.dismiss')} onClick={onDismiss}>
@@ -211,15 +204,26 @@ function Shown({ transfer, onDismiss }: { transfer: Transfer; onDismiss: () => v
           {going && progress.at && ` · ${progress.at}`}
         </p>
       )}
-      {transfer.state === 'waiting' && <p className="text-muted">{t('job.waiting')}</p>}
-      {transfer.state === 'failed' && (
-        <p role="alert" className="text-danger">
-          {codeText(transfer.error ?? 'unexpected', t)}
-        </p>
-      )}
-      {transfer.state === 'cancelled' && <p className="text-muted">{t('transfers.cancelled')}</p>}
     </li>
   );
+}
+
+function stateOf(
+  transfer: Transfer,
+  t: ReturnType<typeof useI18n>['t'],
+): { state: State; label: string } {
+  switch (transfer.state) {
+    case 'waiting':
+      return { state: 'busy', label: t('job.waiting') };
+    case 'running':
+      return { state: 'busy', label: t('job.running') };
+    case 'done':
+      return { state: 'ok', label: t('transfers.done') };
+    case 'cancelled':
+      return { state: 'stopped', label: t('transfers.cancelled') };
+    case 'failed':
+      return { state: 'critical', label: codeText(transfer.error ?? 'unexpected', t) };
+  }
 }
 
 /** The queue of transfers: those under way with how far they have come, and those ended

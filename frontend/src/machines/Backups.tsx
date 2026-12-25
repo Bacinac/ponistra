@@ -1,6 +1,6 @@
-import { ArchiveRestore, Trash2 } from 'lucide-react';
+import { ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
@@ -23,10 +23,10 @@ import type { BackupStatus, Copy, Coverage, Guest, Keep } from './contract';
 import { RuleForm, useTestEvery } from './BackupRule';
 import { CoveredList, DatasetName, Exception } from './Covered';
 import { shown } from './names';
-import { amount, Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
+import { amount, Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
-import { Button, Input, Wide } from '../controls';
+import { Button, IconButton, Input, Status, TextLink, Tip, Wide } from '../controls';
 
 /** Go's zero time, which the agent sends for a moment that has not come yet. */
 export const when = (iso: string | undefined) =>
@@ -103,28 +103,35 @@ export function LastCopy({
   const last = coverage.last;
   if (last?.error) {
     return (
-      <span className="text-danger" title={last.error}>
-        {t('machine.backup.failed')} {format.date(last.tried_at)}
+      <span className="inline-flex items-center gap-1">
+        <Status state="critical" size={14} label={`${t('machine.backup.failed')}: ${last.error}`} />
+        {format.date(last.tried_at)}
       </span>
     );
   }
   if (when(last?.ok_at)) {
     return (
-      <>
+      <span className="inline-flex items-center gap-1">
         {format.date(last!.ok_at)}
         {tested && coverage.test && !coverage.test.ok && (
-          <span className="block text-xs text-danger" title={coverage.test.error}>
-            {t('machine.backup.test.failed')}
-          </span>
+          <Status
+            state="critical"
+            size={14}
+            label={[t('machine.backup.test.failed'), coverage.test.error]
+              .filter(Boolean)
+              .join(': ')}
+          />
         )}
-      </>
+      </span>
     );
   }
   if (coverage.waiting) {
     return (
-      <span className="text-muted" title={coverage.waiting}>
-        {t('machine.backup.waiting')}
-      </span>
+      <Status
+        state="busy"
+        size={14}
+        label={`${t('machine.backup.waiting')}: ${coverage.waiting}`}
+      />
     );
   }
   return <>—</>;
@@ -138,23 +145,30 @@ function TestOutcome({ coverage }: { coverage: Coverage }) {
   if (!test) return <span className="text-muted">{t('machine.backup.test.none')}</span>;
   if (!test.ok) {
     return (
-      <>
-        <span className="text-danger">
-          {t('machine.backup.test.failed')} {format.date(test.at)}
-        </span>
-        {test.error && <span className="block text-xs text-danger">{test.error}</span>}
-      </>
+      <span className="inline-flex items-center gap-1">
+        <Status
+          state="critical"
+          size={14}
+          label={[t('machine.backup.test.failed'), test.error].filter(Boolean).join(': ')}
+        />
+        {format.date(test.at)}
+      </span>
     );
   }
   return (
-    <>
-      {t('machine.backup.test.ok')} {format.date(test.at)}
-      {test.confirmed_by && (
-        <span className="ml-2 text-xs text-muted">
-          {t(`machine.backup.test.${test.confirmed_by}`)}
-        </span>
-      )}
-    </>
+    <span className="inline-flex items-center gap-1">
+      <Status
+        state="ok"
+        size={14}
+        label={[
+          t('machine.backup.test.ok'),
+          test.confirmed_by && t(`machine.backup.test.${test.confirmed_by}`),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      />
+      {format.date(test.at)}
+    </span>
   );
 }
 
@@ -258,14 +272,14 @@ function BackupParts({ status }: { status: BackupStatus }) {
             )}
             <Fact label="machine.backup.lastRun">
               {status.running ? (
-                <Pill tone="quiet">{t('machine.backup.running')}</Pill>
+                <Status state="busy" label={t('machine.backup.running')} />
               ) : status.run ? (
-                <>
+                <span className="inline-flex items-center gap-1">
                   {format.date(status.run.finished_at ?? status.run.started_at)}
                   {status.run.error && (
-                    <span className="block text-xs text-danger">{status.run.error}</span>
+                    <Status state="critical" size={14} label={status.run.error} />
                   )}
-                </>
+                </span>
               ) : (
                 '—'
               )}
@@ -370,8 +384,12 @@ export function Policy({
   const { t } = useI18n();
   return (
     <span className="flex flex-wrap items-center gap-2">
-      {error ? <span className="text-danger">{error}</span> : <span>{said || '—'}</span>}
-      {exception && <Pill tone="quiet">{t('machine.backup.exception')}</Pill>}
+      {error ? <Status state="critical" label={error} /> : <span>{said || '—'}</span>}
+      {exception && (
+        <Tip text={t('machine.backup.exception')}>
+          <Pencil aria-hidden size={14} className="text-muted" />
+        </Tip>
+      )}
     </span>
   );
 }
@@ -404,12 +422,13 @@ export function GuestBackup({ guest }: { guest: Guest }) {
                       {t('machine.backup.test.run')}
                     </Button>
                   )}
-                  <Button
+                  <IconButton
                     disabled={olderKeep(coverage.snapshots)}
                     onClick={() => setExcepting(true)}
+                    label={t('machine.backup.exceptionEdit')}
                   >
-                    {t('machine.backup.exceptionEdit')}
-                  </Button>
+                    <Pencil size={16} aria-hidden />
+                  </IconButton>
                 </div>
               )
             }
@@ -540,13 +559,9 @@ function CopyList({ guest }: { guest?: string }) {
                             {format.date(copy.time)}
                           </span>
                         ) : (
-                          <Link
-                            {...opener}
-                            to={`copies/${encodeURIComponent(copy.id)}`}
-                            className="text-link hover:underline"
-                          >
+                          <TextLink {...opener} to={`copies/${encodeURIComponent(copy.id)}`}>
                             {format.date(copy.time)}
-                          </Link>
+                          </TextLink>
                         )}
                         <span className="block font-mono text-xs text-muted">{copy.id}</span>
                       </td>

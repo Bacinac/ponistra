@@ -11,7 +11,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
 import { same } from './same';
-import { Button, Check, Input, TextArea } from './controls';
+import { Button, Check, IconButton, Input, RowOpener, TextArea } from './controls';
 
 type Grade = 'rule' | 'fact';
 type Load = 'always' | 'topic' | 'demand';
@@ -293,15 +293,11 @@ function RecordRow({
   ].filter(Boolean);
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <button
-        type="button"
+      <RowOpener
+        opener={opener}
+        onOpen={() => setOpen(!open)}
         aria-expanded={open}
-        {...opener}
-        onClick={(event) => {
-          opener.onClick(event);
-          if (!event.defaultPrevented) setOpen(!open);
-        }}
-        className="flex w-full min-w-0 items-baseline gap-2 text-left text-sm"
+        className="w-full items-baseline text-sm"
       >
         <span className="w-20 shrink-0 text-muted">
           {t(record.kind === SKILL ? 'memory.records.skill' : GRADES[record.grade])}
@@ -319,7 +315,7 @@ function RecordRow({
             <span className="text-muted">{t('memory.records.unused')}</span>
           )}
         </span>
-      </button>
+      </RowOpener>
       {open && (
         <div className="mt-2 ml-5 flex flex-col gap-2 text-sm">
           <p className="text-muted">
@@ -361,12 +357,12 @@ function RecordRow({
             </div>
           )}
           <div className="flex gap-2">
-            <Button disabled={fixed} onClick={onEdit}>
-              {t('memory.records.edit')}
-            </Button>
-            <Button disabled={fixed} onClick={onRemove} tone="danger">
-              {t('memory.records.remove')}
-            </Button>
+            <IconButton label={t('memory.records.edit')} disabled={fixed} onClick={onEdit}>
+              <Pencil size={16} aria-hidden />
+            </IconButton>
+            <IconButton label={t('memory.records.remove')} disabled={fixed} onClick={onRemove}>
+              <Trash2 size={16} aria-hidden />
+            </IconButton>
           </div>
         </div>
       )}

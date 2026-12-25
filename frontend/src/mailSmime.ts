@@ -28,7 +28,7 @@ export interface Checked {
 }
 
 /** Why a certificate or a message could not be used, by the key of its message. */
-export class Unusable extends Error {}
+class Unusable extends Error {}
 
 const OID = {
   data: '1.2.840.113549.1.7.1',

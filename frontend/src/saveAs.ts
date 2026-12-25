@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { saveJob } from './jobs';
 
-export type Saved = 'docx' | 'docm' | 'pdf' | 'xlsx' | 'xlsm' | 'csv' | 'pptx' | 'pptm' | 'ponx';
+type Saved = 'docx' | 'docm' | 'pdf' | 'xlsx' | 'xlsm' | 'csv' | 'pptx' | 'pptm' | 'ponx';
 
 interface Asked {
   format: Saved;

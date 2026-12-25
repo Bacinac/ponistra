@@ -10,7 +10,7 @@ import { when } from './Backups';
 import { paired, titled, type Named, type Paired } from './names';
 import { Rename } from './Rename';
 import { amount, Loaded, Space, SpaceHead, table, useFormats } from './parts';
-import { Wide } from '../controls';
+import { Status, Wide } from '../controls';
 
 /** A dataset's last copy: when it succeeded, or why the last try did not. */
 interface Copied {
@@ -156,9 +156,7 @@ function Copies({ of }: { of: (Copied | null)[] }): ReactNode {
   const failed = copied.find((each) => each.error);
   if (failed) {
     return (
-      <span className="text-danger" title={failed.error}>
-        {t('machine.backup.failed')}
-      </span>
+      <Status state="critical" size={14} label={`${t('machine.backup.failed')}: ${failed.error}`} />
     );
   }
   if (copied.length === 0) return '—';

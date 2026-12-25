@@ -8,7 +8,7 @@
   "describes": {
     "frontend/src/notes.tsx#useNewNote": "96722e88aa06",
     "frontend/src/notes.tsx#useNoteShortcut": "8d8ccc0b592f",
-    "frontend/src/notes.tsx#NoteCard": "73f6765deba6",
+    "frontend/src/notes.tsx#NoteCard": "973e9e4914b3",
     "frontend/src/notes.tsx#NotesPage": "458c2ddf81ae",
     "backend/apps/documents/notes.py#notes": "8aa605a020a1",
     "backend/apps/documents/notes.py#excerpts": "3f3c1b62a65b",

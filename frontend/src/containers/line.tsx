@@ -3,8 +3,9 @@ import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import { Line, Lines, SpaceTile, Tile } from '../machines/Line';
 import { useFormats } from '../machines/parts';
-import { hostError, pageOf, type HostLine } from './data';
-import { hostDot } from './guest';
+import { pageOf, type HostLine } from './data';
+import { Status } from '../controls';
+import { useHostSaid } from './guest';
 
 /** The containers of the hosts together; a host that gave none leaves the sum unknown. */
 export function ContainersTile({ to, hosts }: { to: string; hosts: HostLine[] }) {
@@ -21,8 +22,9 @@ export function ContainersTile({ to, hosts }: { to: string; hosts: HostLine[] })
       bad={failed > 0}
     >
       {failed > 0 && (
-        <span className="text-xs text-danger">
-          {t('computers.failed')} {formatNumber(failed)}
+        <span className="inline-flex items-center gap-1 text-xs tabular-nums">
+          <Status state="critical" label={t('computers.failed')} size={14} />
+          {formatNumber(failed)}
         </span>
       )}
     </Tile>
@@ -54,12 +56,13 @@ export function DockerLine({ host }: { host: HostLine }) {
   const { t } = useI18n();
   const format = useFormats();
   const href = pageOf(host.host);
+  const hostSaid = useHostSaid();
   const { disk } = host;
   return (
     <div className="ponistra-card">
       <Line
         label={host.name}
-        state={hostDot(host)}
+        state={hostSaid(host)}
         title={
           <h2 className="truncate font-semibold">
             <Link to={href} className="hover:underline">
@@ -69,9 +72,7 @@ export function DockerLine({ host }: { host: HostLine }) {
         }
         detail="Docker"
       >
-        {host.stopped ? (
-          <p className="col-span-full text-sm text-stopped">{t('docker.hostStopped')}</p>
-        ) : host.counts ? (
+        {host.counts && !host.stopped && (
           <>
             <Tile
               to={href}
@@ -104,10 +105,6 @@ export function DockerLine({ host }: { host: HostLine }) {
             <Tile label={t('machine.guests')} value={null} />
             <Tile label={t('computers.backup')} value={null} />
           </>
-        ) : (
-          <p className="col-span-full text-sm whitespace-pre-wrap text-danger">
-            {hostError(host, t)}
-          </p>
         )}
       </Line>
     </div>

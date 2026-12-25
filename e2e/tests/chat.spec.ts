@@ -72,7 +72,7 @@ test('a conversation with a colleague is started once, its message edited and ta
   await page.getByLabel('Napišite poruku').fill(edited);
   await page.getByLabel('Napišite poruku').press('Enter');
   await expect(messages(page)).toContainText(edited);
-  await expect(messages(page)).toContainText('uređeno');
+  await expect(messages(page).getByRole('img', { name: 'uređeno' })).toBeVisible();
   await expect(messages(page)).not.toContainText(said);
   await expect(messages(colleague)).toContainText(edited);
 

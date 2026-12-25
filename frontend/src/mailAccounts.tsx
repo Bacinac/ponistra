@@ -25,7 +25,7 @@ import {
   useBox,
 } from './mailData';
 import { same } from './same';
-import { Button, Input, Radio, Select } from './controls';
+import { Button, Input, Radio, Select, TextLink } from './controls';
 
 type Kind = 'imap' | 'smtp';
 
@@ -480,19 +480,15 @@ export function AccountDialog({
               )}
             </Labelled>
             {appPasswords && (
-              <p className="-mt-2 text-xs text-muted">
-                {t('mail.appPasswordNote')}{' '}
-                <a
-                  href={appPasswords}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-link underline"
-                >
-                  {t('mail.appPasswordMake')}
-                </a>
-              </p>
+              <TextLink
+                href={appPasswords}
+                target="_blank"
+                rel="noreferrer"
+                className="-mt-2 self-start text-sm"
+              >
+                {t('mail.appPasswordMake')}
+              </TextLink>
             )}
-            {account && <p className="-mt-2 text-xs text-muted">{t('mail.passwordKept')}</p>}
             {switchable && <SignInAgain provider={switchable} address={account.address} switched />}
             <Labelled label={t('mail.name')}>
               {(id) => (

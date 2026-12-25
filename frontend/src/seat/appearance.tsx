@@ -122,7 +122,7 @@ export function AppearancePage() {
                             <Wallpaper paper={paper} />
                             {data[screen] === paper && (
                               <Check
-                                size={22}
+                                size={20}
                                 aria-hidden
                                 className="absolute top-2 right-2 rounded-full border-2 border-on-accent bg-accent p-0.5 text-on-accent"
                               />

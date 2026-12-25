@@ -24,13 +24,13 @@ Zbirka skuplja poruke koje odaberete, poput računa, slaže njihove privitke u m
 
 ### Pregled mjeseci
 
-Ispod svake zbirke stoji zadnjih 13 mjeseci. Uz mjesec stoji koliko je poruka {t:collections.kept}, koliko ih {t:collections.waiting} na čitanje, koliko ih {t:collections.passed} i koliko ih je {t:collections.missed}, te je li mjesec poslan, čeka li među vašim skicama ili kada odlazi.
+Ispod svake zbirke stoji zadnjih 13 mjeseci. Uz mjesec stoji koliko je poruka {t:collections.kept}, koliko ih {t:collections.waiting} na čitanje, koliko ih {t:collections.passed} i koliko ih je {t:collections.missed}, te ikona stanja mjeseca, čije ime u oblačiću kaže je li poslan, čeka li među vašim skicama ili kada odlazi.
 
 1. Pritisnite ikonu mape uz mjesec da otvorite njegove datoteke, ili {t:collections.openFolder} uz naziv zbirke za cijelu zbirku.
 2. Pritisnite {t:collections.recap} uz naziv zbirke da otvorite tablicu svih njezinih mjeseci.
 3. Pritisnite {t:collections.sendNow} za mjesec koji je {t:collections.notSent}.
 4. Pritisnite {t:collections.sendAgain} i potvrdite da ponovno pošaljete već poslan mjesec, sa svime što je sada u njegovoj mapi. Dok poruka nastaje, uz mjesec stoji {t:collections.sending}.
-5. Pritisnite mjesec da vidite njegove stavke: datum, dobavljača, iznos i iznos u valuti zbirke. Uz račun bez datoteke stoji {t:collections.unfiled}, a pritisak na tu oznaku otvara poruku.
+5. Pritisnite mjesec da vidite njegove stavke: datum, dobavljača, iznos i iznos u valuti zbirke. Uz račun bez datoteke stoji upozorenje {t:collections.unfiled}, a ikona {t:mail.text} uz njega otvara poruku.
 6. Ako je banka naplatila drugačiji iznos, upišite ga u polje {t:collections.converted} uz stavku i pritisnite Enter. Uz iznos tada stoji {t:collections.byHand}. Obrišite ga da se vrati iznos po tečaju.
 
 ### Dodavanje datoteke rukom

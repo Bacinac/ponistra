@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../controls';
+import { Button, Status, type State } from '../controls';
 import { ConfirmDialog } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { unsupported, useMachineWrite, usePair } from './api';
 import type { PairState } from './contract';
-import { Fact, Facts, Failure, Pill, Problem, type Tone } from './parts';
+import { Fact, Facts, Failure, Problem } from './parts';
 
-const TONES: Record<Exclude<PairState['role'], 'off'>, Tone> = {
+const STATES: Record<Exclude<PairState['role'], 'off'>, State> = {
   active: 'ok',
-  standby: 'stopped',
-  fenced: 'bad',
+  standby: 'off',
+  fenced: 'critical',
 };
 
 // An order asks the peer for five looks at most; after that the side's reason says how it went.
@@ -51,9 +51,11 @@ export function Pair() {
     >
       <Facts>
         <Fact label="machine.pair.role">
-          <Pill tone={TONES[state.role]}>{t(`machine.pair.role.${state.role}`)}</Pill>
+          <Status
+            state={STATES[state.role]}
+            label={[t(`machine.pair.role.${state.role}`), state.reason].filter(Boolean).join(': ')}
+          />
         </Fact>
-        {state.reason && <Fact label="machine.pair.reason">{state.reason}</Fact>}
         {state.token_holder && (
           <Fact label="machine.pair.holder">
             <span className="font-mono text-xs">{state.token_holder}</span>
@@ -61,12 +63,15 @@ export function Pair() {
         )}
         {paired && state.peer_ready !== undefined && (
           <Fact label="machine.pair.peer">
-            <Pill tone={state.peer_ready ? 'ok' : 'bad'}>
-              {t(state.peer_ready ? 'machine.pair.peer.ready' : 'machine.pair.peer.notReady')}
-            </Pill>
-            {!state.peer_ready && state.peer_reason && (
-              <span className="block text-xs text-muted">{state.peer_reason}</span>
-            )}
+            <Status
+              state={state.peer_ready ? 'ok' : 'critical'}
+              label={[
+                t(state.peer_ready ? 'machine.pair.peer.ready' : 'machine.pair.peer.notReady'),
+                !state.peer_ready && state.peer_reason,
+              ]
+                .filter(Boolean)
+                .join(': ')}
+            />
           </Fact>
         )}
         <Fact label="machine.addresses">

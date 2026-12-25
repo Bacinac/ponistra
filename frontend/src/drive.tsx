@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { RefreshCw, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
@@ -6,7 +7,7 @@ import { ConfirmDialog } from './dialogs';
 import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import { codeText, errorMessage } from './tree';
-import { Button } from './controls';
+import { Button, IconButton } from './controls';
 
 type Why = 'shortcut' | 'google_only' | 'no_download' | 'too_large';
 type Kept = 'too_many_cells' | 'too_many_formulas' | 'too_large' | 'newer_file' | 'unreadable';
@@ -144,12 +145,13 @@ function DriveActions({ address, drive }: { address: string; drive: Drive }) {
           </Button>
         )}
         {!drive.finishing && (
-          <Button
+          <IconButton
+            label={t(stopped ? 'drive.retry' : 'drive.refresh')}
             disabled={change.isPending}
             onClick={() => change.mutate(() => patchJson(`/api/drive/${drive.id}`, {}))}
           >
-            {t(stopped ? 'drive.retry' : 'drive.refresh')}
-          </Button>
+            {stopped ? <RotateCw size={16} aria-hidden /> : <RefreshCw size={16} aria-hidden />}
+          </IconButton>
         )}
         {!drive.finishing && (
           <Button

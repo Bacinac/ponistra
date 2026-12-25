@@ -11,7 +11,7 @@ import { failure } from './failure';
 import { networkHeading, useStatus } from './network';
 import { Page, Unread, useAction, useSetting } from './rows';
 import { Problem } from '../machines/parts';
-import { Button, Input } from '../controls';
+import { Button, IconButton, Input } from '../controls';
 
 const PERSON = ['seat', 'person'] as const;
 
@@ -93,14 +93,13 @@ export function SignIn({ guest }: { guest?: boolean }) {
       {appearance.data && <Wallpaper paper={appearance.data.sign_in} />}
       <header className="relative flex items-center justify-between gap-4">
         <img alt={t('machine.ponistra')} src={inverse} className="w-[min(42vw,13rem)]" />
-        <Button
-          type="button"
+        <IconButton
           disabled={busy}
           onClick={() => navigate(networkIssue ? '/settings/network' : '/settings/bluetooth')}
+          label={t('seat.settings')}
         >
           <Settings size={16} aria-hidden />
-          {t('seat.settings')}
-        </Button>
+        </IconButton>
       </header>
       <div className="seat-entry relative flex grow flex-col justify-center">
         {!entering ? (

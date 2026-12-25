@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderOpen, Mail, Plus, Send, Sheet } from 'lucide-react';
+import { FolderOpen, Mail, Pencil, Plus, Send, Sheet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, deleteJson, getJson, postJson, putJson } from './api';
@@ -15,7 +15,18 @@ import { button, primaryButton } from './styles';
 import { codeText, errorMessage, nodeHref } from './tree';
 import { day } from './when';
 import { same } from './same';
-import { Button, Check, Input, Radio, Select, TextArea } from './controls';
+import {
+  Button,
+  Check,
+  IconButton,
+  IconLink,
+  Input,
+  Radio,
+  Select,
+  Status,
+  TextArea,
+  type State,
+} from './controls';
 
 interface Placed {
   id: string;
@@ -220,7 +231,7 @@ function CollectionForm({
             <Input
               id={id}
               value={senders}
-              placeholder="anthropic.com, racuni@example.com"
+              placeholder={t('collections.sendersExample')}
               onChange={(event) => setSenders(event.target.value)}
             />
           )}
@@ -486,22 +497,28 @@ function MonthItems({ collection, month }: { collection: Collection; month: Coll
               {collection.currency && item.amount !== null && (
                 <ConvertedField collection={collection} item={item} />
               )}
-              {item.files === 0 &&
-                (item.message !== null && item.folder !== null ? (
-                  <Link to={`/mail/${item.folder}/${item.message}`} className="text-danger">
-                    <Mail className="mr-1 inline size-4" />
-                    {t('collections.unfiled')}
-                  </Link>
-                ) : (
-                  <span className="text-danger">{t('collections.unfiled')}</span>
-                ))}
+              {item.files === 0 && (
+                <>
+                  <Status state="warning" label={t('collections.unfiled')} />
+                  {item.message !== null && item.folder !== null && (
+                    <IconLink to={`/mail/${item.folder}/${item.message}`} label={t('mail.text')}>
+                      <Mail size={16} aria-hidden />
+                    </IconLink>
+                  )}
+                </>
+              )}
             </>
           ) : (
-            <span className={item.state === 'failed' ? 'text-danger' : 'text-muted'}>
-              {item.state === 'failed' && item.error
-                ? codeText(item.error, t)
-                : t(`collections.${item.state === 'failed' ? 'missed' : item.state}`)}
-            </span>
+            <Status
+              state={
+                item.state === 'failed' ? 'critical' : item.state === 'waiting' ? 'busy' : 'off'
+              }
+              label={
+                item.state === 'failed' && item.error
+                  ? codeText(item.error, t)
+                  : t(`collections.${item.state === 'failed' ? 'missed' : item.state}`)
+              }
+            />
           )}
         </li>
       ))}
@@ -518,19 +535,28 @@ function MonthRow({ collection, month }: { collection: Collection; month: Collec
     mutationFn: () => postJson(`/api/collections/${collection.id}/months/${month.id}/send`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: COLLECTIONS }),
   });
-  const state = month.failed
-    ? codeText(month.failed, t)
+  const state: { state: State; label: string } = month.failed
+    ? { state: 'critical', label: codeText(month.failed, t) }
     : month.asked_at
-      ? t('collections.sending')
+      ? { state: 'busy', label: t('collections.sending') }
       : month.sent_at
-        ? t('collections.sentAt').replace('{when}', formatDate(month.sent_at))
+        ? {
+            state: 'ok',
+            label: t('collections.sentAt').replace('{when}', formatDate(month.sent_at)),
+          }
         : month.delivered_at
-          ? t(
-              collection.sends === 'send' ? 'collections.sending' : 'collections.draftedAt',
-            ).replace('{when}', formatDate(month.delivered_at))
+          ? collection.sends === 'send'
+            ? { state: 'busy', label: t('collections.sending') }
+            : {
+                state: 'ok',
+                label: t('collections.draftedAt').replace('{when}', formatDate(month.delivered_at)),
+              }
           : month.past
-            ? t('collections.notSent')
-            : t('collections.dueAt').replace('{when}', formatDate(month.due_at));
+            ? { state: 'warning', label: t('collections.notSent') }
+            : {
+                state: 'off',
+                label: t('collections.dueAt').replace('{when}', formatDate(month.due_at)),
+              };
   const counted = (
     [
       ['collections.kept', month.kept],
@@ -547,7 +573,7 @@ function MonthRow({ collection, month }: { collection: Collection; month: Collec
       <span className="text-muted">
         {counted.map(([label, count]) => `${t(label)}: ${formatNumber(count)}`).join(' · ')}
       </span>
-      <span className={month.failed ? 'text-danger' : 'text-muted'}>{state}</span>
+      <Status {...state} />
       <span className="ml-auto flex gap-1">
         {month.folder && (
           <Link
@@ -607,7 +633,9 @@ function CollectionView({ collection, onEdit }: { collection: Collection; onEdit
               {t('collections.recap')}
             </Link>
           )}
-          <Button onClick={onEdit}>{t('collections.edit')}</Button>
+          <IconButton label={t('collections.edit')} onClick={onEdit}>
+            <Pencil size={16} aria-hidden />
+          </IconButton>
         </span>
       </div>
       {named && <p className="truncate text-sm text-muted">{named}</p>}

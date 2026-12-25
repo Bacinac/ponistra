@@ -47,7 +47,7 @@ U dijeljenoj zbirci prikaz i kopiranje lozinke ili jednokratnog koda bilježe se
 
 ## Ograničenja
 
-- Kad uneseno nije tajni ključ jednokratnih kodova, piše: {t:vault.totpInvalid}
+- Kad uneseno nije tajni ključ jednokratnih kodova, uz {t:vault.totp} stoji ikona greške {t:vault.totpInvalid}
 - U zbirci u kojoj imate samo čitanje stavku ne možete mijenjati ni dodavati joj privitke.
 - Duljina generirane lozinke je od 8 do 64 znaka.
 

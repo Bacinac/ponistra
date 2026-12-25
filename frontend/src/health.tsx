@@ -1,16 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Archive,
-  Cloud,
-  HardDrive,
-  Layers,
-  Server,
-  Activity,
-  CircleCheck,
-  CircleX,
-  Copy,
-  Download,
-} from 'lucide-react';
+import { Archive, Cloud, HardDrive, Layers, Server, Activity, Copy, Download } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { getJson, patchJson, postJson } from './api';
@@ -23,7 +12,7 @@ import { useI18n } from './i18n';
 import { Headed as Section } from './headed';
 import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
-import { Button, Input } from './controls';
+import { Button, IconButton, Input, Status, Wide } from './controls';
 
 type Service =
   'database' | 'converter' | 'printer' | 'ocr' | 'meetings' | 'relay' | 'outside' | 'dns';
@@ -44,7 +33,7 @@ interface Health {
   /** Deleted files kept seven days before they go. */
   stored: { database: number; files: number; dead: number };
   queues: Record<Queue, number>;
-  offsite: { locked: number; setting: Offsite | null };
+  offsite: { setting: Offsite | null };
   /** Only where the installation names a peer. */
   standby: Standby | null;
   /** What the watch found wrong for longer than its grace, oldest first. */
@@ -182,13 +171,7 @@ export function Rows({ rows }: { rows: [string, ReactNode][] }) {
 
 export function Verdict({ ok, good, bad }: { ok: boolean; good: MessageKey; bad: MessageKey }) {
   const { t } = useI18n();
-  const Icon = ok ? CircleCheck : CircleX;
-  return (
-    <span className={`inline-flex items-center gap-1.5 ${ok ? '' : 'text-danger'}`}>
-      <Icon size={16} aria-hidden className={ok ? 'text-accent' : undefined} />
-      {t(ok ? good : bad)}
-    </span>
-  );
+  return <Status state={ok ? 'ok' : 'critical'} label={t(ok ? good : bad)} />;
 }
 
 function day(given: string): Date {
@@ -227,15 +210,16 @@ function KitDialog({ kit, onClose }: { kit: Kit; onClose: () => void }) {
   return (
     <Modal heading={t('health.kit.title')} wide onClose={onClose}>
       <p className="text-sm">{t('health.kit.note')}</p>
-      <pre className="overflow-x-auto rounded border border-line bg-panel p-3 text-xs">{text}</pre>
+      <Wide className="rounded border border-line bg-panel">
+        <pre className="p-3 text-xs">{text}</pre>
+      </Wide>
       <div className="flex justify-end gap-2">
-        <Button
+        <IconButton
+          label={t('health.kit.copy')}
           onClick={() => void navigator.clipboard.writeText(text)}
-          className="inline-flex items-center gap-1.5"
         >
           <Copy size={16} aria-hidden />
-          {t('health.kit.copy')}
-        </Button>
+        </IconButton>
         <Button onClick={save} tone="primary" className="inline-flex items-center gap-1.5">
           <Download size={16} aria-hidden />
           {t('health.kit.download')}
@@ -248,12 +232,10 @@ function KitDialog({ kit, onClose }: { kit: Kit; onClose: () => void }) {
 
 function OffsiteForm({
   setting,
-  locked,
   onSaved,
   onClose,
 }: {
   setting: Offsite | null;
-  locked: number;
   onSaved: (kit: Kit) => void;
   onClose: () => void;
 }) {
@@ -290,9 +272,6 @@ function OffsiteForm({
   return (
     <Modal heading={t('health.offsite')} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <p className="text-sm text-muted">
-          {t('health.offsite.how')} {locked} {t('health.offsite.howDays')}
-        </p>
         <Labelled label={t('health.offsite.endpoint')}>
           {(id) => (
             <Input
@@ -301,7 +280,7 @@ function OffsiteForm({
               type="url"
               maxLength={200}
               spellCheck={false}
-              placeholder="https://…eu.r2.cloudflarestorage.com"
+              placeholder="https://"
               value={endpoint}
               onChange={(event) => setEndpoint(event.target.value)}
             />
@@ -375,7 +354,7 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
       setKit(made.kit);
     },
   });
-  const { setting, locked } = offsite;
+  const { setting } = offsite;
   return (
     <Section
       icon={Cloud}
@@ -402,9 +381,7 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
             <p className="text-sm text-danger">{t('health.offsite.late')}</p>
           )}
           {setting.protected === false && (
-            <p className="text-sm text-danger">
-              {t('health.offsite.unprotectedNote')} {locked} {t('health.offsite.howDays')}
-            </p>
+            <p className="text-sm text-danger">{t('health.offsite.unprotectedNote')}</p>
           )}
           {setting.lost && <p className="text-sm text-danger">{t('health.offsite.secretLost')}</p>}
           {setting.check_error && (
@@ -461,7 +438,6 @@ function OffsiteSection({ offsite }: { offsite: Health['offsite'] }) {
       {editing && (
         <OffsiteForm
           setting={setting}
-          locked={locked}
           onSaved={(made) => {
             setEditing(false);
             setKit(made);

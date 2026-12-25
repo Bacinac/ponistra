@@ -10,7 +10,7 @@
     "network.tunnelNone"
   ],
   "describes": {
-    "frontend/src/tunnels.tsx#TunnelsSection": "52b187cd98e4",
+    "frontend/src/tunnels.tsx#TunnelsSection": "13818e7a23f8",
     "frontend/src/tunnels.tsx#TunnelDialog": "c5a2fa6d7420",
     "backend/apps/network/views.py#_filled": "228f9749dfef",
     "backend/apps/network/tunnels.py#follow": "15a90cad8102",

@@ -7,11 +7,10 @@
   "quiet": [
     "gather.columnsInvalid",
     "gather.columnsNote",
-    "gather.note",
     "ai.consent.body"
   ],
   "describes": {
-    "frontend/src/gather.tsx#GatherDialog": "37eabeff48dd",
+    "frontend/src/gather.tsx#GatherDialog": "b42d9d607436",
     "frontend/src/gather.tsx#useFollowedRun": "cb080eb28971",
     "backend/apps/actions/views.py#node_runs": "3dafcdee6ad1",
     "backend/apps/actions/gathering.py#extract": "2c7d276422a2",

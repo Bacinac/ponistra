@@ -41,7 +41,7 @@ import { type Account, accountColor, draftPath, type Person, person } from './ma
 import { hold, queueing } from './offline';
 import { sealFailure } from './mailKeys';
 import { sealedFor, SealingLocked, SealingToggles, useSealing } from './mailSeal';
-import { Button, Check, IconButton, Input, LinkButton, Select } from './controls';
+import { Button, Check, IconButton, Input, LinkButton, Select, Status } from './controls';
 
 export type Way = 'reply' | 'all' | 'forward';
 
@@ -752,20 +752,20 @@ function ComposeForm({
               >
                 <Link2 size={14} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 truncate">{each.title}</span>
-                <select
+                <Select
                   value={each.role}
                   aria-label={`${t('access.role')}: ${each.title}`}
                   onChange={(event) =>
                     reshare(each.node, { role: event.target.value as Shared['role'] })
                   }
-                  className="rounded border border-line bg-surface px-1 py-0.5 text-xs"
+                  density="row"
                 >
                   {SHARED_ROLES.map((option) => (
                     <option key={option} value={option}>
                       {t(`access.role.${option}`)}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <label title={t('outside.download')} className="flex items-center gap-1 text-muted">
                   <Check
                     checked={each.download}
@@ -803,10 +803,9 @@ function ComposeForm({
           <Menu
             align="start"
             trigger={
-              <Button disabled={attach.isPending}>
-                <Paperclip size={16} aria-hidden />
-                {t('mail.attach')}
-              </Button>
+              <IconButton label={t('mail.attach')} disabled={attach.isPending}>
+                <Paperclip size={18} aria-hidden />
+              </IconButton>
             }
           >
             <MenuItem
@@ -822,45 +821,43 @@ function ComposeForm({
               onSelect={() => setPickingNode(true)}
             />
           </Menu>
-          <Button disabled={offline} onClick={() => setScanning(true)}>
-            <ScanLine size={16} aria-hidden />
-            {t('mail.scan')}
-          </Button>
-          <Button
+          <IconButton label={t('mail.scan')} disabled={offline} onClick={() => setScanning(true)}>
+            <ScanLine size={18} aria-hidden />
+          </IconButton>
+          <IconButton
+            label={t('mail.discard')}
             disabled={offline && unsentId.current !== undefined}
             onClick={() => (changed || unsentId.current ? setDiscarding(true) : onClose())}
           >
-            <Trash2 size={16} aria-hidden />
-            {t('mail.discard')}
-          </Button>
+            <Trash2 size={18} aria-hidden />
+          </IconButton>
           <span className="flex-1" />
           {kept === 'kept' && (
-            <span className="text-sm text-muted">
-              {t(offline ? 'mail.keptOnDevice' : 'mail.unsentKept')}
-            </span>
+            <Status state="ok" label={t(offline ? 'mail.keptOnDevice' : 'mail.unsentKept')} />
           )}
           {reply ? (
             <Button onClick={translation.back}>{t('translation.edit')}</Button>
           ) : (
             translation.offered && (
-              <Button
+              <IconButton
+                label={t(translation.pending ? 'translation.translating' : 'translation.reply')}
                 disabled={translation.pending || offline}
                 onClick={() => translation.translate({ subject, html, heading })}
               >
-                <Languages size={16} aria-hidden />
-                {t(translation.pending ? 'translation.translating' : 'translation.reply')}
-              </Button>
+                <Languages size={18} aria-hidden />
+              </IconButton>
             )
           )}
-          {kept instanceof Error && (
-            <span className="text-sm text-danger">{errorMessage(kept, t)}</span>
-          )}
+          {kept instanceof Error && <Status state="critical" label={errorMessage(kept, t)} />}
           <Close />
           {awaited ? (
-            <span className="inline-flex items-center gap-1 text-sm text-muted">
-              <Hourglass size={14} aria-hidden />
-              {t('mail.awaitingUntil').replace('{when}', formatDate(awaited.toISOString()))}
-              <IconButton label={t('mail.unawait')} onClick={() => setAwaited(null)}>
+            <span className="inline-flex items-center">
+              <Status
+                state="off"
+                icon={Hourglass}
+                label={t('mail.awaitingUntil').replace('{when}', formatDate(awaited.toISOString()))}
+              />
+              <IconButton narrow label={t('mail.unawait')} onClick={() => setAwaited(null)}>
                 <X size={14} aria-hidden />
               </IconButton>
             </span>
@@ -870,10 +867,9 @@ function ComposeForm({
             </IconButton>
           )}
           <SealingToggles sealing={sealing} disabled={shared.length > 0 && !sealing.chosen} />
-          <Button disabled={held} onClick={() => setAskingWhen(true)}>
-            <Clock size={16} aria-hidden />
-            {t('mail.later')}
-          </Button>
+          <IconButton label={t('mail.later')} disabled={held} onClick={() => setAskingWhen(true)}>
+            <Clock size={18} aria-hidden />
+          </IconButton>
           <Button type="submit" disabled={held} tone="primary">
             <Send size={16} aria-hidden />
             {t(send.isPending ? 'mail.sending' : 'mail.send')}

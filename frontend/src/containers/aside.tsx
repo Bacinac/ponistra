@@ -35,7 +35,8 @@ import {
   type Verb,
 } from './data';
 import { LogsDialog, OutputDialog, ShellDialog } from './panels';
-import { Button } from '../controls';
+import { Button, Status } from '../controls';
+import type { Said } from '../machines/Line';
 
 export const VERB_ICONS: Record<Verb, LucideIcon> = {
   up: Play,
@@ -59,30 +60,34 @@ const asks = (open: Open) =>
   (['stop', 'down'].includes(open.verb) || (open.verb === 'up' && Boolean(open.strays?.length)));
 
 /** The state of a container as a word and a colour, the same in every list of Docker. */
+/** A container's state with its words: failed, running, stopped on purpose, made or under way. */
+export function useContainerSaid() {
+  const { t } = useI18n();
+  return (container: Pick<Container, 'state' | 'failed'> & { status?: string }): Said => {
+    const { state, failed } = container;
+    // Docker says unhealthy only in its status, the container's state being running all the same.
+    const shown = failed && state === 'running' ? 'unhealthy' : state;
+    const label = [t(`docker.state.${shown}` as 'docker.state.running'), container.status]
+      .filter(Boolean)
+      .join(' · ');
+    if (failed || shown === 'dead') return { state: 'critical', label };
+    if (shown === 'running') return { state: 'running', label };
+    if (shown === 'exited' || shown === 'paused') return { state: 'stopped', label };
+    return { state: shown === 'created' ? 'off' : 'busy', label };
+  };
+}
+
 export function StateLabel({
   container,
 }: {
   container: Pick<Container, 'state' | 'failed'> & { status?: string };
 }) {
-  const { t } = useI18n();
-  const { state, failed } = container;
-  // Docker says unhealthy only in its status, the container's state being running all the same.
-  const shown = failed && state === 'running' ? 'unhealthy' : state;
-  const tone =
-    failed || !['running', 'exited', 'created'].includes(state)
-      ? 'text-danger'
-      : state === 'running'
-        ? 'text-accent'
-        : 'text-muted';
-  return (
-    <span className={`text-sm whitespace-nowrap ${tone}`} title={container.status}>
-      {t(`docker.state.${shown}` as 'docker.state.running')}
-    </span>
-  );
+  const said = useContainerSaid();
+  return <Status {...said(container)} />;
 }
 
 /** What a container does from its row: its log, a shell in it, start, stop, restart. */
-export function ContainerMenu({
+function ContainerMenu({
   host,
   container,
   onOpen,

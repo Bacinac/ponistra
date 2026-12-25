@@ -1,5 +1,5 @@
 import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Circle, Pencil, Plus, Settings, Trash2, UserPlus } from 'lucide-react';
+import { Copy, Download, Pencil, Plus, Settings, Trash2, UserPlus } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -28,7 +28,7 @@ import {
   FailedContainers,
   GuestContainers,
   GuestCount,
-  hostDot,
+  useHostSaid,
 } from '../containers/guest';
 import { pageOf, useEverywhere } from '../containers/data';
 import { DockerHostView } from '../containers/host';
@@ -40,7 +40,6 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Placed } from '../machines/Alerts';
 import { useMachine } from '../machines/api';
-import { StateDot } from '../machines/Line';
 import { card, Fact, Facts } from '../machines/parts';
 import { Rename } from '../machines/Rename';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
@@ -50,7 +49,7 @@ import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { PageHead } from '../pageHead';
 import { usePeople } from '../people';
 import { useMenuPress } from '../press';
-import { Button, Input, TabLinks, TextArea } from '../controls';
+import { Button, IconButton, Input, Status, TabLinks, TextArea, TextLink } from '../controls';
 import { useFilePicker } from '../upload';
 import { inventory, useProbe, useInventory, useRemoteInstaller, type Inventory } from './inventory';
 import { sideRow } from '../styles';
@@ -61,7 +60,7 @@ import { WatchView } from '../watches/page';
 import { RemoveWatches } from '../watches/parts';
 import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
 import { AlarmsView } from './alarms';
-import { Cards, Congestion, described, raised, replacedBy } from './cards';
+import { Cards, Congestion, Testing, useComputerFaults, useComputerState } from './cards';
 import {
   refusalText,
   useCarriers,
@@ -93,6 +92,7 @@ import {
   type Secret,
   type Sent,
 } from './data';
+import { useComputerSaid } from './infrastructure';
 import { hostsOf, machinesOf, type Machine } from './order';
 import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
@@ -196,6 +196,9 @@ function Side({ listed }: { listed: Listed }) {
   const { pathname } = useLocation();
   const linked = listed.computers.some((computer) => computer.connected);
   const summaries = useSummary(linked);
+  const stateOf = useComputerState();
+  const faultsOf = useComputerFaults();
+  const hostSaid = useHostSaid();
   const servers = useServers();
   const machines = machinesOf(listed, servers.data);
   const hosts = hostsOf(listed, useEverywhere().data?.hosts);
@@ -337,23 +340,21 @@ function Side({ listed }: { listed: Listed }) {
               <ServerSide server={server} opener={opener} />
             ) : (
               <NavLink {...opener} to={`/computers/${computer.id}`} className={`${sideRow} flex-1`}>
-                <Circle
-                  size={8}
-                  aria-label={t(computer.connected ? 'computers.connected' : 'computers.offline')}
-                  className={`shrink-0 ${computer.connected ? 'fill-accent text-accent' : 'text-muted'}`}
-                />
+                <Status {...stateOf(computer)} size={14} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-2">
                     <span className="flex-1 truncate">{computer.title}</span>
+                    <Testing computer={computer} />
                     {computer.connected && (
                       <Congestion causes={summaries.data?.[computer.id]?.causes} />
                     )}
-                    {raised(computer).length > 0 && (
-                      <span className="text-xs text-danger">{raised(computer).length}</span>
-                    )}
-                  </span>
-                  <span className="truncate text-xs font-normal text-muted">
-                    {described(computer, t)}
+                    <FaultNumber
+                      faults={faultsOf(
+                        computer,
+                        computer.connected ? summaries.data?.[computer.id] : undefined,
+                        hosts.filter((host) => host.computer === computer.id),
+                      )}
+                    />
                   </span>
                 </span>
               </NavLink>
@@ -364,7 +365,7 @@ function Side({ listed }: { listed: Listed }) {
       <section aria-label={t('docker.kind.containers')} className="flex flex-col gap-1">
         <SideLink to="/computers/containers">
           {t('docker.kind.containers')}
-          {hosts.some(failing) && <StateDot state="bad" />}
+          {hosts.some(failing) && <Status state="critical" label={t('docker.failed')} size={14} />}
         </SideLink>
         {hosts.length > 0 && amongContainers && (
           <ChoiceList
@@ -377,7 +378,7 @@ function Side({ listed }: { listed: Listed }) {
           >
             {(host, { opener }) => (
               <NavLink {...opener} to={pageOf(host.host)} className={`${sideRow} flex-1`}>
-                <StateDot state={hostDot(host)} />
+                <Status {...hostSaid(host)} size={14} />
                 <span className="truncate">{host.name}</span>
               </NavLink>
             )}
@@ -511,7 +512,8 @@ function ComputerView({ id, listed }: { id: string; listed: Listed }) {
 }
 
 function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; listed: Listed }) {
-  const { t, formatDate } = useI18n();
+  const { t } = useI18n();
+  const computerSaid = useComputerSaid();
   const base = useMachine().data?.os.variant === 'base';
   const pages = useRoutes(MACHINE_ROUTES);
   const [renaming, setRenaming] = useState(false);
@@ -574,18 +576,10 @@ function Pages({ app, detail, listed }: { app: QueryClient; detail: Detail; list
       <PageHead
         title={detail.title}
         state={
-          <>
-            <span className={`text-sm ${detail.connected ? 'text-accent' : 'text-muted'}`}>
-              {detail.connected
-                ? t('computers.connected')
-                : detail.seen_at
-                  ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(detail.seen_at)}`
-                  : t('computers.offline')}
-            </span>
-            {detail.replaced_by && (
-              <span className="text-sm text-danger">{replacedBy(detail.replaced_by, t)}</span>
-            )}
-          </>
+          <span className="flex items-center gap-1.5">
+            <Status {...computerSaid(detail)} />
+            {detail.connected && <AloneState id={detail.id} />}
+          </span>
         }
         menu={rename}
         actions={
@@ -628,6 +622,26 @@ function Alone({ id }: { id: string }) {
       {t('computers.restart.alone')} {t(`health.standby.problem.${alone}`)}
     </p>
   );
+}
+
+/** How many things are wrong with a computer, in the colour of the gravest. */
+function FaultNumber({ faults }: { faults: { critical: boolean }[] }) {
+  const { formatNumber } = useI18n();
+  if (faults.length === 0) return null;
+  const critical = faults.some((each) => each.critical);
+  return (
+    <span className={`text-xs tabular-nums ${critical ? 'text-danger' : 'text-warning'}`}>
+      {formatNumber(faults.length)}
+    </span>
+  );
+}
+
+/** That Ponistra, run on this server, would go down with it, beside the machine's state. */
+function AloneState({ id }: { id: string }) {
+  const { t } = useI18n();
+  const alone = useSummary(true).data?.[id]?.alone;
+  if (!alone) return null;
+  return <Status state="critical" icon={Copy} label={t(`health.standby.problem.${alone}`)} />;
 }
 
 /** Who manages the machine, what a workstation is set to, and the keys Ponistra keeps. */
@@ -700,9 +714,13 @@ function PeopleList({ detail, people }: { detail: Detail; people: People }) {
       heading={t(words.heading)}
       action={
         !adding && (
-          <Button disabled={others.length === 0} onClick={() => setAdding(true)}>
-            {t(words.add)}
-          </Button>
+          <IconButton
+            disabled={others.length === 0}
+            onClick={() => setAdding(true)}
+            label={t(words.add)}
+          >
+            <Plus size={16} aria-hidden />
+          </IconButton>
         )
       }
     >
@@ -1172,19 +1190,20 @@ function Asked({ made, onClose }: { made: (made: Prepared) => void; onClose: () 
     <form onSubmit={submit} className="flex flex-col gap-4">
       {picker.element}
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Button
+        <IconButton
           disabled={probe.isPending}
           onClick={() =>
             probe.mutate(undefined, {
               onSuccess: (result) => saved(result.script, directScript),
             })
           }
+          label={t('computers.install.direct')}
         >
-          {t('computers.install.direct')}
-        </Button>
-        <a href="/api/computers/install/inventory" className="text-link hover:underline" download>
+          <Download size={16} aria-hidden />
+        </IconButton>
+        <TextLink href="/api/computers/install/inventory" download>
           {t('computers.install.collect')}
-        </a>
+        </TextLink>
         <Button disabled={probe.isPending} onClick={picker.open}>
           {t('computers.install.import')}
         </Button>
@@ -1437,24 +1456,24 @@ function Ready({ made, onClose }: { made: Prepared; onClose: () => void }) {
           {t('computers.code.expires')} {formatDate(made.expires_at)}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div>
         <Button tone="primary" onClick={() => saved(made.conf)}>
           {t('computers.install.download')}
         </Button>
-        <span className="text-muted">{t('computers.install.onStick')}</span>
       </div>
       {made.remote && (
         <div>
-          <Button
+          <IconButton
             disabled={remote.isPending}
             onClick={() =>
               remote.mutate(made.conf, {
                 onSuccess: (result) => saved(result.script, 'ponistra-remote.py'),
               })
             }
+            label={t('computers.install.remote')}
           >
-            {t('computers.install.remote')}
-          </Button>
+            <Download size={16} aria-hidden />
+          </IconButton>
           {remote.error && (
             <p role="alert" className="text-danger">
               {refusalText(remote.error, t)}
@@ -1467,9 +1486,9 @@ function Ready({ made, onClose }: { made: Prepared; onClose: () => void }) {
           <ul className="flex flex-col gap-1">
             {(['network', 'full'] as const).map((kind) => (
               <li key={kind} className="flex flex-wrap gap-x-2">
-                <a href={sticks.data[kind].url} className="text-link hover:underline">
+                <TextLink href={sticks.data[kind].url}>
                   {t(`computers.stick.${kind}` as MessageKey)}
-                </a>
+                </TextLink>
                 <span className="text-muted">
                   {formatSize(sticks.data[kind].size, formatAmount)}
                 </span>

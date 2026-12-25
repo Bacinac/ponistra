@@ -9,11 +9,11 @@
     "machine.network.noLosses"
   ],
   "describes": {
-    "frontend/src/machines/Network.tsx#Network": "12b329a1c0a8",
-    "frontend/src/machines/Network.tsx#Trial": "b6bb1089269c",
+    "frontend/src/machines/Network.tsx#Network": "ead45c17c994",
+    "frontend/src/machines/Network.tsx#Trial": "0dcb7918fe84",
     "frontend/src/machines/Network.tsx#Summary": "a97a3bff9844",
-    "frontend/src/machines/Network.tsx#NetworkForm": "c5c230448dae",
+    "frontend/src/machines/Network.tsx#NetworkForm": "7764f8aefe27",
     "frontend/src/machines/Interfaces.tsx#Interfaces": "f97a46f3e738",
-    "frontend/src/machines/Pair.tsx#Pair": "bdce33c53383"
+    "frontend/src/machines/Pair.tsx#Pair": "74d7b0edf325"
   }
 }

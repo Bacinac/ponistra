@@ -67,7 +67,7 @@ function spacingOf(css: string): number | null {
 
 const IMAGE_SRC = /^\/api\/mail\/inline\/([0-9a-f]{64})$/;
 
-export function mailImageUrl(blob: string): string {
+function mailImageUrl(blob: string): string {
   return `/api/mail/inline/${blob}`;
 }
 

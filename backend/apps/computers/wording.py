@@ -588,6 +588,158 @@ KINDS: dict[str, Callable[[_Words, str, dict], str]] = {
 }
 
 
+# An alert where it is listed: the names it is about and the figures that measure it, no words of
+# state; its icon says what kind and how grave, and its sentence stands in the icon's tooltip.
+RESOURCES = {
+    "hr": {"cpu": "Procesor", "memory": "Memorija", "io": "Diskovi"},
+    "en": {"cpu": "CPU", "memory": "Memory", "io": "Disks"},
+}
+
+Brief = tuple[list[str], list[str]]
+
+
+class _Brief(_Words):
+    def __init__(self, language: str):
+        super().__init__(language)
+        self.resources = RESOURCES[language]
+
+    def percent(self, value) -> str:
+        return f"{value} %"
+
+    def times(self, value) -> str:
+        return f"{value}×"
+
+    def days(self, value) -> str:
+        return f"{value} d"
+
+
+def _figures(*given) -> list[str]:
+    return [str(each) for each in given if each not in (None, "")]
+
+
+def _pressure_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    return [w.resources[subject], *d.get("guests", [])], [
+        f"{d['least']}–{d['most']} %",
+        w.say("minutes", n=d["minutes"]),
+    ]
+
+
+def _space_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    return [subject], [w.percent(d["percent"]), w.space(d["free"])]
+
+
+def _pool_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    errors = sum(
+        d[key] for key in ("read_errors", "write_errors", "checksum_errors", "scrub_errors")
+    )
+    return [subject], _figures(errors or None)
+
+
+def _disk_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    counts = [each["value"] for each in d["counts"]]
+    worn = w.percent(d["percent_used"]) if "percent_used" in d else None
+    return [d["name"]], _figures(*counts, worn)
+
+
+def _updates_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    days = d.get("updated_days", d.get("made_days"))
+    since = w.time(d["restart_since"]) if "restart_since" in d else None
+    return [subject], _figures(None if days is None else w.days(days), since)
+
+
+def _carrier_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    lasted = w.say("seconds", n=d["seconds"]) if "seconds" in d else None
+    return [subject], _figures(w.times(d["times"]), w.clock(d["last"]), lasted)
+
+
+def _backup_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    how = d["how"]
+    if how == "rule":
+        return list(d["guests"]), []
+    if how == "waiting":
+        return [d["name"]], []
+    if how == "failed":
+        return [d["name"]], [w.time(d["at"])]
+    return [d["name"]], [w.time(d["since"])]
+
+
+def _standby_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    if d["how"] == "copy":
+        return [subject, *_figures(d.get("source"))], _figures(
+            w.time(d["since"]) if "since" in d else None
+        )
+    return [subject, d["target"]], _figures(w.time(d["from"]) if "from" in d else None)
+
+
+def _ups_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    if d["how"] == "cycle":
+        return [], []
+    if d["how"] == "unreadable":
+        return [d["name"]], []
+    charge = w.percent(d["charge"]) if "charge" in d else None
+    left = w.say("minutes", n=d["minutes"]) if "minutes" in d else None
+    return [d["name"]], _figures(charge, left)
+
+
+def _synced_brief(w: _Brief, subject: str, d: dict) -> Brief:
+    if "txg" not in d:
+        return _figures(subject), [each["command"] for each in d.get("commands") or []]
+    return [subject], [_lasted(w, d["seconds"])]
+
+
+BRIEFS: dict[str, Callable[[_Brief, str, dict], Brief]] = {
+    "pressure": _pressure_brief,
+    "filesystem": _space_brief,
+    "pool-space": _space_brief,
+    "pool-filling": lambda w, subject, d: ([subject], [w.percent(d["percent"]), w.day(d["day"])]),
+    "pool": _pool_brief,
+    "scrub": lambda w, subject, d: ([subject], [w.date(d["since"])]),
+    "disk": _disk_brief,
+    "guest": lambda w, subject, d: ([subject], [w.times(d["times"]), w.clock(d["last"])]),
+    "guest-updates": _updates_brief,
+    "guest-snapshots": lambda w, subject, d: (
+        [subject],
+        [w.space(d["snapshots"]), w.percent(int(d["percent"]))],
+    ),
+    "battery": lambda w, subject, d: ([subject], [w.percent(d["percent"])]),
+    "update": lambda w, subject, d: ([d["version"]], []),
+    "units": lambda w, subject, d: (list(d["units"]), []),
+    "restart": lambda w, subject, d: ([], [w.time(d["at"])]),
+    "pool-export": lambda w, subject, d: ([subject], []),
+    "network": lambda w, subject, d: ([subject], []),
+    "carrier": _carrier_brief,
+    "backup": _backup_brief,
+    "backup-test": lambda w, subject, d: ([d["name"]], [w.time(d["at"])]),
+    "backup-repository": lambda w, subject, d: ([], [w.time(d["at"])]),
+    "standby": _standby_brief,
+    "replication": lambda w, subject, d: (
+        [subject, d["target"]],
+        [] if d["how"] == "failed" else [w.time(d["at"])],
+    ),
+    "ups": _ups_brief,
+    "pool-sync": _synced_brief,
+}
+
+
+def brief(alert: dict) -> dict[str, dict] | None:
+    """The alert where it is listed in each language of the interface, {names, figures}: what it
+    is about and what measures it, without words; none where Ponistra cannot read its detail."""
+    each = {language: _brief(alert, language) for language in LANGUAGES}
+    return None if None in each.values() else each
+
+
+def _brief(alert: dict, language: str) -> dict | None:
+    detail, make = alert.get("detail"), BRIEFS.get(alert.get("kind"))
+    if not isinstance(detail, dict) or make is None:
+        return None
+    try:
+        names, figures = make(_Brief(language), alert.get("subject") or "", detail)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        log.warning("alert %s does not read as its kind: %r", alert.get("id"), error)
+        return None
+    return {"names": [str(each) for each in names], "figures": figures}
+
+
 def worded(alert: dict, language: str) -> str:
     """The alert in `language`, its text as the machine wrote it where Ponistra cannot word it."""
     said = _said(alert, language if language in WORDS else "hr")

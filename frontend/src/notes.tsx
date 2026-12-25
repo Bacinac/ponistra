@@ -102,7 +102,7 @@ function NoteCard({ note, opener }: { note: Note; opener: ChoiceRow['opener'] })
       <span className="mt-auto text-xs text-muted">{formatDate(note.updated_at)}</span>
       {failed && <span className="text-xs text-danger">{errorMessage(failed, t)}</span>}
       <div className="absolute top-2 right-2 z-10 flex items-center">
-        <FavouriteButton id={note.id} size={16} className="rounded p-1 text-muted hover:bg-hover" />
+        <FavouriteButton id={note.id} />
         <ActionsMenu>
           <NoteItems notes={[note]} marks={marks} toTrash={toTrash} />
         </ActionsMenu>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronRight, Link2 } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Close, Modal } from './dialogs';
 import { formatSize } from './explorer';
@@ -7,8 +7,7 @@ import type { FileEntry, FileSource, FileStat } from './files';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
-import { Button, Check, Input } from './controls';
-import { TOUCH } from './styles';
+import { Button, Check, Crumb, Crumbs, Input } from './controls';
 
 /** The folders from the source's top down to the one shown, each a step back to it; a click
  * beside them, or on the pencil of a keyboard, turns them into the path to type. */
@@ -59,41 +58,38 @@ export function AddressBar({
         />
       </form>
     );
-  const crumb = `${TOUCH} shrink-0 truncate rounded px-1 hover:bg-hover max-w-48`;
   return (
-    <nav
-      aria-label={t('files.address')}
+    <div
       onClick={(event) => {
-        if (typed && event.target === event.currentTarget) setTyping(`/${path}`);
+        if (typed && !(event.target as HTMLElement).closest('a, button')) setTyping(`/${path}`);
       }}
-      className={`flex min-h-9 min-w-0 flex-1 items-center gap-1 overflow-hidden rounded px-1 text-sm text-muted ${typed ? 'cursor-text hover:bg-hover/50' : ''}`}
+      className={`flex min-h-9 min-w-0 flex-1 items-center overflow-hidden rounded px-1 ${typed ? 'cursor-text hover:bg-hover/50' : ''}`}
     >
-      <button type="button" onClick={() => onGo('')} className={crumb}>
-        {source.name}
-      </button>
-      {parts.map((part, index) => (
-        <span key={index} className="flex min-w-0 items-center gap-1">
-          <ChevronRight size={14} aria-hidden className="shrink-0" />
-          <button
-            type="button"
-            aria-current={index === parts.length - 1 ? 'page' : undefined}
+      <Crumbs label={t('files.address')} compact>
+        <Crumb current={parts.length === 0} folds={parts.length > 0} onClick={() => onGo('')}>
+          {source.name}
+        </Crumb>
+        {parts.map((part, index) => (
+          <Crumb
+            key={index}
+            current={index === parts.length - 1}
+            folds={index < parts.length - 1}
             onClick={() => onGo(parts.slice(0, index + 1).join('/'))}
-            className={`${crumb} aria-[current]:text-ink`}
           >
             {labels.data?.[index] ?? (source.labels ? '…' : part)}
-          </button>
-        </span>
-      ))}
+          </Crumb>
+        ))}
+      </Crumbs>
       {typed && (
-        <button
-          type="button"
+        <Button
+          tone="mini"
           onClick={() => setTyping(`/${path}`)}
           className="sr-only focus:not-sr-only"
         >
           {t('files.typePath')}
-        </button>
+        </Button>
       )}
-    </nav>
+    </div>
   );
 }
 
@@ -208,7 +204,7 @@ function OwnerForm({
     >
       <div className="flex items-center gap-2 text-sm">
         <label className="flex items-center gap-1">
-          <span className="text-muted">UID</span>
+          <span className="text-muted">{t('files.uid')}</span>
           <Input
             inputMode="numeric"
             value={uid}
@@ -217,7 +213,7 @@ function OwnerForm({
           />
         </label>
         <label className="flex items-center gap-1">
-          <span className="text-muted">GID</span>
+          <span className="text-muted">{t('files.gid')}</span>
           <Input
             inputMode="numeric"
             value={gid}

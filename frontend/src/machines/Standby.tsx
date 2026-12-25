@@ -1,6 +1,5 @@
-import { Play, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Play, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
@@ -23,21 +22,17 @@ import {
   type Offered,
 } from './api';
 import type { Standby, StandbyCopy, StandbyMode, Target } from './contract';
-import { Fact, Facts, Failure, Loaded, Pill, Problem, table, useFormats } from './parts';
-import { Button, Input, Select, Wide } from '../controls';
+import { Fact, Facts, Failure, Loaded, Problem, table, useFormats } from './parts';
+import { Button, IconButton, Input, Select, Status, TextLink, Wide } from '../controls';
 import { shown } from './names';
 
 /** 1m to 59m or 1h to 24h, as the agent takes it. */
-export const STANDBY_INTERVAL = /^(?:[1-9]|[1-5]\d)m$|^(?:[1-9]|1\d|2[0-4])h$/;
+const STANDBY_INTERVAL = /^(?:[1-9]|[1-5]\d)m$|^(?:[1-9]|1\d|2[0-4])h$/;
 
 /** Marks a guest the machine keeps stopped, the reason in its title. */
 export function Held({ reason }: { reason: string }) {
   const { t } = useI18n();
-  return (
-    <span title={reason}>
-      <Pill tone="bad">{t('machine.standby.held')}</Pill>
-    </span>
-  );
+  return <Status state="warning" label={`${t('machine.standby.held')}: ${reason}`} />;
 }
 
 /** What each guest of the machine goes by, one the list does not hold by its own name. */
@@ -80,9 +75,13 @@ export function GuestStandby({ guest }: { guest: string }) {
                   </Button>
                 )}
                 {standby && (
-                  <Button onClick={() => setRemoving(true)}>{t('machine.standby.remove')}</Button>
+                  <IconButton onClick={() => setRemoving(true)} label={t('machine.standby.remove')}>
+                    <Trash2 size={16} aria-hidden />
+                  </IconButton>
                 )}
-                <Button onClick={() => setEditing(true)}>{t('machine.standby.edit')}</Button>
+                <IconButton onClick={() => setEditing(true)} label={t('machine.standby.edit')}>
+                  <Pencil size={16} aria-hidden />
+                </IconButton>
               </div>
             }
           >
@@ -114,9 +113,7 @@ export function GuestStandby({ guest }: { guest: string }) {
                   ) : (
                     '—'
                   )}
-                  {standby.error && (
-                    <span className="block text-xs text-danger">{standby.error}</span>
-                  )}
+                  {standby.error && <Status state="critical" label={standby.error} />}
                 </Fact>
                 {standby.copy && (
                   <Fact label="machine.standby.copy">
@@ -345,13 +342,9 @@ function TargetName({
       </span>
     );
   return (
-    <Link
-      {...opener}
-      to={`/computers/${server.id}`}
-      className="font-medium text-link hover:underline"
-    >
+    <TextLink {...opener} to={`/computers/${server.id}`}>
       {server.title || server.name}
-    </Link>
+    </TextLink>
   );
 }
 
@@ -395,9 +388,13 @@ export function StandbyTargets() {
     <Headed
       heading={t('machine.standby.targets')}
       action={
-        <Button disabled={!local && unjoined.length === 0} onClick={() => setAdding(true)}>
-          {t('machine.standby.addTarget')}
-        </Button>
+        <IconButton
+          disabled={!local && unjoined.length === 0}
+          onClick={() => setAdding(true)}
+          label={t('machine.standby.addTarget')}
+        >
+          <Link2 size={16} aria-hidden />
+        </IconButton>
       }
     >
       <Failure error={targets.error} />
@@ -578,12 +575,15 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
                 {copy.source_answers === undefined ? (
                   '—'
                 ) : (
-                  <Pill tone={copy.source_answers ? 'ok' : 'bad'}>
-                    {t(copy.source_answers ? 'machine.standby.answers' : 'machine.standby.silent')}
-                  </Pill>
-                )}
-                {copy.source_heard && (
-                  <span className="block text-xs text-muted">{format.age(copy.source_heard)}</span>
+                  <Status
+                    state={copy.source_answers ? 'ok' : 'unreachable'}
+                    label={[
+                      t(copy.source_answers ? 'machine.standby.answers' : 'machine.standby.silent'),
+                      copy.source_heard && format.age(copy.source_heard),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
                 )}
               </td>
               <td>{t(`machine.standby.start.${copy.start}`)}</td>
@@ -593,15 +593,20 @@ function CopyTable({ copies }: { copies: StandbyCopy[] }) {
                   : t(`machine.standby.start.${copy.return || 'auto'}`)}
               </td>
               <td>
-                {copy.running ? (
-                  <Pill tone="ok">{t('machine.standby.copy.runs')}</Pill>
-                ) : (
-                  <Pill tone="quiet">{t('machine.standby.copy.stopped')}</Pill>
-                )}
-                {copy.held && <Held reason={copy.held} />}
-                {copy.start_error && (
-                  <span className="block text-xs text-danger">{copy.start_error}</span>
-                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <Status
+                    state={copy.start_error ? 'critical' : copy.running ? 'running' : 'stopped'}
+                    label={[
+                      t(
+                        copy.running ? 'machine.standby.copy.runs' : 'machine.standby.copy.stopped',
+                      ),
+                      copy.start_error,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                  {copy.held && <Held reason={copy.held} />}
+                </span>
               </td>
               {startable && (
                 <td className="pr-0! text-right whitespace-nowrap">

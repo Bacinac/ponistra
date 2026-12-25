@@ -162,16 +162,14 @@ export function AltDialog({ view, onClose }: { view: EditorView; onClose: () => 
   return (
     <Modal heading={t('command.imageAlt')} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
-          {t('imageAlt.hint')}
-          <TextArea
-            autoFocus
-            rows={3}
-            maxLength={500}
-            value={alt}
-            onChange={(event) => setAlt(event.target.value)}
-          />
-        </label>
+        <TextArea
+          autoFocus
+          aria-label={t('command.imageAlt')}
+          rows={3}
+          maxLength={500}
+          value={alt}
+          onChange={(event) => setAlt(event.target.value)}
+        />
         <div className="flex justify-end gap-2">
           <Cancel />
           <Button

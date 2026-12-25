@@ -9,19 +9,19 @@ Poruka koju ste poslali vraća se na vrh pristigle pošte ako do odabranog datum
 1. U [obrascu za pisanje](help:mail/composing) pritisnite ikonu pješčanog sata, {t:mail.await}.
 2. Otvara se pitanje {t:mail.awaitAsk}
 3. Odaberite {t:when.tomorrow} ili {t:when.monday}, ili upišite {t:when.day} i {t:when.time} pa potvrdite.
-4. Uz gumbe piše do kada se čeka. Križić uz taj tekst, {t:mail.unawait}, poništava čekanje.
+4. Uz gumbe stoji pješčani sat čiji opis kaže do kada se čeka. Križić uz njega, {t:mail.unawait}, poništava čekanje.
 5. Pošaljite poruku, odmah ili [kasnije](help:mail/later).
 
 ### Na već poslanoj poruci
 
 1. U mapi poslane pošte otvorite poruku.
 2. Na traci iznad nje pritisnite {t:mail.await} i odaberite vrijeme.
-3. Dok se čeka, iznad poruke piše do kada, a redak u popisu nosi pješčani sat.
+3. Dok se čeka, iznad poruke i u njezinu retku stoji pješčani sat čiji opis kaže do kada.
 4. Pritisnite {t:mail.unawait} ako vam odgovor više ne treba.
 
 ### Kad se poruka vrati
 
-1. Poruka je na vrhu pristigle pošte, nepročitana, s oznakom {t:mail.unanswered}, a u retku su primatelji umjesto pošiljatelja.
+1. Poruka je na vrhu pristigle pošte, nepročitana, s upitnikom na omotnici čiji je opis {t:mail.unanswered}, a u retku su primatelji umjesto pošiljatelja.
 2. Želite li čekati dalje, otvorite je i ponovno pritisnite {t:mail.await}.
 3. Inače je premjestite ili izbrišite kao svaku drugu poruku.
 

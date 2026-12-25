@@ -7,7 +7,7 @@ import { useFormats } from './parts';
 import { Input } from '../controls';
 
 /** A guest's resources as its form holds them: cores as typed, memory in GB. */
-export interface ResourceDraft {
+interface ResourceDraft {
   cores: string;
   set: string;
   guarantee: string;
@@ -184,7 +184,7 @@ export function Outdated({ memory }: { memory?: boolean }) {
 /** What a guest uses of its memory now without the file cache, the part its cap must hold:
  * `0` where it was not measured, none for a guest the machine does not measure (a stopped one)
  * or while it gathers, `outdated` on an agent older than the measure. */
-export function useMemoryUsed(guest: string): { used?: number; outdated: boolean } {
+function useMemoryUsed(guest: string): { used?: number; outdated: boolean } {
   const now = usePressure().data;
   const used = now?.guests.find((each) => each.name === guest)?.values.memory_used;
   return { used, outdated: !!now && now.machine.memory_used === undefined };

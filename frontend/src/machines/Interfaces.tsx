@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { Boxes, Pencil, Server } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { ContextMenuArea, MenuItem } from '../menu';
@@ -7,8 +7,8 @@ import { linkPath, useRenamed, useResources } from './api';
 import type { MachineInterface, NetworkState } from './contract';
 import { shown } from './names';
 import { Rename } from './Rename';
-import { Loaded, Pill, table, useFormats } from './parts';
-import { Wide } from '../controls';
+import { Loaded, table, useFormats } from './parts';
+import { Status, Tip, Wide } from '../controls';
 
 type Kind = 'port' | 'bridge' | 'vlan' | 'wifi' | 'bond';
 
@@ -84,7 +84,19 @@ function InterfaceRow({ row, network }: { row: Row; network?: NetworkState }) {
   const shownRow = (
     <tr {...(row.link ? press : {})}>
       <td className="font-medium">
-        {shown(row)}
+        <span className="inline-flex items-center gap-1">
+          {shown(row)}
+          {row.kind === 'port' && !!row.mac && row.mac === network?.config.uplink && (
+            <Tip text={t('machine.network.uplink')}>
+              <Server aria-hidden size={14} className="text-muted" />
+            </Tip>
+          )}
+          {network?.config.guest_ports?.includes(row.mac) && (
+            <Tip text={t('machine.network.guestPort')}>
+              <Boxes aria-hidden size={14} className="text-muted" />
+            </Tip>
+          )}
+        </span>
         {row.title && <span className="block font-mono text-xs text-muted">{row.name}</span>}
         {renaming && (
           <Rename
@@ -94,19 +106,14 @@ function InterfaceRow({ row, network }: { row: Row; network?: NetworkState }) {
             onClose={() => setRenaming(false)}
           />
         )}
-        {row.kind === 'port' && !!row.mac && row.mac === network?.config.uplink && (
-          <span className="block text-xs text-muted">{t('machine.network.uplink')}</span>
-        )}
-        {network?.config.guest_ports?.includes(row.mac) && (
-          <span className="block text-xs text-muted">{t('machine.network.guestPort')}</span>
-        )}
       </td>
       <td>{t(`machine.network.kind.${row.kind}`)}</td>
       <td className="font-mono text-xs">{row.mac || '—'}</td>
       <td>
-        <Pill tone={row.carrier ? 'ok' : 'quiet'}>
-          {t(row.carrier ? 'machine.network.carrier' : 'machine.network.noCarrier')}
-        </Pill>
+        <Status
+          state={row.carrier ? 'ok' : 'off'}
+          label={t(row.carrier ? 'machine.network.carrier' : 'machine.network.noCarrier')}
+        />
         {row.speed ? (
           <span className="ml-2 text-xs whitespace-nowrap text-muted">
             {format.number(row.speed)} Mb/s

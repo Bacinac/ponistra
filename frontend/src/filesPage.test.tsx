@@ -271,7 +271,7 @@ test('A Docker guest in Files: its folder shows the stack and leads to its host,
   await settled();
   const stack = await screen.findByRole('region', { name: 'Stog' });
   expect(await within(stack).findByText('app')).toBeTruthy();
-  expect(within(stack).getByText('radi')).toBeTruthy();
+  expect(within(stack).getByRole('img', { name: /radi/ })).toBeTruthy();
   expect(asked).toEqual([`${URED}/dok:`]);
   await user.click(within(stack).getAllByRole('button', { name: 'Radnje' })[0]);
   await user.click(await screen.findByRole('menuitem', { name: 'Domaćin' }));

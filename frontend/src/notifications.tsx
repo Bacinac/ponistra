@@ -19,7 +19,7 @@ import {
 } from './push';
 import { Headed } from './headed';
 import { errorMessage } from './tree';
-import { Button, Check } from './controls';
+import { Button, Check, IconButton } from './controls';
 
 interface Setting {
   on: boolean;
@@ -163,10 +163,13 @@ export function Notifications() {
                   </td>
                   <td className={`${cell} text-right whitespace-nowrap`}>
                     {!browser.current && (
-                      <Button disabled={remove.isPending} onClick={() => remove.mutate(browser)}>
+                      <IconButton
+                        label={t('notifications.remove')}
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(browser)}
+                      >
                         <Trash2 size={16} aria-hidden />
-                        {t('notifications.remove')}
-                      </Button>
+                      </IconButton>
                     )}
                   </td>
                 </tr>

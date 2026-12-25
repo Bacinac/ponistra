@@ -146,7 +146,7 @@ test('each account shows its windows with when they reset, the one chats run on 
   expect(
     within(region).getByText('Ultra', { selector: 'span' }).closest('[aria-current]'),
   ).toBeNull();
-  expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('unread: seven_day');
+  within(region).getByRole('img', { name: 'Limiti se ne mogu pročitati: unread: seven_day' });
 });
 
 test("an account's name heads its windows, each by a name to read and none for a window not known", () => {
@@ -188,7 +188,7 @@ test("an account's name heads its windows, each by a name to read and none for a
       .map((meter) => meter.getAttribute('aria-label')),
   ).toEqual(['Tjedno', 'Fable', 'Sesija', 'Tjedno']);
   expect(within(region).queryByText(/seven_day/)).toBeNull();
-  expect(within(region).getByText('Limiti se ne mogu pročitati').title).toBe('seven_day_harbour');
+  within(region).getByRole('img', { name: 'Limiti se ne mogu pročitati: seven_day_harbour' });
 });
 
 test('the owner switches an account off and on by its name, but never the last one left on, and one off shows faded', async () => {

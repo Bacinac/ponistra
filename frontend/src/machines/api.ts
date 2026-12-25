@@ -218,7 +218,7 @@ export type GuestAction = 'start' | 'stop' | 'restart';
 export const GUEST_NAME = /^(?!\d+$)[A-Za-z0-9-]{1,63}$/;
 
 /** A guest the agent is still making: from a recipe, its setup, or an import. */
-export const UNDERWAY = ['Creating', 'Setting up', 'Importing'];
+const UNDERWAY = ['Creating', 'Setting up', 'Importing'];
 
 export const underway = (guest: Guest) => UNDERWAY.includes(guest.status);
 
@@ -446,6 +446,7 @@ export const useUps = () =>
 export interface WordedAlert extends Omit<Alert, 'kind'> {
   kind?: AlertKind;
   said?: Record<Language, string> | null;
+  brief?: Record<Language, { names: string[]; figures: string[] }> | null;
 }
 
 export const useAlerts = () =>
@@ -468,7 +469,7 @@ export const useTasks = (target?: string) =>
   );
 
 /** The journal's query: empty fields are left out, times are RFC 3339. */
-export interface JournalFilter {
+interface JournalFilter {
   unit: string;
   priority: string;
   since: string;

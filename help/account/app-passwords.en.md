@@ -10,7 +10,7 @@ An app password lets an app on a device that cannot sign in with a passkey, such
 2. Press {t:appPasswords.otherOpen} The dialog {t:appPasswords.other} opens.
 3. Type {t:appPasswords.newName} and press {t:appPasswords.add}. Meanwhile the button shows: {t:appPasswords.adding}
 4. The dialog shows the {t:appPasswords.password}. Press {t:appPasswords.copy} or copy it by hand.
-5. On the device add a CardDAV or CalDAV account and type the {t:appPasswords.server} and {t:appPasswords.user} the dialog shows, with that password. For an iPhone the dialog also gives the way through its settings.
+5. On the device add a CardDAV or CalDAV account and type the {t:appPasswords.server} and {t:appPasswords.user} the dialog shows, with that password. On an iPhone the way is Settings → Apps → Contacts → Contacts Accounts → Add Account → Other → Add CardDAV Account.
 
 ### Removing a password
 

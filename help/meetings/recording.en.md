@@ -20,7 +20,7 @@ A meeting is recorded into a folder in your documents, each participant as a fil
 1. Open the meeting. Below the participants, before joining or after leaving, {t:recording.list} lists each recording by the time it started.
 2. {t:recording.folder} opens the recording's folder and {t:recording.minutes} its minutes.
 3. {t:recording.play} plays the participants' recordings together, each from the moment it was turned on. The slider moves the whole recording at once.
-4. While a recording is being saved, {t:recording.saving} stands beside its time. If saving fails, the reason stands there instead, and the person who started the recording saves it again with {t:recording.again}.
+4. While a recording is being saved, a spinner turns beside its time, its tooltip {t:recording.saving}. If saving fails, an error sign stands there instead and its tooltip gives the reason, and the person who started the recording saves it again with {t:recording.again}.
 
 ## How it works
 
@@ -43,7 +43,7 @@ The recorder keeps the files until they are saved into the tree and the minutes 
 - {t:error.recorder_unavailable} Try again with {t:recording.again} once the recorder works again.
 - {t:error.unsaved} Try again with {t:recording.again}.
 - {t:error.no_owner}
-- When speech to text fails, the reason stands beside the recording, for example that the key was refused. The folder is already saved by then, and {t:recording.again} writes only the minutes.
+- When speech to text fails, an error sign stands beside the recording and its tooltip gives the reason, for example that the key was refused. The folder is already saved by then, and {t:recording.again} writes only the minutes.
 
 ## Related
 

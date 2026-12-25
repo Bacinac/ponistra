@@ -14,6 +14,7 @@ import { Sensors } from './Sensors';
 import { useSlots } from './slots';
 import { Tasks } from './Tasks';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
+import { Status } from '../controls';
 
 /** The machine itself: what it is and what it runs beside how warm it is, its link to Ponistra and
  * who may manage it, then what was done on it. A desktop, which has no page of its network, shows
@@ -109,7 +110,12 @@ function MachinePart({ machine }: { machine: Machine }) {
           {hardware.cpu} · {tCount('machine.cores', hardware.cpus)}
         </Fact>
         <Fact label="machine.memory">{format.space(hardware.memory)}</Fact>
-        <Fact label="machine.secureBoot">{t(secureBoot)}</Fact>
+        <Fact label="machine.secureBoot">
+          <Status
+            state={security.secure_boot ? 'ok' : security.secure_boot === null ? 'off' : 'warning'}
+            label={t(secureBoot)}
+          />
+        </Fact>
         <Fact label="machine.tpm">{security.tpm || t('machine.tpm.none')}</Fact>
       </Facts>
     </Headed>

@@ -4,7 +4,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 const key = new PluginKey<string | null>('found');
 const SHOWN_MS = 4000;
 
-export function positionOf(state: EditorState, block: string): number | null {
+function positionOf(state: EditorState, block: string): number | null {
   let position: number | null = null;
   state.doc.descendants((node, offset) => {
     if (position === null && node.attrs.id === block) position = offset;

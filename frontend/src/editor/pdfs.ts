@@ -19,7 +19,7 @@ import { pageOf, pdfSpec, pdfUrl, schema, widthOf } from './schema';
 import { hold } from './settled';
 
 const { pdf } = schema.nodes;
-export const PDF_TYPE = 'application/pdf';
+const PDF_TYPE = 'application/pdf';
 /** Where the printed document takes the page in, which the server reads from the link. */
 const MARK = 'ponistra-pdf:';
 
@@ -62,7 +62,7 @@ export function insertPdfs(
   );
 }
 
-export function pdfFiles(files: FileList | undefined | null): File[] {
+function pdfFiles(files: FileList | undefined | null): File[] {
   return [...(files ?? [])].filter((file) => file.type === PDF_TYPE);
 }
 

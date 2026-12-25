@@ -97,17 +97,17 @@ test('an account is connected through its server settings, its mail kept once it
   await page.mouse.down();
   await expect(page.getByText('Odabrano: 1')).toBeVisible();
   await page.mouse.up();
-  await expect(order).toContainText('Datum, najnovije prvo');
+  await expect(order).toHaveAccessibleName(/Datum, najnovije prvo/);
   await order.click();
   await page.getByRole('menuitemcheckbox', { name: 'Primatelj' }).click();
-  await expect(order).toContainText('Primatelj, A → Ž');
+  await expect(order).toHaveAccessibleName(/Primatelj, A → Ž/);
   await order.click();
   await page.getByRole('menuitemcheckbox', { name: 'Ž → A' }).click();
-  await expect(order).toContainText('Primatelj, Ž → A');
+  await expect(order).toHaveAccessibleName(/Primatelj, Ž → A/);
   await expect(page.getByRole('link', { name: new RegExp(subject) })).toBeVisible();
   await order.click();
   await page.getByRole('menuitemcheckbox', { name: 'Datum' }).click();
-  await expect(order).toContainText('Datum, najnovije prvo');
+  await expect(order).toHaveAccessibleName(/Datum, najnovije prvo/);
   await page.getByRole('button', { name: 'Odabir' }).click();
   await page.getByRole('menuitem', { name: 'Poništi odabir' }).click();
   await expect(order).toBeHidden();
@@ -298,10 +298,10 @@ test('an account is connected through its server settings, its mail kept once it
     .getByRole('dialog', { name: 'Do kada čekati odgovor?' })
     .getByRole('button', { name: /Sutra ujutro/ })
     .click();
-  await expect(page.getByText(/^Čeka se odgovor do /)).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Čeka se odgovor do / })).toBeVisible();
   await expect(row('Poslano', other).getByRole('img', { name: 'Čekaj odgovor' })).toBeVisible();
   await page.getByRole('button', { name: 'Ne čekaj odgovor' }).click();
-  await expect(page.getByText(/^Čeka se odgovor do /)).toBeHidden();
+  await expect(page.getByRole('img', { name: /^Čeka se odgovor do / })).toBeHidden();
 
   await press(row('Poslano', subject));
   await page.getByRole('button', { name: 'Premjesti u', exact: true }).click();
@@ -315,7 +315,7 @@ test('an account is connected through its server settings, its mail kept once it
   await expect(row('Pristigla pošta', subject)).toBeHidden();
   await accounts.getByRole('link', { name: 'Odgođeno' }).click();
   await row('Odgođeno', subject).getByRole('link').click();
-  await expect(page.getByText(/^Odgođeno do /)).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Odgođeno do / })).toBeVisible();
   await page.getByRole('article').getByRole('button', { name: 'Vrati u pristiglu poštu' }).click();
   await accounts.getByRole('link', { name: 'Pristigla pošta' }).click();
   await expect(row('Pristigla pošta', subject)).toBeVisible();
@@ -478,7 +478,8 @@ test('an account is connected through its server settings, its mail kept once it
   await page.getByRole('menuitem', { name: 'Postavke računa' }).click();
   const settings = page.getByRole('dialog', { name: 'Postavke računa' });
   await expect(settings.getByLabel('Adresa e-pošte')).toBeDisabled();
-  await expect(settings.getByText('Ostavite prazno da ostane dosadašnja lozinka.')).toBeVisible();
+  await expect(settings.getByLabel('Lozinka')).toHaveValue('');
+  await expect(settings.getByLabel('Lozinka')).not.toHaveAttribute('required');
   await settings.getByRole('button', { name: 'Postavke poslužitelja' }).click();
   const outgoing = settings.getByRole('group', { name: 'Odlazna pošta (SMTP)' });
   const protocol = settings.getByLabel('Vrsta poslužitelja');

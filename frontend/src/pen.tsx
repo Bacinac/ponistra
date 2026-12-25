@@ -1,16 +1,15 @@
+import { IconButton } from './controls';
 import { TEXT_COLORS, type Swatch, type TextColor } from './editor/colors';
 import { useI18n } from './i18n';
 
 /** Pen widths, thin to thick: points on a PDF's page, the image's own units on an image. */
-export const WIDTHS = [1, 2, 4] as const;
-export type Width = (typeof WIDTHS)[number];
+const WIDTHS = [1, 2, 4] as const;
+type Width = (typeof WIDTHS)[number];
 
 export interface Pen {
   color: TextColor;
   width: Width;
 }
-
-export const pressedButton = 'rounded p-1.5 hover:bg-hover aria-pressed:bg-selected';
 
 /** A colour as it shows on paper, which is how a file's pages always show. */
 export function SwatchButton({
@@ -25,20 +24,13 @@ export function SwatchButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={pressedButton}
-    >
+    <IconButton narrow label={label} aria-pressed={pressed} onClick={onClick}>
       <span
         aria-hidden
         style={{ background: swatch.light }}
         className="block size-4 rounded-sm border border-line"
       />
-    </button>
+    </IconButton>
   );
 }
 
@@ -60,17 +52,15 @@ export function ColorChoice({ pen, onPen }: { pen: Pen; onPen: (pen: Pen) => voi
 export function WidthChoice({ pen, onPen }: { pen: Pen; onPen: (pen: Pen) => void }) {
   const { t } = useI18n();
   return WIDTHS.map((width) => (
-    <button
+    <IconButton
+      narrow
       key={width}
-      type="button"
-      aria-label={t(`pdf.width.${width}`)}
-      title={t(`pdf.width.${width}`)}
+      label={t(`pdf.width.${width}`)}
       aria-pressed={pen.width === width}
       onClick={() => onPen({ ...pen, width })}
-      className={pressedButton}
     >
       <span aria-hidden style={{ height: width + 1 }} className="block w-4 rounded-full bg-ink" />
-    </button>
+    </IconButton>
   ));
 }
 

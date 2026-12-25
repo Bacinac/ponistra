@@ -191,13 +191,13 @@ export interface Made extends Code {
   conf: string;
 }
 
-export interface Stick {
+interface Stick {
   url: string;
   size: number;
   sha256: string;
 }
 
-export interface Sticks {
+interface Sticks {
   version: string;
   network: Stick;
   full: Stick;
@@ -554,7 +554,7 @@ export interface SiteSpeed {
 
 /** The traffic the active router's WAN carries now, in bytes per second, and the routers whose
  * Ponistra OS is too old to tell it. */
-export interface SiteInternet {
+interface SiteInternet {
   rate: { parallel: boolean; computer: string; down: number; up: number; at: string } | null;
   outdated: string[];
 }
@@ -581,7 +581,7 @@ export interface Sites {
   computers: { id: string; name: string }[];
 }
 
-export interface SiteSent {
+interface SiteSent {
   site: Site;
 }
 
@@ -652,7 +652,7 @@ export interface EquipmentPort {
   carries: boolean;
 }
 
-export type EquipmentAct = { mac: string } & (
+type EquipmentAct = { mac: string } & (
   | { action: 'restart' }
   | { action: 'name'; name: string }
   | { action: 'cycle'; port: number }
@@ -764,7 +764,7 @@ export function useSiteSaved(id: number | undefined) {
   );
 }
 
-export interface ConnectorGiven {
+interface ConnectorGiven {
   vendor: SiteConnector['vendor'];
   address: string;
   secret: string;

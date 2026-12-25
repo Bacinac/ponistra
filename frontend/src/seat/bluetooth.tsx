@@ -14,6 +14,7 @@ import {
   SignalMedium,
   Smartphone,
   Speaker,
+  Trash2,
   Watch,
   type LucideIcon,
 } from 'lucide-react';
@@ -25,9 +26,9 @@ import { EVERY, read } from './api';
 import { failure } from './failure';
 import { Page, Row, useAction } from './rows';
 import { Problem } from '../machines/parts';
-import { Button, Select } from '../controls';
+import { Button, IconButton, Select, Status, Tip } from '../controls';
 
-export const BLUETOOTH = ['seat', 'bluetooth'] as const;
+const BLUETOOTH = ['seat', 'bluetooth'] as const;
 
 // BlueZ names a device's kind by the freedesktop icon names.
 const ICONS: [string, LucideIcon][] = [
@@ -71,13 +72,9 @@ function Device({
     action.mutate({ path: `bluetooth/${path}`, body: { device: device.id }, own });
   const Signal = device.rssi ? strength(device.rssi) : null;
   const remove = (
-    <Button
-      busy={busy && doing === 'bluetooth/remove' && t('seat.bluetooth.removing')}
-      disabled={busy}
-      onClick={() => run('remove')}
-    >
-      {t('seat.bluetooth.remove')}
-    </Button>
+    <IconButton disabled={busy} onClick={() => run('remove')} label={t('seat.bluetooth.remove')}>
+      <Trash2 size={16} aria-hidden />
+    </IconButton>
   );
   return (
     <Row
@@ -85,18 +82,16 @@ function Device({
       name={device.name || device.address}
       state={
         device.connected
-          ? t('seat.bluetooth.connected')
+          ? { state: 'ok', label: t('seat.bluetooth.connected') }
           : device.paired
-            ? t('seat.bluetooth.paired')
+            ? { state: 'off', label: t('seat.bluetooth.paired') }
             : undefined
       }
       marks={
         Signal && (
-          <Signal
-            size={14}
-            aria-label={t('seat.bluetooth.signal')}
-            className="shrink-0 text-muted"
-          />
+          <Tip text={t('seat.bluetooth.signal')} className="text-muted">
+            <Signal size={14} aria-hidden />
+          </Tip>
         )
       }
       open={open || Boolean(device.passkey)}
@@ -225,9 +220,12 @@ function BluetoothSection() {
   return (
     <Headed heading={t('seat.bluetooth.devices')}>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-4">
-        <span className="flex min-w-0 grow items-center gap-3 font-medium">
-          <Bluetooth className="rounded-xl bg-selected p-2 text-accent" size={40} aria-hidden />
-          {t(adapter.powered ? 'seat.bluetooth.on' : 'seat.bluetooth.isOff')}
+        <span className="flex min-w-0 grow items-center gap-3">
+          <Bluetooth className="rounded-xl bg-selected p-2.5 text-accent" size={20} aria-hidden />
+          <Status
+            state={adapter.powered ? 'ok' : 'off'}
+            label={t(adapter.powered ? 'seat.bluetooth.on' : 'seat.bluetooth.isOff')}
+          />
         </span>
         {adapters.length > 1 && (
           <Select

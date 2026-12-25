@@ -1,4 +1,4 @@
-import { CalendarDays, Paperclip, Plus, Search, Shapes, Trash2, X } from 'lucide-react';
+import { CalendarDays, ListFilterPlus, Paperclip, Search, Shapes, Trash2, X } from 'lucide-react';
 import { useEventsDeleted } from './calendar';
 import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
 import { useState, type ReactNode } from 'react';
@@ -46,7 +46,7 @@ import {
 import { useTaskActions } from './tasks';
 import { useTranslator } from './sentence';
 import { errorMessage, PlaceLink, useNode } from './tree';
-import { Button, IconButton, Input } from './controls';
+import { Button, IconButton, Input, LinkButton, Status } from './controls';
 
 const MOST = 50;
 
@@ -66,10 +66,9 @@ function AddFilter({
     <Menu
       align="start"
       trigger={
-        <Button className="py-1">
-          <Plus size={14} aria-hidden />
-          {t('search.filter.add')}
-        </Button>
+        <IconButton label={t('search.filter.add')}>
+          <ListFilterPlus size={16} aria-hidden />
+        </IconButton>
       }
     >
       <MenuSub icon={Shapes} label={t('search.kind')}>
@@ -144,7 +143,7 @@ function Group<T, Id extends string | number>({
       >
         {children}
       </ChoiceList>
-      {items.length === MOST && <p className="text-sm text-muted">{t('search.limited')}</p>}
+      {items.length === MOST && <Status state="warning" label={t('search.limited')} />}
     </section>
   );
 }
@@ -252,13 +251,9 @@ export function SearchPage() {
           {translator.failed && (
             <p className="text-sm text-danger">
               {errorMessage(translator.failed, t)}{' '}
-              <button
-                type="button"
-                onClick={() => ask(translator.sentence ?? draft)}
-                className="underline underline-offset-2"
-              >
+              <LinkButton inText onClick={() => ask(translator.sentence ?? draft)}>
                 {t('search.ai.literal')}
-              </button>
+              </LinkButton>
             </p>
           )}
           <FilterErrors filters={filters} />

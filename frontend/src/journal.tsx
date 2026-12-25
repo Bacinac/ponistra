@@ -8,7 +8,7 @@ import type { MessageKey } from './i18n/hr';
 import { problemText } from './problems';
 import { AdminFrame } from './settings';
 import { errorMessage } from './tree';
-import { Button, Select } from './controls';
+import { Button, Select, Wide } from './controls';
 
 // What Ponistra wrote of itself, with no person behind it.
 const OWN = ['problem', 'resolved', 'primary_changed', 'standby_rejoined'];
@@ -152,7 +152,7 @@ function Entries({ group, person }: { group: Group | ''; person: number | null }
   if (entries.length === 0) return <p className="text-sm">{t('journal.none')}</p>;
   return (
     <>
-      <div className="overflow-x-auto">
+      <Wide>
         <table className="w-full border-collapse">
           <thead className="text-left text-sm text-muted">
             <tr className="border-b border-line">
@@ -186,7 +186,7 @@ function Entries({ group, person }: { group: Group | ''; person: number | null }
             })}
           </tbody>
         </table>
-      </div>
+      </Wide>
       {journal.hasNextPage && (
         <div>
           <Button

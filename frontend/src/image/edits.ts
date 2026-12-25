@@ -52,7 +52,7 @@ export type Tool = Mark['kind'];
 export const TOOLS: Tool[] = ['arrow', 'rectangle', 'stroke', 'text', 'blur'];
 
 /** A text's size by its pen's width, in the pen's units. */
-export const TEXT_SIZE = 12;
+const TEXT_SIZE = 12;
 /** An arrow's head, long and wide by so many of its line's widths. */
 export const HEAD = 4;
 export const SPREAD = 2.5;

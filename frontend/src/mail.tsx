@@ -9,6 +9,7 @@ import {
 import {
   AlarmClock,
   Hourglass,
+  MailQuestion,
   Archive,
   ArrowDown,
   ArrowDownUp,
@@ -113,7 +114,7 @@ import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } 
 import { steady, useLongPress, useMenuPress } from './press';
 import { mailto } from './recipients';
 import { Splitter, useWidth, type Column } from './split';
-import { sideRow, TOUCH, TOUCH_SQUARE } from './styles';
+import { sideRow, TOUCH } from './styles';
 import { TaskDialog } from './tasks';
 import { useMessageTranslation } from './translation';
 import { errorMessage, nodeHref, useTreeChange } from './tree';
@@ -149,7 +150,16 @@ import {
   useAccounts,
   useBox,
 } from './mailData';
-import { Button, IconButton, IconLink, Radio, Select } from './controls';
+import {
+  Button,
+  IconButton,
+  IconLink,
+  Radio,
+  RowOpener,
+  Select,
+  Status,
+  TextLink,
+} from './controls';
 
 /** What a list of messages holds: a folder, or all the user flagged, wherever it lies. */
 type MailList = Omit<MailFolder, 'id'> & { id: number | 'flagged' | 'later' };
@@ -445,11 +455,11 @@ function SortMenu({
     <div className="flex justify-end pb-1">
       <Menu
         trigger={
-          <Button tone="quiet" title={t('mail.sort')}>
-            <ArrowDownUp size={16} aria-hidden />
-            <span className="sr-only">{t('mail.sort')}: </span>
-            {t(named[sort.key][1])}, {t(sort.descending === first ? forward : back)}
-          </Button>
+          <IconButton
+            label={`${t('mail.sort')}: ${t(named[sort.key][1])}, ${t(sort.descending === first ? forward : back)}`}
+          >
+            <ArrowDownUp size={18} aria-hidden />
+          </IconButton>
         }
       >
         {MAIL_SORTS.map((key) => (
@@ -542,9 +552,11 @@ function OpenedBy({ opened }: { opened: NonNullable<Opened['opened_by']> }) {
           {opened.colleagues.map(({ user, opened_at }) => (
             <li key={user.id}>
               {user.name} –{' '}
-              <span className="text-muted">
-                {opened_at ? formatDate(opened_at) : t('mail.notOpened')}
-              </span>
+              {opened_at ? (
+                <span className="text-muted">{formatDate(opened_at)}</span>
+              ) : (
+                <Status state="off" icon={EyeOff} label={t('mail.notOpened')} size={14} />
+              )}
             </li>
           ))}
           {opened.outside > 0 && (
@@ -767,20 +779,18 @@ function AccountsPanel({
                 {...press}
                 className="flex min-w-0 items-center gap-1 pl-0.5 select-none [-webkit-touch-callout:none]"
               >
-                <button
-                  type="button"
+                <IconButton
+                  label={t('mail.together')}
                   aria-pressed={account.together}
-                  aria-label={t('mail.together')}
-                  title={t('mail.together')}
                   disabled={shown.isPending || !reachable}
                   onClick={() => shown.mutate({ account, change: { together: !account.together } })}
-                  className={`${TOUCH_SQUARE} flex shrink-0 items-center justify-center rounded-full hover:bg-hover`}
+                  className="flex shrink-0 items-center justify-center rounded-full"
                 >
                   <span
                     aria-hidden
                     className={`size-2.5 rounded-full ${account.together ? accountColor(account) : `border-2 ${accountRing(account)}`}`}
                   />
-                </button>
+                </IconButton>
                 <h2 className="min-w-0 flex-1 text-sm font-semibold">
                   {shared ? (
                     <Link
@@ -805,22 +815,20 @@ function AccountsPanel({
                     </span>
                   )}
                 </h2>
+                {(account.state === 'syncing' || (account.state === 'ready' && account.older)) && (
+                  <Status state="busy" label={t('mail.syncing')} size={14} />
+                )}
                 {account.state === 'failed' && (
-                  <button
-                    type="button"
-                    aria-label={accountError(account, t)}
-                    title={accountError(account, t)}
+                  <IconButton
+                    label={accountError(account, t)}
                     onClick={() => setFailed(account)}
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full text-danger hover:bg-hover"
+                    className="shrink-0"
                   >
-                    <CircleAlert size={16} aria-hidden />
-                  </button>
+                    <CircleAlert size={16} aria-hidden className="text-danger" />
+                  </IconButton>
                 )}
               </div>
             </ContextMenuArea>
-            {(account.state === 'syncing' || (account.state === 'ready' && account.older)) && (
-              <p className="px-2 text-xs text-muted">{t('mail.syncing')}</p>
-            )}
             {node &&
               branch(folders, node.id).map(({ folder, depth }) => (
                 <FolderLink
@@ -1165,7 +1173,6 @@ function Messages({
       >
         {(message, { opener }) => {
           const weight = message.seen ? '' : 'font-semibold';
-          const Envelope = message.seen ? MailOpen : Mail;
           const here = message.id === opened;
           const came = message.accounts.flatMap((id) => accountsById.get(id) ?? []);
           return (
@@ -1188,9 +1195,6 @@ function Messages({
                   ))}
                 </span>
               )}
-              <span aria-hidden className="ponistra-symbol @max-[21rem]:hidden">
-                <Envelope size={17} className={message.seen ? 'text-muted' : 'text-link'} />
-              </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className={`min-w-0 flex-1 truncate ${weight}`}>
@@ -1201,9 +1205,12 @@ function Messages({
                     )}
                   </span>
                   {message.unanswered && (
-                    <span className="shrink-0 rounded bg-panel px-1.5 text-xs text-muted">
-                      {t('mail.unanswered')}
-                    </span>
+                    <Status
+                      state="warning"
+                      icon={MailQuestion}
+                      label={t('mail.unanswered')}
+                      size={14}
+                    />
                   )}
                   {message.awaited_until && (
                     <Hourglass
@@ -1720,30 +1727,38 @@ function Reader({
           onClose={() => setAwaiting(false)}
         />
       )}
-      {shown.snoozed_until && (
-        <p className="rounded-lg bg-panel px-3 py-2 text-sm text-muted">
-          {t('mail.snoozedUntil').replace('{when}', formatDate(shown.snoozed_until))}
+      {(shown.snoozed_until || shown.awaited_until || shown.unanswered) && (
+        <p className="flex items-center gap-1">
+          {shown.snoozed_until && (
+            <Status
+              state="off"
+              icon={AlarmClock}
+              label={t('mail.snoozedUntil').replace('{when}', formatDate(shown.snoozed_until))}
+            />
+          )}
+          {shown.awaited_until && (
+            <>
+              <Status
+                state="off"
+                icon={Hourglass}
+                label={t('mail.awaitingUntil').replace('{when}', formatDate(shown.awaited_until))}
+              />
+              <IconButton
+                narrow
+                label={t('mail.unawait')}
+                disabled={chosen.isPending || !reachable}
+                onClick={() =>
+                  chosen.mutate({ folder: folder.id, action: 'unawait', where: { messages: [id] } })
+                }
+              >
+                <X size={14} aria-hidden />
+              </IconButton>
+            </>
+          )}
+          {shown.unanswered && !shown.awaited_until && (
+            <Status state="warning" icon={MailQuestion} label={t('mail.unanswered')} />
+          )}
         </p>
-      )}
-      {shown.awaited_until && (
-        <p className="flex flex-wrap items-center gap-2 rounded-lg bg-panel px-3 py-2 text-sm text-muted">
-          <span className="flex-1">
-            {t('mail.awaitingUntil').replace('{when}', formatDate(shown.awaited_until))}
-          </span>
-          <button
-            type="button"
-            disabled={chosen.isPending || !reachable}
-            onClick={() =>
-              chosen.mutate({ folder: folder.id, action: 'unawait', where: { messages: [id] } })
-            }
-            className="text-accent hover:underline"
-          >
-            {t('mail.unawait')}
-          </button>
-        </p>
-      )}
-      {shown.unanswered && !shown.awaited_until && (
-        <p className="rounded-lg bg-panel px-3 py-2 text-sm text-muted">{t('mail.unanswered')}</p>
       )}
       {tasking && (
         <TaskDialog
@@ -2131,23 +2146,17 @@ function UnsentList({ onOpen }: { onOpen: (unsent: Unsent) => void }) {
         onRemove={setDiscarding}
       >
         {(each, row) => (
-          <button
-            type="button"
-            {...row.opener}
-            onClick={(event) => {
-              row.opener.onClick(event);
-              if (!event.defaultPrevented) onOpen(each);
-            }}
-            className="flex w-full min-w-0 flex-col gap-0.5 px-2 py-2 text-left"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 flex-1 truncate">
-                {[...each.to, ...each.cc].map(person).join(', ') || t('mail.noRecipients')}
+          <RowOpener opener={row.opener} onOpen={() => onOpen(each)} className="px-2 py-2">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  {[...each.to, ...each.cc].map(person).join(', ') || t('mail.noRecipients')}
+                </span>
+                <span className="shrink-0 text-xs text-muted">{formatDate(each.updated_at)}</span>
               </span>
-              <span className="shrink-0 text-xs text-muted">{formatDate(each.updated_at)}</span>
+              <span className="truncate text-sm">{each.subject || t('mail.noSubject')}</span>
             </span>
-            <span className="truncate text-sm">{each.subject || t('mail.noSubject')}</span>
-          </button>
+          </RowOpener>
         )}
       </ChoiceList>
       {discarding && (
@@ -2255,13 +2264,10 @@ function InvitationCard({ invitation, message }: { invitation: Invitation; messa
         <Icon size={18} aria-hidden className="shrink-0 text-muted" />
         <span className="font-semibold">{t(`mail.invitation.${invitation.method}`)}</span>
         {held && (
-          <Link
-            to={`/calendar/day/${held.day}`}
-            className="ml-auto flex items-center gap-0.5 text-link hover:underline"
-          >
+          <TextLink to={`/calendar/day/${held.day}`} className="ml-auto flex items-center gap-0.5">
             {t('mail.invitation.open')}
             <ChevronRight size={16} aria-hidden />
-          </Link>
+          </TextLink>
         )}
       </div>
       <div className="flex flex-col gap-0.5">
@@ -2281,9 +2287,9 @@ function InvitationCard({ invitation, message }: { invitation: Invitation; messa
           </span>
         )}
       </div>
-      {held?.outdated && <span className="text-muted">{t('mail.invitation.outdated')}</span>}
+      {held?.outdated && <Status state="warning" label={t('mail.invitation.outdated')} />}
       {invitation.method === 'request' && !held && (
-        <span className="text-muted">{t('mail.invitation.notHeld')}</span>
+        <Status state="off" icon={CalendarX} label={t('mail.invitation.notHeld')} />
       )}
       {answering && held.response !== 'organizer' && (
         <ResponseButtons
@@ -2435,9 +2441,10 @@ function Waiting({ accounts, onConnect }: { accounts: Account[]; onConnect: () =
   }
   const failed = accounts.every((account) => account.state === 'failed');
   return (
-    <p className={failed ? 'text-danger' : 'text-muted'}>
-      {failed ? accountError(accounts[0], t) : t('mail.firstSync')}
-    </p>
+    <Status
+      state={failed ? 'critical' : 'busy'}
+      label={failed ? accountError(accounts[0], t) : t('mail.firstSync')}
+    />
   );
 }
 
@@ -2662,8 +2669,9 @@ function MailShown() {
               </p>
             )}
             {syncing.map((account) => (
-              <p key={account.id} className="mb-2 rounded-lg bg-panel px-3 py-2 text-sm text-muted">
-                {accountName(account)}: {t('mail.syncing')}
+              <p key={account.id} className="mb-2 flex items-center gap-2 text-sm text-muted">
+                <Status state="busy" label={t('mail.syncing')} />
+                {accountName(account)}
               </p>
             ))}
             {folder.role === 'drafts' && (
@@ -2707,7 +2715,7 @@ function MailShown() {
           ) : (
             <p className="ponistra-card hidden flex-1 flex-col items-center justify-center gap-3 text-sm text-muted lg:flex">
               <span className="ponistra-symbol">
-                <MailOpen size={19} aria-hidden />
+                <MailOpen size={18} aria-hidden />
               </span>
               {t('mail.choose')}
             </p>

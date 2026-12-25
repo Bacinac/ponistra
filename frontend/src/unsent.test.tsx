@@ -109,7 +109,7 @@ test('a message begun is kept in the drafts, goes on as it was left and is disca
   const message = await screen.findByRole('dialog', { name: 'Nova poruka' });
   const subject = within(message).getByLabelText('Predmet');
   await user.type(subject, 'Ponuda za Končar');
-  await within(message).findByText('Spremljeno u skice');
+  await within(message).findByRole('img', { name: 'Spremljeno u skice' });
   await user.type(subject, ', druga');
   await user.click(within(message).getByRole('button', { name: 'Zatvori' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -154,7 +154,7 @@ test('a mail link opens a message to its people with its copies, subject and tex
     'hvala',
   ]);
   await waitFor(() => expect(router.state.location.search).toBe(''));
-  await within(message).findByText('Spremljeno u skice');
+  await within(message).findByRole('img', { name: 'Spremljeno u skice' });
   expect([...kept.values()]).toEqual([
     expect.objectContaining({
       subject: 'Ponuda 7',

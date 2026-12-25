@@ -62,8 +62,8 @@
     "frontend/src/imported.tsx#useReimport": "071742252d03",
     "frontend/src/imported.tsx#Macro": "17e3232370f9",
     "frontend/src/DocumentPage.tsx#DocumentPage": "42f91ebf76cb",
-    "frontend/src/imported.tsx#ImportPanel": "c3e0c5002eea",
-    "frontend/src/imported.tsx#ImportButton": "4a5afdaf2f09",
+    "frontend/src/imported.tsx#ImportPanel": "ed02c89ec0fa",
+    "frontend/src/imported.tsx#ImportButton": "789d3e7770eb",
     "frontend/src/imported.tsx#leftBehind": "e8e87cf9f890"
   }
 }

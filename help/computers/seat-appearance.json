@@ -6,7 +6,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/seat/appearance.tsx#AppearancePage": "92a0ceecf818",
+    "frontend/src/seat/appearance.tsx#AppearancePage": "98e44d081681",
     "ponistra-os:agent/internal/seat/appearance.go#Seat.putAppearance": "2ff7bcc4edd5"
   }
 }

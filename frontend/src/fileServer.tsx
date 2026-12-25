@@ -15,7 +15,7 @@ import { formatSpace } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { codeText, errorMessage } from './tree';
-import { Button, Input, Radio } from './controls';
+import { Button, Input, Radio, Status, type State } from './controls';
 
 type Why = 'narrower' | 'unreadable' | 'too_long' | 'link' | 'too_large';
 type Kept = 'too_many_cells' | 'too_many_formulas' | 'too_large' | 'newer_file' | 'unreadable';
@@ -99,20 +99,33 @@ export function FileServerLine({ share }: { share: FileServer }) {
   const { t, formatDate, formatNumber } = useI18n();
   const found = share.found;
   const left = share.mode === 'copy' && !!found.left_count;
-  let state: string;
-  if (share.mode === 'inbox')
-    state = `${t('fileServer.mode.inbox')} · ${t('fileServer.taken')}: ${formatNumber(found.taken ?? 0)}`;
-  else if (share.moving) state = t('fileServer.moving');
-  else if (share.state === 'reading') state = t('fileServer.reading');
-  else if (share.state === 'read') state = t('fileServer.read');
-  else if (share.state === 'copying')
-    state = `${t('fileServer.copying')} ${formatNumber(found.copied ?? 0)} / ${formatNumber(found.files ?? 0)}`;
-  else state = `${t('fileServer.ready')} ${share.read_at ? formatDate(share.read_at) : ''}`;
+  const state: { state: State; label: string } = share.error
+    ? { state: 'critical', label: codeText(share.error, t) }
+    : share.mode === 'inbox'
+      ? { state: 'ok', label: t('fileServer.mode.inbox') }
+      : share.moving
+        ? { state: 'busy', label: t('fileServer.moving') }
+        : share.state === 'reading'
+          ? { state: 'busy', label: t('fileServer.reading') }
+          : share.state === 'read'
+            ? { state: 'off', label: t('fileServer.read') }
+            : share.state === 'copying'
+              ? { state: 'busy', label: t('fileServer.copying') }
+              : {
+                  state: 'ok',
+                  label: `${t('fileServer.ready')} ${share.read_at ? formatDate(share.read_at) : ''}`,
+                };
   return (
-    <p className="truncate text-xs text-muted">
-      {share.address} ·{' '}
-      {share.error ? <span className="text-danger">{codeText(share.error, t)}</span> : state}
-      {left && ` · ${t('fileServer.left')}: ${formatNumber(found.left_count!)}`}
+    <p className="flex min-w-0 items-center gap-1 text-xs text-muted">
+      <span className="truncate">{share.address}</span>
+      <Status state={state.state} label={state.label} size={14} />
+      {!share.error && share.mode === 'inbox' && (
+        <span>{`${t('fileServer.taken')}: ${formatNumber(found.taken ?? 0)}`}</span>
+      )}
+      {!share.error && share.mode !== 'inbox' && !share.moving && share.state === 'copying' && (
+        <span className="tabular-nums">{`${formatNumber(found.copied ?? 0)} / ${formatNumber(found.files ?? 0)}`}</span>
+      )}
+      {left && <span>{`${t('fileServer.left')}: ${formatNumber(found.left_count!)}`}</span>}
     </p>
   );
 }

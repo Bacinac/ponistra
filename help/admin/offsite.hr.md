@@ -7,7 +7,7 @@ Sigurnosne kopije instalacije šifrirane se preslikavaju u spremnik S3 izvan pos
 ### Postavljanje spremnika
 
 1. Na stranici {t:health.title}, pod {t:health.offsite}, pritisnite {t:health.offsite.set} ili, kad je kopija već postavljena, {t:health.offsite.change}
-2. Kod pružatelja, primjerice Cloudflare R2, otvorite spremnik i ključ za pristup kako opisuje uputa u dijalogu.
+2. Kod pružatelja, primjerice Cloudflare R2, otvorite spremnik u jurisdikciji EU i ključ za pristup (Object Read & Write) ograničen samo na njega. Spremniku dodajte pravilo zaključavanja (Bucket Lock Rules) za cijeli spremnik, bez prefiksa, s rokom od najmanje 30 dana.
 3. Upišite {t:health.offsite.endpoint}, {t:health.offsite.bucket}, {t:health.offsite.accessKey} i {t:health.offsite.secret}.
 4. Pritisnite {t:health.offsite.save}. Dok traje, gumb prikazuje: {t:health.offsite.checking}
 5. U dijalogu {t:health.kit.title} pritisnite {t:health.kit.copy} ili {t:health.kit.download} i spremite paket izvan poslužitelja.
@@ -21,7 +21,7 @@ Sigurnosne kopije instalacije šifrirane se preslikavaju u spremnik S3 izvan pos
 
 Prije spremanja Ponistra provjerava odgovara li spremnik na unesene ključeve. Tajni ključ sprema se zaključan; poslije piše samo {t:health.offsite.secretKept} i njegova zadnja četiri znaka. Prazno polje ostavlja spremljeni tajni ključ samo dok su adresa, spremnik i ključ za pristup isti. Ako se spremljeni ključ više ne može pročitati, piše: {t:health.offsite.secretLost}
 
-Svaka nova sigurnosna kopija, i promjene baze i datoteke spremljene svakih 15 minuta između njih, preslikava se datoteku po datoteku najkasnije 10 minuta nakon što nastane; u spremnik se samo dodaje. Propadne li poslužitelj, `ponistra recover` vraća instalaciju na posljednji tako preslikan trenutak. Ponistra pokušava izbrisati probnu datoteku u spremniku, pa pod {t:health.offsite.protection} piše {t:health.offsite.protected} ili {t:health.offsite.unprotected}. Svakih 28 dana započinje nova cjelovita kopija sa svim datotekama, a uz {t:health.offsite.generation} piše kada je započela; starije odlaze kako im istječe zaključavanje. Dok najnovija kopija nije preslikana, piše: {t:health.offsite.late}
+Svaka nova sigurnosna kopija, i promjene baze i datoteke spremljene svakih 15 minuta između njih, preslikava se datoteku po datoteku najkasnije 10 minuta nakon što nastane; u spremnik se samo dodaje. Propadne li poslužitelj, `ponistra recover` vraća instalaciju na posljednji tako preslikan trenutak. Ponistra pokušava izbrisati probnu datoteku u spremniku, pa pod {t:health.offsite.protection} piše {t:health.offsite.protected} ili {t:health.offsite.unprotected}; u drugom slučaju dodajte pravilo zaključavanja iz koraka 2. Svakih 28 dana započinje nova cjelovita kopija sa svim datotekama, a uz {t:health.offsite.generation} piše kada je započela; starije odlaze kako im istječe zaključavanje. Dok najnovija kopija nije preslikana, piše: {t:health.offsite.late}
 
 Jednom dnevno, nakon preslikavanja, kopija u spremniku se provjerava, svake noći drugi dio podataka, tako da se svaki dio pročita unutar 28 dana. Svakih 30 dana, ili nakon neuspjelog pokušaja, Ponistra najnoviju kopiju iz spremnika sa svim promjenama baze spremljenima nakon nje probno vraća u zasebnu bazu, provjerava ima li spremnik svaku datoteku koju ta baza navodi i zatim je uklanja. Uz {t:health.offsite.mirrored}, {t:health.offsite.checked} i {t:health.offsite.tried} piše kada se što posljednji put dogodilo, a ispod koliko je dokumenata, mapa i datoteka probni povrat vratio.
 

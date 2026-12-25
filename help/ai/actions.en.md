@@ -18,8 +18,8 @@ Actions are ready-made operations on text, a table or the whole document, some o
 
 ### Progress and undoing
 
-1. While an action runs, its name stands at the foot of the page, and while Claude writes also {t:run.writing}
-2. Press {t:run.stop} for Claude to stop after the step it is on. Until then the button shows: {t:run.stopping}
+1. While an action runs, its name stands at the foot of the page, and while Claude writes, the turning icon beside it is {t:run.writing}
+2. Press {t:run.stop} for Claude to stop after the step it is on. Until then the button is called {t:run.stopping}
 3. When the action ends, it says {t:run.done} or {t:run.stopped} with the action's name.
 4. Press {t:run.undo} to take back everything the action changed.
 

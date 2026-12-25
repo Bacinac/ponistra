@@ -5,26 +5,24 @@ import { Loading } from '../frame';
 import { Folded, Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { TabLinks } from '../controls';
+import { Status, TabLinks, Wide } from '../controls';
 import { stateWord } from '../machines/Disks';
-import { Line, SpaceTile, StateDot, Tile } from '../machines/Line';
+import { FaultCount, Line, SpaceTile, Tile, type Said } from '../machines/Line';
 import { Load } from '../machines/Load';
-import { amount, Fact, Facts, Pill, Space, SpaceHead, table, useFormats } from '../machines/parts';
+import { amount, Fact, Facts, Space, SpaceHead, table, useFormats } from '../machines/parts';
 import { FilesystemTable } from '../machines/Storage';
 import { sideRow } from '../styles';
 import {
-  dotOf,
   lasting,
   useMade,
   useSaid,
-  useStateWords,
+  useWatchSaid,
   useWatch,
   watchError,
   type Docker,
   type Opened,
   type Report,
   type Server,
-  type ServerFault,
 } from './data';
 import { Listening, ServerActions } from './commands';
 import { ServerFaults } from './faults';
@@ -35,92 +33,79 @@ export { useServers } from './data';
 
 export const hrefOf = (server: Server) => `/computers/servers/${server.id}`;
 
-export const serverDot = (server: Server) =>
-  dotOf(server) === 'on' && server.faults.some((each) => each.severity === 'critical')
-    ? 'bad'
-    : dotOf(server);
-
-/** What of a server cannot wait, each a line of `Cards`' list of those; `fault` is what can be
- * done about and ignored, none while the server is down. */
-export function useServerUrgent() {
+/** A server's state with its words: a watch's, critical while one of its faults is, with its
+ * system and when it was last heard from. */
+export function useServerSaid() {
+  const { t, formatDate } = useI18n();
+  const watchSaid = useWatchSaid();
   const said = useSaid();
-  return (
-    server: Server,
-  ): {
-    key: string;
-    name: string;
-    to: string;
-    server: number;
-    said: string;
-    critical: boolean;
-    since: string | null;
-    fault: ServerFault | null;
-  }[] => {
-    if (server.paused) return [];
-    const line = { name: server.name, to: hrefOf(server), server: server.id };
-    if (server.state === 'down')
-      return [
-        {
-          ...line,
-          key: `server-${server.id}`,
-          said: said(server.error, server.detail),
-          critical: true,
-          since: server.since,
-          fault: null,
-        },
-      ];
-    return server.faults.map((each) => ({
-      ...line,
-      key: `server-${server.id}-${each.key}`,
-      said: said(each.kind, each.detail, each.name),
-      critical: each.severity === 'critical',
-      since: each.since,
-      fault: each,
-    }));
+  return (server: Server): Said => {
+    const now = watchSaid(server);
+    const critical =
+      !server.paused &&
+      server.state === 'up' &&
+      server.faults.filter((each) => each.severity === 'critical');
+    const words = [
+      critical && critical.length
+        ? critical.map((each) => said(each.kind, each.detail, each.name)).join(' · ')
+        : now.label,
+      server.state === 'up'
+        ? server.report?.system
+        : server.heard_at && `${t('computers.seen')} ${formatDate(server.heard_at)}`,
+    ];
+    return {
+      state: critical && critical.length ? 'critical' : now.state,
+      label: words.filter(Boolean).join(' · '),
+    };
   };
+}
+
+/** What is wrong with a server without Ponistra OS that is watched and up: its faults, each in its
+ * words; one down says so by its state. */
+function useServerFaults() {
+  const said = useSaid();
+  return (server: Server) =>
+    server.paused || server.state === 'down'
+      ? []
+      : server.faults.map((each) => ({
+          critical: each.severity === 'critical',
+          said: said(each.kind, each.detail, each.name),
+        }));
 }
 
 /** A server without Ponistra OS in the left list of computers. */
 export function ServerSide({ server, opener }: { server: Server; opener: ChoiceRow['opener'] }) {
+  const said = useServerSaid();
   return (
     <NavLink {...opener} to={hrefOf(server)} className={`${sideRow} flex-1`}>
-      <StateDot state={serverDot(server)} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate">{server.name}</span>
-        <span className="truncate text-xs font-normal text-muted">{server.report?.system}</span>
-      </span>
+      <Status {...said(server)} size={14} />
+      <span className="min-w-0 flex-1 truncate">{server.name}</span>
     </NavLink>
   );
 }
 
 /** A server without Ponistra OS in the line a computer has. */
 export function ServerLine({ server }: { server: Server }) {
-  const { formatDate } = useI18n();
-  const words = useStateWords();
-  const { t } = useI18n();
+  const said = useServerSaid();
+  const faults = useServerFaults();
   const { report } = server;
   return (
     <div className="ponistra-card">
       <Line
         label={server.name}
-        state={serverDot(server)}
+        state={said(server)}
         title={
-          <h2 className="truncate font-semibold">
-            <Link to={hrefOf(server)} className="hover:underline">
-              {server.name}
-            </Link>
-          </h2>
+          <>
+            <h2 className="truncate font-semibold">
+              <Link to={hrefOf(server)} className="hover:underline">
+                {server.name}
+              </Link>
+            </h2>
+            <FaultCount faults={faults(server)} to={hrefOf(server)} />
+          </>
         }
-        detail={report?.system}
       >
-        {report && server.state === 'up' ? (
-          <Measures report={report} to={hrefOf(server)} />
-        ) : (
-          <p className="col-span-full text-sm text-muted">
-            {words(server)}
-            {server.heard_at && ` · ${t('computers.seen')} ${formatDate(server.heard_at)}`}
-          </p>
-        )}
+        {report && server.state === 'up' && <Measures report={report} to={hrefOf(server)} />}
       </Line>
     </div>
   );
@@ -269,7 +254,7 @@ function Storage({ report }: { report: Report }) {
     <div className="flex flex-col gap-6">
       {parts.length > 0 && (
         <Headed heading={t('machine.disks')}>
-          <div className="overflow-x-auto">
+          <Wide>
             <table className={table}>
               <thead>
                 <tr>
@@ -294,14 +279,17 @@ function Storage({ report }: { report: Report }) {
                         <td colSpan={4} />
                       )}
                       <td>
-                        <Pill tone={each.ok ? 'ok' : 'bad'}>{stateWord(each.state, t)}</Pill>
+                        <Status
+                          state={each.ok ? 'ok' : 'critical'}
+                          label={stateWord(each.state, t)}
+                        />
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
+          </Wide>
         </Headed>
       )}
       <FilesystemTable

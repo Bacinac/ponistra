@@ -8,7 +8,7 @@ import sage from './assets/backdrops/sage.jpg';
 import type { Shaped } from './shaped';
 
 export const BACKDROPS = { petrol, sage, paper, evening } as const;
-export type Backdrop = keyof typeof BACKDROPS;
+type Backdrop = keyof typeof BACKDROPS;
 export type Background = 'none' | 'soft' | 'strong' | Backdrop | 'own';
 
 /** What a call does with the camera and the microphone (S2-9), as the account keeps it. */

@@ -43,7 +43,7 @@ import {
 import { Menu, MenuItem } from './menu';
 import { errorMessage } from './tree';
 import { useFilePicker } from './upload';
-import { Button, IconButton, Input } from './controls';
+import { Button, IconButton, Input, Select } from './controls';
 
 const { strong, em, underline, strike, font, size, color, link } = mailSchema.marks;
 const {
@@ -222,8 +222,6 @@ function LinkDialog({ view, onClose }: { view: EditorView; onClose: () => void }
   );
 }
 
-const tool = 'h-7 rounded border border-line bg-transparent px-1 text-sm text-ink hover:bg-hover';
-
 function Tool({
   icon: Icon,
   name,
@@ -393,7 +391,8 @@ export function MailEditor({
         aria-label={t('mail.formatting')}
         className="flex flex-wrap items-center gap-0.5 border-b border-line px-1 py-0.5"
       >
-        <select
+        <Select
+          density="bar"
           aria-label={t('mail.font')}
           title={t('mail.font')}
           value={String(face)}
@@ -401,15 +400,15 @@ export function MailEditor({
             const name = event.target.value;
             run(styled(font, name === MAIL_FONT ? null : { name }));
           }}
-          className={tool}
         >
           {MAIL_FONTS.map(({ name, stack }) => (
             <option key={name} value={name} style={{ fontFamily: stack }}>
               {name}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          density="bar"
           aria-label={t('mail.size')}
           title={t('mail.size')}
           value={String(points)}
@@ -417,14 +416,14 @@ export function MailEditor({
             const chosen = Number(event.target.value);
             run(styled(size, chosen === MAIL_SIZE ? null : { points: chosen }));
           }}
-          className={`${tool} w-16`}
+          className="w-16"
         >
           {MAIL_SIZES.map((each) => (
             <option key={each} value={each}>
               {formatNumber(each)}
             </option>
           ))}
-        </select>
+        </Select>
         <span aria-hidden className="mx-1 h-5 w-px bg-line" />
         <Tool
           icon={Bold}
@@ -476,19 +475,20 @@ export function MailEditor({
             />
           ))}
         </Menu>
-        <select
+        <Select
+          density="bar"
           aria-label={t('mail.spacing')}
           title={t('mail.spacing')}
           value={state ? String(spacingAt(state)) : String(MAIL_SPACING)}
           onChange={(event) => run(spaced(Number(event.target.value)))}
-          className={`${tool} w-16`}
+          className="w-16"
         >
           {MAIL_SPACINGS.map((each) => (
             <option key={each} value={each}>
               {formatNumber(each)}
             </option>
           ))}
-        </select>
+        </Select>
         <span aria-hidden className="mx-1 h-5 w-px bg-line" />
         <Tool
           icon={List}

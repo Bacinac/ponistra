@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
+import { Copy, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { deleteJson, getJson, patchJson } from './api';
@@ -105,7 +105,9 @@ function ClientForm({ client }: { client: Client }) {
         {!open && (
           <div className="flex gap-2">
             {client.client_id && (
-              <Button onClick={() => setRemoving(true)}>{t('providers.remove')}</Button>
+              <IconButton label={t('providers.remove')} onClick={() => setRemoving(true)}>
+                <Trash2 size={16} aria-hidden />
+              </IconButton>
             )}
             <Button onClick={() => setOpen(true)}>
               {t(client.client_id ? 'providers.change' : 'providers.setUp')}

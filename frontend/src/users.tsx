@@ -38,7 +38,7 @@ import { Headed } from './headed';
 import { errorMessage, TREE, type Role } from './tree';
 import { ProvidersSection } from './identityProviders';
 import { RecoverDialog, RecoverySection } from './vault/admin';
-import { Button, Check, type FieldType, Input, Select } from './controls';
+import { Button, Check, type FieldType, Input, Select, Status } from './controls';
 
 interface Account {
   id: number;
@@ -700,13 +700,14 @@ function Directory({ accounts }: { accounts: Accounts }) {
                 className={`border-b border-line ${account.is_active ? '' : 'text-muted'}`}
               >
                 <td className={`${cell} max-w-0`}>
-                  <p className="truncate">{account.name}</p>
+                  <p className="flex items-center gap-2">
+                    <span className="truncate">{account.name}</span>
+                    {!account.is_active && (
+                      <Status state="off" label={t('users.inactive')} size={14} />
+                    )}
+                  </p>
                   <p className="truncate text-xs text-muted">
-                    {[
-                      account.is_admin && t('users.admin'),
-                      !account.is_active && t('users.inactive'),
-                      ...account.providers,
-                    ]
+                    {[account.is_admin && t('users.admin'), ...account.providers]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>

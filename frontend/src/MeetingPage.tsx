@@ -9,7 +9,7 @@ import type { Meeting } from './meeting';
 import { useMeetingName } from './meetingWindow';
 import { useTitle } from './title';
 import { errorMessage } from './tree';
-import { IconButton } from './controls';
+import { BackLink, IconButton } from './controls';
 
 const Call = lazy(() => import('./call'));
 const HelpCall = lazy(() => import('./helpCall'));
@@ -135,13 +135,10 @@ function Centered() {
 
 function Trouble({ error }: { error: Error }) {
   const { t } = useI18n();
-  const navigate = useNavigate();
   return (
     <div className="m-auto flex max-w-md flex-col items-start gap-3 p-4">
       <p className="text-danger">{errorMessage(error, t)}</p>
-      <button type="button" onClick={() => navigate('/')} className="text-sm underline">
-        {t('meeting.back')}
-      </button>
+      <BackLink to="/">{t('meeting.back')}</BackLink>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Languages, X } from 'lucide-react';
+import { Languages } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, getJson, postJson, putJson } from './api';
 import { useVisitor } from './auth';
@@ -8,7 +8,7 @@ import { languageName, useI18n } from './i18n';
 import { Headed } from './headed';
 import { errorMessage } from './tree';
 import { useAi } from './editor/runs';
-import { Button, Check, IconButton, Select } from './controls';
+import { Button, Check, FilterChip, LinkButton, Select } from './controls';
 
 const READING = ['translation'] as const;
 
@@ -84,20 +84,14 @@ export function ReadingLanguages() {
         {change.error && <p className="text-sm text-danger">{errorMessage(change.error, t)}</p>}
         <ul aria-label={t('translation.reads')} className="flex flex-wrap gap-2 text-sm">
           {reads.map((code) => (
-            <li
+            <FilterChip
               key={code}
-              className="flex min-w-0 items-center gap-1 rounded-full bg-panel py-1 pr-1 pl-3"
+              removeLabel={`${t('translation.remove')}: ${name(code)}`}
+              fixed={reads.length === 1 || change.isPending}
+              onRemove={() => changed(reads.filter((each) => each !== code))}
             >
-              <span className="truncate">{name(code)}</span>
-              <IconButton
-                label={`${t('translation.remove')}: ${name(code)}`}
-                disabled={reads.length === 1 || change.isPending}
-                onClick={() => changed(reads.filter((each) => each !== code))}
-                title={t('translation.remove')}
-              >
-                <X size={14} aria-hidden />
-              </IconButton>
-            </li>
+              {name(code)}
+            </FilterChip>
           ))}
         </ul>
       </Headed>
@@ -140,7 +134,6 @@ function TranslationConsentDialog({
   return (
     <Modal heading={t('ai.consent.heading')} onClose={onClose}>
       <p className="text-sm">{t('translation.consent.body')}</p>
-      <p className="text-sm text-muted">{t('translation.consent.note')}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <Cancel />
         <Button onClick={() => onChoose(true)}>{t('translation.consent.always')}</Button>
@@ -239,15 +232,13 @@ export function useMessageTranslation(
           <Languages size={16} aria-hidden className="shrink-0 text-muted" />
           {named.length > 0 && <span>{named.join(' → ')}</span>}
           {into ? (
-            <button type="button" className="underline" onClick={() => onInto(null)}>
-              {t('translation.original')}
-            </button>
+            <LinkButton onClick={() => onInto(null)}>{t('translation.original')}</LinkButton>
           ) : pending ? (
             <span className="text-muted">{t('translation.translating')}</span>
           ) : (
-            <button type="button" className="underline" onClick={() => translating.mutate(false)}>
+            <LinkButton onClick={() => translating.mutate(false)}>
               {t('translation.translate')}
-            </button>
+            </LinkButton>
           )}
           {failure && <span className="text-danger">{errorMessage(failure, t)}</span>}
         </div>

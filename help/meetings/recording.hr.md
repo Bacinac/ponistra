@@ -20,7 +20,7 @@ Sastanak se snima u mapu u vašim dokumentima, svaki sudionik kao zasebna datote
 1. Otvorite sastanak. Ispod sudionika, prije ulaska ili nakon izlaska, stoji {t:recording.list} s vremenom početka svake snimke.
 2. {t:recording.folder} otvara mapu snimke, a {t:recording.minutes} zapisnik.
 3. {t:recording.play} pušta sve snimke sudionika zajedno, svaku od trenutka kad se uključila. Klizač pomiče cijelu snimku odjednom.
-4. Dok se snimka sprema, uz vrijeme piše {t:recording.saving}. Ako spremanje ne uspije, uz vrijeme piše razlog, a osoba koja je pokrenula snimanje pritiskom na {t:recording.again} pokreće ga ponovno.
+4. Dok se snimka sprema, uz vrijeme vrti se kotačić čiji je opis {t:recording.saving}. Ako spremanje ne uspije, uz vrijeme stoji znak greške čiji opis navodi razlog, a osoba koja je pokrenula snimanje pritiskom na {t:recording.again} pokreće ga ponovno.
 
 ## Kako radi
 
@@ -43,7 +43,7 @@ Snimač čuva datoteke dok se ne spreme u stablo i dok zapisnik ne bude napisan,
 - {t:error.recorder_unavailable} Pokušajte ponovno s {t:recording.again} kad snimač ponovno radi.
 - {t:error.unsaved} Pokušajte ponovno s {t:recording.again}.
 - {t:error.no_owner}
-- Kad pretvaranje govora u tekst ne uspije, uz snimku piše razlog, na primjer da je ključ odbijen. Mapa je tada već spremljena, a {t:recording.again} piše samo zapisnik.
+- Kad pretvaranje govora u tekst ne uspije, uz snimku stoji znak greške čiji opis navodi razlog, na primjer da je ključ odbijen. Mapa je tada već spremljena, a {t:recording.again} piše samo zapisnik.
 
 ## Povezano
 

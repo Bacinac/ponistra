@@ -1,4 +1,5 @@
-import { Link } from 'react-router';
+import { Cpu, MemoryStick, type LucideIcon } from 'lucide-react';
+import { Status, TextLink, Tip } from '../controls';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { Alerts } from './Alerts';
@@ -12,10 +13,9 @@ import {
   useStandbys,
 } from './api';
 import type { Guest } from './contract';
-import { statusTone } from './Guests';
 import { Load, machinePoints } from './Load';
 import { shown as shownAs } from './names';
-import { Fact, Facts, Failure, Loaded, Pill, useFormats, useGuestWords } from './parts';
+import { Failure, Loaded, Meter, useFormats, useGuestWords } from './parts';
 import { Sampled } from './Pressure';
 import { Outdated } from './Resources';
 import { useSlots } from './slots';
@@ -55,7 +55,9 @@ export function Overview() {
   );
 }
 
-/** What the guests that run or start with the machine are given beside what it has. */
+/** What the guests that run or start with the machine are given beside what it has: a tile each
+ * for the CPU and memory, its bar filled by what they are given, marked where their guarantee
+ * ends, red past what the machine has for them; the words are in the icons' tooltips. */
 function Allotted() {
   const { t, tCount } = useI18n();
   const format = useFormats();
@@ -68,31 +70,68 @@ function Allotted() {
     );
   if (!usage.data) return <Failure error={usage.error} />;
   const { cpu, memory } = usage.data;
-  const over = <Pill tone="bad">{t('machine.allotted.over')}</Pill>;
+  const guarantee = t('machine.guest.guarantee');
   return (
     <Headed heading={t('machine.allotted')}>
-      <Facts>
-        <Fact label="machine.resource.cpu">
-          <span className="flex flex-wrap items-center gap-2 tabular-nums">
-            {format.number(cpu.assigned)} / {tCount('machine.cores', cpu.machine)}
-            <span className="text-xs text-muted">
-              {t('machine.guest.guarantee')} {format.number(cpu.guaranteed)}
-            </span>
-            {cpu.overcommitted && over}
-          </span>
-        </Fact>
-        <Fact label="machine.resource.memory">
-          <span className="flex flex-wrap items-center gap-2 tabular-nums">
-            {format.space(memory.assigned)} / {format.space(memory.guests)}
-            <span className="text-xs text-muted">
-              {t('machine.guest.guarantee')} {format.space(memory.guaranteed)} ·{' '}
-              {t('machine.allotted.machine')} {format.space(memory.machine)}
-            </span>
-            {memory.overcommitted && over}
-          </span>
-        </Fact>
-      </Facts>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Given
+          icon={Cpu}
+          label={[
+            t('machine.resource.cpu'),
+            tCount('machine.cores', cpu.machine),
+            `${guarantee} ${format.number(cpu.guaranteed)}`,
+          ].join(' · ')}
+          value={`${format.number(cpu.assigned)} / ${format.number(cpu.machine)}`}
+          share={(100 * cpu.assigned) / cpu.machine}
+          guaranteed={(100 * cpu.guaranteed) / cpu.machine}
+          over={cpu.overcommitted}
+        />
+        <Given
+          icon={MemoryStick}
+          label={[
+            t('machine.resource.memory'),
+            `${guarantee} ${format.space(memory.guaranteed)}`,
+            `${t('machine.allotted.machine')} ${format.space(memory.machine)}`,
+          ].join(' · ')}
+          value={`${format.space(memory.assigned)} / ${format.space(memory.guests)}`}
+          share={(100 * memory.assigned) / memory.guests}
+          guaranteed={(100 * memory.guaranteed) / memory.guests}
+          over={memory.overcommitted}
+        />
+      </div>
     </Headed>
+  );
+}
+
+function Given({
+  icon: Icon,
+  label,
+  value,
+  share,
+  guaranteed,
+  over,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  share: number;
+  guaranteed: number;
+  over: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="ponistra-card flex flex-col gap-2 px-4 py-3">
+      <div className="flex items-center gap-2 text-sm">
+        <Tip text={label} className="text-muted">
+          <Icon size={16} aria-hidden />
+        </Tip>
+        <span className={`ml-auto tabular-nums ${over ? 'font-medium text-danger' : ''}`}>
+          {value}
+        </span>
+        {over && <Status state="critical" label={t('machine.allotted.over')} />}
+      </div>
+      <Meter narrow label={label} share={share} alarmed={over} said={null} mark={guaranteed} />
+    </div>
   );
 }
 
@@ -118,15 +157,14 @@ function DownGuests() {
           const held = standbys.data?.find((each) => each.guest === guest.name)?.held;
           return (
             <li key={guest.name} className="flex flex-wrap items-center gap-2">
-              <Link
-                to={`guests/${encodeURIComponent(guest.name)}`}
-                className="font-medium text-link hover:underline"
-              >
+              <TextLink to={`guests/${encodeURIComponent(guest.name)}`} className="font-medium">
                 {shownAs(guest)}
-              </Link>
-              <Pill tone={statusTone(guest)}>{words.status(guest.status)}</Pill>
+              </TextLink>
+              <Status
+                state={guest.status === 'Error' ? 'critical' : 'stopped'}
+                label={[words.status(guest.status), guest.error].filter(Boolean).join(': ')}
+              />
               {held && <Held reason={held} />}
-              {guest.error && <span className="text-danger">{guest.error}</span>}
             </li>
           );
         })}

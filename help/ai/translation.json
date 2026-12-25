@@ -6,15 +6,14 @@
   ],
   "quiet": [
     "translation.consent.body",
-    "translation.consent.note",
     "ai.consent.body"
   ],
   "describes": {
-    "frontend/src/translation.tsx#ReadingLanguages": "6e1f4db7bcc1",
-    "frontend/src/translation.tsx#TranslationConsentDialog": "f77e91c0e5ba",
+    "frontend/src/translation.tsx#ReadingLanguages": "40b9f7630327",
+    "frontend/src/translation.tsx#TranslationConsentDialog": "ee746ef06568",
     "frontend/src/translation.tsx#useConsented": "9a8b484a85fb",
     "frontend/src/translation.tsx#useForeign": "c7451b8485bc",
-    "frontend/src/translation.tsx#useMessageTranslation": "d26377bc9d1a",
+    "frontend/src/translation.tsx#useMessageTranslation": "c4ac7a64432d",
     "frontend/src/translation.tsx#useReplyTranslation": "d5c9efffa1c7",
     "frontend/src/gather.tsx#TranslateDialog": "03ff9f584961",
     "backend/apps/mail/translating.py#translate": "2316d3327e8d",

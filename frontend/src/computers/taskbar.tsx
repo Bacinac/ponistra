@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { getFreshJson } from '../api';
 import { Picker } from '../dialogs';
@@ -18,7 +18,7 @@ const KINDS: [AppKind, MessageKey][] = [
   ['player', 'computers.app.kind.player'],
 ];
 
-export function server(computer: Computer) {
+function server(computer: Computer) {
   return computer.facts.machine?.os?.variant === 'base';
 }
 
@@ -103,9 +103,13 @@ export function TaskbarApps({
         />
       ) : (
         <div>
-          <Button disabled={pending || apps.length >= MAX_PINS} onClick={() => setAdding(true)}>
-            {t('computers.app.add')}
-          </Button>
+          <IconButton
+            disabled={pending || apps.length >= MAX_PINS}
+            onClick={() => setAdding(true)}
+            label={t('computers.app.add')}
+          >
+            <Plus size={16} aria-hidden />
+          </IconButton>
         </div>
       )}
     </>

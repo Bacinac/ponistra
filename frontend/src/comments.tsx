@@ -17,7 +17,7 @@ import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { covers, errorMessage, type Role, type TreeNode } from './tree';
 import { inCell, type Anchor, type CellAnchor, type InText } from './anchors';
-import { Button, Check, TextArea } from './controls';
+import { Button, Check, IconButton, Quote, Status, TextArea } from './controls';
 
 /** Left, bottom, right and top in the page's own coordinates, as the file draws it. */
 export type PageRect = [number, number, number, number];
@@ -26,7 +26,7 @@ export type PageRect = [number, number, number, number];
 export type PageAnchor =
   { page: number; rects: PageRect[] } | { page: number; at: [number, number] };
 
-export interface ThreadComment {
+interface ThreadComment {
   id: string;
   author: User | null;
   outside_author: string;
@@ -224,14 +224,8 @@ function ThreadCard({
       onClick={activate}
       className={`flex flex-col gap-2 rounded-lg border p-2 ${active ? 'border-focus bg-raised' : 'border-line'}`}
     >
-      <button
-        type="button"
-        onClick={onShow}
-        className="line-clamp-3 border-l-2 border-comment-active pl-2 text-left text-sm text-muted hover:text-ink"
-      >
-        {about}
-      </button>
-      {lost && <p className="text-xs text-muted">{t('comment.lost')}</p>}
+      <Quote onClick={onShow}>{about}</Quote>
+      {lost && <Status state="warning" label={t('comment.lost')} />}
       <ol className="flex flex-col gap-2">
         {thread.comments.map((comment) => (
           <li key={comment.id} className="flex flex-col gap-0.5">
@@ -283,14 +277,18 @@ function ThreadCard({
       </ol>
       {resolved ? (
         <div className="flex items-center gap-2">
+          <Status state="ok" label={t('comment.resolved')} />
           <p className="min-w-0 flex-1 text-xs text-muted">
-            {t('comment.resolved')} · {thread.resolved_by?.name ?? t('comment.formerUser')} ·{' '}
+            {thread.resolved_by?.name ?? t('comment.formerUser')} ·{' '}
             {formatDate(thread.resolved_at!)}
           </p>
-          <Button disabled={!writable} onClick={() => resolve(false)}>
+          <IconButton
+            label={t('comment.reopen')}
+            disabled={!writable}
+            onClick={() => resolve(false)}
+          >
             <RotateCcw size={14} aria-hidden />
-            {t('comment.reopen')}
-          </Button>
+          </IconButton>
         </div>
       ) : (
         <>
@@ -306,7 +304,8 @@ function ThreadCard({
             />
           )}
           <div className="flex justify-end">
-            <Button
+            <IconButton
+              label={t('comment.resolve')}
               disabled={!writable}
               onClick={() => {
                 resolve(true);
@@ -314,8 +313,7 @@ function ThreadCard({
               }}
             >
               <CheckIcon size={14} aria-hidden />
-              {t('comment.resolve')}
-            </Button>
+            </IconButton>
           </div>
         </>
       )}
@@ -413,9 +411,7 @@ export function CommentsPanel({
           aria-label={t('comment.new')}
           className="flex flex-col gap-2 rounded-lg border border-focus bg-raised p-2"
         >
-          <p className="line-clamp-3 border-l-2 border-comment-active pl-2 text-sm text-muted">
-            {about(draft)}
-          </p>
+          <Quote>{about(draft)}</Quote>
           <Composer
             key={JSON.stringify(draft.anchor)}
             label={t('command.comment')}

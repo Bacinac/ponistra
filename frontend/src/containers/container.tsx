@@ -12,7 +12,7 @@ import { Rename } from '../machines/Rename';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
 import { PageHead, runActions, RunButtons } from '../pageHead';
 import { Fact, Facts, table, useFormats } from '../machines/parts';
-import { BackLink, Button, Tabs } from '../controls';
+import { BackLink, Button, Tabs, Wide } from '../controls';
 import { Opened, StateLabel, type Open } from './aside';
 import {
   act,
@@ -220,7 +220,7 @@ function Pairs({ rows }: { rows: [string, ReactNode][] }) {
   const { t } = useI18n();
   if (rows.length === 0) return <p className="text-sm text-muted">{t('docker.empty')}</p>;
   return (
-    <div className="overflow-x-auto">
+    <Wide>
       <table className={table}>
         <tbody>
           {rows.map(([name, value]) => (
@@ -233,7 +233,7 @@ function Pairs({ rows }: { rows: [string, ReactNode][] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </Wide>
   );
 }
 

@@ -53,7 +53,7 @@ import {
   type History,
   type Sheet,
 } from './pages';
-import { Button, IconButton } from '../controls';
+import { Button, IconButton, Status } from '../controls';
 
 const THUMB = 144;
 const SHEETS = 'application/x-ponistra-sheets';
@@ -405,13 +405,12 @@ export default function PagesView({
           {tool('pages.undo', Undo2, back, history.past.length === 0)}
           {tool('pages.redo', Redo2, again, history.future.length === 0)}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 py-1">
-            {busy && <span className="text-sm text-muted">{t('pages.adding')}</span>}
+            {busy && <Status state="busy" label={t('pages.adding')} />}
             <Menu
               trigger={
-                <Button disabled={busy}>
+                <IconButton label={t('pages.add')} disabled={busy}>
                   <FilePlus size={16} aria-hidden />
-                  <span className="sr-only sm:not-sr-only">{t('pages.add')}</span>
-                </Button>
+                </IconButton>
               }
             >
               <MenuItem
@@ -421,10 +420,13 @@ export default function PagesView({
               />
               <MenuItem icon={Upload} label={t('pages.add.computer')} onSelect={picker.open} />
             </Menu>
-            <Button disabled={none} onClick={() => setDialog('extract')}>
+            <IconButton
+              label={t('pages.extract')}
+              disabled={none}
+              onClick={() => setDialog('extract')}
+            >
               <FileOutput size={16} aria-hidden />
-              <span className="sr-only sm:not-sr-only">{t('pages.extract')}</span>
-            </Button>
+            </IconButton>
             <Button disabled={sheets.length === 0} onClick={() => setDialog('save')} tone="primary">
               <Save size={16} aria-hidden />
               <span className="sr-only sm:not-sr-only">{t('pages.save')}</span>

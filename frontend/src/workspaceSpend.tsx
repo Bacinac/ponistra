@@ -8,7 +8,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { Failure } from './tree';
 import { useClock } from './workspaceHours';
-import { IconButton, Select } from './controls';
+import { IconButton, LinkButton, Select, Wide } from './controls';
 
 interface Tokens {
   turns: number;
@@ -162,13 +162,9 @@ function useFormats(rate: number | null) {
 /** A project's name that opens its analysis. */
 function Opens({ label, onOpen }: { label: ReactNode; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="max-w-full truncate text-left hover:underline"
-    >
+    <LinkButton inText onClick={onOpen} className="max-w-full truncate">
       {label}
-    </button>
+    </LinkButton>
   );
 }
 
@@ -189,7 +185,7 @@ function Table({
   return (
     <section aria-label={heading} className="flex flex-col gap-2">
       <h2 className="text-base font-semibold">{heading}</h2>
-      <div className="overflow-x-auto">
+      <Wide>
         <table className="w-full border-collapse text-sm">
           <thead className="text-left text-muted">
             <tr className="border-b border-line">
@@ -218,7 +214,7 @@ function Table({
             ))}
           </tbody>
         </table>
-      </div>
+      </Wide>
     </section>
   );
 }
@@ -355,7 +351,7 @@ function Months({
       />
       <section aria-label={t('workspace.hours.days')} className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">{t('workspace.hours.days')}</h2>
-        <div className="overflow-x-auto">
+        <Wide>
           <table className="w-full border-collapse text-sm">
             <thead className="text-left text-muted">
               <tr className="border-b border-line">
@@ -382,7 +378,7 @@ function Months({
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       </section>
       {spent.data.actions.length > 0 && (
         <section aria-label={t('workspace.spend.actions')} className="flex flex-col gap-2">
@@ -454,7 +450,7 @@ function Weeks({
   return (
     <section aria-label={t('workspace.spend.weeks')} className="flex flex-col gap-2">
       <h2 className="text-base font-semibold">{t('workspace.spend.weeks')}</h2>
-      <div className="overflow-x-auto">
+      <Wide>
         <table className="w-full border-collapse text-sm">
           <thead className="text-left text-muted">
             <tr className="border-b border-line">
@@ -497,7 +493,7 @@ function Weeks({
             })}
           </tbody>
         </table>
-      </div>
+      </Wide>
     </section>
   );
 }
@@ -546,7 +542,7 @@ function ProjectSpend({
     rows.length > 0 && (
       <section aria-label={label} className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">{label}</h3>
-        <div className="overflow-x-auto">
+        <Wide>
           <table className="w-full border-collapse text-sm">
             <thead className="text-left text-muted">
               <tr className="border-b border-line">
@@ -565,7 +561,7 @@ function ProjectSpend({
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       </section>
     );
   return (
@@ -573,7 +569,7 @@ function ProjectSpend({
       {heading}
       <section aria-label={t('workspace.spend.weeks')} className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">{t('workspace.spend.weeks')}</h3>
-        <div className="overflow-x-auto">
+        <Wide>
           <table className="w-full border-collapse text-sm">
             <thead className="text-left text-muted">
               <tr className="border-b border-line">
@@ -604,7 +600,7 @@ function ProjectSpend({
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       </section>
       {plan &&
         costs(t('workspace.spend.steps'), t('workspace.spend.step'), [

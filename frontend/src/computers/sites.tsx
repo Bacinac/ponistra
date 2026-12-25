@@ -3,14 +3,14 @@ import { Chart } from '../machines/Chart';
 import { InternetGauge } from './InternetGauge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Globe,
-  Cable,
-  Network,
-  Monitor,
   Activity,
-  ShieldCheck,
+  Cable,
+  Globe,
+  Monitor,
+  Network,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -32,17 +32,21 @@ import { PageHead } from '../pageHead';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/contract';
-import { Pill, table, useFormats } from '../machines/parts';
+import { table, useFormats } from '../machines/parts';
 import {
   Button,
   Check,
+  IconButton,
   Input,
   LinkButton,
   Select,
   SideButton,
+  SortHeader,
   type Tab,
   Tabs,
   TextArea,
+  TextLink,
+  Wide,
 } from '../controls';
 import { sideRow } from '../styles';
 import {
@@ -325,14 +329,13 @@ export function ProposeRouter({ source }: { source: Inventory }) {
   return (
     <div className={inline}>
       {create.data ? (
-        <a
-          className="text-link hover:underline"
+        <TextLink
           href={'/computers/sites/drafts?draft=' + create.data.id}
           target="_blank"
           rel="noopener noreferrer"
         >
           {t('sites.draftOpen')} · {create.data.model.name}
-        </a>
+        </TextLink>
       ) : (
         <Button
           disabled={create.isPending}
@@ -368,10 +371,9 @@ export function Drafts() {
             onChange={(value) => choose(value ? { draft: String(value) } : {})}
           />
         )}
-        <Button onClick={() => setAdding(true)}>
+        <IconButton onClick={() => setAdding(true)} label={t('sites.draftNew')}>
           <Plus size={16} aria-hidden />
-          {t('sites.draftNew')}
-        </Button>
+        </IconButton>
       </div>
       {adding && (
         <Kept
@@ -522,10 +524,13 @@ function DraftEditor({ id, close }: { id: number; close: () => void }) {
         ])}
       />
       <div className={inline}>
-        <Button disabled={save.isPending} onClick={() => setRemoving(true)}>
+        <IconButton
+          disabled={save.isPending}
+          onClick={() => setRemoving(true)}
+          label={t('sites.draftRemove')}
+        >
           <Trash2 size={16} aria-hidden />
-          {t('sites.draftRemove')}
-        </Button>
+        </IconButton>
       </div>
       {removing && (
         <ConfirmDialog
@@ -904,10 +909,9 @@ function Connectors({ site }: { site: Site }) {
       icon={Cable}
       heading={t('sites.connectors')}
       action={
-        <Button onClick={() => setEdited({})}>
+        <IconButton onClick={() => setEdited({})} label={t('sites.connector.add')}>
           <Plus size={16} aria-hidden />
-          {t('sites.connector.add')}
-        </Button>
+        </IconButton>
       }
     >
       {site.connectors.length > 0 && (
@@ -1178,14 +1182,15 @@ function Kept({
       heading={label}
       action={
         !open && (
-          <Button
+          <IconButton
             onClick={() => {
               setTyped(value);
               setOpen(true);
             }}
+            label={t('sites.edit')}
           >
-            {t('sites.edit')}
-          </Button>
+            <Pencil size={16} aria-hidden />
+          </IconButton>
         )
       }
     >
@@ -1427,14 +1432,13 @@ function Items<T extends object>({
       icon={Network}
       heading={t(kind.title)}
       action={
-        <Button disabled={disabled} onClick={() => setEdited({})}>
+        <IconButton disabled={disabled} onClick={() => setEdited({})} label={t(kind.add)}>
           <Plus size={16} aria-hidden />
-          {t(kind.add)}
-        </Button>
+        </IconButton>
       }
     >
       {items.length > 0 && (
-        <div className="overflow-x-auto">
+        <Wide>
           <ChoiceList
             items={items}
             idOf={keyOf}
@@ -1481,7 +1485,7 @@ function Items<T extends object>({
               );
             }}
           </ChoiceList>
-        </div>
+        </Wide>
       )}
       {failed instanceof Error && <Refusal error={failed} />}
       {edited && (
@@ -2055,7 +2059,7 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
       item.name,
       <span className="tabular-nums">{formatNumber(Number(item.vlan))}</span>,
       <span className="font-mono text-xs">{item.subnet}</span>,
-      <Pill tone="quiet">{t(`sites.trust.${item.trust}`)}</Pill>,
+      t(`sites.trust.${item.trust}`),
       item.dhcp ? (
         <span className="font-mono text-xs">
           {item.dhcp.from} – {item.dhcp.to}
@@ -2388,10 +2392,13 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
         icon={Monitor}
         heading={t('sites.devices')}
         action={
-          <Button disabled={draft.segments.length === 0} onClick={() => setAdding({})}>
+          <IconButton
+            disabled={draft.segments.length === 0}
+            onClick={() => setAdding({})}
+            label={t('sites.device.add')}
+          >
             <Plus size={16} aria-hidden />
-            {t('sites.device.add')}
-          </Button>
+          </IconButton>
         }
       >
         {draft.devices.length > 0 && (
@@ -2406,11 +2413,12 @@ function Devices({ draft, set, site }: Part & { site?: number }) {
               head={
                 <>
                   {columns.map(([column, label]) => (
-                    <th key={column} aria-sort={sort === column ? 'ascending' : undefined}>
-                      <button type="button" onClick={() => setSort(column)}>
-                        {t(label)}
-                      </button>
-                    </th>
+                    <SortHeader
+                      key={column}
+                      label={t(label)}
+                      sorted={sort === column ? 'ascending' : undefined}
+                      onSort={() => setSort(column)}
+                    />
                   ))}
                   <th>{t('sites.everywhere')}</th>
                   <th />
@@ -2754,7 +2762,7 @@ function Services({ draft, set }: Part) {
       item.name,
       <Target draft={draft} target={item.target} />,
       <span className="tabular-nums">{item.port}</span>,
-      <Pill tone={item.reach === 'home' ? 'quiet' : 'ok'}>{t(`sites.reach.${item.reach}`)}</Pill>,
+      t(`sites.reach.${item.reach}`),
     ],
     search: {
       label: 'sites.search.services',

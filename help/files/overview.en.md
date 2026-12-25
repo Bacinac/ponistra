@@ -25,7 +25,7 @@ A downloaded PDF carries its notes, comments and the values entered in its form,
 ## Limits
 
 - In a {t:confined.label} folder a file can neither be downloaded nor opened separately.
-- Notes and entered values cannot be written into a password-protected PDF. When such a file has notes, the download button reads {t:file.original} and downloads the file without them.
+- Notes and entered values cannot be written into a password-protected PDF. When such a file has notes, the download button is named {t:file.original} and downloads the file without them.
 
 ## Related
 

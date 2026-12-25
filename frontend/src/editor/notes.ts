@@ -493,7 +493,7 @@ export function tabSettings(own: Y.Doc): Y.Map<Y.Map<unknown>> {
 
 const RESTART = 'notesRestart';
 
-export function restarts(own: Y.Doc, tab: string): boolean {
+function restarts(own: Y.Doc, tab: string): boolean {
   return tabSettings(own).get(tab)?.get(RESTART) === true;
 }
 

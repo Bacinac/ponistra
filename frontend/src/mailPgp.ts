@@ -20,7 +20,7 @@ export interface PgpChecked {
 }
 
 /** Why a key or a message could not be used, by the key of its message. */
-export class Unusable extends Error {}
+class Unusable extends Error {}
 
 const ADDRESS = /<([^<>\s]+@[^<>\s]+)>|([^<>\s]+@[^<>\s]+)/;
 
@@ -73,14 +73,6 @@ export async function generated(name: string, address: string): Promise<string> 
 
 export function privateKey(armored: string): Promise<openpgp.PrivateKey> {
   return openpgp.readPrivateKey({ armoredKey: armored });
-}
-
-export async function publicKey(binary: Bytes): Promise<openpgp.Key> {
-  try {
-    return await openpgp.readKey({ binaryKey: binary });
-  } catch {
-    throw new Unusable('pgp.notKey');
-  }
 }
 
 /** The public keys an armored block or a file holds. */

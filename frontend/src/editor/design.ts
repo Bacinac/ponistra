@@ -18,7 +18,7 @@ export interface Edge {
 export type Line = Edge | 'none';
 export type Edges = Partial<Record<Side, Line>>;
 
-export interface Part {
+interface Part {
   fill?: string;
   marks?: Record<string, Attrs | false>;
   caps?: 'all' | 'small' | 'none';
@@ -38,7 +38,7 @@ export const SWITCHES = [
 export type Switch = (typeof SWITCHES)[number];
 export type Rules = 'word' | 'excel' | 'powerpoint';
 
-export interface Gradient {
+interface Gradient {
   angle: number;
   stops: { at: number; color: string }[];
 }
@@ -106,13 +106,7 @@ export function ours(id: string): Design {
   return { name: id, ...CATALOGUE[id] };
 }
 
-export function partsAt(
-  design: Design,
-  row: number,
-  col: number,
-  rows: number,
-  cols: number,
-): string[] {
+function partsAt(design: Design, row: number, col: number, rows: number, cols: number): string[] {
   const { parts } = placedAt(design, row, col, rows, cols);
   return RULES[design.rules].order.filter((part) => parts.has(part));
 }
@@ -174,14 +168,14 @@ function placedAt(
   return { parts: here, spans };
 }
 
-function rgb(color: string | undefined): number[] {
+function channelsOf(color: string | undefined): number[] {
   const hex = color ? swatchOf(TEXT_COLORS, color)?.light : undefined;
   const value = hex ? parseInt(hex.slice(1), 16) : 0;
   return [value >> 16, (value >> 8) & 255, value & 255];
 }
 
 function darkness(rules: RuleSet, edge: Edge): number[] {
-  const channels = rgb(edge.color);
+  const channels = channelsOf(edge.color);
   return rules.darkness!.map(
     (weights) => -weights.reduce((sum, w, at) => sum + w * channels[at], 0),
   );
@@ -196,7 +190,7 @@ function weight(rules: RuleSet, edge: Edge): number[] {
 
 /** Where among the kinds of line a program's rules rank the one nearest an edge stands: of its
  * line, else a single one, the nearest width, the heavier where two are as near. */
-export function kindOf(rules: Rules, edge: Edge): number {
+function kindOf(rules: Rules, edge: Edge): number {
   const kinds = RULES[rules].kinds!;
   let same = kinds.flatMap((kind, at) => (kind.line === edge.line ? [at] : []));
   if (!same.length) same = kinds.flatMap((kind, at) => (kind.line === 'single' ? [at] : []));
@@ -599,7 +593,7 @@ export function shadowOf(shadow: Design['shadow'], paper = false): string | null
 /** A line's colour as the page shows it: the text's where it names none. */
 export function inkOf(edge: Edge, paper = false): string {
   const swatch = edge.color ? swatchOf(TEXT_COLORS, edge.color) : null;
-  return swatch ? shown(swatch, paper) : paper ? '#000000' : 'currentColor';
+  return swatch ? shown(swatch, paper) : paper ? 'black' : 'currentColor';
 }
 
 const DOUBLED = /^(double|triple|thinThick|thickThin)/;

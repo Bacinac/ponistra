@@ -20,7 +20,7 @@ A guest's standby keeps a stopped copy of it on another server, at most one inte
 ### Watching it
 
 1. The section shows when the {t:machine.standby.last} was made and where the {t:machine.standby.copy} stands: {t:machine.standby.copy.stopped}, {t:machine.standby.copy.runs}, {t:machine.standby.copy.ran} or {t:machine.standby.copy.none}.
-2. A guest the server keeps stopped because its copy runs or has run is marked as held, with the reason on hover and under {t:machine.standby.heldWhy}.
+2. A guest the server keeps stopped because its copy runs or has run is marked as held, with the reason on hover and under {t:machine.standby.heldWhy}; one whose copy another machine now leads carries {t:computers.copies.ledAway} and that machine's name on hover.
 3. The server that keeps copies lists them on its {t:machine.page.guests} under {t:machine.standby.copies}: the {t:machine.standby.source}, the {t:machine.standby.age} of the copy and the {t:machine.standby.sourceState}, {t:machine.standby.answers} or {t:machine.standby.silent}.
 
 ### Bringing a guest back from its copy

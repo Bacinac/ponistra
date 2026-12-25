@@ -166,7 +166,6 @@ export function GatherDialog({
             {t(invalid ? 'gather.columnsInvalid' : 'gather.columnsNote')}
           </span>
         </label>
-        <p className="text-sm text-muted">{t('gather.note')}</p>
         <p className="text-sm text-muted">{t('ai.consent.body')}</p>
         {start.isError && <p className="text-sm text-danger">{errorMessage(start.error, t)}</p>}
         <div className="flex justify-end gap-2">

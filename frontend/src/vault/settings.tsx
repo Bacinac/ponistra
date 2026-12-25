@@ -89,11 +89,7 @@ export function SettingsDialog({
         )}
       </Section>
       <Section title={t('vault.code')}>
-        {code ? (
-          <CodeShown code={code} note={t('vault.codeNote')} />
-        ) : (
-          <p className="text-sm text-muted">{t('vault.codeAbout')}</p>
-        )}
+        {code && <CodeShown code={code} note={t('vault.codeNote')} />}
         <div className="flex flex-wrap gap-2">
           {!code && (
             <Button disabled={shown.isPending} onClick={() => shown.mutate()}>
@@ -125,18 +121,15 @@ export function SettingsDialog({
             ))}
           </ul>
         )}
-        {passkeysWork ? (
-          <Button
-            disabled={passkey.isPending}
-            onClick={() => passkey.mutate()}
-            className="self-start"
-          >
-            <KeyRound size={16} aria-hidden />
-            {t('vault.passkeyAdd')}
-          </Button>
-        ) : (
-          <p className="text-sm text-muted">{t('passkeys.unsupported')}</p>
-        )}
+        <Button
+          disabled={!passkeysWork || passkey.isPending}
+          title={passkeysWork ? undefined : t('passkeys.unsupported')}
+          onClick={() => passkey.mutate()}
+          className="self-start"
+        >
+          <KeyRound size={16} aria-hidden />
+          {t('vault.passkeyAdd')}
+        </Button>
         {passkeyFailure && (
           <p className="text-sm text-danger">
             {passkeyFailure instanceof NoPrf ? t('vault.noPrf') : passkeyMessage(passkeyFailure, t)}
@@ -165,10 +158,10 @@ export function SettingsDialog({
         <p className="text-sm">
           {t(
             !vault.recovery
-              ? 'vault.unrecoverable'
+              ? 'vault.recovery.off'
               : vault.escrowed
-                ? 'vault.recoverable'
-                : 'vault.enrolling',
+                ? 'vault.recovery.on'
+                : 'vault.recovery.joining',
           )}
         </p>
         {vault.recovered && (

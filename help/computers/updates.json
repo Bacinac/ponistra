@@ -5,7 +5,7 @@
   "quiet": [],
   "describes": {
     "frontend/src/machines/Image.tsx#Image": "36336aeb8892",
-    "frontend/src/machines/Image.tsx#ImageParts": "dc7e642521d5",
+    "frontend/src/machines/Image.tsx#ImageParts": "f759b4f7c65f",
     "frontend/src/machines/Image.tsx#RoleSwitch": "4f38f0a5a098",
     "ponistra-os:agent/API.md#Channel": "f747df603c45",
     "ponistra-os:agent/internal/image/update.go": "7c9cb5ae2ba4",

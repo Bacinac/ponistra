@@ -11,7 +11,7 @@ import { sourceHref } from './imported';
 import { heldKind, HeldView } from './kinds';
 import { Failure, kindLabel, kindOf, nodeKey, NodeIcon, type ListedNode } from './tree';
 import { savedName } from './upload';
-import { IconButton, IconLink } from './controls';
+import { IconButton, IconLink, TextLink } from './controls';
 
 const TextView = lazy(() => import('./TextView'));
 
@@ -166,14 +166,14 @@ export function Shown({ node }: { node: ListedNode }) {
     case 'link':
       return (
         <>
-          <a
+          <TextLink
             href={node.href ?? ''}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm break-all text-link hover:underline"
+            className="text-sm break-all"
           >
             {node.href}
-          </a>
+          </TextLink>
           {node.description && <p className="text-sm text-muted">{node.description}</p>}
         </>
       );

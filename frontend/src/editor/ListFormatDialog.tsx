@@ -124,7 +124,7 @@ function LevelFields({
                 key={symbol}
                 aria-pressed={level.prefix === symbol}
                 onClick={() => change({ prefix: symbol })}
-                className="min-w-9 justify-center aria-pressed:bg-selected"
+                className="min-w-9 justify-center"
               >
                 {symbol}
               </Button>

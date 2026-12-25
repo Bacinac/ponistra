@@ -20,7 +20,7 @@ function close(view: EditorView): void {
   view.dispatch(view.state.tr.setMeta(slashKey, 'close'));
 }
 
-export function choose(view: EditorView, choice: Choice): void {
+function choose(view: EditorView, choice: Choice): void {
   const slash = slashKey.getState(view.state);
   if (!slash || choice.disabled) return;
   view.dispatch(

@@ -3,13 +3,12 @@
   "audience": "everyone",
   "covers": [],
   "quiet": [
-    "invite.how",
     "ring.calls"
   ],
   "describes": {
     "frontend/src/invite.tsx#useInvite": "897d6d46bff4",
     "frontend/src/invite.tsx#AddPeople": "e585c1ff5544",
-    "frontend/src/invite.tsx#InviteDialog": "20b07af8e4c4",
+    "frontend/src/invite.tsx#InviteDialog": "1eb99b0f3c3e",
     "frontend/src/invite.tsx#Rings": "662f085dda38",
     "frontend/src/ringing.tsx#Ringing": "8798ea69301d",
     "frontend/src/ringing.tsx#useRingTone": "d94f5b3fbb7f",

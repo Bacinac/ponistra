@@ -5,7 +5,7 @@ import { useI18n } from './i18n';
 import { IconButton } from './controls';
 
 /** The address of the help as seen from a page: the article about that screen, where there is one. */
-export function helpFrom(pathname: string): string {
+function helpFrom(pathname: string): string {
   return `/help?from=${encodeURIComponent(pathname)}`;
 }
 

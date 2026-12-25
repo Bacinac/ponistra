@@ -12,7 +12,7 @@ import { getJson } from './api';
 import { useI18n } from './i18n';
 import { useSettled } from './settled';
 import type { Person } from './mailData';
-import { Input } from './controls';
+import { IconButton, Input } from './controls';
 
 interface Found {
   people: Person[];
@@ -175,14 +175,13 @@ export function Recipients({
             className={`inline-flex min-w-0 items-center gap-1 rounded border py-0.5 pr-0.5 pl-2 text-sm ${reachable(each.address) ? 'border-line' : 'border-danger text-danger'}`}
           >
             <span className="truncate">{each.name || each.address}</span>
-            <button
-              type="button"
-              aria-label={`${t('mail.removeRecipient')} ${each.name || each.address}`}
+            <IconButton
+              narrow
+              label={`${t('mail.removeRecipient')} ${each.name || each.address}`}
               onClick={() => onChange(people.filter((_, other) => other !== at))}
-              className="rounded p-0.5 text-muted hover:bg-hover hover:text-ink"
             >
               <X size={12} aria-hidden />
-            </button>
+            </IconButton>
           </span>
         ))}
         <Input

@@ -24,8 +24,8 @@ import { INDENT_MAX, INDENT_STEP, levelOf, listOf, schema, type ListKind } from 
 import { AFFIX_MAX, type Numbering } from './styling';
 
 const { paragraph } = schema.nodes;
-export const CHECKED = '☑';
-export const UNCHECKED = '☐';
+const CHECKED = '☑';
+const UNCHECKED = '☐';
 
 type Counts = ({ kind: ListKind; count: number } | undefined)[];
 

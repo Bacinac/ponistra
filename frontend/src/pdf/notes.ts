@@ -46,7 +46,7 @@ export function redactionsOf(doc: Y.Doc): Y.Map<Redaction> {
 }
 
 /** The smallest side in points of a rectangle drawn to be blacked out; less is taken for a click. */
-export const SMALLEST = 2;
+const SMALLEST = 2;
 
 /** The rectangle between two of the page's own points, or null where it is too small to mean one. */
 export function spanned(from: [number, number], to: [number, number]): PageRect | null {

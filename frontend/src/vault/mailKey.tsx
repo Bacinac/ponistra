@@ -8,7 +8,7 @@ import { useFilePicker } from '../upload';
 import { fromBase64 } from './crypto';
 import { saved } from './parts';
 import type { MailKey } from './secret';
-import { Button, Input } from '../controls';
+import { Button, IconButton, Input, Status } from '../controls';
 
 const KEY_FILES = '.p12,.pfx,.asc,.key,.gpg,.pgp';
 
@@ -37,19 +37,23 @@ export function MailKeyShown({ mailkey }: { mailkey: MailKey }) {
       <p className="break-words">{mailkey.addresses.join(', ')}</p>
       <p className="font-mono text-xs break-all text-muted">{mailkey.fingerprint}</p>
       {mailkey.expires && (
-        <p className={`text-xs ${expired ? 'text-danger' : 'text-muted'}`}>
-          {t(expired ? 'vault.mailkey.expired' : 'vault.mailkey.expires')}:{' '}
+        <p className="flex items-center gap-1 text-xs text-muted">
+          {expired ? (
+            <Status state="critical" label={t('vault.mailkey.expired')} size={14} />
+          ) : (
+            `${t('vault.mailkey.expires')}:`
+          )}
           {formatDate(mailkey.expires)}
         </p>
       )}
-      <Button
+      <IconButton
+        label={t('vault.mailkey.public')}
         disabled={fetched.isPending}
         onClick={() => fetched.mutate()}
         className="mt-1 self-start"
       >
         <Download size={16} aria-hidden />
-        {t('vault.mailkey.public')}
-      </Button>
+      </IconButton>
       {fetched.isError && <p className="text-danger">{sealFailure(fetched.error, t)}</p>}
     </div>
   );

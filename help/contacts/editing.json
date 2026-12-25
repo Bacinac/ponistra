@@ -2,12 +2,10 @@
   "order": 20,
   "audience": "everyone",
   "covers": [],
-  "quiet": [
-    "contacts.directoryKept"
-  ],
+  "quiet": [],
   "describes": {
-    "frontend/src/contacts.tsx#ContactDialog": "c64bd54c76aa",
-    "frontend/src/contacts.tsx#PointsEditor": "72906ce77684",
+    "frontend/src/contacts.tsx#ContactDialog": "bb3ab0234401",
+    "frontend/src/contacts.tsx#PointsEditor": "50f0dffe69fb",
     "frontend/src/contacts.tsx#BirthdayField": "9c998a61c1af",
     "frontend/src/contacts.tsx#derivedName": "8f178cc43e3d",
     "frontend/src/contacts.tsx#blankPoint": "3bc2fb1df148",

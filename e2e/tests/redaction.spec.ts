@@ -80,7 +80,6 @@ test('what is marked by selection, by a rectangle and by every match is taken ou
   await tool.getByRole('button', { name: 'Spremi zacrnjenu kopiju…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Spremi zacrnjenu kopiju' });
   await expect(dialog.getByRole('textbox', { name: 'Naziv' })).toHaveValue('Ugovor (zacrnjeno)');
-  await expect(dialog).toContainText('Izvornik i oznake ostaju kakvi jesu.');
   await dialog.getByRole('button', { name: 'Izradi' }).click();
 
   await expect(page).toHaveTitle('Ugovor (zacrnjeno) – Ponistra');

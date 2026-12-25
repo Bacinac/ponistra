@@ -37,7 +37,6 @@ function Setup({ email }: { email: string }) {
   const shown = 'min-w-0 font-mono break-words select-all';
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <p>{t('appPasswords.iphone')}</p>
       <dl className="grid gap-x-3 sm:grid-cols-[max-content_1fr] sm:gap-y-1">
         <dt className="text-muted">{t('appPasswords.server')}</dt>
         <dd className={shown}>{location.host}</dd>

@@ -20,7 +20,7 @@ Pričuva gosta drži njegovu zaustavljenu kopiju na drugom poslužitelju, staru 
 ### Praćenje
 
 1. Odjeljak pokazuje kad je napravljena {t:machine.standby.last} i gdje je {t:machine.standby.copy}: {t:machine.standby.copy.stopped}, {t:machine.standby.copy.runs}, {t:machine.standby.copy.ran} ili {t:machine.standby.copy.none}.
-2. Gost kojeg poslužitelj drži zaustavljenim jer mu kopija radi ili je radila označen je kao zadržan, s razlogom kad pokazivač stane iznad i pod {t:machine.standby.heldWhy}.
+2. Gost kojeg poslužitelj drži zaustavljenim jer mu kopija radi ili je radila označen je kao zadržan, s razlogom kad pokazivač stane iznad i pod {t:machine.standby.heldWhy}; onaj čijom kopijom sada upravlja drugo računalo nosi {t:computers.copies.ledAway} i ime tog računala u oblačiću.
 3. Poslužitelj koji drži kopije navodi ih na stranici {t:machine.page.guests} pod {t:machine.standby.copies}: {t:machine.standby.source}, {t:machine.standby.age} kopije i {t:machine.standby.sourceState}, {t:machine.standby.answers} ili {t:machine.standby.silent}.
 
 ### Povratak gosta s kopije

@@ -1,6 +1,5 @@
 import { Unlink } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -17,15 +16,16 @@ import {
 } from './api';
 import type { Guest, LinkState, PonistraLink } from './contract';
 import { NewGuest } from './NewGuest';
-import { Fact, Facts, Failure, Loaded, Pill, useFormats, useGuestWords, type Tone } from './parts';
-import { Button, Input } from '../controls';
+import { GuestStatus } from './Guests';
+import { Fact, Facts, Failure, Loaded, useFormats } from './parts';
+import { Button, Input, Status, TextLink, type State } from '../controls';
 
-const TONES: Record<LinkState, Tone> = {
-  'not-enrolled': 'quiet',
-  connecting: 'quiet',
+const TONES: Record<LinkState, State> = {
+  'not-enrolled': 'off',
+  connecting: 'busy',
   connected: 'ok',
-  offline: 'bad',
-  revoked: 'bad',
+  offline: 'unreachable',
+  revoked: 'critical',
 };
 
 const STATES: Record<LinkState, MessageKey> = {
@@ -91,20 +91,19 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
       >
         <Facts>
           <Fact label="machine.state">
-            <span className="flex flex-wrap items-center gap-2">
-              <Pill tone={TONES[link.state]}>{t(STATES[link.state])}</Pill>
-              {link.since && (
-                <span className="text-xs text-muted">
-                  {t('machine.ponistra.since')} {format.date(link.since)}
-                </span>
-              )}
-            </span>
+            <Status
+              state={TONES[link.state]}
+              label={[
+                t(STATES[link.state]),
+                link.since && `${t('machine.ponistra.since')} ${format.date(link.since)}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
           </Fact>
           {link.url && (
             <Fact label="machine.ponistra.url">
-              <a href={link.url} className="text-link hover:underline">
-                {link.url}
-              </a>
+              <TextLink href={link.url}>{link.url}</TextLink>
             </Fact>
           )}
           {link.enrolled_at && (
@@ -112,7 +111,7 @@ function PonistraParts({ link, base }: { link: PonistraLink; base: boolean }) {
           )}
           {link.error && (
             <Fact label="machine.ponistra.error">
-              <span className="text-danger">{link.error}</span>
+              <Status state="critical" label={link.error} />
             </Fact>
           )}
         </Facts>
@@ -151,7 +150,6 @@ const PONISTRA_RECIPE = 'ponistra';
  * Ponistra itself. */
 function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boolean }) {
   const { t } = useI18n();
-  const words = useGuestWords();
   const [creating, setCreating] = useState(false);
   const made = ready ? guest?.outputs : undefined;
   const enroll = useMachineWrite((api, name: string) =>
@@ -175,17 +173,10 @@ function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boole
     >
       {!guest ? null : !made?.url ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Link
-            to={`../guests/${encodeURIComponent(guest.name)}`}
-            relative="path"
-            className="font-medium text-link hover:underline"
-          >
+          <TextLink to={`../guests/${encodeURIComponent(guest.name)}`} relative="path">
             {guest.name}
-          </Link>
-          <Pill tone={guest.status === 'Error' ? 'bad' : 'quiet'}>
-            {words.status(guest.status)}
-          </Pill>
-          {guest.error && <span className="text-danger">{guest.error}</span>}
+          </TextLink>
+          <GuestStatus guest={guest} />
         </p>
       ) : (
         <>
@@ -193,14 +184,9 @@ function PonistraHere({ guest, ready }: { guest: Guest | undefined; ready: boole
             <ol className="flex list-inside list-decimal flex-col gap-2 text-sm">
               <li>
                 {t('machine.ponistra.open')}{' '}
-                <a
-                  href={made.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-link hover:underline"
-                >
+                <TextLink href={made.url} target="_blank" rel="noreferrer">
                   {made.url}
-                </a>{' '}
+                </TextLink>{' '}
                 {t('machine.ponistra.setupCode')}{' '}
                 <span className="font-mono font-medium select-all">{made.setup_code}</span>
               </li>

@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { getJson, type Revision } from './api';
 import { Brand } from './Brand';
+import { LinkButton } from './controls';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { TOUCH } from './styles';
 
 const SOURCE = 'https://github.com/Bacinac/ponistra';
 const AUTHOR = 'Ivo Bošković';
@@ -25,7 +25,7 @@ const FEATURES: MessageKey[] = [
   'about.agents',
 ];
 
-export function useRevision() {
+function useRevision() {
   return useQuery({
     queryKey: ['version'],
     queryFn: () => getJson<Revision>('/api/version'),
@@ -38,14 +38,13 @@ export function VersionButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
+      <LinkButton
         title={t('about.title')}
         onClick={() => setOpen(true)}
-        className={`${TOUCH} inline-flex items-center self-start truncate rounded px-1 text-xs text-accent tabular-nums hover:underline`}
+        className="inline-flex items-center self-start truncate px-1 text-xs tabular-nums"
       >
         {revision.isSuccess ? `v${revision.data.version}` : t('about.title')}
-      </button>
+      </LinkButton>
       {open && <AboutDialog onClose={() => setOpen(false)} />}
     </>
   );

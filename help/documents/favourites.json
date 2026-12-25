@@ -8,7 +8,7 @@
   "describes": {
     "frontend/src/ponistraFiles.tsx#ponistraSource": "6dd186335e1d",
     "frontend/src/files.tsx#grouped": "9ce852993b06",
-    "frontend/src/favourites.tsx#FavouriteButton": "1892ebdd4278",
+    "frontend/src/favourites.tsx#FavouriteButton": "d32b56257542",
     "backend/apps/documents/views.py#favourites": "1f274f462329"
   }
 }

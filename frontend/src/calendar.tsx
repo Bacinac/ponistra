@@ -9,6 +9,8 @@ import {
   CircleHelp,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   Lock,
   MapPin,
   Pencil,
@@ -26,6 +28,7 @@ import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ChoiceList, useChoice, type RowAction } from './choice';
 import { ContextMenuArea, MenuItem } from './menu';
 import { useMenuPress } from './press';
+import { SectionLabel } from './headed';
 import { Recipients } from './recipients';
 import {
   BIRTHDAYS,
@@ -80,7 +83,20 @@ import { codeText, errorMessage } from './tree';
 import { BoxContext, inBox, type Person, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { same } from './same';
-import { Button, Check, IconButton, Input, LinkButton, Radio, TextArea } from './controls';
+import {
+  Button,
+  Check,
+  IconButton,
+  Input,
+  LinkButton,
+  Radio,
+  RowOpener,
+  Segmented,
+  SideButton,
+  Status,
+  Swatches,
+  TextArea,
+} from './controls';
 import { TOUCH, TOUCH_SQUARE } from './styles';
 
 export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
@@ -321,27 +337,15 @@ function CalendarShown() {
           <h2 className="ponistra-section min-w-0 flex-[1_1_10rem] truncate text-lg first-letter:uppercase">
             {heading}
           </h2>
-          <div
-            role="group"
-            aria-label={t('calendar.view')}
-            className="flex max-w-full overflow-x-auto rounded-xl border border-line bg-raised p-1"
-          >
-            {VIEWS.map((each) => {
-              const Icon = VIEW_ICONS[each];
-              return (
-                <button
-                  key={each}
-                  type="button"
-                  aria-pressed={each === view}
-                  onClick={() => go(each, day)}
-                  className={`${TOUCH} flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-ink aria-pressed:bg-selected sm:px-3 aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm`}
-                >
-                  <Icon size={16} aria-hidden className="hidden sm:block" />
-                  {t(`calendar.view.${each}`)}
-                </button>
-              );
-            })}
-          </div>
+          <Segmented
+            label={t('calendar.view')}
+            value={view}
+            options={VIEWS.map(
+              (each) => [each, t(`calendar.view.${each}`), { icon: VIEW_ICONS[each] }] as const,
+            )}
+            onChange={(each) => go(each, day)}
+            iconsFrom="sm"
+          />
         </div>
         {shown.isError && <p className="text-sm text-danger">{errorMessage(shown.error, t)}</p>}
         {shown.isPending || calendars.isPending ? (
@@ -474,12 +478,9 @@ function Side({
       <MiniMonth day={day} view={view} />
       <section aria-labelledby={heading} className="flex flex-col gap-1">
         <div className="flex items-center gap-2 px-2">
-          <h2
-            id={heading}
-            className="flex-1 text-xs font-semibold tracking-wide text-muted uppercase"
-          >
-            {t('calendar.calendars')}
-          </h2>
+          <div className="flex-1">
+            <SectionLabel id={heading}>{t('calendar.calendars')}</SectionLabel>
+          </div>
           <IconButton
             label={t('calendar.settings')}
             onClick={() => setOpen((now) => !now)}
@@ -563,14 +564,13 @@ function Side({
                         <span className="truncate text-xs text-muted">{each.account}</span>
                       )}
                     </span>
-                    <Button
+                    <IconButton
+                      label={`${t('calendar.follow')}: ${each.name}`}
                       onClick={() => follow.mutate(each.id)}
                       disabled={follow.isPending}
-                      aria-label={`${t('calendar.follow')}: ${each.name}`}
-                      className="py-0.5 text-xs"
                     >
-                      {t('calendar.follow')}
-                    </Button>
+                      <Eye size={16} aria-hidden />
+                    </IconButton>
                   </li>
                 ))}
               </ul>
@@ -581,26 +581,19 @@ function Side({
               </p>
             ))}
             {onNew && (
-              <button
-                type="button"
-                onClick={onNew}
-                className="flex items-center gap-2 rounded px-2 py-1 text-sm text-muted hover:bg-hover hover:text-ink"
-              >
+              <SideButton onClick={onNew} className="text-muted">
                 <Plus size={14} aria-hidden />
                 {t('calendar.newCalendar')}
-              </button>
+              </SideButton>
             )}
           </div>
         )}
       </section>
       {resources && resources.list.length > 0 && (
         <section aria-labelledby={resourcesHeading} className="flex flex-col gap-1">
-          <h2
-            id={resourcesHeading}
-            className="px-2 text-xs font-semibold tracking-wide text-muted uppercase"
-          >
-            {t('calendar.resources')}
-          </h2>
+          <div className="px-2">
+            <SectionLabel id={resourcesHeading}>{t('calendar.resources')}</SectionLabel>
+          </div>
           <ul className="flex flex-col">
             {resources.list.map((each) => (
               <li
@@ -677,7 +670,7 @@ export function MiniMonth({ day, view }: { day: string; view: View }) {
             aria-current={each === day ? 'date' : undefined}
             className={`${TOUCH} flex items-center justify-center rounded-full text-xs hover:bg-hover aria-[current=date]:bg-accent aria-[current=date]:text-on-accent ${
               each === today && each !== day
-                ? 'font-bold text-link'
+                ? 'font-semibold text-link'
                 : monthOf(each) !== month
                   ? 'text-muted'
                   : off.has(each)
@@ -727,7 +720,7 @@ function Chip({
       />
       {time && !compact && <span className="shrink-0 text-muted">{time}</span>}
       <span className="truncate">{occurrence.summary || '—'}</span>
-      {occurrence.recurring && <RepeatIcon size={10} aria-hidden className="shrink-0 text-muted" />}
+      {occurrence.recurring && <RepeatIcon size={12} aria-hidden className="shrink-0 text-muted" />}
     </button>
   );
 }
@@ -763,7 +756,7 @@ function Extras({
           className="flex min-w-0 items-center gap-1 rounded px-1 text-xs hover:bg-hover"
           title={`${t('calendar.birthday')}: ${each.name}`}
         >
-          <Cake size={10} aria-hidden className="shrink-0 text-muted" />
+          <Cake size={12} aria-hidden className="shrink-0 text-muted" />
           <span className="truncate">
             {each.name}
             {each.age !== null && ` (${each.age})`}
@@ -1077,13 +1070,12 @@ function Week({
                 onOpen={onOpen}
               />
             ))}
-            <button
-              type="button"
+            <LinkButton
               onClick={() => onCreate(each, undefined, true)}
-              className={`${TOUCH} self-start px-1 text-xs text-muted hover:text-link`}
+              className="self-start px-1 text-xs"
             >
               {t('calendar.addAllDay')}
-            </button>
+            </LinkButton>
           </div>
         ))}
       </div>
@@ -1276,14 +1268,10 @@ function Agenda({
               {each.birthday.age !== null && ` (${each.birthday.age})`}
             </Link>
           ) : (
-            <button
-              type="button"
-              {...opener}
-              onClick={(event) => {
-                opener.onClick(event);
-                if (!event.defaultPrevented) onOpen(each.occurrence);
-              }}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded px-2 py-1.5 text-left"
+            <RowOpener
+              opener={opener}
+              onOpen={() => onOpen(each.occurrence)}
+              className="rounded px-2 py-1.5"
             >
               <span
                 aria-hidden
@@ -1303,7 +1291,7 @@ function Agenda({
                 </span>
                 {each.occurrence.location && (
                   <span className="flex items-center gap-1 truncate text-xs text-muted">
-                    <MapPin size={10} aria-hidden />
+                    <MapPin size={12} aria-hidden />
                     {each.occurrence.location}
                   </span>
                 )}
@@ -1311,7 +1299,7 @@ function Agenda({
               {each.occurrence.recurring && (
                 <RepeatIcon size={12} aria-hidden className="text-muted" />
               )}
-            </button>
+            </RowOpener>
           )
         }
       </ChoiceList>
@@ -1911,15 +1899,10 @@ function EventForm({
             ) : (
               <div className="flex flex-wrap gap-2">
                 {offers.data.offers.map((each) => (
-                  <button
-                    key={each.start}
-                    type="button"
-                    onClick={() => take(each)}
-                    className="rounded border border-control px-2 py-1 hover:bg-hover"
-                  >
+                  <Button key={each.start} onClick={() => take(each)}>
                     {formatDay(new Date(each.start))} {formatTime(new Date(each.start))}–
                     {formatTime(new Date(each.end))}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -1979,21 +1962,23 @@ function EventForm({
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {occurrence && !readOnly && (
-            <Button
+            <IconButton
+              label={t('calendar.delete')}
               onClick={() => (needsScope ? setAsking('delete') : remove.mutate(null))}
               disabled={remove.isPending}
-              tone="danger"
               className="mr-auto"
             >
-              <Trash2 size={16} aria-hidden />
-              {t('calendar.delete')}
-            </Button>
+              <Trash2 size={18} aria-hidden className="text-danger" />
+            </IconButton>
           )}
           {occurrence && (
-            <Button onClick={() => setTasking(true)} className={`${readOnly ? 'mr-auto' : ''}`}>
-              <ListTodo size={16} aria-hidden />
-              {t('tasks.fromEvent')}
-            </Button>
+            <IconButton
+              label={t('tasks.fromEvent')}
+              onClick={() => setTasking(true)}
+              className={readOnly ? 'mr-auto' : undefined}
+            >
+              <ListTodo size={18} aria-hidden />
+            </IconButton>
           )}
           <Cancel />
           {!readOnly && (
@@ -2174,7 +2159,12 @@ function CalendarDialog({ calendar, onClose }: { calendar?: Calendar; onClose: (
         className="flex flex-col gap-4"
       >
         <label className="flex flex-col gap-1 text-sm">
-          {t('calendar.field.name')}
+          <span className="flex items-center gap-1">
+            {t('calendar.field.name')}
+            {calendar?.read_only && (
+              <Status state="off" icon={Lock} label={t('calendar.readOnly')} size={14} />
+            )}
+          </span>
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -2183,31 +2173,31 @@ function CalendarDialog({ calendar, onClose }: { calendar?: Calendar; onClose: (
             required={!calendar?.read_only}
             autoFocus
           />
-          {calendar?.read_only && (
-            <span className="text-xs text-muted">{t('calendar.organisationCalendar')}</span>
-          )}
         </label>
-        <div role="radiogroup" aria-label={t('calendar.field.color')} className="flex gap-2">
-          {Array.from({ length: colorCount() }, (_, index) => (
-            <button
-              key={index}
-              type="button"
-              role="radio"
-              aria-checked={index === color}
-              aria-label={t(`calendar.color.${index}` as MessageKey)}
-              onClick={() => setColor(index)}
-              className="size-7 rounded-full border-2 border-transparent aria-checked:border-ink"
-              style={{ backgroundColor: colorOf({ color: index }, dark) }}
-            />
-          ))}
-        </div>
+        <Swatches
+          label={t('calendar.field.color')}
+          options={Array.from({ length: colorCount() }, (_, index) => ({
+            value: index,
+            label: t(`calendar.color.${index}` as MessageKey),
+            color: colorOf({ color: index }, dark),
+          }))}
+          value={color}
+          onChange={setColor}
+        />
         {error && <p className="text-sm text-danger">{errorMessage(error, t)}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           {calendar && (followed || !calendar.read_only) && (
-            <Button onClick={() => setConfirming(true)} tone="danger" className="mr-auto">
-              <Trash2 size={16} aria-hidden />
-              {t(followed ? 'calendar.unfollow' : 'calendar.deleteCalendar')}
-            </Button>
+            <IconButton
+              label={t(followed ? 'calendar.unfollow' : 'calendar.deleteCalendar')}
+              onClick={() => setConfirming(true)}
+              className="mr-auto"
+            >
+              {followed ? (
+                <EyeOff size={18} aria-hidden className="text-danger" />
+              ) : (
+                <Trash2 size={18} aria-hidden className="text-danger" />
+              )}
+            </IconButton>
           )}
           <Cancel />
           <Button

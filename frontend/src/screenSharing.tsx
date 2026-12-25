@@ -32,7 +32,7 @@ import type { PreparedTab, Shown } from './MeetingPage';
 import { Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
 import { errorMessage, nodeHref, useBoards, useFavourites, useRecent } from './tree';
 import { useLinks } from './linksData';
-import { Button, IconButton, Input } from './controls';
+import { Button, IconButton, Input, OptionButton } from './controls';
 import { SCREEN } from './videoQuality';
 
 export type Surface = 'browser' | 'window' | 'monitor';
@@ -147,10 +147,9 @@ export function OwnShare({
             {t('meeting.stopSharing')}
           </Button>
           {floating.can && (
-            <Button onClick={onFloat}>
-              <PictureInPicture2 size={16} aria-hidden />
-              <span className="sr-only sm:not-sr-only">{t('meeting.float')}</span>
-            </Button>
+            <IconButton label={t('meeting.float')} onClick={onFloat}>
+              <PictureInPicture2 size={18} aria-hidden />
+            </IconButton>
           )}
         </div>
       </div>
@@ -355,10 +354,12 @@ export function SharedTabs({
       <div className="flex items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate font-semibold">{t('meeting.tabsTitle')}</h2>
         {opened.length > 1 && (
-          <Button onClick={() => onBlocked(!opened.map(openTab).every(Boolean))}>
-            <ExternalLink size={16} aria-hidden />
-            {t('meeting.openTabs')}
-          </Button>
+          <IconButton
+            label={t('meeting.openTabs')}
+            onClick={() => onBlocked(!opened.map(openTab).every(Boolean))}
+          >
+            <ExternalLink size={18} aria-hidden />
+          </IconButton>
         )}
         <IconButton label={t('frame.close')} onClick={onClose}>
           <X size={16} aria-hidden />
@@ -372,12 +373,11 @@ export function SharedTabs({
       <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto">
         {meeting.tabs.map(({ address, title, board }) => (
           <li key={address} className="flex items-center gap-1">
-            <button
-              type="button"
+            <OptionButton
               title={address}
               aria-pressed={board ? board === staged : undefined}
               onClick={() => (board ? onBoard(board) : onBlocked(!openTab(address)))}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-hover aria-pressed:bg-selected"
+              className="flex-1 text-sm"
             >
               {board ? (
                 <LayoutDashboard size={14} aria-hidden className="shrink-0 text-muted" />
@@ -388,7 +388,7 @@ export function SharedTabs({
               {board && board === staged && (
                 <Check size={14} aria-hidden className="shrink-0 text-accent" />
               )}
-            </button>
+            </OptionButton>
             <IconButton
               label={t('meeting.removeTab')}
               disabled={saved.isPending}

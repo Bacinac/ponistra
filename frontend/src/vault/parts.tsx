@@ -5,13 +5,13 @@ import { Button, IconButton, Input } from '../controls';
 
 const CLEARED = 30_000;
 export const KIND_ICONS = { login: KeyRound, note: StickyNote, mailkey: FileKey2 };
-export const SHORTEST = 12;
+const SHORTEST = 12;
 
 let copies = 0;
 
 /** Text put on the clipboard and taken off it after half a minute, unless something else from
     the vault was copied since. */
-export async function copied(text: string): Promise<void> {
+async function copied(text: string): Promise<void> {
   const copy = ++copies;
   await navigator.clipboard.writeText(text);
   setTimeout(() => {
@@ -107,11 +107,14 @@ export function CodeShown({ code, note }: { code: string; note: string }) {
         {code}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void navigator.clipboard.writeText(code)}>
+        <IconButton
+          label={t('health.kit.copy')}
+          onClick={() => void navigator.clipboard.writeText(code)}
+        >
           <Copy size={16} aria-hidden />
-          {t('health.kit.copy')}
-        </Button>
-        <Button
+        </IconButton>
+        <IconButton
+          label={t('health.kit.download')}
           onClick={() =>
             saved(
               new Blob([text], { type: 'text/plain' }),
@@ -120,8 +123,7 @@ export function CodeShown({ code, note }: { code: string; note: string }) {
           }
         >
           <Download size={16} aria-hidden />
-          {t('health.kit.download')}
-        </Button>
+        </IconButton>
       </div>
     </div>
   );

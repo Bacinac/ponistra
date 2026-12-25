@@ -12,14 +12,14 @@ import { Link } from 'react-router';
 import { Loading } from '../frame';
 import { Unfold } from '../headed';
 import { useI18n } from '../i18n';
-import { Line, Lines, Tile, type Dot } from '../machines/Line';
+import { Line, Lines, Tile } from '../machines/Line';
 import { shown } from '../machines/names';
 import { useFormats } from '../machines/parts';
 import { Rename } from '../machines/Rename';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
 import { IconButton } from '../controls';
-import { Opened, StateLabel, VERB_ICONS, type Open } from './aside';
+import { Opened, useContainerSaid, VERB_ICONS, type Open } from './aside';
 import { Doors } from './doors';
 import {
   act,
@@ -35,9 +35,6 @@ import {
   type Project,
   type Usage,
 } from './data';
-
-export const dotOf = (container: Pick<Container, 'state' | 'failed'>): Exclude<Dot, 'stopped'> =>
-  container.failed ? 'bad' : container.state === 'running' ? 'on' : 'off';
 
 function Action({
   icon: Icon,
@@ -117,7 +114,6 @@ function Renamed({
 /** A mark for each container, coloured by its state, each the way to its page. */
 function Marks({ host, containers }: { host: string; containers: Container[] }) {
   const { t } = useI18n();
-  const colour = { on: 'bg-accent', off: 'border border-muted', bad: 'bg-danger' };
   return (
     <span className="flex flex-wrap gap-0.5 py-0.5">
       {containers.map((each) => (
@@ -127,7 +123,7 @@ function Marks({ host, containers }: { host: string; containers: Container[] }) 
           tabIndex={-1}
           title={`${shown(each)} · ${each.status}`}
           aria-label={`${shown(each)} · ${t(`docker.state.${each.state}` as 'docker.state.running')}`}
-          className={`size-2 rounded-xs hover:outline-2 hover:outline-ink ${colour[dotOf(each)]}`}
+          className={`size-2 rounded-xs hover:outline-2 hover:outline-ink ${each.failed ? 'bg-danger' : each.state === 'running' ? 'bg-accent' : 'border border-muted'}`}
         />
       ))}
     </span>
@@ -152,11 +148,12 @@ function ContainerLine({
   });
   const run = (action: string) => () => acted.mutate(action, { onError: onFailed });
   const running = container.state === 'running';
+  const said = useContainerSaid();
   return (
     <Renamed host={host} kind="container" name={container.name} title={container.title ?? ''}>
       <Line
         label={shown(container)}
-        state={dotOf(container)}
+        state={said(container)}
         title={
           <Link
             to={containerHref(host, container.name)}
@@ -210,12 +207,6 @@ function ContainerLine({
         }
       >
         <Taken usage={container.usage} />
-        <div className="flex min-w-0 flex-col py-0.5">
-          <StateLabel container={container} />
-          <span className="truncate text-xs text-muted" title={container.status}>
-            {container.status}
-          </span>
-        </div>
       </Line>
     </Renamed>
   );
@@ -241,7 +232,13 @@ function StackLine({
   const line = (
     <Line
       label={name}
-      state={counts.failed ? 'bad' : counts.running ? 'on' : 'off'}
+      state={
+        counts.failed
+          ? { state: 'critical', label: `${t('docker.failed')}: ${formatNumber(counts.failed)}` }
+          : counts.running
+            ? { state: 'running', label: t('machine.guest.status.Running') }
+            : { state: 'off', label: t('docker.stoppedOnes') }
+      }
       title={
         <Unfold open={whole} onToggle={() => setWhole(!whole)}>
           {name}

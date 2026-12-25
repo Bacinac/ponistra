@@ -15,8 +15,8 @@
   "describes": {
     "frontend/src/seat/taskbar.tsx#TaskbarPage": "0a6f7b55d628",
     "ponistra-os:agent/internal/seat/pins.go#Seat.updatePins": "fb49c1c022e3",
-    "frontend/src/seat/Seat.tsx#Seat": "e60e8d19018b",
-    "frontend/src/seat/person.tsx#SignIn": "f91ebab2a389",
+    "frontend/src/seat/Seat.tsx#Seat": "d13c5f3eb21c",
+    "frontend/src/seat/person.tsx#SignIn": "3513b871df67",
     "frontend/src/seat/person.tsx#PersonPage": "dc807e0fcbc1",
     "frontend/src/seat/failure.ts#failure": "aab847e5aca6",
     "frontend/src/seat/rows.tsx#Unread": "8ebb20869967",

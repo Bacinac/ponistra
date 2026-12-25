@@ -1,5 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { Status } from '../controls';
 import { formatSize, formatSpace } from '../explorer';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -86,26 +87,7 @@ export function Loaded<T>({
   const { t } = useI18n();
   if (query.data !== undefined) return children(query.data);
   if (query.error) return <Failure error={query.error} />;
-  return <p className="text-sm text-muted">{t('machine.loading')}</p>;
-}
-
-export type Tone = 'ok' | 'bad' | 'stopped' | 'quiet';
-
-const TONES: Record<Tone, string> = {
-  ok: 'border-accent text-accent',
-  bad: 'border-danger text-danger',
-  stopped: 'border-stopped text-stopped',
-  quiet: 'border-line text-muted',
-};
-
-export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}
-    >
-      {children}
-    </span>
-  );
+  return <Status state="busy" label={t('machine.loading')} />;
 }
 
 export function Facts({ children }: { children: ReactNode }) {
@@ -133,7 +115,8 @@ const ALARMED = {
   progress: () => false,
 };
 
-/** `use` is red when nearly full, `charge` when nearly empty, `progress` never. */
+/** `use` is red when nearly full, `charge` when nearly empty, `progress` never; `mark` is a share
+ * of the scale it marks, named by `markLabel`. */
 export function Meter({
   share,
   label,
@@ -141,6 +124,8 @@ export function Meter({
   alarmed = ALARMED[kind](share),
   said,
   narrow,
+  mark,
+  markLabel,
 }: {
   share: number;
   label: string;
@@ -150,6 +135,8 @@ export function Meter({
   said?: string | null;
   /** Fits a measure's tile instead of keeping a table's column from squeezing it away. */
   narrow?: boolean;
+  mark?: number;
+  markLabel?: string;
 }) {
   const { percent } = useFormats();
   const clamped = Math.max(0, Math.min(100, share));
@@ -161,12 +148,19 @@ export function Meter({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(clamped)}
-        className={`h-2 ${narrow ? 'min-w-0' : 'min-w-24'} flex-1 overflow-hidden rounded-full bg-panel`}
+        className={`relative h-2 ${narrow ? 'min-w-0' : 'min-w-24'} flex-1 overflow-hidden rounded-full bg-panel`}
       >
         <div
           className={`h-full rounded-full ${alarmed ? 'bg-danger' : 'bg-accent'}`}
           style={{ width: `${clamped}%` }}
         />
+        {mark !== undefined && (
+          <div
+            title={markLabel}
+            className="absolute inset-y-0 w-0.5 bg-ink"
+            style={{ left: `${Math.max(0, Math.min(99.5, mark))}%` }}
+          />
+        )}
       </div>
       {said !== null && (
         <span className="w-14 shrink-0 text-right text-xs text-muted tabular-nums">

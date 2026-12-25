@@ -26,7 +26,7 @@ You write and format a document in one window: the tabs are on the left, the too
 
 ## How it works
 
-Every change goes to the server at once, so there is no save button. The right of the toolbar shows the connection's state: {t:collab.connected}, then {t:collab.connecting} while the connection is made, or {t:collab.disconnected} when it breaks, and Ponistra then reconnects by itself.
+Every change goes to the server at once, so there is no save button. The right of the toolbar shows the connection's state as an icon: {t:collab.connected}, then {t:collab.connecting} while the connection is made, or {t:collab.disconnected} when it breaks, and Ponistra then reconnects by itself.
 
 When someone else is editing the document, you see their cursor in a colour with their name. Your own cursor from another device or window is marked {t:presence.you}. {t:command.undo} takes back only your own changes, not those of others.
 

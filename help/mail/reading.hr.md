@@ -41,7 +41,7 @@ Slike izvana ne učitavaju se dok to ne dopustite, jer pošiljatelj iz njihova u
 
 {t:mail.original} preuzima poruku onakvu kakva je stigla, kao datoteku `.eml`. {t:mail.toDocuments} sprema kopiju, pa daljnje promjene ne utječu na poruku.
 
-Ako je poziv zamijenjen novijim, okvir prikazuje: {t:mail.invitation.outdated} Ako sastanak nije u vašim kalendarima, prikazuje: {t:mail.invitation.notHeld} Iznad sadržaja stoji i skica odgovora koja čeka na tu poruku. Poruka koju ste poslali kolegama prikazuje [tko ju je otvorio](help:mail/opened).
+Ako je poziv zamijenjen novijim, okvir nosi znak upozorenja čiji je opis: {t:mail.invitation.outdated} Ako sastanak nije u vašim kalendarima, nosi precrtani kalendar s opisom: {t:mail.invitation.notHeld} Iznad sadržaja stoji i skica odgovora koja čeka na tu poruku. Poruka koju ste poslali kolegama prikazuje [tko ju je otvorio](help:mail/opened).
 
 Premještanje iz {t:mail.role.junk} pomoću {t:mail.notJunk} vraća poruku u pristiglu poštu i uklanja blokadu koja ju je tamo poslala.
 

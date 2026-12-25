@@ -98,7 +98,7 @@ test('a vault is made, holds a login with its one-time code, and opens with its 
 
   await locked(page);
   await search.fill('bank');
-  await expect(page.getByText('Sef je zaključan i nije pretražen.')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Sef je zaključan i nije pretražen.' })).toBeVisible();
   await expect(page.getByRole('option', { name: /Banka/ })).toHaveCount(0);
   await search.fill('');
   await page.getByLabel('Lozinka sefa').fill('pogrešna lozinka');

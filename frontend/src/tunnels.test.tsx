@@ -74,7 +74,7 @@ test('a WireGuard tunnel is added from its configuration and shows the state the
   await user.paste(CONF);
   await user.click(within(dialog).getByRole('button', { name: 'Izradi' }));
 
-  expect(await screen.findByText('Spojen')).toBeTruthy();
+  await screen.findByRole('img', { name: /^Spojen/ });
   expect(screen.getByText('WireGuard · vpn.example.org:51820 · 10.9.0.2')).toBeTruthy();
   expect(sent).toEqual([{ configuration: CONF, kind: 'wireguard', name: 'Lab', enabled: true }]);
 });
@@ -121,6 +121,6 @@ test('a refused SoftEther tunnel says why, keeps its password when edited and is
 
   await user.click(screen.getByRole('button', { name: 'Radnje' }));
   await user.click(await screen.findByRole('menuitem', { name: 'Isključi' }));
-  expect(await screen.findByText('Isključen')).toBeTruthy();
+  await screen.findByRole('img', { name: /^Isključen/ });
   expect(sent[1]).toEqual({ enabled: false });
 });

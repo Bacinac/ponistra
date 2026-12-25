@@ -11,12 +11,11 @@
     "calendar.color.5",
     "calendar.color.6",
     "calendar.deleteCalendarNote",
-    "calendar.unfollowNote",
-    "calendar.organisationCalendar"
+    "calendar.unfollowNote"
   ],
   "describes": {
-    "frontend/src/calendar.tsx#CalendarDialog": "24ee7bd9d45a",
-    "frontend/src/calendar.tsx#Side": "50553a0c819b",
+    "frontend/src/calendar.tsx#CalendarDialog": "994354355c7c",
+    "frontend/src/calendar.tsx#Side": "b7e2d223e133",
     "backend/apps/calendar/views.py#calendars": "e0127d43548f",
     "backend/apps/calendar/views.py#calendar": "1281adedaac4",
     "backend/apps/calendar/views.py#feed": "5d9d9f5ea94d",

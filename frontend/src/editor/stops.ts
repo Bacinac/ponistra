@@ -6,7 +6,7 @@ import { PX_PER_CM, scaleOf } from './pages';
 import { STOP_NEAR, stopsOf, type Leader, type TabStop } from './schema';
 
 /** Word's default stops, every 1.25 cm past a paragraph's own. */
-export const DEFAULT_STOP = 1.25;
+const DEFAULT_STOP = 1.25;
 
 export const near = (stop: TabStop, at: number) => Math.abs(stop.at - at) < STOP_NEAR;
 
@@ -67,7 +67,7 @@ export function decimalOf(locale: string): string {
   );
 }
 
-export interface LaidTab {
+interface LaidTab {
   width: number;
   leader: Leader | null;
 }
@@ -119,7 +119,7 @@ function following(
 /** How wide each of a paragraph's tabs runs, each to the next stop past where it starts: what
  * follows starts at a left stop, is centred on a centre one, ends at a right one and has its
  * decimal separator at a decimal one. */
-export function laidTabs(
+function laidTabs(
   paragraph: HTMLElement,
   tabs: readonly HTMLElement[],
   decimal: string,

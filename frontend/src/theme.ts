@@ -6,7 +6,7 @@ export type Theme = (typeof THEMES)[number];
 
 /** The pages that open in a window of their own beside the app, each with a theme of its own or
     Ponistra's. */
-export const PAGES = ['projects', 'meetings'] as const;
+const PAGES = ['projects', 'meetings'] as const;
 export type Page = (typeof PAGES)[number];
 export const PAGE_THEMES = ['ponistra', 'light', 'dark'] as const;
 export type PageTheme = (typeof PAGE_THEMES)[number];

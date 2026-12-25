@@ -30,16 +30,16 @@ import { Firewall } from './Firewall';
 import { GuestNetwork } from './GuestNetwork';
 import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestStorage } from './GuestStorage';
-import { GuestRename, statusTone } from './Guests';
+import { GuestRename, GuestStatus } from './Guests';
 import { Load, guestPoints } from './Load';
 import { shown } from './names';
-import { Fact, Facts, Failure, Loaded, Pill, Problem, useFormats, useGuestWords } from './parts';
+import { Fact, Facts, Failure, Loaded, Problem, useFormats, useGuestWords } from './parts';
 import { PressureHistory, Sampled } from './Pressure';
 import { MemoryUsed, Outdated, useProcessors } from './Resources';
 import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';
-import { BackLink, Button, Tabs } from '../controls';
+import { BackLink, Button, Tabs, TextLink } from '../controls';
 import { Tasks } from './Tasks';
 
 const BUSY: Record<GuestAction, MessageKey> = {
@@ -187,7 +187,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
         <PageHead
           nested
           title={shown(guest)}
-          state={<Pill tone={statusTone(guest)}>{words.status(guest.status)}</Pill>}
+          state={<GuestStatus guest={guest} />}
           menu={rename}
           actions={
             <>
@@ -274,13 +274,9 @@ function GuestParts({ guest }: { guest: GuestData }) {
             {t('machine.guest.restoredFrom')}{' '}
             <span className="font-medium">{guest.restored_from}</span>.{' '}
             {t('machine.guest.previousKept')}{' '}
-            <Link
-              to={`../${encodeURIComponent(guest.previous)}`}
-              relative="path"
-              className="font-medium text-link hover:underline"
-            >
+            <TextLink to={`../${encodeURIComponent(guest.previous)}`} relative="path">
               {guest.previous}
-            </Link>
+            </TextLink>
             .
           </p>
         )}
@@ -292,8 +288,7 @@ function GuestParts({ guest }: { guest: GuestData }) {
         )}
         {guest.replaced_at && (
           <p className="text-sm">
-            {t('machine.guest.replaced')} {format.date(guest.replaced_at)}.{' '}
-            {t('machine.guest.replacedDelete')}
+            {t('machine.guest.replaced')} {format.date(guest.replaced_at)}
           </p>
         )}
       </section>

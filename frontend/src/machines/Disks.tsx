@@ -27,14 +27,13 @@ import {
   Facts,
   Loaded,
   Meter,
-  Pill,
   Problem,
   Space,
   SpaceHead,
   table,
   useFormats,
 } from './parts';
-import { Button, Check, Select, Wide } from '../controls';
+import { Button, Check, Select, Status, Wide } from '../controls';
 
 type Disk = HardwareState['disks'][number];
 // The machine's own pool, a partition of the disk it runs from, which moves with that disk.
@@ -208,17 +207,16 @@ function PoolRows({
           <td className={amount}>{format.gb(pool.size)}</td>
           <Space label={shown(pool)} used={pool.allocated} free={pool.free} />
           <td>
-            <span className="flex flex-wrap items-center gap-2">
-              <Pill tone={health === 'ONLINE' ? 'ok' : 'bad'}>{stateWord(health, t)}</Pill>
-              {errors > 0 && (
-                <span className="text-xs text-danger">{tCount('machine.pool.errors', errors)}</span>
-              )}
-              {soon && (
-                <span className="text-xs text-danger">
-                  {t('machine.pool.fullAt')} {format.date(pool.full_at)}
-                </span>
-              )}
-            </span>
+            <Status
+              state={health !== 'ONLINE' || errors > 0 ? 'critical' : soon ? 'warning' : 'ok'}
+              label={[
+                stateWord(health, t),
+                errors > 0 && tCount('machine.pool.errors', errors),
+                soon && `${t('machine.pool.fullAt')} ${format.date(pool.full_at)}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
           </td>
         </tr>
       </ContextMenuArea>
@@ -377,7 +375,7 @@ function Filling({ pool }: { pool: Pool }) {
 }
 
 /** What a disk is, in the words its row and its fault share. */
-export function useDiskAbout() {
+function useDiskAbout() {
   const { t } = useI18n();
   const format = useFormats();
   return ({ model, transport, rotational, smart }: Disk) =>
@@ -426,17 +424,30 @@ function DiskRow({
       <td>
         <span className="flex flex-wrap items-center gap-2">
           {smart.error ? (
-            <span className="text-muted" title={smart.error}>
-              —
-            </span>
-          ) : smart.passed === null ? (
-            <Pill tone="quiet">{t('machine.smart.unknown')}</Pill>
+            <Status state="off" label={smart.error} />
           ) : (
-            <Pill tone={smart.passed ? 'ok' : 'bad'}>
-              {t(smart.passed ? 'machine.smart.passed' : 'machine.smart.failed')}
-            </Pill>
+            <Status
+              state={
+                smart.passed === false
+                  ? 'critical'
+                  : faults.length > 0
+                    ? 'warning'
+                    : smart.passed
+                      ? 'ok'
+                      : 'off'
+              }
+              label={[
+                t(
+                  smart.passed === null
+                    ? 'machine.smart.unknown'
+                    : smart.passed
+                      ? 'machine.smart.passed'
+                      : 'machine.smart.failed',
+                ),
+                ...faults,
+              ].join(' · ')}
+            />
           )}
-          {faults.length > 0 && <span className="text-xs text-danger">{faults.join(' · ')}</span>}
           {after}
         </span>
       </td>
@@ -466,11 +477,18 @@ function DeviceRow({
   const errors = device.read_errors + device.write_errors + device.checksum_errors;
   const after = (
     <>
-      {device.state !== 'ONLINE' && <Pill tone="bad">{stateWord(device.state, t)}</Pill>}
-      {errors > 0 && (
-        <span className="text-xs text-danger">{tCount('machine.pool.errors', errors)}</span>
+      {(device.state !== 'ONLINE' || errors > 0) && (
+        <Status
+          state="critical"
+          label={[
+            device.state !== 'ONLINE' && stateWord(device.state, t),
+            errors > 0 && tCount('machine.pool.errors', errors),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
       )}
-      {device.replacing && <Pill tone="quiet">{t('machine.pool.replacing')}</Pill>}
+      {device.replacing && <Status state="busy" label={t('machine.pool.replacing')} />}
       {device.state !== 'ONLINE' && can && (
         <Button onClick={() => setReplacing(true)}>{t('machine.pool.replace')}</Button>
       )}

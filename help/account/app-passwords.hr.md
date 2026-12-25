@@ -10,7 +10,7 @@ Lozinka aplikacije služi aplikaciji na uređaju koja se ne može prijaviti pris
 2. Pritisnite {t:appPasswords.otherOpen} Otvara se dijalog {t:appPasswords.other}.
 3. Upišite {t:appPasswords.newName} i pritisnite {t:appPasswords.add}. Dok traje, gumb prikazuje: {t:appPasswords.adding}
 4. Dijalog prikazuje {t:appPasswords.password}. Pritisnite {t:appPasswords.copy} ili je prepišite.
-5. Na uređaju dodajte račun CardDAV ili CalDAV i upišite {t:appPasswords.server} i {t:appPasswords.user} koje dijalog prikazuje, uz tu lozinku. Za iPhone dijalog navodi i put kroz njegove postavke.
+5. Na uređaju dodajte račun CardDAV ili CalDAV i upišite {t:appPasswords.server} i {t:appPasswords.user} koje dijalog prikazuje, uz tu lozinku. Na iPhoneu je put Postavke → Aplikacije → Kontakti → Računi kontakata → Dodaj račun → Drugo → Dodaj CardDAV račun.
 
 ### Uklanjanje lozinke
 

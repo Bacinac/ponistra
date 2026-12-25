@@ -65,18 +65,20 @@ test('a comment is a thread on selected words, live for everyone who has the doc
   await expect(thread).not.toHaveAttribute('aria-current');
   await selectThirtyDays();
   await page.keyboard.press('Backspace');
-  await expect(thread).toContainText('Tekst na koji se komentar odnosi obrisan je.');
+  await expect(
+    thread.getByRole('img', { name: 'Tekst na koji se komentar odnosi obrisan je.' }),
+  ).toBeVisible();
   await expect(editor.locator('.ponistra-comment')).toHaveCount(0);
   await page.keyboard.press('Control+z');
   await expect(editor.locator('.ponistra-comment')).toHaveText('30 dana');
-  await expect(thread).not.toContainText('obrisan je');
+  await expect(thread.getByRole('img', { name: /obrisan je/ })).toHaveCount(0);
 
   await thread.getByRole('button', { name: 'Riješi' }).click();
   await expect(thread).toHaveCount(0);
   await expect(editor.locator('.ponistra-comment')).toHaveCount(0);
   await expect(other.locator('.ProseMirror .ponistra-comment')).toHaveCount(0);
   await panel.getByRole('checkbox', { name: 'Prikaži riješene (1)' }).check();
-  await expect(thread).toContainText('Riješeno');
+  await expect(thread.getByRole('img', { name: 'Riješeno' })).toBeVisible();
   await thread.getByRole('button', { name: 'Ponovno otvori' }).click();
   await expect(thread.getByRole('button', { name: 'Riješi' })).toBeVisible();
 
@@ -94,6 +96,6 @@ test('a comment is a thread on selected words, live for everyone who has the doc
     await expect(comments).toHaveCount(left);
   }
   await expect(thread).toHaveCount(0);
-  await expect(panel).toContainText('Na ovoj kartici nema komentara.');
+  await expect(panel).toContainText('Nema komentara');
   await expect(other.getByRole('button', { name: 'Komentari', exact: true })).toBeVisible();
 });

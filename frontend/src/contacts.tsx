@@ -8,13 +8,13 @@ import {
   MapPin,
   Pencil,
   Phone,
-  Plus,
   Search,
   Smartphone,
   Star,
   StarOff,
   Trash2,
   ContactRound,
+  UserRound,
   UserRoundPlus,
   X,
   type LucideIcon,
@@ -33,12 +33,21 @@ import { BoxContext, inBox, type Mailbox, useBox } from './mailData';
 import { BoxLinks } from './mailShared';
 import { initials } from './people';
 import { useSettled } from './settled';
-import { button } from './styles';
 import { errorMessage, codeText } from './tree';
 import { useFilePicker } from './upload';
 import { SearchField } from './searchField';
 import { same } from './same';
-import { Button, IconButton, IconLink, Input, LinkButton, Select, TextArea } from './controls';
+import {
+  Button,
+  IconButton,
+  IconLink,
+  Input,
+  LinkButton,
+  Select,
+  Status,
+  TextArea,
+  TextLink,
+} from './controls';
 
 type Kind = 'email' | 'phone' | 'address' | 'url';
 
@@ -393,10 +402,13 @@ function ContactsShown() {
         </ConfirmDialog>
       )}
       {searchable && !reader && typed.length >= 2 && (
-        <Button onClick={() => setDialog({ type: 'colleagues', typed })} className="self-start">
-          <Search size={16} aria-hidden />
-          {t('contacts.searchDirectory')}
-        </Button>
+        <IconButton
+          label={t('contacts.searchDirectory')}
+          onClick={() => setDialog({ type: 'colleagues', typed })}
+          className="self-start"
+        >
+          <Search size={18} aria-hidden />
+        </IconButton>
       )}
       <BoxLinks page="contacts" />
     </div>
@@ -519,34 +531,34 @@ function Shown({ label, children }: { label: string; children: ReactNode }) {
 function PointShown({ point, name }: { point: Point; name: string }) {
   const { t } = useI18n();
   const Icon = KIND_ICONS[point.kind];
-  const link = 'text-sm break-words text-link hover:underline';
+  const link = 'text-sm break-words';
   let value: ReactNode = (
     <span className="text-sm break-words whitespace-pre-line">{point.value}</span>
   );
   if (point.kind === 'email') {
     value = (
-      <Link to={`/mail?${new URLSearchParams({ to: point.value, name })}`} className={link}>
+      <TextLink to={`/mail?${new URLSearchParams({ to: point.value, name })}`} className={link}>
         {point.value}
-      </Link>
+      </TextLink>
     );
   } else if (point.kind === 'phone') {
     value = (
-      <a href={`tel:${point.value.replace(/[^\d+]/g, '')}`} className={link}>
+      <TextLink href={`tel:${point.value.replace(/[^\d+]/g, '')}`} className={link}>
         {point.value}
-      </a>
+      </TextLink>
     );
   } else if (point.kind === 'url') {
     const href = /^https?:\/\//i.test(point.value) ? point.value : `https://${point.value}`;
     value = (
-      <a href={href} target="_blank" rel="noreferrer" className={link}>
+      <TextLink href={href} target="_blank" rel="noreferrer" className={link}>
         {point.value}
-      </a>
+      </TextLink>
     );
   }
   return (
     <div className="flex items-center gap-3 border-b border-line py-3 last:border-0">
       <span className="ponistra-symbol">
-        <Icon size={17} aria-hidden />
+        <Icon size={18} aria-hidden />
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="sr-only">{t(`contacts.kind.${point.kind}`)}</span>
@@ -639,10 +651,9 @@ function Detail({ contact, onEdit }: { contact: Contact; onEdit?: () => void }) 
           />
         </IconButton>
         {onEdit && (
-          <Button onClick={onEdit} aria-label={t('contacts.edit')} title={t('contacts.edit')}>
-            <Pencil size={16} aria-hidden />
-            <span className="hidden sm:inline">{t('contacts.edit')}</span>
-          </Button>
+          <IconButton label={t('contacts.edit')} onClick={onEdit}>
+            <Pencil size={18} aria-hidden />
+          </IconButton>
         )}
         {onEdit && (
           <ActionsMenu>
@@ -686,9 +697,7 @@ function Detail({ contact, onEdit }: { contact: Contact; onEdit?: () => void }) 
             <Building2 size={16} aria-hidden className="text-muted" />
             {t('contacts.directory')}
           </h3>
-          <p className="text-xs text-muted">
-            {contact.directory.host} · {t('contacts.directoryNote')}
-          </p>
+          <p className="text-xs text-muted">{contact.directory.host}</p>
           {theirs.map((each, at) => (
             <PointShown key={at} point={each} name={contact.name} />
           ))}
@@ -866,12 +875,18 @@ function PointsEditor({
         );
       })}
       <div className="flex flex-wrap gap-2">
-        {KINDS.map((kind) => (
-          <Button key={kind} onClick={() => onChange([...points, blankPoint(kind)])}>
-            <Plus size={16} aria-hidden />
-            {t(`contacts.kind.${kind}`)}
-          </Button>
-        ))}
+        {KINDS.map((kind) => {
+          const Icon = KIND_ICONS[kind];
+          return (
+            <IconButton
+              key={kind}
+              label={`${t('contacts.add')}: ${t(`contacts.kind.${kind}`)}`}
+              onClick={() => onChange([...points, blankPoint(kind)])}
+            >
+              <Icon size={18} aria-hidden />
+            </IconButton>
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -925,7 +940,9 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
           maxLength={LONGEST[name]}
           onChange={(event) => setFields((now) => ({ ...now, [name]: event.target.value }))}
         />
-        {fixed && <span className="text-xs text-muted">{t('contacts.heldByDirectory')}</span>}
+        {fixed && (
+          <Status state="off" icon={Building2} label={t('contacts.heldByDirectory')} size={14} />
+        )}
       </label>
     );
   }
@@ -965,7 +982,6 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
           {text('title')}
         </div>
         <PointsEditor points={points} onChange={setPoints} />
-        {contact?.directory && <p className="text-xs text-muted">{t('contacts.directoryKept')}</p>}
         <BirthdayField
           value={fields.birthday}
           onChange={(birthday) => setFields((now) => ({ ...now, birthday }))}
@@ -1026,7 +1042,6 @@ function ColleaguesDialog({ initial, onClose }: { initial: string; onClose: () =
 
   return (
     <Modal heading={t('contacts.colleague')} wide onClose={onClose}>
-      <p className="text-sm text-muted">{t('contacts.colleagueNote')}</p>
       <SearchField label={t('contacts.colleagueSearch')} value={typed} onChange={setTyped} />
       {settled.length < 2 ? (
         <p className="text-sm text-muted">{t('contacts.colleagueShort')}</p>
@@ -1051,18 +1066,21 @@ function ColleaguesDialog({ initial, onClose }: { initial: string; onClose: () =
                 </p>
               </div>
               {each.contact !== null ? (
-                <Link
+                <IconLink
+                  label={`${t('contacts.open')}: ${each.name || each.address}`}
                   to={inBox(`/contacts/${each.contact}`, box)}
                   onClick={onClose}
-                  className={button}
                 >
-                  {t('contacts.open')}
-                </Link>
+                  <UserRound size={18} aria-hidden />
+                </IconLink>
               ) : (
-                <Button disabled={add.isPending} onClick={() => add.mutate(each)}>
-                  <UserRoundPlus size={16} aria-hidden />
-                  {t('contacts.add')}
-                </Button>
+                <IconButton
+                  label={`${t('contacts.add')}: ${each.name || each.address}`}
+                  disabled={add.isPending}
+                  onClick={() => add.mutate(each)}
+                >
+                  <UserRoundPlus size={18} aria-hidden />
+                </IconButton>
               )}
             </li>
           ))}

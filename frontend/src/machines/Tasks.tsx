@@ -3,10 +3,10 @@ import { Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import { useTasks } from './api';
 import type { Task } from './contract';
-import { Loaded, Pill, table, useFormats, type Tone } from './parts';
-import { Button, Wide } from '../controls';
+import { Loaded, table, useFormats } from './parts';
+import { Button, Status, Wide, type State } from '../controls';
 
-const TONES: Record<Task['status'], Tone> = { running: 'quiet', ok: 'ok', error: 'bad' };
+const STATES: Record<Task['status'], State> = { running: 'busy', ok: 'ok', error: 'critical' };
 
 /** How many tasks stand on the page until all are asked for. */
 const LATEST = 10;
@@ -60,10 +60,12 @@ export function Tasks({ target }: { target?: string }) {
                         <td>{format.date(task.started_at)}</td>
                         <td>{format.date(task.finished_at)}</td>
                         <td>
-                          <Pill tone={TONES[task.status]}>{t(`machine.job.${task.status}`)}</Pill>
-                          {task.error && (
-                            <span className="block text-xs text-danger">{task.error}</span>
-                          )}
+                          <Status
+                            state={STATES[task.status]}
+                            label={[t(`machine.job.${task.status}`), task.error]
+                              .filter(Boolean)
+                              .join(': ')}
+                          />
                         </td>
                       </tr>
                     );

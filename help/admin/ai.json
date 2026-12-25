@@ -8,7 +8,7 @@
     "ai.keyLost"
   ],
   "describes": {
-    "frontend/src/ai.tsx#Usage": "e99d199d1008",
+    "frontend/src/ai.tsx#Usage": "5e83bfe0bd35",
     "frontend/src/ai.tsx#ProviderForm": "8bc60a813436",
     "frontend/src/ai.tsx#SpeechForm": "eab9061e2e52",
     "frontend/src/ai.tsx#Settings": "97ab8c7a6685",

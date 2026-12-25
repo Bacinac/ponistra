@@ -2,7 +2,7 @@ import type { Dataset } from './contract';
 
 /** The names every server's data goes by, whatever its pools are called: a dataset mounted at
  * `/mnt/<name>` or below it carries the name, and no other record of the pairing is kept. */
-export const NAMES = ['apps', 'personal', 'media', 'work', 'backup'] as const;
+const NAMES = ['apps', 'personal', 'media', 'work', 'backup'] as const;
 export type StorageName = (typeof NAMES)[number];
 
 export interface Paired {

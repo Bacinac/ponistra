@@ -2,6 +2,7 @@ import { AppWindow, ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { compact } from '../address';
+import { IconButton } from '../controls';
 import { useI18n } from '../i18n';
 import { useSaved } from '../saved';
 import { errorMessage, type DocumentLocale, type Tab } from '../tree';
@@ -25,7 +26,7 @@ import { Stage, useShows } from './Stage';
 /** How long the show's controls stay after the mouse last moved. */
 const STIRRED = 2500;
 
-export function presenterHref(nodeId: string, show: string): string {
+function presenterHref(nodeId: string, show: string): string {
   return `/present/${compact(nodeId)}?${new URLSearchParams({ show })}`;
 }
 
@@ -82,15 +83,9 @@ function BarButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-    >
+    <IconButton label={label} onMouseDown={(event) => event.preventDefault()} onClick={onClick}>
       <Icon size={18} aria-hidden />
-    </button>
+    </IconButton>
   );
 }
 

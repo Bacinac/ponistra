@@ -237,7 +237,7 @@ export function ItemDialog({
                 autoComplete="off"
                 spellCheck={false}
                 value={secret.totp}
-                placeholder="otpauth://totp/…"
+                placeholder={t('vault.totpExample')}
                 onChange={(event) => set({ totp: event.target.value })}
                 aria-invalid={badTotp}
                 className="font-mono"

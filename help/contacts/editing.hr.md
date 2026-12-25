@@ -14,7 +14,7 @@ Novi kontakt dodajete ili postojeći mijenjate u jednom obrascu: ime, tvrtka, ad
 ### Adrese i brojevi
 
 1. Pod {t:contacts.reach} svaki redak ima vrstu i, u izborniku {t:contacts.label}, oznaku poput {t:contacts.label.work}, {t:contacts.label.home} ili {t:contacts.label.mobile}; {t:contacts.label.none} ostavlja redak bez nje.
-2. Gumbi ispod popisa dodaju novi redak: {t:contacts.kind.email}, {t:contacts.kind.phone}, {t:contacts.kind.address} ili {t:contacts.kind.url}.
+2. Ikone ispod popisa dodaju novi redak, svaka svoje vrste: {t:contacts.kind.email}, {t:contacts.kind.phone}, {t:contacts.kind.address} ili {t:contacts.kind.url}.
 3. Adresa se upisuje po dijelovima: {t:contacts.address.street}, {t:contacts.address.code}, {t:contacts.address.city}, {t:contacts.address.region} i {t:contacts.address.country}.
 4. {t:contacts.removePoint} uz redak uklanja ga.
 
@@ -30,7 +30,7 @@ Novi kontakt počinje s jednim retkom za e-poštu i jednim za telefon. Ako ne up
 
 Rođendan bez godine pamti se samo kao dan i mjesec, a rođendani se prikazuju u kalendaru. Promjena stiže na mobitel koji čita adresar s idućim usklađivanjem. Fotografiju kontakta dodajete u izborniku otvorenog kontakta, kako opisuje [pregled kontakata](help:contacts/overview).
 
-Za kolegu iz imenika organizacije njegovi podaci iz imenika stoje uz vaše; tvrtka i radno mjesto iz imenika ne mijenjaju se ovdje i nose oznaku {t:contacts.heldByDirectory}.
+Za kolegu iz imenika organizacije njegovi podaci iz imenika stoje uz vaše; tvrtka i radno mjesto iz imenika ne mijenjaju se ovdje i nose zgradu čiji je opis {t:contacts.heldByDirectory}.
 
 ## Ograničenja
 

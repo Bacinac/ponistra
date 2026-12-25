@@ -1,4 +1,4 @@
-export const APPLE = /Mac|iPhone|iPad/.test(navigator.userAgent);
+const APPLE = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 const MODIFIERS = ['Ctrl', 'Mod', 'Alt', 'Shift'] as const;
 type Modifier = (typeof MODIFIERS)[number];

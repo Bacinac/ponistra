@@ -4,7 +4,7 @@ How many tokens the workspace's chats took, by project, model, round, chat, day 
 
 ## How to use it
 
-1. On the {t:rail.projects} page press {t:workspace.view.spend}, far right in the row with {t:workspace.view.chat} (on a phone with {t:workspace.view.overview}).
+1. On the {t:rail.projects} page press {t:workspace.view.spend} in the row with {t:workspace.view.chat} (on a phone with {t:workspace.view.overview}).
 2. The latest month stands on top: {t:workspace.spend.input}, {t:workspace.spend.output}, {t:workspace.spend.cacheRead} and {t:workspace.spend.cacheWrite} in tokens, {t:workspace.spend.worth} and {t:workspace.spend.api}.
 3. Under {t:workspace.spend.weeks} (column {t:workspace.spend.weekOf}) each of the last 12 weeks of the weekly window shows {t:workspace.spend.worth}, {t:workspace.limits.week} as measured at the week's end and, for the projects that spent the most, their share of the weekly window. A week that rose above the average of those before it shows in {t:workspace.spend.above} how far above it is and what carried most of the difference: a chat, a round or a project.
 4. Below are the same columns {t:workspace.spend.projects} (column {t:workspace.spend.project}), {t:workspace.spend.models} ({t:workspace.spend.model}), {t:workspace.spend.rounds} ({t:workspace.spend.round}) and {t:workspace.spend.chats} ({t:workspace.spend.chat}), each row with a {t:workspace.spend.week} column. Hold the pointer on a chat to see its session id.

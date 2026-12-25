@@ -5,14 +5,13 @@ import { ChoiceList, useChoice, type RowAction } from '../choice';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
-import { StateDot } from '../machines/Line';
 import { Fact, Facts } from '../machines/parts';
 import {
-  dotOf,
+  isDown,
   lasting,
   useChanged,
   useRemoved,
-  useStateWords,
+  useWatchSaid,
   useWatch,
   useWatches,
   watchError,
@@ -23,7 +22,7 @@ import {
 } from './data';
 import { WatchDialog } from './form';
 import { Copied, Outages, RemoveWatches, WatchHead } from './parts';
-import { Button } from '../controls';
+import { Button, Status } from '../controls';
 
 type Listed = Address | Tunnel | Job;
 
@@ -38,7 +37,7 @@ const GROUPS = {
 export function WatchList() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const words = useStateWords();
+  const said = useWatchSaid();
   const watches = useWatches();
   const changed = useChanged();
   const removed = useRemoved();
@@ -47,7 +46,7 @@ export function WatchList() {
   const listed = KINDS.flatMap((kind) =>
     (watches.data?.watches ?? [])
       .filter((each): each is Listed => each.kind === kind)
-      .sort((a, b) => Number(dotOf(b) === 'bad') - Number(dotOf(a) === 'bad')),
+      .sort((a, b) => Number(isDown(b)) - Number(isDown(a))),
   );
   const groupName = (kind: string) => t(GROUPS[kind as keyof typeof GROUPS]);
   const choice = useChoice(listed.map((each) => each.id));
@@ -107,7 +106,7 @@ export function WatchList() {
                 to={`/computers/watches/${watch.id}`}
                 className="flex min-w-0 flex-1 items-center gap-3 rounded px-2 py-1.5 text-sm hover:bg-hover"
               >
-                <StateDot state={dotOf(watch)} />
+                <Status {...said(watch)} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{watch.name}</span>
                   <span className="truncate text-xs text-muted">
@@ -115,11 +114,6 @@ export function WatchList() {
                       ? `${t('watches.silent')} ${lasting(watch.silence)}`
                       : watch.target}
                   </span>
-                </span>
-                <span
-                  className={`max-w-[50%] truncate ${dotOf(watch) === 'bad' ? 'text-danger' : 'text-muted'}`}
-                >
-                  {words(watch)}
                 </span>
               </Link>
             )}

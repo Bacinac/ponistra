@@ -11,7 +11,7 @@ Agent je razgovor s Claudeom uz otvoreni dokument: svaka uputa izvodi se nad kar
 3. Upišite uputu i pritisnite {k:Enter} ili {t:agent.send}. Novi redak u uputi dobivate s {k:Shift-Enter}.
 4. Dok Claude radi, pritisnite {t:run.stop} da stane nakon koraka na kojem jest.
 5. Kad Claude ponudi odgovore na pitanje kako je uputa mišljena, pritisnite onaj koji vrijedi.
-6. Pritisnite {t:agent.undo} ispod koraka da vratite sve što je taj korak promijenio. Korak tada nosi oznaku {t:agent.undone}.
+6. Pritisnite {t:agent.undo} ispod koraka da vratite sve što je taj korak promijenio. Korak tada nosi ikonu {t:agent.undone}.
 7. Pritisnite {t:agent.new} za razgovor iznova, bez ranijih koraka.
 
 ### Analiza tablice

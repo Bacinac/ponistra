@@ -1,6 +1,17 @@
-import { Disc, Download, LogIn, LogOut, Pencil } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  Box,
+  Copy,
+  Disc,
+  Download,
+  LogIn,
+  LogOut,
+  Monitor,
+  Pencil,
+  Repeat,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
 import { Headed } from '../headed';
 import { ActionsMenu, MenuItem } from '../menu';
@@ -21,41 +32,62 @@ import {
   useStandbys,
   type GuestAction,
 } from './api';
-import type { Coverage, Guest, PressureNow, Recipe } from './contract';
+import type { Coverage, Guest, PressureNow, Recipe, Standby } from './contract';
 import { LastCopy } from './Backups';
 import { Isos } from './Isos';
 import { shown as shownAs } from './names';
 import { NewGuest } from './NewGuest';
-import {
-  amount,
-  Failure,
-  Loaded,
-  Pill,
-  table,
-  useFormats,
-  useGuestWords,
-  type Tone,
-} from './parts';
+import { amount, Failure, Loaded, table, useFormats, useGuestWords } from './parts';
 import { ProxmoxImport } from './ProxmoxImport';
 import { Rename } from './Rename';
 import { Outdated } from './Resources';
 import { useSlots, type Carrier } from './slots';
 import { Held, StandbyCopies, StandbyTargets } from './Standby';
 import { Receive, Send } from './Transfer';
-import { Button, Wide } from '../controls';
+import { Button, Status, TextLink, Tip, Wide, type State } from '../controls';
+
+const MOVING = new Set(['Starting', 'Stopping', 'Freezing', 'Aborting']);
 
 /** A guest put aside by a restore or standing by as another machine's copy rests as it should. */
-export function statusTone({ status, replaced_at, standby_copy }: Guest): Tone {
-  if (status === 'Running') return 'ok';
-  if (status === 'Error') return 'bad';
+function guestState({ status, replaced_at, standby_copy }: Guest): State {
+  if (status === 'Running') return 'running';
+  if (status === 'Error') return 'critical';
+  if (MOVING.has(status)) return 'busy';
   if (status === 'Stopped' && !replaced_at && !standby_copy) return 'stopped';
-  return 'quiet';
+  return 'off';
+}
+
+/** A guest's state as its icon, with its error or the restore that replaced it in the tooltip. */
+export function GuestStatus({ guest }: { guest: Guest }) {
+  const { t } = useI18n();
+  const format = useFormats();
+  const words = useGuestWords();
+  const label = [
+    words.status(guest.status),
+    guest.error,
+    guest.replaced_at && `${t('machine.guest.replacedAt')} ${format.date(guest.replaced_at)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return <Status state={guestState(guest)} label={label} />;
+}
+
+const KINDS: Record<Guest['kind'], LucideIcon> = { lxc: Box, vm: Monitor };
+
+function GuestKind({ kind }: { kind: Guest['kind'] }) {
+  const words = useGuestWords();
+  const Icon = KINDS[kind];
+  return (
+    <Tip text={words.kind(kind)} className="text-muted">
+      <Icon size={14} aria-hidden />
+    </Tip>
+  );
 }
 
 const SYSTEM = 'system';
 const OTHER = 'other';
 const ROLES: Carrier['role'][] = ['primary', 'standby'];
-const ROLE_TONES: Record<Carrier['role'], Tone> = { primary: 'ok', standby: 'quiet' };
+const ROLE_ICONS: Record<Carrier['role'], LucideIcon> = { primary: Repeat, standby: Copy };
 
 const DOCKERS = /^(docker|veth|br-[0-9a-f]{12}$)/;
 
@@ -220,7 +252,7 @@ function GuestGroups({ guests }: { guests: Guest[] }) {
               containers={guestCount && <td>{guestCount(guest)}</td>}
               coverage={coverage(guest.name)}
               ruled={ruled}
-              held={standbys.data?.find((each) => each.guest === guest.name)?.held}
+              standby={standbys.data?.find((each) => each.guest === guest.name)}
               actions={
                 choosing ? [] : actionsOf([guest]).slice(...(running(guest) ? [1, 3] : [0, 1]))
               }
@@ -253,7 +285,7 @@ function GuestRow({
   containers,
   coverage,
   ruled,
-  held,
+  standby,
   actions,
 }: {
   guest: Guest;
@@ -264,27 +296,20 @@ function GuestRow({
   containers: ReactNode;
   coverage: Coverage | undefined;
   ruled: boolean;
-  held: string | undefined;
+  standby: Standby | undefined;
   actions: RowAction[];
 }) {
   const { t, formatAmount } = useI18n();
-  const format = useFormats();
-  const words = useGuestWords();
   const addresses = reachedAt(guest);
   return (
     <>
       <td>
-        <Link
-          {...opener}
-          to={encodeURIComponent(guest.name)}
-          className="font-medium text-link hover:underline"
-        >
+        <TextLink {...opener} to={encodeURIComponent(guest.name)}>
           {shownAs(guest)}
-        </Link>
-        <span className="block text-xs text-muted">
-          {[words.kind(guest.kind), recipe?.title || guest.recipe, guest.owner]
-            .filter(Boolean)
-            .join(' · ')}
+        </TextLink>
+        <span className="flex items-center gap-1 text-xs text-muted">
+          <GuestKind kind={guest.kind} />
+          {[recipe?.title || guest.recipe, guest.owner].filter(Boolean).join(' · ')}
         </span>
       </td>
       <td className="font-mono text-xs whitespace-nowrap" title={addresses.join('\n')}>
@@ -297,20 +322,18 @@ function GuestRow({
         {addresses.length === 0 && '—'}
       </td>
       <td>
-        <Pill tone={statusTone(guest)}>{words.status(guest.status)}</Pill>
-        {role && (
-          <>
-            {' '}
-            <Pill tone={ROLE_TONES[role]}>{t(`machine.guest.role.${role}`)}</Pill>
-          </>
-        )}
-        {held && <Held reason={held} />}
-        {guest.error && <span className="block text-xs text-danger">{guest.error}</span>}
-        {guest.replaced_at && (
-          <span className="block text-xs text-muted">
-            {t('machine.guest.replacedAt')} {format.date(guest.replaced_at)}
-          </span>
-        )}
+        <span className="inline-flex items-center gap-1.5">
+          <GuestStatus guest={guest} />
+          {role && <RoleIcon role={role} />}
+          {standby?.held && <Held reason={standby.held} />}
+          {(standby?.copy === 'runs' || standby?.copy === 'ran') && (
+            <Status
+              state="warning"
+              icon={ArrowRightLeft}
+              label={`${t('computers.copies.ledAway')} ${standby.target}`}
+            />
+          )}
+        </span>
       </td>
       <td className={amount}>
         {load && guest.resources
@@ -337,5 +360,18 @@ function GuestRow({
         <ActionButtons actions={actions} />
       </td>
     </>
+  );
+}
+
+function RoleIcon({ role }: { role: Carrier['role'] }) {
+  const { t } = useI18n();
+  const Icon = ROLE_ICONS[role];
+  return (
+    <Tip
+      text={t(`machine.guest.role.${role}`)}
+      className={role === 'primary' ? 'text-accent' : 'text-muted'}
+    >
+      <Icon size={16} aria-hidden />
+    </Tip>
   );
 }

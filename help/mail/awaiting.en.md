@@ -9,19 +9,19 @@ A message you sent comes back to the top of the inbox if no one has answered by 
 1. In the [composer](help:mail/composing) press the hourglass icon, {t:mail.await}.
 2. The question {t:mail.awaitAsk} opens.
 3. Choose {t:when.tomorrow} or {t:when.monday}, or enter a {t:when.day} and {t:when.time} and confirm.
-4. Beside the buttons it says until when you wait. The cross beside that text, {t:mail.unawait}, cancels it.
+4. Beside the buttons stands an hourglass whose tooltip says until when you wait. The cross beside it, {t:mail.unawait}, cancels it.
 5. Send the message, now or [later](help:mail/later).
 
 ### On a message already sent
 
 1. In the Sent folder open the message.
 2. On the bar above it press {t:mail.await} and choose a time.
-3. While it waits, the text above the message says until when, and its row in the list carries an hourglass.
+3. While it waits, an hourglass stands above the message and in its row, and its tooltip says until when.
 4. Press {t:mail.unawait} if you no longer need an answer.
 
 ### When a message comes back
 
-1. The message is at the top of the inbox, unread, marked {t:mail.unanswered}, and its row shows the recipients instead of the sender.
+1. The message is at the top of the inbox, unread, with a question mark on an envelope whose tooltip is {t:mail.unanswered}, and its row shows the recipients instead of the sender.
 2. To go on waiting, open it and press {t:mail.await} again.
 3. Otherwise move or delete it like any other message.
 

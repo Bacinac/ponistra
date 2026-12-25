@@ -10,7 +10,7 @@ import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { AdminFrame } from './settings';
 import { errorMessage, useNode } from './tree';
-import { Button, Check, IconButton, Input, Select } from './controls';
+import { Button, Check, IconButton, Input, Select, Wide } from './controls';
 
 const RETENTION = ['retention'];
 const KINDS = ['documents', 'files', 'mail', 'chat'] as const;
@@ -293,7 +293,7 @@ function Retention({
           {rules.length === 0 ? (
             <p className="text-sm text-muted">{t('retention.noRules')}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <Wide>
               <table className="w-full border-collapse">
                 <thead className="text-left text-sm text-muted">
                   <tr className="border-b border-line">
@@ -333,7 +333,7 @@ function Retention({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Wide>
           )}
         </Headed>
         <Headed
@@ -348,7 +348,7 @@ function Retention({
           {holds === undefined ? null : holds.length === 0 ? (
             <p className="text-sm text-muted">{t('retention.noHolds')}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <Wide>
               <table className="w-full border-collapse">
                 <thead className="text-left text-sm text-muted">
                   <tr className="border-b border-line">
@@ -376,12 +376,12 @@ function Retention({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Wide>
           )}
         </Headed>
         {removals.length > 0 && (
           <Headed heading={t('retention.removals')}>
-            <div className="overflow-x-auto">
+            <Wide>
               <table className="w-full border-collapse">
                 <thead className="text-left text-sm text-muted">
                   <tr className="border-b border-line">
@@ -406,7 +406,7 @@ function Retention({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Wide>
           </Headed>
         )}
       </div>

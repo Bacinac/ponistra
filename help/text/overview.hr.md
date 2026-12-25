@@ -26,7 +26,7 @@ Dokument pišete i oblikujete u jednom prozoru: kartice su lijevo, traka alata n
 
 ## Kako radi
 
-Svaka izmjena odmah se šalje poslužitelju, pa gumba za spremanje nema. Desno na traci piše stanje veze: {t:collab.connected}, zatim {t:collab.connecting} dok se veza uspostavlja ili {t:collab.disconnected} kad se prekine, a Ponistra se tada sama ponovno povezuje.
+Svaka izmjena odmah se šalje poslužitelju, pa gumba za spremanje nema. Desno na traci ikona pokazuje stanje veze: {t:collab.connected}, zatim {t:collab.connecting} dok se veza uspostavlja ili {t:collab.disconnected} kad se prekine, a Ponistra se tada sama ponovno povezuje.
 
 Kad dokument uređuje još netko, vidite njegov kursor u boji s imenom. Vaš kursor s drugog uređaja ili iz drugog prozora označen je s {t:presence.you}. {t:command.undo} poništava samo vaše izmjene, ne i tuđe.
 

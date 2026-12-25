@@ -9,7 +9,7 @@ import { useI18n } from './i18n';
 import { useTitle } from './title';
 import { errorMessage, nodeHref, type TreeNode } from './tree';
 import { named } from './upload';
-import { Button, Input } from './controls';
+import { Button, Input, LinkButton } from './controls';
 
 /** What someone holding a link sees of it before they are in (D39). */
 interface Door {
@@ -185,13 +185,9 @@ function ByCode({ token }: { token: string }) {
       <Button type="submit" disabled={enter.isPending} tone="primary">
         {t('outside.open')}
       </Button>
-      <button
-        type="button"
-        onClick={() => asked.reset()}
-        className="text-sm text-muted hover:text-ink"
-      >
+      <LinkButton onClick={() => asked.reset()} className="text-sm">
         {t('outside.otherAddress')}
-      </button>
+      </LinkButton>
     </form>
   );
 }

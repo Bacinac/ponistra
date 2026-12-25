@@ -9,7 +9,7 @@ In the vault's settings you change its password, show or renew the recovery code
 1. In the unlocked vault press {t:vault.settings} at the foot of the left column.
 2. Under {t:vault.password.change} type the {t:vault.password.new} and repeat it, then press {t:vault.password.change}. When done, it says: {t:vault.password.changed}
 3. Under {t:vault.code} press {t:vault.codeShow} to see the current code, or {t:vault.codeRenew} for a new one.
-4. Under {t:vault.passkeys} press {t:vault.passkeyAdd} and confirm with one of your passkeys. Beside each passkey in the list is {t:vault.passkeyRemove}.
+4. Under {t:vault.passkeys} press {t:vault.passkeyAdd} and confirm with one of your passkeys. Beside each passkey in the list is {t:vault.passkeyRemove}. In a browser without passkeys the button is greyed out, its tooltip saying {t:passkeys.unsupported}
 5. Under {t:vault.recovery} it says whether the company can recover your vault and, if it already has, {t:vault.recoveredBy}.
 
 ### A forgotten password
@@ -36,7 +36,7 @@ The recovery code is made with the vault and opens it as the password does. A ne
 
 Unlocking with a passkey uses the passkeys you sign in to Ponistra with. The vault unlocks only with a passkey that, besides signing in, also gives a secret for encryption, which Android, iPhone, Mac and Windows 11 with a recent browser support.
 
-When the company has turned on vault recovery, the vault is also locked with the company's key at its next unlocking. Then it says: {t:vault.recoverable} If that fails, it says: {t:vault.enrolFailed} Each recovery an administrator makes shows under {t:vault.recoveredBy}, both on the locked vault and in the settings.
+On the locked vault and in the settings {t:vault.recovery} shows {t:vault.recovery.off} until the company turns on vault recovery. When it has, the vault is also locked with the company's key at its next unlocking. Then {t:vault.recovery} shows {t:vault.recovery.on}, and in the settings until that unlocking {t:vault.recovery.joining}. If that fails, it says: {t:vault.enrolFailed} Each recovery an administrator makes shows under {t:vault.recoveredBy}, both on the locked vault and in the settings.
 
 Starting from scratch deletes My vault with all its items, the password, the code and the unlocking by passkey. Shared collections stay with the other members, and you return to them once an owner confirms you again.
 

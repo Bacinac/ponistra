@@ -6,7 +6,6 @@ import { Panel } from './frame';
 import { Unfold } from './headed';
 import { isMessageKey, useI18n } from './i18n';
 import { runJob } from './jobs';
-import { button } from './styles';
 import {
   errorMessage,
   useTreeChange,
@@ -15,7 +14,7 @@ import {
   type TreeNode,
 } from './tree';
 import { named } from './upload';
-import { Button } from './controls';
+import { Button, IconButton, IconLink } from './controls';
 
 export function sourceHref(node: TreeNode): string {
   return `/api/nodes/${node.id}/source?download=1`;
@@ -78,16 +77,15 @@ export function leftBehind(node: TreeNode): boolean {
 export function ImportButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { t } = useI18n();
   return (
-    <Button
-      aria-label={t('import.report')}
-      title={t('import.report')}
+    <IconButton
+      label={t('import.report')}
       aria-pressed={open}
       onClick={onToggle}
-      className="relative aria-pressed:bg-selected"
+      className="relative"
     >
       <FileInput size={16} aria-hidden />
       <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-accent" />
-    </Button>
+    </IconButton>
   );
 }
 
@@ -118,27 +116,25 @@ export function ImportPanel({
       </div>
       <div className="flex flex-wrap gap-2">
         {confined ? (
-          <Button disabled title={t('confined.hint')}>
+          <IconButton label={t('confined.hint')} disabled>
             <Download size={16} aria-hidden />
-            {t('import.original')}
-          </Button>
+          </IconButton>
         ) : (
-          <a href={sourceHref(node)} className={button}>
+          <IconLink label={t('import.original')} href={sourceHref(node)}>
             <Download size={16} aria-hidden />
-            {t('import.original')}
-          </a>
+          </IconLink>
         )}
         <Button disabled={reimporting} onClick={onReimport}>
           <RefreshCw size={16} aria-hidden />
           {t('import.again')}
         </Button>
-        <Button
+        <IconButton
+          label={t('import.dismiss')}
           disabled={dismiss.isPending}
           onClick={() => dismiss.mutate(undefined, { onSuccess: onClose })}
         >
           <X size={16} aria-hidden />
-          {t('import.dismiss')}
-        </Button>
+        </IconButton>
       </div>
       {dismiss.error && <p className="text-sm text-danger">{errorMessage(dismiss.error, t)}</p>}
     </Panel>

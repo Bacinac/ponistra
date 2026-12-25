@@ -1,17 +1,35 @@
 import { Boxes, Container, Monitor, Network, Server, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { pageOf, type HostLine } from '../containers/data';
-import { hostDot } from '../containers/guest';
+import { useHostSaid } from '../containers/guest';
 import { useI18n } from '../i18n';
-import { StateDot, type Dot } from '../machines/Line';
-import { serverDot, hrefOf } from '../watches/servers';
+import type { MessageKey } from '../i18n/hr';
+import { Status } from '../controls';
+import type { Said } from '../machines/Line';
+import { hrefOf, useServerSaid } from '../watches/servers';
 import { refusalText, useSites, type Site, type Computer } from './data';
 import { workstation } from './taskbar';
 import type { Machine } from './order';
 
-export function computerDot(computer: Computer): Dot {
-  if (computer.connected) return 'on';
-  return computer.replaced_by || computer.left_at || workstation(computer) ? 'off' : 'bad';
+export function replacedBy(name: string, t: (key: MessageKey) => string) {
+  return t('computers.replacedBy').replace('{name}', name);
+}
+
+/** Whether a computer that should answer does not: a server, neither replaced nor gone. */
+const lost = (computer: Computer) =>
+  !computer.connected && !computer.replaced_by && !computer.left_at && !workstation(computer);
+
+/** Whether a computer is connected, with when it was last seen or what replaced it. */
+export function useComputerSaid() {
+  const { t, formatDate } = useI18n();
+  return (computer: Computer): Said => {
+    if (computer.connected) return { state: 'ok', label: t('computers.connected') };
+    if (computer.replaced_by) return { state: 'off', label: replacedBy(computer.replaced_by, t) };
+    const label = computer.seen_at
+      ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(computer.seen_at)}`
+      : t('computers.offline');
+    return { state: lost(computer) ? 'unreachable' : 'off', label };
+  };
 }
 
 function NodeLink({
@@ -23,7 +41,7 @@ function NodeLink({
   to: string;
   name: string;
   icon: LucideIcon;
-  state?: Dot;
+  state?: Said;
 }) {
   return (
     <Link
@@ -36,7 +54,7 @@ function NodeLink({
       <span className="min-w-0 flex-1 truncate" title={name}>
         {name}
       </span>
-      {state && <StateDot state={state} />}
+      {state && <Status {...state} />}
     </Link>
   );
 }
@@ -51,13 +69,16 @@ function Branches({
   sites?: Site[];
 }) {
   const { t } = useI18n();
+  const hostSaid = useHostSaid();
+  const computerSaid = useComputerSaid();
+  const serverSaid = useServerSaid();
   const linkHost = (host: HostLine) => (
     <NodeLink
       key={host.host}
       icon={Container}
       to={pageOf(host.host)}
       name={host.guest || host.name}
-      state={hostDot(host)}
+      state={hostSaid(host)}
     />
   );
   return (
@@ -75,7 +96,7 @@ function Branches({
                 icon={Server}
                 to={hrefOf(server)}
                 name={name}
-                state={serverDot(server)}
+                state={serverSaid(server)}
               />
             );
           const children = hosts.filter((host) => host.computer === id);
@@ -88,7 +109,7 @@ function Branches({
                 icon={group === 'servers' ? Server : Monitor}
                 to={`/computers/${id}`}
                 name={name}
-                state={computerDot(computer)}
+                state={computerSaid(computer)}
               />
               {(children.length > 0 || networks.length > 0) && (
                 <div className="ml-6 flex flex-col [&>*]:relative [&>*]:mt-2 [&>*]:ml-4 [&>*]:before:absolute [&>*]:before:bottom-1/2 [&>*:first-child]:before:h-[calc(50%_+_10px)] [&>*]:before:right-full [&>*]:before:h-[calc(100%_+_10px)] [&>*]:before:w-4 [&>*]:before:rounded-bl-lg [&>*]:before:border-b [&>*]:before:border-l [&>*]:before:border-accent/40">

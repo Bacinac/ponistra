@@ -11,18 +11,17 @@ import {
   CalendarDays,
   History,
   ListTodo,
+  Lock,
   MessagesSquare,
   Mail,
   MailOpen,
   Paperclip,
   CircleHelp,
-  Search,
   Star,
   StarOff,
   Trash2,
   User,
   Vault,
-  X,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -34,7 +33,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { compact } from './address';
 import { getJson, postJson } from './api';
 import type { RowAction } from './choice';
@@ -78,8 +77,9 @@ import {
   type Role,
 } from './mailData';
 import { useReachable } from './live';
-import { IconButton } from './controls';
-import { TOUCH } from './styles';
+import { Button, FilterChip, LinkButton, Status, TextLink } from './controls';
+import { SectionLabel } from './headed';
+import { SearchField } from './searchField';
 
 export const KINDS = [
   'document',
@@ -128,7 +128,6 @@ const SHOWN = 8;
 const COMMANDS_SHOWN = 5;
 const MARK = '\ue000';
 const END = '\ue001';
-const GROUP_HEADING = 'px-2 pt-2 pb-1 text-xs font-medium tracking-wide text-muted uppercase';
 
 /** Where a search looks, besides what its words and filters ask: inside one folder of
  * documents, or among one kind of result alone. */
@@ -139,7 +138,7 @@ export interface SearchScope {
 
 export const EVERYWHERE: SearchScope = {};
 
-export interface Address {
+interface Address {
   section?: string;
   /** The number the section's heading shows, where a style numbers it. */
   heading?: string;
@@ -156,7 +155,7 @@ export interface Address {
   note?: NoteKind;
 }
 
-export interface Period {
+interface Period {
   from?: string | null;
   to?: string | null;
   last?: (typeof LAST)[number];
@@ -224,7 +223,7 @@ export interface TaskResult {
   done: boolean;
 }
 
-export type PersonKind = 'contact' | 'colleague' | 'directory';
+type PersonKind = 'contact' | 'colleague' | 'directory';
 
 export interface PersonResult {
   kind: PersonKind;
@@ -473,11 +472,9 @@ export function VaultLocked({ shown }: { shown: boolean }) {
   const vault = useVaultData();
   if (!shown || unlocked || !vault.data) return null;
   return (
-    <p className="py-1.5 text-sm text-muted">
-      {t('search.vaultLocked')}{' '}
-      <Link to="/vault" className="underline underline-offset-2">
-        {t('vault.unlock')}
-      </Link>
+    <p className="flex items-center gap-2 py-1.5 text-sm">
+      <Status state="warning" icon={Lock} label={t('search.vaultLocked')} />
+      <TextLink to="/vault">{t('vault.unlock')}</TextLink>
     </p>
   );
 }
@@ -819,36 +816,29 @@ export function FilterChips({
         const label = filter.key === 'kind' ? t('search.kind') : t(`search.filter.${filter.key}`);
         const dated = !filter.error && (filter.key === 'date' || filter.key === 'changed');
         return (
-          <li
+          <FilterChip
             key={`${filter.start}:${filter.token}`}
-            className={`inline-flex min-w-0 items-center gap-1 rounded border py-0.5 pr-0.5 pl-2 text-sm ${filter.error ? 'border-danger text-danger' : 'border-line'}`}
+            name={!filter.error && filter.key !== 'has' ? label : undefined}
+            onName={
+              dated
+                ? () => {
+                    const key =
+                      filter.key === 'date' ? 'search.token.changed' : 'search.token.date';
+                    onChange(replaced(text, filter, `${t(key)}:${filter.raw}`));
+                  }
+                : undefined
+            }
+            turn={
+              dated
+                ? t(filter.key === 'date' ? 'search.filter.toChanged' : 'search.filter.toMade')
+                : undefined
+            }
+            wrong={!!filter.error}
+            removeLabel={`${t('search.filter.remove')} ${filter.token}`}
+            onRemove={() => onChange(replaced(text, filter, ''))}
           >
-            {dated ? (
-              <button
-                type="button"
-                title={t(
-                  filter.key === 'date' ? 'search.filter.toChanged' : 'search.filter.toMade',
-                )}
-                onClick={() => {
-                  const key = filter.key === 'date' ? 'search.token.changed' : 'search.token.date';
-                  onChange(replaced(text, filter, `${t(key)}:${filter.raw}`));
-                }}
-                className="rounded text-muted underline decoration-dotted underline-offset-2 hover:text-ink"
-              >
-                {label}:
-              </button>
-            ) : (
-              !filter.error && filter.key !== 'has' && <span className="text-muted">{label}:</span>
-            )}
-            <span className="truncate">{filterText(filter, t, formatDays)}</span>
-            <IconButton
-              label={`${t('search.filter.remove')} ${filter.token}`}
-              title={t('search.filter.remove')}
-              onClick={() => onChange(replaced(text, filter, ''))}
-            >
-              <X size={14} aria-hidden />
-            </IconButton>
-          </li>
+            {filterText(filter, t, formatDays)}
+          </FilterChip>
         );
       })}
     </ul>
@@ -1097,32 +1087,26 @@ export function SearchBox({
 
   return (
     <div className="relative w-10 shrink-0 @max-[46rem]/toolbar:focus-within:absolute @max-[46rem]/toolbar:focus-within:inset-x-2 @max-[46rem]/toolbar:focus-within:top-2 @max-[46rem]/toolbar:focus-within:z-40 @max-[46rem]/toolbar:focus-within:w-auto @min-[46rem]/toolbar:w-72 @min-[46rem]/toolbar:shrink">
-      <Search
-        size={16}
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted"
-      />
-      <input
+      <SearchField
+        toolbar
         ref={input}
-        type="search"
         role="combobox"
-        autoComplete="off"
         aria-expanded={open}
         aria-controls={list}
         aria-activedescendant={active >= 0 ? `${list}-${active}` : undefined}
-        aria-label={t('search.label')}
+        label={t('search.label')}
         placeholder={t(reachable ? 'search.placeholder' : 'offline.needed')}
         disabled={!reachable}
         value={q}
-        onChange={(event) => {
-          setQ(event.target.value);
+        onChange={(value) => {
+          setQ(value);
           setActive(-1);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className={`${TOUCH} w-full min-w-0 rounded border border-transparent bg-surface py-1.5 pr-2 pl-8 text-sm text-ink outline-none placeholder:text-muted focus:border-focus @max-[46rem]/toolbar:cursor-pointer @max-[46rem]/toolbar:text-transparent @max-[46rem]/toolbar:placeholder:text-transparent @max-[46rem]/toolbar:focus:cursor-text @max-[46rem]/toolbar:focus:text-ink @max-[46rem]/toolbar:focus:placeholder:text-muted @min-[46rem]/toolbar:border-line @min-[46rem]/toolbar:pr-16`}
+        className="w-full"
       />
       {!q && (
         <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-line px-1 font-sans text-xs text-muted @min-[46rem]/toolbar:block">
@@ -1177,8 +1161,10 @@ export function SearchBox({
                       aria-labelledby={`${list}-${section.group}`}
                     >
                       {sections.length > 1 && (
-                        <div id={`${list}-${section.group}`} className={GROUP_HEADING}>
-                          {t(`search.${section.group}`)}
+                        <div className="px-2 pt-2 pb-1">
+                          <SectionLabel id={`${list}-${section.group}`}>
+                            {t(`search.${section.group}`)}
+                          </SectionLabel>
                         </div>
                       )}
                       {section.items.map((item, index) => (
@@ -1208,13 +1194,9 @@ export function SearchBox({
               {translator.failed && (
                 <p className="py-1.5 text-sm text-danger">
                   {errorMessage(translator.failed, t)}{' '}
-                  <button
-                    type="button"
-                    onClick={() => go(searchHref(translator.sentence ?? text))}
-                    className="underline underline-offset-2"
-                  >
+                  <LinkButton inText onClick={() => go(searchHref(translator.sentence ?? text))}>
                     {t('search.ai.literal')}
-                  </button>
+                  </LinkButton>
                 </p>
               )}
             </div>
@@ -1234,21 +1216,15 @@ export function SearchBox({
             )}
             {typed.length >= SHORTEST && (
               <div className="mt-1 flex flex-wrap gap-1 border-t border-line pt-1 text-sm">
-                <button
-                  type="button"
-                  onClick={() => showAll()}
-                  className="rounded px-2 py-1 hover:bg-hover"
-                >
+                <Button tone="quiet" onClick={() => showAll()}>
                   {t('search.all')}
-                </button>
+                </Button>
                 {here && (
-                  <button
-                    type="button"
-                    onClick={() => showAll(here.id)}
-                    className="min-w-0 truncate rounded px-2 py-1 text-muted hover:bg-hover hover:text-ink"
-                  >
-                    {t('search.in')} „{here.title}”
-                  </button>
+                  <Button tone="quiet" onClick={() => showAll(here.id)} className="min-w-0">
+                    <span className="truncate">
+                      {t('search.in')} „{here.title}”
+                    </span>
+                  </Button>
                 )}
               </div>
             )}

@@ -5,7 +5,7 @@ import { Cancel, Labelled, Modal } from './dialogs';
 import { Headed } from './headed';
 import { useI18n } from './i18n';
 import { errorMessage } from './tree';
-import { Button, Check, Input } from './controls';
+import { Button, Check, Input, Status } from './controls';
 
 interface Telegram {
   on: boolean;
@@ -69,16 +69,19 @@ export function TelegramSection() {
     >
       <Failure error={setting.error ?? trial.error} />
       {found && (
-        <p className="text-sm">
-          {found.on ? `${t('alarms.on')} · ${found.chat}` : t('alarms.off')}
-        </p>
-      )}
-      {found?.on && found.lost && (
-        <p className="text-sm text-danger">{t('alarms.telegram.lost')}</p>
-      )}
-      {found?.on && (trial.data?.error || (found.error && !trial.data)) && (
-        <p role="alert" className="text-sm text-danger">
-          {t('alarms.telegram.unsent')} {trial.data?.error || found.error}
+        <p className="flex items-center gap-2 text-sm">
+          <Status
+            state={found.on ? 'ok' : 'off'}
+            label={t(found.on ? 'alarms.on' : 'alarms.off')}
+          />
+          {found.on && found.chat}
+          {found.on && found.lost && <Status state="critical" label={t('alarms.telegram.lost')} />}
+          {found.on && (trial.data?.error || (found.error && !trial.data)) && (
+            <Status
+              state="critical"
+              label={`${t('alarms.telegram.unsent')} ${trial.data?.error || found.error}`}
+            />
+          )}
         </p>
       )}
       {trial.data?.error === '' && (
@@ -213,17 +216,22 @@ export function MonitorSection() {
     >
       <Failure error={setting.error} />
       {found && (
-        <p className="text-sm">
-          {!found.url
-            ? t('alarms.off')
-            : found.called_at
-              ? `${t('alarms.monitor.called')} ${formatDate(found.called_at)}`
-              : t('alarms.monitor.waiting')}
-        </p>
-      )}
-      {found?.url && found.error && (
-        <p role="alert" className="text-sm text-danger">
-          {t('alarms.monitor.failed')} {found.error}
+        <p className="flex items-center gap-2 text-sm">
+          {found.url && found.error ? (
+            <Status state="critical" label={`${t('alarms.monitor.failed')} ${found.error}`} />
+          ) : (
+            <Status
+              state={!found.url ? 'off' : found.called_at ? 'ok' : 'busy'}
+              label={t(
+                !found.url
+                  ? 'alarms.off'
+                  : found.called_at
+                    ? 'alarms.monitor.called'
+                    : 'alarms.monitor.waiting',
+              )}
+            />
+          )}
+          {found.url && found.called_at && formatDate(found.called_at)}
         </p>
       )}
       {editing && found && <MonitorForm setting={found} onClose={() => setEditing(false)} />}
@@ -255,7 +263,7 @@ function MonitorForm({ setting, onClose }: { setting: Monitor; onClose: () => vo
               id={id}
               type="url"
               spellCheck={false}
-              placeholder="https://hc-ping.com/…"
+              placeholder="https://"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
             />

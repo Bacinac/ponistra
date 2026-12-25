@@ -15,6 +15,20 @@ Ponistra OS je operacijski sustav uredskih poslužitelja i računala na kojima l
 2. Računalo se spaja na Ponistru jednokratnim kodom i zatim stoji u modulu {t:rail.computers}.
 3. Njegova stranica otvara se iz modula {t:rail.computers} ili na `https://` i imenu računala, i dok Ponistra nije dostupna.
 
+### Obrazac instalera
+
+Obrazac pita samo ono na što `install.conf` na sticku nije odgovorio; odgovori sa sticka već su uzeti.
+
+- Namjena: poslužitelj nema zaslon i vodi se s drugog uređaja; radna stanica prikazuje Ponistru na cijelom zaslonu ljudima u uredu.
+- Adresa Ponistre vašeg ureda: pita se samo za radnu stanicu, koja je otvara pri svakom pokretanju, na primjer `https://ponistra.example.com`.
+- Lozinka računa admin: prijavljuje na vlastitu stranicu računala, `https://` i ime računala, kad Ponistra nije dostupna.
+- Disk za Ponistra OS: uz svaki disk stoje model, serijski broj, veličina, što sadrži i slobodni prostor. Obriši disk briše sve na njemu; Instaliraj u slobodni prostor zadržava sadržaj diska.
+- Mreža: statička adresa piše se kao `192.0.2.20/24 gateway 192.0.2.1 dns 1.1.1.1`.
+- SSH ključ administratora: pita se samo za poslužitelj; njime se prijavljuje kao root i otključava disk preko SSH-a kad TPM odbije. Jedan ključ po retku ili adresa poput `https://github.com/<ime>.keys`. Bez ključa disk se otključava samo na zaslonu računala.
+- Lozinka diska: pita se samo kad računalo nema TPM 2.0 koji bi čuvao ključ diska. Disk je tada traži pri svakom pokretanju, na svom zaslonu, a na poslužitelju i preko SSH-a na portu 2222 s ključem administratora. Izgubi li se, disk otvara ključ za oporavak. TPM se prije instalacije može uključiti u postavkama firmvera (TPM, Intel PTT ili AMD fTPM).
+- Ključ za oporavak: prikazuje se jednom, na kraju, s gumbom za kopiranje. Zapišite ga ili fotografirajte i čuvajte odvojeno od računala: otključava disk kad to TPM ne učini. Računalo ga čuva, dostupnog samo administratoru, dok se ne upiše u Ponistru, koja ga tada čuva za upravitelja računala.
+- Isključi i Ponovno pokreni završavaju instalaciju: prije ponovnog uključivanja isključenog računala izvadite USB memoriju; ponovno pokretanje kreće s diska.
+
 ## Kako radi
 
 ### Uvijek dostupno

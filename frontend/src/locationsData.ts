@@ -7,7 +7,7 @@ import type { Role } from './tree';
 export type Kind = 'smb' | 'sftp';
 export type Auth = 'password' | 'key';
 
-export interface Tunnel {
+interface Tunnel {
   id: number;
   name: string;
 }
@@ -38,7 +38,7 @@ export interface Locations {
   tunnels: Tunnel[];
 }
 
-export interface Site {
+interface Site {
   id: number;
   name: string;
 }
@@ -63,7 +63,7 @@ export interface OfferedDevice extends SiteDevice {
 }
 
 export const LOCATIONS = ['locations'];
-export const OFFERS = ['locations', 'offers'];
+const OFFERS = ['locations', 'offers'];
 export const LOCATION_ICONS = { smb: HardDrive, sftp: Server };
 
 export const useLocations = ({ enabled = true } = {}) =>

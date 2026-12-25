@@ -1,20 +1,14 @@
-import { Circle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { CircleAlert, TriangleAlert } from 'lucide-react';
+import { IconLink, Status, type State } from '../controls';
 import { useI18n } from '../i18n';
 import { Meter, useFormats } from './parts';
 
-export type Dot = 'on' | 'off' | 'stopped' | 'bad';
-
-const DOTS: Record<Dot, string> = {
-  on: 'fill-accent text-accent',
-  off: 'text-muted',
-  stopped: 'fill-stopped text-stopped',
-  bad: 'fill-danger text-danger',
-};
-
-export function StateDot({ state }: { state: Dot }) {
-  return <Circle size={8} aria-hidden className={`shrink-0 ${DOTS[state]}`} />;
+/** A thing's state with the words its tooltip says. */
+export interface Said {
+  state: State;
+  label: string;
 }
 
 // Whole class names, as Tailwind reads them from the source.
@@ -68,7 +62,7 @@ export function Line({
   children,
 }: {
   label: string;
-  state: Dot;
+  state: Said;
   title: ReactNode;
   detail?: ReactNode;
   actions?: ReactNode;
@@ -78,14 +72,39 @@ export function Line({
     <article aria-label={label} className={`items-center py-3 ${LINE} ${actions ? ACTED : NAMED}`}>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
-          <StateDot state={state} />
+          <Status {...state} />
           {title}
         </div>
-        {detail && <div className="truncate pl-4 text-xs text-muted">{detail}</div>}
+        {detail && <div className="truncate pl-6 text-xs text-muted">{detail}</div>}
       </div>
       <div className={`grid gap-x-4 gap-y-1 ${COLUMNS[actions ? 4 : 7]}`}>{children}</div>
       {actions && <div className="flex items-center @min-[54rem]:justify-end">{actions}</div>}
     </article>
+  );
+}
+
+/** What is wrong with a line's thing as one icon with their number, coloured by the gravest, their
+ * words in the tooltip and the way to where each is settled. */
+export function FaultCount({
+  faults,
+  to,
+}: {
+  faults: { critical: boolean; said: string }[];
+  to: string;
+}) {
+  const { formatNumber } = useI18n();
+  if (faults.length === 0) return null;
+  const critical = faults.some((each) => each.critical);
+  const Icon = critical ? CircleAlert : TriangleAlert;
+  return (
+    <IconLink
+      to={to}
+      label={faults.map((each) => each.said).join(' · ')}
+      className="w-auto shrink-0 gap-1 px-1.5"
+    >
+      <Icon size={16} aria-hidden className={critical ? 'text-danger' : 'text-warning'} />
+      <span className="text-xs text-ink tabular-nums">{formatNumber(faults.length)}</span>
+    </IconLink>
   );
 }
 

@@ -8,14 +8,13 @@
     "seat.cause.noDns.text",
     "seat.cause.unreachable.text",
     "seat.wifi.connecting",
-    "seat.wifi.disconnecting",
-    "seat.wifi.forgetting"
+    "seat.wifi.disconnecting"
   ],
   "describes": {
     "frontend/src/seat/network.tsx#NetworkPage": "c5b4496b396c",
-    "frontend/src/seat/network.tsx#Reason": "88b0e956e061",
-    "frontend/src/seat/wifi.tsx#WifiSection": "8758bc040e17",
-    "frontend/src/seat/wifi.tsx#Network": "c8252ca6003e",
+    "frontend/src/seat/network.tsx#Reason": "ebfeca3b4843",
+    "frontend/src/seat/wifi.tsx#WifiSection": "d61bfabe6cf4",
+    "frontend/src/seat/wifi.tsx#Network": "da1be9639f75",
     "frontend/src/seat/wifi.tsx#Hidden": "b93cecd578ec",
     "frontend/src/seat/wifi.tsx#Device": "e37ebdaaeb69",
     "ponistra-os:agent/API.md#Seat": "99a45be85f43"

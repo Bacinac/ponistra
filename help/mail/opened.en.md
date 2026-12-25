@@ -6,7 +6,7 @@ A sender sees which colleagues in the same installation opened their message, an
 
 1. Send a message to colleagues in the same installation.
 2. In the sent folder the message shows how many colleagues opened it. When all have, the mark is {t:mail.openedAll}.
-3. Open the message. Below its heading, as {t:mail.openedBy}, stands how many opened it out of the total, then a list of colleagues with a date or the mark {t:mail.notOpened}.
+3. Open the message. Below its heading, as {t:mail.openedBy}, stands how many opened it out of the total, then a list of colleagues with a date or a crossed-out eye whose tooltip is {t:mail.notOpened}.
 4. {t:mail.outside} shows how many recipients are outside the installation; opening is not followed for them.
 
 ## How it works

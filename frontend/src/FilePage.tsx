@@ -32,7 +32,6 @@ import { FavouriteButton } from './favourites';
 import { MenuItem } from './menu';
 import type { Pen } from './pen';
 import type { Sealed } from './pdf/load';
-import { button } from './styles';
 import { EditPanel, useUndoKeys } from './image/EditPanel';
 import { EDITABLE, edited, type Edits, type Ratio, type Tool } from './image/edits';
 import { ImageView, useBitmap } from './image/ImageView';
@@ -56,7 +55,7 @@ import {
 } from './tree';
 import { savedName } from './upload';
 import { useAi } from './editor/runs';
-import { Button, IconButton } from './controls';
+import { IconButton, IconLink } from './controls';
 
 const PdfView = lazy(() => import('./pdf/PdfView'));
 const PagesView = lazy(() => import('./pdf/PagesView'));
@@ -128,54 +127,48 @@ function OpenFile({ nodeId }: { nodeId: string }) {
 
   const actions = (
     <>
-      <FavouriteButton id={node.id} size={16} className={button} />
-      <Button
+      <FavouriteButton id={node.id} />
+      <IconButton
+        label={t('pages.view')}
         aria-pressed={arranging}
         disabled={!arranging && sealed !== null}
-        title={sealed && !arranging ? t(`pages.sealed.${sealed}`) : undefined}
+        title={sealed && !arranging ? t(`pages.sealed.${sealed}`) : t('pages.view')}
         onClick={() =>
           setParams({ ...(panel ? { panel } : {}), ...(arranging ? {} : { view: 'pages' }) })
         }
-        className="aria-pressed:bg-selected"
       >
         <LayoutGrid size={16} aria-hidden />
-        <span className="sr-only sm:not-sr-only">{t('pages.view')}</span>
-      </Button>
-      <Button
+      </IconButton>
+      <IconButton
+        label={comments ? `${t('comment.list')} ${formatNumber(comments)}` : t('comment.list')}
         aria-pressed={panel === 'comments'}
         onClick={() => togglePanel('comments')}
-        className="aria-pressed:bg-selected"
+        className="gap-1"
       >
         <MessageSquareText size={16} aria-hidden />
-        <span className="sr-only sm:not-sr-only">{t('comment.list')}</span>
         {!!comments && <span className="text-xs text-muted">{formatNumber(comments)}</span>}
-      </Button>
+      </IconButton>
       {!visitor && (
-        <Button
+        <IconButton
+          label={t('access.share')}
           aria-pressed={panel === 'access'}
           onClick={() => togglePanel('access')}
-          className="aria-pressed:bg-selected"
         >
           <Share2 size={16} aria-hidden />
-          <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-        </Button>
+        </IconButton>
       )}
       {confined ? (
-        <Button disabled title={t('confined.hint')}>
+        <IconButton label={t('file.download')} disabled title={t('confined.hint')}>
           <Download size={16} aria-hidden />
-          <span className="sr-only sm:not-sr-only">{t('file.download')}</span>
-        </Button>
+        </IconButton>
       ) : (
-        <a
+        <IconLink
           href={`${given}?download=1`}
-          title={guarded && noted ? t('file.locked') : undefined}
-          className={button}
+          label={guarded && noted ? t('file.original') : t('file.download')}
+          title={guarded && noted ? t('file.locked') : t('file.download')}
         >
           <Download size={16} aria-hidden />
-          <span className="sr-only sm:not-sr-only">
-            {guarded && noted ? t('file.original') : t('file.download')}
-          </span>
-        </a>
+        </IconLink>
       )}
     </>
   );
@@ -384,48 +377,43 @@ function Kept({
         }
         actions={
           <>
-            <FavouriteButton id={node.id} size={16} className={button} />
+            <FavouriteButton id={node.id} />
             {writable && (
-              <Button
+              <IconButton
+                label={t('image.edit')}
                 aria-pressed={editing}
                 onClick={() => toggle('edit')}
-                className="aria-pressed:bg-selected"
               >
                 <SlidersHorizontal size={16} aria-hidden />
-                <span className="sr-only sm:not-sr-only">{t('image.edit')}</span>
-              </Button>
+              </IconButton>
             )}
             {!visitor && (
-              <Button
+              <IconButton
+                label={t('access.share')}
                 aria-pressed={panel === 'access'}
                 onClick={() => toggle('access')}
-                className="aria-pressed:bg-selected"
               >
                 <Share2 size={16} aria-hidden />
-                <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-              </Button>
+              </IconButton>
             )}
             {board && (
-              <Button
+              <IconButton
+                label={t('version.list')}
                 aria-pressed={panel === 'versions'}
                 onClick={() => toggle('versions')}
-                className="aria-pressed:bg-selected"
               >
                 <History size={16} aria-hidden />
-                <span className="sr-only sm:not-sr-only">{t('version.list')}</span>
-              </Button>
+              </IconButton>
             )}
             {agent.button}
             {confined ? (
-              <Button disabled title={t('confined.hint')}>
+              <IconButton label={t('file.download')} disabled title={t('confined.hint')}>
                 <Download size={16} aria-hidden />
-                <span className="sr-only sm:not-sr-only">{t('file.download')}</span>
-              </Button>
+              </IconButton>
             ) : (
-              <a href={`${given}?download=1`} className={button}>
+              <IconLink href={`${given}?download=1`} label={t('file.download')}>
                 <Download size={16} aria-hidden />
-                <span className="sr-only sm:not-sr-only">{t('file.download')}</span>
-              </a>
+              </IconLink>
             )}
           </>
         }
@@ -533,7 +521,6 @@ function Kept({
           heading={t('image.saveAs.heading')}
           submitLabel={t('tree.create')}
           initial={`${node.title.slice(0, LONGEST_TITLE - suffix.length - 1)} ${suffix}`}
-          note={t('image.saveAs.note')}
           onSubmit={(title) =>
             postJson<TreeNode>(`/api/nodes/${node.id}/edited`, { title, ...sentOf(kept) })
           }

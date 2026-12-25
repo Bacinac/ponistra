@@ -49,7 +49,7 @@ Povlačenje radi isto: stavke odvučene na prazan dio popisa ili na mapu u njemu
 
 Ako odredište već ima stavke istog imena, Ponistra pita jednom, {t:files.conflict}, i pokazuje ih. {t:files.conflict.skip} ih ne dira, {t:files.conflict.replace} ih zamjenjuje, a {t:files.conflict.keep} kopiji dodaje broj u naziv (plan (2).docx). Izbor vrijedi za sve što se prenosi, i u podmapama.
 
-Između izvora prenosi poslužitelj, ne preglednik, pa prijenos teče i kad zatvorite stranicu. Ispod panela, pod {t:transfers.title}, svaki prijenos pokazuje {t:transfers.copy} ili {t:transfers.move}, broj stavki, izvor i odredište, traku napretka, koliko je datoteka preneseno od koliko i prenesenu veličinu, a kad je izbor bio preskočiti, i koliko je preskočeno. {t:tree.cancel} prekida prijenos: {t:transfers.cancelled} Završen prijenos ostaje na popisu dok ga {t:transfers.dismiss} ne ukloni.
+Između izvora prenosi poslužitelj, ne preglednik, pa prijenos teče i kad zatvorite stranicu. Ispod panela, pod {t:transfers.title}, svaki prijenos pokazuje {t:transfers.copy} ili {t:transfers.move}, broj stavki, izvor i odredište, traku napretka, koliko je datoteka preneseno od koliko i prenesenu veličinu, a kad je izbor bio preskočiti, i koliko je preskočeno. Ikona na početku retka je stanje prijenosa, a njegovo ime stoji u oblačiću: {t:job.waiting}, {t:job.running}, {t:transfers.done}, {t:transfers.cancelled} ili razlog neuspjeha. {t:tree.cancel} prekida prijenos, a ono što je već preneseno ostaje. Završen prijenos ostaje na popisu dok ga {t:transfers.dismiss} ne ukloni.
 
 ### Svojstva
 
@@ -57,7 +57,7 @@ Između izvora prenosi poslužitelj, ne preglednik, pa prijenos teče i kad zatv
 2. Prozor pokazuje {t:files.where}, za simboličku vezu {t:files.link} i kamo vodi, veličinu, datum izmjene, {t:files.owner}, {t:files.mode} i, na dijeljenoj mapi, {t:files.attributes}.
 3. Za mapu {t:files.folderSize} zbraja sve u njoj; dok traje, piše {t:files.counting} a zatim veličina i broj datoteka i mapa.
 4. Za datoteku {t:files.checksum} računa njezin SHA-256 kao posao u pozadini, {t:job.checksum}; dok traje, piše {t:files.summing}
-5. Gdje izvor dopušta, kvačice za {t:files.mode.owner}, {t:files.mode.group} i {t:files.mode.others} uz {t:files.mode.read}, {t:files.mode.write} i {t:files.mode.run} mijenjaju prava; {t:tree.save} ih zapisuje. UID i GID uz {t:files.changeOwner} mijenjaju vlasnika i grupu.
+5. Gdje izvor dopušta, kvačice za {t:files.mode.owner}, {t:files.mode.group} i {t:files.mode.others} uz {t:files.mode.read}, {t:files.mode.write} i {t:files.mode.run} mijenjaju prava; {t:tree.save} ih zapisuje. {t:files.uid} i {t:files.gid} uz {t:files.changeOwner} mijenjaju vlasnika i grupu.
 
 ### Oznake
 

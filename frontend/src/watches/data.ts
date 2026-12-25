@@ -4,7 +4,7 @@ import { useSession } from '../auth';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { Severity } from '../computers/data';
-import type { Dot } from '../machines/Line';
+import type { Said } from '../machines/Line';
 import { errorMessage } from '../tree';
 
 interface Base {
@@ -124,7 +124,7 @@ export type Server = Base & {
 
 /** A server's load at one time as a machine's charts draw it, `memory` in bytes; null where its
  * report did not measure it. */
-export interface ServerPoint {
+interface ServerPoint {
   at: string;
   cpu: number | null;
   memory: number | null;
@@ -261,18 +261,24 @@ export function useSaid() {
   };
 }
 
-export function useStateWords() {
-  const { t } = useI18n();
+/** A watch's state with its words and since when: paused, waiting, up or down with why. */
+export function useWatchSaid() {
+  const { t, formatDate } = useI18n();
   const said = useSaid();
-  return (watch: Base) => {
-    if (watch.paused) return t('watches.paused');
-    if (watch.state === 'down') return said(watch.error, watch.detail);
-    return t(`watches.state.${watch.state}`);
+  return (watch: Base): Said => {
+    const since = watch.since && `${t('watches.since')} ${formatDate(watch.since)}`;
+    const label = (words: string) => [words, since].filter(Boolean).join(' · ');
+    if (watch.paused) return { state: 'off', label: t('watches.paused') };
+    if (watch.state === 'down')
+      return { state: 'unreachable', label: label(said(watch.error, watch.detail)) };
+    return {
+      state: watch.state === 'up' ? 'ok' : 'busy',
+      label: label(t(`watches.state.${watch.state}`)),
+    };
   };
 }
 
-export const dotOf = (watch: Base): Dot =>
-  watch.paused || watch.state === 'waiting' ? 'off' : watch.state === 'up' ? 'on' : 'bad';
+export const isDown = (watch: Base) => !watch.paused && watch.state === 'down';
 
 /** A length of time in its two largest units, `2 d 3 h`. */
 export function lasting(seconds: number): string {

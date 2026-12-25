@@ -11,7 +11,7 @@ import { Button } from './controls';
 
 /** The machine's end of the help (ponistra-os `agent/API.md`, Seat → Remote help, The bridge):
     the help lasts while it is open, and nothing is shared without it. */
-export function bridgeAddress(help: string): string {
+function bridgeAddress(help: string): string {
   return `ws://127.0.0.1:8180/v1/seat/help/bridge?id=${encodeURIComponent(help)}`;
 }
 

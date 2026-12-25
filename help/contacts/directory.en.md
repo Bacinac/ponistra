@@ -8,7 +8,7 @@ You add colleagues from the organisation's directory to your contacts, and their
 
 1. In contacts, in the page's menu, choose {t:contacts.colleague} The same opens with the {t:contacts.searchDirectory} button below the list when you type at least two letters into the contacts search.
 2. In the {t:contacts.colleagueSearch} field type the start of a given or family name.
-3. Beside the person found press {t:contacts.add}. The colleague becomes a contact and opens at once. Beside a colleague who is already in your contacts stands {t:contacts.open}.
+3. Beside the person found press the icon {t:contacts.add}. The colleague becomes a contact and opens at once. Beside a colleague who is already in your contacts stands the icon {t:contacts.open}.
 
 ### A colleague in your contacts
 

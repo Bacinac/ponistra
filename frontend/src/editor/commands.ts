@@ -212,7 +212,7 @@ function canInsertChart(state: EditorState): boolean {
 
 /** Puts a table of empty cells in place of the selection, and the cursor in its first cell once
  * the server has made its grid. */
-export function insertTable(rows = 3, columns = 3): Command {
+function insertTable(rows = 3, columns = 3): Command {
   return (state, dispatch, view) => {
     const { $from } = state.selection;
     const index = $from.index(0);
@@ -1914,7 +1914,7 @@ export function labelOf(command: EditorCommand, t: (key: MessageKey) => string):
     : t(command.label);
 }
 
-export function fold(text: string): string {
+function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 

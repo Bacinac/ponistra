@@ -13,9 +13,9 @@
     "styles.unnamed"
   ],
   "describes": {
-    "frontend/src/editor/StylesDialog.tsx#StylesDialog": "243358e7bf21",
+    "frontend/src/editor/StylesDialog.tsx#StylesDialog": "3882ae6c42e0",
     "frontend/src/editor/StylesDialog.tsx#StyleFields": "a0da160d4a8a",
-    "frontend/src/editor/StylesDialog.tsx#FromDocument": "c87a802ebc43",
+    "frontend/src/editor/StylesDialog.tsx#FromDocument": "28333c828c01",
     "frontend/src/editor/StylesDialog.tsx#numberHeadings": "ebb291370fae",
     "frontend/src/editor/styling.ts#KIND_LABELS": "f7abf4085f61"
   }

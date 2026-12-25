@@ -9,7 +9,7 @@ import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { codeText, errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
 import { same } from './same';
-import { Button, Check, Input, TextArea } from './controls';
+import { Button, Check, Input, Status, TextArea } from './controls';
 
 const KINDS = ['oidc', 'saml', 'ldap', 'scim'] as const;
 type Kind = (typeof KINDS)[number];
@@ -420,13 +420,13 @@ export function ProvidersSection() {
             {providers.data.providers.map((provider) => (
               <li key={provider.id} className="flex items-center gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate ${provider.enabled ? '' : 'text-muted'}`}>
-                    {provider.name}
+                  <p className={`flex items-center gap-2 ${provider.enabled ? '' : 'text-muted'}`}>
+                    <span className="truncate">{provider.name}</span>
+                    {!provider.enabled && <Status state="off" label={t('sources.off')} size={14} />}
                   </p>
                   <p className="truncate text-xs text-muted">
                     {[
                       t(`sources.kind.${provider.kind}`),
-                      !provider.enabled && t('sources.off'),
                       provider.synced_at &&
                         `${t('sources.synced')}: ${formatDate(provider.synced_at)}`,
                     ]

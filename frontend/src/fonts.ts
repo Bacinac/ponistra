@@ -45,7 +45,7 @@ function fileOf(family: Family, face: string): string {
   return url;
 }
 
-export function fontFaces(): string {
+function fontFaces(): string {
   return FAMILIES.flatMap((family) =>
     FACES.map(
       (face) =>

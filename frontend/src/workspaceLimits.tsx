@@ -1,10 +1,12 @@
 import { ArrowDownUp, Cpu, HardDrive, MemoryStick, type LucideIcon } from 'lucide-react';
 import { Fragment, useId } from 'react';
 import { formatSpace } from './explorer';
+import { Button, Status } from './controls';
+import { SectionLabel } from './headed';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 
-export interface Limit {
+interface Limit {
   kind: 'session' | 'week' | 'model';
   name: string | null;
   percent: number;
@@ -39,8 +41,6 @@ const NEAR = 80;
 
 // A window's name never takes the meter's room, however long the plan calls it.
 const WINDOWS = 'grid-cols-[fit-content(4.5rem)_minmax(0,1fr)_auto_auto]';
-
-export const HEADING = 'text-xs font-semibold uppercase tracking-wide text-muted';
 
 function useWhen() {
   const { formatTime, formatShortDay } = useI18n();
@@ -124,16 +124,16 @@ function Measured({
   const { t } = useI18n();
   const when = useWhen();
   return (
-    <button
-      type="button"
+    <Button
+      tone="mini"
       onClick={() => onMeasure?.()}
       disabled={!onMeasure || measuring}
       title={t('workspace.limits.measure')}
       aria-busy={measuring}
-      className={`ml-auto rounded text-xs text-muted tabular-nums hover:text-accent disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}
+      className={`ml-auto tabular-nums ${measuring ? 'animate-pulse' : ''}`}
     >
       {t('workspace.limits.measured')} {at ? when(at) : '–'}
-    </button>
+    </Button>
   );
 }
 
@@ -154,9 +154,7 @@ export function Limits({
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
       <div className="flex items-baseline gap-2">
-        <h3 id={heading} className={HEADING}>
-          {named}
-        </h3>
+        <SectionLabel id={heading}>{named}</SectionLabel>
         <Measured at={usage.at} onMeasure={onMeasure} measuring={measuring} />
       </div>
       <div
@@ -214,9 +212,7 @@ export function AccountLimits({
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
       <div className="flex items-center gap-2">
-        <h3 id={heading} className={HEADING}>
-          {named}
-        </h3>
+        <SectionLabel id={heading}>{named}</SectionLabel>
         <Measured at={at} onMeasure={onMeasure} measuring={measuring} />
       </div>
       <div
@@ -233,32 +229,37 @@ export function AccountLimits({
                 aria-current={account.active || undefined}
                 className={`col-span-4 flex min-w-0 items-center gap-1 text-xs leading-4 font-semibold ${index > 0 ? 'mt-1' : ''} ${account.active ? 'text-ink' : 'text-muted'}`}
               >
-                <button
-                  type="button"
+                <Button
+                  tone="mini"
                   aria-pressed={!account.off}
                   disabled={choosing || (!account.off && on.length === 1)}
                   onClick={(event) => {
                     event.stopPropagation();
                     onChoose({ key: account.id, off: !account.off });
                   }}
-                  className="flex min-w-0 items-center gap-1 rounded font-semibold hover:text-accent disabled:hover:text-inherit"
+                  className="min-w-0 px-0 font-semibold"
                 >
                   <span
                     aria-hidden
                     className={`size-1.5 shrink-0 rounded-full ${account.off ? 'border border-control' : 'bg-accent'}`}
                   />
                   <span className="truncate">{account.name}</span>
-                </button>
+                </Button>
               </h4>
               {windows.map((limit) => (
                 <Window key={`${limit.kind} ${limit.name ?? ''}`} limit={limit} dim={account.off} />
               ))}
               {(error || windows.length === 0) && (
-                <span
-                  className={`col-span-4 ${error ? 'text-danger' : 'text-muted'}`}
-                  title={error ?? undefined}
-                >
-                  {error ? t('workspace.limits.unread') : '–'}
+                <span className="col-span-4 text-muted">
+                  {error ? (
+                    <Status
+                      state="critical"
+                      label={`${t('workspace.limits.unread')}: ${error}`}
+                      size={14}
+                    />
+                  ) : (
+                    '–'
+                  )}
                 </span>
               )}
             </Fragment>
@@ -320,21 +321,19 @@ export function Machine({
   if (host.disk) used('disk', HardDrive, 'workspace.host.disk', host.disk.total, host.disk.free);
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-1.5 text-xs">
-      <h3 id={heading} className={HEADING}>
-        {t('workspace.host')}
-      </h3>
+      <SectionLabel id={heading}>{t('workspace.host')}</SectionLabel>
       {host.error ? (
         <p className="text-danger" title={host.error}>
           {t('workspace.host.unread')}
         </p>
       ) : (
-        <button
-          type="button"
+        <Button
+          tone="mini"
           onClick={() => onMeasure?.()}
           disabled={!onMeasure || measuring}
           aria-busy={measuring}
           title={`${t('workspace.host.measure')} (${t('workspace.limits.measured')} ${when(host.at)})`}
-          className={`flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded text-left text-muted hover:text-ink disabled:hover:text-muted ${measuring ? 'animate-pulse' : ''}`}
+          className={`w-full flex-wrap justify-between gap-x-3 gap-y-1 px-0 text-left ${measuring ? 'animate-pulse' : ''}`}
         >
           {shown.map(({ key, icon: Icon, label, percent, detail }) => (
             <span
@@ -350,7 +349,7 @@ export function Machine({
               )}
             </span>
           ))}
-        </button>
+        </Button>
       )}
     </section>
   );

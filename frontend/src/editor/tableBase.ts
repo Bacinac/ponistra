@@ -26,7 +26,8 @@ import type { Lines, Rect } from './tables';
 import type { CellView } from './cellView';
 import type { TableView } from './tableView';
 
-export const { table, cell: cellType, paragraph, footnote, chart } = schema.nodes;
+export const { table, cell: cellType, paragraph, chart } = schema.nodes;
+const { footnote } = schema.nodes;
 export const serializer = DOMSerializer.fromSchema(schema);
 export const FROM_OUTSIDE = 'fromOutside';
 /** Whole cells emptied, by the range of them. */

@@ -18,7 +18,7 @@ export function fieldsIn(doc: Y.Doc): Y.Map<Filled> {
   return doc.getMap<Filled>('fields');
 }
 
-export type Kind = 'text' | 'checkbox' | 'radiobutton' | 'combobox' | 'listbox';
+type Kind = 'text' | 'checkbox' | 'radiobutton' | 'combobox' | 'listbox';
 const KINDS = new Set<string>(['text', 'checkbox', 'radiobutton', 'combobox', 'listbox']);
 
 /** One of a field's widgets, with the state a box shows when it is on. */

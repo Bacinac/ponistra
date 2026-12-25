@@ -16,7 +16,7 @@ const PROBLEMS = { unknown: 'nameBox.unknown', outside: 'nameBox.outside' } as c
 type Problem = keyof typeof PROBLEMS;
 
 /** Where what the name box was given leads: the tab and the query of the cells' address. */
-export type Going = { tab: string; query: string } | { problem: Problem };
+type Going = { tab: string; query: string } | { problem: Problem };
 
 /** The selected cells: a cell written in by its own, however many it spans, else the cells
  * chosen, else the whole table chosen; `cells` where it is not the table. */
@@ -52,7 +52,7 @@ export function selectedQuery(context: Context): string | null {
 
 /** Where the address, the table's name and address, or the defined name written leads from the
  * table of `target`, in the tab `tab` is. */
-export async function goingTo(target: Target, tab: string | null, written: string): Promise<Going> {
+async function goingTo(target: Target, tab: string | null, written: string): Promise<Going> {
   const here = target.table;
   const { grids } = here.spec;
   const own = here.node.attrs.id as string;
@@ -141,7 +141,6 @@ export function NameBox({ context, narrow }: { context: Context; narrow?: boolea
           };
         }}
         aria-label={t('nameBox.label')}
-        title={t('nameBox.hint')}
         autoComplete="off"
         spellCheck={false}
         value={text ?? shown}
@@ -201,12 +200,14 @@ export function GoToDialog({ context, onClose }: { context: Context; onClose: ()
               setProblem(null);
             }}
             aria-invalid={problem !== null}
-            aria-describedby="go-to-note"
+            aria-describedby={problem ? 'go-to-problem' : undefined}
           />
         </label>
-        <p id="go-to-note" className={`text-sm ${problem ? 'text-danger' : 'text-muted'}`}>
-          {t(problem ? PROBLEMS[problem] : 'nameBox.hint')}
-        </p>
+        {problem && (
+          <p id="go-to-problem" role="alert" className="text-sm text-danger">
+            {t(PROBLEMS[problem])}
+          </p>
+        )}
         <div className="flex justify-end gap-2">
           <Cancel />
           <Button type="submit" disabled={!text.trim()} tone="primary">

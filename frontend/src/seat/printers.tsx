@@ -1,15 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Printer as PrinterIcon } from 'lucide-react';
+import { Plus, Printer as PrinterIcon, Star, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Headed, inline, inlineField } from '../headed';
 import { useI18n } from '../i18n';
-import { Fact, Facts, Pill, Problem } from '../machines/parts';
+import { Fact, Facts, Problem } from '../machines/parts';
 import type { DiscoveredPrinter, Printer, Printers } from '../machines/contract';
 import { read } from './api';
 import { Page, Row, Unread, useAction, useSetting } from './rows';
-import { Button, Input } from '../controls';
+import { Button, IconButton, Input, type State, Tip } from '../controls';
 
 const PRINTERS = ['seat', 'printers'] as const;
+const PRINTER_STATES: Record<Printer['state'], State> = {
+  idle: 'ok',
+  printing: 'busy',
+  stopped: 'stopped',
+};
 
 export function PrintersPage() {
   const { t } = useI18n();
@@ -71,8 +76,17 @@ function Installed({
     <Row
       icon={PrinterIcon}
       name={printer.info || printer.name}
-      state={t(`seat.printers.state.${printer.state}`)}
-      marks={printer.default && <Pill tone="ok">{t('seat.printers.default')}</Pill>}
+      state={{
+        state: PRINTER_STATES[printer.state],
+        label: t(`seat.printers.state.${printer.state}`),
+      }}
+      marks={
+        printer.default && (
+          <Tip text={t('seat.printers.default')}>
+            <Star aria-hidden size={16} className="text-accent" />
+          </Tip>
+        )
+      }
       open={open}
       onToggle={onToggle}
     >
@@ -101,14 +115,13 @@ function Installed({
         >
           {t('seat.printers.test')}
         </Button>
-        <Button
-          tone="danger"
-          busy={doing === 'printers/remove' && t('seat.printers.removing')}
+        <IconButton
           disabled={!!doing}
           onClick={() => run('remove')}
+          label={t('seat.printers.remove')}
         >
-          {t('seat.printers.remove')}
-        </Button>
+          <Trash2 size={16} aria-hidden />
+        </IconButton>
       </div>
       {action.isSuccess && action.variables?.path === 'printers/test' && (
         <p role="status" className="text-sm">

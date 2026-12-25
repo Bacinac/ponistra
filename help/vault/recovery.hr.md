@@ -9,7 +9,7 @@ U postavkama sefa mijenjate njegovu lozinku, prikazujete ili obnavljate kod za o
 1. U otključanom sefu pritisnite {t:vault.settings} na dnu lijevog stupca.
 2. Pod {t:vault.password.change} upišite {t:vault.password.new} i ponovite je, pa pritisnite {t:vault.password.change}. Kad je gotovo, piše: {t:vault.password.changed}
 3. Pod {t:vault.code} pritisnite {t:vault.codeShow} da vidite dosadašnji kod, ili {t:vault.codeRenew} za novi.
-4. Pod {t:vault.passkeys} pritisnite {t:vault.passkeyAdd} i potvrdite jednim od svojih pristupnih ključeva. Uz svaki ključ na popisu je {t:vault.passkeyRemove}.
+4. Pod {t:vault.passkeys} pritisnite {t:vault.passkeyAdd} i potvrdite jednim od svojih pristupnih ključeva. Uz svaki ključ na popisu je {t:vault.passkeyRemove}. U pregledniku bez pristupnih ključeva gumb je zasivljen, a oblačić kaže {t:passkeys.unsupported}
 5. Pod {t:vault.recovery} piše može li tvrtka oporaviti vaš sef i, ako je to već učinila, {t:vault.recoveredBy}.
 
 ### Zaboravljena lozinka
@@ -36,7 +36,7 @@ Kod za oporavak izrađuje se pri izradi sefa i otvara ga kao i lozinka. Novi kod
 
 Otključavanje pristupnim ključem koristi pristupne ključeve za prijavu u Ponistru. Sef se otključava samo ključem koji uz prijavu daje i tajnu za šifriranje, što podržavaju Android, iPhone, Mac i Windows 11 s novijim preglednikom.
 
-Kad je tvrtka uključila oporavak sefova, sef se pri sljedećem otključavanju zaključava i ključem tvrtke. Tada piše: {t:vault.recoverable} Ako to ne uspije, piše: {t:vault.enrolFailed} Svaki oporavak koji administrator napravi vidite pod {t:vault.recoveredBy}, i na zaključanom sefu i u postavkama.
+Na zaključanom sefu i u postavkama uz {t:vault.recovery} piše {t:vault.recovery.off} dok tvrtka nije uključila oporavak sefova. Kad ga je uključila, sef se pri sljedećem otključavanju zaključava i ključem tvrtke. Tada uz {t:vault.recovery} piše {t:vault.recovery.on}, a u postavkama do tog otključavanja {t:vault.recovery.joining}. Ako to ne uspije, piše: {t:vault.enrolFailed} Svaki oporavak koji administrator napravi vidite pod {t:vault.recoveredBy}, i na zaključanom sefu i u postavkama.
 
 Početak ispočetka briše Moj sef sa svim stavkama, lozinkom, kodom i otključavanjem pristupnim ključem. Dijeljene zbirke ostaju drugim članovima, a u njih se vraćate kad vas vlasnik ponovno potvrdi.
 

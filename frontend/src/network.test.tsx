@@ -29,7 +29,7 @@ test('the network page says the ports are not confirmed and keeps a DNS token by
   });
   const { user } = open('/network', { is_admin: true });
 
-  expect(await screen.findByText('Nije potvrđeno')).toBeTruthy();
+  await screen.findByRole('img', { name: 'Nije potvrđeno' });
   expect(screen.getByText('UDP 7882, TCP 7881')).toBeTruthy();
   await user.type(
     screen.getByLabelText('Cloudflare API token (Zone: Read, DNS: Edit)'),
@@ -49,7 +49,7 @@ test('without names pointing straight at it the installation asks for no token',
     'GET /api/network/tunnels': () => ({ tunnels: [] }),
   });
   open('/network', { is_admin: true });
-  expect(await screen.findByText('Dostupno')).toBeTruthy();
+  await screen.findByRole('img', { name: 'Dostupno' });
   expect(screen.queryByLabelText('Cloudflare API token (Zone: Read, DNS: Edit)')).toBeNull();
 });
 

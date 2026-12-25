@@ -5,18 +5,16 @@
     "setting:/settings/mail-accounts"
   ],
   "quiet": [
-    "mail.appPasswordNote",
     "mail.connectTitle",
     "mail.oauthAccount.google",
     "mail.oauthAccount.microsoft",
     "mail.oauthSetup",
-    "mail.passwordKept",
     "mail.removeWarning",
     "mail.signInOnly",
     "mail.signInOnlyMissing"
   ],
   "describes": {
-    "frontend/src/mailAccounts.tsx#AccountDialog": "56c0a6e3d080",
+    "frontend/src/mailAccounts.tsx#AccountDialog": "9a564e7624b4",
     "frontend/src/mailAccounts.tsx#Providers": "623a7b131cdf",
     "frontend/src/mailAccounts.tsx#ServerFields": "6947272e8d1d",
     "frontend/src/mailAccounts.tsx#SignInAgain": "fcf2124e9c4f",

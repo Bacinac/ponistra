@@ -12,7 +12,7 @@
     "recovery.notHolder"
   ],
   "describes": {
-    "frontend/src/vault/admin.tsx#RecoverySection": "c925ab563a9c",
+    "frontend/src/vault/admin.tsx#RecoverySection": "28bd47d7dd9b",
     "frontend/src/vault/admin.tsx#RecoverDialog": "bf4fee398820",
     "backend/apps/vault/company.py#recovery": "ae69a41757bf",
     "backend/apps/vault/company.py#holders": "6f7805d248a9",

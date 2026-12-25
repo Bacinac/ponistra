@@ -105,7 +105,9 @@ test('a manager sees the computer, opens its recovery key and adds a manager', a
 
   const side = await screen.findByRole('navigation', { name: 'Infra' });
   expect(within(side).getByRole('link', { name: /Recepcija/ })).toBeTruthy();
-  expect(await screen.findByText(/Nije povezano · zadnji put/)).toBeTruthy();
+  expect(
+    (await screen.findAllByRole('img', { name: /Nije povezano · zadnji put/ })).length,
+  ).toBeGreaterThan(0);
   // The secrets are needed most while the machine does not answer.
   expect(await screen.findByText('Računalo ga još nije predalo.')).toBeTruthy();
   expect(screen.getByText(computer.recovery_key_disk)).toBeTruthy();
@@ -493,8 +495,8 @@ test('the list says what each computer is and what slows it; removing it offers 
   const { user } = open(`/computers/${ID}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Infra' });
-  expect(await within(side).findByText('Ponistra OS 0.3.4 · stabilni')).toBeTruthy();
-  expect(await within(side).findByText('Zagušeno')).toBeTruthy();
+  expect(await within(side).findByRole('img', { name: /Ponistra OS 0\.3\.4/ })).toBeTruthy();
+  expect(await within(side).findByRole('img', { name: /^Zagušeno/ })).toBeTruthy();
 
   await user.click((await screen.findAllByRole('button', { name: 'Radnje' }))[0]);
   await user.click(await screen.findByRole('menuitem', { name: 'Ukloni iz Ponistre' }));
@@ -597,9 +599,11 @@ test('a computer installed anew shows its old record replaced', async () => {
   open(`/computers/${OLD}/system`);
 
   const side = await screen.findByRole('navigation', { name: 'Infra' });
-  expect(await within(side).findByText('Zamijenjeno računalom Recepcija')).toBeTruthy();
+  expect(
+    await within(side).findByRole('img', { name: 'Zamijenjeno računalom Recepcija' }),
+  ).toBeTruthy();
   expect(await screen.findByRole('heading', { name: 'Stari stol' })).toBeTruthy();
-  expect(screen.getAllByText('Zamijenjeno računalom Recepcija')).toHaveLength(2);
+  expect(screen.getAllByRole('img', { name: 'Zamijenjeno računalom Recepcija' })).toHaveLength(2);
 });
 
 test('removing the last computer from its page leaves an empty list, not a refusal', async () => {
@@ -607,6 +611,7 @@ test('removing the last computer from its page leaves an empty list, not a refus
   serve({
     'GET /api/computers/:id/agent/v1/guests': () =>
       Response.json({ error: 'computer_offline' }, { status: 503 }),
+    'GET /api/computers/summary': () => ({}),
     'GET /api/containers/all': () => ({ hosts: [] }),
     'GET /api/computers': () => ({
       computers: removed ? [] : [{ ...computer, recovery_key_at: null }],
@@ -720,7 +725,7 @@ test('the left column is grouped and each group is put in an order of its own', 
   expect(sent[1]).toEqual(['vrt', 'arhiva', 'blagajna']);
 });
 
-test('the first page shows what cannot wait, then a line for every computer and Docker host', async () => {
+test('the first page shows a line for every computer and Docker host, each counting its faults', async () => {
   const named = (id: string, name: string, more: object) => ({
     ...base,
     id,
@@ -810,10 +815,10 @@ test('the first page shows what cannot wait, then a line for every computer and 
   const cvor = await screen.findByRole('article', { name: 'cvor' });
   await within(cvor).findByText('7 / 9');
   const diagram = within(screen.getByRole('region', { name: 'Infrastruktura' }));
-  expect(diagram.getByRole('link', { name: 'dok' }).getAttribute('href')).toBe(
+  expect(diagram.getByRole('link', { name: /^dok/ }).getAttribute('href')).toBe(
     '/computers/c/guests/dok',
   );
-  expect(diagram.getByRole('link', { name: 'nas' }).getAttribute('href')).toBe(
+  expect(diagram.getByRole('link', { name: /^nas/ }).getAttribute('href')).toBe(
     '/computers/containers/nas',
   );
   expect(screen.getAllByRole('article').map((each) => each.getAttribute('aria-label'))).toEqual([
@@ -823,35 +828,21 @@ test('the first page shows what cannot wait, then a line for every computer and 
     'nas',
     'blagajna',
   ]);
-  const urgent = within(screen.getByRole('region', { name: 'Traži pozornost' }));
-  // Each in the line a fault has everywhere; a failed backup is told by the machine's own alert.
-  await urgent.findAllByRole('button', { name: 'Radnje' });
-  expect(urgent.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
-    expect.stringMatching(/^Kritičnocvor · sda fails SMART\d/),
-    expect.stringMatching(/^Upozorenjecvor · Guest web waits for a restart\d/),
-    expect.stringMatching(/^Upozorenjecvor · From an older agent\d/),
-    'Kritičnocvor · Pričuvna instalacija nije spojena.',
-    'Upozorenjecvor · Vodi drugo računalo: web → pair-b',
-    'Upozorenjecvor · Vodi kopije: files',
-    'Upozorenjecvor · Zadržan web (the copy has run on pair-b)',
-    expect.stringMatching(/^Kritičnodvor · Nije povezano26\. stu 2026\./),
-    'Kritičnocvor / dok · Kontejneri koji ne rade: Baza',
+  expect(screen.queryByRole('region', { name: 'Traži pozornost' })).toBeNull();
+  // One icon beside the name counts what is wrong, the gravest first in its tooltip, and opens
+  // the machine's pages, where each is settled; one off its link says so by its state alone.
+  const faults = within(cvor).getByRole('link', { name: /^sda fails SMART/ });
+  expect(faults.getAttribute('aria-label')!.split(' · ')).toEqual([
+    'sda fails SMART',
+    'Pričuvna instalacija nije spojena.',
+    'Guest web waits for a restart',
+    'From an older agent',
+    'Vodi drugo računalo: web → pair-b',
+    'Vodi kopije: files',
+    'Zadržan web (the copy has run on pair-b)',
   ]);
-  // A line opens the page its fault is settled on, the overview where the agent names no kind.
-  expect(
-    urgent
-      .getAllByRole('listitem')
-      .slice(0, 4)
-      .map((each) => within(each).getAllByRole('link')[0].getAttribute('href')),
-  ).toEqual([
-    '/computers/c/storage',
-    '/computers/c/guests/web?tab=details',
-    '/computers/c',
-    '/health',
-  ]);
-  expect(urgent.getByRole('link', { name: 'Baza' }).getAttribute('href')).toBe(
-    '/computers/containers/c/dok/c/baza',
-  );
+  expect(faults.textContent).toBe('7');
+  expect(faults.getAttribute('href')).toBe('/computers/c');
 
   const tile = (card: HTMLElement, name: RegExp) => within(card).getByRole('link', { name });
   expect(tile(cvor, /^CPU|^Procesor/).getAttribute('href')).toBe('/computers/c/pressure');
@@ -860,7 +851,7 @@ test('the first page shows what cannot wait, then a line for every computer and 
   expect(tile(cvor, /^Memorija\s*4,0 \/ 10,0$/)).toBeTruthy();
   expect(tile(cvor, /^Disk\s*30,0 \/ 100,0/).getAttribute('href')).toBe('/computers/c/storage');
 
-  // A guest that should run and does not turns the count red; the alerts stand above the lines.
+  // A guest that should run and does not turns the count red.
   expect(within(tile(cvor, /^Gosti\s*2 \/ 3/)).getByText('2 / 3').className).toContain(
     'text-danger',
   );
@@ -870,7 +861,7 @@ test('the first page shows what cannot wait, then a line for every computer and 
   expect(tile(arhiva, /^Procesor\s*—/)).toBeTruthy();
   expect(tile(arhiva, /^Gosti\s*—/)).toBeTruthy();
   const dvor = screen.getByRole('article', { name: 'dvor' });
-  expect(within(dvor).getByText(/^Nije povezano · zadnji put/)).toBeTruthy();
+  expect(within(dvor).getByRole('img', { name: /^Nije povezano · zadnji put/ })).toBeTruthy();
   expect(within(dvor).getAllByRole('link')).toHaveLength(1);
   const nas = screen.getByRole('article', { name: 'nas' });
   expect(tile(nas, /4 \/ 4/).getAttribute('href')).toBe('/computers/containers/nas');
@@ -930,7 +921,7 @@ test("a machine's guest copies cannot be started through Ponistra", async () => 
 test('the guests that carry Ponistra stand first, in a group of their own, with their roles', async () => {
   const guest = (name: string, address: string) => ({
     name,
-    kind: 'container',
+    kind: 'lxc',
     status: 'Running',
     recipe: 'app',
     addresses: [{ address, interface: 'eth0' }],
@@ -977,7 +968,7 @@ test('the guests that carry Ponistra stand first, in a group of their own, with 
   });
   open(`/computers/${ID}/guests`);
 
-  await screen.findByText('Glavna');
+  await screen.findByRole('img', { name: 'Glavna' });
   const headings = screen.getAllByRole('heading', { level: 3 }).map((each) => each.textContent);
   expect(headings.slice(0, 2)).toEqual(['Sustav', 'Aplikacije']);
   const rows = screen
@@ -985,7 +976,7 @@ test('the guests that carry Ponistra stand first, in a group of their own, with 
     .map((each) => each.textContent)
     .filter((text) => ['Ponistra', 'Pricuva', 'Wiki'].includes(text ?? ''));
   expect(rows).toEqual(['Ponistra', 'Pricuva', 'Wiki']);
-  expect(screen.getByText('Pričuvna')).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Pričuvna' })).toBeTruthy();
 });
 
 test("a drive signed in to comes back to the rule's form and is set with the rule", async () => {
@@ -1280,15 +1271,16 @@ test('an administrator sends critical faults to Telegram, hears why a test fails
   await user.type(within(form).getByLabelText('Token bota'), '123:abc');
   await user.type(within(form).getByLabelText('ID razgovora'), '-100');
   await user.click(within(form).getByRole('button', { name: 'Spremi' }));
-  await within(section).findByText('Uključeno · -100');
+  await within(section).findByRole('img', { name: 'Uključeno' });
+  within(section).getByText('-100');
   expect(sent).toEqual([{ on: true, token: '123:abc', chat: '-100', language: 'hr' }]);
   await user.click(within(section).getByRole('button', { name: 'Pošalji probnu poruku' }));
-  await within(section).findByText(/Bad Request: chat not found/);
+  await within(section).findByRole('img', { name: /Bad Request: chat not found/ });
 
   const watched = screen.getByRole('region', { name: 'Vanjski nadzor Ponistre' });
   await user.click(await within(watched).findByRole('button', { name: 'Postavi…' }));
   expect(screen.getByRole('button', { name: 'Spremi' })).toHaveProperty('disabled', true);
   await user.type(screen.getByLabelText('Adresa koju Ponistra poziva'), 'https://hc.test/1');
   await user.click(screen.getByRole('button', { name: 'Spremi' }));
-  await within(watched).findByText('Još nije pozvano');
+  await within(watched).findByRole('img', { name: 'Još nije pozvano' });
 });

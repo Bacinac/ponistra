@@ -283,16 +283,16 @@ test('a healthy server shows its load, which opens in full, and only the guests 
   });
   const router = open('/');
   const given = within(await screen.findByRole('region', { name: 'Given to guests' }));
-  expect(given.getByText('14 / 12 cores')).toBeTruthy();
-  expect(given.getByText('guarantee 5.5')).toBeTruthy();
+  expect(given.getByText('14 / 12')).toBeTruthy();
+  expect(given.getByRole('img', { name: 'Processor · 12 cores · guarantee 5.5' })).toBeTruthy();
   expect(given.getByText('52.00 GB / 60.00 GB')).toBeTruthy();
-  expect(given.getAllByText('Overcommitted')).toHaveLength(1);
+  expect(given.getAllByRole('img', { name: 'Overcommitted' })).toHaveLength(1);
   const guests = within(await screen.findByRole('region', { name: 'Guests not running' }));
   expect(guests.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/guests/db',
     '/guests/broken',
   ]);
-  expect(guests.getByText('no space left')).toBeTruthy();
+  expect(guests.getByRole('img', { name: /: no space left$/ })).toBeTruthy();
   expect(pageNames()).toEqual([
     'Overview',
     'Guests',
@@ -461,10 +461,10 @@ test('a UPS shows its battery and last shutdown, its rule is set in minutes, and
   });
   open('/system');
   const section = await screen.findByRole('region', { name: 'UPS' });
-  expect(within(section).getByText('On battery')).toBeTruthy();
+  expect(within(section).getByRole('img', { name: 'On battery' })).toBeTruthy();
   expect(within(section).getByRole('meter', { name: '1-4.2' })).toBeTruthy();
   expect(within(section).getByText('21 min')).toBeTruthy();
-  expect(within(section).getByText('Replace the battery')).toBeTruthy();
+  expect(within(section).getByRole('img', { name: /Replace the battery/ })).toBeTruthy();
   expect(
     within(section)
       .getAllByRole('alert')
@@ -472,8 +472,7 @@ test('a UPS shows its battery and last shutdown, its rule is set in minutes, and
   ).toEqual([
     'The machine will not power on by itself after an outage: 1-4.2: no writable DelayBeforeShutdown',
   ]);
-  expect(within(section).getByText('timed out')).toBeTruthy();
-  expect(within(section).getByText('Failed')).toBeTruthy();
+  expect(within(section).getByRole('img', { name: 'Failed: timed out' })).toBeTruthy();
 
   await user.click(within(section).getByRole('button', { name: 'Shutdown rule' }));
   const dialog = await screen.findByRole('dialog', { name: 'Shutdown rule' });
@@ -778,7 +777,9 @@ test("a guest's firewall shows its rules and replaces them", async () => {
   open('/guests/web-1');
   await userEvent.click(await screen.findByRole('tab', { name: 'Firewall' }));
   const part = await screen.findByRole('region', { name: 'Firewall' });
-  expect(await within(part).findByText('a macvlan carries no firewall')).toBeTruthy();
+  expect(
+    await within(part).findByRole('img', { name: 'No firewall: a macvlan carries no firewall' }),
+  ).toBeTruthy();
   expect(within(part).getByText('web')).toBeTruthy();
   await user.click(within(part).getByRole('button', { name: 'Edit the rules' }));
   const dialog = await screen.findByRole('dialog');
@@ -1046,12 +1047,14 @@ test('guests stand by kind with what they run, their owner and their last copy',
   open('/guests');
   const group = async (name: string) => within(await screen.findByRole('rowgroup', { name }));
   const services = await group('Services');
-  expect(services.getByText('Container · Docker host')).toBeTruthy();
+  expect(services.getByRole('img', { name: 'Container' })).toBeTruthy();
+  expect(services.getByText('Docker host')).toBeTruthy();
   const workspaces = await group('Workspaces');
-  expect(workspaces.getByText('Container · Ubuntu desktop · ana@office.example')).toBeTruthy();
-  expect((await workspaces.findByText(/Failed/)).getAttribute('title')).toBe(
-    'repository unreachable',
-  );
+  expect(workspaces.getByRole('img', { name: 'Container' })).toBeTruthy();
+  expect(workspaces.getByText('Ubuntu desktop · ana@office.example')).toBeTruthy();
+  expect(
+    await workspaces.findByRole('img', { name: 'Failed: repository unreachable' }),
+  ).toBeTruthy();
   expect((await group('Build')).getByRole('link', { name: 'Imported' })).toBeTruthy();
 });
 
@@ -1530,7 +1533,7 @@ test("a pool near full says when on its row and opens to how it fills; an older 
   const soon = new Date(Date.now() + 10 * 86_400_000).toISOString();
   storage(soon);
   const pool = await screen.findByRole('button', { name: 'Tank' });
-  expect(screen.getByText(/^full around/)).toBeTruthy();
+  expect(screen.getByRole('img', { name: /full around/ })).toBeTruthy();
   await user.click(pool);
   expect(screen.getByText('Filling')).toBeTruthy();
   expect(screen.queryByText(/how they fill/)).toBeNull();
@@ -1628,7 +1631,7 @@ test("a pool's missing disk is replaced by a free one large enough, and the pool
   open('/storage');
   await user.click(await screen.findByRole('button', { name: 'Tank' }));
   expect(await screen.findByText('1234567890')).toBeTruthy();
-  expect(screen.getByText('Unavailable')).toBeTruthy();
+  expect(screen.getByRole('img', { name: /^Unavailable/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Replace disk' }));
   const dialog = await screen.findByRole('dialog');
   const choice = within(dialog).getByLabelText('New disk') as HTMLSelectElement;
@@ -1732,7 +1735,7 @@ test('a disk whose SMART cannot be read shows a dash, and temperatures are whole
     },
   });
   open('/storage');
-  expect((await screen.findByTitle(unread)).textContent).toBe('—');
+  expect(await screen.findByRole('img', { name: unread })).toBeTruthy();
   expect(screen.queryByText(unread)).toBeNull();
   cleanup();
   open('/system');
@@ -1927,13 +1930,11 @@ test('the copies kept here show their age and source, start by hand and say why 
   expect(files.getByText('3 hours ago')).toBeTruthy();
   expect(files.getByText('pair-b')).toBeTruthy();
   expect(files.getByText('Automatic')).toBeTruthy();
-  expect(files.getByText('Silent')).toBeTruthy();
+  expect(files.getByRole('img', { name: /^Silent/ })).toBeTruthy();
   const mail = within(copies.getByText('Mail').closest('tr')!);
   expect(mail.getByRole('button', { name: 'Start standby' })).toHaveProperty('disabled', true);
   expect(mail.getAllByText('the source still answers').length).toBeGreaterThan(0);
-  expect((await screen.findByText('Held')).closest('[title]')?.getAttribute('title')).toBe(
-    'the copy has run on pair-b',
-  );
+  expect(await screen.findByRole('img', { name: 'Held: the copy has run on pair-b' })).toBeTruthy();
 
   await user.click(files.getByRole('button', { name: 'Start standby' }));
   await waitFor(() =>
@@ -2068,7 +2069,7 @@ test('a machine keeping copies is added by its token and removed once no standby
   await user.click(sending.getByRole('button', { name: 'Cancel' }));
   expect(used.getByRole('button', { name: 'Remove machine' })).toHaveProperty('disabled', true);
 
-  await user.click(section.getByRole('button', { name: 'Add machine' }));
+  await user.click(section.getByRole('button', { name: 'Join a standby machine' }));
   const dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole('button', { name: 'Add' })).toHaveProperty('disabled', true);
   await user.type(dialog.getByLabelText('Token from the receiving machine'), ' secret ');
@@ -2215,7 +2216,7 @@ test("a server's data stands under its standard names, each opened to the datase
     '33',
   );
   expect(data.queryByText('fast/apps')).toBeNull();
-  expect(data.getByTitle('no route').textContent).toBe('Failed');
+  expect(data.getByRole('img', { name: 'Failed: no route' })).toBeTruthy();
   expect(data.queryByText('Personal/photos')).toBeNull();
   await user.click(data.getByRole('button', { name: 'Personal' }));
   expect(data.getByText('Personal/photos')).toBeTruthy();
@@ -2290,7 +2291,8 @@ test("a guest's settings send only what changed, and a running VM's restart wher
   const router = open('/guests');
   const user = userEvent.setup();
   const apps = within(await screen.findByRole('rowgroup', { name: 'Apps' }));
-  expect(apps.getByText('Virtual machine · Debian')).toBeTruthy();
+  expect(apps.getByRole('img', { name: 'Virtual machine' })).toBeTruthy();
+  expect(apps.getByText('Debian')).toBeTruthy();
   expect(screen.queryByText(/Imported notes/)).toBeNull();
   expect(apps.queryByRole('button', { name: 'Start' })).toBeNull();
   expect(apps.getByRole('button', { name: 'Stop' })).toBeTruthy();
@@ -2675,15 +2677,15 @@ test("a pair's standby side takes the addresses on an order; the active side off
   });
   open('/network');
   const part = within(await screen.findByRole('region', { name: 'Router pair' }));
-  expect(part.getByText('standby')).toBeTruthy();
-  expect(part.getByText('the peer holds the token')).toBeTruthy();
+  expect(part.getByRole('img', { name: 'standby: the peer holds the token' })).toBeTruthy();
   expect(part.getByText('192.168.1.1 → 3c:ec:ef:00:00:01')).toBeTruthy();
   await user.click(part.getByRole('button', { name: 'Take the addresses' }));
   await user.click(
     within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Take the addresses' }),
   );
-  expect(await part.findByText('holds the addresses')).toBeTruthy();
-  expect(part.getByText('the peer handed the token over')).toBeTruthy();
+  expect(
+    await part.findByRole('img', { name: 'holds the addresses: the peer handed the token over' }),
+  ).toBeTruthy();
   expect(part.queryByRole('button', { name: 'Take the addresses' })).toBeNull();
   expect(calls).toContainEqual({ method: 'POST', path: '/api/v1/pair/take', body: undefined });
 });
@@ -2993,8 +2995,9 @@ test("the pair's part says whether the other router stands ready, and why not", 
   });
   open('/network');
   const part = within(await screen.findByRole('region', { name: 'Router pair' }));
-  expect(part.getByText('not ready')).toBeTruthy();
-  expect(part.getByText("the peer's witnesses do not answer")).toBeTruthy();
+  expect(
+    part.getByRole('img', { name: "not ready: the peer's witnesses do not answer" }),
+  ).toBeTruthy();
   expect(part.queryByRole('alert')).toBeNull();
 });
 

@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Bookmark,
   ChevronDown,
-  ChevronUp,
   ClipboardPaste,
   Copy,
   Download,
@@ -58,11 +57,11 @@ import { useReachable } from './live';
 import { filesHref } from './locationsData';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
-import { button, TOUCH } from './styles';
+import { button } from './styles';
 import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
 import { useSettled } from './settled';
-import { Button, Check, IconButton, OptionButton } from './controls';
+import { Button, Check, IconButton, OptionButton, RowOpener, SortHeader } from './controls';
 
 export interface FileEntry {
   name: string;
@@ -100,7 +99,7 @@ export interface Listed {
 }
 
 /** A column a source adds to the list beside the browser's own. */
-export interface SourceColumn {
+interface SourceColumn {
   label: MessageKey;
   className: string;
   cell: (path: string, entry: FileEntry) => ReactNode;
@@ -304,7 +303,7 @@ const iconExtension = (entry: FileEntry) =>
   entry.extension !== undefined ? (entry.extension ?? '') : extensionOf(shownName(entry));
 
 /** The name an entry is shown by. */
-export const shownName = (entry: FileEntry) => entry.label ?? entry.name;
+const shownName = (entry: FileEntry) => entry.label ?? entry.name;
 
 export const hiddenName = (entry: FileEntry) => entry.hidden || shownName(entry).startsWith('.');
 
@@ -538,10 +537,12 @@ function FileView({
   return (
     <div className="flex min-h-full w-full flex-col gap-2">
       <div>
-        <Button onClick={() => (dirty ? setLeaving(true) : onBack())}>
+        <IconButton
+          label={t('workspace.files.back')}
+          onClick={() => (dirty ? setLeaving(true) : onBack())}
+        >
           <ArrowLeft size={16} aria-hidden />
-          {t('workspace.files.back')}
-        </Button>
+        </IconButton>
       </div>
       {held ? (
         <div className="flex min-h-0 flex-1 flex-col items-start gap-3">
@@ -670,17 +671,16 @@ function Searched({
       <ul className="flex flex-col">
         {entries.map((entry) => (
           <li key={entry.path}>
-            <button
-              type="button"
-              onClick={() => onOpen(entry)}
-              className="flex w-full min-w-0 items-center gap-3 rounded px-2 py-1.5 text-left hover:bg-hover"
+            <RowOpener
+              onOpen={() => onOpen(entry)}
+              className="w-full gap-3 rounded px-2 py-1.5 hover:bg-hover"
             >
               <KindIcon kind={kindOf(entry)} extension={iconExtension(entry)} />
               <span className="truncate">{shownName(entry)}</span>
               <span className="ml-auto truncate font-mono text-xs text-muted">
                 {above(entry.path)}
               </span>
-            </button>
+            </RowOpener>
           </li>
         ))}
       </ul>
@@ -707,7 +707,7 @@ function Thumb({ source, path, entry }: { source: FileSource; path: string; entr
         className="h-full w-full object-contain"
       />
     );
-  return <KindIcon kind={kind} extension={extension} size={40} />;
+  return <KindIcon kind={kind} extension={extension} size={48} />;
 }
 
 /** The files of a source as My documents lists its own: a click shows, a double click opens, a
@@ -1210,30 +1210,15 @@ export function FileBrowser({
         <tr className="h-10 border-b border-line">
           <th className="w-10 px-3" />
           {COLUMNS.map((column) => (
-            <th
+            <SortHeader
               key={column.key}
-              aria-sort={
+              label={t(column.label)}
+              sorted={
                 sort.key === column.key ? (sort.descending ? 'descending' : 'ascending') : undefined
               }
+              onSort={() => sortBy(column.key)}
               className={`px-2 py-2 font-normal whitespace-nowrap ${column.className}`}
-            >
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  sortBy(column.key);
-                }}
-                className={`${TOUCH} inline-flex items-center gap-1 hover:text-ink`}
-              >
-                {t(column.label)}
-                {sort.key === column.key &&
-                  (sort.descending ? (
-                    <ChevronDown size={14} aria-hidden />
-                  ) : (
-                    <ChevronUp size={14} aria-hidden />
-                  ))}
-              </button>
-            </th>
+            />
           ))}
           {source.columns?.map((column) => (
             <th

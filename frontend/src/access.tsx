@@ -80,7 +80,6 @@ function LogDialog({ node, onClose }: { node: TreeNode; onClose: () => void }) {
 
   return (
     <Modal heading={`${t('log.title')}: ${node.title}`} wide onClose={onClose}>
-      {node.kind === 'folder' && <p className="text-sm text-muted">{t('log.note')}</p>}
       {log.isError && <p className="text-sm text-danger">{errorMessage(log.error, t)}</p>}
       {log.isSuccess && entries.length === 0 && <p className="text-sm">{t('log.none')}</p>}
       {entries.length > 0 && (

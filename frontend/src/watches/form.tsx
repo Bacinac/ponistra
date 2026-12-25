@@ -137,7 +137,7 @@ export function WatchDialog({
                 required
                 maxLength={2000}
                 value={asked.target}
-                placeholder="https://example.com / tcp://example.com:22"
+                placeholder="https://"
                 onChange={(event) => set({ target: event.target.value })}
               />
             </label>

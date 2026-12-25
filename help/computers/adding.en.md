@@ -14,7 +14,7 @@ An administrator makes an `install.conf` file with a one-time code for a new com
 8. Type the {t:computers.install.password} and repeat it in {t:computers.install.passwordAgain}.
 9. Check {t:computers.install.serial}. Leave it blank for {t:computers.install.onlyDisk}. Under {t:computers.install.disk}, choose {t:computers.install.empty}, {t:computers.install.free} or {t:computers.install.erase}. On a server, leave the quota blank for the standard pool or enter a whole number of GB for the data dataset. The media dataset gets the remaining budget after space for guests and the pool reserve.
 10. Press {t:computers.install.make}. The {t:computers.code} appears with its deadline ({t:computers.code.expires}).
-11. Press {t:computers.install.download}. {t:computers.install.onStick}
+11. Press {t:computers.install.download}. Copy the file onto the stick, beside the file already on it.
 12. Under {t:computers.sticks}, download the current release's {t:computers.stick.network} or {t:computers.stick.full} and write it to the stick before copying the file onto it.
 
 ### Importing from Linux

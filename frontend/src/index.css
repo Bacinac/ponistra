@@ -152,11 +152,6 @@
   padding-inline-end: 0.5rem;
   text-align: center;
 }
-.ponistra-devices [aria-sort] button {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
 @container (width < 54rem) {
   .ponistra-devices,
   .ponistra-devices :is(thead, tbody) {
@@ -1232,18 +1227,6 @@
 
 .ponistra-show-bar:is([data-stirred], :focus-within) {
   opacity: 1;
-}
-
-.ponistra-show-bar button {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.375rem;
-}
-
-.ponistra-show-bar button:hover {
-  background: var(--hover);
 }
 
 .ponistra-show-bar span {

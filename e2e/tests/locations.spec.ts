@@ -35,7 +35,7 @@ test('a location on the network is set up, browsed in Files, changed and copied 
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' i drugi');
   await page.keyboard.press('Control+s');
-  await expect(page.getByText('Spremljeno')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Spremljeno' })).toBeVisible();
   await page.getByRole('button', { name: 'Natrag na popis datoteka' }).click();
   await expect(row).toContainText('0,01 MB');
 

@@ -35,6 +35,7 @@ import { lazily } from './lazily';
 import type { MessageKey } from './i18n/hr';
 import { sideRow } from './styles';
 import { IconLink } from './controls';
+import { SectionLabel } from './headed';
 
 const Agents = lazily(() => import('./agents'), 'Agents');
 const AppPasswords = lazily(() => import('./appPasswords'), 'AppPasswords');
@@ -157,7 +158,9 @@ function Group({ heading, entries }: { heading: string; entries: Entry[] }) {
   const { t } = useI18n();
   return (
     <section className="flex flex-col gap-0.5">
-      <h2 className="px-3 text-xs font-semibold tracking-wide text-muted uppercase">{heading}</h2>
+      <div className="px-3">
+        <SectionLabel>{heading}</SectionLabel>
+      </div>
       {entries.map(({ to, icon: Icon, title }) => (
         <NavLink key={to} to={to} className={sideRow}>
           <Icon size={16} aria-hidden className="shrink-0" />

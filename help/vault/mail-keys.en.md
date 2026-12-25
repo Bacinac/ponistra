@@ -21,7 +21,7 @@ A mail key in the vault signs your messages and opens the encrypted messages you
 
 ### An open key
 
-An open item says whether it is an {t:vault.mailkey.smime} or an {t:vault.mailkey.pgp}, the addresses it holds for, its fingerprint and {t:vault.mailkey.expires} or {t:vault.mailkey.expired}. {t:vault.mailkey.public} saves its public part, a `.cer` certificate or an `.asc` key, which you send to those who want to write to you encrypted.
+An open item says whether it is an {t:vault.mailkey.smime} or an {t:vault.mailkey.pgp}, the addresses it holds for, its fingerprint and {t:vault.mailkey.expires}, while an expired key carries the icon {t:vault.mailkey.expired} beside the date. {t:vault.mailkey.public} saves its public part, a `.cer` certificate or an `.asc` key, which you send to those who want to write to you encrypted.
 
 ## How it works
 

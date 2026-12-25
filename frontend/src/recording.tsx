@@ -2,15 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Room, RoomEvent } from 'livekit-client';
 import { Circle, FileText, Folder, Pause, Play, RotateCcw, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { deleteJson, getJson, postJson } from './api';
 import { useSession } from './auth';
 import { Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { useReachable } from './live';
-import { button } from './styles';
 import { codeText, errorMessage } from './tree';
-import { Button, Slider } from './controls';
+import { Button, IconButton, IconLink, Slider, Status } from './controls';
 
 export interface Recorded {
   id: string;
@@ -91,7 +89,7 @@ export function useRecording(room: Room, meeting: string, guestKey: string | nul
 
   const mark = recorded && (
     <span role="status" className="flex items-center gap-1 text-sm text-danger">
-      <Circle size={10} fill="currentColor" aria-hidden />
+      <Circle size={12} fill="currentColor" aria-hidden />
       {t('recording.on')}
     </span>
   );
@@ -161,40 +159,40 @@ export function Recordings({ meeting }: { meeting: string }) {
           const tracks = each.tracks.filter((track) => track.node);
           return (
             <li key={each.id} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 truncate">
-                {formatDate(each.started_at)}
-                {each.state !== 'done' && (
-                  <span className={each.state === 'failed' ? 'text-danger' : 'text-muted'}>
-                    {' · '}
-                    {each.state === 'failed'
+              <span className="min-w-0 flex-1 truncate">{formatDate(each.started_at)}</span>
+              {each.state !== 'done' && (
+                <Status
+                  state={each.state === 'failed' ? 'critical' : 'busy'}
+                  label={
+                    each.state === 'failed'
                       ? codeText(each.error, t)
-                      : t(each.state === 'saving' ? 'recording.saving' : 'recording.on')}
-                  </span>
-                )}
-              </span>
+                      : t(each.state === 'saving' ? 'recording.saving' : 'recording.on')
+                  }
+                />
+              )}
               {tracks.length > 0 && (
-                <Button onClick={() => setPlaying(tracks)}>
-                  <Play size={14} aria-hidden />
-                  {t('recording.play')}
-                </Button>
+                <IconButton label={t('recording.play')} onClick={() => setPlaying(tracks)}>
+                  <Play size={16} aria-hidden />
+                </IconButton>
               )}
               {each.folder && (
-                <Link to={`/f/${each.folder}`} className={button}>
-                  <Folder size={14} aria-hidden />
-                  {t('recording.folder')}
-                </Link>
+                <IconLink label={t('recording.folder')} to={`/f/${each.folder}`}>
+                  <Folder size={16} aria-hidden />
+                </IconLink>
               )}
               {each.minutes && (
-                <Link to={`/d/${each.minutes}`} className={button}>
-                  <FileText size={14} aria-hidden />
-                  {t('recording.minutes')}
-                </Link>
+                <IconLink label={t('recording.minutes')} to={`/d/${each.minutes}`}>
+                  <FileText size={16} aria-hidden />
+                </IconLink>
               )}
               {each.saves_again && each.started_by === me && (
-                <Button onClick={() => again.mutate(each.id)} disabled={again.isPending}>
-                  <RotateCcw size={14} aria-hidden />
-                  {t('recording.again')}
-                </Button>
+                <IconButton
+                  label={t('recording.again')}
+                  onClick={() => again.mutate(each.id)}
+                  disabled={again.isPending}
+                >
+                  <RotateCcw size={16} aria-hidden />
+                </IconButton>
               )}
             </li>
           );

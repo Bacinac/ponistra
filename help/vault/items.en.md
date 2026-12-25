@@ -47,7 +47,7 @@ In a shared collection, showing and copying a password or a one-time code is not
 
 ## Limits
 
-- When what you typed is not a one-time code secret, it says: {t:vault.totpInvalid}
+- When what you typed is not a one-time code secret, {t:vault.totp} shows the error icon {t:vault.totpInvalid}
 - In a collection where you can only read, you cannot change an item or add attachments to it.
 - A generated password is from 8 to 64 characters long.
 

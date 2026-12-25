@@ -15,7 +15,7 @@ export interface DockerHost {
 }
 
 /** A host's daemon; a guest's names its machine and itself instead of a location's address. */
-export interface Reached extends Partial<DockerHost> {
+interface Reached extends Partial<DockerHost> {
   name: string;
   computer?: string;
   guest?: string;
@@ -146,7 +146,7 @@ export interface Network {
   built_in: boolean;
 }
 
-export interface Stack {
+interface Stack {
   file: string | null;
   containers: Container[];
   said: string[];
@@ -181,7 +181,7 @@ export type Pruned = (typeof PRUNED)[number];
 
 /** Every query of this module begins so, which the live area `containers` reads again. */
 export const CONTAINERS = 'containers';
-export const HOSTS = [CONTAINERS, 'hosts'];
+const HOSTS = [CONTAINERS, 'hosts'];
 /** A Docker host as the pages name it: a location's id, or `<machine id>/<guest>` for a guest of
  * a Ponistra OS machine, whose Docker comes over the machine's link (DT9). */
 export const guestHost = (computer: string, guest: string) => `${computer}/${guest}`;

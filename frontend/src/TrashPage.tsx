@@ -2,6 +2,7 @@ import { Lock, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { postJson } from './api';
 import { ActionButtons, ChoiceList, useChoice, type RowAction } from './choice';
+import { RowOpener } from './controls';
 import { ConfirmDialog } from './dialogs';
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
@@ -65,11 +66,7 @@ export function TrashPage() {
             >
               {(node, row) => (
                 <>
-                  <button
-                    type="button"
-                    {...row.opener}
-                    className="flex min-w-0 flex-1 items-center gap-3 py-0.5 text-left"
-                  >
+                  <RowOpener opener={row.opener} className="gap-3 py-0.5">
                     <NodeIcon node={node} />
                     <span className="min-w-0 flex-1 truncate">{node.title}</span>
                     {node.kept && (
@@ -85,7 +82,7 @@ export function TrashPage() {
                     <span className="hidden text-sm text-muted sm:block">
                       {formatDate(node.trashed_at!)}
                     </span>
-                  </button>
+                  </RowOpener>
                   {!row.choosing && <ActionButtons actions={actionsOf([node])} />}
                 </>
               )}

@@ -1,6 +1,7 @@
+import { Info } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, Input, Select, Wide } from '../controls';
+import { Button, Input, Select, Status, Tip, Wide } from '../controls';
 import { Labelled } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -212,7 +213,18 @@ function Entries({ entries }: { entries: JournalEntry[] }) {
                 )}
                 <tr className="align-top">
                   <td className="whitespace-nowrap tabular-nums">{formatSecond(entry.at)}</td>
-                  <td className={`whitespace-nowrap ${tone(entry.priority)}`}>{t(level)}</td>
+                  <td>
+                    {entry.priority <= 4 ? (
+                      <Status
+                        state={entry.priority <= 3 ? 'critical' : 'warning'}
+                        label={t(level)}
+                      />
+                    ) : (
+                      <Tip text={t(level)}>
+                        <Info aria-hidden size={16} className="text-muted" />
+                      </Tip>
+                    )}
+                  </td>
                   <td className="font-mono text-xs whitespace-nowrap">
                     {entry.unit ?? entry.identifier ?? '—'}
                     {entry.pid !== undefined && (

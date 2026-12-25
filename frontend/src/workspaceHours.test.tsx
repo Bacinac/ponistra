@@ -91,7 +91,7 @@ test('a sheet set up shows how it writes and writes when asked, the other waits 
   await userEvent.click(within(clockify).getByRole('button', { name: 'Upiši' }));
   expect(await within(clockify).findByText('Upisano dana: 3')).toBeTruthy();
   await userEvent.click(within(clockify).getByRole('button', { name: 'Usporedi' }));
-  expect(await within(clockify).findByText('Razlikuje se')).toBeTruthy();
+  await within(clockify).findByRole('img', { name: 'Razlikuje se' });
   expect(within(clockify).getByText('Ponistra')).toBeTruthy();
 });
 

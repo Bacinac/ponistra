@@ -59,7 +59,7 @@ export interface SealedItem {
   trashed_at: string | null;
 }
 
-export interface Attached {
+interface Attached {
   id: string;
   name: string;
   type: string;

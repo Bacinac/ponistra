@@ -1,7 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronDown,
-  ChevronRight,
   File,
   FileArchive,
   FileAudio,
@@ -17,14 +15,7 @@ import {
   type LucideIcon,
   Presentation,
 } from 'lucide-react';
-import {
-  type ComponentProps,
-  Fragment,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useState,
-} from 'react';
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { segment } from './address';
 import { ApiError, getJson, postJson } from './api';
@@ -33,7 +24,7 @@ import type { User } from './auth';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { Menu } from './menu';
-import { TOUCH } from './styles';
+import { Crumb, Crumbs } from './controls';
 
 export type NodeKind = 'folder' | 'document' | 'file' | 'link';
 
@@ -358,7 +349,7 @@ export function groupHref(node: Pick<TreeNode, 'id' | 'title'>): string {
 }
 
 /** Whether an address leaves PONISTRA, as a link's page does: it opens in a tab of its own. */
-export function leaves(href: string): boolean {
+function leaves(href: string): boolean {
   return /^https?:\/\//i.test(href);
 }
 
@@ -609,7 +600,7 @@ export const ROOT_CRUMBS: Record<Root, { href: string; folder: string | null }> 
   shared: { href: '/shared', folder: SHARED },
 };
 
-interface Crumb {
+interface Way {
   key: string;
   title: string;
   href?: string;
@@ -620,31 +611,22 @@ interface Crumb {
 export type MoveTo = (parent: string | null) => (ids: string[]) => void;
 
 /** A step of the way back, which takes what is dragged onto it into its folder. */
-function Step({
-  crumb,
-  className,
-  title,
-  moveTo,
-}: {
-  crumb: Crumb;
-  className: string;
-  title?: string;
-  moveTo?: MoveTo;
-}) {
+function Step({ crumb, folds, moveTo }: { crumb: Way; folds?: boolean; moveTo?: MoveTo }) {
   const folder = crumb.folder === COMPANY || crumb.folder === SHARED ? undefined : crumb.folder;
   const drop = useDropTarget({
     id: folder,
     onNodes: moveTo && folder !== undefined ? moveTo(folder) : undefined,
   });
   return (
-    <Link
+    <Crumb
       to={crumb.href!}
-      title={title}
+      folds={folds}
+      title={crumb.title}
       {...drop.props}
-      className={`${className} rounded ${drop.over ? 'outline-2 -outline-offset-2 outline-focus' : ''}`}
+      className={drop.over ? 'outline-2 -outline-offset-2 outline-focus' : undefined}
     >
       {crumb.title}
-    </Link>
+    </Crumb>
   );
 }
 
@@ -671,7 +653,7 @@ export function Breadcrumbs({
   menu?: ReactNode;
 }) {
   const { t } = useI18n();
-  const way: Crumb[] = [
+  const way: Way[] = [
     ...(path[0]?.unplaced
       ? []
       : [{ key: 'root', title: t(ROOT_LABELS[root]), ...ROOT_CRUMBS[root] }]),
@@ -684,60 +666,40 @@ export function Breadcrumbs({
     ...after.map((crumb, index) => ({ key: `after-${index}`, ...crumb })),
   ];
   const crumbs = alone ? way.slice(-1) : way;
-  // A compact trail gives way from its folders first, so the page's own name stays readable
-  // longest; the padding inside the clip keeps the steps' focus outlines.
-  const step = `py-2 text-muted hover:text-ink sm:py-1 ${compact ? 'hidden min-w-10 shrink-100 truncate sm:inline' : ''}`;
-  const chevron = `shrink-0 text-muted ${compact ? 'hidden sm:block' : ''}`;
-  const whole = compact ? 'truncate' : 'min-w-0 break-words';
   return (
-    <nav
-      aria-label={t('tree.location')}
-      className={`flex min-w-0 items-center gap-1 ${compact ? '-m-1 overflow-hidden p-1 whitespace-nowrap' : 'flex-wrap'}`}
-    >
-      {crumbs.map((crumb, index) => (
-        <Fragment key={crumb.key}>
-          {index > 0 && <ChevronRight size={14} aria-hidden className={chevron} />}
-          {index === crumbs.length - 1 ? (
-            menu ? (
-              <Menu
-                align="start"
-                trigger={
-                  <button
-                    type="button"
-                    aria-current="page"
-                    className={`${TOUCH} flex min-w-0 items-center gap-1 rounded px-1 text-left font-semibold hover:bg-hover`}
-                  >
-                    <span className={whole}>{crumb.title}</span>
-                    <ChevronDown size={14} aria-hidden className="shrink-0 text-muted" />
-                  </button>
-                }
-              >
-                {menu}
-              </Menu>
-            ) : (
-              <span aria-current="page" className={`font-semibold ${whole}`}>
-                {crumb.title}
-              </span>
-            )
-          ) : onSelect && crumb.folder !== undefined ? (
-            <button
-              type="button"
-              title={compact ? crumb.title : undefined}
-              onClick={() => onSelect(crumb.folder!)}
-              className={step}
+    <Crumbs label={t('tree.location')} compact={compact}>
+      {crumbs.map((crumb, index) =>
+        index === crumbs.length - 1 ? (
+          menu ? (
+            <Menu
+              key={crumb.key}
+              align="start"
+              trigger={
+                <Crumb current opens>
+                  {crumb.title}
+                </Crumb>
+              }
             >
-              {crumb.title}
-            </button>
+              {menu}
+            </Menu>
           ) : (
-            <Step
-              crumb={crumb}
-              className={step}
-              title={compact ? crumb.title : undefined}
-              moveTo={moveTo}
-            />
-          )}
-        </Fragment>
-      ))}
-    </nav>
+            <Crumb key={crumb.key} current to={crumb.href}>
+              {crumb.title}
+            </Crumb>
+          )
+        ) : onSelect && crumb.folder !== undefined ? (
+          <Crumb
+            key={crumb.key}
+            folds={compact}
+            title={crumb.title}
+            onClick={() => onSelect(crumb.folder!)}
+          >
+            {crumb.title}
+          </Crumb>
+        ) : (
+          <Step key={crumb.key} crumb={crumb} folds={compact} moveTo={moveTo} />
+        ),
+      )}
+    </Crumbs>
   );
 }

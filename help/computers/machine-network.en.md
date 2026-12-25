@@ -28,7 +28,7 @@
 
 ### A pair of routers
 
-1. On a router that shares a site's addresses with a second one, {t:machine.pair} stands below the network: its {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} or {t:machine.pair.role.fenced}), the {t:machine.pair.reason} the server gives for it, {t:machine.pair.holder} while the other router has them, and the {t:machine.addresses} of the pair, grey while this server does not hold them.
+1. On a router that shares a site's addresses with a second one, {t:machine.pair} stands below the network: its {t:machine.pair.role} ({t:machine.pair.role.active}, {t:machine.pair.role.standby} or {t:machine.pair.role.fenced}) with the reason the server gives for it in its tooltip, {t:machine.pair.holder} while the other router has them, and the {t:machine.addresses} of the pair, grey while this server does not hold them.
 2. On the side that does not hold the addresses, press {t:machine.pair.take}. The page asks {t:machine.pair.takeHeading} and warns: {t:machine.pair.takeText}
 3. The page follows the pair for half a minute and shows the new role and its reason. A refusal stands in red below.
 4. On the side that holds the addresses, {t:machine.pair.peer} says whether the other one is {t:machine.pair.peer.ready} or {t:machine.pair.peer.notReady}, with the server's reason below.

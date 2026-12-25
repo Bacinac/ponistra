@@ -23,7 +23,7 @@ const SOURCES: Record<string, string> = {
 };
 
 // The kit itself, and the one hidden file field every picker opens.
-const KIT = new Set(['./controls.tsx', './upload.tsx']);
+const KIT = new Set(['./controls.tsx', './headed.tsx', './upload.tsx']);
 
 interface Rule {
   why: string;
@@ -44,12 +44,40 @@ const RULES: Rule[] = [
   },
   {
     why: "the browser's own dialog: take ConfirmDialog or Modal from dialogs.tsx",
-    pattern: /\b(window\.)?(confirm|alert|prompt)\(/g,
+    // Not a method of its own object (an install event's `prompt()`) nor its declaration.
+    pattern: /(?<![.\w])(window\.)?(confirm|alert|prompt)\((?!\)\s*:)/g,
   },
   {
     why: 'a colour of its own: take a token from theme.css (text-danger, bg-panel, var(--line)…)',
     pattern:
       /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|oklch)\(|\b(bg|text|border|fill|stroke|ring|outline|accent|from|to|via|decoration)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)\b/g,
+  },
+  {
+    why: 'a link styled by hand: take TextLink from controls.tsx',
+    pattern: /\btext-link hover:underline\b/g,
+    kit: true,
+  },
+  {
+    why: 'a spinner of its own: take Status with state="busy" or Button with busy from controls.tsx',
+    pattern: /\banimate-spin\b/g,
+    kit: true,
+  },
+  {
+    why: 'a small capitals heading of its own: take SectionLabel from headed.tsx',
+    pattern: /\buppercase\b[^"'`]*\btracking-|\btracking-[^"'`]*\buppercase\b/g,
+    kit: true,
+  },
+  {
+    why: 'an icon off the scale: 12, 14, 16, 18 or 20 in the interface, 32, 48 or 64 for a picture of a thing',
+    pattern: /\bsize=\{(?!(12|14|16|18|20|32|48|64)\})\d+\}/g,
+  },
+  {
+    why: 'an icon from another set: every icon comes from lucide-react',
+    pattern: /from ['"](react-icons|@heroicons|@tabler|@phosphor-icons|@mui\/icons-material)/g,
+  },
+  {
+    why: 'a type off the scale: sizes from text-xs to text-2xl, weights font-medium and font-semibold',
+    pattern: /\btext-\[[\d.]+(px|rem)\]|\bfont-(bold|extrabold|black|light|extralight|thin)\b/g,
   },
   {
     why: "words written into the markup: put them into i18n's hr.ts and en.ts and show them with t()",
@@ -69,7 +97,7 @@ const ALLOWED = [
   // A component given the key of its words in i18n, which it shows with t().
   /^[\w-]+="[a-z][A-Za-z]*(\.[\w-]+)+"$/,
   // A unit's symbol after its number, the same in every language.
-  /^\}\s*\(?(GB|MB\/s|Mb\/s)\)?\s*<\/$/,
+  /^\}\s*\(?(GB|MB\/s|Mb\/s|cm)\)?\s*<\/$/,
 ];
 
 // What still stands where the shared kit, tokens and i18n came later, by file. A number may only
@@ -77,78 +105,13 @@ const ALLOWED = [
 // none leaves the list.
 const REMAINING: Record<string, number> = {
   './Brand.tsx': 2,
-  './DocumentPage.tsx': 1,
-  './MailEditor.tsx': 3,
-  './MeetingPage.tsx': 1,
   './SearchPage.tsx': 1,
-  './TodayPage.tsx': 21,
-  './TrashPage.tsx': 1,
-  './WorkspacePage.tsx': 14,
-  './about.tsx': 1,
-  './ai.tsx': 1,
-  './alarms.tsx': 1,
-  './board.tsx': 1,
-  './calendar.tsx': 12,
-  './call.tsx': 2,
-  './chat.tsx': 1,
-  './chatFiles.tsx': 3,
-  './collections.tsx': 1,
-  './comments.tsx': 1,
-  './compose.tsx': 1,
-  './computers/alarms.tsx': 2,
-  './computers/sites.tsx': 2,
-  './containers/container.tsx': 1,
+  './calendar.tsx': 5,
+  './chatFiles.tsx': 1,
   './dialogs.tsx': 3,
-  './editor/Rulers.tsx': 2,
-  './editor/RunBar.tsx': 3,
-  './editor/Show.tsx': 1,
-  './editor/StylesDialog.tsx': 1,
-  './editor/Toolbar.tsx': 2,
-  './editor/design.ts': 3,
-  './editor/tables.ts': 1,
   './emojiPicker.tsx': 1,
-  './favourites.tsx': 1,
-  './files.tsx': 2,
-  './filesPage.tsx': 2,
-  './filesParts.tsx': 5,
   './frame.tsx': 4,
-  './guest.tsx': 1,
-  './headed.tsx': 1,
-  './health.tsx': 2,
-  './image/ImageView.tsx': 1,
   './index.css': 13,
-  './jobs.tsx': 1,
-  './journal.tsx': 1,
-  './kinds.tsx': 2,
-  './launch.tsx': 1,
-  './mail.tsx': 4,
-  './mailLater.tsx': 1,
-  './mailSealed.tsx': 2,
-  './memoryRecords.tsx': 1,
-  './outside.tsx': 1,
-  './pdf/Device.tsx': 2,
-  './pen.tsx': 2,
-  './ponistraFiles.tsx': 1,
-  './push.ts': 2,
-  './reactions.tsx': 1,
-  './recipients.tsx': 1,
-  './retention.tsx': 3,
-  './scan.tsx': 3,
-  './screenSharing.tsx': 1,
-  './search.tsx': 5,
-  './tasks.tsx': 1,
-  './transfers.tsx': 1,
-  './translation.tsx': 2,
-  './tree.tsx': 2,
-  './vault/detail.tsx': 2,
-  './vault/itemDialog.tsx': 1,
-  './vault/page.tsx': 3,
-  './voice.tsx': 1,
-  './watches/form.tsx': 1,
-  './watches/servers.tsx': 1,
-  './workspaceHours.tsx': 2,
-  './workspaceLimits.tsx': 3,
-  './workspaceSpend.tsx': 6,
 };
 
 function findings(name: string, text: string) {
@@ -200,4 +163,19 @@ test('the check finds what it is after', () => {
   expect(findings('./controls.tsx', '<button type="button">')).toEqual([]);
   expect(findings('sample.tsx', '<Button tone="primary">{t("x")}</Button>')).toEqual([]);
   expect(findings('sample.tsx', '<span>{rate} MB/s</span>')).toEqual([]);
+  expect(findings('sample.tsx', '<span>{width} cm</span>')).toEqual([]);
+  expect(findings('sample.tsx', 'prompt(): Promise<void>;\nawait asked.prompt();')).toEqual([]);
+  expect(findings('sample.tsx', 'prompt("x")')).toHaveLength(1);
+  const shown = [
+    '<a className="text-link hover:underline">',
+    '<LoaderCircle className="animate-spin" />',
+    '<h3 className="text-xs uppercase tracking-wide">',
+    '<Bot size={19} />',
+    "import { X } from 'react-icons/fa';",
+    '<p className="text-[13px] font-bold">',
+  ].join('\n');
+  expect(findings('sample.tsx', shown)).toHaveLength(7);
+  expect(
+    findings('sample.tsx', '<X size={14} /><File size={48} /><code className="text-[0.9em]">'),
+  ).toEqual([]);
 });

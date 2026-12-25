@@ -586,7 +586,7 @@ test('the Tabs dialog sets and clears stops from the keyboard, on every selected
   await page.keyboard.type('Tabulatori');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(dialog.getByText('Odlomak nema postavljenih tabulatora.')).toBeVisible();
+  await expect(dialog.getByText('Nema tabulatora')).toBeVisible();
   const position = dialog.getByLabel('Položaj tabulatora (cm)');
   await expect(position).toBeFocused();
   await page.keyboard.type('20');
@@ -636,7 +636,7 @@ test('the Tabs dialog sets and clears stops from the keyboard, on every selected
   await stop.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Tabulatori…' }).click();
   await dialog.getByRole('button', { name: 'Ukloni sve' }).click();
-  await expect(dialog.getByText('Odlomak nema postavljenih tabulatora.')).toBeVisible();
+  await expect(dialog.getByText('Nema tabulatora')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(first).toHaveAttribute('data-tabs', '[{"at":4,"kind":"left"}]');

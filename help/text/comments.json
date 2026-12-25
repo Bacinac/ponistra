@@ -10,8 +10,8 @@
     "comment.replyPlaceholder"
   ],
   "describes": {
-    "frontend/src/comments.tsx#CommentsPanel": "db4726c1104b",
-    "frontend/src/comments.tsx#ThreadCard": "f5bd488efabe",
+    "frontend/src/comments.tsx#CommentsPanel": "486f14c826cd",
+    "frontend/src/comments.tsx#ThreadCard": "b9882915c6fa",
     "frontend/src/comments.tsx#Composer": "4479bfd5ffd2",
     "frontend/src/comments.tsx#useAbout": "1c31792c5406",
     "frontend/src/editor/Editor.tsx#lineTask": "340c3889f9a4"

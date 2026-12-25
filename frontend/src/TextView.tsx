@@ -18,6 +18,7 @@ import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { Failure, nodeKey } from './tree';
+import { Status } from './controls';
 
 interface Shown {
   text: string;
@@ -159,9 +160,9 @@ export default function TextView({
   return (
     <div className="flex h-full flex-col">
       <div ref={host} className="min-h-0 flex-1" />
-      <p className="flex gap-4 border-t border-line px-3 py-1 text-xs text-muted">
+      <p className="flex items-center gap-4 border-t border-line px-3 py-1 text-xs text-muted">
         <span>{shown.data.encoding}</span>
-        {shown.data.truncated && <span>{t('text.truncated')}</span>}
+        {shown.data.truncated && <Status state="warning" label={t('text.truncated')} size={14} />}
       </p>
     </div>
   );

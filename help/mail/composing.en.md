@@ -50,7 +50,7 @@ You write a new message, a reply or a forward in the same form, which keeps what
 
 ## How it works
 
-What you write saves by itself after a short pause, and the form then shows {t:mail.unsentKept}. An unfinished message stays in Ponistra and is available on each of your devices, but does not enter the provider's drafts folder.
+What you write saves by itself after a short pause, and the form then carries a tick whose tooltip is {t:mail.unsentKept}. An unfinished message stays in Ponistra and is available on each of your devices, but does not enter the provider's drafts folder.
 
 A new message starts from the account you marked as default. As soon as you type the first recipient, the account changes by itself to the one you last wrote to them from or they last wrote to, until you choose another yourself. A reply starts from the account the message reached. Changing the account also changes the signature in the text.
 
@@ -60,7 +60,7 @@ The message is sent through the account's server. A link in an application or an
 
 A signed or encrypted message is sealed in the browser with your key for the account it goes from, before it reaches the server. It is encrypted to the key of every recipient, copies and blind copies included, and to your own, so it can also be read in your Sent folder. A reply to an encrypted message starts with {t:mail.sealing.encrypt} pressed. A document from Ponistra cannot go as a link in a sealed message, so {t:chat.fromDocuments} is disabled while sealing is chosen. See [Encrypted mail](help:mail/encrypted).
 
-Without the network, on a device marked to work offline, what you write is saved on the device and the form shows {t:mail.keptOnDevice}. A sent message waits for the network under {t:mail.laterTitle} ([Working offline](help:account/offline)).
+Without the network, on a device marked to work offline, what you write is saved on the device and the form carries a tick whose tooltip is {t:mail.keptOnDevice}. A sent message waits for the network under {t:mail.laterTitle} ([Working offline](help:account/offline)).
 
 ## Limits
 

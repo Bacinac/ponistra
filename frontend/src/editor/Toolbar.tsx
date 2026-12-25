@@ -44,18 +44,18 @@ import type { Undo } from './history';
 import { inList } from './lists';
 import { NAME_BOX, NameBox } from './NameBox';
 import { hasProposals } from './proposals';
-import { Button, IconButton } from '../controls';
+import { Button, IconButton, Select } from '../controls';
 
 function useHistory(history: Undo): void {
   const [, setVersion] = useState(0);
   useEffect(() => history.subscribe(() => setVersion((version) => version + 1)), [history]);
 }
 
-export function run(command: EditorCommand, context: Context): void {
+function run(command: EditorCommand, context: Context): void {
   if (perform(command, context)) refocus(context);
 }
 
-export function titled(label: string, keys?: readonly string[]): string {
+function titled(label: string, keys?: readonly string[]): string {
   return keys?.length ? `${label} (${shortcutLabel(keys[0])})` : label;
 }
 
@@ -71,7 +71,6 @@ function CommandButton({ command, context }: { command: EditorCommand; context: 
       disabled={!available(command, context)}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => run(command, context)}
-      className="aria-pressed:bg-selected aria-pressed:text-accent"
     >
       <command.icon size={16} aria-hidden />
     </IconButton>
@@ -371,7 +370,8 @@ export function Toolbar({ context }: { context: Context }) {
             key: 'slide',
             node: (
               <>
-                <select
+                <Select
+                  density="bar"
                   aria-label={t('commandGroup.slideLayout')}
                   value={layout?.id ?? ''}
                   disabled={!layouts.some((command) => available(command, context))}
@@ -379,7 +379,6 @@ export function Toolbar({ context }: { context: Context }) {
                     const chosen = layouts.find((command) => command.id === event.target.value);
                     if (chosen) run(chosen, context);
                   }}
-                  className="rounded px-2 py-1 text-sm hover:bg-hover disabled:opacity-40"
                 >
                   {!layout && <option value="" hidden />}
                   {layouts.map((command) => (
@@ -387,7 +386,7 @@ export function Toolbar({ context }: { context: Context }) {
                       {labelOf(command, t)}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {buttons('slide')}
                 <CommandMenu
                   group="slideSize"
@@ -405,7 +404,8 @@ export function Toolbar({ context }: { context: Context }) {
     {
       key: 'style',
       node: (
-        <select
+        <Select
+          density="bar"
           aria-label={t('editor.style')}
           value={style?.id ?? ''}
           disabled={!styles.some((command) => available(command, context) || command === style)}
@@ -413,7 +413,6 @@ export function Toolbar({ context }: { context: Context }) {
             const chosen = styles.find((command) => command.id === event.target.value);
             if (chosen) run(chosen, context);
           }}
-          className="rounded px-2 py-1 text-sm hover:bg-hover disabled:opacity-40"
         >
           {!style && <option value="" hidden />}
           {styles.map((command) => (
@@ -421,7 +420,7 @@ export function Toolbar({ context }: { context: Context }) {
               {labelOf(command, t)}
             </option>
           ))}
-        </select>
+        </Select>
       ),
       commands: styles,
       leaves: 8,

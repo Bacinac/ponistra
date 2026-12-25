@@ -8,7 +8,6 @@ import {
   List,
   type LucideIcon,
   Plus,
-  X,
 } from 'lucide-react';
 import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -44,8 +43,7 @@ import {
   type TreeNode,
 } from './tree';
 import { idIn } from './address';
-import { Button, IconButton } from './controls';
-import { TOUCH } from './styles';
+import { Button, ClosableTab, IconButton, Wide } from './controls';
 
 /** A folder shown in a pane: the source it lies in, by key, and its path there. */
 interface Pane {
@@ -606,7 +604,12 @@ export function FilesPage() {
         actions={
           <>
             {known.locations.data?.adds && (
-              <Button onClick={() => void navigate('/files?add=new')}>{t('locations.add')}</Button>
+              <IconButton
+                label={t('locations.add')}
+                onClick={() => void navigate('/files?add=new')}
+              >
+                <Plus size={16} aria-hidden />
+              </IconButton>
             )}
             {looks}
           </>
@@ -659,10 +662,10 @@ export function FilesPage() {
         >
           <div className="flex h-full min-h-0 flex-col gap-2">
             {multiple && (
-              <div
+              <Wide
                 role="group"
                 aria-label={t('files.tabs')}
-                className="flex min-w-0 items-center gap-1 overflow-x-auto"
+                className="flex min-w-0 items-center gap-1"
               >
                 {tabs.tabs.map((each, index) => {
                   const pane = each.panes[each.focus];
@@ -673,26 +676,19 @@ export function FilesPage() {
                         ?.at(-1) ?? pane.path.split('/').pop())
                     : source?.name;
                   return (
-                    <div
+                    <ClosableTab
                       key={index}
-                      className={`flex max-w-56 min-w-0 shrink-0 items-center rounded-lg text-sm ${index === tabs.current ? 'bg-selected' : ''}`}
+                      current={index === tabs.current}
+                      closeLabel={t('files.closeTab')}
+                      onOpen={() => showTab(index)}
+                      onClose={() => closeTab(index)}
                     >
-                      <button
-                        type="button"
-                        aria-current={index === tabs.current || undefined}
-                        onClick={() => showTab(index)}
-                        className={`${TOUCH} min-w-0 truncate px-2 py-1`}
-                      >
-                        {name ?? pane.source}
-                      </button>
-                      <IconButton label={t('files.closeTab')} onClick={() => closeTab(index)}>
-                        <X size={14} aria-hidden />
-                      </IconButton>
-                    </div>
+                      {name ?? pane.source}
+                    </ClosableTab>
                   );
                 })}
                 {newTab}
-              </div>
+              </Wide>
             )}
             <div className="flex min-h-0 flex-1 gap-3">
               {panes.map((pane, index) => {

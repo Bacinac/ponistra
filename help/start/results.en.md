@@ -56,7 +56,7 @@ The group {t:search.conversations} can also be asked for by the kind filter {t:s
 
 ## Limits
 
-- When a group is full, below it it says: {t:search.limited}
+- When a group is full, below it stands the warning {t:search.limited}
 - A filter with no value says: {t:search.error.empty}
 - An unknown kind says: {t:search.error.invalid_kind} The other kinds in the list above count too.
 - A date that cannot be read says: {t:search.error.invalid_date}

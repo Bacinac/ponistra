@@ -29,7 +29,7 @@ export interface SeatOf {
   error?: string;
 }
 
-export const SEATS = ['seats'];
+const SEATS = ['seats'];
 
 export const useSeats = ({ enabled = true } = {}) =>
   useQuery({

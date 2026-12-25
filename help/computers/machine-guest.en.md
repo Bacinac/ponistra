@@ -56,7 +56,7 @@ A guest's page shows what the guest is and how it runs, opens its console and ho
 
 ## How it works
 
-After a restore the guest says {t:machine.guest.restoredFrom} with the snapshot or copy, and {t:machine.guest.previousKept} with the name of the guest as it was. That one says {t:machine.guest.replaced} with the date. {t:machine.guest.replacedDelete}
+After a restore the guest says {t:machine.guest.restoredFrom} with the snapshot or copy, and {t:machine.guest.previousKept} with the name of the guest as it was. That one says {t:machine.guest.replaced} with the date. Deleting that one confirms the restore.
 
 A guest's snapshots are snapshots of its root alone. A volume holds what the guest pulls or builds again, such as Docker's store, so the guest's snapshots never keep what it replaced; volumes still go with the guest's backup copies, its standby copy and a send to another server. The root's size counts its snapshots too, and the server warns when they hold more than half of it.
 

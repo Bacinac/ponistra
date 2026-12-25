@@ -13,7 +13,7 @@ A message leaves the inbox and comes back to its top at the moment you choose.
 ### Snoozed messages
 
 1. In the left column of Mail open the folder {t:mail.role.snoozed}. It appears after the first snooze.
-2. The row shows when the message comes back, and the same is written above the open message.
+2. The row shows when the message comes back, and above the open message stands an alarm clock whose tooltip says the same.
 3. To change the time, open the message, press {t:mail.snooze} and choose a new time.
 4. To bring the message back at once, press {t:mail.unsnooze}.
 

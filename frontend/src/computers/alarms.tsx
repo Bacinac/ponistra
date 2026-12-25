@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MonitorSection, TelegramSection } from '../alarms';
 import { getJson } from '../api';
-import { Button, Check, Input } from '../controls';
+import { Button, Check, Input, LinkButton, Wide } from '../controls';
 import { Cancel, Modal } from '../dialogs';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
@@ -185,7 +185,7 @@ function Watching({ servers }: { servers: Computer[] }) {
   const { t } = useI18n();
   return (
     <Headed heading={t('computers.watch')}>
-      <div className="overflow-x-auto">
+      <Wide>
         <table className="text-left text-sm">
           <thead>
             <tr>
@@ -203,7 +203,7 @@ function Watching({ servers }: { servers: Computer[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Wide>
     </Headed>
   );
 }
@@ -276,15 +276,15 @@ function Watcher({ server, servers }: { server: Computer; servers: Computer[] })
               target={watch!.targets.find((each) => each.name === other.name)}
             >
               {address !== undefined && (
-                <button
-                  type="button"
+                <LinkButton
+                  inText
                   aria-label={`${server.title}: ${t('computers.watch.address')} ${title}`}
                   disabled={save.isPending}
                   onClick={() => setAsking(other)}
-                  className="tabular-nums hover:underline"
+                  className="tabular-nums"
                 >
                   {address}
-                </button>
+                </LinkButton>
               )}
             </Mark>
           );

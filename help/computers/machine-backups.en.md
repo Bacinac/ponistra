@@ -37,9 +37,9 @@
 ### Testing restores
 
 1. The rule shows how often copies are tried under {t:machine.backup.test}.
-2. On a guest's page, under {t:machine.backup}, its last {t:machine.backup.test} says {t:machine.backup.test.ok} with when, and for a virtual machine whether {t:machine.backup.test.agent} or only {t:machine.backup.test.running}; or {t:machine.backup.test.failed} with the server's reason; before the first one, {t:machine.backup.test.none} Beside it stands the {t:machine.backup.test.next}.
+2. On a guest's page, under {t:machine.backup}, its last {t:machine.backup.test} stands as its date with an icon whose tooltip says {t:machine.backup.test.ok}, and for a virtual machine whether {t:machine.backup.test.agent} or only {t:machine.backup.test.running}; or {t:machine.backup.test.failed} with the server's reason; before the first one, {t:machine.backup.test.none} Beside it stands the {t:machine.backup.test.next}.
 3. {t:machine.backup.test.run} on the guest's page tries its newest good copy at once.
-4. A failed test also stands under the guest's {t:machine.backup.last} in the lists of guests and of {t:machine.backup.coverage}, and raises an alert on the guest until a test passes.
+4. A failed test also stands as a red icon beside the guest's {t:machine.backup.last} in the lists of guests and of {t:machine.backup.coverage}, and raises an alert on the guest until a test passes.
 
 ### Stopping backups
 

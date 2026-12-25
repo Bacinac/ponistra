@@ -12,7 +12,7 @@ import { useMenuPress } from './press';
 import { covers, errorMessage, TREE, useTreeChange, type Role, type TreeNode } from './tree';
 import type { Version } from './versions';
 import { useStartChat } from './workspace';
-import { Button } from './controls';
+import { Button, OptionButton } from './controls';
 
 /** A version of a board (D36): who wrote it, and through which outside agent. */
 interface BoardVersion extends Version {
@@ -109,19 +109,20 @@ export function BoardVersionsPanel({
                     />
                   }
                 >
-                  <button
-                    type="button"
+                  <OptionButton
                     {...press}
-                    aria-current={(current ? version === null : version === each.id) || undefined}
+                    aria-pressed={current ? version === null : version === each.id}
                     onClick={() => onVersion(current ? null : each.id)}
-                    className="flex w-full min-w-0 flex-col rounded px-2 py-1.5 text-left select-none hover:bg-hover aria-[current=true]:bg-selected [-webkit-touch-callout:none]"
+                    className="select-none [-webkit-touch-callout:none]"
                   >
-                    <span className="truncate text-sm">
-                      {name(each)}
-                      {current && <span className="text-muted"> · {t('board.current')}</span>}
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm">
+                        {name(each)}
+                        {current && <span className="text-muted"> · {t('board.current')}</span>}
+                      </span>
+                      <span className="text-xs text-muted">{details(each)}</span>
                     </span>
-                    <span className="text-xs text-muted">{details(each)}</span>
-                  </button>
+                  </OptionButton>
                 </ContextMenuArea>
               </li>
             );

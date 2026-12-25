@@ -9,7 +9,7 @@
     "slides.prompt.second"
   ],
   "describes": {
-    "frontend/src/editor/slides.ts": "006d3b536da9",
+    "frontend/src/editor/slides.ts": "b5fcf4c116c9",
     "frontend/src/editor/Deck.tsx": "12ec9e23a088",
     "frontend/src/editor/commands.ts#layoutCommands": "bee446a39030",
     "backend/apps/content/slides.py#slides_of": "624416283b57"

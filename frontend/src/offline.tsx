@@ -305,7 +305,7 @@ let running: Promise<void> | null = null;
 
 /** Keeps again what the device keeps, or its mail alone; a pass already running is the one
  * waited for. */
-export function keepNow(mail = false): Promise<void> {
+function keepNow(mail = false): Promise<void> {
   if (!keeping()) return Promise.resolve();
   running ??= (async () => {
     passed({ running: true });

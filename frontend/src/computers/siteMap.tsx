@@ -41,7 +41,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import { StateDot, type Dot } from '../machines/Line';
+import { Status, type State } from '../controls';
 import { ContextMenuArea, MenuItem } from '../menu';
 import {
   EquipmentDialog,
@@ -66,12 +66,12 @@ const LINE = 16;
 const PAD = 12;
 const GAP = 12;
 const COLUMNS = 3;
-const DOTS: Record<SiteMapNode['state'], Dot | null> = {
-  ok: 'on',
-  warning: 'stopped',
-  critical: 'bad',
-  off: 'off',
-  unseen: 'off',
+const STATES: Record<SiteMapNode['state'], [State, MessageKey] | null> = {
+  ok: ['ok', 'sites.map.on'],
+  warning: ['warning', 'machine.alert.warning'],
+  critical: ['critical', 'machine.alert.critical'],
+  off: ['off', 'sites.map.state.off'],
+  unseen: ['off', 'sites.map.state.unseen'],
   unknown: null,
 };
 const ICONS: Record<SiteMapNode['kind'], LucideIcon> = {
@@ -443,7 +443,7 @@ export function laidOut(
 
 function Lines({ node, open, held, inSegment }: Drawn['data']) {
   const { t, formatNumber } = useI18n();
-  const dot = DOTS[node.state];
+  const stood = STATES[node.state];
   const Icon = node.router ? Router : ICONS[node.kind];
   const title = node.name || t(KINDS[node.kind]);
   const kind = [
@@ -458,8 +458,8 @@ function Lines({ node, open, held, inSegment }: Drawn['data']) {
   return (
     <>
       <span className="flex items-center gap-1.5 text-sm font-semibold">
-        <Icon size={15} aria-hidden className="shrink-0 text-accent" />
-        {dot && <StateDot state={dot} />}
+        <Icon size={16} aria-hidden className="shrink-0 text-accent" />
+        {stood && <Status state={stood[0]} size={14} label={t(stood[1])} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
       </span>
       {kind.length > 0 && <span className="truncate text-muted">{kind.join(' · ')}</span>}
@@ -474,14 +474,12 @@ function Held({ held }: { held: Counted }) {
   return (
     <span className="flex items-center gap-1.5 text-muted">
       {t('sites.map.held').replace('{count}', formatNumber(held.all))}
-      <span className="flex items-center gap-1" title={t('sites.map.on')}>
-        <StateDot state="on" />
-        <span className="sr-only">{t('sites.map.on')}</span>
+      <span className="flex items-center gap-1">
+        <Status state="ok" size={14} label={t('sites.map.on')} />
         {formatNumber(held.on)}
       </span>
-      <span className="flex items-center gap-1" title={t('sites.map.off')}>
-        <StateDot state="off" />
-        <span className="sr-only">{t('sites.map.off')}</span>
+      <span className="flex items-center gap-1">
+        <Status state="off" size={14} label={t('sites.map.off')} />
         {formatNumber(held.off)}
       </span>
     </span>

@@ -68,12 +68,12 @@
   ],
   "describes": {
     "frontend/src/machines/System.tsx#System": "3661afb0c0f1",
-    "frontend/src/machines/System.tsx#MachinePart": "957ccafe030e",
+    "frontend/src/machines/System.tsx#MachinePart": "a8b3b8718a55",
     "frontend/src/machines/Sensors.tsx#Sensors": "f2c87462ad95",
     "frontend/src/machines/Sensors.tsx#SensorParts": "4dffc6dd4aee",
-    "frontend/src/machines/Tasks.tsx#Tasks": "8b219c54b05a",
-    "frontend/src/machines/Ponistra.tsx#PonistraParts": "0e08b2df1b18",
-    "frontend/src/machines/Ponistra.tsx#PonistraHere": "2fc81fc5a160",
+    "frontend/src/machines/Tasks.tsx#Tasks": "f8ab2db9807b",
+    "frontend/src/machines/Ponistra.tsx#PonistraParts": "0b4cde2ef3ed",
+    "frontend/src/machines/Ponistra.tsx#PonistraHere": "4ed9ffb8c0c4",
     "frontend/src/machines/Ponistra.tsx#Enroll": "1b0205d03571",
     "frontend/src/machines/Ponistra.tsx#RenameMachine": "e7effc168a3c",
     "frontend/src/machines/Alerts.tsx#ClearedAlerts": "95980bda7c43"

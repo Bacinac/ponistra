@@ -17,6 +17,6 @@
   "describes": {
     "frontend/src/machines/Journal.tsx#Journal": "064af7a068ec",
     "frontend/src/machines/Journal.tsx#Read": "06ebc8d460dd",
-    "frontend/src/machines/Journal.tsx#Entries": "32e6009108b2"
+    "frontend/src/machines/Journal.tsx#Entries": "6ba5a1d794ca"
   }
 }

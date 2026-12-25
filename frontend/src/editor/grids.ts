@@ -881,7 +881,7 @@ interface Question {
 }
 
 /** Where the edit stands after the browser's own edits to a Yjs state: its client and clock. */
-export function afterOf(doc: Y.Doc): [number, number] {
+function afterOf(doc: Y.Doc): [number, number] {
   return [doc.clientID, Y.getState(doc.store, doc.clientID)];
 }
 

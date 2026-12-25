@@ -7,7 +7,7 @@
   ],
   "describes": {
     "frontend/src/locations.tsx#LocationForm": "86a0ce813709",
-    "frontend/src/locations.tsx#SharingDialog": "4d8dc98d255e",
+    "frontend/src/locations.tsx#SharingDialog": "005f4e1ff520",
     "frontend/src/vault/parts.tsx#PublicKey": "0b7d3ca796d2",
     "backend/apps/locations/views.py#locations": "d93c3fa77118",
     "backend/apps/locations/views.py#location": "0c39c7e4bb88",

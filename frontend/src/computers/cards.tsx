@@ -1,29 +1,24 @@
-import type { ReactNode } from 'react';
+import { FlaskConical, Gauge } from 'lucide-react';
 import { Link } from 'react-router';
-import { pageOf, useEverywhere, type HostLine } from '../containers/data';
-import { Failing, failing } from '../containers/guest';
+import { hostError, useEverywhere, type HostLine } from '../containers/data';
 import { ContainersTile, DockerLine, ServerLines } from '../containers/line';
-import { type Language, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { WordedAlert } from '../machines/api';
-import { Fault, FaultLine, Place, placeOf } from '../machines/Fault';
-import { Line, SpaceTile, Tile } from '../machines/Line';
-import { card, Pill, useFormats } from '../machines/parts';
-import { MachineSlots } from '../machines/slots';
-import { ServerFaultActions } from '../watches/faults';
-import { ServerLine, useServers, useServerUrgent } from '../watches/servers';
+import { FaultCount, Line, SpaceTile, Tile } from '../machines/Line';
+import { useFormats } from '../machines/parts';
+import { Status, Tip } from '../controls';
+import type { Said } from '../machines/Line';
+import { ServerLine, useServers } from '../watches/servers';
 import {
   refusalText,
-  useQuiet,
   useSummary,
   type Cause,
   type Computer,
   type Listed,
   type Summary,
 } from './data';
-import { computerDot, Infrastructure } from './infrastructure';
+import { Infrastructure, replacedBy, useComputerSaid } from './infrastructure';
 import { hostsOf, machinesOf } from './order';
-import { MachineScope } from './scope';
 import { workstation } from './taskbar';
 
 const CHANNELS: Record<string, MessageKey> = {
@@ -33,19 +28,15 @@ const CHANNELS: Record<string, MessageKey> = {
 const SEVERITIES = ['critical', 'warning', 'info'] as const;
 
 /** The alerts that last and are not ignored, the gravest first. */
-export function raised(computer: Computer) {
+function raised(computer: Computer) {
   return computer.alerts
     .filter((alert) => !alert.cleared_at && computer.ignored[alert.id] !== alert.text)
     .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
 }
 
-export function replacedBy(name: string, t: (key: MessageKey) => string) {
-  return t('computers.replacedBy').replace('{name}', name);
-}
-
 /** The system a computer runs, as a server with another Linux names its own: the version and the
  * channel it follows, or the record that replaced it. */
-export function described(computer: Computer, t: (key: MessageKey) => string) {
+function described(computer: Computer, t: (key: MessageKey) => string) {
   if (computer.replaced_by) return replacedBy(computer.replaced_by, t);
   const image = computer.facts.image;
   const channel = image?.channel;
@@ -57,176 +48,91 @@ export function described(computer: Computer, t: (key: MessageKey) => string) {
     .join(' · ');
 }
 
+/** A computer's state with the system it runs in the tooltip. */
+export function useComputerState() {
+  const { t } = useI18n();
+  const said = useComputerSaid();
+  return (computer: Computer): Said => {
+    const now = said(computer);
+    const system = computer.replaced_by ? '' : described(computer, t);
+    return { ...now, label: [now.label, system].filter(Boolean).join(' · ') };
+  };
+}
+
+/** A computer that follows the test channel, beside its name. */
+export function Testing({ computer }: { computer: Computer }) {
+  const { t } = useI18n();
+  if (computer.facts.image?.channel !== 'test') return null;
+  return (
+    <Tip text={t(CHANNELS.test)} className="text-muted">
+      <FlaskConical size={14} aria-hidden />
+    </Tip>
+  );
+}
+
 export function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
   const { t } = useI18n();
   if (!causes?.length) return null;
   const congested = causes.some((cause) => cause.level === 'congested');
   return (
-    <span title={causes.map((cause) => cause.text).join('\n')}>
-      <Pill tone={congested ? 'bad' : 'quiet'}>
-        {t(congested ? 'machine.pressure.congested' : 'machine.pressure.busy')}
-      </Pill>
-    </span>
+    <Status
+      state={congested ? 'critical' : 'warning'}
+      icon={Gauge}
+      label={[
+        t(congested ? 'machine.pressure.congested' : 'machine.pressure.busy'),
+        ...causes.map((cause) => cause.text),
+      ].join(' · ')}
+    />
   );
 }
 
-interface Urgency {
-  key: string;
-  name: ReactNode;
-  to?: string;
-  said: ReactNode;
-  critical: boolean;
-  since?: string | null;
-  actions?: ReactNode;
-}
-
-/** What of a computer cannot wait and its alerts do not tell, each in a line of its own that opens
- * where it is settled: a server off, why Ponistra would go down with it, and guests another
- * machine runs or that are held stopped. */
-function urgent(computer: Computer, summary: Summary | undefined, t: (key: MessageKey) => string) {
-  if (computer.replaced_by || computer.left_at) return [];
-  const href = `/computers/${computer.id}`;
-  const found: Omit<Urgency, 'key' | 'name'>[] = [];
-  if (computerDot(computer) === 'bad')
-    found.push({ to: href, said: t('computers.offline'), critical: true, since: computer.seen_at });
-  if (summary?.alone)
-    found.push({
-      to: '/health',
-      said: t(`health.standby.problem.${summary.alone}`),
-      critical: true,
-    });
-  const { away = [], leads = [], held = [] } = summary?.copies ?? {};
-  const guests = (label: MessageKey, names: string[]) =>
-    names.length &&
-    found.push({ to: `${href}/guests`, said: `${t(label)} ${names.join(', ')}`, critical: false });
-  guests(
-    'computers.copies.ledAway',
-    away.map((each) => `${each.guest} → ${each.target}`),
-  );
-  guests('computers.copies.leads', leads);
-  guests(
-    'machine.standby.held',
-    held.map((each) => `${each.guest} (${each.why})`),
-  );
-  return found.map((each, index) => ({
-    ...each,
-    key: `${computer.id}-${index}`,
-    name: computer.title,
-  }));
-}
-
-/** A linked machine's alerts in the line they have on its own pages, each with what can be done
- * about it and ignoring it. */
-function MachineFaults({ computer, alerts }: { computer: Computer; alerts: WordedAlert[] }) {
-  const quiet = useQuiet(computer.id);
-  const ignoring = {
-    ignored: computer.ignored,
-    set: (ignored: string[]) => quiet.mutate({ ignored }),
-    pending: quiet.isPending,
-    error: quiet.error,
+/** What is wrong with a computer, the gravest first: the alerts it raised that last and are not
+ * ignored, what they do not tell (Ponistra that would go down with it, guests another machine
+ * leads, that run here as another's copy or are held stopped) and its guests' Docker hosts that
+ * cannot be read; their failed containers stand on the Containers tile. */
+export function useComputerFaults() {
+  const { t, language } = useI18n();
+  return (computer: Computer, summary: Summary | undefined, hosts: HostLine[]) => {
+    if (computer.replaced_by || computer.left_at) return [];
+    const { away = [], leads = [], held = [] } = summary?.copies ?? {};
+    const told = (label: MessageKey, names: string[]) =>
+      names.length ? [{ critical: false, said: `${t(label)} ${names.join(', ')}` }] : [];
+    return [
+      ...raised(computer)
+        .filter((alert) => alert.severity !== 'info')
+        .map((alert) => ({
+          critical: alert.severity === 'critical',
+          said: alert.said?.[language] ?? alert.text,
+        })),
+      ...(summary?.alone
+        ? [{ critical: true, said: t(`health.standby.problem.${summary.alone}`) }]
+        : []),
+      ...hosts
+        .filter((host) => !host.stopped && !host.counts)
+        .map((host) => ({ critical: true, said: `${host.name} · ${hostError(host, t)}` })),
+      ...told(
+        'computers.copies.ledAway',
+        away.map((each) => `${each.guest} → ${each.target}`),
+      ),
+      ...told('computers.copies.leads', leads),
+      ...told(
+        'machine.standby.held',
+        held.map((each) => `${each.guest} (${each.why})`),
+      ),
+    ].sort((a, b) => Number(b.critical) - Number(a.critical));
   };
-  return (
-    <MachineScope id={computer.id}>
-      <MachineSlots value={{ ignoring }}>
-        <Place value={{ base: `/computers/${computer.id}` }}>
-          {alerts.map((alert) => (
-            <Fault key={alert.id} alert={alert} of={computer.title} />
-          ))}
-        </Place>
-      </MachineSlots>
-    </MachineScope>
-  );
-}
-
-/** The alerts of a machine off its link, as it last told them, with nothing to do about them
- * until it answers. */
-function alertsOff(computer: Computer, language: Language): Urgency[] {
-  const href = `/computers/${computer.id}`;
-  return raised(computer)
-    .flatMap(asRaised)
-    .map((alert) => ({
-      key: `${computer.id}-${alert.id}`,
-      name: computer.title,
-      to: `${href}/${placeOf(alert)}`.replace(/\/$/, ''),
-      said: alert.said?.[language] ?? alert.text,
-      critical: alert.severity === 'critical',
-      since: alert.raised_at,
-    }));
-}
-
-/** A raised alert as the machine's pages take it; an older agent's names no kind nor subject. */
-const asRaised = ({ severity, subject = '', ...alert }: Computer['alerts'][number]) =>
-  severity === 'info' ? [] : [{ ...alert, subject, severity, cleared_at: undefined }];
-
-function Urgent({ computers, found }: { computers: Computer[]; found: Urgency[] }) {
-  const { t } = useI18n();
-  const linked = computers.flatMap((computer) => {
-    const alerts = computer.connected ? raised(computer).flatMap(asRaised) : [];
-    return alerts.length ? [{ computer, alerts }] : [];
-  });
-  if (linked.length === 0 && found.length === 0) return null;
-  return (
-    <section aria-label={t('computers.urgent')} className={card}>
-      <ul className="flex flex-col gap-2">
-        {linked.map(({ computer, alerts }) => (
-          <MachineFaults key={computer.id} computer={computer} alerts={alerts} />
-        ))}
-        {found.map(({ key, name, said, ...each }) => (
-          <FaultLine
-            key={key}
-            text={
-              <>
-                {name} · {said}
-              </>
-            }
-            {...each}
-          />
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /** Every computer the person manages and every Docker host and server without Ponistra OS, a line
- * each in the left column's order, below what cannot wait. */
+ * each in the left column's order. */
 export function Cards({ listed }: { listed: Listed }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const summaries = useSummary(listed.computers.some((computer) => computer.connected));
   const everywhere = useEverywhere();
   const hosts = everywhere.data?.hosts ?? [];
   const servers = useServers();
-  const serverUrgent = useServerUrgent();
   const summaryOf = (computer: Computer) =>
     computer.connected ? summaries.data?.[computer.id] : undefined;
-  const current = listed.computers.filter((computer) => !computer.replaced_by && !computer.left_at);
-  const found: Urgency[] = [
-    ...current.flatMap((computer) => [
-      ...(computer.connected ? [] : alertsOff(computer, language)),
-      ...urgent(computer, summaryOf(computer), t),
-    ]),
-    ...hosts.filter(failing).map((host) => ({
-      key: host.host,
-      name: (
-        <Link to={pageOf(host.host)} className="hover:underline">
-          {host.name}
-        </Link>
-      ),
-      said: <Failing host={host} />,
-      critical: true,
-    })),
-    ...(servers.data ?? []).flatMap(serverUrgent).map(({ server, fault, ...each }) => ({
-      ...each,
-      actions: fault && (
-        <ServerFaultActions
-          server={server}
-          kind={fault.kind}
-          name={fault.name}
-          fault={fault.key}
-          ignored={false}
-        />
-      ),
-    })),
-  ];
   const machines = machinesOf(listed, servers.data);
   const lines = [
     ...machines.filter((each) => each.group === 'servers'),
@@ -248,7 +154,6 @@ export function Cards({ listed }: { listed: Listed }) {
           {refusalText(everywhere.error, t)}
         </p>
       )}
-      <Urgent computers={current} found={found} />
       {lines.length > 0 && (
         <Infrastructure canAdd={listed.can_add} machines={machines} hosts={hosts} />
       )}
@@ -291,13 +196,15 @@ function ComputerLine({
   summary: Summary | undefined;
   hosts: HostLine[];
 }) {
-  const { t, formatDate } = useI18n();
+  const { t } = useI18n();
+  const stateOf = useComputerState();
+  const faultsOf = useComputerFaults();
   const href = `/computers/${computer.id}`;
   return (
     <div className="ponistra-card">
       <Line
         label={computer.title}
-        state={computerDot(computer)}
+        state={stateOf(computer)}
         title={
           <>
             <h2 className="truncate font-semibold">
@@ -305,22 +212,18 @@ function ComputerLine({
                 {computer.title}
               </Link>
             </h2>
+            <Testing computer={computer} />
             <Congestion causes={summary?.causes} />
+            <FaultCount faults={faultsOf(computer, summary, hosts)} to={href} />
           </>
         }
-        detail={described(computer, t)}
       >
-        {!computer.connected ? (
-          <p className="col-span-full text-sm text-muted">
-            {computer.seen_at
-              ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(computer.seen_at)}`
-              : t('computers.offline')}
-          </p>
-        ) : summary ? (
-          <Measured computer={computer} summary={summary} hosts={hosts} href={href} />
-        ) : (
-          <p className="col-span-full text-sm text-muted">{t('computers.loading')}</p>
-        )}
+        {computer.connected &&
+          (summary ? (
+            <Measured computer={computer} summary={summary} hosts={hosts} href={href} />
+          ) : (
+            <Status state="busy" label={t('computers.loading')} />
+          ))}
       </Line>
     </div>
   );

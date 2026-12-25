@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { BackLink, Segmented, Wide } from '../controls';
+import { BackLink, Segmented, Status, Wide } from '../controls';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -23,7 +23,6 @@ import {
   Facts,
   Loaded,
   Meter,
-  Pill,
   table,
   useFormats,
   useGuestWords,
@@ -85,12 +84,14 @@ function Now({ now, cpus }: { now: PressureNow; cpus: number | undefined }) {
           <ul className="flex flex-col gap-2 text-sm">
             {now.causes.map((cause) => (
               <li key={cause.resource} className="flex flex-wrap items-center gap-2">
-                <Pill tone={cause.level === 'congested' ? 'bad' : 'quiet'}>
-                  {t(`machine.pressure.${cause.level}`)}
-                </Pill>
+                <Status
+                  state={cause.level === 'congested' ? 'critical' : 'warning'}
+                  label={[t(`machine.pressure.${cause.level}`), cause.text]
+                    .filter(Boolean)
+                    .join(': ')}
+                />
                 <span className="font-medium">{t(`machine.resource.${cause.resource}`)}</span>
                 <span className="tabular-nums text-muted">{format.percent(cause.wait)}</span>
-                <span>{cause.text}</span>
               </li>
             ))}
           </ul>

@@ -52,7 +52,6 @@ import {
 } from './imported';
 import { FavouriteButton } from './favourites';
 import { MenuChoices, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { button } from './styles';
 import { usePrint } from './PrintPage';
 import { PrintDialog, printerLabel, usePrinters, usePrintOn, type SitePrinter } from './printers';
 import { useSaveAs } from './saveAs';
@@ -86,7 +85,7 @@ import { IMPORT_ACCEPT, useFilePicker } from './upload';
 import { VersionsPanel } from './versions';
 import { AgentContext, type Agent, type Asker } from './editor/agent';
 import { AgentPanel } from './editor/AgentPanel';
-import { Button } from './controls';
+import { Button, IconButton, Status } from './controls';
 
 const DocumentEditor = lazy(() => import('./editor/Document'));
 
@@ -484,61 +483,53 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
           );
         }}
       />
-      <button
-        type="button"
-        disabled={!writable}
-        onClick={() => add()}
-        className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-muted hover:bg-hover hover:text-ink disabled:opacity-40"
-      >
+      <Button tone="quiet" disabled={!writable} onClick={() => add()}>
         <Plus size={16} aria-hidden />
         {t('tab.new')}
-      </button>
+      </Button>
     </div>
   );
 
   const actions = (
     <>
-      <FavouriteButton id={node.id} size={16} className={button} />
+      <FavouriteButton id={node.id} />
       {writable && !visitor && (
-        <Button
+        <IconButton
+          label={t('agent.title')}
           aria-pressed={panel === 'agent'}
           onClick={() => togglePanel('agent')}
-          className="aria-pressed:bg-selected"
         >
           <Bot size={16} aria-hidden />
-          <span className="sr-only sm:not-sr-only">{t('agent.title')}</span>
-        </Button>
+        </IconButton>
       )}
-      <Button
+      <IconButton
+        label={comments ? `${t('comment.list')} ${formatNumber(comments)}` : t('comment.list')}
         aria-pressed={panel === 'comments'}
         onClick={() => togglePanel('comments')}
-        className="aria-pressed:bg-selected"
+        className="gap-1"
       >
         <MessageSquareText size={16} aria-hidden />
-        <span className="sr-only sm:not-sr-only">{t('comment.list')}</span>
         {!!comments && <span className="text-xs text-muted">{formatNumber(comments)}</span>}
-      </Button>
+      </IconButton>
       {!visitor && (
-        <Button
+        <IconButton
+          label={t('access.share')}
           aria-pressed={panel === 'access'}
           onClick={() => togglePanel('access')}
-          className="aria-pressed:bg-selected"
         >
           <Share2 size={16} aria-hidden />
-          <span className="sr-only sm:not-sr-only">{t('access.share')}</span>
-        </Button>
+        </IconButton>
       )}
       {writable && leftBehind(node) && (
         <ImportButton open={panel === 'imported'} onToggle={() => togglePanel('imported')} />
       )}
-      <Button
+      <IconButton
+        label={t('version.list')}
         aria-pressed={panel === 'versions'}
         onClick={() => togglePanel('versions')}
-        className="aria-pressed:bg-selected"
       >
         <History size={16} aria-hidden />
-        <span className="sr-only sm:not-sr-only">{t('version.list')}</span>
-      </Button>
+      </IconButton>
     </>
   );
 
@@ -587,23 +578,23 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
                 </p>
               )}
               {printing.pending && (
-                <p className="mx-auto w-full max-w-(--column) text-sm text-muted">
-                  {t('print.preparing')}
+                <p className="mx-auto flex w-full max-w-(--column)">
+                  <Status state="busy" label={t('print.preparing')} />
                 </p>
               )}
               {printingOn.isPending && (
-                <p className="mx-auto w-full max-w-(--column) text-sm text-muted">
-                  {t('print.printing')}
+                <p className="mx-auto flex w-full max-w-(--column)">
+                  <Status state="busy" label={t('print.printing')} />
                 </p>
               )}
               {saving.isPending && (
-                <p className="mx-auto w-full max-w-(--column) text-sm text-muted">
-                  {t('save.pending')}
+                <p className="mx-auto flex w-full max-w-(--column)">
+                  <Status state="busy" label={t('save.pending')} />
                 </p>
               )}
               {(importInto.isPending || reimport.isPending) && (
-                <p className="mx-auto w-full max-w-(--column) text-sm text-muted">
-                  {t('import.importing')}
+                <p className="mx-auto flex w-full max-w-(--column)">
+                  <Status state="busy" label={t('import.importing')} />
                 </p>
               )}
               <Suspense fallback={<Loading />}>

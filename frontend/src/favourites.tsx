@@ -1,6 +1,7 @@
 import { Star, StarOff } from 'lucide-react';
 import { useMemo } from 'react';
 import { postJson } from './api';
+import { IconButton } from './controls';
 import { useI18n } from './i18n';
 import { MenuItem } from './menu';
 import { errorMessage, useFavourites, useTreeChange } from './tree';
@@ -11,7 +12,7 @@ function useChange() {
   );
 }
 
-export function useFavouriteIds(): Set<string> {
+function useFavouriteIds(): Set<string> {
   const { data } = useFavourites();
   return useMemo(() => new Set(data?.children.map((node) => node.id)), [data]);
 }
@@ -42,34 +43,24 @@ export function FavouriteItem({
   );
 }
 
-export function FavouriteButton({
-  id,
-  size,
-  className,
-}: {
-  id: string;
-  size: number;
-  className: string;
-}) {
+export function FavouriteButton({ id }: { id: string }) {
   const { t } = useI18n();
   const on = useFavouriteIds().has(id);
   const change = useChange();
   const label = t(on ? 'favourites.remove' : 'favourites.add');
   return (
-    <button
-      type="button"
+    <IconButton
+      label={label}
       aria-pressed={on}
-      aria-label={label}
       title={change.error ? errorMessage(change.error, t) : label}
       disabled={change.isPending}
       onClick={() => change.mutate({ nodes: [id], favourite: !on })}
-      className={className}
     >
       <Star
-        size={size}
+        size={16}
         aria-hidden
-        className={change.error ? 'text-danger' : on ? 'fill-current text-accent' : ''}
+        className={change.error ? 'text-danger' : on ? 'fill-current' : ''}
       />
-    </button>
+    </IconButton>
   );
 }

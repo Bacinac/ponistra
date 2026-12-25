@@ -4,34 +4,21 @@ import { useI18n } from '../i18n';
 import { useGuests, useMachineWrite } from './api';
 import { shown } from './names';
 import { Failure, useFormats, useGuestWords } from './parts';
-import { Button, Check, Input } from '../controls';
+import { Button, Check, CopyField, Input } from '../controls';
 
 /** Guests moving between machines by Incus's migration: the receiving machine gives a token,
  * the sending one is given it. */
 export function Receive({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const format = useFormats();
-  const [copied, setCopied] = useState(false);
   const open = useMachineWrite((api) =>
     api.send<{ token: string; expires_at: string }>('POST', '/v1/transfer/receive'),
   );
   return (
     <Modal heading={t('machine.transfer.receive')} onClose={onClose}>
-      <p className="text-sm">{t('machine.transfer.receiveText')}</p>
       {open.data ? (
         <div className="flex flex-col gap-2 text-sm">
-          <div className="flex items-start gap-2">
-            <code className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1.5 font-mono text-xs break-all">
-              {open.data.token}
-            </code>
-            <Button
-              onClick={() =>
-                navigator.clipboard.writeText(open.data!.token).then(() => setCopied(true))
-              }
-            >
-              {t(copied ? 'machine.import.copied' : 'machine.import.copy')}
-            </Button>
-          </div>
+          <CopyField value={open.data.token} />
           <span className="text-muted">
             {t('machine.transfer.until')} {format.date(open.data.expires_at)}
           </span>

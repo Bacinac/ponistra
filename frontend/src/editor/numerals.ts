@@ -16,7 +16,7 @@ const ROMAN: [number, string][] = [
   [1, 'i'],
 ];
 
-export function letters(count: number): string {
+function letters(count: number): string {
   let found = '';
   for (let rest = count; rest > 0; rest = Math.floor((rest - 1) / 26)) {
     found = String.fromCharCode(97 + ((rest - 1) % 26)) + found;

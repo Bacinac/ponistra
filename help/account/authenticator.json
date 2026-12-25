@@ -9,7 +9,7 @@
     "authenticator.scan"
   ],
   "describes": {
-    "frontend/src/authenticator.tsx#Authenticator": "aa31384f071e",
+    "frontend/src/authenticator.tsx#Authenticator": "0222e8a3c55e",
     "frontend/src/auth.tsx#SecondFactor": "49011a6080dd",
     "frontend/src/auth.tsx#Due": "a81b20f80478",
     "backend/apps/users/authenticator.py#authenticator": "340bbadbf803",

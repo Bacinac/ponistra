@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LucideIcon } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { RowButton } from '../controls';
+import { RowButton, Status } from '../controls';
+import type { Said } from '../machines/Line';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Problem } from '../machines/parts';
@@ -21,7 +22,8 @@ export function Row({
 }: {
   icon: LucideIcon;
   name: string;
-  state?: string;
+  /** A value as text, a state as its icon. */
+  state?: string | Said;
   marks?: ReactNode;
   open: boolean;
   onToggle: () => void;
@@ -36,7 +38,11 @@ export function Row({
         </span>
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {marks}
-        {state && <span className="shrink-0 text-sm text-muted">{state}</span>}
+        {typeof state === 'string' ? (
+          <span className="shrink-0 text-sm text-muted">{state}</span>
+        ) : (
+          state && <Status {...state} />
+        )}
       </RowButton>
       {open && (
         <div id={id} className="flex flex-col gap-3 border-t border-line px-3 py-3">
@@ -47,7 +53,7 @@ export function Row({
   );
 }
 
-export interface Action {
+interface Action {
   path: string;
   body: object;
   method?: 'POST' | 'PUT' | 'DELETE';

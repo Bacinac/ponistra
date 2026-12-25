@@ -7,13 +7,12 @@
     "formula.semicolons",
     "formula.outside",
     "formula.table",
-    "nameBox.hint",
     "nameBox.unknown",
     "nameBox.outside"
   ],
   "describes": {
-    "frontend/src/editor/NameBox.tsx#NameBox": "f66c64c56bba",
-    "frontend/src/editor/NameBox.tsx#goingTo": "5f15cd282ee9",
+    "frontend/src/editor/NameBox.tsx#NameBox": "a0f64864303e",
+    "frontend/src/editor/NameBox.tsx#goingTo": "b9aea63f74be",
     "frontend/src/editor/formulas.ts#syntaxOf": "3617d5353f80",
     "frontend/src/editor/cellView.ts#CellView": "2b71f58cbc66",
     "frontend/src/editor/tablesPlugin.ts#typed": "e1646af1d31c",

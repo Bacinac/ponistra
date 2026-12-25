@@ -7,11 +7,11 @@ import template from '../../../schema/slides.json';
 import { schema } from './schema';
 
 export type Kind = (typeof template.$defs.kind.enum)[number];
-export const KINDS: readonly Kind[] = template.$defs.kind.enum;
+const KINDS: readonly Kind[] = template.$defs.kind.enum;
 export const ROLES = ['title', 'subtitle', 'body', 'second'] as const;
 export type Role = (typeof ROLES)[number];
 type ShapeType = (typeof template.$defs.shape.properties.type.enum)[number];
-export type Anchor = (typeof template.$defs.text.properties.anchor.enum)[number];
+type Anchor = (typeof template.$defs.text.properties.anchor.enum)[number];
 
 export interface Look {
   font?: string;
@@ -117,7 +117,7 @@ export function setSlideSize(own: Y.Doc, size: Size): void {
 }
 
 /** Whether a block of the tab's text starts a slide. */
-export function startsSlide(node: Node): boolean {
+function startsSlide(node: Node): boolean {
   const { title, heading, slideBreak } = schema.nodes;
   return (
     node.type === title ||
@@ -126,11 +126,11 @@ export function startsSlide(node: Node): boolean {
   );
 }
 
-export function isSpeaker(node: Node): boolean {
+function isSpeaker(node: Node): boolean {
   return node.type === schema.nodes.paragraph && node.attrs.speaker === true;
 }
 
-export interface Placed {
+interface Placed {
   node: Node;
   pos: number;
   role: Role;
@@ -284,7 +284,7 @@ export function boxOf(layout: Layout, role: Role, size: Size): { box: Box; key: 
 
 /** How many slides every tab has, kept by the editors of each tab so the tabs after it number
  * their slides on without loading it. */
-export function slideCounts(own: Y.Doc): Y.Map<number> {
+function slideCounts(own: Y.Doc): Y.Map<number> {
   return own.getMap<number>('slideCounts');
 }
 

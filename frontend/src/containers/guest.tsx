@@ -1,7 +1,8 @@
 import { Layers } from 'lucide-react';
 import { Link } from 'react-router';
+import { Status } from '../controls';
 import { useI18n } from '../i18n';
-import type { Dot } from '../machines/Line';
+import type { Said } from '../machines/Line';
 import { shown } from '../machines/names';
 import { button } from '../styles';
 import {
@@ -16,8 +17,6 @@ import {
 } from './data';
 import { Stacks } from './stacks';
 
-const failure = 'text-sm whitespace-pre-wrap text-danger';
-
 function useGuestHost(computer: string, guest: string) {
   const host = guestHost(computer, guest);
   return useEverywhere(computer).data?.hosts.find((each) => each.host === host);
@@ -28,17 +27,20 @@ export function GuestCount({ computer, guest }: { computer: string; guest: strin
   const { t, formatNumber } = useI18n();
   const found = useGuestHost(computer, guest);
   if (!found || found.stopped) return null;
-  if (!found.counts) return <span className={failure}>{hostError(found, t)}</span>;
+  if (!found.counts) return <Status state="unreachable" label={hostError(found, t)} />;
   const { running, total, failed } = found.counts;
   return (
-    <Link to={pageOf(found.host)} className="tabular-nums hover:underline">
-      {formatNumber(running)} / {formatNumber(total)}
+    <span className="inline-flex items-center gap-1.5">
+      <Link to={pageOf(found.host)} className="tabular-nums hover:underline">
+        {formatNumber(running)} / {formatNumber(total)}
+      </Link>
       {failed > 0 && (
-        <span className="block text-xs text-danger">
-          {t('computers.failed')} {formatNumber(failed)}
+        <span className="inline-flex items-center gap-1 tabular-nums">
+          <Status state="critical" label={t('computers.failed')} size={14} />
+          {formatNumber(failed)}
         </span>
       )}
-    </Link>
+    </span>
   );
 }
 
@@ -46,7 +48,7 @@ export function GuestCount({ computer, guest }: { computer: string; guest: strin
 export function GuestContainers({ host }: { host: HostLine }) {
   const { t } = useI18n();
   if (host.stopped) return null;
-  if (!host.counts) return <p className={failure}>{hostError(host, t)}</p>;
+  if (!host.counts) return <Status state="unreachable" label={hostError(host, t)} />;
   return (
     <>
       <Stacks host={host.host} />
@@ -62,24 +64,26 @@ export function GuestContainers({ host }: { host: HostLine }) {
 
 /** What does not work of one Docker host: its failed containers, each the way to its page, or why
  * its Docker does not answer. */
-export function Failing({ host }: { host: HostLine }) {
+function Failing({ host }: { host: HostLine }) {
   const { t } = useI18n();
-  if (!host.counts) return <span className={failure}>{hostError(host, t)}</span>;
+  if (!host.counts) return <Status state="unreachable" label={hostError(host, t)} />;
   return (
-    <span className="min-w-0">
-      <span className="text-danger">{t('docker.failed')}: </span>
-      {host.failed?.map((each, index) => (
-        <span key={each.id}>
-          {index > 0 && ', '}
-          <Link
-            to={containerHref(host.host, each.name)}
-            title={each.status}
-            className="hover:underline"
-          >
-            {shown(each)}
-          </Link>
-        </span>
-      ))}
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Status state="critical" label={t('docker.failed')} />
+      <span className="min-w-0">
+        {host.failed?.map((each, index) => (
+          <span key={each.id}>
+            {index > 0 && ', '}
+            <Link
+              to={containerHref(host.host, each.name)}
+              title={each.status}
+              className="hover:underline"
+            >
+              {shown(each)}
+            </Link>
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
@@ -87,15 +91,28 @@ export function Failing({ host }: { host: HostLine }) {
 export const failing = (host: HostLine) =>
   !host.stopped && (!host.counts || host.counts.failed > 0);
 
-export const hostDot = (host: HostLine): Dot =>
-  host.stopped ? 'stopped' : failing(host) ? 'bad' : 'on';
+/** A Docker host's state with its words: stopped, out of reach, failing containers or running. */
+export function useHostSaid() {
+  const { t, formatNumber } = useI18n();
+  return (host: HostLine): Said => {
+    if (host.stopped) return { state: 'stopped', label: t('docker.hostStopped') };
+    if (!host.counts) return { state: 'unreachable', label: hostError(host, t) };
+    if (host.counts.failed > 0)
+      return {
+        state: 'critical',
+        label: `${t('docker.failed')}: ${formatNumber(host.counts.failed)}`,
+      };
+    return { state: 'running', label: t('machine.guest.status.Running') };
+  };
+}
 
 /** What of Docker in the machine's guests does not work; nothing while all of it works. */
 export function FailedContainers({ computer }: { computer: string }) {
   const { t } = useI18n();
   const everywhere = useEverywhere(computer);
   const hosts = everywhere.data?.hosts.filter(failing);
-  if (everywhere.error) return <p className={failure}>{dockerError(everywhere.error, t)}</p>;
+  if (everywhere.error)
+    return <Status state="unreachable" label={dockerError(everywhere.error, t)} />;
   if (!hosts?.length) return null;
   return (
     <section

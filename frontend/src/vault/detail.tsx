@@ -14,7 +14,7 @@ import { CopyButton, KIND_ICONS, RevealButton, saved } from './parts';
 import { sealJson, type Opened } from './secret';
 import { COLLECTIONS, OPENED, type Collection } from './state';
 import { parseTotp, totpCode, totpLeft } from './totp';
-import { Button, IconButton, IconLink } from '../controls';
+import { Button, IconButton, IconLink, LinkButton, Status } from '../controls';
 
 function useSeen(item: Opened, collection: Collection) {
   return useMutation({
@@ -61,7 +61,7 @@ function OneTime({ secret, onSeen }: { secret: string; onSeen: () => void }) {
   if (!totp) {
     return (
       <Field label={t('vault.totp')}>
-        <span className="text-danger">{t('vault.totpInvalid')}</span>
+        <Status state="critical" label={t('vault.totpInvalid')} />
       </Field>
     );
   }
@@ -131,10 +131,9 @@ export function Detail({
         <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{secret.name}</h2>
         {editable && (
           <>
-            <Button onClick={onEdit}>
+            <IconButton label={t('vault.edit')} onClick={onEdit}>
               <Pencil size={16} aria-hidden />
-              {t('vault.edit')}
-            </Button>
+            </IconButton>
             <ActionsMenu>
               <MenuItem
                 icon={FolderInput}
@@ -212,15 +211,10 @@ export function Detail({
       <Attachments item={item} editable={editable} />
       {secret.history.length > 0 && (
         <div className="py-2">
-          <button
-            type="button"
-            aria-expanded={history}
-            onClick={() => setHistory(!history)}
-            className="flex items-center gap-2 text-sm text-muted hover:text-ink"
-          >
+          <Button tone="quiet" aria-expanded={history} onClick={() => setHistory(!history)}>
             <History size={16} aria-hidden />
             {t('vault.history')}
-          </button>
+          </Button>
           {history && (
             <ul className="mt-1 flex flex-col">
               {secret.history.map((entry, index) => (
@@ -283,13 +277,9 @@ function Attachments({ item, editable }: { item: Opened; editable: boolean }) {
       {item.attachments.map((attachment) => (
         <div key={attachment.id} className="flex items-center gap-2 text-sm">
           <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
-          <button
-            type="button"
-            onClick={() => fetched.mutate(attachment)}
-            className="min-w-0 flex-1 truncate text-left hover:underline"
-          >
+          <LinkButton onClick={() => fetched.mutate(attachment)} className="flex-1 truncate">
             {attachment.name}
-          </button>
+          </LinkButton>
           <span className="text-xs text-muted tabular-nums">
             {formatSize(attachment.size, formatAmount)}
           </span>
@@ -304,11 +294,15 @@ function Attachments({ item, editable }: { item: Opened; editable: boolean }) {
         </div>
       ))}
       {editable && (
-        <Button disabled={add.isPending} onClick={picker.open} className="self-start">
+        <IconButton
+          label={t(add.isPending ? 'vault.attaching' : 'vault.attach')}
+          disabled={add.isPending}
+          onClick={picker.open}
+          className="self-start"
+        >
           {picker.element}
           <Paperclip size={16} aria-hidden />
-          {t(add.isPending ? 'vault.attaching' : 'vault.attach')}
-        </Button>
+        </IconButton>
       )}
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
     </div>

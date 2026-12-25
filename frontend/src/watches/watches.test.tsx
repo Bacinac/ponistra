@@ -10,7 +10,7 @@ import { newQueryClient } from '../root';
 import { rowMenuItem, serve } from '../testing';
 import { lasting } from './data';
 import { WatchList, WatchView } from './page';
-import { NewServer, ServerLine, ServerView, useServers, useServerUrgent } from './servers';
+import { NewServer, ServerLine, ServerView, useServers } from './servers';
 
 const SESSION = { user: { id: 1, is_admin: true, language: '' } };
 const HEARD = 'https://ponistra.example/api/heard/tajna';
@@ -102,15 +102,7 @@ const server = {
 };
 
 function Servers() {
-  const urgent = useServerUrgent();
-  return useServers().data?.map((each) => (
-    <div key={each.id}>
-      <ServerLine server={each} />
-      {urgent(each).map((found) => (
-        <p key={found.key}>{found.said}</p>
-      ))}
-    </div>
-  ));
+  return useServers().data?.map((each) => <ServerLine key={each.id} server={each} />);
 }
 
 function show(at: string) {
@@ -156,7 +148,7 @@ test('The addresses and jobs are listed with how they stand, and a new job opens
     'GET /api/watches/:id': () => ({ ...job, id: 5, address: HEARD, outages: [] }),
   });
   const user = show('/computers/watches');
-  expect(await screen.findByText('Neočekivani status · 503')).toBeTruthy();
+  expect(await screen.findByRole('img', { name: /^Neočekivani status · 503/ })).toBeTruthy();
   const names = screen.getAllByRole('link').map((each) => each.textContent);
   expect(names.map((each) => each.slice(0, 5))).toEqual(['Pošta', 'Webht', 'Kopij']);
   await user.click(screen.getByRole('button', { name: 'Novi nadzor' }));
@@ -184,7 +176,9 @@ test('A tunnel is listed in its own group and added by its name', async () => {
     'GET /api/watches/:id': () => ({ ...tunnel, address: null, outages: [] }),
   });
   const user = show('/computers/watches');
-  expect(await screen.findByText('Tunel je oslabljen, broj veza · 2')).toBeTruthy();
+  expect(
+    await screen.findByRole('img', { name: /^Tunel je oslabljen, broj veza · 2/ }),
+  ).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Tuneli' })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Novi nadzor' }));
   const dialog = screen.getByRole('dialog');
@@ -257,7 +251,7 @@ test('A server without Ponistra OS is a line like the others, and its page tells
   const line = await screen.findByRole('article', { name: 'Daleki' });
   for (const shown of ['12,5', '0,4 / 1,1', '96,0 / 100,0', '1 / 1'])
     expect(within(line).getByText(shown)).toBeTruthy();
-  expect(screen.getByText('Disk se puni · / · 96 %')).toBeTruthy();
+  expect(within(line).getByRole('link', { name: 'Disk se puni · / · 96 %' })).toBeTruthy();
   await user.click(within(line).getByRole('link', { name: 'Daleki' }));
   // Its page has the tabs of a Ponistra OS machine it has the like of.
   const tabs = await screen.findByRole('navigation', { name: 'Stranice računala' });

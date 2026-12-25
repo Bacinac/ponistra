@@ -25,7 +25,7 @@ Tekst se može odabrati i kopirati, ali ne i mijenjati.
 
 ## Ograničenja
 
-- Prikazuje se najviše prvih 5 MB datoteke. Kad je datoteka veća, donji redak to javlja, a cijela se datoteka dobiva preuzimanjem.
+- Prikazuje se najviše prvih 5 MB datoteke. Kad je datoteka veća, donji redak pokazuje ikonu upozorenja, a cijela se datoteka dobiva preuzimanjem.
 - Datoteka se ne može uređivati u Ponistri.
 
 ## Povezano

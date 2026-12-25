@@ -29,7 +29,7 @@ A comment is tied to the marked text or a table cell, and the conversation about
 
 ## How it works
 
-The panel shows the open tab's comments in the order they stand in the text. Resolved comments are hidden, and {t:comment.showResolved} shows them with their number; beside each it says {t:comment.resolved}, who resolved it and when. A comment changed after it was sent carries the mark {t:comment.edited}, and a comment from an imported file the mark {t:comment.imported} with the author's name from the file. An author whose account was deleted shows as {t:comment.formerUser}. When the text a comment is tied to is deleted, the comment stays and says so.
+The panel shows the open tab's comments in the order they stand in the text. Resolved comments are hidden, and {t:comment.showResolved} shows them with their number; beside each stand the icon {t:comment.resolved}, who resolved it and when. A comment changed after it was sent carries the mark {t:comment.edited}, and a comment from an imported file the mark {t:comment.imported} with the author's name from the file. An author whose account was deleted shows as {t:comment.formerUser}. When the text a comment is tied to is deleted, the comment stays and carries a warning icon.
 
 A comment on a cell stays with it as the table's rows and columns are added, moved or sorted; a commented cell carries a mark in its corner, and pressing it shows the comment in the panel. Export to Word puts it on the cell's text, and import from Word brings it back to the cell.
 

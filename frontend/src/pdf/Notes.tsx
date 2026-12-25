@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { EyeOff, MessageSquare, MessageSquarePlus, Trash2 } from 'lucide-react';
+import { Check, EyeOff, MessageSquare, MessageSquarePlus, Trash2 } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -26,7 +26,7 @@ import { Floating } from '../floating';
 import { useI18n } from '../i18n';
 import { PenChoice, SwatchButton, type Pen } from '../pen';
 import { joinRoom, useRecheck } from '../room';
-import { Button } from '../controls';
+import { Button, IconButton, Status } from '../controls';
 import {
   chosenIn,
   drawn,
@@ -130,13 +130,13 @@ export function useFileRoom(room: string | null, fileId: string): FileRoom | nul
 const NONE: readonly [string, Mark][] = [];
 const unsubscribed = () => () => {};
 
-export function useMarks(room: FileRoom | null): readonly [string, Mark][] {
+function useMarks(room: FileRoom | null): readonly [string, Mark][] {
   return useSyncExternalStore(room?.subscribe ?? unsubscribed, room?.current ?? (() => NONE));
 }
 
 const UNMARKED: readonly [string, Redaction][] = [];
 
-export function useRedactions(room: FileRoom | null): readonly [string, Redaction][] {
+function useRedactions(room: FileRoom | null): readonly [string, Redaction][] {
   return useSyncExternalStore(
     room?.subscribe ?? unsubscribed,
     room?.redactions ?? (() => UNMARKED),
@@ -148,7 +148,7 @@ export type Tool = 'read' | 'draw' | 'pin' | 'redact';
 const separator = <span aria-hidden className="mx-1 h-5 w-px bg-line" />;
 
 /** A thread on a page, as the page shows it. */
-export interface Placed {
+interface Placed {
   id: string;
   anchor: PageAnchor;
 }
@@ -176,7 +176,7 @@ function line(viewport: Viewport, points: number[]): string {
 }
 
 /** The box of a mark in the overlay's units. */
-export function boundsOf(viewport: Viewport, mark: Mark | Redaction): PageRect {
+function boundsOf(viewport: Viewport, mark: Mark | Redaction): PageRect {
   if (mark.kind !== 'stroke') {
     const boxes = mark.rects.map((rect) => drawn(viewport, rect));
     return [
@@ -204,7 +204,7 @@ export function boundsOf(viewport: Viewport, mark: Mark | Redaction): PageRect {
 
 /** What a page shows over the file: its highlights, strokes, threads and what is marked to be
  * blacked out, and the stroke or rectangle being drawn or the point being chosen. */
-export function PageNotes({
+function PageNotes({
   page,
   viewport,
   marks,
@@ -805,22 +805,20 @@ export function FileNotes({
                 />
               ))}
               {separator}
-              <Button
-                tone="quiet"
+              <IconButton
+                label={t('pdf.redact')}
                 disabled={redacting.refusal !== null}
                 title={redacting.refusal ?? undefined}
                 onClick={blackOut}
               >
                 <EyeOff size={16} aria-hidden />
-                {t('pdf.redact')}
-              </Button>
+              </IconButton>
               {separator}
             </>
           )}
-          <Button tone="quiet" onClick={comment}>
+          <IconButton label={t('command.comment')} onClick={comment}>
             <MessageSquarePlus size={16} aria-hidden />
-            {t('command.comment')}
-          </Button>
+          </IconButton>
         </Floating>
       )}
       {(tool === 'read' || tool === 'redact') && live && (
@@ -829,10 +827,9 @@ export function FileNotes({
           within={field}
           label={hiding ? t('pdf.mark.redaction') : t('pdf.mark')}
         >
-          <Button tone="quiet" onClick={remove}>
+          <IconButton label={t('pdf.remove')} onClick={remove}>
             <Trash2 size={16} aria-hidden />
-            {t('pdf.remove')}
-          </Button>
+          </IconButton>
         </Floating>
       )}
       {tool !== 'read' && (
@@ -845,15 +842,9 @@ export function FileNotes({
         >
           {tool === 'draw' ? (
             <PenChoice pen={pen} onPen={setPen} />
-          ) : tool === 'pin' ? (
-            <span className="px-2 text-muted">{t('pdf.pin.hint')}</span>
-          ) : (
+          ) : tool === 'pin' ? null : (
             <>
-              <span className="px-2 text-muted">{t('pdf.redact.hint')}</span>
-              {redacting.signed && (
-                <span className="px-2 text-muted">{t('pdf.redact.signed')}</span>
-              )}
-              {separator}
+              {redacting.signed && <Status state="warning" label={t('pdf.redact.signed')} />}
               <Button
                 tone="quiet"
                 disabled={!redactions.length}
@@ -864,10 +855,10 @@ export function FileNotes({
               </Button>
             </>
           )}
-          {separator}
-          <Button tone="quiet" onClick={() => onTool('read')} className="px-2">
-            {t('pdf.tool.close')}
-          </Button>
+          {tool !== 'pin' && separator}
+          <IconButton label={t('pdf.tool.close')} onClick={() => onTool('read')}>
+            <Check size={16} aria-hidden />
+          </IconButton>
         </div>
       )}
     </>

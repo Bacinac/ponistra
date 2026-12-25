@@ -536,7 +536,6 @@ export default function PdfView({
                   aria-pressed={tool === 'draw'}
                   disabled={!opened}
                   onClick={() => setTool(tool === 'draw' ? 'read' : 'draw')}
-                  className="aria-pressed:bg-selected aria-pressed:text-ink"
                 >
                   <PenLine size={16} aria-hidden />
                 </IconButton>
@@ -548,7 +547,6 @@ export default function PdfView({
                   aria-pressed={tool === 'redact'}
                   disabled={!opened || refusal !== null}
                   onClick={() => setTool(tool === 'redact' ? 'read' : 'redact')}
-                  className="aria-pressed:bg-selected aria-pressed:text-ink"
                 >
                   <EyeOff size={16} aria-hidden />
                 </IconButton>
@@ -559,7 +557,6 @@ export default function PdfView({
                   aria-pressed={tool === 'pin'}
                   disabled={!opened}
                   onClick={() => setTool(tool === 'pin' ? 'read' : 'pin')}
-                  className="aria-pressed:bg-selected aria-pressed:text-ink"
                 >
                   <MessageSquarePlus size={16} aria-hidden />
                 </IconButton>
@@ -626,11 +623,7 @@ export default function PdfView({
           heading={t('pdf.redact.save.heading')}
           submitLabel={t('tree.create')}
           initial={`${notes.title.slice(0, LONGEST_TITLE - suffix.length - 1)} ${suffix}`}
-          note={
-            signed
-              ? `${t('pdf.redact.save.note')} ${t('pdf.redact.signed')}`
-              : t('pdf.redact.save.note')
-          }
+          note={signed ? t('pdf.redact.signed') : undefined}
           onSubmit={(title) => runJob<TreeNode>('redact', { file: notes.fileId, title }, title)}
           onDone={(node) => navigate(nodeHref(node))}
           onClose={() => setSaving(false)}

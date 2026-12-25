@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { getJson, postBytes } from './api';
+import { LinkButton } from './controls';
 import { formatSize } from './explorer';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
@@ -59,7 +60,7 @@ interface Signed {
 
 /** What the browser read of a sealed message: whether it was encrypted, who signed it, and the
     message itself where the server could not show it. */
-export interface Unsealed {
+interface Unsealed {
   encrypted: boolean;
   signed: Signed | null;
   shown: Shown | null;
@@ -265,7 +266,7 @@ async function unsealed(message: Opened, keys: MailKey[]): Promise<Unsealed> {
 }
 
 /** The text of what was opened, as a reply quotes it. */
-export function openedText(shown: Shown): string {
+function openedText(shown: Shown): string {
   if (shown.html === null) return shown.text ?? '';
   return new DOMParser().parseFromString(shown.html, 'text/html').body.innerText ?? '';
 }
@@ -287,7 +288,7 @@ export function withUnsealed(queryClient: QueryClient, message: Opened): Opened 
   };
 }
 
-export function useUnsealed(message: Opened) {
+function useUnsealed(message: Opened) {
   const { unlocked, keys, pending } = useMailKeys();
   const encrypted = message.sealed === 'encrypted';
   return useQuery({
@@ -320,14 +321,9 @@ function SignedLine({ signed, onAccepted }: { signed: Signed; onAccepted: () => 
       {t(`mail.signed.${signed.status}`)}
       {signed.address && <span className="text-muted">{signed.address}</span>}
       {signed.status === 'changed' && signed.key && (
-        <button
-          type="button"
-          disabled={accept.isPending}
-          onClick={() => accept.mutate()}
-          className="text-accent hover:underline"
-        >
+        <LinkButton inText disabled={accept.isPending} onClick={() => accept.mutate()}>
           {t('mail.signed.accept')}
-        </button>
+        </LinkButton>
       )}
       {accept.isError && <span>{sealFailure(accept.error, t)}</span>}
     </p>
@@ -346,13 +342,13 @@ function OpenedFiles({ files }: { files: OpenedFile[] }) {
             className="flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2 py-1 text-sm"
           >
             <Paperclip size={14} aria-hidden className="shrink-0 text-muted" />
-            <button
-              type="button"
+            <LinkButton
+              inText
               onClick={() => saved(new Blob([data], { type: file.type }), file.name)}
-              className="min-w-0 truncate text-left hover:underline"
+              className="truncate"
             >
               {file.name || t('mail.download')}
-            </button>
+            </LinkButton>
             <span className="shrink-0 text-xs text-muted">
               {formatSize(data.length, formatAmount)}
             </span>

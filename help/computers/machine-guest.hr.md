@@ -56,7 +56,7 @@ Stranica gosta pokazuje što je gost i kako radi, otvara njegovu konzolu i drži
 
 ## Kako radi
 
-Nakon vraćanja gost kaže {t:machine.guest.restoredFrom} sa snimkom ili kopijom te {t:machine.guest.previousKept} s imenom gosta kakav je bio. Taj gost kaže {t:machine.guest.replaced} s datumom. {t:machine.guest.replacedDelete}
+Nakon vraćanja gost kaže {t:machine.guest.restoredFrom} sa snimkom ili kopijom te {t:machine.guest.previousKept} s imenom gosta kakav je bio. Taj gost kaže {t:machine.guest.replaced} s datumom. Brisanje tog gosta potvrđuje povrat.
 
 Snimke gosta su snimke samo njegova korijena. Volumen drži ono što gost iznova preuzima ili gradi, kao Dockerovo spremište, pa snimke gosta nikad ne čuvaju ono što je zamijenjeno; volumeni ipak idu sa sigurnosnim kopijama gosta, njegovom pričuvnom kopijom i slanjem na drugi poslužitelj. Veličina korijena broji i njegove snimke, a poslužitelj upozorava kad one drže više od polovice nje.
 

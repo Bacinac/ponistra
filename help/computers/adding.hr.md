@@ -14,7 +14,7 @@ Administrator za novo računalo izrađuje datoteku `install.conf` s jednokratnim
 8. Upišite {t:computers.install.password} i ponovite je u polju {t:computers.install.passwordAgain}.
 9. Provjerite polje {t:computers.install.serial}. Ostavite ga praznim za odabir {t:computers.install.onlyDisk}. Pod {t:computers.install.disk} odaberite {t:computers.install.empty}, {t:computers.install.free} ili {t:computers.install.erase}. Na poslužitelju ostavite kvotu praznu za uobičajeni raspored ili unesite cijeli broj GB za skup podataka. Skupu za medije pripada ostatak nakon izdvajanja prostora za goste i pričuvu.
 10. Pritisnite {t:computers.install.make}. Pojavljuje se {t:computers.code} s rokom ({t:computers.code.expires}).
-11. Pritisnite {t:computers.install.download}. {t:computers.install.onStick}
+11. Pritisnite {t:computers.install.download}. Kopirajte datoteku na stick, uz datoteku koja je već na njemu.
 12. Pod {t:computers.sticks} preuzmite {t:computers.stick.network} ili {t:computers.stick.full} trenutačnog izdanja i zapišite ga na stick prije nego što na nj kopirate datoteku.
 
 ### Uvoz s Linuxa

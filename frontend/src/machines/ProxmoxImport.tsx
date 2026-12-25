@@ -1,11 +1,11 @@
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
 import { useI18n } from '../i18n';
 import { CLASSES, GUEST_NAME, useImportKey, useMachineWrite, useNetworks } from './api';
 import type { GuestClass } from './contract';
 import { Failure } from './parts';
-import { Button, Check, IconButton, Input, Select } from '../controls';
+import { Button, Check, CopyField, IconButton, Input, Select } from '../controls';
 
 type Pair = { from: string; to: string };
 
@@ -30,7 +30,6 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
   const [binds, setBinds] = useState<Pair[]>([]);
   const [dropFirewall, setDropFirewall] = useState(false);
   const [start, setStart] = useState(false);
-  const [copied, setCopied] = useState(false);
   const bring = useMachineWrite(
     (api, body: object) => api.send('POST', '/v1/imports/proxmox', body),
     onClose,
@@ -86,9 +85,12 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
         </div>
       ))}
       <div>
-        <Button onClick={() => set([...list, { from: '', to: '' }])}>
-          {t('machine.import.add')}
-        </Button>
+        <IconButton
+          onClick={() => set([...list, { from: '', to: '' }])}
+          label={t('machine.import.add')}
+        >
+          <Plus size={16} aria-hidden />
+        </IconButton>
       </div>
     </fieldset>
   );
@@ -98,22 +100,7 @@ export function ProxmoxImport({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1 text-sm">
           <span className="text-muted">{t('machine.import.key')}</span>
-          {key.data ? (
-            <div className="flex items-start gap-2">
-              <code className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1.5 font-mono text-xs break-all">
-                {key.data.public_key}
-              </code>
-              <Button
-                onClick={() =>
-                  navigator.clipboard.writeText(key.data.public_key).then(() => setCopied(true))
-                }
-              >
-                {t(copied ? 'machine.import.copied' : 'machine.import.copy')}
-              </Button>
-            </div>
-          ) : (
-            <Failure error={key.error} />
-          )}
+          {key.data ? <CopyField value={key.data.public_key} /> : <Failure error={key.error} />}
         </div>
         <div className="grid grid-cols-[1fr_8rem] gap-2">
           <Labelled label={t('machine.import.host')}>

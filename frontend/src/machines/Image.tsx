@@ -1,3 +1,4 @@
+import { Pin } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Headed } from '../headed';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
@@ -14,8 +15,8 @@ import type {
   Role,
 } from './contract';
 import { RestartForced, RestartReasons } from './Restart';
-import { Fact, Facts, Failure, Loaded, Pill, table, useFormats } from './parts';
-import { Button, Input } from '../controls';
+import { Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
+import { Button, Input, Status, Tip } from '../controls';
 
 /** What the machine runs: its versions, where the next comes from and the role it has. */
 export function Image({ os }: { os: Machine['os'] }) {
@@ -121,15 +122,21 @@ function ImageParts({
         <Failure error={start.error} />
         {job && (
           <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
-            <Pill tone={job.error ? 'bad' : running ? 'quiet' : 'ok'}>
-              {t(
-                running
-                  ? 'machine.job.running'
-                  : job.error
-                    ? 'machine.job.error'
-                    : 'machine.job.ok',
-              )}
-            </Pill>
+            <Status
+              state={running ? 'busy' : job.error ? 'critical' : 'ok'}
+              label={[
+                t(
+                  running
+                    ? 'machine.job.running'
+                    : job.error
+                      ? 'machine.job.error'
+                      : 'machine.job.ok',
+                ),
+                job.error,
+              ]
+                .filter(Boolean)
+                .join(': ')}
+            />
             <span>
               {t(`machine.image.job.${job.action}`)}
               {job.target && <span className="font-mono text-xs"> {job.target}</span>}
@@ -138,7 +145,6 @@ function ImageParts({
               {format.date(job.started_at)}
               {job.finished_at && ` – ${format.date(job.finished_at)}`}
             </span>
-            {job.error && <span className="text-danger">{job.error}</span>}
           </p>
         )}
         {image.rollback_queued && (
@@ -158,7 +164,11 @@ function ImageParts({
                     </td>
                     <td className="text-muted">{format.date(deployment.timestamp || null)}</td>
                     <td>
-                      {deployment.pinned && <Pill tone="quiet">{t('machine.image.pinned')}</Pill>}
+                      {deployment.pinned && (
+                        <Tip text={t('machine.image.pinned')}>
+                          <Pin aria-hidden size={14} className="text-muted" />
+                        </Tip>
+                      )}
                     </td>
                   </tr>
                 ),

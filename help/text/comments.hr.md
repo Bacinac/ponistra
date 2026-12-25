@@ -29,7 +29,7 @@ Komentar se veže uz označeni tekst ili ćeliju tablice, a razgovor o njemu te�
 
 ## Kako radi
 
-Panel prikazuje komentare otvorene kartice redom kojim stoje u tekstu. Riješeni komentari su skriveni, a {t:comment.showResolved} ih prikazuje s brojem; uz svaki piše {t:comment.resolved}, tko ga je riješio i kada. Komentar izmijenjen nakon slanja nosi oznaku {t:comment.edited}, a komentar iz uvezene datoteke oznaku {t:comment.imported} s imenom autora iz datoteke. Autor čiji je račun obrisan prikazuje se kao {t:comment.formerUser}. Kad je obrisan tekst uz koji je komentar vezan, komentar ostaje i to navodi.
+Panel prikazuje komentare otvorene kartice redom kojim stoje u tekstu. Riješeni komentari su skriveni, a {t:comment.showResolved} ih prikazuje s brojem; uz svaki stoje ikona {t:comment.resolved}, tko ga je riješio i kada. Komentar izmijenjen nakon slanja nosi oznaku {t:comment.edited}, a komentar iz uvezene datoteke oznaku {t:comment.imported} s imenom autora iz datoteke. Autor čiji je račun obrisan prikazuje se kao {t:comment.formerUser}. Kad je obrisan tekst uz koji je komentar vezan, komentar ostaje i nosi ikonu upozorenja.
 
 Komentar na ćeliji ostaje uz nju i kad se retci i stupci tablice dodaju, premještaju ili sortiraju; ćelija s komentarom nosi oznaku u kutu, a pritisak na nju prikazuje komentar u panelu. Izvoz u Word stavlja ga na tekst ćelije, a uvoz iz Worda vraća ga na ćeliju.
 

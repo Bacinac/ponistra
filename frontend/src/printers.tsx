@@ -22,7 +22,7 @@ export interface PrintAsked {
   two_sided: boolean;
 }
 
-export const PRINTERS = ['printers'];
+const PRINTERS = ['printers'];
 
 /** The sites' printers, which the server asks again at most every ten minutes. */
 export const usePrinters = ({ enabled = true } = {}) =>

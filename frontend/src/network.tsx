@@ -1,4 +1,4 @@
-import { Globe, Video } from 'lucide-react';
+import { Globe, Trash2, Video } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
@@ -10,7 +10,7 @@ import { useI18n } from './i18n';
 import { AdminFrame } from './settings';
 import { TunnelsSection } from './tunnels';
 import { errorMessage } from './tree';
-import { Button, Input } from './controls';
+import { Button, IconButton, Input } from './controls';
 
 /** The installation's public address and what reaches it, as the server sees them now; the DNS
  * token never comes back, only how it ends. */
@@ -72,9 +72,13 @@ function TokenForm({ network }: { network: Network }) {
       {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
       <div className="flex justify-end gap-2">
         {dns.hint !== '' && (
-          <Button disabled={save.isPending} onClick={() => save.mutate('')}>
-            {t('network.forget')}
-          </Button>
+          <IconButton
+            label={t('network.forget')}
+            disabled={save.isPending}
+            onClick={() => save.mutate('')}
+          >
+            <Trash2 size={16} aria-hidden />
+          </IconButton>
         )}
         <Button type="submit" disabled={save.isPending || !token.trim()} tone="primary">
           {t('ai.save')}

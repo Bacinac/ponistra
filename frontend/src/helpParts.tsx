@@ -1,4 +1,5 @@
 import { Link, matchRoutes, NavLink } from 'react-router';
+import { SectionLabel } from './headed';
 import { useI18n } from './i18n';
 import type { HelpResult } from './search';
 import { sideRow, TOUCH } from './styles';
@@ -28,7 +29,9 @@ export function HelpContents({ sections }: { sections: HelpSection[] }) {
     <nav aria-label={t('help.title')} className="flex flex-col gap-4">
       {sections.map((section) => (
         <section key={section.id} className="flex flex-col gap-0.5">
-          <h2 className="px-2 text-xs font-semibold text-muted uppercase">{section.title}</h2>
+          <div className="px-2">
+            <SectionLabel>{section.title}</SectionLabel>
+          </div>
           {section.articles.map((article) => (
             <NavLink key={article.id} to={`/help/${article.id}`} className={sideRow}>
               <span className="truncate">{article.title}</span>

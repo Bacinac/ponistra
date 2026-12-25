@@ -26,8 +26,6 @@ import type { Value } from './formulas';
 import { keyOf, type Grid, type GridSource, type Look } from './grids';
 import { PROPOSED } from './proposals';
 
-export { keyOf };
-
 export type Axis = 'rows' | 'cols';
 
 /** The ids of a table's rows and columns, in order. */
@@ -89,7 +87,7 @@ export function rowAt(lines: Lines, index: number): string {
 }
 
 /** The ids of the rows from the first to the last, which the browser knows. */
-export function rowsOf(lines: Lines, first: number, last: number): string[] {
+function rowsOf(lines: Lines, first: number, last: number): string[] {
   const found: string[] = [];
   for (let index = first; index <= last; index++) found.push(rowAt(lines, index));
   return found;
@@ -589,7 +587,7 @@ function sum(numbers: readonly number[]): number {
 }
 
 /** Each width's share of them all in per cent. */
-export function shares(widths: readonly number[]): number[] {
+function shares(widths: readonly number[]): number[] {
   const total = sum(widths);
   return widths.map((width) => (total ? (width / total) * 100 : 0));
 }
@@ -847,11 +845,10 @@ function pastedFill(cell: HTMLElement): string | null {
   probe.style.color = given;
   const channels = probe.style.color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
   if (!channels) return null;
-  const hex = `#${channels
-    .slice(1)
-    .map((channel) => Number(channel).toString(16).padStart(2, '0'))
-    .join('')}`;
-  return hex === '#ffffff' ? null : (named(HIGHLIGHTS, hex) ?? hex);
+  const values = channels.slice(1).map(Number);
+  if (values.every((channel) => channel === 255)) return null;
+  const hex = `#${values.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+  return named(HIGHLIGHTS, hex) ?? hex;
 }
 
 /** The cells of a table from a page, each a node with what it holds and the merge it is, by the

@@ -113,7 +113,8 @@ test("a site's server changes its network on the site, where its port alert lead
   stub({ ...base, ...inSite });
   const site = (mac?: string) => (mac ? `/site?port=${mac}` : '/site');
   const router = open('/network', { site });
-  const link = await screen.findByRole('link', { name: 'Mlaka' });
+  // The first test of the file waits for the page's modules to load as well.
+  const link = await screen.findByRole('link', { name: 'Mlaka' }, { timeout: 5000 });
   expect(link.getAttribute('href')).toBe('/site');
   expect(screen.getByRole('button', { name: 'Change the network' })).toHaveProperty(
     'disabled',

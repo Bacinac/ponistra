@@ -6,11 +6,11 @@
     "search.label"
   ],
   "describes": {
-    "frontend/src/search.tsx#SearchBox": "6c67e2fa8652",
+    "frontend/src/search.tsx#SearchBox": "b13e8a9407cc",
     "frontend/src/search.tsx#allotted": "93c84dbe1868",
     "frontend/src/search.tsx#placeOf": "5983dc3a6694",
     "frontend/src/search.tsx#useVaultHits": "1a75cfb12815",
-    "frontend/src/search.tsx#VaultLocked": "cbc8211138ff",
+    "frontend/src/search.tsx#VaultLocked": "a8a59f489159",
     "frontend/src/search.tsx#wantsSearch": "a97e3b923ff7",
     "frontend/src/places.tsx#usePlaces": "5061938c5d60",
     "backend/apps/search/views.py#search": "a686be7874fb",

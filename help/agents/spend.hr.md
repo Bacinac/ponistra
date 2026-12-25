@@ -4,7 +4,7 @@ Koliko su tokena potrošili razgovori radnog prostora, po projektu, modelu, krug
 
 ## Kako se koristi
 
-1. Na stranici {t:rail.projects} pritisnite {t:workspace.view.spend}, skroz desno u retku s {t:workspace.view.chat} (na telefonu s {t:workspace.view.overview}).
+1. Na stranici {t:rail.projects} pritisnite {t:workspace.view.spend} u retku s {t:workspace.view.chat} (na telefonu s {t:workspace.view.overview}).
 2. Na vrhu stoji zadnji mjesec: {t:workspace.spend.input}, {t:workspace.spend.output}, {t:workspace.spend.cacheRead} i {t:workspace.spend.cacheWrite} u tokenima, {t:workspace.spend.worth} i {t:workspace.spend.api}.
 3. Pod {t:workspace.spend.weeks} (stupac {t:workspace.spend.weekOf}) svaki od zadnjih 12 tjedana tjednog prozora ima {t:workspace.spend.worth}, {t:workspace.limits.week} izmjeren na kraju tjedna i za projekte koji su potrošili najviše njihov dio tjednog prozora. Tjedan koji je skočio iznad prosjeka prethodnih ima u stupcu {t:workspace.spend.above} za koliko je iznad i što nosi najveći dio razlike: razgovor, krug ili projekt.
 4. Ispod su isti stupci {t:workspace.spend.projects} (stupac {t:workspace.spend.project}), {t:workspace.spend.models} ({t:workspace.spend.model}), {t:workspace.spend.rounds} ({t:workspace.spend.round}) i {t:workspace.spend.chats} ({t:workspace.spend.chat}), svaki redak sa stupcem {t:workspace.spend.week}. Ako zadržite pokazivač na razgovoru, piše njegova oznaka sesije.

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import remarkGfm from 'remark-gfm';
 import { answered, ApiError, csrfToken, getJson, postJson } from './api';
 import { useVisitor } from './auth';
@@ -23,7 +23,7 @@ import { runJob } from './jobs';
 import { HtmlBody } from './mailBody';
 import { Menu, MenuItem } from './menu';
 import { errorMessage, Failure } from './tree';
-import { Button, IconButton, IconLink, Input } from './controls';
+import { Button, IconButton, IconLink, Input, TextLink, Wide } from './controls';
 
 /** What a file holds, shown by its kind rather than as its bytes (D23): read by the server from
  * the bytes, wherever the file is kept. */
@@ -253,12 +253,7 @@ function Outcome({
   if (text === null) return null;
   return (
     <p role="status" className="text-sm">
-      {text}{' '}
-      {to && (
-        <Link to={to} className="text-link hover:underline">
-          {label}
-        </Link>
-      )}
+      {text} {to && <TextLink to={to}>{label}</TextLink>}
     </p>
   );
 }
@@ -631,9 +626,7 @@ function Cards({ people, count }: { people: Person[]; count: number }) {
                   <span key={at} className="break-words">
                     {point.label && <span className="text-muted">{point.label}: </span>}
                     {link ? (
-                      <a href={link(point.value)} className="text-link hover:underline">
-                        {point.value}
-                      </a>
+                      <TextLink href={link(point.value)}>{point.value}</TextLink>
                     ) : (
                       point.value
                     )}
@@ -737,12 +730,14 @@ const MARKDOWN: Components = {
     <code {...props} className="rounded bg-raised px-1 font-mono text-[0.9em]" />
   ),
   pre: ({ node: _, ...props }) => (
-    <pre {...props} className="my-2 overflow-x-auto rounded bg-raised p-2 text-xs" />
+    <Wide className="my-2 rounded bg-raised">
+      <pre {...props} className="p-2 text-xs" />
+    </Wide>
   ),
   table: ({ node: _, ...props }) => (
-    <div className="my-2 overflow-x-auto">
+    <Wide className="my-2">
       <table {...props} className="border-collapse" />
-    </div>
+    </Wide>
   ),
   th: ({ node: _, ...props }) => (
     <th {...props} className="border border-line px-2 py-1 text-left font-semibold" />

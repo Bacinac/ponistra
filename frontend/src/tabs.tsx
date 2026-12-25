@@ -306,7 +306,7 @@ export function Headings({
               });
             }}
             aria-current={heading.id === current ? 'location' : undefined}
-            className="block min-w-0 flex-1 truncate rounded px-2 py-0.5 text-[0.8125rem] leading-5 text-muted hover:bg-hover hover:text-ink aria-[current=location]:font-medium aria-[current=location]:text-ink"
+            className="block min-w-0 flex-1 truncate rounded px-2 py-0.5 text-sm leading-5 text-muted hover:bg-hover hover:text-ink aria-[current=location]:font-medium aria-[current=location]:text-ink"
           >
             {heading.number && <span className="tabular-nums">{heading.number} </span>}
             {heading.text}

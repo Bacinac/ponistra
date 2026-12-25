@@ -219,8 +219,15 @@ import { TabStopsDialog } from './TabStopsDialog';
 import { cellOf, cellViewAt, tableIn, type Write } from './tableBase';
 import { cellKeys, revealCell, showCell, tablesPlugin } from './tablesPlugin';
 import { CommandItem, Toolbar } from './Toolbar';
+import { Status, type State } from '../controls';
 
-type Status = 'connecting' | 'connected' | 'disconnected';
+type Connection = 'connecting' | 'connected' | 'disconnected';
+
+const CONNECTION: Record<Connection, State> = {
+  connecting: 'busy',
+  connected: 'ok',
+  disconnected: 'unreachable',
+};
 
 const { heading } = schema.nodes;
 
@@ -904,7 +911,7 @@ export function LiveEditor({
   const deskNow = useRef(desk);
   deskNow.current = desk;
   const threads = useThreads(documentId);
-  const [status, setStatus] = useState<Status>('connecting');
+  const [status, setStatus] = useState<Connection>('connecting');
   const [synced, setSynced] = useState(false);
   const [shownIn, setShownIn] = useState<string | null>(null);
   const [editor, setEditor] = useState<{
@@ -1456,10 +1463,8 @@ export function LiveEditor({
                 <ZoomChoices narrow zoom={zoom} onChoose={setZoom} />
               </>
             )}
-            <span
-              className={`ml-2 text-sm ${status === 'disconnected' ? 'text-danger' : 'text-muted'}`}
-            >
-              {t(`collab.${status}`)}
+            <span className="ml-2 flex">
+              <Status state={CONNECTION[status]} label={t(`collab.${status}`)} />
             </span>
           </div>
         </div>

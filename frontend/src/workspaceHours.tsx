@@ -1,3 +1,4 @@
+import { Pencil, RefreshCw, Settings, Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { deleteJson, getJson, patchJson, postJson, putJson } from './api';
@@ -7,7 +8,7 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { codeText, errorMessage, Failure } from './tree';
 import { same } from './same';
-import { Button, Check, Input, Select } from './controls';
+import { Button, Check, IconButton, Input, Select, Status, Wide, type State } from './controls';
 
 type Seconds = Record<string, number>;
 
@@ -64,7 +65,9 @@ export function Hours({ named }: { named: (project: string) => string }) {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <div className="flex justify-end">
-        <Button onClick={() => setSettings(true)}>{t('workspace.hours.settings')}</Button>
+        <IconButton label={t('workspace.hours.settings')} onClick={() => setSettings(true)}>
+          <Settings size={16} aria-hidden />
+        </IconButton>
       </div>
       <Worked named={named} />
       {settings && (
@@ -130,7 +133,7 @@ function Worked({ named }: { named: (project: string) => string }) {
       </section>
       <section aria-label={t('workspace.hours.days')} className="flex flex-col gap-2">
         <h2 className="text-base font-semibold">{t('workspace.hours.days')}</h2>
-        <div className="overflow-x-auto">
+        <Wide>
           <table className="w-full border-collapse text-sm">
             <thead className="text-left text-muted">
               <tr className="border-b border-line">
@@ -159,7 +162,7 @@ function Worked({ named }: { named: (project: string) => string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
       </section>
     </div>
   );
@@ -204,11 +207,11 @@ interface ComparedDay {
 
 const SHEETS = ['worked', 'sheets'];
 
-const STATES: Record<ComparedDay['state'], MessageKey> = {
-  before: 'workspace.sheets.state.before',
-  open: 'workspace.sheets.state.open',
-  same: 'workspace.sheets.state.same',
-  differs: 'workspace.sheets.state.differs',
+const STATES: Record<ComparedDay['state'], [MessageKey, State]> = {
+  before: ['workspace.sheets.state.before', 'off'],
+  open: ['workspace.sheets.state.open', 'busy'],
+  same: ['workspace.sheets.state.same', 'ok'],
+  differs: ['workspace.sheets.state.differs', 'warning'],
 };
 
 function useSheets() {
@@ -352,9 +355,13 @@ function SheetForm({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{t('workspace.sheets.projects')}</h3>
               {kind === 'clockify' && (
-                <Button disabled={save.isPending} onClick={() => save.mutate(true)}>
-                  {t('workspace.sheets.refresh')}
-                </Button>
+                <IconButton
+                  label={t('workspace.sheets.refresh')}
+                  disabled={save.isPending}
+                  onClick={() => save.mutate(true)}
+                >
+                  <RefreshCw size={16} aria-hidden />
+                </IconButton>
               )}
             </div>
             <table className="w-full border-collapse text-sm">
@@ -463,7 +470,7 @@ function Compared({ kind, sheet }: { kind: Kind; sheet: Sheet }) {
           {formatMonth(month)}: {t('workspace.hours.none')}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <Wide>
           <table className="w-full border-collapse text-sm">
             <thead className="text-left text-muted">
               <tr className="border-b border-line">
@@ -486,17 +493,17 @@ function Compared({ kind, sheet }: { kind: Kind; sheet: Sheet }) {
                     <td className={`${number} text-muted`}>
                       {each.others ? clock(each.others) : '·'}
                     </td>
-                    <td
-                      className={`${cell} ${day.state === 'differs' ? 'text-danger' : 'text-muted'}`}
-                    >
-                      {index === 0 && t(STATES[day.state])}
+                    <td className={cell}>
+                      {index === 0 && (
+                        <Status state={STATES[day.state][1]} label={t(STATES[day.state][0])} />
+                      )}
                     </td>
                   </tr>
                 )),
               )}
             </tbody>
           </table>
-        </div>
+        </Wide>
       )}
     </section>
   );
@@ -533,12 +540,17 @@ function SheetCard({ kind, sheets }: { kind: Kind; sheets: Sheets }) {
               <Button aria-pressed={comparing} onClick={() => setComparing(!comparing)}>
                 {t('workspace.sheets.compare')}
               </Button>
-              <Button onClick={() => setRemoving(true)}>{t('workspace.sheets.remove')}</Button>
+              <IconButton label={t('workspace.sheets.edit')} onClick={() => setEditing(true)}>
+                <Pencil size={16} aria-hidden />
+              </IconButton>
+              <IconButton label={t('workspace.sheets.remove')} onClick={() => setRemoving(true)}>
+                <Trash2 size={16} aria-hidden />
+              </IconButton>
             </>
           )}
-          <Button onClick={() => setEditing(true)}>
-            {t(sheet ? 'workspace.sheets.edit' : 'workspace.sheets.setUp')}
-          </Button>
+          {!sheet && (
+            <Button onClick={() => setEditing(true)}>{t('workspace.sheets.setUp')}</Button>
+          )}
         </div>
       </div>
       {sheet && (

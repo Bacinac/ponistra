@@ -33,7 +33,7 @@ test('an administrator sets the off-site copy, is told its bucket allows deletin
   serve({
     'GET /api/health': () => ({
       ...health,
-      offsite: { locked: 30, setting: saved ? setting : null },
+      offsite: { setting: saved ? setting : null },
     }),
     'PATCH /api/backups/offsite': async (request) => {
       sent.push(await request.json());
@@ -51,7 +51,6 @@ test('an administrator sets the off-site copy, is told its bucket allows deletin
   await screen.findByText(/Kopija izvan poslužitelja nije postavljena/);
   await user.click(screen.getByRole('button', { name: 'Postavi…' }));
   const form = screen.getByRole('dialog', { name: 'Kopija izvan poslužitelja' });
-  expect(form.textContent).toContain('najmanje 30 dana.');
   await user.type(within(form).getByLabelText('Adresa (S3 API)'), setting.endpoint);
   await user.type(within(form).getByLabelText('Spremnik (bucket)'), setting.bucket);
   await user.type(
@@ -72,8 +71,10 @@ test('an administrator sets the off-site copy, is told its bucket allows deletin
   expect(text).toContain('PONISTRA_OFFSITE_SECRET=secret-wxyz\n');
   await user.click(within(kit).getByRole('button', { name: 'Zatvori' }));
 
-  await screen.findByText('Spremnik dopušta brisanje', { exact: true });
-  screen.getByText(/Spremnik dopušta brisanje, pa kopiju.*najmanje 30 dana\./);
+  await screen.findByRole('img', { name: 'Spremnik dopušta brisanje' });
+  screen.getByText(
+    'Spremnik dopušta brisanje, pa kopiju može izbrisati i onaj tko preuzme poslužitelj.',
+  );
   await waitFor(() => screen.getByRole('button', { name: 'Promijeni…' }));
   expect(sent[1]).toEqual({
     endpoint: setting.endpoint,
@@ -94,7 +95,7 @@ test('the primary shows its standby, how far behind it is and why it is late', a
   serve({
     'GET /api/health': () => ({
       ...health,
-      offsite: { locked: 30, setting },
+      offsite: { setting },
       standby: {
         peer: '10.0.0.7:5432',
         database: { at: '2026-12-04T09:59:58Z', lag: 2, behind: 4096 },
@@ -125,7 +126,7 @@ test('the primary shows whether it holds the pair’s address and who does inste
   serve({
     'GET /api/health': () => ({
       ...health,
-      offsite: { locked: 30, setting },
+      offsite: { setting },
       standby: {
         peer: '10.0.0.7:5432',
         database: null,
@@ -167,7 +168,7 @@ test('the primary away from home tells what its return waits for and what the ol
   serve({
     'GET /api/health': () => ({
       ...health,
-      offsite: { locked: 30, setting },
+      offsite: { setting },
       standby: {
         peer: '10.0.0.7:5432',
         database: { at: '2026-12-04T09:59:58Z', lag: 2, behind: 0 },
@@ -220,7 +221,7 @@ test('the primary away from home tells what its return waits for and what the ol
 
 test('an installation without a peer shows no standby', async () => {
   serve({
-    'GET /api/health': () => ({ ...health, offsite: { locked: 30, setting }, standby: null }),
+    'GET /api/health': () => ({ ...health, offsite: { setting }, standby: null }),
   });
   open('/health', { is_admin: true });
   await screen.findByRole('heading', { name: 'Kopija izvan poslužitelja' });
@@ -235,7 +236,7 @@ test('a check that found the repository damaged is shown with the damage it name
         at: '2026-12-13T02:00:00Z',
         error: 'pack 084d696e: does not exist\n\nThe repository contains damaged pack files.',
       },
-      offsite: { locked: 30, setting },
+      offsite: { setting },
       standby: null,
     }),
   });

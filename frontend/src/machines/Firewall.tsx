@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Cancel, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
@@ -14,9 +14,9 @@ import {
   type Protocol,
   type RuleAction,
 } from './api';
-import { Fact, Facts, Failure, Loaded, Pill, table } from './parts';
+import { Fact, Facts, Failure, Loaded, table } from './parts';
 import { same } from '../same';
-import { Button, IconButton, Input, Select, Wide } from '../controls';
+import { Button, IconButton, Input, Select, Status, Wide } from '../controls';
 
 type Way = 'ingress' | 'egress';
 
@@ -30,9 +30,13 @@ export function Firewall({ guest }: { guest: string }) {
     <Headed
       heading={t('machine.firewall')}
       action={
-        <Button disabled={!firewall.data} onClick={() => setEditing(true)}>
-          {t('machine.firewall.edit')}
-        </Button>
+        <IconButton
+          disabled={!firewall.data}
+          onClick={() => setEditing(true)}
+          label={t('machine.firewall.edit')}
+        >
+          <Pencil size={16} aria-hidden />
+        </IconButton>
       }
     >
       <Loaded query={firewall}>{(data) => <FirewallParts firewall={data} />}</Loaded>
@@ -65,10 +69,15 @@ function FirewallParts({ firewall }: { firewall: FirewallData }) {
                   <span className="font-mono text-xs">
                     {nic.name} ({nic.network})
                   </span>
-                  <Pill tone={nic.attached ? 'ok' : 'bad'}>
-                    {t(nic.attached ? 'machine.firewall.attached' : 'machine.firewall.unattached')}
-                  </Pill>
-                  {nic.reason && <span className="text-xs text-muted">{nic.reason}</span>}
+                  <Status
+                    state={nic.attached ? 'ok' : 'critical'}
+                    label={[
+                      t(nic.attached ? 'machine.firewall.attached' : 'machine.firewall.unattached'),
+                      nic.reason,
+                    ]
+                      .filter(Boolean)
+                      .join(': ')}
+                  />
                 </li>
               ))}
             </ul>
@@ -259,9 +268,12 @@ function FirewallForm({
           </div>
         ))}
         <div>
-          <Button onClick={() => setRules({ ...rules, [way]: [...list, blank(way)] })}>
-            {t('machine.firewall.rule.add')}
-          </Button>
+          <IconButton
+            onClick={() => setRules({ ...rules, [way]: [...list, blank(way)] })}
+            label={t('machine.firewall.rule.add')}
+          >
+            <Plus size={16} aria-hidden />
+          </IconButton>
         </div>
       </fieldset>
     );

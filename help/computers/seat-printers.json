@@ -7,12 +7,11 @@
   "quiet": [
     "seat.printers.adding",
     "seat.printers.makingDefault",
-    "seat.printers.removing",
     "seat.printers.testing"
   ],
   "describes": {
     "frontend/src/seat/printers.tsx#PrintersPage": "561199d36e02",
-    "frontend/src/seat/printers.tsx#Installed": "722942e512d9",
+    "frontend/src/seat/printers.tsx#Installed": "99f665f4ec75",
     "frontend/src/seat/printers.tsx#Add": "937abb363d70"
   }
 }

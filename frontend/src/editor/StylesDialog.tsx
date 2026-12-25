@@ -27,7 +27,7 @@ import {
   type Style,
   type Styling,
 } from './styling';
-import { Button, Check, Input, OptionButton } from '../controls';
+import { Button, Check, IconButton, Input, OptionButton } from '../controls';
 
 const ALIGN_LABELS: Record<Alignment, MessageKey> = {
   left: 'command.alignLeft',
@@ -309,15 +309,14 @@ function FromDocument({
         <ul className="max-h-48 divide-y divide-line overflow-y-auto rounded border border-line">
           {others.map((result) => (
             <li key={result.id}>
-              <button
-                type="button"
+              <OptionButton
                 disabled={take.isPending}
                 onClick={() => take.mutate({ id: result.id, title: result.title })}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-hover"
+                className="text-sm"
               >
                 <KindIcon kind="document" decorative />
                 <span className="truncate">{result.title}</span>
-              </button>
+              </OptionButton>
             </li>
           ))}
         </ul>
@@ -462,18 +461,16 @@ export function StylesDialog({
             <ul className="flex flex-col gap-0.5 border-t border-line pt-2">{own.map(entry)}</ul>
           )}
           <div className="flex gap-1">
-            <Button onClick={add}>
+            <IconButton label={t('styles.new')} onClick={add}>
               <Plus size={16} aria-hidden />
-              {t('styles.new')}
-            </Button>
-            <Button
-              aria-label={t('styles.delete')}
-              title={t('styles.delete')}
+            </IconButton>
+            <IconButton
+              label={t('styles.delete')}
               disabled={shown === draft.styles[shown].kind}
               onClick={remove}
             >
               <Trash2 size={16} aria-hidden />
-            </Button>
+            </IconButton>
           </div>
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -483,11 +480,7 @@ export function StylesDialog({
       </div>
       {unnamed && <p className="text-sm text-danger">{t('styles.nameNeeded')}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          aria-pressed={choosing}
-          onClick={() => setChoosing(!choosing)}
-          className="aria-pressed:bg-selected"
-        >
+        <Button aria-pressed={choosing} onClick={() => setChoosing(!choosing)}>
           {t('styles.from')}
         </Button>
         <span className="ml-auto" />

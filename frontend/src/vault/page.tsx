@@ -68,7 +68,16 @@ import {
 import { exported, imported, Unreadable, type Filed, type Imported } from './transfer';
 import { useAi } from '../editor/runs';
 import { SearchField } from '../searchField';
-import { Button, IconButton, Input, Select, SideButton } from '../controls';
+import {
+  Button,
+  IconButton,
+  Input,
+  LinkButton,
+  RowOpener,
+  Select,
+  SideButton,
+  Status,
+} from '../controls';
 
 const BATCH = 1000;
 const ITEMS: Column = { name: 'items', initial: 448, min: 288, max: 768 };
@@ -192,15 +201,12 @@ function Locked({ vault }: { vault: VaultData }) {
         mode={mode}
         onOpened={(unlocked, how) => (how === 'code' ? setRenewing(unlocked) : unlock(unlocked))}
       />
-      <button
-        type="button"
-        onClick={() => {
-          setMode(mode === 'code' ? 'password' : 'code');
-        }}
-        className="self-start text-sm text-accent hover:underline"
+      <LinkButton
+        onClick={() => setMode(mode === 'code' ? 'password' : 'code')}
+        className="self-start text-sm"
       >
         {t(mode === 'code' ? 'vault.withPassword' : 'vault.forgot')}
-      </button>
+      </LinkButton>
       {vault.recovered && (
         <p className="text-sm text-muted">
           {t('vault.recoveredBy')}: {vault.recovered.by?.name ?? t('log.formerUser')},{' '}
@@ -208,17 +214,17 @@ function Locked({ vault }: { vault: VaultData }) {
         </p>
       )}
       <p className="text-sm text-muted">
-        {t(vault.recovery ? 'vault.recoverable' : 'vault.unrecoverable')}
+        {t('vault.recovery')}: {t(vault.recovery ? 'vault.recovery.on' : 'vault.recovery.off')}
       </p>
       {mode === 'code' && (
-        <button
-          type="button"
+        <Button
+          tone="danger"
           disabled={vault.last_holder}
           onClick={() => setRestart(true)}
-          className="self-start text-sm text-danger hover:underline disabled:opacity-40 disabled:no-underline"
+          className="self-start"
         >
           {t('vault.restart')}
-        </button>
+        </Button>
       )}
       {restarting.isError && (
         <p className="text-sm text-danger">{errorMessage(restarting.error, t)}</p>
@@ -664,9 +670,7 @@ function CollectionLink({
       <span className="min-w-0 flex-1 truncate">
         {collection.kind === 'personal' ? t('vault.mine') : collection.name}
       </span>
-      {!collection.key && (
-        <Clock size={14} role="img" aria-label={t('vault.pending')} className="shrink-0" />
-      )}
+      {!collection.key && <Status state="off" icon={Clock} label={t('vault.pending')} size={14} />}
       {!!collection.waiting && (
         <span
           title={t('vault.waiting')}
@@ -808,7 +812,6 @@ function Pending({ collection, unlocked }: { collection: Collection; unlocked: U
   if (collection.keyless && collection.role === 'own') {
     return (
       <div className="flex max-w-md flex-col gap-3">
-        <p className="text-sm">{t('vault.keyless')}</p>
         {first.isError && <p className="text-sm text-danger">{errorMessage(first.error, t)}</p>}
         <Button
           disabled={first.isPending}
@@ -1092,7 +1095,6 @@ function MoveDialog({
               ))}
             </Select>
           </label>
-          {leaving.length > 0 && <p className="text-sm text-muted">{t('vault.moveNote')}</p>}
           {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
           <div className="flex justify-end gap-2">
             <Cancel />
@@ -1168,11 +1170,7 @@ function Trash({
           const Icon = KIND_ICONS[item.secret.kind];
           return (
             <>
-              <button
-                type="button"
-                {...row.opener}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left"
-              >
+              <RowOpener opener={row.opener} className="gap-3">
                 <Icon size={18} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{item.secret.name}</span>
@@ -1181,7 +1179,7 @@ function Trash({
                     {formatDate(item.trashed_at!)}
                   </span>
                 </span>
-              </button>
+              </RowOpener>
               {!row.choosing && <ActionButtons actions={actionsOf([item])} />}
             </>
           );

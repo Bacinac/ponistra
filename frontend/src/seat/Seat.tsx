@@ -43,7 +43,7 @@ import { WindowsPage } from './windows';
 
 /** The machine's settings in the order the side lists them, each at `/settings/<path>`: the
  * taskbar and the machine's notifications open a page by its address. */
-export const SEAT_PAGES: {
+const SEAT_PAGES: {
   path: string;
   label: MessageKey;
   icon: LucideIcon;
@@ -83,7 +83,7 @@ export const SEAT_ROUTES: RouteObject[] = [
 /** The desktop's settings, and its screen while Ponistra does not answer or nobody sits at a
  * machine joined to one: the session opens it at `/` and leaves it for Ponistra once the network
  * says `ok` and someone signed in. */
-export function Seat() {
+function Seat() {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const status = useStatus();

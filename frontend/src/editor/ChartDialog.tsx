@@ -189,7 +189,6 @@ export function ChartDialog({
                 aria-pressed={each === kind}
                 title={t(CHART_LABELS[each])}
                 onClick={() => setKind(each)}
-                className="aria-pressed:bg-selected"
               >
                 <Icon size={16} aria-hidden />
                 {t(CHART_LABELS[each])}

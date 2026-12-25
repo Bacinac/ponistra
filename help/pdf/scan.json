@@ -14,8 +14,8 @@
     "scan.corner.bottomLeft"
   ],
   "describes": {
-    "frontend/src/scan.tsx#ScanDialog": "e478b9dc4dcc",
-    "frontend/src/scan.tsx#Outline": "7c82a8a66a08",
+    "frontend/src/scan.tsx#ScanDialog": "15c392c7fba4",
+    "frontend/src/scan.tsx#Outline": "c3d2de0f6c4c",
     "backend/apps/imports/scanned.py#corners": "35a0a8798e0a",
     "backend/apps/imports/scanned.py#made": "1a8320d258e2",
     "backend/apps/imports/scanned.py#scanned": "926e309a2519",

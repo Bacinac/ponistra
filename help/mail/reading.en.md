@@ -41,7 +41,7 @@ Outside images do not load until you allow it, as loading them can tell the send
 
 {t:mail.original} downloads the message as it arrived, as an `.eml` file. {t:mail.toDocuments} saves a copy, so later changes do not affect the message.
 
-If an invitation has been replaced by a newer one, the box shows: {t:mail.invitation.outdated} If the meeting is not in your calendars, it shows: {t:mail.invitation.notHeld} Above the content also stands a draft reply waiting on the message. A message you sent to colleagues shows [who opened it](help:mail/opened).
+If an invitation has been replaced by a newer one, the box carries a warning sign whose tooltip reads: {t:mail.invitation.outdated} If the meeting is not in your calendars, it carries a crossed-out calendar whose tooltip reads: {t:mail.invitation.notHeld} Above the content also stands a draft reply waiting on the message. A message you sent to colleagues shows [who opened it](help:mail/opened).
 
 Moving out of {t:mail.role.junk} with {t:mail.notJunk} returns the message to the inbox and removes the block that sent it there.
 

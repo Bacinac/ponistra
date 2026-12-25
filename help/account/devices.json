@@ -6,7 +6,7 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/devices.tsx#Devices": "b0b2bdb82dc0",
+    "frontend/src/devices.tsx#Devices": "eefa4fa41957",
     "frontend/src/devices.tsx#deviceName": "fba0d9112d52",
     "backend/apps/users/devices.py#mine": "981c6519329d",
     "backend/apps/users/devices.py#mine_one": "c938171c5556",

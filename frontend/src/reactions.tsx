@@ -1,5 +1,6 @@
 import { SmilePlus } from 'lucide-react';
 import { Suspense, useState, type ReactNode } from 'react';
+import { CountChip } from './controls';
 import { Modal } from './dialogs';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
@@ -15,7 +16,7 @@ export interface Reaction {
   mine: boolean;
 }
 
-export const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
+const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 
 /** The emoji a menu offers to react with: the usual ones at a glance, the rest one step away. */
 export function ReactionItems({
@@ -84,20 +85,16 @@ export function Reactions({
     <ul aria-label={t('reactions.list')} className="flex flex-wrap gap-1">
       {reactions.map((reaction) => (
         <li key={reaction.emoji}>
-          <button
-            type="button"
+          <CountChip
             aria-pressed={reaction.mine}
-            title={reaction.people.join(', ')}
+            aria-label={`${reaction.emoji} ${reaction.people.join(', ')}`}
+            count={formatNumber(reaction.people.length)}
+            tip={reaction.people.join(', ')}
             disabled={disabled || (reaction.mine && !onTake)}
             onClick={() => (reaction.mine ? onTake?.(reaction.emoji) : onGive(reaction.emoji))}
-            className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-sm leading-5 ${reaction.mine ? 'border-accent bg-selected' : 'border-line bg-raised hover:bg-hover'} disabled:cursor-default`}
           >
             <span aria-hidden>{reaction.emoji}</span>
-            <span className="sr-only">{`${reaction.emoji} ${reaction.people.join(', ')}`}</span>
-            <span aria-hidden className="text-xs text-muted">
-              {formatNumber(reaction.people.length)}
-            </span>
-          </button>
+          </CountChip>
         </li>
       ))}
     </ul>

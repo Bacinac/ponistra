@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { Headings, outlineStore } from '../tabs';
 import { useTitle } from '../title';
 import PdfView from './PdfView';
-import { IconButton } from '../controls';
+import { IconButton, Segmented, Wide } from '../controls';
 
 const ignored = () => {};
 
@@ -34,25 +34,18 @@ export function DevicePdfs({ files, onClose }: { files: File[]; onClose: () => v
       <div className="flex shrink-0 flex-col md:w-80 md:max-w-[35%]">
         <header className="flex items-center gap-1 px-2 pt-2 pb-1">
           {files.length > 1 ? (
-            <nav
-              className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
-              aria-label={t('device.files')}
-            >
-              {files.map((each, index) => (
-                <button
-                  key={`${index}:${each.name}`}
-                  type="button"
-                  aria-pressed={each === file}
-                  onClick={() => {
-                    setChosen(index);
-                    setParams({});
-                  }}
-                  className="max-w-48 shrink-0 truncate rounded-full px-3 py-1 text-sm text-muted aria-pressed:bg-selected aria-pressed:text-ink"
-                >
-                  {each.name}
-                </button>
-              ))}
-            </nav>
+            <Wide className="min-w-0 flex-1">
+              <Segmented
+                label={t('device.files')}
+                value={String(files.indexOf(file))}
+                options={files.map((each, index) => [String(index), each.name] as const)}
+                onChange={(index) => {
+                  setChosen(Number(index));
+                  setParams({});
+                }}
+                className="w-max"
+              />
+            </Wide>
           ) : (
             <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium">{file.name}</h1>
           )}

@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Deployment } from '../machines/contract';
-import { Fact, Facts, Pill, Problem, useFormats } from '../machines/parts';
+import { Fact, Facts, Problem, useFormats } from '../machines/parts';
 import type { Firmware, FirmwareDevice, Updates } from '../machines/contract';
 import { Page, Row, Unread, useAction, useSetting } from './rows';
-import { Button } from '../controls';
+import { Button, IconButton, Status, Tip } from '../controls';
 
 const UPDATES = ['seat', 'updates'] as const;
 const FIRMWARE = ['seat', 'firmware'] as const;
@@ -53,17 +53,17 @@ function UpdatesParts({ updates, pending }: { updates: Updates; pending: boolean
         heading={t('seat.updates.image')}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={busy}
-              onClick={() => start.mutate({ path: 'updates/check', body: {} })}
-            >
-              <RefreshCw
-                size={16}
-                aria-hidden
-                className={running && job.action === 'check' ? 'animate-spin' : ''}
-              />
-              {t('machine.image.check')}
-            </Button>
+            {running && job.action === 'check' ? (
+              <Status state="busy" label={t('machine.image.check')} />
+            ) : (
+              <IconButton
+                disabled={busy}
+                onClick={() => start.mutate({ path: 'updates/check', body: {} })}
+                label={t('machine.image.check')}
+              >
+                <RefreshCw size={16} aria-hidden />
+              </IconButton>
+            )}
             {newer && (
               <Button
                 tone="primary"
@@ -108,15 +108,20 @@ function JobLine({
   const running = !job.finished_at;
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
-      <Pill tone={job.error ? 'bad' : running ? 'quiet' : 'ok'}>
-        {t(running ? 'machine.job.running' : job.error ? 'machine.job.error' : 'machine.job.ok')}
-      </Pill>
+      <Status
+        state={running ? 'busy' : job.error ? 'critical' : 'ok'}
+        label={[
+          t(running ? 'machine.job.running' : job.error ? 'machine.job.error' : 'machine.job.ok'),
+          job.error,
+        ]
+          .filter(Boolean)
+          .join(': ')}
+      />
       <span>{action}</span>
       <span className="text-muted">
         {format.date(job.started_at)}
         {job.finished_at && ` – ${format.date(job.finished_at)}`}
       </span>
-      {job.error && <span className="text-danger">{job.error}</span>}
     </p>
   );
 }
@@ -133,14 +138,17 @@ function FirmwareParts({ firmware }: { firmware: Firmware }) {
       icon={CircuitBoard}
       heading={t('seat.firmware')}
       action={
-        <Button disabled={busy} onClick={() => check.mutate({ path: 'firmware/check', body: {} })}>
-          <RefreshCw
-            size={16}
-            aria-hidden
-            className={running && job.action === 'check' ? 'animate-spin' : ''}
-          />
-          {t('machine.image.check')}
-        </Button>
+        running && job.action === 'check' ? (
+          <Status state="busy" label={t('machine.image.check')} />
+        ) : (
+          <IconButton
+            disabled={busy}
+            onClick={() => check.mutate({ path: 'firmware/check', body: {} })}
+            label={t('machine.image.check')}
+          >
+            <RefreshCw size={16} aria-hidden />
+          </IconButton>
+        )
       }
     >
       {job && <JobLine job={job} action={t(`seat.firmware.job.${job.action}`)} />}
@@ -186,9 +194,13 @@ function FirmwareRow({
       state={device.version}
       marks={
         device.pending ? (
-          <Pill tone="quiet">{t('seat.firmware.pending')}</Pill>
+          <Status state="busy" label={t('seat.firmware.pending')} />
         ) : (
-          device.update && <Pill tone="ok">{t('seat.firmware.available')}</Pill>
+          device.update && (
+            <Tip text={t('seat.firmware.available')}>
+              <Download aria-hidden size={16} className="text-accent" />
+            </Tip>
+          )
         )
       }
       open={open}

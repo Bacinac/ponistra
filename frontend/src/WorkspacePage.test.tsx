@@ -203,7 +203,7 @@ test('a workspace that does not answer is shown as it last was, and words for it
   expect(await within(alpha).findByText('Novi izvoz')).toBeTruthy();
   expect(within(alpha).getByText('Čeka radni prostor')).toBeTruthy();
   const said = (await screen.findByText(/i slike/)).closest('li')!;
-  expect(said.textContent).toContain('Čeka radni prostor');
+  within(said).getByRole('img', { name: 'Čeka radni prostor' });
   await user.click(within(said).getByRole('button', { name: 'Povuci poruku' }));
   expect(asked).toEqual([{ kind: 'cancel', text: '8' }]);
 });
@@ -438,7 +438,7 @@ test('what an older copy of the workspace lacks is shown read-only among the tur
   const { user } = open('/workspace', OWNER);
   const project = await screen.findByRole('region', { name: 'Alpha' });
   const row = within(project).getByRole('button', { name: /Izvoz slika/ });
-  within(row).getByText('Nije u radnom prostoru');
+  within(row).getByRole('img', { name: 'Nije u radnom prostoru' });
   await user.click(row);
   const chat = screen.getByRole('region', { name: 'Razgovor' });
   const said = (await within(chat).findByText('izvezi slike')).closest('li')!;
@@ -468,7 +468,7 @@ test('an earlier chat is read here, and so is one at work', async () => {
   const chat = screen.getByRole('region', { name: 'Razgovor' });
   await within(chat).findByRole('heading', { name: /Popravak izvoza/ });
   const busy = screen.getByRole('button', { name: /Nova tablica/ });
-  within(busy).getByText('Gotov');
+  within(busy).getByRole('img', { name: 'Gotov' });
   await user.click(busy);
   await within(chat).findByRole('heading', { name: /Nova tablica/ });
 });
@@ -490,9 +490,9 @@ test('a round shows what each of its chats is doing and is started from here', a
   const round = await screen.findByRole('region', { name: /^Krug / });
   const row = (name: RegExp) => within(round).getByRole('button', { name });
   within(row(/Plan kruga/)).getByText('Koordinator');
-  within(row(/Plan kruga/)).getByText('Gotov');
-  within(row(/Kod → Krugovi/)).getByText('Radi');
-  expect(within(row(/Grupe u panelu/)).getByText('Čeka vas').title).toBe('input needed');
+  within(row(/Plan kruga/)).getByRole('img', { name: 'Gotov' });
+  within(row(/Kod → Krugovi/)).getByRole('img', { name: 'Radi' });
+  within(row(/Grupe u panelu/)).getByRole('img', { name: 'Čeka vas: input needed' });
   expect(within(round).queryByRole('button', { name: /Pomoćnici e2e/ })).toBeNull();
   const unsent = within(round).getByText(/Pomoćnici e2e/, { selector: 'summary span' });
   await user.click(unsent);
@@ -736,7 +736,9 @@ test('a round with a chat cut short is not finished: the chat shows so and no pu
   });
   open('/workspace', OWNER);
   const round = await screen.findByRole('region', { name: /^Krug / });
-  within(within(round).getByRole('button', { name: /Grupe u panelu/ })).getByText('Prekinut');
+  within(within(round).getByRole('button', { name: /Grupe u panelu/ })).getByRole('img', {
+    name: 'Prekinut',
+  });
   expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
 });
 
@@ -763,9 +765,9 @@ test('a chat of a round at rest shows what it reported, and one that did not rep
   const round = await screen.findByRole('region', { name: /^Krug / });
   const asking = within(round).getByRole('button', { name: /Kod → Krugovi/ });
   const silent = within(round).getByRole('button', { name: /Grupe u panelu/ });
-  within(asking).getByText('Čeka vas');
+  within(asking).getByRole('img', { name: 'Čeka vas' });
   within(asking).getByText('Koja grana?');
-  within(silent).getByText('Nije javio');
+  within(silent).getByRole('img', { name: 'Nije javio' });
   expect(within(round).queryByRole('button', { name: 'Pushaj' })).toBeNull();
 });
 
@@ -967,7 +969,7 @@ test('a chat compacting shows how far it has come on the usual length of a compa
   const { user } = open('/workspace', OWNER);
   const alpha = await screen.findByRole('region', { name: 'Alpha' });
   const row = within(alpha).getByRole('button', { name: /Nova tablica/ });
-  expect(within(row).getByText('Sažima')).toBeTruthy();
+  within(row).getByRole('img', { name: 'Sažima' });
   const bar = within(row).getByRole('progressbar', { name: 'Sažima' });
   expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(50);
   expect(within(row).getByText(/^0:3\d \/ 1:00$/)).toBeTruthy();
@@ -1635,7 +1637,8 @@ test('a code block and a whole answer are copied from the conversation', async (
   });
   const { user } = open('/workspace', OWNER);
   const chat = await screen.findByRole('region', { name: 'Razgovor' });
-  const block = (await within(chat).findByText(command)).closest('div') as HTMLElement;
+  const block = (await within(chat).findByText(command)).closest('pre')?.parentElement
+    ?.parentElement as HTMLElement;
   await user.click(within(block).getByRole('button', { name: 'Kopiraj' }));
   expect(await navigator.clipboard.readText()).toBe(command);
   within(block).getByRole('button', { name: 'Kopirano' });
@@ -1942,8 +1945,8 @@ test('what was asked of a chat stands at its foot until it is carried out', asyn
   });
   open('/workspace', OWNER);
   const chat = await screen.findByRole('region', { name: 'Razgovor' });
-  within(await within(chat).findByText(/^hej/)).getByText('Poslano');
-  within(within(chat).getByText(/^objedini sam od sebe/)).getByText('Preuzeto');
+  within(await within(chat).findByText(/^hej/)).getByRole('img', { name: 'Poslano' });
+  within(within(chat).getByText(/^objedini sam od sebe/)).getByRole('img', { name: 'Preuzeto' });
 });
 
 test('words sent to a working chat stay in the conversation until it reads them', async () => {
@@ -1983,12 +1986,12 @@ test('words sent to a working chat stay in the conversation until it reads them'
   open('/workspace', OWNER);
   const chat = await screen.findByRole('region', { name: 'Razgovor' });
   const unread = (await within(chat).findByText(/^pogledaj i ovo/)).closest('li')!;
-  within(unread).getByText('Čeka da je agent pročita');
+  within(unread).getByRole('img', { name: 'Čeka da je agent pročita' });
   within(unread).getByText('Slika: 1');
   expect(within(chat).getAllByText(/^nastavi: tablice/)).toHaveLength(1);
   expect(within(chat).queryByText(/Tablice/)).toBeNull();
   expect(within(chat).queryByText(/prije stranice/)).toBeNull();
-  expect(within(chat).getAllByText('Čeka da je agent pročita')).toHaveLength(1);
+  expect(within(chat).getAllByRole('img', { name: 'Čeka da je agent pročita' })).toHaveLength(1);
 });
 
 test('a later user turn retires old delivery notices but keeps the queue and fresh failures', async () => {
@@ -2009,7 +2012,7 @@ test('a later user turn retires old delivery notices but keeps the queue and fre
   const chat = within(await screen.findByRole('region', { name: 'Razgovor' }));
   await chat.findByText('Krug je otvoren.');
   await chat.findByText(/^još čeka/);
-  chat.getByText('Pogon nije instaliran u radnom prostoru.');
+  chat.getByRole('img', { name: 'Pogon nije instaliran u radnom prostoru.' });
   expect(chat.queryByText(/^stari ispis|^stara greška/)).toBeNull();
 });
 
@@ -2085,7 +2088,7 @@ test('words the chat has not read are withdrawn into the field, or say it read t
     .getByText(/^već pročitano/)
     .closest('li')!;
   await user.click(within(read).getByRole('button', { name: 'Povuci poruku' }));
-  await within(read).findByText('Agent je poruku već pročitao.');
+  await within(read).findByRole('img', { name: 'Agent je poruku već pročitao.' });
   expect(field.value).toBe('prvi dio\n\ni ovo');
 });
 

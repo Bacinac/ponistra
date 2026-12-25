@@ -34,7 +34,7 @@ export const HEADER = 28;
 const BETWEEN = 24;
 const NOTES_GAP = 12;
 /** The speaker notes under a slide start below their label, and end with a margin. */
-export const NOTES_LABEL = 32;
+const NOTES_LABEL = 32;
 const NOTES_SIDE = 16;
 const NOTES_END = 12;
 
@@ -95,7 +95,7 @@ export interface LaidBox extends Frame {
   over: boolean;
 }
 
-export interface LaidSlide {
+interface LaidSlide {
   /** Where the slide shows, in px from the deck's top. */
   top: number;
   hidden: boolean;
@@ -362,7 +362,7 @@ function dealt(view: EditorView, template: Template, fittings: Map<string, Fitti
 /** A box of a slide as a PowerPoint file keeps it, in cm from the slide's top left corner: where
  * it is and how its text shows, and where each of its blocks shows, by the block's place in the
  * tab's text. */
-export interface MeasuredBox {
+interface MeasuredBox {
   key: string;
   role: Role;
   own: boolean;
@@ -463,7 +463,7 @@ interface Dealing {
   decorations: DecorationSet;
 }
 
-export const deckKey = new PluginKey<Dealing>('deck');
+const deckKey = new PluginKey<Dealing>('deck');
 
 type Meta = { template: Template | null } | { deck: Deck };
 

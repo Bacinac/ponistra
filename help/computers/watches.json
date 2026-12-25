@@ -18,8 +18,8 @@
     "watches.add"
   ],
   "describes": {
-    "frontend/src/watches/page.tsx#WatchList": "392310f6d6a1",
-    "frontend/src/watches/form.tsx#WatchDialog": "7b6966accd0d",
+    "frontend/src/watches/page.tsx#WatchList": "b4c3379aa574",
+    "frontend/src/watches/form.tsx#WatchDialog": "526bdc507f3d",
     "backend/apps/watches/checks.py#asked": "730a909e5cf5",
     "backend/apps/watches/follow.py#answered": "f4f0cd26331d",
     "backend/apps/watches/state.py#silent": "b0c3ce40fa70",

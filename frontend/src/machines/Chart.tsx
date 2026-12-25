@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { CHART_COLORS, onScreen } from '../editor/colors';
 import { useI18n } from '../i18n';
 
-export interface Series {
+interface Series {
   label: string;
   /** One value per time, `null` where nobody measured it: the line breaks there. */
   values: (number | null)[];

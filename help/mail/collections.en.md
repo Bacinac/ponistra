@@ -24,13 +24,13 @@ A collection gathers the messages you choose, such as bills, files their attachm
 
 ### The months
 
-Below each collection stand its last 13 months. Beside a month stands how many messages were {t:collections.kept}, how many are {t:collections.waiting} to be read, how many were {t:collections.passed} and how many were {t:collections.missed}, and whether the month was sent, is waiting among your drafts or when it will go.
+Below each collection stand its last 13 months. Beside a month stands how many messages were {t:collections.kept}, how many are {t:collections.waiting} to be read, how many were {t:collections.passed} and how many were {t:collections.missed}, and the month's state icon, whose name in the tooltip says whether it was sent, is waiting among your drafts or when it will go.
 
 1. Press the folder icon beside a month to open its files, or {t:collections.openFolder} beside the collection's name for the whole collection.
 2. Press {t:collections.recap} beside the collection's name to open the table of all its months.
 3. Press {t:collections.sendNow} for a month that is {t:collections.notSent}.
 4. Press {t:collections.sendAgain} and confirm to send a month already sent once more, with all that is now in its folder. While the message is being made, the month shows {t:collections.sending}.
-5. Press a month to see its items: the date, the supplier, the amount and the amount in the collection's currency. A bill without a file shows {t:collections.unfiled}, and pressing it opens the message.
+5. Press a month to see its items: the date, the supplier, the amount and the amount in the collection's currency. A bill without a file shows the warning {t:collections.unfiled}, and the {t:mail.text} icon beside it opens the message.
 6. If your bank charged a different amount, enter it in the {t:collections.converted} field beside the item and press Enter. The amount then shows {t:collections.byHand}. Clear it to go back to the amount by the rate.
 
 ### Adding a file by hand
