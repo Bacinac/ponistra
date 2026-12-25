@@ -825,7 +825,7 @@ function StatusLine({ project }: { project: Project }) {
 }
 
 const ROW =
-  'block w-full min-w-0 rounded-xl px-2 py-2 text-left hover:bg-hover disabled:text-muted disabled:hover:bg-transparent';
+  'w-full min-w-0 rounded-xl px-2 py-2 text-left hover:bg-hover disabled:text-muted disabled:hover:bg-transparent';
 
 /** A chat as two lines: its title with its state and time in columns of their own, which every
  * row keeps, and below it what else is known of it. */
@@ -848,7 +848,7 @@ function Line({
     ? { label: t('workspace.state.compacting'), status: 'busy' as const, icon: undefined }
     : state;
   return (
-    <>
+    <span className="flex min-w-0 flex-1 flex-col">
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
         {shown && <Status state={shown.status} label={shown.label} icon={shown.icon} size={14} />}
@@ -860,7 +860,7 @@ function Line({
         <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted">{meta}</span>
       )}
       {compaction && <Compacting compaction={compaction} />}
-    </>
+    </span>
   );
 }
 
