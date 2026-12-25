@@ -7,9 +7,10 @@ the calling agent can supply paraphrases. No records are sent to a model.
 import re
 from collections import defaultdict
 from functools import reduce
+from math import log1p
 from operator import and_, or_
 
-from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db import connection
 from django.db.models import F, Q
 
@@ -18,18 +19,45 @@ from apps.search.text import CONFIG, OPERATORS
 from .models import Link
 
 CONCEPTS = (
-    "backup backups sigurnosna kopija pričuva",
+    "backup backups sigurnosna kopija",
+    "standby failover pričuva pričuvni",
+    "replica replication replicating replikacija",
+    "switchover takeover handover preuzimanje prepušta prebacivanje",
+    "shutdown poweroff gašenje gasi ugasiti",
+    "parallel concurrent concurrency paralelni istodobni istovremeno",
+    "workspace workspaces radnog prostora radni prostor",
+    "build building compile compilation izgraditi izgradnja izrada sastaviti",
+    "image images slika slike",
+    "engine engines pogon pogoni",
+    "session sessions sesija razgovor razgovori chat chats",
+    "gate check checks checking provjera provjeru provjeriti provjerava",
+    "push pushes send sending slanje slanja poslati",
+    "job jobs background pozadinski",
+    "worker workers radnik radnici radnika",
+    "thread threads dretva dretve",
+    "task tasks zadatak zadaci zadatke",
+    "process processes proces procesi procesa",
+    "machine machines computer računalo stroj strojevi",
+    "fault faults alert alerts upozorenje kvar kvarovi",
+    "install installation installing instalacija instalirati",
+    "limit limits restriction restrictions ograničenja ograničava",
+    "run running start pokrenuti pokreće pokretati",
+    "migration migrations migracija",
+    "connection connectivity connect veza povezivanje spajanje",
+    "call calls poziv pozivi",
+    "interruption interrupt disconnect prekid prekinuti prekida",
+    "update updates updating ažuriranje nadogradnja",
     "restore restoring recovery recover vraćanje vratiti vrati obnova obnoviti oporavak",
     "database databases baza db",
     "storage pohrana spremište",
     "server servers poslužitelj poslužitelji",
     "container containers spremnik spremnici kontejner",
     "restart reboot ponovo ponovno pokreni pokretanje",
-    "deploy deployment release rollout izdanje izdaje izdati objava isporuka",
+    "deploy deployment release rollout izdanje izdanja izdaje izdati objava isporuka",
     "production produkcija",
     "test tests testing testiranje testovi",
     "browser browsers preglednik",
-    "error errors failure failures bug bugs greška pogreška kvar",
+    "error errors failure failures bug bugs greška pogreška",
     "password passwords passphrase lozinka zaporka",
     "login signin prijava prijaviti",
     "permission permissions access pristup dopuštenje ovlasti dozvola",
@@ -41,9 +69,9 @@ CONCEPTS = (
     "folder folders directory directories mapa direktorij",
     "file files datoteka",
     "email mail pošta",
-    "message messages poruka",
+    "message messages poruka poruke",
     "calendar kalendar",
-    "meeting meetings sastanak sastanci",
+    "meeting meetings sastanak sastanci sastanku",
     "invoice invoices račun računi",
     "customer customers client clients kupac kupci klijent",
     "user users korisnik korisnici",
@@ -74,7 +102,7 @@ def _concepts(query, *, partial=False):
             terms -= group
     if partial:
         clauses.extend(SearchQuery(term, config=CONFIG) for term in sorted(terms) if len(term) > 3)
-        return reduce(or_, clauses) if clauses else None
+        return clauses[:12]
     if not clauses:
         return None
     if terms:
@@ -89,6 +117,42 @@ def _ranked(given, asked):
         .order_by("-relevance", "name", "pk")
         .values_list("pk", flat=True)
     )
+
+
+def _partial(given, clauses, minimum):
+    """Reward independent matches and rare terms, counting synonyms only once."""
+    heading = SearchVector("name", "hook", config=CONFIG)
+    identifier = SearchVector("name", config=CONFIG)
+    columns = {
+        f"score_{i}": SearchRank(F("words"), clause)
+        + 10 * SearchRank(heading, clause)
+        + 50 * SearchRank(identifier, clause)
+        for i, clause in enumerate(clauses)
+    }
+    rows = list(
+        given.filter(words=reduce(or_, clauses))
+        .annotate(**columns)
+        .order_by("name", "pk")
+        .values_list("pk", *columns)
+    )
+    if not rows:
+        return []
+    weights = [
+        log1p(len(rows) / (1 + sum(row[i] > 0 for row in rows))) for i in range(1, len(clauses) + 1)
+    ]
+
+    def score(row):
+        return sum(
+            weight * (1 + min(value, 6))
+            for weight, value in zip(weights, row[1:], strict=True)
+            if value > 0
+        )
+
+    return [
+        row[0]
+        for row in sorted(rows, key=score, reverse=True)
+        if sum(value > 0 for value in row[1:]) >= minimum
+    ]
 
 
 def _aliases(given, query):
@@ -155,11 +219,18 @@ def matching(given, query: str, related: list[str] | None = None):
             expanded = reduce(or_, alternatives)
             fuse(_ranked(given, expanded), 0.8)
             asked |= expanded
-    if not scores and not OPERATORS.search(query) and len(query.split()) > 1:
+    if (
+        (not scores or len(query.split()) >= 4)
+        and not OPERATORS.search(query)
+        and len(query.split()) > 1
+    ):
         partial = _concepts(query, partial=True)
-        if partial is not None:
-            fuse(_ranked(given, partial), 0.4)
-            asked |= partial
+        if partial:
+            candidates = _partial(given, partial, 2 if scores else 1)
+            if scores:
+                candidates = candidates[:5]
+            fuse(candidates, 0.4)
+            asked |= reduce(or_, partial)
     return dict(sorted(scores.items(), key=lambda hit: -hit[1])), asked
 
 

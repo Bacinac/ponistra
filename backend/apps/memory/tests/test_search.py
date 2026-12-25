@@ -99,3 +99,14 @@ def test_natural_language_task_can_match_just_the_topic(owner, scopes):
     release = _fact(owner, project, "instructions", "Production release procedure")
     _fact(owner, project, "other", "An unrelated subject")
     assert list(matching_weights(project.records.all(), "Kako se izdaje Ponistra?")) == [release.pk]
+
+
+def test_concept_ranking_rewards_independent_terms_and_identifiers(owner, scopes):
+    _, project = scopes
+    _fact(owner, project, "worker-pool", "Browser workers run in parallel.")
+    for i in range(8):
+        _fact(owner, project, f"browser-{i}", "Browser configuration " * 20)
+    hits = found(
+        owner, None, "Koliko radnika podržava preglednik tijekom provjere?", project.key, 5
+    )
+    assert hits[0]["name"] == "worker-pool"
