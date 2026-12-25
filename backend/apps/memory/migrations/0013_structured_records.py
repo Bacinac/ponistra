@@ -68,7 +68,10 @@ class Migration(migrations.Migration):
             name='kind',
             field=models.CharField(choices=[('host', 'Host'), ('guest', 'Guest'), ('binding', 'Binding'), ('project', 'Project')], max_length=7),
         ),
+        # Flush deferred foreign keys before altering the populated tables in either direction.
+        migrations.RunSQL("SET CONSTRAINTS ALL IMMEDIATE", "SET CONSTRAINTS ALL DEFERRED"),
         migrations.RunPython(normalize, restore),
+        migrations.RunSQL("SET CONSTRAINTS ALL DEFERRED", "SET CONSTRAINTS ALL IMMEDIATE"),
         migrations.AddConstraint(
             model_name='record',
             constraint=models.CheckConstraint(condition=models.Q(('state__in', ['verified', 'unverified', 'obsolete'])), name='memory_valid_state'),
