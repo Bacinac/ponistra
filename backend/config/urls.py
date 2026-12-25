@@ -259,6 +259,7 @@ urlpatterns = [
     path("api/workspace/held/<str:folder>/<str:token>/shown/<str:part>", workspace.held_part),
     path("api/workspace/changed", workspace.changed),
     path("api/workspace/agent", workspace.agent),
+    path("api/workspace/context", workspace.context),
     path("api/workspace/worked", workspace.worked),
     path("api/workspace/hours", workspace.hours),
     path("api/workspace/spend", workspace.spend),

@@ -8,7 +8,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 
 1. Povežite agenta s Ponistrom (vidi [Povezivanje vanjskog agenta](help:agents/connecting)).
 2. Agent koji čita datoteke, poput Claude Codea, Codexa ili Antigravityja, upute projekta nalazi u mapi projekta i ne traži ništa.
-3. Agent koji ne čita mapu projekta traži upute alatom `memory_prompt`, s ključem projekta, alatom za koji su pisane (`claude`, `codex` ili `antigravity`) i brojem tokena koliko smije potrošiti. U polju `query` može navesti ključne riječi zadatka. Tada se u kazalu prikazuju samo povezane teme i činjenice, poredane prema podudarnosti. Obvezna pravila ostaju cijela. Pravila na temu tada dobiva kao popis sažetaka i čita ih alatom `memory_read`.
+3. Agent koji ne čita mapu projekta traži upute alatom `memory_prompt`, s ključem projekta, alatom za koji su pisane (`claude`, `codex` ili `antigravity`) i brojem tokena koliko smije potrošiti. U polju `query` može navesti ključne riječi zadatka. Tada se u kazalu prikazuju samo povezane teme i činjenice, poredane prema podudarnosti. Obvezna pravila ostaju cijela. Pravila na temu tada dobiva kao popis sažetaka i čita ih alatom `memory_read`. Polje `selection` prikazuje razlog odabira ili izostavljanja svakog dostupnog zapisa. Priprema sadržaja ne potvrđuje da ga je pogon učitao.
 
 ### Vještine
 
@@ -20,7 +20,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 
 ### Traženje i čitanje zapisa
 
-1. Agent alatom `memory_search` traži zapise po riječima, u cijeloj memoriji ili u jednom projektu. Alatom `memory_health` provjerava nedostaju li sažeci, ponavljaju li se sažeci ili imena vještina i vode li poveznice do zapisa. Provjera obuhvaća dostupne aktivne zapise projekta, domaćina i opće upute. Ne mijenja zapise ni njihov poredak.
+1. Agent alatom `memory_search` traži zapise po riječima, u cijeloj memoriji ili u jednom projektu. Alatom `memory_health` provjerava nedostaju li sažeci, ponavljaju li se sažeci ili imena vještina i vode li poveznice do zapisa. Provjera obuhvaća dostupne aktivne zapise projekta, domaćina i opće upute. Ne mijenja zapise ni njihov poredak. Uz naziv i tekst pretražuju se povezani pojmovi na hrvatskom i engleskom. Polje `related` prima do pet prijevoda ili preformuliranih upita.
 2. Svaki pogodak nosi projekt, ime, redak iz kazala i odlomak u kojem su riječi nađene.
 3. Cijeli zapis agent čita alatom `memory_read`, po projektu i imenu. Poveznica može sadržavati ime zapisa, oznaku `projekt/ime` ili naziv objavljene vještine u istom projektu. Agent vidi cilj samo ako ga smije čitati.
 
@@ -42,14 +42,16 @@ Obrazac ima polja:
 - {t:memory.records.hook}: jedan redak od najviše 300 znakova, a vještine od najviše 1.024.
 - {t:memory.records.body}, {t:memory.records.why} i {t:memory.records.how}. Pravilo se piše u zapovjednom načinu i mora imati razlog; vještina ne mora.
 - {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, a za uvezeni zapis {t:memory.origin.import}), {t:memory.records.saidOn} i {t:memory.records.cause}: tko je zapis odlučio, kojeg dana i nakon čega (incident, sesija).
-- {t:memory.records.priority}: od -100 do 100; viši stoji ranije. Pravila s prioritetom 100 su tvrde granice, od 50 radna pravila, ostala su dodatna.
+- {t:memory.records.priority} za pravila može biti {t:memory.level.mandatory}, {t:memory.level.standard} ili {t:memory.level.preference}.
+- {t:memory.records.kind} može biti {t:memory.kind.reference}, {t:memory.kind.trap}, {t:memory.kind.decision} ili {t:memory.kind.measurement}.
+- Zapis s oznakom {t:memory.state.verified} dostupan je svojim čitateljima. Zapisi s oznakama {t:memory.state.unverified} i {t:memory.state.obsolete} izostavljaju se iz pretraživanja i uputa.
 
 ### Upis zapisa
 
-1. Agent alatom `memory_write` upisuje činjenicu u opće upute, domaćina ili projekt, s imenom, retkom za kazalo i tekstom, a porijeklo u poljima `origin` (`owner` kad je odlučio korisnik, `agent` kad je agent sam našao), `said_on` i `cause`.
+1. Agent piše zapis na engleskom alatom `memory_write`. Za činjenicu navodi izvor u polju `cause` i točan izvadak iz datoteke zadnje predaje koda ili rezultata alata u polju `evidence`. Bez dokaza nova se činjenica sprema kao neprovjerena i ne prikazuje agentima.
 2. Zapis istog imena se mijenja, a prethodno stanje ostaje kao revizija.
-3. Datoteke uputa tog projekta odmah se pišu ponovno.
-4. Pravilo agent upisuje istim alatom, s razlogom i načinom učitavanja, ali ono se ne upisuje odmah: postaje prijedlog na kartici [Memorija agenta](help:agents/memory), a vlasnik dobiva obavijest s gumbima za prihvaćanje i odbijanje.
+3. Za provjereni zapis Ponistra osvježava objavljene upute.
+4. Za već donesenu odluku agent u `evidence` prenosi posljednju poruku vlasnika. Radni prostor uspoređuje poruku s razgovorom, a Claude Code zasebno provjerava značenje. Potvrđena radna pravila i preferencije bez sukoba upisuju se automatski. Obvezne granice, zamjene, izmjene priloženih datoteka i neriješene odluke prikazuju se na kartici [Memorija agenta](help:agents/memory).
 
 ### Uklanjanje zapisa
 
@@ -99,20 +101,20 @@ Od plana datoteke nose samo naslov i adresu ploče plana projekta te da se stanj
 
 Tajni zapisi nikad ne ulaze u datoteke. Zapis dodijeljen pojedinim agentima dobivaju samo ti agenti, i to samo kroz alate. Zamijenjeni zapis i zapis kojemu je istekla valjanost ne ulaze nigdje.
 
-Svaki zapis ulazi istim putem, upisao ga agent, vlasnik u obrascu ili rastavljanje uvezenih uputa, i prolazi istu provjeru, bez modela. Porijeklo, odnosno tko je zapis odlučio, kojeg dana i nakon čega, stoji samo u svojim poljima. Datum u sažetku ili u tekstu pravila odbija se, kao i rečenica o tome tko je što rekao ili tražio bilo gdje u tekstu (primjerice „Ivo je rekao”, „korisnik tražio”, „(Ivo 12.11.)”). Tekst unutar oznake koda se ne provjerava.
+Svaki zapis ulazi istim putem, upisao ga agent, vlasnik u obrascu ili rastavljanje uvezenih uputa, i prolazi istu provjeru. Porijeklo, odnosno tko je zapis odlučio, kojeg dana i nakon čega, stoji samo u svojim poljima. Datum u sažetku ili u tekstu pravila odbija se, kao i rečenica o tome tko je što rekao ili tražio bilo gdje u tekstu (primjerice „Ivo je rekao”, „korisnik tražio”, „(Ivo 12.11.)”). Tekst unutar oznake koda se ne provjerava.
 
 Upis kroz `memory_write` provjerava postoji li zapis sa sličnim retkom za kazalo. Ako postoji, upis se odbija s imenima sličnih zapisa, pa agent mijenja postojeći ili izričito kaže da je zapis nov. Zapis može nositi ključ koraka plana kojemu pripada i ime zapisa koji zamjenjuje, kao `opseg/ime` kad stoji u drugom opsegu, ili popis takvih imena kad zamjenjuje više njih.
 
 ## Ograničenja
 
-Pravilo, i novo i izmijenjeno i uklonjeno, ulazi u bazu tek kad vlasnik prihvati prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred i način učitavanja te osjetljivost, prioritet i porijeklo kad nisu uobičajeni (interno, 0, vlasnik). Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi. Ime vještine ima najviše 64 znaka, a njezine datoteke su najviše 64 teksta od ukupno najviše 1 MB, svaki najviše četiri mape duboko u mapi vještine.
+Zahtjev koji treba odluku postaje prijedlog. Prijedlog pokazuje kako bi zapis izgledao, uz razred i način učitavanja te osjetljivost, prioritet i porijeklo kad nisu uobičajeni (interno, 0, vlasnik). Prihvaćeni prijedlog upisuje se samo ako se zapis u međuvremenu nije promijenio; inače zastarijeva. Povratom se vraća stanje prije prijedloga, opet samo dok je zapis onakav kakvim ga je prijedlog ostavio. Novi zapis može se upisati u svaki opseg, i u onaj čije se upute još ne izdaju iz baze; tada se nalazi pretragom i čeka da se izdavanje uključi. Zapis uvezen iz datoteke u takvom opsegu ne mijenja se i ne uklanja dok ga datoteke čuvaju, jer bi ga sljedeći uvoz prepisao. Upute uvezene u cjelini ne mijenjaju se kao zapis dok se ne rastave. Datoteke i skillovi koji ostaju na računalu pišu se samo ako ih `.gitignore` projekta navodi. Ime vještine ima najviše 64 znaka, a njezine datoteke su najviše 64 teksta od ukupno najviše 1 MB, svaki najviše četiri mape duboko u mapi vještine.
 
 Poruke koje agent može dobiti:
 
 - `memory_dated`: datum stoji u sažetku ili u tekstu pravila; ide u `said_on`.
 - `memory_attributed`: tekst kaže tko je što rekao; to ide u `origin` i `cause`.
 - `memory_why`: pravilo nema razlog (`why`).
-- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: ime nije od malih slova, brojki i crtica, sažetak nije jedan redak do 300 znakova (vještine do 1.024), porijeklo nije `owner` ili `agent`, dan nije datum do danas, povod nije jedan redak ili prioritet nije između -100 i 100.
+- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: ime nije od malih slova, brojki i crtica, sažetak nije jedan redak do 300 znakova (vještine do 1.024), porijeklo nije `owner` ili `agent`, dan nije datum do danas, povod nije jedan redak ili razina pravila nije valjana.
 - `invalid_skill`: vještina nije pravilo koje se učitava na temu ili joj je ime dulje od 64 znaka.
 - `invalid_skill_files`: datoteke na zapisu koji nije vještina, ili put datoteke izlazi iz mape vještine, imenuje `SKILL.md` ili nije tekst.
 - `skill_too_large`: datoteke vještine zajedno prelaze 1 MB.

@@ -12,6 +12,7 @@ from apps.core.api import Refused
 from apps.core.asyncdb import database
 
 from . import ledger
+from .maintenance import inspect_records
 from .models import Nightly
 
 log = getLogger(__name__)
@@ -28,6 +29,8 @@ def passed() -> None:
     if not found.on or now.hour != HOUR or found.last == now.date():
         return
     Nightly.objects.filter(pk=1).update(last=now.date())
+    for owner_id in ledger.owners():
+        log.info("Memory maintenance: %s", inspect_records(owner_id, apply=True))
     ledger.heard()
     try:
         ledger.analyse(None)

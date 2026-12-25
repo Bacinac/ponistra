@@ -3,7 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
-import { Cancel, ConfirmDialog, Modal, NumberField, Picker } from './dialogs';
+import { Cancel, ConfirmDialog, Modal, Picker } from './dialogs';
 import { formatSize } from './explorer';
 import { Loading } from './frame';
 import { Headed } from './headed';
@@ -20,7 +20,7 @@ type Origin = 'owner' | 'agent' | 'import';
 
 interface Scope {
   key: string;
-  kind: 'general' | 'host' | 'project';
+  kind: 'general' | 'host' | 'guest' | 'binding' | 'project';
   title: string;
   folder: string;
   published: boolean;
@@ -38,7 +38,8 @@ interface MemoryRecord {
   body: string;
   why: string;
   how: string;
-  priority: number;
+  level: keyof typeof LEVELS;
+  state: keyof typeof STATES;
   sensitivity: Sensitivity;
   origin: Origin;
   said_on: string | null;
@@ -50,6 +51,22 @@ interface MemoryRecord {
 }
 
 const SKILL = 'skill';
+const LEVELS = {
+  mandatory: 'memory.level.mandatory',
+  standard: 'memory.level.standard',
+  preference: 'memory.level.preference',
+} as const;
+const STATES = {
+  verified: 'memory.state.verified',
+  unverified: 'memory.state.unverified',
+  obsolete: 'memory.state.obsolete',
+} as const;
+const FACTS = {
+  reference: 'memory.kind.reference',
+  trap: 'memory.kind.trap',
+  decision: 'memory.kind.decision',
+  measurement: 'memory.kind.measurement',
+} as const;
 const GRADES: Record<Grade, MessageKey> = {
   rule: 'memory.grade.rule',
   fact: 'memory.grade.fact',
@@ -107,7 +124,10 @@ function RecordDialog({
   const [body, setBody] = useState(record?.body ?? '');
   const [why, setWhy] = useState(record?.why ?? '');
   const [how, setHow] = useState(record?.how ?? '');
-  const [priority, setPriority] = useState(record?.priority ?? 0);
+  const [level, setLevel] = useState<keyof typeof LEVELS>(record?.level ?? 'standard');
+  const [fact, setFact] = useState<keyof typeof FACTS>(
+    record && Object.hasOwn(FACTS, record.kind) ? (record.kind as keyof typeof FACTS) : 'reference',
+  );
   const [sensitivity, setSensitivity] = useState<Sensitivity>(record?.sensitivity ?? 'internal');
   const [origin, setOrigin] = useState<Origin>(record?.origin ?? 'owner');
   const [saidOn, setSaidOn] = useState(record ? (record.said_on ?? '') : today());
@@ -124,7 +144,8 @@ function RecordDialog({
     body,
     why,
     how,
-    priority,
+    kind: rule ? (skill ? SKILL : 'rule') : fact,
+    ...(rule ? { level } : {}),
     sensitivity,
     origin,
     said_on: saidOn || null,
@@ -250,15 +271,22 @@ function RecordDialog({
             />
           </label>
         </div>
-        <div className="w-40">
-          <NumberField
-            label={t('memory.records.priority')}
-            value={priority}
-            min={-100}
-            max={100}
-            step={1}
-            onChange={setPriority}
-          />
+        <div className="w-48">
+          {rule ? (
+            <Picker
+              label={t('memory.records.priority')}
+              value={level}
+              options={options(LEVELS, t)}
+              onChange={setLevel}
+            />
+          ) : (
+            <Picker
+              label={t('memory.records.kind')}
+              value={fact}
+              options={options(FACTS, t)}
+              onChange={setFact}
+            />
+          )}
         </div>
         {save.isError && <p className="text-sm text-danger">{errorMessage(save.error, t)}</p>}
         <div className="flex justify-end gap-2">
@@ -322,7 +350,12 @@ function RecordRow({
             {[
               record.grade === 'rule' ? t(LOADS[record.load]) : '',
               t(SENSITIVITIES[record.sensitivity]),
-              `${t('memory.records.priority')}: ${formatNumber(record.priority)}`,
+              record.grade === 'rule'
+                ? t(LEVELS[record.level])
+                : Object.hasOwn(FACTS, record.kind)
+                  ? t(FACTS[record.kind as keyof typeof FACTS])
+                  : '',
+              t(STATES[record.state]),
               ...said,
             ]
               .filter(Boolean)

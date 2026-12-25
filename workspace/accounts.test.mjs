@@ -151,3 +151,16 @@ test("a chat's shell gets the token of the chat's account, and nothing for an ac
   assert.equal(gone.stdout, '');
   assert.match(gone.stderr, /no longer kept in Projects/);
 });
+
+test('memory evidence is reviewed with the subscription and no tools', async () => {
+  const { confirmsDecision } = await import('./accounts.mjs');
+  writeFileSync(STORE, JSON.stringify({ active: 'bbbb0001', accounts: [{ id: 'bbbb0001', name: 'Private', token: TOKEN('A') }] }));
+  const binary = join(HOME, 'reviewer');
+  writeFileSync(binary, `#!/usr/bin/env node
+    if (!process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY || !process.argv.includes('--strict-mcp-config') || process.argv[process.argv.indexOf('--tools') + 1] !== '') process.exit(1);
+    let input = '';
+    process.stdin.on('data', part => input += part).on('end', () => console.log(JSON.parse(input).text === 'directive' ? 'MATCH' : 'REVIEW'));
+  `, { mode: 0o700 });
+  assert.equal(await confirmsDecision(binary, 'chat', 'directive', {}), true);
+  assert.equal(await confirmsDecision(binary, 'chat', 'question', {}), false);
+});

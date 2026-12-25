@@ -28,7 +28,6 @@ INSTRUCTIONS = "CLAUDE.md"
 GLOBAL = "global"
 FRONT = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n", re.S)
 FIELD = re.compile(r"^([ \t]*)([A-Za-z_][\w-]*):(.*)$")
-KIND = re.compile(r"^(user|feedback|project|reference)[_-]")
 # Stores of a group folder (`_proxmox-dev`) hold for a host or a tool, never a retired project.
 GROUPS = {"_proxmox": Scope.Kind.HOST, "_tools": Scope.Kind.PROJECT, "_infra": Scope.Kind.PROJECT}
 AT_ONCE = 8
@@ -86,10 +85,10 @@ def _day(value: str | None) -> date | None:
 
 def values_of(file: str, said: dict, body: str) -> dict:
     stem = file.removesuffix(".md")
-    kind = KIND.match(file)
+    kind = said.get("type")
     return {
         "grade": Record.Grade.FACT,
-        "kind": str(said.get("type") or (kind.group(1) if kind else "")),
+        "kind": kind if kind in {"trap", "decision", "measurement"} else Record.Kind.REFERENCE,
         "name": str(said.get("name") or stem),
         "hook": str(said.get("description") or ""),
         "body": body,

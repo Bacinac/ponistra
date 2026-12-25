@@ -44,6 +44,7 @@ Ispod prijedloga, pod {t:memory.records}, stoje zapisi memorije u bazi po opsegu
 
 1. Na kartici {t:workspace.view.memory} uključite {t:memory.nightly}.
 2. Svake noći u 4 sata memorija se ponovno pročita, a ono što se od zadnje analize promijenilo analizira se kao kod {t:memory.analyse}. Isključivanjem kvačice prolaz prestaje.
+3. Ponistra označava istekle zapise zastarjelima i spaja jednake činjenice istog izvora, opsega i prava pristupa. Promjene ostaju u revizijama.
 
 ## Kako radi
 

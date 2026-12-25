@@ -16,6 +16,7 @@ import { accountMoved, claude } from './chats.mjs';
 import { ENGINES, STANDARD } from './engines.mjs';
 import { favoriteRole, measureFavorite } from './worked.mjs';
 import { Record, recordFound } from './recorded.mjs';
+import { MEMORY_PREFIX, remember, stateOf as workingState, supplement } from './continuity.mjs';
 
 const recorded = (name) => ENGINES.get(name)?.recorded ?? true;
 
@@ -87,6 +88,8 @@ class Chat {
     this.held = [];
     this.turn = null;
     this.spoken = 0;
+    this.answer = '';
+    this.context = '';
     this.timing = new Map();
     // Each message written to it by the command that carried it, which it may still withdraw.
     this.queued = new Map();
@@ -251,6 +254,10 @@ const updated = ({ sessionId, update }) => {
     ? update.content.text : '';
   const starting = chat && text.trim() && !record?.partial?.text.trim();
   record?.heard(update);
+  if (chat?.answering && chat.writing === null) {
+    if (update?.sessionUpdate === 'tool_call') chat.answer = '';
+    else if (text) chat.answer = (chat.answer + text).slice(-2048);
+  }
   if (chat?.timing.size && text.trim()) {
     for (const [id, sample] of chat.timing) {
       if (!sample.delivered) continue;
@@ -389,6 +396,7 @@ const steer = (chat, engine, prompt, messageId) => {
         }
       } else {
         chat.delivered(messageId, 'accepted in turn');
+        received(chat, prompt, messageId);
         chat.record?.said(prompt);
       }
     } finally {
@@ -397,6 +405,12 @@ const steer = (chat, engine, prompt, messageId) => {
   });
   turn.delivery = delivery.catch(() => chat.timing.delete(messageId));
   return delivery;
+};
+
+const received = (chat, prompt, messageId) => {
+  if (![...chat.queued.values()].includes(messageId)) return;
+  const text = prompt.find((block) => block.type === 'text')?.text;
+  if (text) remember(chat.session, { ...workingState(chat.session), latest_request: text.slice(0, 2048) });
 };
 
 // A message the chat takes in, and the reason its turn ended, null for one held until the turn
@@ -410,6 +424,8 @@ const sent = (chat, prompt, messageId) => {
   }
   if (chat.prompts === 0) chat.account = chat.engine === STANDARD ? accountOf(chat.session) : null;
   chat.prompts++;
+  if (chat.prompts === 1) chat.answer = '';
+  received(chat, prompt, messageId);
   chat.delivered(messageId, chat.prompts > 1 ? 'sent to queue' : 'sent in new turn');
   chat.limited = null;
   chat.record?.said(prompt);
@@ -424,7 +440,10 @@ const sent = (chat, prompt, messageId) => {
     .then((answer) => {
       if (answer?._meta?.ponistra?.limited === true) chat.limited = { at: new Date().toISOString(), account: accountOf(chat.session) };
       chat.record?.ended(answer?.stopReason);
-      if (answer?.stopReason === 'end_turn' && chat.prompts === 1 && !chat.held.length) heard(chat, 'stop');
+      if (answer?.stopReason === 'end_turn' && chat.prompts === 1 && !chat.held.length) {
+        if (chat.answer && chat.writing === null) remember(chat.session, { ...workingState(chat.session), latest_answer: chat.answer });
+        heard(chat, 'stop');
+      }
       return answer?.stopReason ?? null;
     })
     .catch((error) => {
@@ -517,17 +536,36 @@ export const takenOver = async (session, folder) => {
   return taking.get(session);
 };
 
+export const contextFor = async (folder, engine, text) => {
+  try {
+    return await supplement(folder, engine, text);
+  } catch (error) {
+    console.error('The workspace could not refresh the memory for the task', error);
+    throw new Refusal(409, 'memory_context_unavailable');
+  }
+};
+
+const withContext = (chat, text, images, context) => {
+  const prompt = contentOf(text, images);
+  if (context && chat.context !== context) {
+    prompt.push({ type: 'text', text: MEMORY_PREFIX + context });
+    chat.context = context;
+  }
+  return prompt;
+};
+
 /** A new chat in the folder on the engine its owner chose, with its first message, on the model
     they chose or else on the engine's own. Claude takes the session asked for; another engine
     names its own, which the chat returned bears. A chat of Claude's begun for an account is kept
     to it. */
-export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null, beforePrompt = null, failed = null, effort = undefined) => {
+export const begun = async (session, folder, text, images = [], model = null, name = STANDARD, account = null, beforePrompt = null, failed = null, effort = undefined, inherited = null) => {
   if (!SESSION.test(session)) throw new Refusal(400, 'invalid_session');
   const kind = kindOf(name);
   if (model !== null && !offered(kind.name, model)) throw new Refusal(400, 'invalid_model');
   if (account !== null && kind.name !== STANDARD) throw new Refusal(400, 'invalid_account');
   if (model === null && kind.name === STANDARD) model = defaultsOf().chat;
   const engine = await engineOf(kind.name);
+  const context = await contextFor(folder, kind.name, inherited ? inherited.latest_request || inherited.goal : text);
   const mark = marked();
   let answer;
   try {
@@ -551,7 +589,8 @@ export const begun = async (session, folder, text, images = [], model = null, na
   const chat = adopted(named, folder, model, answer.configOptions, mark, kind.name, record, effort ?? null);
   try {
     beforePrompt?.(chat);
-    const turn = sent(chat, contentOf(text, images), randomUUID());
+    remember(named, inherited ?? { ...workingState(named), goal: text.slice(0, 2048) });
+    const turn = sent(chat, withContext(chat, text, images, context), randomUUID());
     if (failed) void turn.then((reason) => {
       if (reason === 'error') failed(chat);
     });
@@ -576,7 +615,7 @@ export const keptTo = (chat, account) => {
 
 /** What the owner says to the chat: an answer to what it waits on, or a message it reads next,
     which the command that carried it may withdraw until the chat takes it in. */
-export const say = (chat, text, images = [], command = null) => {
+export const say = (chat, text, images = [], command = null, context = '') => {
   if (chat.asked && !chat.turn && (command !== null || chat.asked.questions)) interrupt(chat.session);
   if (command === null && chat.asked && !chat.asked.questions && text) {
     chat.reply.answer(false, null, text);
@@ -584,7 +623,7 @@ export const say = (chat, text, images = [], command = null) => {
     return;
   }
   const messageId = randomUUID();
-  const prompt = contentOf(text, images);
+  const prompt = withContext(chat, text, images, context);
   if (command !== null) {
     chat.queued.set(command, messageId);
     if (chat.answering) chat.timing.set(messageId, { command, start: performance.now() });

@@ -21,7 +21,7 @@ from apps.documents.address import url_of
 from apps.documents.views import live
 from apps.workspace.remote import FILES_PASSED, asked, put
 
-from .models import SKILL, General, Imported, Record, Scope
+from .models import SKILL, General, Imported, Record, Scope, Unwritten
 from .records import PREFIX, ranked, skill_name
 
 BYTES_PER_TOKEN = 4
@@ -34,6 +34,11 @@ CODEX_MOST = 32 * 1024
 # is its root, so the host's layer never reaches it but through this file.
 ANTIGRAVITY_RULES = ".agents/rules/memory.md"
 ANTIGRAVITY_MOST = 24_000 // BYTES_PER_TOKEN
+PROMPT_LIMITS = {
+    "claude": 8192,
+    "codex": CODEX_MOST // BYTES_PER_TOKEN,
+    "antigravity": ANTIGRAVITY_MOST,
+}
 ANTIGRAVITY_FRONT = (
     "---\ntrigger: always_on\n"
     "description: \"The host's rules, the project's that stay on the machine, its plan and its"
@@ -114,6 +119,8 @@ def _given(owner_id: int, agent_id: int | None, kept: set[str]):
     today = timezone.localdate()
     found = (
         Record.objects.filter(owner_id=owner_id, replaced_by__isnull=True)
+        .filter(state=Record.State.VERIFIED)
+        .exclude(scope__archived=True)
         .exclude(kind="index")
         .exclude(valid_until__lt=today)
         .select_related("scope")
@@ -124,8 +131,11 @@ def _given(owner_id: int, agent_id: int | None, kept: set[str]):
     return found.filter(open_to_all | Q(agents=agent_id)).distinct()
 
 
+REQUIRED = Q(load=Record.Load.ALWAYS) | Q(priority__gte=100)
+
+
 def _rules(given, scope: Scope | None) -> list[Record]:
-    return ranked(given.filter(grade=Record.Grade.RULE, load=Record.Load.ALWAYS, scope=scope))
+    return ranked(given.filter(REQUIRED, grade=Record.Grade.RULE, scope=scope))
 
 
 def _where(record: Record) -> str:
@@ -174,7 +184,13 @@ def rules(records: list[Record], layer: str, tool: str, most: int | None = None)
     return text
 
 
-def index(records: list[Record], tool: str, most: int, head: str | None = None) -> str:
+def index(
+    records: list[Record],
+    tool: str,
+    most: int,
+    head: str | None = None,
+    selected: set[int] | None = None,
+) -> str:
     """One line for each record in the order of its standing, as many as the budget holds."""
     if not records:
         return ""
@@ -186,14 +202,19 @@ def index(records: list[Record], tool: str, most: int, head: str | None = None) 
     more = f"- … {{}} more, found with {words['search']}\n"
     widest = more.format(len(records))
     lines: list[str] = []
-    for number, record in enumerate(records, 1):
+    remaining = most * BYTES_PER_TOKEN - len(head.encode())
+    for record in records:
         line = f"- `{_where(record)}/{record.name}` — {said(record.hook, tool)}\n".replace(
             "\n\n", " "
         )
-        tail = "" if number == len(records) else widest
-        if tokens_of(head + "".join(lines) + line + tail) > most:
-            break
+        tail = "" if len(lines) + 1 == len(records) else widest
+        size = len(line.encode())
+        if size + len(tail.encode()) > remaining:
+            continue
+        remaining -= size
         lines.append(line)
+        if selected is not None:
+            selected.add(record.pk)
     left = len(records) - len(lines)
     if left:
         if tokens_of(head + widest) > most:
@@ -226,18 +247,28 @@ def _within(scopes: list[Scope | None]) -> Q:
 
 def _facts(given, scopes: list[Scope | None]) -> list[Record]:
     """The facts and the rules read only when asked for, which the index lists."""
-    asked = Q(grade=Record.Grade.FACT) | Q(grade=Record.Grade.RULE, load=Record.Load.DEMAND)
-    return ranked(given.filter(_within(scopes), asked))
+    asked = Q(grade=Record.Grade.FACT) | (
+        Q(grade=Record.Grade.RULE) & ~REQUIRED & Q(load=Record.Load.DEMAND)
+    )
+    return ranked(given.filter(_within(scopes), asked).order_by("pk"))
 
 
-def _topics(given, scopes: list[Scope | None]) -> list[Record]:
+def _topics(
+    given, scopes: list[Scope | None], shadowed: list[Record] | None = None
+) -> list[Record]:
     """The rules of a topic, each once by its skill's name, the nearest scope's where two meet."""
-    found = ranked(given.filter(_within(scopes), grade=Record.Grade.RULE, load=Record.Load.TOPIC))
+    found = ranked(
+        given.filter(_within(scopes), grade=Record.Grade.RULE, load=Record.Load.TOPIC).order_by(
+            "pk"
+        )
+    )
     order = {scope.pk if scope else None: place for place, scope in enumerate(scopes)}
     kept: dict[str, Record] = {}
     for record in sorted(found, key=lambda record: order[record.scope_id]):
         kept.setdefault(skill_name(record), record)
-    return [record for record in found if kept.get(skill_name(record)) is record]
+    if shadowed is not None:
+        shadowed.extend(record for record in found if kept[skill_name(record)] is not record)
+    return [record for record in found if kept[skill_name(record)] is record]
 
 
 def skill(record: Record, tool: str, name: str) -> str:
@@ -306,7 +337,7 @@ def targets(owner, scope: Scope | None, roots: list[dict] | None = None) -> list
             for each in roots if roots is not None else home_listed()["roots"]:
                 made += _skill_files(HOME, each["root"], each["words"], record, skill_name(record))
         return made
-    if not scope.folder:
+    if not scope.folder or scope.kind in (Scope.Kind.BINDING, Scope.Kind.GUEST):
         return []
     if scope.kind == Scope.Kind.HOST:
         claude = HEADER.format(**TOOLS["claude"]) + _joined(
@@ -356,7 +387,7 @@ def targets(owner, scope: Scope | None, roots: list[dict] | None = None) -> list
         Target(
             scope.folder,
             ANTIGRAVITY_RULES,
-            "codex",
+            "antigravity",
             beside(scope, files, internal, planned, antigravity=True),
         )
     )
@@ -366,33 +397,104 @@ def targets(owner, scope: Scope | None, roots: list[dict] | None = None) -> list
     return made
 
 
-def folded(scope: Scope, tool: str, given, most: int, planned: str, matches=None) -> str:
-    """A standalone prompt includes every layer, even where a local engine reads several files."""
-    host = scope.host
-    text = HEADER.format(**TOOLS[tool]) + _joined(
-        rules(_rules(given, None), "general", tool),
-        rules(_rules(given, host), "host", tool) if host else "",
-        rules(_rules(given, scope), "project", tool),
+def startup_rules(owner, scope: Scope, engine: str):
+    """Always-on rules supplied by the workspace's local files for this engine."""
+    pending = set(Unwritten.objects.filter(owner=owner).values_list("scope_id", flat=True))
+    layers = []
+    if publishes(owner.pk, None) and None not in pending:
+        layers.append(None)
+    if scope.published and scope.pk not in pending and scope.kind == Scope.Kind.PROJECT:
+        layers.append(scope)
+        if engine == "codex" and None not in layers and None not in pending:
+            layers.append(None)
+        if engine != "claude" and scope.host_id and scope.host_id not in pending:
+            layers.append(scope.host)
+    if engine == "claude":
+        host = scope.host if scope.kind == Scope.Kind.PROJECT else scope
+        if host and host.kind == Scope.Kind.HOST and host.published and host.pk not in pending:
+            layers.append(host)
+    return (
+        _given(owner.pk, None, LOCAL)
+        .filter(_within(layers), REQUIRED, grade=Record.Grade.RULE)
+        .values("pk")
     )
+
+
+def folded(
+    layers: list[Scope | None],
+    tool: str,
+    given,
+    most: int,
+    planned: str,
+    matches=None,
+    *,
+    supplement_only: bool = False,
+) -> dict:
+    """A standalone prompt includes every layer, even where a local engine reads several files."""
+    required = []
+    parts = []
+    for layer in reversed(layers):
+        records = _rules(given, layer)
+        required.extend(records)
+        kind = layer.kind if layer else "general"
+        parts.append(rules(records, kind if kind in BUDGETS else "host", tool))
+    text = ("" if supplement_only else HEADER.format(**TOOLS[tool])) + _joined(*parts)
     if tokens_of(text) > most:
         raise OverBudget("rules", tokens_of(text), most)
-    if planned and tokens_of(_joined(text, planned)) <= most:
+    has_plan = bool(planned) and tokens_of(_joined(text, planned)) <= most
+    if has_plan:
         text = _joined(text, planned)
-    layers = [scope, host, None] if host else [scope, None]
+    mandatory = {record.pk for record in required}
+    selected = set(mandatory)
+    shadowed = []
+    topics = _topics(given, layers, shadowed)
+    facts = _facts(given, layers)
+    hidden = {record.pk for record in shadowed}
 
     def relevant(records):
+        candidates = [record for record in records if record.pk not in mandatory]
         if matches is None:
-            return records
+            return candidates
         return sorted(
-            (record for record in records if record.pk in matches),
-            key=lambda record: -matches[record.pk],
+            (record for record in candidates if record.pk in matches),
+            key=lambda record: (
+                record.grade != Record.Grade.RULE,
+                -record.priority if record.grade == Record.Grade.RULE else 0,
+                -matches[record.pk],
+            ),
         )
 
     head = f"## Rules by topic\n\nRead the one a task needs with {TOOLS[tool]['read']}.\n\n"
-    topics = relevant(_topics(given, layers))
-    text = _joined(text, index(topics, tool, most - tokens_of(text) - 1, head))
-    left = most - tokens_of(text) - 1
-    return _joined(text, index(relevant(_facts(given, layers)), tool, left)) if left > 0 else text
+    by_topic = index(relevant(topics), tool, most - tokens_of(text) - 1, head, selected)
+    left = most - tokens_of(_joined(text, by_topic)) - 1
+    supplement = _joined(by_topic, index(relevant(facts), tool, left, selected=selected))
+    if supplement_only:
+        return {"supplement": _joined(text, supplement)}
+
+    def reason(record):
+        if record.pk in mandatory:
+            return "mandatory" if record.priority >= 100 else "always"
+        if record.pk in hidden:
+            return "nearer_skill"
+        if matches is not None and record.pk not in matches:
+            return "off_topic"
+        if record.pk not in selected:
+            return "budget"
+        return "match" if matches is not None else "rank"
+
+    return {
+        "prompt": _joined(text, supplement),
+        "plan": "included" if has_plan else "budget" if planned else "absent",
+        "selection": [
+            {
+                "scope": _where(record),
+                "name": record.name,
+                "selected": record.pk in selected,
+                "reason": reason(record),
+            }
+            for record in dict.fromkeys(required + topics + facts + shadowed)
+        ],
+    }
 
 
 def beside(

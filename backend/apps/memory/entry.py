@@ -10,6 +10,7 @@ from datetime import date
 from django.db.models import FloatField, Func, Value
 from django.utils import timezone
 
+from apps.ai.detection import language_in
 from apps.core.api import Refused
 from apps.search.text import Folded
 
@@ -28,7 +29,6 @@ SKILL_HOOK = 1024
 SKILL_FILES = 64
 SKILL_BYTES = 1024 * 1024
 SKILL_PATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*){0,3}")
-PRIORITY = 100
 WHOLE = "instructions"
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 
@@ -148,6 +148,12 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
         raise Refused(409, "kept_whole")
     if record is None and (not isinstance(name, str) or not NAME.fullmatch(name)):
         raise Refused(400, "invalid_record_name")
+    if "level" in given:
+        given = dict(given)
+        level = given.pop("level")
+        if not isinstance(level, str) or level not in Record.LEVELS or "priority" in given:
+            raise Refused(400, "invalid_level")
+        given["priority"] = Record.LEVELS[level]
     unknown = set(given) - set(ENTERED)
     if unknown:
         raise Refused(400, f"invalid_{sorted(unknown)[0]}")
@@ -190,7 +196,7 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
         raise Refused(400, "invalid_cause")
     out["cause"] = cause
     priority = values.get("priority", 0)
-    if isinstance(priority, bool) or not isinstance(priority, int) or abs(priority) > PRIORITY:
+    if type(priority) is not int or priority not in Record.LEVELS.values():
         raise Refused(400, "invalid_priority")
     out["priority"] = priority
     today = timezone.localdate()
@@ -210,7 +216,24 @@ def checked(given: dict, record: Record | None = None, name: str | None = None) 
         raise Refused(400, "memory_attributed")
     if dated(hook) or (rule and any(dated(out[field]) for field in TEXTS)):
         raise Refused(400, "memory_dated")
+    if record and record.grade != out["grade"] and "kind" not in given:
+        out["kind"] = ""
+    out["kind"] = out["kind"] or ("rule" if rule else "reference")
+    if out["kind"] not in Record.Kind.values or rule != (out["kind"] in {"rule", "skill"}):
+        raise Refused(400, "invalid_kind")
+    if not rule:
+        out["priority"] = 0
+    if out["kind"] in {"trap", "decision", "measurement"} and not out["body"].strip():
+        raise Refused(400, "missing_detail")
+    if out["kind"] == "measurement" and (not cause or not said_on):
+        raise Refused(400, "missing_measurement_source")
     return out
+
+
+def english(values: dict) -> None:
+    prose = _prose(" ".join(values[key] for key in TEXTS))
+    if len(re.findall(r"[^\W\d_]", prose)) >= 30 and language_in(prose) not in (None, "en"):
+        raise Refused(400, "memory_english")
 
 
 def held_by_files(record: Record | None, scope: Scope | None) -> bool:
@@ -288,6 +311,8 @@ def entered(
     reason: str = "",
     replaces: str | list[str] | None = None,
     new: bool = False,
+    state: str = Record.State.VERIFIED,
+    session: str = "",
 ) -> Record:
     """The record of that name written as `given`, a new one or a change of the one there, with
     its revision, within the caller's transaction; a new one like one there refused unless `new`."""
@@ -295,6 +320,14 @@ def entered(
     if held_by_files(record, scope):
         raise Refused(409, "kept_in_files")
     values = checked(given, record, name)
+    english(values)
+    values["state"] = state
+    if session:
+        values["session"] = session
+    if state == Record.State.VERIFIED:
+        values["verified_on"] = timezone.localdate()
+    if state == Record.State.UNVERIFIED and (replaces or (record and record.state != state)):
+        raise Refused(409, "unverified_source")
     if record is None:
         alike = [] if new else _alike(owner, scope, name, values["hook"])
         if alike:

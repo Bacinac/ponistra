@@ -141,14 +141,14 @@ def test_each_file_becomes_one_record_that_gives_it_back_to_the_byte(owner, work
     mem = _record(owner, "ponistra", "project-mem")
     assert (mem.grade, mem.kind, mem.hook, mem.session, mem.verified_on) == (
         Record.Grade.FACT,
-        "project",
+        "reference",
         "MEM1–MEM6 na produ",
         "0542f9d9-fa7a-4713-9fc6-f60b57453a29",
         date(2026, 11, 13),
     )
     assert mem.imported.front + mem.body == MEM
     bare = _record(owner, "ponistra", "code_review_2026-10-05")
-    assert (bare.kind, bare.body, bare.imported.front) == ("", BARE, "")
+    assert (bare.kind, bare.body, bare.imported.front) == ("reference", BARE, "")
     assert _record(owner, "ponistra", "memory-index").kind == "index"
     rules = Record.objects.filter(grade=Record.Grade.RULE, name="instructions")
     assert {(rule.scope.key if rule.scope else None, rule.body) for rule in rules} == {

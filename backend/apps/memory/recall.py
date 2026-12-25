@@ -1,12 +1,10 @@
-"""The records as an agent reaches them (MB3): found by their words, read whole, and written
-through the one entry (MB-U). A fact is written at once with its revision; a rule waits for its
-owner (MB4)."""
+"""Access to memory records, verified decisions and engine-specific context."""
 
 from datetime import timedelta
 
-from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
+from django.contrib.postgres.search import SearchHeadline
 from django.db import transaction
-from django.db.models import Count, F, Max, Prefetch, Q, Sum
+from django.db.models import Count, Max, Prefetch, Q, Sum
 from django.utils import timezone
 
 from apps.core.api import Refused
@@ -15,10 +13,8 @@ from apps.search.text import CONFIG
 from . import entry, proposing
 from .models import General, Record, Scope, Use
 from .published import (
-    BYTES_PER_TOKEN,
-    CODEX_MOST,
     LOCAL,
-    TOOLS,
+    PROMPT_LIMITS,
     OverBudget,
     _given,
     _topics,
@@ -28,12 +24,14 @@ from .published import (
     plan,
     published,
     publishes,
+    startup_rules,
     targets,
     tokens_of,
 )
 from .records import USED_DAYS, fields_of, ranked, skill_name, used
 from .scopes import found as folders_found
-from .scopes import named
+from .scopes import layers_for, named
+from .search import matching, matching_weights
 
 GENERAL = "general"
 MOST = 20
@@ -52,19 +50,23 @@ def _where(record: Record) -> str:
     return record.scope.key if record.scope_id else GENERAL
 
 
-def _matching(given, query: str):
-    asked = SearchQuery(query[:500], search_type="websearch", config=CONFIG)
-    return given.filter(words=asked).annotate(weight=SearchRank(F("words"), asked)), asked
-
-
-def found(owner, agent_id: int | None, query: str, scope: str | None, limit: int) -> list[dict]:
-    """The records whose words match the query, best first, each with the passage it matched."""
-    given, asked = _matching(_given(owner.pk, agent_id, LOCAL), query)
+def found(
+    owner,
+    agent_id: int | None,
+    query: str,
+    scope: str | None,
+    limit: int,
+    related: list[str] | None = None,
+) -> list[dict]:
+    given = _given(owner.pk, agent_id, LOCAL)
     if scope is not None:
         given = given.filter(scope=scope_of(owner, scope))
-    hits = given.annotate(
+    weights, asked = matching(given, query, related)
+    keys = list(weights)[: max(1, min(limit, MOST))]
+    records = given.annotate(
         passage=SearchHeadline("body", asked, config=CONFIG, max_words=30, min_words=12),
-    ).order_by("-weight", "name")[: max(1, min(limit, MOST))]
+    ).in_bulk(keys)
+    hits = [records[key] for key in keys if key in records]
     used(owner.pk, [hit.pk for hit in hits], "served")
     return [
         {
@@ -122,9 +124,7 @@ def skills(owner, agent_id: int | None, scope_key: str | None) -> list[dict]:
     """The skills an agent working in a project (or anywhere, with none) has: the rules of a
     topic of everything, the project's host and the project, each name once, the nearest's."""
     scope = scope_of(owner, scope_key)
-    layers = (
-        [scope, scope.host, None] if scope and scope.host else [scope, None] if scope else [None]
-    )
+    layers = layers_for(scope)
     return [
         {
             "scope": _where(record),
@@ -139,7 +139,7 @@ def skills(owner, agent_id: int | None, scope_key: str | None) -> list[dict]:
 def health(owner, agent_id: int | None, scope_key: str) -> dict:
     """Mechanical findings on visible records only. Reading them here never raises their rank."""
     scope = scope_of(owner, scope_key)
-    layers = [scope, scope.host, None] if scope and scope.host else [scope, None]
+    layers = layers_for(scope)
     visible = _given(owner.pk, agent_id, LOCAL)
     records = (
         visible.filter(_within(layers))
@@ -170,6 +170,7 @@ def health(owner, agent_id: int | None, scope_key: str) -> dict:
     return {"records": len(records), "skills": len(skills), "issues": issues}
 
 
+@transaction.atomic
 def written(
     owner,
     agent: str,
@@ -179,14 +180,32 @@ def written(
     replaces: str | None = None,
     new: bool = False,
     reason: str = "",
+    source: dict | None = None,
+    agent_id: int | None = None,
 ) -> dict:
-    """The record of that name written through the one entry, and the scope's instruction files
-    written again; a rule only proposed, for its owner to accept."""
+    """Keep the original decision separate from the agent's attribution of it."""
     scope = scope_of(owner, scope_key)
     name = name.strip() if isinstance(name, str) else ""
     given = {"origin": Record.Origin.AGENT} | given
+    standing = (
+        Record.objects.select_for_update().filter(owner=owner, scope=scope, name=name).first()
+    )
+    visible = _given(owner.pk, agent_id, LOCAL)
+    if standing and not visible.filter(pk=standing.pk).exists():
+        if (
+            standing.state != Record.State.UNVERIFIED
+            or standing.agents.exists()
+            or standing.sensitivity not in LOCAL
+        ):
+            raise Refused(404, "no_record")
+    previous = entry.replaced_ones(owner.pk, scope, replaces, name) if replaces else []
+    if any(not visible.filter(pk=old.pk).exists() for old in previous):
+        raise Refused(404, "no_replaced")
+    if given["grade"] == Record.Grade.FACT and any(
+        old and old.grade == Record.Grade.RULE for old in [standing, *previous]
+    ):
+        raise Refused(409, "rule_requires_decision")
     if isinstance(given.get("files"), dict):
-        standing = Record.objects.filter(owner=owner, scope=scope, name=name).first()
         files = dict(standing.files) if standing else {}
         for path, text in given["files"].items():
             if text is None:
@@ -194,11 +213,52 @@ def written(
             else:
                 files[path] = text
         given["files"] = files
-    if given.get("grade") == Record.Grade.RULE:
-        proposal = proposing.proposed(owner, scope, name, given, reason, agent, replaces=replaces)
-        return {"scope": _where_of(scope), "name": name, "proposal": proposal.pk}
-    with transaction.atomic():
-        record = entry.entered(owner, scope, name, given, agent, reason, replaces, new)
+    values = entry.checked(given, standing, name)
+    if source and not source.get("confirmed"):
+        raise Refused(409, "unverified_source")
+    if source:
+        given["cause"] = (
+            source.get("citation") or f"Conversation {source['session']} at {source['at']}"
+        )
+        given["origin"] = Record.Origin.AGENT if source.get("citation") else Record.Origin.OWNER
+    if values["grade"] == Record.Grade.RULE:
+        from . import ledger
+
+        direct = bool(
+            source
+            and not replaces
+            and not values["files"]
+            and values["priority"] < 100
+            and (not standing or standing.priority < 100)
+            and not entry._alike(owner, scope, name, values["hook"])
+        )
+        if direct:
+            entry.english(values)
+        proposal = proposing.proposed(
+            owner, scope, name, given, reason, agent, replaces=replaces, tell=not direct
+        )
+        if not direct:
+            return {"scope": _where_of(scope), "name": name, "proposal": proposal.pk}
+        applied = ledger.decided(proposal.pk, True)
+        return {"scope": _where_of(scope), "name": name, "revision": applied.revisions.get().pk}
+    if not source:
+        given["origin"] = Record.Origin.AGENT
+    verified = bool(source)
+    state = Record.State.VERIFIED if verified else Record.State.UNVERIFIED
+    record = entry.entered(
+        owner,
+        scope,
+        name,
+        given,
+        agent,
+        reason,
+        replaces,
+        new,
+        state=state,
+        session=source["session"] if source else "",
+    )
+    if not verified:
+        return {"scope": _where_of(scope), "name": record.name, "state": state}
     return {"scope": _where_of(scope), "name": record.name} | entry.republished(owner, scope)
 
 
@@ -230,6 +290,9 @@ def shown(record: Record, use: dict | None = None) -> dict:
     kept["id"] = record.pk
     kept["held"] = entry.held_by_files(record, record.scope)
     kept["whole"] = record.kind == entry.WHOLE
+    kept["level"] = next(
+        (name for name, score in Record.LEVELS.items() if score == record.priority), "preference"
+    )
     kept["use"] = use or {"served": 0, "fetched": 0, "last": None}
     return kept
 
@@ -277,10 +340,12 @@ def _where_of(scope: Scope | None) -> str:
     return scope.key if scope else GENERAL
 
 
-def taken_away(owner, agent: str, scope_key: str | None, name: str, reason: str) -> dict:
+def taken_away(
+    owner, agent: str, scope_key: str | None, name: str, reason: str, agent_id: int | None = None
+) -> dict:
     """A fact removed, kept as its revision; a rule only proposed for removal."""
     scope = scope_of(owner, scope_key)
-    record = Record.objects.filter(owner=owner, scope=scope, name=name).first()
+    record = _given(owner.pk, agent_id, LOCAL).filter(scope=scope, name=name).first()
     if record is None:
         raise Refused(404, "no_record")
     if record.grade == Record.Grade.RULE:
@@ -298,26 +363,43 @@ def prompted(
     tool: str,
     budget: int | None,
     query: str = "",
+    *,
+    supplement_only: bool = False,
 ) -> dict:
     """The prompt an agent of the owner's starts from in a project, within its budget of tokens."""
-    if tool == "antigravity":
-        tool = "codex"
-    if tool not in TOOLS:
+    if tool not in PROMPT_LIMITS:
         raise Refused(400, "invalid_tool")
     scope = scope_of(owner, scope_key)
     if scope is None:
         raise Refused(400, "invalid_scope")
-    most = budget if budget and budget > 0 else CODEX_MOST // BYTES_PER_TOKEN
+    limit = PROMPT_LIMITS[tool]
+    most = min(budget or limit, limit)
     given = _given(owner.pk, agent_id, LOCAL)
+    layers = layers_for(scope)
+    if supplement_only:
+        given = given.exclude(pk__in=startup_rules(owner, scope, tool))
     matches = None
     if query.strip():
-        hits, _ = _matching(given.filter(_within([scope, scope.host, None])), query)
-        matches = dict(hits.values_list("pk", "weight"))
+        matches = matching_weights(given.filter(_within(layers)), query)
     try:
-        text = folded(scope, tool, given, most, plan(owner, scope), matches)
+        words = "codex" if tool == "antigravity" else tool
+        planned = "" if supplement_only else plan(owner, scope)
+        result = folded(
+            layers, words, given, most, planned, matches, supplement_only=supplement_only
+        )
     except OverBudget as over:
         raise Refused(409, f"over_budget: {over}") from None
-    return {"prompt": text, "tokens": tokens_of(text)}
+    if supplement_only:
+        return result
+    text = result["prompt"]
+    return result | {
+        "engine": tool,
+        "budget": most,
+        "tokens": tokens_of(text),
+        "bytes": len(text.encode()),
+        "delivery": "prepared",
+        "load_confirmed": None,
+    }
 
 
 def previewed(owner, scope_key: str | None) -> dict:
@@ -330,6 +412,8 @@ def previewed(owner, scope_key: str | None) -> dict:
     return {
         "scope": scope.key if scope else GENERAL,
         "published": publishes(owner.pk, scope),
+        "delivery": "preview",
+        "load_confirmed": None,
         "files": [
             {
                 "folder": target.folder,

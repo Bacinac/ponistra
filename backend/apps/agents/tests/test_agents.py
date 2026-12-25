@@ -479,6 +479,11 @@ async def test_an_agent_takes_messages_into_a_collection_it_lists(doors):
 async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its_prompt(
     doors, monkeypatch
 ):
+    async def evidence(ctx, path, given):
+        assert path == "evidence" and given["text"] == "Check deployment before pushing."
+        return {"session": "workspace", "confirmed": True, "citation": "check.sh"}
+
+    monkeypatch.setattr("apps.agents.tools._in_workspace", evidence)
     monkeypatch.setattr("apps.memory.entry.published", lambda owner, scope: [])
     user, browser = await signed_in()
     await doors.register()
@@ -504,6 +509,8 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
         "memory_write",
         scope="ponistra",
         name="project-gate",
+        cause="Deployment check in scripts/check.sh",
+        evidence="Check deployment before pushing.",
         hook="vrata",
         body="Push čeka testove.",
     )
@@ -540,16 +547,20 @@ async def test_an_agent_writes_finds_and_reads_its_users_memory_and_asks_for_its
     }
     assert "over_budget" in await doors.refused("memory_prompt", scope="ponistra", budget=5)
 
-    await doors.call(
-        "memory_write",
+    merge = dict(
         scope="ponistra",
         name="gate-and-deploy",
-        hook="vrata i izdanje zajedno",
-        body="Push čeka testove, izdanje release.sh.",
-        replaces=["project-gate", "ponistra/samo-codex"],
+        hook="Release gate",
+        evidence="Check deployment before pushing.",
+        body="Run the checks before starting release.sh.",
+        cause="release.sh",
     )
+    assert "no_replaced" in await doors.refused(
+        "memory_write", **merge, replaces=["project-gate", "ponistra/samo-codex"]
+    )
+    await doors.call("memory_write", **merge, replaces=["project-gate"])
     replaced = Record.objects.filter(replaced_by__name="gate-and-deploy").values_list("name")
-    assert sorted([name async for (name,) in replaced]) == ["project-gate", "samo-codex"]
+    assert [name async for (name,) in replaced] == ["project-gate"]
 
 
 async def test_an_agent_lists_its_users_skills_reads_their_files_and_proposes_a_change(
@@ -858,8 +869,15 @@ async def test_a_chat_of_the_workspace_reaches_the_others_through_it_by_its_mark
     assert set(listed["open_round"]["inputSchema"]["required"]) == {"round", "title", "chats"}
 
     assert "not_a_chat" in await doors.refused("send_message", to="Koordinator", text="GOTOV")
+    assert "not_a_chat" in await doors.refused("working_state")
     assert not asked
     doors.headers = {"X-Ponistra-Chat": "mark-of-the-chat"}
+    await doors.call("working_state", state={"goal": "Finish"})
+    assert asked.pop() == (
+        "POST",
+        "agents/state",
+        {"state": {"goal": "Finish"}, "caller": "mark-of-the-chat"},
+    )
     sent = await doors.call("send_message", to="Koordinator", text="GOTOV")
     assert sent == {"to": "c02b1430-2b42-456e-a9b0-84da202330c6"}
     assert asked == [

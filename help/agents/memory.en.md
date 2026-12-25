@@ -44,6 +44,7 @@ Below the proposals, under {t:memory.records}, stand the memory's records in the
 
 1. On the {t:workspace.view.memory} tab turn on {t:memory.nightly}.
 2. Every night at 4 o'clock the memory is read again, and what changed since the last analysis is analysed as with {t:memory.analyse}. Turning the box off stops the pass.
+3. Ponistra marks expired records obsolete and merges identical facts with the same source, scope and readers. Revisions retain the changes.
 
 ## How it works
 

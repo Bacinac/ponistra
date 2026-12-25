@@ -1227,14 +1227,21 @@ async def advise_memory(groups: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 @server.tool()
-async def memory_search(query: str, scope: str | None = None, limit: int = 10) -> dict[str, Any]:
+async def memory_search(
+    query: str, scope: str | None = None, limit: int = 10, related: list[str] | None = None
+) -> dict[str, Any]:
     """Searches the user's memory of records: rules and facts kept for everything, a
     host or a project. `query` takes web-search syntax ("quoted words", -left out, or); `scope`
     narrows it to one project or host by its key (`dida`) or `general`. Each hit gives its scope,
     name, grade, kind, the line it stands under in the index and the passage that matched; read
-    one whole with memory_read."""
+    one whole with memory_read. Include translations, paraphrases or domain synonyms in
+    `related` for questions spanning languages or vocabulary."""
     grant = await _signed()
-    return {"records": await call(recall.found, grant.user, grant.client_id, query, scope, limit)}
+    return {
+        "records": await call(
+            recall.found, grant.user, grant.client_id, query, scope, limit, related
+        )
+    }
 
 
 @server.tool()
@@ -1268,6 +1275,7 @@ async def memory_health(scope: str) -> dict[str, Any]:
 
 @server.tool()
 async def memory_write(
+    ctx: Context,
     scope: str,
     name: str,
     hook: str,
@@ -1285,14 +1293,22 @@ async def memory_write(
     cause: str = "",
     reason: str = "",
     files: dict[str, str | None] | None = None,
+    level: str | None = None,
+    evidence: str = "",
 ) -> dict[str, Any]:
     """Writes one record of the user's memory for everything (`general`), a host or a project
     (its key); a record of that name is changed, kept as a revision. One imported where the files
     still keep the memory is refused. `grade` is `fact` (stands in the index) or `rule`. A session
-    is not logged here: its state goes to the plan, what was built to the commit. A `rule` is
-    only proposed, with a `reason`: the user accepts or rejects it, and `load` says how it
-    reaches agents once accepted (`always`: its hook in every session; `topic`: a skill whose
-    hook says when it holds; `demand`: only in the index). `name` is new
+    is not logged here: its state goes to the plan, what was built to the commit. Write in
+    English. Use `kind` reference, trap, decision or measurement for facts and rule or skill
+    for rules. Give a concrete source in `cause` and a `reason` for changes. For an explicit
+    owner directive supply the exact latest owner message in `evidence` for verification in this
+    chat. For an observed fact give the repository-relative file at HEAD in `cause` and an
+    exact supporting excerpt in `evidence`, or cite a tool result with an exact excerpt.
+    Facts without verified evidence stay unverified and do not reach agents.
+    Rules without a verified decision remain proposals. Rule `level` is mandatory, standard
+    or preference. `load` says how it reaches agents (`always`: its hook in every session;
+    `topic`: a skill whose hook says when it holds; `demand`: only in the index). `name` is new
     in lower-case words joined by hyphens; `hook` is the one line (at most 300 characters) it
     stands under; `body` the rest, a rule's in the imperative; `why` (required for a rule) and
     `how` why it holds and how to apply it. Where it came from goes in `origin` (`owner` when
@@ -1319,6 +1335,15 @@ async def memory_write(
         "origin": origin,
         "cause": cause,
     }
+    if level is not None:
+        given["level"] = level
+    source = None
+    if evidence:
+        source = await _in_workspace(
+            ctx,
+            "evidence",
+            {"text": evidence, "record": {**given, "scope": scope, "name": name, "reason": reason}},
+        )
     if said_on:
         given["said_on"] = said_on
     if files is not None:
@@ -1333,6 +1358,8 @@ async def memory_write(
         replaces,
         new,
         reason,
+        source,
+        grant.client_id,
     )
 
 
@@ -1342,7 +1369,9 @@ async def memory_remove(scope: str, name: str, reason: str) -> dict[str, Any]:
     back: a fact at once, unless imported where the files still keep the memory; a
     rule only as a proposal the user accepts. `reason` says why."""
     grant = await _signed()
-    return await call(recall.taken_away, grant.user, str(grant.client)[:100], scope, name, reason)
+    return await call(
+        recall.taken_away, grant.user, str(grant.client)[:100], scope, name, reason, grant.client_id
+    )
 
 
 @server.tool()
@@ -1351,10 +1380,11 @@ async def memory_prompt(
 ) -> dict[str, Any]:
     """The instructions an agent working in a project (its key) starts from, as the user's
     memory gives them to this agent: the rules for everything, the project's host and the
-    project, then its plan and the index of facts, within `budget` tokens (8192 by default), in
-    the words of `tool` (`claude`, `codex` or `antigravity`). Optional `query` (task keywords
-    as in memory_search) selects and ranks only the topic and fact indexes. Always-on rules
-    are never cut. A budget too small for them is refused."""
+    project, then its plan and the index of facts, within `budget` estimated tokens (at most
+    8192 for `claude` and `codex`, 6000 for `antigravity`). Supply a fresh `query` when the task
+    changes to rank topic and fact indexes. Required rules never get cut. A budget too small
+    for them is refused. Selection explains inclusions and omissions among eligible records.
+    Preparing these instructions gives no confirmation that an engine loaded them."""
     grant = await _signed()
     return await call(recall.prompted, grant.user, grant.client_id, scope, tool, budget, query)
 
@@ -1380,6 +1410,14 @@ async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[
     if not mark:
         raise ToolError("not_a_chat: only a chat that Projects runs has these tools")
     try:
+        if path == "evidence":
+            return await remote.asked(
+                "POST",
+                "agents/evidence",
+                {**given, "caller": mark},
+                passed=WORKSPACE_PASSED,
+                within=45,
+            )
         return await remote.commanded(
             f"agents/{path}", {**given, "caller": mark}, passed=WORKSPACE_PASSED
         )
@@ -1387,6 +1425,16 @@ async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[
         raise ToolError(f"{slow.error}: {SLOW}") from None
     except Refused as refused:
         raise ToolError(refused.error) from None
+
+
+@server.tool()
+async def working_state(ctx: Context, state: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Reads this Projects chat's working state, carried across engines. Update it when the task
+    or a decision changes. Supply only changed fields in `state`: goal and next_action are text,
+    decisions, open_questions, facts and actions are replacement lists of texts. Keep each text
+    within 2048 characters and the state within 12000. The latest request and answer are read-only.
+    Record confirmed decisions only and omit secrets."""
+    return await _in_workspace(ctx, "state", {"state": state})
 
 
 @server.tool()

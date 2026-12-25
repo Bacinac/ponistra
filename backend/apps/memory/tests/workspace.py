@@ -162,7 +162,14 @@ def _imported(record: Record) -> Record:
 
 def _written(owner, scope, name, body, hook, grade="fact", reason="", **given):
     given |= {"body": body, "hook": hook, "grade": grade}
+    if grade == "fact":
+        given.setdefault("cause", "Fixture observation")
     replaces, new = given.pop("replaces", None), given.pop("new", False)
     if grade == "rule":
         given.setdefault("why", "Ponavlja se.")
-    return recall.written(owner, "Claude", scope, name, given, replaces, new, reason)
+    evidence = (
+        {"confirmed": True, "session": "test", "citation": "Fixture observation"}
+        if grade == "fact"
+        else None
+    )
+    return recall.written(owner, "Claude", scope, name, given, replaces, new, reason, evidence)

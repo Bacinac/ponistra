@@ -83,3 +83,80 @@ def named(owner, key: str) -> Scope | None:
         found(owner)
         scope = Scope.objects.filter(owner=owner, key=key).first()
     return scope
+
+
+def layers_for(scope: Scope | None) -> list[Scope | None]:
+    if scope is None:
+        return [None]
+    layers = [scope]
+    if scope.kind == Scope.Kind.PROJECT:
+        layers.extend(
+            scope.bindings.filter(
+                owner_id=scope.owner_id,
+                kind=Scope.Kind.BINDING,
+                archived=False,
+                host__archived=False,
+                host__owner_id=scope.owner_id,
+            )
+            .select_related("host__host")
+            .order_by("key")
+        )
+    for layer in list(layers):
+        host = layer.host
+        while host and host not in layers and host.owner_id == scope.owner_id and not host.archived:
+            layers.append(host)
+            host = host.host
+    return [*layers, None]
+
+
+def bind(owner, project, computer, purpose, guest=""):
+    """Keep the identity of the installation stable when its machine changes."""
+    from django.db import transaction
+    from django.utils.text import slugify
+
+    from apps.computers.models import Computer
+    from apps.core.api import Refused
+
+    if purpose not in ("development", "production", "standby", "test"):
+        raise Refused(400, "invalid_purpose")
+    machine = Computer.objects.managed(owner).filter(pk=computer, left_at=None).first()
+    if not machine:
+        raise Refused(404, "no_computer")
+    if guest and (guest not in machine.running or not slugify(guest)):
+        raise Refused(404, "no_guest")
+    with transaction.atomic():
+        target = (
+            Scope.objects.select_for_update()
+            .filter(owner=owner, key=project, kind=Scope.Kind.PROJECT, archived=False)
+            .first()
+        )
+        if not target:
+            raise Refused(404, "no_project")
+        host, _ = Scope.objects.get_or_create(
+            owner=owner,
+            computer=machine,
+            kind=Scope.Kind.HOST,
+            defaults={"key": f"host-{machine.pk}", "title": machine.name},
+        )
+        place = host
+        if guest:
+            place, _ = Scope.objects.get_or_create(
+                owner=owner,
+                kind=Scope.Kind.GUEST,
+                host=host,
+                title=guest,
+                defaults={"key": f"guest-{host.pk}-{slugify(guest)}"},
+            )
+        relation, _ = Scope.objects.update_or_create(
+            owner=owner,
+            project=target,
+            kind=Scope.Kind.BINDING,
+            purpose=purpose,
+            defaults={
+                "host": place,
+                "key": f"installation-{target.pk}-{purpose}",
+                "title": f"{target.key} / {purpose}",
+                "archived": False,
+            },
+        )
+        return relation

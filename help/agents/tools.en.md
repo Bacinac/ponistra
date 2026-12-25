@@ -43,6 +43,7 @@ An agent can write:
 
 A chat that [Projects](help:agents/projects) runs in your code workspace can also, whichever agent runs it:
 
+- read and update its own working state, which Ponistra carries to another engine when you continue the chat there,
 - see the other chats of its project, what each is doing, and the project's open rounds;
 - send another chat a message, which that chat reads once it is not waiting on you;
 - open a round of chats, choose the engine and model for the round or for each task where you left the choice open, start the round, close it and report completion. The round records each role's engine, requested model and confirmation from the engine.

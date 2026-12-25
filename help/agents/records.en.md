@@ -8,7 +8,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 1. Connect the agent to Ponistra (see [Connecting an outside agent](help:agents/connecting)).
 2. An agent that reads files, such as Claude Code, Codex or Antigravity, finds the project's instructions in the project's folder and asks for nothing.
-3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude`, `codex` or `antigravity`) and how many tokens they may take. With task keywords in `query`, the index shows only matching topics and facts, in order of relevance. Always-on rules stay complete. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool.
+3. An agent that does not read the project's folder asks for its instructions with the `memory_prompt` tool, giving the project's key, the tool they are written for (`claude`, `codex` or `antigravity`) and how many tokens they may take. With task keywords in `query`, the index shows only matching topics and facts, in order of relevance. Always-on rules stay complete. It then gets the rules of each topic as a list of hooks and reads them with the `memory_read` tool. The `selection` field explains each included or omitted record visible to the agent. Preparation alone does not confirm that the engine loaded the text.
 
 ### Skills
 
@@ -20,7 +20,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 ### Finding and reading records
 
-1. The agent finds records by their words with the `memory_search` tool, in the whole memory or in one project. The `memory_health` tool checks for missing or duplicate hooks, conflicting skill names and unresolved links in active records the agent can read for the project, its host and general instructions. It leaves records and their ranking unchanged.
+1. The agent finds records by their words with the `memory_search` tool, in the whole memory or in one project. The `memory_health` tool checks for missing or duplicate hooks, conflicting skill names and unresolved links in active records the agent can read for the project, its host and general instructions. It leaves records and their ranking unchanged. Search combines exact names, text, related Croatian and English terms and links. The `related` field accepts up to five translations or paraphrases.
 2. Each hit carries its project, its name, its line in the index and the passage where the words were found.
 3. The agent reads a whole record with the `memory_read` tool, by project and name. A link can use a record name, `project/name` or the published name of a skill in the same project. The target is visible only to an agent that can read it.
 
@@ -42,14 +42,16 @@ The form has the fields:
 - {t:memory.records.hook}: one line of at most 300 characters, a skill's of at most 1,024.
 - {t:memory.records.body}, {t:memory.records.why} and {t:memory.records.how}. A rule is written in the imperative and needs a reason; a skill does not.
 - {t:memory.records.origin} ({t:memory.origin.owner}, {t:memory.origin.agent}, or {t:memory.origin.import} for an imported record), {t:memory.records.saidOn} and {t:memory.records.cause}: who decided the record, on which day and after what (an incident, a session).
-- {t:memory.records.priority}: from -100 to 100; a higher one stands earlier. Rules of priority 100 are hard limits, from 50 working rules, the rest further rules.
+- {t:memory.records.priority} can be {t:memory.level.mandatory}, {t:memory.level.standard} or {t:memory.level.preference}.
+- {t:memory.records.kind} can be {t:memory.kind.reference}, {t:memory.kind.trap}, {t:memory.kind.decision} or {t:memory.kind.measurement}.
+- A {t:memory.state.verified} record is available to its readers. Records marked {t:memory.state.unverified} or {t:memory.state.obsolete} are excluded from search and instructions.
 
 ### Writing a record
 
-1. The agent writes a fact into the general instructions, a host or a project with the `memory_write` tool, with a name, a line for the index and the text, and its origin in the fields `origin` (`owner` when the user decided it, `agent` when the agent found it), `said_on` and `cause`.
+1. The agent writes in English with `memory_write`. For a fact, it supplies the source in `cause` and the exact passage from a file at HEAD or a tool result in `evidence`. A new fact without evidence stays unverified and is withheld from agents.
 2. A record of the same name is changed, and its state before stays as a revision.
-3. That project's instruction files are written again at once.
-4. The agent writes a rule with the same tool, with a reason and a way it is loaded, but it is not written at once: it becomes a proposal on the [Agent's memory](help:agents/memory) tab, and the owner gets a notification with buttons to accept or reject it.
+3. Ponistra refreshes published instructions for verified records.
+4. For an explicit decision, the agent supplies the latest owner message in `evidence`. The workspace checks it against the conversation and Claude Code independently compares the meaning. Confirmed standard rules and preferences without conflicts apply automatically. Mandatory rules, replacements, file changes and unresolved decisions appear on the [Agent’s memory](help:agents/memory) tab.
 
 ### Removing a record
 
@@ -99,20 +101,20 @@ Of the plan the files carry only the title and address of the project's plan boa
 
 Secret records never reach the files. A record given to some agents reaches only those agents, and only through the tools. A replaced record and one whose validity ended reach nothing.
 
-Every record enters the same way, whether an agent writes it, the owner in the form or the taking apart of imported instructions, and passes the same check, without a model. Its origin, who decided it, on which day and after what, stands only in its fields. A date in the summary or in a rule's text is refused, and so is a sentence saying who said or asked for what anywhere in the text (such as "Ivo said", "the user asked", "(Ivo 12.11.)"). Text within code marks is not checked.
+Every record enters the same way, whether an agent writes it, the owner in the form or the taking apart of imported instructions, and passes the same check. Its origin, who decided it, on which day and after what, stands only in its fields. A date in the summary or in a rule's text is refused, and so is a sentence saying who said or asked for what anywhere in the text (such as "Ivo said", "the user asked", "(Ivo 12.11.)"). Text within code marks is not checked.
 
 A write through `memory_write` checks whether a record with a similar index line exists. If one does, the write is refused with the names of the similar records, so the agent changes the existing one or says outright that the record is new. A record can carry the key of the plan step it belongs to and the name of the record it replaces, as `scope/name` when it stands in another scope, or a list of such names when it replaces several.
 
 ## Limits
 
-A rule, new, changed or removed, reaches the database only once the owner accepts the proposal. The proposal shows the record as it would be, with its grade and the way it is loaded, and its sensitivity, priority and origin where they are not the usual (internal, 0, owner). An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them. A skill's name has at most 64 characters, and its files are at most 64 texts of together at most 1 MB, each at most four folders deep within the skill's folder.
+Changes requiring a decision become proposals. The proposal shows the record as it would be, with its grade and the way it is loaded, and its sensitivity, priority and origin where they are not the usual (internal, 0, owner). An accepted proposal is written only while the record has not changed since; otherwise it goes stale. Taking it back returns the state before the proposal, again only while the record is as the proposal left it. A new record can be written into any scope, one whose instructions are not yet published from the database too; it is then found by search and waits until publishing is switched on. A record imported from a file in such a scope is not changed or removed while files keep it, as the next import would overwrite it. Instructions imported whole are not changed as a record until they are taken apart. The files and skills that stay on the machine are written only where the project's `.gitignore` names them. A skill's name has at most 64 characters, and its files are at most 64 texts of together at most 1 MB, each at most four folders deep within the skill's folder.
 
 Messages an agent can get:
 
 - `memory_dated`: a date stands in the summary or a rule's text; it goes in `said_on`.
 - `memory_attributed`: the text says who said what; that goes in `origin` and `cause`.
 - `memory_why`: a rule has no reason (`why`).
-- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: the name is not lower-case letters, digits and hyphens, the summary is not one line of up to 300 characters (a skill's 1,024), the origin is not `owner` or `agent`, the day is not a date up to today, the cause is not one line, or the priority is not between -100 and 100.
+- `invalid_record_name`, `invalid_record_hook`, `invalid_record_origin`, `invalid_said_on`, `invalid_cause`, `invalid_priority`: the name is not lower-case letters, digits and hyphens, the summary is not one line of up to 300 characters (a skill's 1,024), the origin is not `owner` or `agent`, the day is not a date up to today, the cause is not one line, or the rule level is invalid.
 - `invalid_skill`: a skill is not a rule loaded by topic, or its name is longer than 64 characters.
 - `invalid_skill_files`: files on a record that is no skill, or a file's path leaves the skill's folder, names `SKILL.md` or is not text.
 - `skill_too_large`: the skill's files together exceed 1 MB.

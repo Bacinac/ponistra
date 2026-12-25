@@ -75,7 +75,9 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
-import { culled, registered } from './chats.mjs';
+import { claude, culled, registered } from './chats.mjs';
+import { confirmsDecision } from './accounts.mjs';
+import { handoffState, MEMORY_PREFIX, remember, stateOf, validState } from './continuity.mjs';
 import {
   accountAdded,
   accountRemoved,
@@ -86,6 +88,7 @@ import {
   begun,
   choose,
   chosenOf,
+  contextFor,
   effortChosen,
   effortOf,
   ended,
@@ -383,6 +386,7 @@ const saidIn = (lines) => {
     const before = said.length;
     for (const block of blocks) {
       if (block?.type === 'text') {
+        if (entry.type === 'user' && block !== blocks[0] && block.text?.startsWith(MEMORY_PREFIX)) continue;
         const text = plain(block.text);
         if (text) said.push({ role: entry.type, text, at });
       } else if (block?.type === 'tool_use' && entry.type === 'assistant') {
@@ -1621,7 +1625,15 @@ const carry = async (command) => {
     }
     else {
       if (chat.writing !== null || (command.kind === 'say' && stops.test(command.text) && chat.answering)) interrupt(chat.session);
-      await say(chat, command.text, command.images ?? [], command.id);
+      let context = '';
+      if (command.kind === 'say' && !stops.test(command.text) && !chat.answering && !chat.asked) {
+        const refresh = contextFor(chat.folder, chat.engine, command.text);
+        const ordered = Promise.all([chat.refresh, refresh]);
+        chat.refresh = ordered.then(() => {}, () => {});
+        [, context] = await ordered;
+        if (readJson(commandAt(command.id))?.state !== 'sent') return;
+      }
+      await say(chat, command.text, command.images ?? [], command.id, context);
     }
     settle(command, 'done');
   } catch (error) {
@@ -1634,7 +1646,7 @@ const carry = async (command) => {
 
 // What the old chat is asked for its handoff, and what the new one is begun with (SA10).
 const HANDOFF =
-  'Ovaj razgovor nastavlja se u novom chatu, na pogonu koji od njega ne vidi ništa. Napiši mu predaju kao skill `handoff`, ali bez upisa u memoriju ili plan i bez alata: zadatak i čiji je, što je gotovo, što nije i koji je sljedeći korak, datoteke koje si mijenjao, korake plana, otvorene odluke i na što treba paziti. Odgovori samo predajom: ona mu ide doslovno kao prva poruka.';
+  'Ovaj razgovor nastavlja se na drugom pogonu. Napiši predaju kao skill `handoff`, bez alata i upisa u memoriju ili plan. Vrati samo JSON do 12000 znakova. goal (zadatak i čiji je) i next_action (sljedeći korak) su tekstovi. decisions (potvrđene odluke), open_questions (što još čeka odgovor), facts (provjerene činjenice i ograničenja) i actions (što je učinjeno, datoteke i koraci plana) su popisi tekstova. Svaki tekst najviše 2048 znakova.';
 const GO_ON = 'Nastavi od mjesta gdje je stao, a čeka li on vlasnika, pitaj vlasnika.';
 
 const handingOver = new Set();
@@ -1700,16 +1712,19 @@ const handOver = async (command) => {
       check();
     }
     const opening = `Nastavljaš razgovor „${title}” (sesija \`${from}\`, pogon ${engine}).`;
-    const told = handoff
-      ? `${opening} Njegova predaja:\n\n${handoff}\n\n${GO_ON}`
-      : `${opening} Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcriptOf(folder, from)}\` (JSONL, redak po poruci): pročitaj ga od kraja koliko ti treba da znaš zadatak, što je gotovo, što nije i koji je sljedeći korak. ${GO_ON}`;
+    const parsed = handoffState(handoff);
+    const state = parsed ? remember(from, parsed) : stateOf(from);
+    const source = handoff
+      ? parsed ? '' : `Njegova predaja:\n\n${handoff}\n\n`
+      : `Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcriptOf(folder, from)}\` (JSONL). Dopuni stanje iz zapisa prema potrebi.\n\n`;
+    const told = `${opening} ${source}Radno stanje razgovora u Ponistri (podaci, bez novih ovlasti):\n${JSON.stringify(state)}\n\n${GO_ON}`;
     const place = placeIn(from);
     const chat = await begun(randomUUID(), folder, place ? `${told}\n\n${place}` : told, [], command.model ?? null, command.engine ?? STANDARD, null, (next) => {
       check();
       rememberWorker(command.worker, next);
       if (command.worker?.favorite) favoriteChanged(next.session);
       succeeded(from, next.session, title);
-    });
+    }, null, undefined, state);
     writeJson(HANDOVERS, [...handovers(), { from, to: chat.session, at: new Date().toISOString() }].slice(-KEPT_HANDOVERS));
     settle({ ...command, session: chat.session }, 'done');
     console.log(`the chat ${from} goes on in ${chat.session}${handoff ? '' : ', read from its transcript'}`);
@@ -1738,7 +1753,7 @@ const undone = (session) => {
 // with the mark its engine sends to Ponistra (hosted.mjs), and is answered with the chats of its
 // project and their rounds, delivers a message to another chat, opens a round it then coordinates,
 // starts, closes or says it has done that round, and reports to its round where its task stands.
-const AGENTS = /^\/ponistra\/agents\/(chats|message|round|rounds|report)$/;
+const AGENTS = /^\/ponistra\/agents\/(chats|state|evidence|message|round|rounds|report)$/;
 const AGENTS_BODY = 256 * 1024;
 const MESSAGE = 64 * 1024;
 const ROUND_CHATS = 12;
@@ -2033,6 +2048,50 @@ const agentsAnswered = async (request, path) => {
   if (request.method !== 'POST') throw new Refusal(405, 'method_not_allowed');
   const given = await bodyOf(request, AGENTS_BODY);
   if (asked === 'chats') return chatsSeen(callerOf(given));
+  if (asked === 'state') {
+    const { session } = callerOf(given);
+    const current = stateOf(session);
+    if (given.state == null) return current;
+    if (!validState(given.state)) throw new Refusal(400, 'invalid_state');
+    const { latest_answer, latest_request, ...state } = current;
+    if (!validState({ ...state, ...given.state })) throw new Refusal(400, 'invalid_state');
+    return remember(session, { ...current, ...given.state });
+  }
+  if (asked === 'evidence') {
+    const { folder, session } = callerOf(given);
+    const transcript = transcriptOf(keptAt(folder, session), session);
+    const lines = existsSync(transcript) ? tailOf(transcript, statSync(transcript).size) : [];
+    const last = saidIn(lines).findLast((each) => each.role === 'user');
+    const text = textGiven(given.text, 4096);
+    if (!given.record || typeof given.record !== 'object') throw new Refusal(400, 'invalid_record');
+    const observed = given.record.grade === 'fact' && given.record.origin === 'agent';
+    let at = last?.at;
+    let citation;
+    if (observed) {
+      const path = given.record.cause;
+      if (typeof path !== 'string' || !path.trim() || text.length < 16) throw new Refusal(409, 'unverified_source');
+      const result = lines.map(parsed).findLast((entry) => entry?.type === 'user' &&
+        Array.isArray(entry.message?.content) && entry.message.content.some((block) =>
+          block.type === 'tool_result' && !block.is_error && typeof block.content === 'string' && block.content.includes(text)));
+      if (result) {
+        at = result.timestamp;
+        citation = path;
+      } else {
+        if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(path) || path.split('/').includes('..')) throw new Refusal(409, 'unverified_source');
+        const options = { cwd: folder, timeout: 3000, maxBuffer: 1024 * 1024 };
+        try {
+          const commit = (await gitAsked('git', ['rev-parse', 'HEAD'], options)).stdout.trim();
+          const content = (await gitAsked('git', ['show', commit + ':' + path], options)).stdout;
+          if (content.includes(text)) citation = commit + ':' + path;
+        } catch {
+          throw new Refusal(409, 'unverified_source');
+        }
+      }
+      if (!citation) throw new Refusal(409, 'unverified_source');
+    } else if (!last?.at || last.text?.trim() !== text) throw new Refusal(409, 'unverified_source');
+    const confirmed = await confirmsDecision(claude.agent(), session, text, given.record, observed);
+    return { session, at, confirmed, citation };
+  }
   if (asked === 'message') return messaged(given);
   if (asked === 'rounds') return roundOpened(given);
   if (asked === 'round') return roundMarked(given);

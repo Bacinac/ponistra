@@ -82,7 +82,8 @@ process.stdin.on('data', (part) => {
         working = true;
         continue;
       }
-      out({ type: 'assistant', message: { content: [{ type: 'text', text: refusing ? 'limit reached' : 'heard' }] } });
+      const answer = text.startsWith('Ovaj razgovor') && existsSync(log + '.state') ? readFileSync(log + '.state', 'utf8') : 'heard';
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: refusing ? 'limit reached' : answer }] } });
       out({ type: 'result', subtype: 'success', is_error: refusing, result: 'done', session_id: session });
     } else if (subtype === 'get_usage') {
       out({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: '2026-12-04T03:00:00Z' }, seven_day: { utilization: 1, resets_at: '2026-12-08T09:00:00Z' } } } } });
@@ -110,9 +111,15 @@ let service;
 let errors = '';
 // Ponistra, which hears what changed and takes it.
 const ponistra = createServer((request, response) => {
-  request.resume();
+  let body = '';
+  request.on('data', (part) => { body += part; });
   request.on('end', () => {
     response.writeHead(200, { 'content-type': 'application/json' });
+    if (request.url === '/api/workspace/context') {
+      const { engine, folder, query } = JSON.parse(body);
+      assert.equal(request.headers.authorization, 'Bearer ' + TOKEN);
+      return response.end(JSON.stringify({ supplement: query.startsWith('topic ') ? [engine, folder, query].join(' ') : '' }));
+    }
     response.end(request.url === '/api/workspace/worked' ? '{"read": {}, "last": {}, "removal": null}' : '{}');
   });
 });
@@ -190,6 +197,7 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   const [{ args }] = await until(() => told(coordinator).length && told(coordinator));
   const server = JSON.parse(args.find((each) => each.startsWith('--mcp-config=')).slice('--mcp-config='.length)).mcpServers.ponistra;
   assert.equal(server.headers['X-Ponistra-Chat'], lead);
+  assert.equal((await asked('POST', 'agents/evidence', { caller: lead, text: 'wrong', record: {} })).body.error, 'unverified_source');
 
   assert.deepEqual(await asked('POST', 'agents/chats', {}), { status: 403, body: { error: 'not_a_chat' } });
   const alone = await asked('POST', 'agents/chats', { caller: lead });
@@ -392,9 +400,9 @@ test('the engines are listed with their state, and one not installed or unknown 
 });
 
 // A chat at rest handed over to a new one (SA10), by the command its owner sent, once it is done.
-const handedOver = async (from, id) => {
+const handedOver = async (from, id, engine) => {
   const sent = await until(async () => {
-    const answer = await asked('POST', 'commands', { id: id++, kind: 'chat', from });
+    const answer = await asked('POST', 'commands', { id: id++, kind: 'chat', from, engine });
     return answer.body.error === 'chat_working' ? null : answer;
   });
   assert.deepEqual(sent, { status: 200, body: { state: 'sent', error: null, session: null } });
@@ -436,10 +444,30 @@ test('a chat goes on in a new one begun with the handoff it wrote, in its place 
   assert.deepEqual(await asked('POST', 'commands', { id: 211, kind: 'chat', from, engine: 'nothing' }), { status: 400, body: { error: 'invalid_engine' } });
 });
 
+test('a chat keeps working state through an engine handoff and refreshes its task memory', async () => {
+  const { session } = (await asked('POST', 'commands', { id: 4011, kind: 'chat', folder: FOLDER, text: 'topic A' })).body;
+  const state = { goal: 'topic B', decisions: ['yes'], open_questions: ['when?'], facts: ['two'], actions: ['read'], next_action: 'ask' };
+  const caller = await until(() => markOf(session));
+  const read = async (caller) => (await asked('POST', 'agents/state', { caller })).body;
+  await until(async () => (await read(caller)).latest_answer);
+  assert.equal((await read(caller)).goal, 'topic A');
+  assert.equal((await asked('POST', 'agents/state', { caller: session })).status, 403);
+  assert.equal((await asked('POST', 'agents/state', { caller, state: { decisions: 'yes' } })).status, 400);
+  await asked('POST', 'commands', { id: 4012, kind: 'say', session, text: 'topic B' });
+  await until(() => saidTo(session).length === 2);
+  assert.deepEqual(told(session).filter((entry) => entry.type === 'user').map((entry) => entry.message.content[1].text.split('\n').at(-1)), ['A', 'B'].map((topic) => 'claude ' + FOLDER + ' topic ' + topic));
+  writeFileSync(join(LOG, session + '.jsonl.state'), JSON.stringify(state));
+  const next = await handedOver(session, 4013);
+  const inherited = await read(await until(() => markOf(next.session)));
+  for (const key of Object.keys(state)) assert.deepEqual(inherited[key], state[key]);
+  assert.ok((await until(() => saidTo(next.session)[0])).includes(JSON.stringify(state)));
+});
+
 test('a chat whose engine refuses its turn is read by the new one from its transcript', async (t) => {
   const begun = await asked('POST', 'commands', { id: 301, kind: 'chat', folder: FOLDER, text: 'work on it' });
   const from = begun.body.session;
   await until(() => markOf(from));
+  await asked('POST', 'agents/state', { caller: markOf(from), state: { next_action: 'finish the test' } });
   writeFileSync(REFUSING, '');
   t.after(() => rmSync(REFUSING, { force: true }));
 
@@ -449,6 +477,7 @@ test('a chat whose engine refuses its turn is read by the new one from its trans
   const transcript = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'), `${from}.jsonl`);
   assert.ok(first.includes(`Predaju nije mogao napisati, pa je cijeli u zapisu \`${transcript}\``), first);
   assert.ok(!first.includes('limit reached'));
+  assert.ok(first.includes('finish the test'));
 });
 
 test('a command asked again by its number is carried out once and answered as the first', async () => {
@@ -675,6 +704,26 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 });
 `, { mode: 0o755 });
 };
+
+test('Codex inherits a Claude chat even if Claude cannot answer', async (t) => {
+  installCodex();
+  const { session } = (await asked('POST', 'commands', { id: 8751, kind: 'chat', folder: FOLDER, text: 'topic change' })).body;
+  const caller = await until(() => markOf(session));
+  await asked('POST', 'agents/state', { caller, state: { decisions: ['chosen'] } });
+  writeFileSync(REFUSING, '');
+  t.after(() => rmSync(REFUSING, { force: true }));
+  const next = await handedOver(session, 8752, 'codex');
+  assert.equal(next.state, 'done');
+  const page = await until(async () => {
+    const { body } = await asked('GET', 'chats/' + next.session);
+    return body.said?.length && body;
+  });
+  assert.ok(page.said[0].text.includes('"decisions":["chosen"]'));
+  assert.equal(page.said.length, 1);
+  const inherited = await asked('POST', 'agents/state', { caller: markOf(next.session) });
+  assert.equal(inherited.body.goal, 'topic change');
+  await asked('POST', 'commands', { id: 8759, kind: 'stop', session: next.session });
+});
 
 test('the open chat shows a steered answer before the job ends, once even after a refresh', async () => {
   installCodex();

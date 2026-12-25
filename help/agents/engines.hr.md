@@ -18,6 +18,8 @@ Ako se prijava ne pokrene, ispod stoji razlog, a {t:workspace.engines.signIn} je
 
 Claude Code može raditi na više pretplata, svaka na svom računu, a radni prostor sam bira na kojoj razgovori rade.
 
+Radni prostor provjerava izvore zapisa memorije kroz Claude Code na pretplati dodijeljenoj razgovoru ili na aktivnom računu za Claude. Zasebna provjera prima predloženi zapis i navedeni izvadak bez pristupa alatima. Za provjeru je potrebna prijava na račun za Claude.
+
 1. Pod {t:workspace.accounts} pritisnite {t:workspace.accounts.add}.
 2. Upišite {t:workspace.accounts.name}, primjerice ime pretplate, i pritisnite {t:workspace.engines.signIn}.
 3. Kad se pojavi {t:workspace.engines.open}, otvorite je u pregledniku prijavljenom na taj račun i dopustite pristup.

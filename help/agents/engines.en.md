@@ -18,6 +18,8 @@ If the sign-in does not start, the reason stands below, and {t:workspace.engines
 
 Claude Code can run on several plans, each on its own account, and the workspace chooses itself which one the chats run on.
 
+The workspace verifies memory evidence with Claude Code on the subscription assigned to the chat or the active Claude account. The reviewer receives the proposed record and the cited passage in an isolated turn with no tools. The verification requires a signed-in Claude account.
+
 1. Under {t:workspace.accounts} press {t:workspace.accounts.add}.
 2. Type the {t:workspace.accounts.name}, for instance the plan's name, and press {t:workspace.engines.signIn}.
 3. When {t:workspace.engines.open} shows, open it in a browser signed in to that account and allow access.

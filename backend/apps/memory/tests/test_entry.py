@@ -12,7 +12,7 @@ from apps.memory.tests.workspace import FOLDER, _fact, _imported, _rule
 
 pytestmark = pytest.mark.django_db
 
-RULE = {"grade": "rule", "hook": "Odgovaraj na hrvatskom.", "why": "Korisnik čita hrvatski."}
+RULE = {"grade": "rule", "hook": "Answer in Croatian.", "why": "The reader speaks Croatian."}
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_one_check_holds_every_entry(owner, scopes):
 def test_the_owner_lists_writes_changes_and_removes_records_at_once(owner, scopes, files, api):
     host, project = scopes
     _imported(_fact(owner, host, "host-zfs", "snimke"))
-    _rule(owner, project, "licences", "Samo permisivne licence.", priority=5)
+    _rule(owner, project, "licences", "Samo permisivne licence.", priority=50)
 
     listed = api.get("/api/memory/scopes").json()["scopes"]
     assert [(scope["key"], scope["records"]) for scope in listed] == [
@@ -183,7 +183,7 @@ def test_a_decomposition_is_proposed_at_once_and_stands_in_place_of_the_instruct
     assert told == [2]
     assert [advice.title for advice in ledger.Advice.objects.all()] == ["Staro", "Komunikacija"]
     head = made[0].after.splitlines()[0]
-    assert head == "grade: rule · load: always · replaces: general/instructions"
+    assert head == "grade: rule · load: always · kind: rule · replaces: general/instructions"
     assert "load: topic" in made[1].after and "said_on" in made[1].after
 
     with django_capture_on_commit_callbacks(execute=True):

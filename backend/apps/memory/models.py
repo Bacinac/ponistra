@@ -138,6 +138,8 @@ class Scope(models.Model):
 
     class Kind(models.TextChoices):
         HOST = "host"
+        GUEST = "guest"
+        BINDING = "binding"
         PROJECT = "project"
 
     owner = models.ForeignKey(
@@ -151,6 +153,13 @@ class Scope(models.Model):
     host = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="projects"
     )
+    computer = models.ForeignKey(
+        "computers.Computer", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
+    )
+    project = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.DB_CASCADE, related_name="bindings"
+    )
+    purpose = models.CharField(max_length=32, blank=True)
     plan = models.ForeignKey(
         "documents.Node", null=True, blank=True, on_delete=models.DB_SET_NULL, related_name="+"
     )
@@ -211,6 +220,21 @@ class Record(models.Model):
     budget of its layer, a fact stands in the index by its rank and is found by search beyond it.
     Empty `agents` lets every agent of the owner's read it."""
 
+    class State(models.TextChoices):
+        VERIFIED = "verified"
+        UNVERIFIED = "unverified"
+        OBSOLETE = "obsolete"
+
+    class Kind(models.TextChoices):
+        RULE = "rule"
+        SKILL = "skill"
+        REFERENCE = "reference"
+        TRAP = "trap"
+        DECISION = "decision"
+        MEASUREMENT = "measurement"
+
+    LEVELS = {"mandatory": 100, "standard": 50, "preference": 0}
+
     class Grade(models.TextChoices):
         RULE = "rule"
         FACT = "fact"
@@ -241,6 +265,7 @@ class Record(models.Model):
     # is its topic, or only when asked for; facts and history keep the default.
     load = models.CharField(max_length=6, choices=Load.choices, default=Load.ALWAYS)
     kind = models.CharField(max_length=20, blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.VERIFIED)
     name = models.CharField(max_length=200)
     title = models.CharField(max_length=300, blank=True)
     hook = models.TextField(blank=True)
@@ -275,9 +300,24 @@ class Record(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(state__in=["verified", "unverified", "obsolete"]),
+                name="memory_valid_state",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    grade="rule",
+                    kind__in=["rule", "skill", "instructions"],
+                    priority__in=[0, 50, 100],
+                )
+                | models.Q(
+                    grade="fact", kind__in=["reference", "trap", "decision", "measurement", "index"]
+                ),
+                name="memory_valid_kind",
+            ),
             models.UniqueConstraint(
                 fields=["owner", "scope", "name"], name="memory_record_once", nulls_distinct=False
-            )
+            ),
         ]
         indexes = [
             models.Index(fields=["owner", "scope", "grade"], name="memory_record_layer"),
@@ -286,6 +326,11 @@ class Record(models.Model):
 
     def __str__(self) -> str:
         return f"{self.scope or 'general'}/{self.name}"
+
+    def save(self, *args, **kwargs):
+        if not self.kind:
+            self.kind = self.Kind.RULE if self.grade == self.Grade.RULE else self.Kind.REFERENCE
+        super().save(*args, **kwargs)
 
 
 class Reader(models.Model):

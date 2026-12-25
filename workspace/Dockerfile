@@ -37,7 +37,7 @@ COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/
 COPY --from=fetch /fetch/docker-compose /usr/local/libexec/docker/compose
 COPY --from=modules /modules/node_modules /etc/ponistra/node_modules
-COPY projects.mjs accounts.mjs acp.mjs cli.mjs engines.mjs hosted.mjs mcp-stdio.mjs chats.mjs codex.mjs antigravity.mjs recorded.mjs memory.mjs terminal.mjs host.mjs worked.mjs files.mjs agent.mjs folders.mjs /etc/ponistra/
+COPY projects.mjs accounts.mjs acp.mjs cli.mjs engines.mjs hosted.mjs continuity.mjs mcp-stdio.mjs chats.mjs codex.mjs antigravity.mjs recorded.mjs memory.mjs terminal.mjs host.mjs worked.mjs files.mjs agent.mjs folders.mjs /etc/ponistra/
 RUN node --input-type=module -e "await import('/etc/ponistra/terminal.mjs'); await import('/etc/ponistra/hosted.mjs')"
 # Every chat says through its hooks when it has answered or waits on its owner (D52), for whatever
 # settings of its own the owner keeps; a shell command that would wait on itself is refused.

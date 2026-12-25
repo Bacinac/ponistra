@@ -21,7 +21,7 @@ def _texts(owner, scope) -> dict[str, str]:
 def test_a_project_keeps_its_public_rules_in_git_and_the_rest_beside_them(owner, scopes):
     host, project = scopes
     _rule(owner, project, "licences", "Permisivne licence; pitaj {{ask}}.", sensitivity="public")
-    _rule(owner, project, "deploy", "Izdanje kroz release.sh.", priority=5)
+    _rule(owner, project, "deploy", "Izdanje kroz release.sh.", priority=50)
     _rule(owner, project, "keys", "Ključ je u sefu.", sensitivity="secret")
     _rule(owner, None, "instructions", "# Global\n\nHrvatski.\n", kind="instructions")
     _rule(owner, host, "zfs", "Snimke svakih 30 min.")
@@ -270,8 +270,8 @@ def test_an_agent_writes_facts_anywhere_but_over_what_the_files_still_keep(owner
         owner,
         "ponistra",
         "project-mb2",
-        "MB3 izdavač",
-        "MB memorija u bazi, izdavač",
+        "Publisher",
+        "Database memory publisher",
         new=True,
         replaces="project-mb",
     )

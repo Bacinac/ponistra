@@ -1176,6 +1176,54 @@ def agent(request):
 
 
 @csrf_exempt
+def context(request):
+    """Task-specific context and required rules absent from local startup files."""
+    from apps.memory.models import Scope
+    from apps.memory.recall import prompted
+
+    if request.method != "POST":
+        return JsonResponse({"error": "method_not_allowed"}, status=405)
+    if not _from_workspace(request):
+        return JsonResponse({"error": "refused"}, status=403)
+    try:
+        data = body(request)
+        if not all(isinstance(data.get(key), str) for key in ("folder", "engine", "query")):
+            raise Refused(400, "invalid_context")
+        folder = data["folder"].rstrip("/")
+        if not folder or not data["query"].strip():
+            return JsonResponse({"supplement": ""})
+        scopes = Scope.objects.select_related("owner").filter(
+            owner__email__iexact=settings.WORKSPACE,
+            owner__is_active=True,
+            kind__in=(Scope.Kind.PROJECT, Scope.Kind.HOST),
+            folder=folder,
+            archived=False,
+        )
+        try:
+            scope = scopes.get()
+        except Scope.DoesNotExist:
+            return JsonResponse({"supplement": ""})
+        except Scope.MultipleObjectsReturned:
+            raise Refused(409, "ambiguous_scope") from None
+        grant = Grant.objects.filter(
+            user=scope.owner, revoked_at=None, client__registered__key=oauth.WORKSPACE_KEY
+        ).first()
+        return JsonResponse(
+            prompted(
+                scope.owner,
+                grant.client_id if grant else None,
+                scope.key,
+                data["engine"],
+                None,
+                data["query"],
+                supplement_only=True,
+            )
+        )
+    except Refused as refused:
+        return JsonResponse({"error": refused.error}, status=refused.status)
+
+
+@csrf_exempt
 def changed(request):
     """The workspace saying that what it lists changed, with the token it is asked with."""
     if request.method != "POST":

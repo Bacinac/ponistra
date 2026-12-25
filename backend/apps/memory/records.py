@@ -16,6 +16,7 @@ LINK = re.compile(r"\[\[([^\[\]\n|]+?)\]\]")
 
 FIELDS = (
     "grade",
+    "state",
     "load",
     "kind",
     "name",
