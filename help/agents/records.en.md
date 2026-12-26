@@ -22,7 +22,7 @@ The agents' memory records are kept in Ponistra, and the project's instruction f
 
 1. The agent finds records by their words with the `memory_search` tool, in the whole memory or in one project. The `memory_health` tool checks for missing or duplicate hooks, conflicting skill names and unresolved links in active records the agent can read for the project, its host and general instructions. It leaves records and their ranking unchanged. Search combines exact names, text, related Croatian and English terms and links. The `related` field accepts up to five translations or paraphrases.
 2. Each hit carries its project, its name, its line in the index and the passage where the words were found.
-3. The agent reads a whole record with the `memory_read` tool, by project and name. A link can use a record name, `project/name` or the published name of a skill in the same project. The target is visible only to an agent that can read it.
+3. The agent reads a whole record with the `memory_read` tool, by project and name. A link can use a record name, `project/name` or the published name of a skill in the same project. Double square brackets written as code are no link. The target is visible only to an agent that can read it.
 
 ### Records on the Memory tab
 

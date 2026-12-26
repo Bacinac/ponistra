@@ -13,6 +13,7 @@ PREFIX = "memory-"
 SKILL_NAME = 64
 SLUG = re.compile(r"[^a-z0-9]+")
 LINK = re.compile(r"\[\[([^\[\]\n|]+?)\]\]")
+CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
 
 FIELDS = (
     "grade",
@@ -144,6 +145,12 @@ def skill_name(record: Record) -> str:
     return (PREFIX + SLUG.sub("-", record.name.lower()).strip("-"))[:SKILL_NAME].rstrip("-")
 
 
+def links_of(body: str) -> list[str]:
+    """The names a body links to, each once; double brackets it writes as code are an example or
+    code of their own, never a link."""
+    return list(dict.fromkeys(found.strip() for found in LINK.findall(CODE.sub(" ", body))))
+
+
 def linked(owner_id: int, records: list[Record]) -> None:
     """Each of these records' links as its body names them, then every link of the owner's
     without a target found where it can be: in the record's own scope, among those for
@@ -151,9 +158,7 @@ def linked(owner_id: int, records: list[Record]) -> None:
     came from."""
     Link.objects.filter(source__in=[record.pk for record in records]).delete()
     Link.objects.bulk_create(
-        Link(source=record, name=name)
-        for record in records
-        for name in dict.fromkeys(found.strip() for found in LINK.findall(record.body))
+        Link(source=record, name=name) for record in records for name in links_of(record.body)
     )
     owned = Record.objects.filter(owner_id=owner_id)
     rows = list(owned.values("pk", "scope", "scope__key", "name"))

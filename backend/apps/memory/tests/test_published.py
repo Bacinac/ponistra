@@ -114,8 +114,12 @@ def test_health_checks_visible_layers_without_changing_records_or_rank(owner, sc
     _rule(owner, project, "disk", "Disk  SPACE", load="topic")
     _fact(owner, project, "empty", "")
     _fact(owner, None, "secret", "Disk space", sensitivity="secret")
-    linked(owner.pk, [_fact(owner, project, "reference", "See [[nowhere]]")])
+    written = "See [[nowhere]], not `[[an example]]` nor\n```\ndomain = [['user', '=', False]]\n```"
+    linked(owner.pk, [_fact(owner, project, "reference", written)])
     report = recall.health(owner, None, "ponistra")
+    assert [each["link"] for each in report["issues"] if each["issue"] == "unresolved_link"] == [
+        "nowhere"
+    ]
     assert report["records"] == 4 and report["skills"] == 1
     assert {issue["issue"] for issue in report["issues"]} == {
         "same_hook",

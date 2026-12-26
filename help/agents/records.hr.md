@@ -22,7 +22,7 @@ Zapisi memorije agenata čuvaju se u Ponistri, a iz njih nastaju datoteke uputa 
 
 1. Agent alatom `memory_search` traži zapise po riječima, u cijeloj memoriji ili u jednom projektu. Alatom `memory_health` provjerava nedostaju li sažeci, ponavljaju li se sažeci ili imena vještina i vode li poveznice do zapisa. Provjera obuhvaća dostupne aktivne zapise projekta, domaćina i opće upute. Ne mijenja zapise ni njihov poredak. Uz naziv i tekst pretražuju se povezani pojmovi na hrvatskom i engleskom. Polje `related` prima do pet prijevoda ili preformuliranih upita.
 2. Svaki pogodak nosi projekt, ime, redak iz kazala i odlomak u kojem su riječi nađene.
-3. Cijeli zapis agent čita alatom `memory_read`, po projektu i imenu. Poveznica može sadržavati ime zapisa, oznaku `projekt/ime` ili naziv objavljene vještine u istom projektu. Agent vidi cilj samo ako ga smije čitati.
+3. Cijeli zapis agent čita alatom `memory_read`, po projektu i imenu. Poveznica može sadržavati ime zapisa, oznaku `projekt/ime` ili naziv objavljene vještine u istom projektu. Dvostruke uglate zagrade napisane kao kod nisu poveznica. Agent vidi cilj samo ako ga smije čitati.
 
 ### Zapisi na kartici Memorija
 

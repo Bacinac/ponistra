@@ -52,7 +52,7 @@
     "backend/apps/memory/published.py#auto_memory": "677eedc070db",
     "backend/apps/memory/published.py#publishes": "e91e26f97db3",
     "backend/apps/memory/published.py#beside": "b02d5ee2e643",
-    "backend/apps/memory/records.py#linked": "ffcaa87a2e1c",
+    "backend/apps/memory/records.py#linked": "b9711e34d8d1",
     "backend/apps/memory/records.py#ranked": "7bd279e305cf",
     "backend/apps/memory/records.py#standing": "39c5f8a490cc",
     "backend/apps/memory/recall.py#listed": "b462b71c429b",
