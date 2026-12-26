@@ -124,6 +124,7 @@ import { STANDARD } from './engines.mjs';
 import { projectFolders } from './folders.mjs';
 import { recordedIn, recordFound } from './recorded.mjs';
 import { hostOf } from './host.mjs';
+import { serveGuests } from './docker.mjs';
 import { FILES, filesAnswered } from './files.mjs';
 import { followMemory, MEMORY, memoryAnswered } from './memory.mjs';
 import { TERMINAL, upgraded } from './terminal.mjs';
@@ -138,6 +139,9 @@ import {
 const ROOT = process.env.PONISTRA_ROOT;
 const TOKEN = process.env.PONISTRA_WORKSPACE_TOKEN;
 const TOLD = new URL('/api/workspace/changed', process.env.PONISTRA_PUBLIC_URL);
+serveGuests({ publicUrl: process.env.PONISTRA_PUBLIC_URL, token: TOKEN }).catch((error) =>
+  console.error("the guests' Docker sockets did not open; ponistra-docker refuses", error),
+);
 const AGENT = join(homedir(), '.claude');
 const SESSIONS = join(AGENT, 'sessions');
 const ROUNDS = join(AGENT, 'ponistra-rounds');

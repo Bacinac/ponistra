@@ -3,9 +3,6 @@ store holds and what is wrong with it, the proposals to accept or reject, the hi
 an analysis asked of a session and the nightly pass switched on or off. The workspace says when a
 store changed with the token it is asked with."""
 
-import hmac
-
-from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -13,7 +10,7 @@ from django.views.decorators.csrf import csrf_exempt
 from apps.core.api import Refused, api, body
 from apps.core.asyncdb import database
 from apps.workspace import kept
-from apps.workspace.views import owns
+from apps.workspace.views import from_workspace, owns
 from apps.workspace.views import shown as shown_command
 
 from . import entry, ledger, recall
@@ -198,10 +195,7 @@ async def changed(request):
     """The workspace saying a store changed, with the token it is asked with."""
     if request.method != "POST":
         return JsonResponse({"error": "method_not_allowed"}, status=405)
-    given = request.headers.get("Authorization", "")
-    if not settings.WORKSPACE_TOKEN or not hmac.compare_digest(
-        given.encode(), f"Bearer {settings.WORKSPACE_TOKEN}".encode()
-    ):
+    if not from_workspace(request.headers.get("Authorization", "")):
         return JsonResponse({"error": "refused"}, status=403)
     await database(ledger.heard, own_thread=True)()
     return HttpResponse(status=204)

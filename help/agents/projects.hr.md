@@ -142,6 +142,15 @@ Ponovni odlazak na {t:rail.projects} dovodi taj isti prozor u prvi plan, umjesto
 
 Kad se veza prekine, na primjer dok se Ponistra ažurira, mreža zastane ili telefon zaspi, ispod terminala piše {t:workspace.terminal.lost} Ljuska za to vrijeme radi dalje, a čim se veza vrati, terminal pokaže sve što je u međuvremenu ispisala. Kad ljuska završi (naredba `exit`), terminal se sam zatvori; ikona {t:workspace.terminal.open} otvara novu ljusku. Ako isti terminal otvorite na drugom uređaju ili u drugom prozoru, ondje se nastavlja, a ovdje piše {t:workspace.terminal.taken} {t:workspace.terminal.reopen} ga vraća ovamo. Ako se terminal ne može otvoriti, ispod njega piše: {t:workspace.terminal.unopened} {t:workspace.terminal.reopen} pokušava ponovno.
 
+### Docker gosta
+
+Naredba u terminalu, u razgovoru ili u skripti pokrenutoj iz njih doseže Docker gosta na stroju s Ponistra OS-om kojim upravljate, preko Ponistre, bez SSH-a u gosta:
+
+1. `export DOCKER_HOST=$(ponistra-docker office/web)` imenuje gosta imenom računala stroja i imenom gosta; `docker` i `docker compose` tada ondje rade kao na vlastitom Dockeru, uključujući i cijev u `docker run -i`. `ponistra-docker office/web ps` ondje pokreće jednu naredbu `docker`.
+2. Kad ne može, `ponistra-docker` kaže zašto i završava s greškom: ne upravljate strojem, takvog stroja ili gosta nema, gost ne radi, stroj nije povezan ili je njegov Ponistra OS stariji od 0.2.215 i treba ga ažurirati.
+
+Svaka veza naredbe `docker` ide vezom stroja s Ponistrom i u gostu radi kao root, u Vaše ime, pa je svaka koja nešto mijenja među zadacima stroja. Gost s vlastitim vlasnikom otvara se samo tom vlasniku. Odbijanje nakon toga glasi `Error response from daemon: ponistra: …`, a naredba kojoj veza padne dok radi završava s greškom. Adresa vrijedi dok se radni prostor ne pokrene ponovno, pa je skripta svaki put kad krene traži od `ponistra-docker`.
+
 ### Datoteke
 
 1. Na stranici {t:rail.projects} pritisnite ikonu {t:workspace.files.open} desno od imena projekta.

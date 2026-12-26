@@ -20,6 +20,6 @@
     "backend/apps/agents/views.py#clients": "a9daca8ef331",
     "backend/apps/agents/views.py#client": "25e7fa3e25e9",
     "backend/apps/agents/views.py#keys": "26f7f5f91996",
-    "backend/apps/workspace/views.py#agent": "931412dbb1fe"
+    "backend/apps/workspace/views.py#agent": "a9cf998b1e4d"
   }
 }

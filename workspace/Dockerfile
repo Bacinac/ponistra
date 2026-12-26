@@ -47,6 +47,11 @@ COPY compose.mjs /etc/ponistra/
 RUN printf '#!/bin/sh\nexec /usr/local/bin/node /etc/ponistra/compose.mjs "$@"\n' \
 		> /usr/local/libexec/docker/cli-plugins/docker-compose \
 	&& chmod +x /usr/local/libexec/docker/cli-plugins/docker-compose
+# The workspace's shell reaches a guest's Docker on a Ponistra OS machine through Ponistra.
+COPY docker.mjs /etc/ponistra/
+RUN printf '#!/bin/sh\nexec /usr/local/bin/node /etc/ponistra/docker.mjs "$@"\n' > /usr/local/bin/ponistra-docker \
+	&& chmod +x /usr/local/bin/ponistra-docker \
+	&& node --input-type=module -e "await import('/etc/ponistra/docker.mjs'); await import('/etc/ponistra/node_modules/ws/wrapper.mjs')"
 # A chat's shell runs `claude` on the chat's account (shell/claude).
 COPY token.mjs /etc/ponistra/
 COPY shell/claude /etc/ponistra/shell/claude

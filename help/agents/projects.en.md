@@ -142,6 +142,15 @@ Going to {t:rail.projects} again brings that same window forward rather than ope
 
 When the connection is lost, say while Ponistra updates, the network stalls or the phone sleeps, below the terminal it says {t:workspace.terminal.lost} The shell keeps running meanwhile, and as soon as the connection is back, the terminal shows everything it wrote in between. When the shell ends (the `exit` command), the terminal closes by itself; the {t:workspace.terminal.open} icon opens a new shell. If you open the same terminal on another device or in another window, it carries on there, and here it says {t:workspace.terminal.taken} {t:workspace.terminal.reopen} brings it back here. If the terminal cannot be opened, below it says: {t:workspace.terminal.unopened} {t:workspace.terminal.reopen} tries again.
 
+### A guest's Docker
+
+A command in the terminal, in a chat or in a script started from them reaches the Docker of a guest on a Ponistra OS machine you manage through Ponistra, without SSH into the guest:
+
+1. `export DOCKER_HOST=$(ponistra-docker office/web)` names the guest by the machine's hostname and the guest's name; `docker` and `docker compose` then work there as on their own Docker, a pipe into `docker run -i` included. `ponistra-docker office/web ps` runs a single `docker` command there.
+2. When it cannot, `ponistra-docker` says why and ends with an error: you do not manage the machine, there is no such machine or guest, the guest is not running, the machine is not connected, or its Ponistra OS is older than 0.2.215 and needs an update.
+
+Each connection of `docker` goes over the machine's link to Ponistra and runs in the guest as root, in your name, so every one that changes something is among the machine's tasks. A guest with an owner of its own opens only for that owner. A refusal after that reads as `Error response from daemon: ponistra: …`, and a command whose link falls while it runs ends with an error. The address holds until the workspace restarts, so a script asks `ponistra-docker` for it each time it starts.
+
 ### Files
 
 1. On the {t:rail.projects} page press the {t:workspace.files.open} icon to the right of the project's name.

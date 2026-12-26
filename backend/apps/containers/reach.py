@@ -98,7 +98,7 @@ def engine(held: Host) -> Engine:
     )
 
 
-def _ended(stream: Stream) -> Failed:
+def ended(stream: Stream) -> Failed:
     """Why a guest's Docker ended without its answer: what the daemon or the guest said."""
     code, reason = stream.ended or (1006, "")
     if code == 1011:
@@ -149,20 +149,23 @@ def answered(where: dict) -> None:
         _without.pop((str(where["computer"]), where["guest"]), None)
 
 
+async def carried_stream(computer: Computer, path: str, account: str) -> Stream:
+    """A stream of the guest's Docker at `path` of the machine's API, run as `account`; a refusal
+    as the Docker's."""
+    try:
+        return await streams.opened(computer, "GET", path, account)
+    except streams.Refused as error:
+        if OLDER in error.error:
+            raise Failed("docker_command_refused") from None
+        raise _named(guests.refused(error)) from None
+
+
 def guest_engine(computer: Computer, guest: str, account: str) -> Engine:
     """The daemon in the guest, run as `account` so that a guest with an owner opens only for
     them; each pipe a stream of the machine's link."""
 
     def carried(path: str) -> Awaitable[Carried]:
-        async def opening() -> Stream:
-            try:
-                return await streams.opened(computer, "GET", path, account)
-            except streams.Refused as error:
-                if OLDER in error.error:
-                    raise Failed("docker_command_refused") from None
-                raise _named(guests.refused(error)) from None
-
-        return Carried(opening, _ended).open()
+        return Carried(lambda: carried_stream(computer, path, account), ended).open()
 
     at = f"/v1/guests/{guest}"
     return Engine(

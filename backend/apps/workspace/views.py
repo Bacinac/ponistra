@@ -1133,11 +1133,20 @@ def limits_kept(given) -> None:
     )
 
 
-def _from_workspace(request) -> bool:
-    given = request.headers.get("Authorization", "")
+def from_workspace(given: str) -> bool:
+    """Whether an `Authorization` header carries the workspace's token."""
     return bool(settings.WORKSPACE_TOKEN) and hmac.compare_digest(
         given.encode(), f"Bearer {settings.WORKSPACE_TOKEN}".encode()
     )
+
+
+def _from_workspace(request) -> bool:
+    return from_workspace(request.headers.get("Authorization", ""))
+
+
+def workspace_owner():
+    """The person the workspace is, if they still have an account."""
+    return get_user_model().objects.filter(email__iexact=settings.WORKSPACE, is_active=True).first()
 
 
 @csrf_exempt
@@ -1149,9 +1158,7 @@ def agent(request):
         return JsonResponse({"error": "method_not_allowed"}, status=405)
     if not _from_workspace(request):
         return JsonResponse({"error": "refused"}, status=403)
-    owner = (
-        get_user_model().objects.filter(email__iexact=settings.WORKSPACE, is_active=True).first()
-    )
+    owner = workspace_owner()
     if owner is None:
         return JsonResponse({"error": "not_found"}, status=404)
     try:
@@ -1392,9 +1399,7 @@ def _matched(found: list) -> list:
     asking = [each for each in found if each[5].name and each[5].round and each[2]]
     if not asking:
         return found
-    owner = (
-        get_user_model().objects.filter(email__iexact=settings.WORKSPACE, is_active=True).first()
-    )
+    owner = workspace_owner()
     if owner is None:
         return found
     boards = plans.boards(owner, {each[2] for each in asking})

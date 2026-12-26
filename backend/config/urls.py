@@ -62,6 +62,7 @@ from apps.vault import views as vault
 from apps.versions import views as versions
 from apps.watches import heard as watches_heard
 from apps.watches import views as watches
+from apps.workspace import docker as workspace_docker
 from apps.workspace import views as workspace
 
 urlpatterns = [
@@ -260,6 +261,7 @@ urlpatterns = [
     path("api/workspace/changed", workspace.changed),
     path("api/workspace/agent", workspace.agent),
     path("api/workspace/context", workspace.context),
+    path("api/workspace/docker", workspace_docker.named),
     path("api/workspace/worked", workspace.worked),
     path("api/workspace/hours", workspace.hours),
     path("api/workspace/spend", workspace.spend),

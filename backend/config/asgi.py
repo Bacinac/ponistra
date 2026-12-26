@@ -55,6 +55,7 @@ from apps.search.ocr import recognise  # noqa: E402
 from apps.shares.sync import shares  # noqa: E402
 from apps.versions.history import keep  # noqa: E402
 from apps.watches.follow import follow as watches  # noqa: E402
+from apps.workspace import docker as workspace_docker  # noqa: E402
 from apps.workspace import terminal  # noqa: E402
 from apps.workspace.kept import follow as workspace  # noqa: E402
 from apps.workspace.sheets import writing as timesheets  # noqa: E402
@@ -104,6 +105,8 @@ async def application(scope, receive, send) -> None:
             await computer_streams.socket(scope, receive, send)
         case "websocket" if computer_consoles.PATTERN.fullmatch(scope["path"]):
             await computer_consoles.socket(scope, receive, send)
+        case "websocket" if workspace_docker.PATTERN.fullmatch(scope["path"]):
+            await workspace_docker.socket(scope, receive, send)
         case "websocket":
             await collab(scope, receive, send)
         case "lifespan":
