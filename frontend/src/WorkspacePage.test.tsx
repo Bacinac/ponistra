@@ -2756,3 +2756,31 @@ test('the spend shows the tokens of the month by project, model, round and chat 
   await user.selectOptions(within(month).getByRole('combobox'), '2026-10');
   await waitFor(() => expect(asked).toEqual([null, '2026-10']));
 });
+
+test("the answer to the owner's latest words stays the chat's anchor when another chat's turn follows it", async () => {
+  served({
+    'GET /api/workspace/chats/:session': (_request, { session }) => ({
+      id: session,
+      title: null,
+      state: 'working',
+      waitingFor: null,
+      said:
+        session === 'lead'
+          ? [
+              { role: 'user', text: 'zašto prvo testovi?', at: AT },
+              { role: 'tool', text: 'Bash git status', at: AT },
+              { role: 'assistant', text: 'Zato što ništa ne čeka.', at: AT },
+              { role: 'harness', kind: 'peer', text: 'alpha-de', at: AT },
+              { role: 'tool', text: 'send_message', at: AT },
+              { role: 'assistant', text: 'Odgovor drugom chatu.', at: AT },
+            ]
+          : [],
+    }),
+  });
+  open('/workspace', OWNER);
+  const chat = await screen.findByRole('region', { name: 'Razgovor' });
+  const answer = await within(chat).findByText('Zato što ništa ne čeka.');
+  expect(answer.closest('li')?.hasAttribute('data-anchor')).toBe(true);
+  const other = within(chat).getByText('Odgovor drugom chatu.');
+  expect(other.closest('li')?.hasAttribute('data-anchor')).toBe(false);
+});

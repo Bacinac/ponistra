@@ -47,6 +47,7 @@ import {
 } from 'lucide-react';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -2553,7 +2554,15 @@ const MARKDOWN: Components = {
 
 const INLINE: Components = { a: MARKDOWN.a, p: ({ node, ...props }) => <span {...props} /> };
 
-function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
+function Bubble({
+  said,
+  pinned = false,
+  anchor = false,
+}: {
+  said: Said;
+  pinned?: boolean;
+  anchor?: boolean;
+}) {
   const { t, formatNumber, formatTime } = useI18n();
   const time = said.at && (
     <time dateTime={said.at} className="block text-xs">
@@ -2590,6 +2599,7 @@ function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
     );
   return (
     <li
+      data-anchor={anchor || undefined}
       className={`max-w-[85%] min-w-0 ponistra-card self-start rounded-bl-sm px-4 py-3 text-sm break-words ${faded}`}
     >
       {lost}
@@ -2732,24 +2742,50 @@ function Conversation({
       getJson<Transcript>(`/api/workspace/chats/${id}?before=${before}`),
   });
   const list = useRef<HTMLOListElement>(null);
-  const atBottom = useRef(true);
+  // `answer` holds the latest answer to the owner in sight until the owner scrolls; `bottom`
+  // follows the end; `off` leaves the list where the owner scrolled it.
+  const follow = useRef<'answer' | 'bottom' | 'off'>('answer');
+  const placedAt = useRef<number | null>(null);
+  const ownerSaid = useRef<string | null>(null);
   const heightBefore = useRef<number | null>(null);
   const said = useMemo(
     () => [...(older?.said ?? []), ...(transcript.data?.said ?? [])],
     [older, transcript.data],
   );
   const earlier = older ? older.earlier : (transcript.data?.earlier ?? null);
+  // A form opening below the list shrinks it without a scroll: the list is placed again whenever
+  // its size or its entries change, or the answer above the form slides out of sight.
+  const place = useCallback(() => {
+    const shown = list.current;
+    if (!shown || follow.current === 'off') return;
+    const bottom = shown.scrollHeight - shown.clientHeight;
+    const anchor = shown.querySelector<HTMLElement>(':scope > [data-anchor]');
+    let target = bottom;
+    if (follow.current === 'answer' && anchor) {
+      const held = shown.querySelector<HTMLElement>(':scope > [data-pinned]')?.offsetHeight ?? 0;
+      const top =
+        shown.scrollTop +
+        anchor.getBoundingClientRect().top -
+        shown.getBoundingClientRect().top -
+        held -
+        8;
+      target = Math.min(bottom, Math.max(0, top));
+    }
+    placedAt.current = target;
+    shown.scrollTop = target;
+  }, []);
   useEffect(() => {
-    atBottom.current = true;
-  }, [id]);
-  useLayoutEffect(() => {
     const shown = list.current;
     if (!shown) return;
-    if (heightBefore.current !== null) {
-      shown.scrollTop += shown.scrollHeight - heightBefore.current;
-      heightBefore.current = null;
-    } else if (atBottom.current) shown.scrollTop = shown.scrollHeight;
-  }, [said]);
+    const sized = new ResizeObserver(place);
+    sized.observe(shown);
+    const entries = new MutationObserver(place);
+    entries.observe(shown, { childList: true });
+    return () => {
+      sized.disconnect();
+      entries.disconnect();
+    };
+  }, [id, place]);
   const readEarlier = () => {
     const boundary = older?.boundary ?? transcript.data?.earlier;
     if (earlier === null || boundary == null || !id) return;
@@ -2789,6 +2825,35 @@ function Conversation({
   const pinned = shownSaid.findLastIndex(
     (shown) => !shown.tools && shown.said.role === 'user' && !shown.said.lost,
   );
+  // The answer to the owner's latest words: the last text of the turn they began, which a turn
+  // that another chat's message or a background task began after it does not displace.
+  let anchor = -1;
+  for (let at = pinned + 1; at < shownSaid.length; at++) {
+    const shown = shownSaid[at];
+    if (shown.tools) continue;
+    if (
+      shown.said.role === 'harness' &&
+      (shown.said.kind === 'peer' || shown.said.kind === 'task')
+    ) {
+      if (anchor >= 0) break;
+    } else if (shown.said.role === 'assistant') anchor = at;
+  }
+  const ownerWords = pinned >= 0 && !shownSaid[pinned].tools ? shownSaid[pinned].said : null;
+  const ownerKey = `${id} ${ownerWords?.at ?? ''} ${ownerWords?.text ?? ''}`;
+  useLayoutEffect(() => {
+    const shown = list.current;
+    if (!shown) return;
+    if (heightBefore.current !== null) {
+      shown.scrollTop += shown.scrollHeight - heightBefore.current;
+      heightBefore.current = null;
+      return;
+    }
+    if (ownerSaid.current !== ownerKey) {
+      ownerSaid.current = ownerKey;
+      follow.current = 'answer';
+    }
+    place();
+  }, [said, ownerKey, place]);
   if (!chat) return <p className="text-sm text-muted">{t('workspace.noChat')}</p>;
   const say = (words: string, images: string[] = []) => {
     const saying = words.trim();
@@ -2879,7 +2944,11 @@ function Conversation({
         aria-label={chat.title}
         onScroll={(event) => {
           const shown = event.currentTarget;
-          atBottom.current = shown.scrollTop + shown.clientHeight >= shown.scrollHeight - 8;
+          if (placedAt.current !== null && Math.abs(shown.scrollTop - placedAt.current) <= 2)
+            return;
+          placedAt.current = null;
+          follow.current =
+            shown.scrollTop + shown.clientHeight >= shown.scrollHeight - 8 ? 'bottom' : 'off';
         }}
         className="flex max-h-[60dvh] min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-2 md:max-h-none"
       >
@@ -2925,7 +2994,12 @@ function Conversation({
                 </details>
               </li>
             ) : (
-              <Bubble key={index} said={shown.said} pinned={index === pinned} />
+              <Bubble
+                key={index}
+                said={shown.said}
+                pinned={index === pinned}
+                anchor={index === anchor}
+              />
             ),
           ];
         })}
