@@ -7,7 +7,8 @@ import { linkPath, useRenamed, useResources } from './api';
 import type { MachineInterface, NetworkState } from './contract';
 import { shown } from './names';
 import { Rename } from './Rename';
-import { Loaded, table, useFormats } from './parts';
+import { Loaded, table } from './parts';
+import { useFormats } from './words';
 import { Status, Tip, Wide } from '../controls';
 
 type Kind = 'port' | 'bridge' | 'vlan' | 'wifi' | 'bond';

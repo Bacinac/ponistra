@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { I18nProvider } from './i18n';
+import { I18nProvider } from './i18n/provider';
 import { TimeSettings } from './workspaceHours';
 
 const CLOCKIFY = {
@@ -38,7 +38,7 @@ beforeEach(() => {
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
-      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      const body = init?.body ? JSON.parse(init.body as string) : null;
       sent.push({ method, url, body });
       if (url === '/api/workspace/sheets' && method === 'PATCH')
         sheets = { ...sheets, removal: body.after };

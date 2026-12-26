@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteJson, putJson } from './api';
 import { useI18n } from './i18n';
 import { useSearchConsent, useSearchConsentChange } from './sentence';
-import { TranslationConsent } from './translation';
+import { TranslationConsent } from './translationSettings';
 import { errorMessage } from './tree';
-import { SPEECH, useSpeech } from './voice';
+import { SPEECH, useSpeech } from './speech';
 import { useAi } from './editor/runs';
 import { Check, Select } from './controls';
 

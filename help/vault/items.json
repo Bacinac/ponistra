@@ -10,7 +10,7 @@
   "describes": {
     "frontend/src/vault/itemDialog.tsx#ItemDialog": "ca32e54b8e32",
     "frontend/src/vault/itemDialog.tsx#Generator": "71c2034e373f",
-    "frontend/src/vault/detail.tsx#Detail": "294a8153be78",
+    "frontend/src/vault/detail.tsx#Detail": "7e975ac1ce80",
     "frontend/src/vault/detail.tsx#OneTime": "8de2829ba157",
     "frontend/src/vault/detail.tsx#useSeen": "6ff19a8eaa6a",
     "frontend/src/vault/detail.tsx#Attachments": "1a7545e97050",

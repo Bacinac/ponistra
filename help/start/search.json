@@ -6,12 +6,12 @@
     "search.label"
   ],
   "describes": {
-    "frontend/src/search.tsx#SearchBox": "b13e8a9407cc",
+    "frontend/src/searchParts.tsx#SearchBox": "517772d60b1b",
     "frontend/src/search.tsx#allotted": "93c84dbe1868",
     "frontend/src/search.tsx#placeOf": "5983dc3a6694",
-    "frontend/src/search.tsx#useVaultHits": "1a75cfb12815",
-    "frontend/src/search.tsx#VaultLocked": "a8a59f489159",
-    "frontend/src/search.tsx#wantsSearch": "a97e3b923ff7",
+    "frontend/src/search.tsx#useVaultHits": "93525e08b51c",
+    "frontend/src/searchParts.tsx#VaultLocked": "66ccdf300ad6",
+    "frontend/src/searchParts.tsx#wantsSearch": "a97e3b923ff7",
     "frontend/src/places.tsx#usePlaces": "5061938c5d60",
     "backend/apps/search/views.py#search": "a686be7874fb",
     "backend/apps/search/views.py#_mail": "b02769eaf1b0",

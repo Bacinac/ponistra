@@ -19,10 +19,12 @@ import type {
   NetworkLink,
   NetworkState,
 } from './contract';
+import { drafted, type AddressDraft } from './drafts';
 import { Interfaces } from './Interfaces';
 import { shown } from './names';
 import { Pair } from './Pair';
-import { card, Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
+import { card, Fact, Facts, Failure, Loaded, table } from './parts';
+import { useFormats } from './words';
 import { useSlots } from './slots';
 import { same } from '../same';
 import { Button, Check, IconButton, Input, TextLink } from '../controls';
@@ -266,20 +268,6 @@ function Summary({ state, site }: { state: NetworkState; site: ReactNode }) {
     </>
   );
 }
-
-export interface AddressDraft {
-  mode: AddressMode;
-  address: string;
-  gateway: string;
-  dns: string;
-}
-
-export const drafted = (address: NetworkAddress): AddressDraft => ({
-  mode: address.mode as AddressMode,
-  address: address.address ?? '',
-  gateway: address.gateway ?? '',
-  dns: (address.dns ?? []).join(', '),
-});
 
 function addressOf(draft: AddressDraft, machine: boolean): NetworkAddress {
   if (draft.mode !== 'static') return { mode: draft.mode };

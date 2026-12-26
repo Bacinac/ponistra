@@ -6,8 +6,8 @@ import { actionLabel } from './editor/actions';
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { Failure } from './tree';
-import { useClock } from './workspaceHours';
+import { Failure } from './treeParts';
+import { useClock } from './workspaceClock';
 import { IconButton, LinkButton, Select, Wide } from './controls';
 
 interface Tokens {
@@ -98,7 +98,7 @@ interface Analysis {
 
 const cell = 'px-2 py-2 whitespace-nowrap';
 const number = `${cell} text-right tabular-nums`;
-const COLUMNS: { key: keyof Tokens & string; label: MessageKey }[] = [
+const COLUMNS: { key: keyof Tokens; label: MessageKey }[] = [
   { key: 'input', label: 'workspace.spend.input' },
   { key: 'output', label: 'workspace.spend.output' },
   { key: 'cache_read', label: 'workspace.spend.cacheRead' },

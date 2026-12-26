@@ -5,7 +5,7 @@ import { ApiError, deleteJson, getJson, postJson } from './api';
 import { ConfirmDialog } from './dialogs';
 import { useI18n } from './i18n';
 import { Headed, inline, inlineField } from './headed';
-import { Qr } from './phoneApp';
+import { Qr } from './qr';
 import { errorMessage } from './tree';
 import { Button, IconButton, Input } from './controls';
 
@@ -60,7 +60,7 @@ export function Authenticator({ onAdded, headed }: { onAdded?: () => void; heade
     mutationFn: () => deleteJson('/api/authenticator'),
     onSuccess: () => {
       setRemoving(false);
-      refresh();
+      void refresh();
     },
   });
   const failure = kept.error ?? begin.error ?? remove.error;

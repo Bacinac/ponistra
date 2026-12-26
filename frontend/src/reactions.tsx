@@ -1,5 +1,5 @@
 import { SmilePlus } from 'lucide-react';
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import { CountChip } from './controls';
 import { Modal } from './dialogs';
 import { Loading } from './frame';
@@ -55,15 +55,6 @@ export function EmojiDialog({
       </Suspense>
     </Modal>
   );
-}
-
-/** The items of a menu that reacts with an emoji, and the dialog of the whole set they open. */
-export function useReacting(onPick: (emoji: string) => void) {
-  const [choosing, setChoosing] = useState(false);
-  return {
-    items: <ReactionItems onPick={onPick} onMore={() => setChoosing(true)} />,
-    dialog: choosing ? <EmojiDialog onPick={onPick} onClose={() => setChoosing(false)} /> : null,
-  } satisfies Record<string, ReactNode>;
 }
 
 /** The message's reactions, one chip per emoji with how many gave it; a chip gives the reader's

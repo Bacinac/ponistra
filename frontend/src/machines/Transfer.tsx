@@ -3,7 +3,8 @@ import { Cancel, Close, Labelled, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { useGuests, useMachineWrite } from './api';
 import { shown } from './names';
-import { Failure, useFormats, useGuestWords } from './parts';
+import { Failure } from './parts';
+import { useFormats, useGuestWords } from './words';
 import { Button, Check, CopyField, Input } from '../controls';
 
 /** Guests moving between machines by Incus's migration: the receiving machine gives a token,

@@ -2,7 +2,8 @@ import { BatteryCharging, Keyboard, Laptop, Timer } from 'lucide-react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Lid, Power } from '../machines/contract';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting } from './seatData';
 import { Problem } from '../machines/parts';
 import { Picker } from '../dialogs';
 

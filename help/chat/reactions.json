@@ -13,7 +13,7 @@
   ],
   "describes": {
     "frontend/src/reactions.tsx#ReactionItems": "259be6674fde",
-    "frontend/src/reactions.tsx#EmojiDialog": "bcaf89bcb9eb",
+    "frontend/src/reactions.tsx#EmojiDialog": "2cdc93bc6115",
     "frontend/src/reactions.tsx#Reactions": "d4e747bc07f9",
     "frontend/src/reactions.tsx#QUICK": "fbdfc46761e8",
     "frontend/src/emojiPicker.tsx#EmojiGrid": "191d6b0708ad",

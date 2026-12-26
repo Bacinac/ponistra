@@ -1,6 +1,7 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Cancel, ConfirmDialog, Labelled, Modal, Picker } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -13,9 +14,10 @@ import type {
   DatasetCoverage,
   Keep,
 } from './contract';
-import { LastCopy, Policy, useEvery, useGuestShown, useKeeps, when } from './Backups';
+import { LastCopy, Policy } from './Backups';
 import { titleOf } from './names';
-import { Failure, table, useFormats } from './parts';
+import { Failure, table } from './parts';
+import { useFormats, useEvery, useGuestShown, useKeeps, when } from './words';
 import { same } from '../same';
 import { Button, Check, IconButton, Input, LinkButton, Status, TextLink, Wide } from '../controls';
 

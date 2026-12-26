@@ -6,7 +6,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { unsupported, useMachineWrite, useUps } from './api';
 import type { UpsGuestState, UpsRule, UpsState } from './contract';
-import { Fact, Facts, Failure, Meter, table, useFormats } from './parts';
+import { Fact, Facts, Failure, Meter, table } from './parts';
+import { useFormats } from './words';
 
 const GUEST_STATES: Record<UpsGuestState, State> = {
   stopping: 'busy',

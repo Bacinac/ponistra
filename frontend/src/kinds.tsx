@@ -22,49 +22,10 @@ import { useI18n } from './i18n';
 import { runJob } from './jobs';
 import { HtmlBody } from './mailBody';
 import { Menu, MenuItem } from './menu';
-import { errorMessage, Failure } from './tree';
+import { errorMessage } from './tree';
+import { Failure } from './treeParts';
 import { Button, IconButton, IconLink, Input, TextLink, Wide } from './controls';
-
-/** What a file holds, shown by its kind rather than as its bytes (D23): read by the server from
- * the bytes, wherever the file is kept. */
-export type HeldKind = 'picture' | 'archive' | 'message' | 'cards' | 'events' | 'markdown';
-
-const PICTURES = [
-  'image/bmp',
-  'image/vnd.microsoft.icon',
-  'image/tiff',
-  'image/vnd.adobe.photoshop',
-];
-const ARCHIVES = [
-  'application/zip',
-  'application/x-tar',
-  'application/gzip',
-  'application/x-bzip2',
-  'application/x-xz',
-  'application/zstd',
-  'application/x-lz4',
-  'application/x-7z-compressed',
-  'application/vnd.rar',
-  'application/x-iso9660-image',
-  'application/vnd.ms-cab-compressed',
-  'application/x-lzh-compressed',
-  'application/x-xar',
-];
-const MESSAGES = ['eml', 'mht', 'mhtml'];
-const MARKDOWN_NAMES = ['md', 'markdown'];
-
-export function heldKind(mediaType: string | null, extension: string | null): HeldKind | null {
-  const named = extension?.toLowerCase() ?? '';
-  if (!mediaType) return null;
-  if (PICTURES.includes(mediaType)) return 'picture';
-  if (ARCHIVES.includes(mediaType)) return 'archive';
-  if (mediaType === 'application/vnd.ms-outlook') return 'message';
-  if (mediaType === 'text/vcard') return 'cards';
-  if (mediaType === 'text/calendar') return 'events';
-  if (mediaType === 'text/plain' && MESSAGES.includes(named)) return 'message';
-  if (mediaType === 'text/plain' && MARKDOWN_NAMES.includes(named)) return 'markdown';
-  return null;
-}
+import type { HeldKind } from './heldKinds';
 
 interface Entry {
   n: number;
@@ -710,39 +671,51 @@ function Events({ name, events, count }: { name: string; events: Happening[]; co
   );
 }
 
+/** A tag's attributes as Markdown gives them, without the syntax node it adds beside them. */
+function attributes<T extends { node?: unknown }>(props: T): Omit<T, 'node'> {
+  const shown: Partial<T> = { ...props };
+  delete shown.node;
+  return shown as Omit<T, 'node'>;
+}
+
 const MARKDOWN: Components = {
-  a: ({ node: _, ...props }) => (
-    <a {...props} target="_blank" rel="noopener noreferrer" className="text-link underline" />
+  a: (props) => (
+    <a
+      {...attributes(props)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-link underline"
+    />
   ),
   // An image of a text file is fetched from wherever it names, which nothing here may do.
-  img: ({ node: _, src, alt }) =>
+  img: ({ src, alt }) =>
     typeof src === 'string' && src.startsWith('data:') ? <img src={src} alt={alt ?? ''} /> : null,
-  h1: ({ node: _, ...props }) => <h1 {...props} className="mt-4 mb-2 text-xl font-semibold" />,
-  h2: ({ node: _, ...props }) => <h2 {...props} className="mt-4 mb-2 text-lg font-semibold" />,
-  h3: ({ node: _, ...props }) => <h3 {...props} className="mt-3 mb-1 font-semibold" />,
-  p: ({ node: _, ...props }) => <p {...props} className="my-2" />,
-  ul: ({ node: _, ...props }) => <ul {...props} className="my-2 list-disc pl-6" />,
-  ol: ({ node: _, ...props }) => <ol {...props} className="my-2 list-decimal pl-6" />,
-  blockquote: ({ node: _, ...props }) => (
-    <blockquote {...props} className="my-2 border-l-2 border-line pl-3 text-muted" />
+  h1: (props) => <h1 {...attributes(props)} className="mt-4 mb-2 text-xl font-semibold" />,
+  h2: (props) => <h2 {...attributes(props)} className="mt-4 mb-2 text-lg font-semibold" />,
+  h3: (props) => <h3 {...attributes(props)} className="mt-3 mb-1 font-semibold" />,
+  p: (props) => <p {...attributes(props)} className="my-2" />,
+  ul: (props) => <ul {...attributes(props)} className="my-2 list-disc pl-6" />,
+  ol: (props) => <ol {...attributes(props)} className="my-2 list-decimal pl-6" />,
+  blockquote: (props) => (
+    <blockquote {...attributes(props)} className="my-2 border-l-2 border-line pl-3 text-muted" />
   ),
-  code: ({ node: _, ...props }) => (
-    <code {...props} className="rounded bg-raised px-1 font-mono text-[0.9em]" />
+  code: (props) => (
+    <code {...attributes(props)} className="rounded bg-raised px-1 font-mono text-[0.9em]" />
   ),
-  pre: ({ node: _, ...props }) => (
+  pre: (props) => (
     <Wide className="my-2 rounded bg-raised">
-      <pre {...props} className="p-2 text-xs" />
+      <pre {...attributes(props)} className="p-2 text-xs" />
     </Wide>
   ),
-  table: ({ node: _, ...props }) => (
+  table: (props) => (
     <Wide className="my-2">
-      <table {...props} className="border-collapse" />
+      <table {...attributes(props)} className="border-collapse" />
     </Wide>
   ),
-  th: ({ node: _, ...props }) => (
-    <th {...props} className="border border-line px-2 py-1 text-left font-semibold" />
+  th: (props) => (
+    <th {...attributes(props)} className="border border-line px-2 py-1 text-left font-semibold" />
   ),
-  td: ({ node: _, ...props }) => <td {...props} className="border border-line px-2 py-1" />,
+  td: (props) => <td {...attributes(props)} className="border border-line px-2 py-1" />,
   hr: () => <hr className="my-4 border-line" />,
 };
 

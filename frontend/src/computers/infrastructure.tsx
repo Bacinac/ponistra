@@ -1,36 +1,13 @@
 import { Boxes, Container, Monitor, Network, Server, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
-import { pageOf, type HostLine } from '../containers/data';
-import { useHostSaid } from '../containers/guest';
+import { pageOf, type HostLine, useHostSaid } from '../containers/data';
 import { useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { Status } from '../controls';
 import type { Said } from '../machines/Line';
-import { hrefOf, useServerSaid } from '../watches/servers';
-import { refusalText, useSites, type Site, type Computer } from './data';
-import { workstation } from './taskbar';
+import { hrefOf, useServerSaid } from '../watches/data';
+import { refusalText, useSites, type Site } from './data';
+import { useComputerSaid } from './said';
 import type { Machine } from './order';
-
-export function replacedBy(name: string, t: (key: MessageKey) => string) {
-  return t('computers.replacedBy').replace('{name}', name);
-}
-
-/** Whether a computer that should answer does not: a server, neither replaced nor gone. */
-const lost = (computer: Computer) =>
-  !computer.connected && !computer.replaced_by && !computer.left_at && !workstation(computer);
-
-/** Whether a computer is connected, with when it was last seen or what replaced it. */
-export function useComputerSaid() {
-  const { t, formatDate } = useI18n();
-  return (computer: Computer): Said => {
-    if (computer.connected) return { state: 'ok', label: t('computers.connected') };
-    if (computer.replaced_by) return { state: 'off', label: replacedBy(computer.replaced_by, t) };
-    const label = computer.seen_at
-      ? `${t('computers.offline')} · ${t('computers.seen')} ${formatDate(computer.seen_at)}`
-      : t('computers.offline');
-    return { state: lost(computer) ? 'unreachable' : 'off', label };
-  };
-}
 
 function NodeLink({
   to,

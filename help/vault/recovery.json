@@ -11,11 +11,11 @@
     "frontend/src/vault/settings.tsx#SettingsDialog": "8d2b1293fc16",
     "frontend/src/vault/page.tsx#Locked": "0388dc9fea35",
     "frontend/src/vault/unlock.tsx#UnlockForm": "971387df91bf",
-    "frontend/src/vault/page.tsx#VaultOpen": "d404acc4eca7",
-    "frontend/src/vault/state.tsx#withCode": "c9beadf527f1",
-    "frontend/src/vault/state.tsx#addPasskey": "3f4933e79042",
-    "frontend/src/vault/state.tsx#renewCode": "525ea95ce414",
-    "frontend/src/vault/state.tsx#enrolled": "28657c2a59ae",
+    "frontend/src/vault/page.tsx#VaultOpen": "0aec9970adbb",
+    "frontend/src/vault/state.ts#withCode": "c9beadf527f1",
+    "frontend/src/vault/state.ts#addPasskey": "3f4933e79042",
+    "frontend/src/vault/state.ts#renewCode": "525ea95ce414",
+    "frontend/src/vault/state.ts#enrolled": "28657c2a59ae",
     "backend/apps/vault/views.py#vault": "f57dbf410199",
     "backend/apps/vault/views.py#unlocks": "a3ae6bacd541"
   }

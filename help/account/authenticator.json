@@ -9,9 +9,9 @@
     "authenticator.scan"
   ],
   "describes": {
-    "frontend/src/authenticator.tsx#Authenticator": "0222e8a3c55e",
-    "frontend/src/auth.tsx#SecondFactor": "49011a6080dd",
-    "frontend/src/auth.tsx#Due": "a81b20f80478",
+    "frontend/src/authenticator.tsx#Authenticator": "ee31355acd59",
+    "frontend/src/authForms.tsx#SecondFactor": "49011a6080dd",
+    "frontend/src/authForms.tsx#Due": "a81b20f80478",
     "backend/apps/users/authenticator.py#authenticator": "340bbadbf803",
     "backend/apps/users/authenticator.py#confirmed": "62188d5dbe95",
     "backend/apps/users/views.py#second": "307c11caf792",

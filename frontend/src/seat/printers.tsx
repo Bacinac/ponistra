@@ -6,7 +6,8 @@ import { useI18n } from '../i18n';
 import { Fact, Facts, Problem } from '../machines/parts';
 import type { DiscoveredPrinter, Printer, Printers } from '../machines/contract';
 import { read } from './api';
-import { Page, Row, Unread, useAction, useSetting } from './rows';
+import { Page, Row, Unread } from './rows';
+import { useAction, useSetting } from './seatData';
 import { Button, IconButton, Input, type State, Tip } from '../controls';
 
 const PRINTERS = ['seat', 'printers'] as const;

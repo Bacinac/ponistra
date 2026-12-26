@@ -7,7 +7,6 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
-import { answered } from '../api';
 import { TEXT_COLORS } from '../editor/colors';
 import { Floating } from '../floating';
 import { useI18n } from '../i18n';
@@ -15,12 +14,11 @@ import type { Pen } from '../pen';
 import { IconButton, Input } from '../controls';
 import {
   dragged,
-  EDITABLE,
   HANDLES,
   penOf,
   shownPoint,
   shownRect,
-  sideways,
+  shownSize,
   uprightPoint,
   uprightRect,
   type Edits,
@@ -32,44 +30,6 @@ import {
   type Tool,
 } from './edits';
 import { boundsOf, fontOf, paint, paintDraft } from './paint';
-
-/** The image upright as its file stores it, once it is read: `failed` where it cannot be,
- * `unsupported` where it is of a kind that is not edited. */
-export function useBitmap(src: string | null): ImageBitmap | 'failed' | 'unsupported' | null {
-  type Loaded = ImageBitmap | 'failed' | 'unsupported';
-  const [loaded, setLoaded] = useState<{ src: string; bitmap: Loaded } | null>(null);
-  useEffect(() => {
-    if (src === null) return;
-    let live = true;
-    let made: ImageBitmap | null = null;
-    const load = async (): Promise<Loaded> => {
-      const response = await answered(src);
-      if (!response.ok) throw new Error(`${response.status} ${src}`);
-      const blob = await response.blob();
-      if (!EDITABLE.has(blob.type)) return 'unsupported';
-      made = await createImageBitmap(blob, { imageOrientation: 'from-image' });
-      return made;
-    };
-    load()
-      .then((bitmap) => {
-        if (live) setLoaded({ src, bitmap });
-        else made?.close();
-      })
-      .catch((error: unknown) => {
-        console.error(error);
-        if (live) setLoaded({ src, bitmap: 'failed' });
-      });
-    return () => {
-      live = false;
-      made?.close();
-    };
-  }, [src]);
-  return loaded !== null && loaded.src === src ? loaded.bitmap : null;
-}
-
-export function shownSize(upright: Size, edits: Pick<Edits, 'turn'>): Size {
-  return sideways(edits.turn) ? { width: upright.height, height: upright.width } : upright;
-}
 
 const CURSORS: Record<Handle, string> = {
   move: 'cursor-move',
@@ -174,21 +134,23 @@ export function ImageView({
   }, []);
 
   const drawing = JSON.stringify([edits, marks, region, width, height, lettered]);
-  useLayoutEffect(() => {
+  const painted = useEffectEvent(() => {
     const drawn = canvas.current;
     if (!drawn || width === 0) return;
     drawn.width = Math.max(1, Math.round(Math.min(region.w, width * devicePixelRatio)));
     drawn.height = Math.max(1, Math.round(Math.min(region.h, height * devicePixelRatio)));
     paint(drawn, bitmap, edits, marks, region);
-  }, [bitmap, drawing]);
+  });
+  useLayoutEffect(() => painted(), [bitmap, drawing]);
 
-  useLayoutEffect(() => {
+  const sketched = useEffectEvent(() => {
     const drawn = sketch.current;
     if (!drawn || !canvas.current) return;
     drawn.width = canvas.current.width;
     drawn.height = canvas.current.height;
     paintDraft(drawn, draft?.kind === 'blur' ? null : draft, edits, upright, region);
-  }, [bitmap, drawing, draft]);
+  });
+  useLayoutEffect(() => sketched(), [bitmap, drawing, draft]);
 
   useLayoutEffect(() => {
     const target = live && svg.current?.querySelector(`[data-mark="${live}"]`);

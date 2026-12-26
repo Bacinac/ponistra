@@ -16,7 +16,7 @@
     "form.xfa"
   ],
   "describes": {
-    "frontend/src/pdf/form.ts#FormFill": "32a86958b7c6",
+    "frontend/src/pdf/form.ts#FormFill": "f68f64dc1df5",
     "frontend/src/pdf/form.ts#scriptMessage": "5174f26a33fe",
     "backend/apps/exports/annotated.py#written": "59fb5fe0596d"
   }

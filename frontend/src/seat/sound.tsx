@@ -3,7 +3,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { Audio, AudioDevice } from '../machines/contract';
-import { Page, Unread, useAction, useSetting, useSlider } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting, useSlider } from './seatData';
 import { Problem } from '../machines/parts';
 import { IconButton, Radio, Slider } from '../controls';
 

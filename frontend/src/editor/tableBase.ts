@@ -34,6 +34,9 @@ export const FROM_OUTSIDE = 'fromOutside';
 export const CLEARED = 'clearedCells';
 export const POINTS = 96 / 72;
 
+export const atStart = (doc: Node): Selection => Selection.atStart(doc);
+export const atEnd = (doc: Node): Selection => Selection.atEnd(doc);
+
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export const BACK: Record<Direction, boolean> = { up: true, left: true, down: false, right: false };
 export const ARROWS: Record<string, Direction> = {
@@ -371,7 +374,7 @@ export const tablesIn = new WeakMap<EditorView, Set<TableView>>();
  * grid comes. */
 interface Awaited {
   holder?: { id: string; change: Entry | null };
-  then?: 'first' | 'select';
+  next?: 'first' | 'select';
 }
 export const awaited = new Map<string, Awaited>();
 

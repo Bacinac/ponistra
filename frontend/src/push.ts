@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { useI18n } from './i18n';
 import { deleteJson, getJson, postJson } from './api';
 
 /** A browser the user let notifications reach. */
@@ -156,4 +157,24 @@ export async function renew(language: string): Promise<void> {
   );
   if (state.subscriptions.some((each) => each.current)) await kept(subscription, language);
   else await subscription.unsubscribe();
+}
+
+/** Keeps this browser's subscription current and opens what a notification leads to. */
+export function usePushBridge(navigate: (url: string) => void): void {
+  const { language } = useI18n();
+  useEffect(() => {
+    void renew(language).catch((error: unknown) => {
+      console.error('The notification subscription was not renewed', error);
+    });
+  }, [language]);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const opened = (event: MessageEvent<{ type?: string; url?: string }>) => {
+      if (event.data?.type === 'open' && typeof event.data.url === 'string') {
+        navigate(event.data.url);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', opened);
+    return () => navigator.serviceWorker.removeEventListener('message', opened);
+  }, [navigate]);
 }

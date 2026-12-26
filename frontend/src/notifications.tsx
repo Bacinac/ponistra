@@ -3,14 +3,13 @@ import { BellOff, BellRing, Download, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { deleteJson, getJson, patchJson } from './api';
 import { useSession } from './auth';
-import { deviceName } from './devices';
+import { deviceName } from './deviceNames';
 import { useI18n } from './i18n';
 import {
   askToInstall,
   current,
   onIos,
   pushWorks,
-  renew,
   subscribe,
   unsubscribe,
   useInstall,
@@ -216,24 +215,4 @@ function InstallationSetting() {
       {failure && <p className="text-sm text-danger">{errorMessage(failure, t)}</p>}
     </Headed>
   );
-}
-
-/** Keeps this browser's subscription current and opens what a notification leads to. */
-export function usePushBridge(navigate: (url: string) => void): void {
-  const { language } = useI18n();
-  useEffect(() => {
-    void renew(language).catch((error: unknown) => {
-      console.error('The notification subscription was not renewed', error);
-    });
-  }, [language]);
-  useEffect(() => {
-    if (!('serviceWorker' in navigator)) return;
-    const opened = (event: MessageEvent<{ type?: string; url?: string }>) => {
-      if (event.data?.type === 'open' && typeof event.data.url === 'string') {
-        navigate(event.data.url);
-      }
-    };
-    navigator.serviceWorker.addEventListener('message', opened);
-    return () => navigator.serviceWorker.removeEventListener('message', opened);
-  }, [navigate]);
 }

@@ -2,7 +2,8 @@
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
-import { I18nProvider, useI18n, type Language } from './index';
+import { useI18n, type Language } from './index';
+import { I18nProvider } from './provider';
 
 function counted(language: Language) {
   const wrapper = ({ children }: { children: ReactNode }) => (

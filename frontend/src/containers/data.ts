@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { ArrowDownToLine, Download, Play, RotateCw, Square, type LucideIcon } from 'lucide-react';
+import { useParams } from 'react-router';
 import { ApiError, answered, csrfToken, deleteJson, getJson, postJson, putJson } from '../api';
+import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { Point } from '../machines/Load';
+import type { Said } from '../machines/Line';
+import type { Point } from '../machines/points';
 import { codeText, errorMessage } from '../tree';
 
 /** A Docker host as the administrator sees it: the location it is, and the line its account's
@@ -407,4 +411,54 @@ export const hostError = (host: HostLine, t: (key: MessageKey) => string) =>
 export function dockerError(error: Error, t: (key: MessageKey) => string): string {
   const said = errorMessage(error, t);
   return error instanceof ApiError && error.detail ? `${said}\n${error.detail}` : said;
+}
+
+export const failing = (host: HostLine) =>
+  !host.stopped && (!host.counts || host.counts.failed > 0);
+
+/** A Docker host's state with its words: stopped, out of reach, failing containers or running. */
+export function useHostSaid() {
+  const { t, formatNumber } = useI18n();
+  return (host: HostLine): Said => {
+    if (host.stopped) return { state: 'stopped', label: t('docker.hostStopped') };
+    if (!host.counts) return { state: 'unreachable', label: hostError(host, t) };
+    if (host.counts.failed > 0)
+      return {
+        state: 'critical',
+        label: `${t('docker.failed')}: ${formatNumber(host.counts.failed)}`,
+      };
+    return { state: 'running', label: t('machine.guest.status.Running') };
+  };
+}
+
+/** The host a page's address names. */
+export function useHostParam() {
+  const { location, computer, guest } = useParams();
+  return computer && guest ? guestHost(computer, guest) : (location ?? '');
+}
+
+export const VERB_ICONS: Record<Verb, LucideIcon> = {
+  up: Play,
+  pull: Download,
+  restart: RotateCw,
+  stop: Square,
+  down: ArrowDownToLine,
+  start: Play,
+};
+
+/** A container's state with its words: failed, running, stopped on purpose, made or under way. */
+export function useContainerSaid() {
+  const { t } = useI18n();
+  return (container: Pick<Container, 'state' | 'failed'> & { status?: string }): Said => {
+    const { state, failed } = container;
+    // Docker says unhealthy only in its status, the container's state being running all the same.
+    const shown = failed && state === 'running' ? 'unhealthy' : state;
+    const label = [t(`docker.state.${shown}` as 'docker.state.running'), container.status]
+      .filter(Boolean)
+      .join(' · ');
+    if (failed || shown === 'dead') return { state: 'critical', label };
+    if (shown === 'running') return { state: 'running', label };
+    if (shown === 'exited' || shown === 'paused') return { state: 'stopped', label };
+    return { state: shown === 'created' ? 'off' : 'busy', label };
+  };
 }

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { NodeSelection, EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, expect, test } from 'vitest';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { AltDialog, LinkDialog } from './LinkDialog';
 import { schema } from './schema';
 

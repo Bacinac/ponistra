@@ -22,10 +22,6 @@ function server(computer: Computer) {
   return computer.facts.machine?.os?.variant === 'base';
 }
 
-export function workstation(computer: Computer) {
-  return computer.facts.machine?.os?.variant === 'desktop';
-}
-
 function slug(text: string) {
   return text
     .normalize('NFD')

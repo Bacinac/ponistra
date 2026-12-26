@@ -6,8 +6,8 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/notes.tsx#useNewNote": "96722e88aa06",
-    "frontend/src/notes.tsx#useNoteShortcut": "8d8ccc0b592f",
+    "frontend/src/notesData.ts#useNewNote": "96722e88aa06",
+    "frontend/src/notesData.ts#useNoteShortcut": "3f3f537adf91",
     "frontend/src/notes.tsx#NoteCard": "973e9e4914b3",
     "frontend/src/notes.tsx#NotesPage": "458c2ddf81ae",
     "backend/apps/documents/notes.py#notes": "8aa605a020a1",

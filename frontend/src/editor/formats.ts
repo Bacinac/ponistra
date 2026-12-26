@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import type { DocumentLocale } from '../tree';
 
 /** Number formats a table cell can take from the menu; any other is written as its code. */
@@ -51,6 +52,12 @@ export function writtenDate(date: Date, locale: DocumentLocale): string {
     d: String(day),
   };
   return DATES[locale].replace(/yyyy|mm|dd|m|d/g, (token) => parts[token]);
+}
+
+/** Today as the document's language writes it, the day read when first shown. */
+export function useWrittenDate(locale: DocumentLocale): string {
+  const [today] = useState(() => new Date());
+  return useMemo(() => writtenDate(today, locale), [today, locale]);
 }
 
 /** The code of a preset as the document's language shows it. Codes are Excel's, in the canonical

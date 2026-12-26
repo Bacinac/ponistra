@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { Cancel, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { runJob } from '../jobs';
-import { errorMessage, KindIcon, useTreeChange, type TreeNode } from '../tree';
+import { errorMessage, useTreeChange, type TreeNode } from '../tree';
+import { KindIcon } from '../treeParts';
 import { failure, sealedOf } from './load';
 import { Button, IconButton, Input } from '../controls';
 

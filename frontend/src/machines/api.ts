@@ -372,6 +372,26 @@ export const useGuest = (name: string) =>
 export const useGuestUpdates = (name: string, enabled = true) =>
   useMachineQuery<GuestUpdates>(`${guestPath(name)}/updates`, { enabled });
 
+const WORK = 'guest.updates';
+
+/** A guest's own security updates and their switch. Installing them can outlast the time Ponistra
+ * waits for an answer, so the machine's task tells how that went. */
+export function useUpdatesSwitch(guest: string) {
+  const last = useTasks(guest).data?.find((task) => task.action === WORK);
+  const working = last?.status === 'running';
+  const updates = useGuestUpdates(guest, !working);
+  const change = useMachineWrite((api, unattended: boolean) =>
+    api.send<GuestUpdates>('PUT', `${guestPath(guest)}/updates`, { unattended }),
+  );
+  const outlasted = change.error instanceof MachineError && change.error.status === 504;
+  return {
+    updates,
+    busy: working || change.isPending,
+    set: change.mutate,
+    error: !outlasted ? change.error : last?.error ? new Error(last.error) : null,
+  };
+}
+
 /** The machine's image is older than what was asked of it. */
 export const unsupported = (error: Error | null) =>
   error instanceof MachineError && (error.status === 404 || error.status === 405);

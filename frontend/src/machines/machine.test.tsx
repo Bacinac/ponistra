@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { browser, MachineContext, newMachineQueryClient, type MachineApi } from './api';
 import { GuestStandby, StandbyTargets } from './Standby';
@@ -83,7 +83,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     const path = url.split('?')[0];
-    calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    calls.push({
+      method,
+      path,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
     const route = routes[`${method} ${path}`];
     const answer = route ? route(init) : { status: 404, body: { error: `no ${method} ${path}` } };
     const status = answer.status ?? 200;
@@ -2598,7 +2602,7 @@ test('a guest goes by the name people gave it, its own in Details, and is rename
     'GET /api/v1/guests': () => ({ body: [guest('web', { title }), guest('db')] }),
     'GET /api/v1/recipes': { body: [] },
     'PUT /api/v1/guests/web': (init) => {
-      title = JSON.parse(String(init.body)).title;
+      title = JSON.parse(init.body as string).title;
       return { body: guest('web', title ? { title } : {}) };
     },
   });

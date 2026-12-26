@@ -9,8 +9,8 @@
   ],
   "describes": {
     "frontend/src/mailSealed.tsx#SealedBody": "a9beac9b7f9d",
-    "frontend/src/mailSealed.tsx#withUnsealed": "eef14f6d6154",
-    "frontend/src/compose.tsx#ComposeForm": "498de8f39af0",
+    "frontend/src/mailUnseal.ts#withUnsealed": "eef14f6d6154",
+    "frontend/src/compose.tsx#ComposeForm": "04f190d132a0",
     "frontend/src/mailKeyList.tsx#MailKeysSection": "eefb646493b7",
     "backend/apps/mail/secured.py#sealed": "b80857a889ad",
     "backend/apps/mail/secured.py#unsealed": "b7474b1ec2d1",

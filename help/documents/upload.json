@@ -8,12 +8,12 @@
   "describes": {
     "frontend/src/upload.tsx#placed": "847b6bd33f65",
     "frontend/src/upload.tsx#isHidden": "0fa571043d34",
-    "frontend/src/upload.tsx#useUpload": "0fad6444b4a8",
+    "frontend/src/upload.tsx#useUploading": "93ce8db72e8f",
     "frontend/src/upload.tsx#UNIMPORTABLE": "a3bad05bfd87",
     "frontend/src/importable.ts": "99b4e44c6642",
     "frontend/src/drag.ts": "0186b4992f12",
-    "frontend/src/jobs.tsx#DOING": "680eef05fe62",
-    "frontend/src/jobs.tsx#JobBar": "7ec99455515d",
-    "frontend/src/jobs.tsx#followed": "69553710640e"
+    "frontend/src/JobBar.tsx#DOING": "680eef05fe62",
+    "frontend/src/JobBar.tsx#JobBar": "644d5aeaf751",
+    "frontend/src/jobs.ts#followed": "69553710640e"
   }
 }

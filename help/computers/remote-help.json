@@ -20,6 +20,6 @@
   ],
   "describes": {
     "frontend/src/computers/RemoteHelp.tsx#RemoteHelp": "2ff8ed32a819",
-    "frontend/src/helpCall.tsx#HelpCall": "9f40f84d21a1"
+    "frontend/src/helpCall.tsx#HelpCall": "02729a6b3365"
   }
 }

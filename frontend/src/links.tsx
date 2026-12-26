@@ -14,25 +14,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
-import { FavouriteItem, useFavouriteMarks } from './favourites';
-import { Link } from 'react-router';
-import { patchJson, postJson, upload } from './api';
-import { ChoiceBar, ChoiceBox, rowOpener, useChoice, type Choice } from './choice';
-import { LinkDialog, NameDialog } from './dialogs';
-import { endDrag, startDrag } from './drag';
-import { Frame, Loading } from './frame';
-import { Brand } from './Brand';
-import { useI18n } from './i18n';
-import { LINKS, useLinks, type Links, type Listed } from './linksData';
-import { runJob } from './jobs';
-import { ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { useMenuPress } from './press';
+import { FavouriteItem } from './favourites';
 import {
+  useFavouriteMarks,
   errorMessage,
-  Failure,
-  LinkIcon,
   nodeHref,
-  PlaceLink,
   ROOT_CRUMBS,
   ROOT_LABELS,
   useMove,
@@ -43,6 +29,20 @@ import {
   type TreeNode,
   stepTitle,
 } from './tree';
+import { Link } from 'react-router';
+import { patchJson, postJson, upload } from './api';
+import { ChoiceBar, ChoiceBox } from './choice';
+import { rowOpener, useChoice, type Choice } from './choosing';
+import { LinkDialog, NameDialog } from './dialogs';
+import { endDrag, startDrag } from './drag';
+import { Frame, Loading } from './frame';
+import { Brand } from './Brand';
+import { useI18n } from './i18n';
+import { LINKS, useLinks, type Links, type Listed } from './linksData';
+import { runJob } from './jobs';
+import { ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
+import { useMenuPress } from './press';
+import { Failure, LinkIcon, PlaceLink } from './treeParts';
 import { IMAGE_ACCEPT, useFilePicker } from './upload';
 import { Button, Check, IconButton } from './controls';
 import { SearchField } from './searchField';

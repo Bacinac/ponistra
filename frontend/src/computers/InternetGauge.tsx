@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n';
-import { Meter, useFormats } from '../machines/parts';
+import { Meter } from '../machines/parts';
+import { useFormats } from '../machines/words';
 import type { Site } from './data';
 
 export function InternetGauge({

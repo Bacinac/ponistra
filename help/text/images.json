@@ -10,7 +10,7 @@
   ],
   "describes": {
     "frontend/src/editor/ImageDialog.tsx": "88c2efb77a46",
-    "frontend/src/editor/ImageEditDialog.tsx": "066926afb2a8",
+    "frontend/src/editor/ImageEditDialog.tsx": "fbd3631437e8",
     "frontend/src/editor/PdfDialog.tsx": "10c77d03d9b3",
     "frontend/src/editor/images.ts#imagePasting": "0e100d436e57",
     "frontend/src/editor/images.ts#resizeHandle": "ddd267ecdabb",

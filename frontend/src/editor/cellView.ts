@@ -28,6 +28,7 @@ import {
 } from './tables';
 import {
   ARROWS,
+  atEnd,
   boxes,
   decorated,
   drawable,
@@ -36,14 +37,10 @@ import {
   pointingChanged,
   sameSource,
   serializer,
-  table,
   towards,
   whole,
 } from './tableBase';
 import type { TableView } from './tableView';
-
-/** The cell whose formula is being written, into which a click in any table puts an address. */
-export let writing: CellView | null = null;
 
 /** A cell drawn by an element of its own over the sheet: one with a node in the text, or a light
  * cell while it is written in. A light cell's editor is its own until it is left, when what it
@@ -55,6 +52,8 @@ export let writing: CellView | null = null;
  * number typed in a cell with a number format shows as the format writes it, and as typed once
  * entered. */
 export class CellView {
+  /** The cell whose formula is being written, into which a click in any table puts an address. */
+  static writing: CellView | null = null;
   readonly box = document.createElement('div');
   /** What the cell holds as it is laid out, measured for its row's height. */
   readonly holder = document.createElement('div');
@@ -375,7 +374,7 @@ export class CellView {
         if (this.formula === input) this.commit(false);
       });
       this.formula = input;
-      writing = this;
+      CellView.writing = this;
       this.table.outer.dom.classList.add('ponistra-pointing');
       pointingChanged(this.table.outer);
       this.shown.append(input);
@@ -438,7 +437,7 @@ export class CellView {
     const computed = this.computed;
     this.close(false);
     if (computed || this.light) this.table.select(this.key, this.key);
-    else this.focus(Selection.atEnd);
+    else this.focus(atEnd);
   }
 
   /** The formula put away, and a light cell's editor with it once what it holds is written. */
@@ -446,8 +445,8 @@ export class CellView {
     const input = this.formula;
     if (input) {
       this.formula = null;
-      if (writing === this) writing = null;
-      if (!writing) {
+      if (CellView.writing === this) CellView.writing = null;
+      if (!CellView.writing) {
         this.table.outer.dom.classList.remove('ponistra-pointing');
         pointingChanged(this.table.outer);
       }
@@ -593,7 +592,7 @@ export class CellView {
   destroy(): void {
     this.gone = true;
     document.removeEventListener('focusin', this.away, true);
-    if (writing === this) writing = null;
+    if (CellView.writing === this) CellView.writing = null;
     this.formula = null;
     this.inner?.destroy();
     this.box.remove();

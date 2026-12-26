@@ -1,5 +1,13 @@
 import { AppWindow, ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { compact } from '../address';
 import { IconButton } from '../controls';
@@ -20,8 +28,10 @@ import {
   type Said,
   type Timer,
 } from './show';
+import { useLatest } from '../latest';
 import type { GridSource } from './grids';
-import { Stage, useShows } from './Stage';
+import { Stage } from './Stage';
+import { useShows } from './stageData';
 
 /** How long the show's controls stay after the mouse last moved. */
 const STIRRED = 2500;
@@ -39,8 +49,7 @@ function useCover(
   opening: RefObject<number>,
 ): boolean {
   const [full, setFull] = useState(() => Boolean(document.fullscreenElement));
-  const left = useRef(onLeft);
-  left.current = onLeft;
+  const left = useEffectEvent(onLeft);
   useEffect(() => {
     const page = document.getElementById('root');
     const before = document.activeElement;
@@ -49,7 +58,7 @@ function useCover(
     const changed = () => {
       const now = Boolean(document.fullscreenElement);
       setFull(now);
-      if (!now && Date.now() > opening.current) left.current();
+      if (!now && Date.now() > opening.current) left();
     };
     document.addEventListener('fullscreenchange', changed);
     return () => {
@@ -118,8 +127,7 @@ function Running({
   );
   const atNow = useRef(at);
   const [timer, setTimer] = useState<Timer>(() => ({ since: Date.now(), before: 0 }));
-  const timerNow = useRef(timer);
-  timerNow.current = timer;
+  const timerNow = useLatest(timer);
   const [stirred, setStirred] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const opening = useRef(0);
@@ -138,8 +146,7 @@ function Running({
     },
     [run, onEnd],
   );
-  const goNow = useRef(go);
-  goNow.current = go;
+  const goNow = useEffectEvent(go);
   const full = useCover(root, () => go('end'), opening);
 
   useEffect(() => {
@@ -153,11 +160,11 @@ function Running({
           timer: timerNow.current,
         } satisfies Said);
       } else if (data.type === 'move') {
-        goNow.current(data.move);
+        goNow(data.move);
       } else if (data.type === 'timer') {
         setTimer((was) => timed(was, data.change, Date.now()));
       } else if (data.type === 'end') {
-        goNow.current('end');
+        goNow('end');
       }
     };
     return () => {
@@ -165,7 +172,7 @@ function Running({
       told.close();
       channel.current = null;
     };
-  }, [show, run]);
+  }, [show, run, timerNow]);
 
   useEffect(() => {
     channel.current?.postMessage({ type: 'state', at: positionOf(run, at), timer } satisfies Said);

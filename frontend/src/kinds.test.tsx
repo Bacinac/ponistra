@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { heldKind } from './kinds';
+import { heldKind } from './heldKinds';
 
 describe('heldKind', () => {
   it('tells the kind by the bytes, the name only within plain text', () => {

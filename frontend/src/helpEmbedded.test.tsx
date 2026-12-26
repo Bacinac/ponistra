@@ -4,8 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test } from 'vitest';
 import { EmbeddedHelp, type HelpFiles, type HelpPlace } from './helpEmbedded';
 import { HelpKeyed } from './helpKey';
-import { screenArticle } from './helpParts';
-import { I18nProvider } from './i18n';
+import { screenArticle } from './helpScreens';
+import { I18nProvider } from './i18n/provider';
 
 afterEach(cleanup);
 

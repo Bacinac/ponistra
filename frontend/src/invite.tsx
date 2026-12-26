@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { RotateCw, Share2, UserPlus } from 'lucide-react';
-import { useEffect, useReducer, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { postJson } from './api';
 import { Cancel, Close, Labelled, Modal } from './dialogs';
 import { useI18n } from './i18n';
@@ -114,16 +114,17 @@ export function Rings({ meeting }: { meeting: string }) {
   const { t } = useI18n();
   const { rung, at } = useLive();
   const again = useInvite(meeting);
-  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  // A ring's moment is `at`, when the live state came; past it, the moment a timer woke.
+  const [ticked, setTicked] = useState(0);
   const latest = new Map<string, Rung>();
   for (const each of rung) if (each.meeting === meeting) latest.set(each.address, each);
   const shown = [...latest.values()].filter((each) => each.answer !== 'joined');
-  const now = Date.now();
+  const now = Math.max(at, ticked);
   const sounding = (each: Rung) => !each.answer && at + each.left * 1000 > now;
   const stops = Math.min(...shown.filter(sounding).map((each) => at + each.left * 1000));
   useEffect(() => {
     if (!Number.isFinite(stops)) return;
-    const timer = setTimeout(redraw, stops - Date.now());
+    const timer = setTimeout(() => setTicked(Date.now()), stops - Date.now());
     return () => clearTimeout(timer);
   }, [stops]);
   if (shown.length === 0) return null;

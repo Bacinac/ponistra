@@ -15,7 +15,8 @@ import type {
   Role,
 } from './contract';
 import { RestartForced, RestartReasons } from './Restart';
-import { Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
+import { Fact, Facts, Failure, Loaded, table } from './parts';
+import { useFormats } from './words';
 import { Button, Input, Status, Tip } from '../controls';
 
 /** What the machine runs: its versions, where the next comes from and the role it has. */

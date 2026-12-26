@@ -23,9 +23,11 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson, putBytes } from './api';
 import { AppPasswordsDialog } from './appPasswords';
-import { ChoiceList, useChoice, type RowAction } from './choice';
+import { ChoiceList, type RowAction } from './choice';
+import { useChoice } from './choosing';
 import { Cancel, Close, ConfirmDialog, Modal } from './dialogs';
-import { Frame, Loading, PrimaryAction, useWide } from './frame';
+import { Frame, Loading, PrimaryAction } from './frame';
+import { useWide } from './split';
 import { isMessageKey, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
@@ -922,7 +924,7 @@ function ContactDialog({ contact, onClose }: { contact?: Contact; onClose: () =>
     },
     onSuccess: (saved) => {
       changed(saved);
-      if (!contact) navigate(inBox(`/contacts/${saved.id}`, box));
+      if (!contact) void navigate(inBox(`/contacts/${saved.id}`, box));
       onClose();
     },
   });
@@ -1033,7 +1035,7 @@ function ColleaguesDialog({ initial, onClose }: { initial: string; onClose: () =
       }),
     onSuccess: (made) => {
       changed(made);
-      navigate(inBox(`/contacts/${made.id}`, box));
+      void navigate(inBox(`/contacts/${made.id}`, box));
       onClose();
     },
   });

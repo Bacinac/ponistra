@@ -26,13 +26,15 @@ import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode 
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, deleteJson, patchJson, postJson } from '../api';
 import { useSession } from '../auth';
-import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Cancel, ConfirmDialog, Modal, NameDialog } from '../dialogs';
 import { Frame, Loading, PrimaryAction } from '../frame';
 import { useI18n } from '../i18n';
 import { ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { useMenuPress } from '../press';
-import { Splitter, useWidth, type Column } from '../split';
+import { useWidth, type Column } from '../split';
+import { Splitter } from '../splitter';
 import { sideRow } from '../styles';
 import { covers, errorMessage } from '../tree';
 import { useFilePicker } from '../upload';
@@ -42,7 +44,9 @@ import { LogDialog, MembersPanel } from './members';
 import { Detail } from './detail';
 import { ItemDialog } from './itemDialog';
 import { UnlockForm } from './unlock';
-import { CodeShown, KIND_ICONS, NewPassword, saved } from './parts';
+import { saved } from './download';
+import { KIND_ICONS } from './icons';
+import { CodeShown, NewPassword } from './parts';
 import { hostIn, hostOf, sealJson, sealSecret, type Kind, type Opened } from './secret';
 import { SettingsDialog } from './settings';
 import {
@@ -282,21 +286,22 @@ function VaultOpen({
   });
   const due = Boolean(vault.recovery && !vault.escrowed);
   const recoveryKey = vault.recovery?.public_key;
+  const enrolNow = enrol.mutate;
   useEffect(() => {
-    if (due) enrol.mutate();
-  }, [due, recoveryKey]);
+    if (due) enrolNow();
+  }, [due, recoveryKey, enrolNow]);
   const removal = useMutation({
     mutationFn: (collection: Collection) => deleteJson(`/api/vault/collections/${collection.id}`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: COLLECTIONS });
-      navigate('/vault');
+      void navigate('/vault');
     },
   });
   const folderRemoval = useMutation({
     mutationFn: (gone: Folder) => deleteJson(`/api/vault/folders/${gone.id}`),
     onSuccess: (_, gone) => {
       void queryClient.invalidateQueries({ queryKey: OPENED });
-      navigate(`/vault/${params.collection}${gone.parent ? `?folder=${gone.parent}` : ''}`);
+      void navigate(`/vault/${params.collection}${gone.parent ? `?folder=${gone.parent}` : ''}`);
     },
   });
 
@@ -514,7 +519,7 @@ function VaultOpen({
           onDone={(id) => {
             close();
             const kept = dialog.into.id === collection?.id && folder;
-            navigate(`/vault/${dialog.into.id}/${id}${kept ? `?folder=${folder.id}` : ''}`);
+            void navigate(`/vault/${dialog.into.id}/${id}${kept ? `?folder=${folder.id}` : ''}`);
           }}
           onClose={close}
         />
@@ -527,7 +532,9 @@ function VaultOpen({
           onDone={(target, into) => {
             close();
             if (dialog.items.length === 1)
-              navigate(`/vault/${target}/${dialog.items[0].id}${into ? `?folder=${into}` : ''}`);
+              void navigate(
+                `/vault/${target}/${dialog.items[0].id}${into ? `?folder=${into}` : ''}`,
+              );
           }}
           onClose={close}
         />
@@ -579,7 +586,7 @@ function VaultOpen({
           onDone={(made) => {
             void queryClient.invalidateQueries({ queryKey: COLLECTIONS });
             close();
-            navigate(`/vault/${made.id}`);
+            void navigate(`/vault/${made.id}`);
           }}
           onClose={close}
         />
@@ -604,7 +611,7 @@ function VaultOpen({
           }}
           onDone={(id) => {
             close();
-            navigate(`/vault/${collection.id}?folder=${id}`);
+            void navigate(`/vault/${collection.id}?folder=${id}`);
           }}
           onClose={close}
         />
@@ -645,7 +652,7 @@ function VaultOpen({
           folders={listed}
           onDone={() => {
             close();
-            navigate(`/vault/${collection.id}`);
+            void navigate(`/vault/${collection.id}`);
           }}
           onClose={close}
         />

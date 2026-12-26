@@ -2,8 +2,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-import { I18nProvider } from './i18n';
-import { PrintDialog, printerLabel, type SitePrinter } from './printers';
+import { I18nProvider } from './i18n/provider';
+import { PrintDialog } from './printers';
+import { printerLabel, type SitePrinter } from './sitePrinters';
 
 const HP: SitePrinter = { id: '1:printer', title: 'Printer', site: 'Home', two_sided: false };
 const DUPLEX: SitePrinter = { id: '2:office', title: 'Office', site: 'Annex', two_sided: true };

@@ -13,154 +13,40 @@ import {
   TableProperties,
   Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { AccessPanel, Audience } from './access';
-import { getJson, patchJson, postJson, upload } from './api';
+import { patchJson, postJson } from './api';
 import { useVisitor } from './auth';
-import { CopyDialog, LinkDialog, MoveDialog, NameDialog } from './dialogs';
-import { startDrag } from './drag';
+import { CopyDialog, LinkDialog, NameDialog } from './dialogs';
 import { useAi } from './editor/runs';
-import { FavouriteItem, useFavouriteMarks } from './favourites';
-import type { FileEntry, FileSource, Listed, SavedFile } from './files';
-import { PhonePlaces, useWide } from './frame';
-import { GatherDialog, useFollowedRun, type Gathering } from './gather';
+import { FavouriteItem } from './favourites';
+import { useFavouriteMarks, errorMessage, covers, kindOf, nodeHref, type TreeNode } from './tree';
+import { PhonePlaces } from './frame';
+import { useWide } from './split';
+import { GatherDialog } from './gather';
+import { useFollowedRun, type Gathering } from './followedRun';
 import { useI18n } from './i18n';
-import type { MessageKey } from './i18n/hr';
 import { formatSize } from './explorer';
-import { EDITABLE } from './image/edits';
 import { lazily } from './lazily';
 import { filesHref, PONISTRA_HREFS } from './locationsData';
 import { useReachable } from './live';
 import { MenuItem, MenuSeparator } from './menu';
-import { KeepItem } from './offline';
-import { PreviewPanel } from './preview';
-import {
-  errorMessage,
-  boardGroups,
-  covers,
-  kindOf,
-  nodeHref,
-  NodeIcon,
-  placeText,
-  type FoundNode,
-  type ListedNode,
-  type Placement,
-  type Role,
-  type TreeNode,
-} from './tree';
-import { placed, savedName, useUploads } from './upload';
+import { KeepItem } from './keepItem';
+import { useUploads } from './upload';
 import { IconButton, Segmented } from './controls';
 
+import {
+  above,
+  editable,
+  folderKept,
+  idOf,
+  nodesOf,
+  rootKey,
+  savedOf,
+  type Held,
+} from './ponistraFilesData';
 const JoinDialog = lazy(() => import('./pdf/Join'));
 const ScanDialog = lazily(() => import('./scan'), 'ScanDialog');
-
-/** The places of Ponistra's own tree Files shows: the three trees, what the user shared, the
- * favourites and the boards, each listing nodes the rest of a path goes down from. */
-export type Root = 'mine' | 'company' | 'shared' | 'sharing' | 'favourites' | 'boards';
-
-export const ROOTS: Root[] = ['mine', 'company', 'shared', 'sharing', 'favourites', 'boards'];
-
-export const rootKey = (root: Root) => `ponistra:${root}`;
-
-const ROOT_LISTS: Record<Root, string> = {
-  mine: '/api/nodes',
-  company: '/api/nodes/company',
-  shared: '/api/nodes/shared',
-  sharing: '/api/nodes/shared?by=me',
-  favourites: '/api/nodes/favourites',
-  boards: '/api/nodes/boards',
-};
-
-const EMPTY: Record<Root, MessageKey> = {
-  mine: 'tree.empty',
-  company: 'tree.companyEmpty',
-  shared: 'tree.sharedEmpty',
-  sharing: 'tree.sharedByMeEmpty',
-  favourites: 'favourites.empty',
-  boards: 'boards.empty',
-};
-
-const idOf = (path: string) => path.split('/').pop() ?? '';
-const above = (path: string) => path.replace(/\/?[^/]*$/, '');
-
-/** Folders, documents, files and links; the collections of notes, links and boards are places
- * of their own. */
-const kept = (node: ListedNode) => !node.notes && !node.links && !node.boards && !node.unplaced;
-
-const editable = (nodes: ListedNode[]) =>
-  nodes.length > 0 && nodes.every((node) => covers(node.role, 'edit') && !node.company);
-
-/** A file as it is saved, a PDF with its notes, an image with its edits. */
-function savedOf(node: TreeNode): SavedFile | undefined {
-  if (node.kind !== 'file') return undefined;
-  const bytes =
-    kindOf(node) === 'file' ? 'noted' : EDITABLE.has(node.media_type ?? '') ? 'edited' : 'file';
-  return {
-    name: savedName(node),
-    type: node.media_type ?? 'application/octet-stream',
-    href: `/api/nodes/${node.id}/${bytes}?download=1`,
-  };
-}
-
-function entryOf(node: ListedNode, heading?: string): FileEntry {
-  return {
-    name: node.id,
-    label: node.title,
-    fileName:
-      node.kind === 'file' && node.extension ? `${node.title}.${node.extension}` : undefined,
-    extension: node.extension,
-    kind: node.kind === 'folder' ? 'folder' : 'file',
-    shown: kindOf(node),
-    size: node.size,
-    modified: node.updated_at,
-    by: node.updated_by?.name ?? null,
-    heading,
-    kept: node.kept,
-  };
-}
-
-type Dialog =
-  | { type: 'document'; parent: string | null; title?: string }
-  | { type: 'link'; parent: string | null }
-  | { type: 'scan'; parent: string | null }
-  | { type: 'copy'; node: TreeNode }
-  | { type: 'editLink'; node: TreeNode }
-  | { type: 'group'; node: TreeNode }
-  | { type: 'rename'; node: Pick<TreeNode, 'id' | 'title'> }
-  | { type: 'join'; nodes: ListedNode[] }
-  | { type: 'gather'; nodes: ListedNode[]; name: string | null };
-
-/** What a place's menus open, held apart from the menus, which close as they open it. */
-function dialogs() {
-  let shown: Dialog | null = null;
-  const told = new Set<() => void>();
-  return {
-    open: (dialog: Dialog | null) => {
-      shown = dialog;
-      told.forEach((tell) => tell());
-    },
-    get: () => shown,
-    subscribe: (tell: () => void) => {
-      told.add(tell);
-      return () => told.delete(tell);
-    },
-  };
-}
-
-type Dialogs = ReturnType<typeof dialogs>;
-
-interface Held {
-  root: Root;
-  nodes: Map<string, ListedNode>;
-  folders: Map<string, { node: TreeNode | null; role: Role; confined: boolean }>;
-  desk: Dialogs;
-  /** The group of boards each heading of the boards' list stands for. */
-  groups: Map<string, Pick<TreeNode, 'id' | 'title'>>;
-}
-
-const nodesOf = (held: Held, paths: string[]) =>
-  paths.map((path) => held.nodes.get(idOf(path))).filter((node) => node !== undefined);
 
 /** What an upload into a place is doing and what it could not import, as Ponistra imports. */
 function Uploading() {
@@ -191,7 +77,7 @@ function Uploading() {
   );
 }
 
-function Host({ held }: { held: Held }) {
+export function Host({ held }: { held: Held }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -317,7 +203,7 @@ function Host({ held }: { held: Held }) {
   );
 }
 
-function Create({ held, path }: { held: Held; path: string }) {
+export function Create({ held, path }: { held: Held; path: string }) {
   const { t } = useI18n();
   const parent = idOf(path) || null;
   const folder = held.folders.get(path);
@@ -349,7 +235,7 @@ function Create({ held, path }: { held: Held; path: string }) {
 }
 
 /** Two files or more chosen are joined from the bar of the chosen, as from their menu. */
-function Join({ held, paths }: { held: Held; paths: string[] }) {
+export function Join({ held, paths }: { held: Held; paths: string[] }) {
   const { t } = useI18n();
   const nodes = nodesOf(held, paths);
   if (nodes.length < 2 || !nodes.every((node) => kindOf(node) === 'file')) return null;
@@ -366,12 +252,7 @@ function Join({ held, paths }: { held: Held; paths: string[] }) {
   );
 }
 
-function folderKept(held: Held, path: string) {
-  const folder = held.folders.get(path);
-  return Boolean(folder?.confined && !covers(folder.role, 'edit'));
-}
-
-function More({ held, paths, done }: { held: Held; paths: string[]; done: () => void }) {
+export function More({ held, paths, done }: { held: Held; paths: string[]; done: () => void }) {
   const { t } = useI18n();
   const visitor = useVisitor();
   const reachable = useReachable();
@@ -451,7 +332,7 @@ function More({ held, paths, done }: { held: Held; paths: string[]; done: () => 
 }
 
 /** A group of boards is renamed or trashed from its own menu, as no list shows it. */
-function GroupItems({ held, path }: { held: Held; path: string }) {
+export function GroupItems({ held, path }: { held: Held; path: string }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const reachable = useReachable();
@@ -483,7 +364,7 @@ function GroupItems({ held, path }: { held: Held; path: string }) {
 }
 
 /** A heading of the boards' list is its group, renamed or trashed from its own menu. */
-function HeadingItems({ held, heading }: { held: Held; heading: string }) {
+export function HeadingItems({ held, heading }: { held: Held; heading: string }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const reachable = useReachable();
@@ -511,7 +392,7 @@ function HeadingItems({ held, heading }: { held: Held; heading: string }) {
   );
 }
 
-function Marks({ held, path }: { held: Held; path: string }) {
+export function Marks({ held, path }: { held: Held; path: string }) {
   const { t } = useI18n();
   const { ids } = useFavouriteMarks();
   const node = held.nodes.get(idOf(path));
@@ -537,17 +418,7 @@ function Marks({ held, path }: { held: Held; path: string }) {
   );
 }
 
-/** The folder's own sharing, and that of an entry its menu asked for. */
-function useAccess(held: Held, path: string) {
-  const [params, setParams] = useSearchParams();
-  if (params.get('panel') !== 'access') return null;
-  const id = params.get('node') ?? idOf(path);
-  const node = held.nodes.get(id) ?? held.folders.get(path)?.node;
-  if (!node || node.id !== id) return null;
-  return <AccessPanel key={node.id} node={node} onClose={() => setParams({})} />;
-}
-
-function ShareFolder({ held, path }: { held: Held; path: string }) {
+export function ShareFolder({ held, path }: { held: Held; path: string }) {
   const { t } = useI18n();
   const visitor = useVisitor();
   const [params, setParams] = useSearchParams();
@@ -565,7 +436,7 @@ function ShareFolder({ held, path }: { held: Held; path: string }) {
   );
 }
 
-function SharedToggle({ root }: { root: 'shared' | 'sharing' }) {
+export function SharedToggle({ root }: { root: 'shared' | 'sharing' }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   return (
@@ -582,191 +453,6 @@ function SharedToggle({ root }: { root: 'shared' | 'sharing' }) {
   );
 }
 
-function Places() {
+export function Places() {
   return useWide() ? null : <PhonePlaces />;
-}
-
-/** What the lists of a place have shown, one for every source made of it: the listings stay in
- * the query cache when the tree makes its sources anew, and opening an entry needs its node. */
-const HELD = new Map<Root, Held>();
-
-function heldOf(root: Root): Held {
-  let held = HELD.get(root);
-  if (!held) {
-    held = { root, nodes: new Map(), folders: new Map(), desk: dialogs(), groups: new Map() };
-    HELD.set(root, held);
-  }
-  return held;
-}
-
-/** A place of Ponistra's own tree as a source of the file browser: paths are chains of node ids
- * from the place's top, the entries' labels their titles. Documents open in their editors, files
- * on their pages; what Ponistra does beyond files comes through the source's menus and panels. */
-export function ponistraSource(
-  root: Root,
-  name: string,
-  t: (key: MessageKey) => string,
-): FileSource {
-  const held = heldOf(root);
-  const remember = (children: ListedNode[]) =>
-    children.forEach((node) => held.nodes.set(node.id, node));
-  const headings = (children: (ListedNode & FoundNode)[]) => {
-    if (root === 'favourites')
-      return new Map(children.map((node) => [node.id, placeText(node, t)]));
-    if (root === 'boards')
-      return new Map(
-        boardGroups(children, t).flatMap(({ title, group, boards }) => {
-          if (group) held.groups.set(title, group);
-          return boards.map((board) => [board.id, title] as const);
-        }),
-      );
-    return new Map<string, string>();
-  };
-  return {
-    key: rootKey(root),
-    name,
-    writable: root === 'mine',
-    trash: true,
-    list: async (path): Promise<Listed> => {
-      if (!path) {
-        const listing = await getJson<{
-          children: (ListedNode & FoundNode)[];
-          role?: Role;
-          confined?: boolean;
-        }>(ROOT_LISTS[root]);
-        remember(listing.children);
-        held.folders.set('', {
-          node: null,
-          role: listing.role ?? 'read',
-          confined: Boolean(listing.confined),
-        });
-        const under = headings(listing.children);
-        const shown = listing.children.filter(kept);
-        return {
-          path,
-          entries: (root === 'boards'
-            ? boardGroups(shown, t).flatMap((group) => group.boards)
-            : shown
-          ).map((node) => entryOf(node, under.get(node.id))),
-          writable: root === 'mine',
-        };
-      }
-      const listing = await getJson<{
-        folder: TreeNode;
-        children: ListedNode[];
-        role: Role;
-        confined: boolean;
-      }>(`/api/nodes?parent=${idOf(path)}`);
-      remember(listing.children);
-      held.folders.set(path, {
-        node: listing.folder,
-        role: listing.role,
-        confined: listing.confined,
-      });
-      return {
-        path,
-        entries: listing.children.filter(kept).map((node) => entryOf(node)),
-        writable: covers(listing.role, 'edit'),
-        kept: listing.confined && !covers(listing.role, 'edit'),
-      };
-    },
-    labels: async (path) => {
-      const parts = path.split('/').filter(Boolean);
-      if (!parts.length) return [];
-      const placement = await getJson<Placement>(`/api/nodes/${parts.at(-1)}`);
-      const titles = new Map(placement.path.map((node) => [node.id, node.title]));
-      return parts.map((id) => titles.get(id) ?? held.nodes.get(id)?.title ?? id);
-    },
-    rawHref: (path, download) => `/api/nodes/${idOf(path)}/file${download ? '?download=1' : ''}`,
-    pictureHref: (path) => {
-      const picture = held.nodes.get(idOf(path))?.picture;
-      return picture ? `/api/nodes/${idOf(path)}/picture?v=${picture}` : '';
-    },
-    zipHref: (paths) =>
-      `/api/nodes/zip?${new URLSearchParams(paths.map((path) => ['node', idOf(path)])).toString()}`,
-    openHref: (path, entry) => {
-      const node = held.nodes.get(idOf(path));
-      if (node) return nodeHref(node);
-      return nodeHref({
-        id: idOf(path),
-        kind: entry.kind === 'folder' ? 'folder' : 'document',
-        title: entry.label ?? entry.name,
-      });
-    },
-    saved: (path) => {
-      const node = held.nodes.get(idOf(path));
-      return node && savedOf(node);
-    },
-    read: () => Promise.reject(new Error('not_text')),
-    write: () => Promise.reject(new Error('not_text')),
-    folder: (path, title) =>
-      postJson('/api/nodes', { kind: 'folder', title, parent: idOf(path) || null }),
-    rename: async (path, to) => {
-      if (above(path) !== above(to))
-        return postJson('/api/nodes/move', {
-          nodes: [idOf(path)],
-          parent: idOf(above(to)) || null,
-        });
-      return patchJson(`/api/nodes/${idOf(path)}`, { title: idOf(to) });
-    },
-    remove: (paths) => postJson('/api/nodes/trash', { nodes: paths.map(idOf) }),
-    put: async (path, _name, file) =>
-      placed(await upload(file), file.name, idOf(path) || null, file.lastModified),
-    icon: (path) => {
-      const node = held.nodes.get(idOf(path));
-      return node ? <NodeIcon node={node} /> : undefined;
-    },
-    marks: (path) => <Marks held={held} path={path} />,
-    columns: [
-      {
-        label: 'explorer.updatedBy',
-        className: 'hidden text-sm text-muted @4xl:table-cell',
-        cell: (_, entry) => entry.by,
-      },
-      {
-        label: 'access.title',
-        className: 'hidden text-sm text-muted @xl:table-cell',
-        cell: (path) => {
-          const node = held.nodes.get(idOf(path));
-          return node && <Audience node={node} />;
-        },
-      },
-    ],
-    create: (path) => <Create held={held} path={path} />,
-    moveTo: (paths, onClose) => <MoveDialog nodes={nodesOf(held, paths)} onClose={onClose} />,
-    more: (paths, done) => <More held={held} paths={paths} done={done} />,
-    chosenActions: (paths) => <Join held={held} paths={paths} />,
-    headingItems: (heading) => <HeadingItems held={held} heading={heading} />,
-    changes: (paths) => editable(nodesOf(held, paths)),
-    useSend: function useSend() {
-      const uploads = useUploads();
-      return (path, picked) => uploads.start(picked, idOf(path) || null);
-    },
-    actions: (path) => (path ? <ShareFolder held={held} path={path} /> : null),
-    folderItems: (path) =>
-      root === 'boards' && path ? <GroupItems held={held} path={path} /> : null,
-    usePanel(path) {
-      return useAccess(held, path);
-    },
-    preview: (path, chosen, onClose) => (
-      <PreviewPanel
-        chosen={nodesOf(held, chosen)}
-        kept={folderKept(held, path) || nodesOf(held, chosen).some((node) => node.kept)}
-        onClose={onClose}
-      />
-    ),
-    showing: () => root === 'boards',
-    makes: () => root !== 'boards',
-    empty: (path) => (path && root !== 'boards' ? 'tree.empty' : EMPTY[root]),
-    aside: (path) =>
-      root === 'shared' || root === 'sharing' ? (
-        path ? null : (
-          <SharedToggle root={root} />
-        )
-      ) : root === 'mine' && !path ? (
-        <Places />
-      ) : null,
-    dragged: (event: DragEvent, paths, saved) => startDrag(event, paths.map(idOf), saved),
-    host: <Host held={held} />,
-  };
 }

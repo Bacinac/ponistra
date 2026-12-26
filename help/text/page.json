@@ -10,6 +10,6 @@
     "frontend/src/editor/PageDialog.tsx#PageDialog": "2371cd596468",
     "frontend/src/editor/pages.ts#PAPERS": "3349e868f0b8",
     "frontend/src/editor/blocks.ts#insertBreak": "3582c5033af8",
-    "frontend/src/editor/Editor.tsx#partView": "b945d0cd9810"
+    "frontend/src/editor/views.ts#partView": "950f17f94757"
   }
 }

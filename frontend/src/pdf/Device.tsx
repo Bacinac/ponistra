@@ -2,7 +2,8 @@ import { X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n';
-import { Headings, outlineStore } from '../tabs';
+import { outlineStore } from '../tabs';
+import { Headings } from '../tabList';
 import { useTitle } from '../title';
 import PdfView from './PdfView';
 import { IconButton, Segmented, Wide } from '../controls';
@@ -25,6 +26,7 @@ export function DevicePdfs({ files, onClose }: { files: File[]; onClose: () => v
 
   useEffect(() => {
     const made = URL.createObjectURL(file);
+    // oxlint-disable-next-line react/set-state-in-effect -- the address is made and revoked with this effect, so StrictMode's second run gets a live one; render cannot make it
     setUrl(made);
     return () => URL.revokeObjectURL(made);
   }, [file]);

@@ -4,9 +4,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { serve } from '../testing';
-import { SEAT_ROUTES } from './Seat';
+import { SEAT_ROUTES } from './routes';
 
 const NETWORK = {
   cause: 'no-link',

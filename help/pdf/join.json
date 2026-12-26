@@ -7,7 +7,7 @@
   ],
   "describes": {
     "frontend/src/pdf/Join.tsx#JoinDialog": "d676c302e2d9",
-    "frontend/src/ponistraFiles.tsx#More": "73ba290b1155",
+    "frontend/src/ponistraFiles.tsx#More": "ed16882f2fc1",
     "backend/apps/imports/composed.py#compose": "a55d7c381b55"
   }
 }

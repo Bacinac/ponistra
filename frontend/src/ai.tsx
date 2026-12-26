@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
-import { deleteJson, getJson, patchJson } from './api';
+import { getJson, patchJson } from './api';
 import { useSession } from './auth';
 import { actionLabel } from './editor/actions';
 import { Loaded, Loading } from './frame';
 import { AdminFrame } from './settings';
 import { useI18n } from './i18n';
-import { SPEECH } from './voice';
+import { SPEECH } from './speech';
 import { Headed, inline, inlineField } from './headed';
-import { errorMessage, Failure } from './tree';
+import { errorMessage } from './tree';
+import { Failure } from './treeParts';
 import { Button, Check, Input, Wide } from './controls';
 
 /** The installation's AI as the server tells an administrator: never its key, only how it
@@ -341,21 +342,4 @@ export function AiPage() {
   });
   if (!me?.is_admin) return <Navigate to="/" replace />;
   return <Loaded query={setting}>{(data) => <Settings setting={data} />}</Loaded>;
-}
-
-/** Whether the document's editors run its AI actions without being asked each time, and
- * withdrawing that. */
-export function useConsent(document: string, enabled: boolean) {
-  const queryClient = useQueryClient();
-  const key = ['ai-consent', document];
-  const consent = useQuery({
-    queryKey: key,
-    queryFn: () => getJson<{ consent: { given_at: string } | null }>(`/api/nodes/${document}/ai`),
-    enabled,
-  });
-  const withdraw = useMutation({
-    mutationFn: () => deleteJson(`/api/nodes/${document}/ai`),
-    onSuccess: () => queryClient.setQueryData(key, { consent: null }),
-  });
-  return { given: consent.data?.consent ?? null, withdraw };
 }

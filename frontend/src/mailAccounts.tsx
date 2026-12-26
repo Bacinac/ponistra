@@ -8,7 +8,6 @@ import { mailDoc } from './mailText';
 import { Cancel, Labelled, Modal, NumberField } from './dialogs';
 import { Unfold } from './headed';
 import { isMessageKey, useI18n } from './i18n';
-import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
 import {
   type Account,
@@ -49,14 +48,6 @@ const PORTS: Record<Kind, Record<Security, number>> = {
 };
 const SERVER_ERRORS =
   /^(imap|smtp)_(unreachable|tls|plain)$|^activesync_(unreachable|tls|version)$|^invalid_(imap|smtp|activesync|protocol)$/;
-
-export function accountError(account: Account, t: (key: MessageKey) => string): string {
-  const away = account.synced_at && /^(imap|activesync)_unreachable$/.test(account.error);
-  const key = away
-    ? `error.${account.error.replace('unreachable', 'away')}`
-    : `error.${account.error}`;
-  return isMessageKey(key) ? t(key) : t('error.unexpected');
-}
 
 async function guessed(address: string): Promise<Servers> {
   type Found = Record<Kind, Server & { username: string }> & {

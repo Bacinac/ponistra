@@ -11,12 +11,12 @@
     "nameBox.outside"
   ],
   "describes": {
-    "frontend/src/editor/NameBox.tsx#NameBox": "a0f64864303e",
-    "frontend/src/editor/NameBox.tsx#goingTo": "b9aea63f74be",
+    "frontend/src/editor/NameBox.tsx#NameBox": "aa6687dc8c2b",
+    "frontend/src/editor/nameBoxData.ts#goingTo": "d4f135256bcb",
     "frontend/src/editor/formulas.ts#syntaxOf": "3617d5353f80",
-    "frontend/src/editor/cellView.ts#CellView": "2b71f58cbc66",
-    "frontend/src/editor/tablesPlugin.ts#typed": "e1646af1d31c",
-    "frontend/src/editor/tablesPlugin.ts#onRange": "66433e91a781",
+    "frontend/src/editor/cellView.ts#CellView": "1732dd7243b2",
+    "frontend/src/editor/tablesPlugin.ts#typed": "67b558e34f22",
+    "frontend/src/editor/tablesPlugin.ts#onRange": "467776e174ca",
     "frontend/src/editor/tables.ts#Layout": "518cf4fe0c3d"
   }
 }

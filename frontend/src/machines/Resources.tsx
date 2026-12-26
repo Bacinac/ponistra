@@ -2,73 +2,10 @@ import type { ReactNode } from 'react';
 import { Labelled } from '../dialogs';
 import { useI18n } from '../i18n';
 import { usePressure } from './api';
-import type { Guest, GuestResources, GuestResourcesChange } from './contract';
-import { useFormats } from './parts';
+import type { Guest } from './contract';
+import type { ResourceDraft } from './drafts';
+import { useFormats } from './words';
 import { Input } from '../controls';
-
-/** A guest's resources as its form holds them: cores as typed, memory in GB. */
-interface ResourceDraft {
-  cores: string;
-  set: string;
-  guarantee: string;
-  cap: string;
-  limit: string;
-  reserve: string;
-  hotplug: string;
-}
-
-// The agent takes memory in steps of half a GB.
-const STEP = 5e8;
-const bytes = (gigabytes: string) => Math.round((Number(gigabytes) * 1e9) / STEP) * STEP;
-const gigabytes = (bytes: number | undefined) =>
-  bytes === undefined ? '' : String(Math.round(bytes / 1e7) / 100);
-
-/** None where the machine's agent is older than the model and gives no resources. */
-export function draftOf(
-  resources:
-    | {
-        cpu: Partial<GuestResources['cpu']> & { cores: number };
-        memory: Partial<GuestResources['memory']> & { limit: number };
-      }
-    | undefined,
-): ResourceDraft | null {
-  if (!resources) return null;
-  const { cpu, memory } = resources;
-  return {
-    cores: String(cpu.cores),
-    set: cpu.set ?? '',
-    guarantee: cpu.guarantee === undefined ? '' : String(cpu.guarantee),
-    cap: cpu.cap === undefined ? '' : String(cpu.cap),
-    limit: gigabytes(memory.limit),
-    reserve: gigabytes(memory.guarantee),
-    hotplug: gigabytes(memory.hotplug),
-  };
-}
-
-/** What changed between the draft held and the one now, as the agent takes it; none when
- * nothing did. Giving cores alone unpins a pinned guest. */
-export function changeOf(
-  held: ResourceDraft | null,
-  now: ResourceDraft | null,
-): GuestResourcesChange | null {
-  if (!held || !now) return null;
-  const cpu: NonNullable<GuestResourcesChange['cpu']> = {};
-  if (now.set !== held.set) {
-    if (now.set) cpu.set = now.set;
-    else cpu.cores = Number(now.cores);
-  } else if (!now.set && now.cores !== held.cores) cpu.cores = Number(now.cores);
-  if (now.guarantee !== held.guarantee) cpu.guarantee = Number(now.guarantee);
-  if (now.cap !== held.cap) cpu.cap = now.cap === '' ? 0 : Number(now.cap);
-  const memory: NonNullable<GuestResourcesChange['memory']> = {};
-  if (now.limit !== held.limit) memory.limit = bytes(now.limit);
-  if (now.reserve !== held.reserve) memory.guarantee = bytes(now.reserve);
-  if (now.hotplug !== held.hotplug) memory.hotplug = bytes(now.hotplug);
-  const change: GuestResourcesChange = {
-    ...(Object.keys(cpu).length > 0 && { cpu }),
-    ...(Object.keys(memory).length > 0 && { memory }),
-  };
-  return Object.keys(change).length > 0 ? change : null;
-}
 
 const SET = '\\d+(-\\d+)?(,\\d+(-\\d+)?)*';
 
@@ -153,21 +90,6 @@ export function ResourceFields({
       </fieldset>
     </>
   );
-}
-
-/** A guest's processors as given, `4 cores` or, pinned, `4 cores (0-3)`, and its guarantee and
- * cap where it has them. */
-export function useProcessors() {
-  const { t, tCount } = useI18n();
-  const format = useFormats();
-  return (cpu: GuestResources['cpu'], full = false) =>
-    [
-      `${tCount('machine.cores', cpu.cores)}${cpu.set ? ` (${cpu.set})` : ''}`,
-      full && `${t('machine.guest.guarantee')} ${format.number(cpu.guarantee)}`,
-      full && cpu.cap && `${t('machine.guest.cap')} ${format.number(cpu.cap)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
 }
 
 /** In place of a guest's resources where the machine's agent is older than their model, or of

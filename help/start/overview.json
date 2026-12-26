@@ -15,8 +15,8 @@
     "frontend/src/frame.tsx#FolderTree": "8dd4b41f8f58",
     "frontend/src/frame.tsx#Frame": "6f46decac20d",
     "frontend/src/frame.tsx#useWaiting": "edfc4f8357f3",
-    "frontend/src/split.tsx#Splitter": "4e0f68188d22",
-    "frontend/src/split.tsx#useWidth": "fce6f8d49e32",
+    "frontend/src/splitter.tsx#Splitter": "4e0f68188d22",
+    "frontend/src/split.ts#useWidth": "a8932cab78f1",
     "frontend/src/about.tsx#VersionButton": "94933585f526"
   }
 }

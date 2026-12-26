@@ -6,7 +6,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { MachineError, snapshotPath, useFiles, useMachineWrite } from './api';
 import type { SnapshotFile } from './contract';
-import { Failure, table, useFormats } from './parts';
+import { Failure, table } from './parts';
+import { useFormats } from './words';
 import { CopySnapshot } from './Snapshots';
 import { BackLink, Button, IconButton, LinkButton, Wide } from '../controls';
 

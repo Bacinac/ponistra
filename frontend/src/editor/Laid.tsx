@@ -4,7 +4,8 @@ import type { MeasuredSlide } from './deck';
 import { PX_PER_CM } from './pages';
 import { settled } from './settled';
 import type { GridSource } from './grids';
-import { TabDeck, useShows } from './Stage';
+import { TabDeck } from './Stage';
+import { useShows } from './stageData';
 
 /** Every tab's slides laid out as the Slides view lays them, for the printer to read where each
  * box and block shows. `onReady` once they have stopped changing with their fonts and images in,
@@ -37,7 +38,7 @@ export default function LaidSlides({
   useEffect(() => {
     if (laid < tabs.length) return;
     let gone = false;
-    settled(changes, () => gone).then(
+    void settled(changes, () => gone).then(
       (done) =>
         done &&
         onReady(

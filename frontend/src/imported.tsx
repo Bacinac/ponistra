@@ -1,57 +1,13 @@
 import { Download, FileInput, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
-import { deleteJson, upload } from './api';
+import { deleteJson } from './api';
 import { Close, Modal } from './dialogs';
 import { Panel } from './frame';
 import { Unfold } from './headed';
 import { isMessageKey, useI18n } from './i18n';
-import { runJob } from './jobs';
-import {
-  errorMessage,
-  useTreeChange,
-  type ImportReport as Report,
-  type Tab,
-  type TreeNode,
-} from './tree';
-import { named } from './upload';
+import { errorMessage, useTreeChange, type ImportReport as Report, type TreeNode } from './tree';
 import { Button, IconButton, IconLink } from './controls';
-
-export function sourceHref(node: TreeNode): string {
-  return `/api/nodes/${node.id}/source?download=1`;
-}
-
-function isComplete(report: Report): boolean {
-  return (
-    Object.keys(report.lost).length === 0 &&
-    report.fonts.length === 0 &&
-    !report.accepted &&
-    !report.functions?.length
-  );
-}
-
-export interface ImportedInto {
-  tab: Tab;
-  report: Report;
-}
-
-/** A file's tabs put after the document's own. */
-export function useImportInto(documentId: string) {
-  return useTreeChange(async (file: File) => {
-    const stored = await upload(file);
-    return runJob<ImportedInto>(
-      'into',
-      { document: documentId, blob: stored.sha256, title: named(file.name).title },
-      file.name,
-    );
-  });
-}
-
-/** The document read from its file once more, as the import reads it now. */
-export function useReimport() {
-  return useTreeChange((node: TreeNode) =>
-    runJob<TreeNode>('reimport', { document: node.id }, node.title),
-  );
-}
+import { isComplete, sourceHref } from './importedData';
 
 /** What a file imported into the document could not carry, told to whoever imported it. */
 export function ImportedDialog({ report, onClose }: { report: Report; onClose: () => void }) {
@@ -66,11 +22,6 @@ export function ImportedDialog({ report, onClose }: { report: Report; onClose: (
       </div>
     </Modal>
   );
-}
-
-/** Whether the import of a document left anything behind to tell its editors. */
-export function leftBehind(node: TreeNode): boolean {
-  return Boolean(node.imported) && !isComplete(node.imported!);
 }
 
 /** The header's mark that the import of the document left something behind, opening its report. */

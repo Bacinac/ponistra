@@ -1,12 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Room, RoomEvent } from 'livekit-client';
-import { Circle, FileText, Folder, Pause, Play, RotateCcw, Square } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { FileText, Folder, Pause, Play, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { deleteJson, getJson, postJson } from './api';
+import { getJson, postJson } from './api';
 import { useSession } from './auth';
 import { Modal } from './dialogs';
 import { useI18n } from './i18n';
-import { useReachable } from './live';
 import { codeText, errorMessage } from './tree';
 import { Button, IconButton, IconLink, Slider, Status } from './controls';
 
@@ -30,107 +28,6 @@ interface Track {
   source?: string;
   start: number;
   end: number;
-}
-
-interface Asked {
-  recording: boolean | Recorded | null;
-  asks: boolean;
-}
-
-/** Whether the room is being recorded, as the server told everyone in it. */
-function useRecorded(room: Room): boolean {
-  const read = () => {
-    try {
-      return JSON.parse(room.metadata || '{}').recording === true;
-    } catch {
-      return false;
-    }
-  };
-  const [recorded, setRecorded] = useState(read);
-  useEffect(() => {
-    const changed = () => setRecorded(read());
-    room.on(RoomEvent.RoomMetadataChanged, changed);
-    changed();
-    return () => void room.off(RoomEvent.RoomMetadataChanged, changed);
-  }, [room]);
-  return recorded;
-}
-
-/** The recording's mark in the call, the question whether one's speech goes into the minutes'
-    transcript, and for a member the button that starts and stops it. A guest's answers go
-    through their own key. */
-export function useRecording(room: Room, meeting: string, guestKey: string | null | undefined) {
-  const { t } = useI18n();
-  const reachable = useReachable();
-  const recorded = useRecorded(room);
-  const queryClient = useQueryClient();
-  const path =
-    guestKey === undefined
-      ? `/api/meetings/${meeting}/recording`
-      : `/api/meetings/${meeting}/guests/${guestKey}/recording`;
-  const key = ['meeting-recordings', meeting, 'running', guestKey ?? ''];
-  const asked = useQuery({
-    queryKey: [...key, recorded],
-    queryFn: () => getJson<Asked>(path),
-    enabled: recorded && guestKey !== null,
-  });
-  const answer = useMutation({
-    mutationFn: (agreed: boolean) =>
-      postJson(guestKey === undefined ? `${path}/consent` : path, { agreed }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
-  });
-  const switching = useMutation({
-    mutationFn: () =>
-      recorded
-        ? deleteJson(`/api/meetings/${meeting}/recording`)
-        : postJson(`/api/meetings/${meeting}/recording`),
-  });
-  const error = switching.error ?? answer.error;
-
-  const mark = recorded && (
-    <span role="status" className="flex items-center gap-1 text-sm text-danger">
-      <Circle size={12} fill="currentColor" aria-hidden />
-      {t('recording.on')}
-    </span>
-  );
-  const question = (
-    <>
-      {recorded && asked.data?.asks && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2"
-        >
-          <p className="min-w-0 flex-1 text-sm">{t('recording.ask')}</p>
-          <Button onClick={() => answer.mutate(true)} disabled={answer.isPending} tone="primary">
-            {t('recording.agree')}
-          </Button>
-          <Button onClick={() => answer.mutate(false)} disabled={answer.isPending}>
-            {t('recording.refuse')}
-          </Button>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="bg-panel px-4 py-1 text-sm text-danger">
-          {errorMessage(error, t)}
-        </p>
-      )}
-    </>
-  );
-  const control = guestKey === undefined && (
-    <Button
-      onClick={() => switching.mutate()}
-      disabled={switching.isPending || !reachable}
-      title={reachable ? undefined : t('offline.needed')}
-      aria-pressed={recorded}
-      tone={recorded ? 'danger' : 'plain'}
-    >
-      {recorded ? <Square size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
-      <span className="sr-only sm:not-sr-only">
-        {t(recorded ? 'recording.stop' : 'recording.start')}
-      </span>
-    </Button>
-  );
-  return { mark, question, control };
 }
 
 /** The meeting's recordings, each with its folder, its minutes and its tracks played together. */

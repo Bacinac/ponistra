@@ -13,9 +13,11 @@ import {
   useStandbys,
 } from './api';
 import type { Guest } from './contract';
-import { Load, machinePoints } from './Load';
+import { Load } from './Load';
+import { machinePoints } from './points';
 import { shown as shownAs } from './names';
-import { Failure, Loaded, Meter, useFormats, useGuestWords } from './parts';
+import { Failure, Loaded, Meter } from './parts';
+import { useFormats, useGuestWords } from './words';
 import { Sampled } from './Pressure';
 import { Outdated } from './Resources';
 import { useSlots } from './slots';

@@ -10,9 +10,9 @@
     "pdf.pen"
   ],
   "describes": {
-    "frontend/src/pdf/Notes.tsx#FileNotes": "5cf3bc4586df",
+    "frontend/src/pdf/Notes.tsx#FileNotes": "1d86d43bf075",
     "frontend/src/pdf/Notes.tsx#PageNotes": "be703383c921",
-    "frontend/src/pdf/notes.ts": "8c35814c84cd",
+    "frontend/src/pdf/notes.ts": "2220dd4aabd2",
     "backend/apps/exports/annotated.py#written": "59fb5fe0596d",
     "frontend/src/pen.tsx#WidthChoice": "cc3039cada94"
   }

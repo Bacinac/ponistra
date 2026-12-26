@@ -25,7 +25,8 @@ import {
 import { useEffect, useId, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
-import { ChoiceList, useChoice, type RowAction } from './choice';
+import { ChoiceList, type RowAction } from './choice';
+import { useChoice } from './choosing';
 import { ContextMenuArea, MenuItem } from './menu';
 import { useMenuPress } from './press';
 import { SectionLabel } from './headed';
@@ -58,10 +59,13 @@ import {
   type Occurrence,
   type Resource,
   type Window,
+  VIEWS,
+  doomed,
 } from './calendarData';
-import { Cancel, ConfirmDialog, Labelled, Modal, Picker } from './dialogs';
-import { Frame, Loading, PrimaryAction, useWide } from './frame';
-import { lastDay } from './away';
+import { Cancel, Labelled, Modal, Picker } from './dialogs';
+import { Frame, Loading, PrimaryAction } from './frame';
+import { useWide } from './split';
+import { lastDay } from './awayData';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { ConferenceField } from './meeting';
@@ -77,7 +81,8 @@ import {
   type DayOff,
   type Repeat,
 } from './recurrence';
-import { TaskDialog, taskShown, useTasks, type Task } from './tasks';
+import { TaskDialog } from './tasks';
+import { taskShown, useTasks, type Task } from './tasksData';
 import { useDark } from './theme';
 import { codeText, errorMessage } from './tree';
 import { BoxContext, inBox, type Person, useBox } from './mailData';
@@ -98,8 +103,8 @@ import {
   TextArea,
 } from './controls';
 import { TOUCH, TOUCH_SQUARE } from './styles';
+import { useEventsDeleted } from './calendarDeleting';
 
-export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
 export type View = (typeof VIEWS)[number];
 const VIEW_ICONS = {
   month: CalendarDays,
@@ -210,7 +215,7 @@ function CalendarShown() {
   const box = useBox();
   const navigate = useNavigate();
   const params = useParams();
-  const today = dayOf(new Date());
+  const today = dayOf(useNow());
   const wide = useWide();
   const view = (VIEWS as readonly string[]).includes(params.view ?? '')
     ? (params.view as View)
@@ -228,10 +233,16 @@ function CalendarShown() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [query, setQuery] = useSearchParams();
   const wanted = Number(query.get('event'));
+  const [opened, setOpened] = useState(0);
+  if (wanted !== opened && (!wanted || (shown.data && !shown.isFetching))) {
+    setOpened(wanted);
+    const found = wanted
+      ? shown.data?.events.find((each) => each.event === wanted || each.master === wanted)
+      : undefined;
+    if (found) setDialog({ type: 'event', occurrence: found });
+  }
   useEffect(() => {
     if (!wanted || !shown.data || shown.isFetching) return;
-    const found = shown.data.events.find((each) => each.event === wanted || each.master === wanted);
-    if (found) setDialog({ type: 'event', occurrence: found });
     const rest = new URLSearchParams(query);
     rest.delete('event');
     setQuery(rest, { replace: true });
@@ -630,10 +641,14 @@ export function MiniMonth({ day, view }: { day: string; view: View }) {
   const { t, formatMonth, language } = useI18n();
   const box = useBox();
   const [month, setMonth] = useState(monthOf(day));
-  useEffect(() => setMonth(monthOf(day)), [day]);
+  const [given, setGiven] = useState(day);
+  if (day !== given) {
+    setGiven(day);
+    setMonth(monthOf(day));
+  }
   const grid = monthGrid(`${month}-01`);
   const off = useDaysOff(grid[0], grid[grid.length - 1]);
-  const today = dayOf(new Date());
+  const today = dayOf(useNow());
   const weekdays = useMemo(() => {
     const format = new Intl.DateTimeFormat(language, { weekday: 'narrow' });
     return grid.slice(0, 7).map((each) => format.format(fromDay(each)));
@@ -871,80 +886,6 @@ interface Placed {
   height: number;
   lane: number;
   lanes: number;
-}
-
-/** An event deleted from a list: of a recurring one the occurrence shown, or the whole series where
-    the row stands for it, as a search's hit does. */
-export interface Doomed {
-  event: number;
-  summary: string;
-  occurrence?: { master: number; recurrence_id: string | null };
-  series?: boolean;
-}
-
-export const doomed = (each: Occurrence): Doomed => ({
-  event: each.event,
-  summary: each.summary,
-  ...(each.recurring
-    ? { occurrence: { master: each.master, recurrence_id: each.recurrence_id } }
-    : {}),
-});
-
-/** Deleting the events chosen in a list, asked first. */
-export function useEventsDeleted() {
-  const { t, language, formatNumber } = useI18n();
-  const changed = useChanged();
-  const [deleting, setDeleting] = useState<{ on: Doomed[]; done: () => void } | null>(null);
-  const remove = useMutation({
-    mutationFn: (on: Doomed[]) =>
-      Promise.all(
-        on.map((each) => {
-          const query = new URLSearchParams({ zone: ZONE, language });
-          if (each.occurrence) {
-            query.set('scope', 'this');
-            if (each.occurrence.recurrence_id)
-              query.set('recurrence_id', each.occurrence.recurrence_id);
-          }
-          return deleteJson(
-            `/api/calendar/events/${each.occurrence?.master ?? each.event}?${query}`,
-          );
-        }),
-      ),
-    onSettled: () => changed(),
-  });
-  const note = deleting?.on.some((each) => each.occurrence)
-    ? t('calendar.deleteChosen')
-    : deleting?.on.some((each) => each.series)
-      ? t('calendar.deleteSeries')
-      : '';
-  const dialog = deleting && (
-    <ConfirmDialog
-      heading={t('calendar.deleteChosenTitle')}
-      confirmLabel={t('calendar.delete')}
-      onConfirm={() =>
-        remove.mutate(deleting.on, {
-          onSuccess: () => {
-            setDeleting(null);
-            deleting.done();
-          },
-        })
-      }
-      onClose={() => setDeleting(null)}
-    >
-      {deleting.on.length === 1 ? (
-        <strong>{deleting.on[0].summary || '—'}</strong>
-      ) : (
-        `${t('explorer.selected')}: ${formatNumber(deleting.on.length)}.`
-      )}
-      {note && ` ${note}`}
-    </ConfirmDialog>
-  );
-  return {
-    ask: (on: Doomed[], done: () => void) => setDeleting({ on, done }),
-    pending: remove.isPending,
-    error: remove.error,
-    dialog,
-  };
 }
 
 /** Timed occurrences of one day laid side by side where they overlap. */
@@ -1336,10 +1277,13 @@ export function EventDialog({
   const { t } = useI18n();
   const changed = useChanged();
   const queryClient = useQueryClient();
+  // Saved or deleted, the event is not asked for again by a dialog still closing: deleted, it
+  // would answer not found.
+  const [saved, setSaved] = useState(false);
   const detail = useQuery({
     queryKey: ['calendar-event', occurrence?.event],
     queryFn: () => getJson<Detail>(`/api/calendar/events/${occurrence!.event}?zone=${ZONE}`),
-    enabled: occurrence !== undefined,
+    enabled: occurrence !== undefined && !saved,
   });
   if (occurrence && detail.isPending) {
     return (
@@ -1362,8 +1306,9 @@ export function EventDialog({
       occurrence={occurrence}
       detail={detail.data}
       onSaved={() => {
+        setSaved(true);
         queryClient.removeQueries({ queryKey: ['calendar-event', occurrence?.event] });
-        changed();
+        void changed();
         onClose();
       }}
       onClose={onClose}

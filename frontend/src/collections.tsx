@@ -8,12 +8,11 @@ import { useAi } from './editor/runs';
 import { Loading } from './frame';
 import { Unfold } from './headed';
 import { LANGUAGE_NAMES, LANGUAGES, useI18n, type Language } from './i18n';
-import { accountName, useAccounts, type Person } from './mailData';
-import { useMessageAction } from './mailTriage';
+import { accountName, useAccounts, type Person, useMessageAction } from './mailData';
 import { Recipients } from './recipients';
 import { button, primaryButton } from './styles';
 import { codeText, errorMessage, nodeHref } from './tree';
-import { day } from './when';
+import { dayOf as day } from './calendarData';
 import { same } from './same';
 import {
   Button,

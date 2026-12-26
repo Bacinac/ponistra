@@ -97,7 +97,10 @@ export function columnName(index: number): string {
 
 function columnIndex(name: string): number {
   return (
-    [...name.toUpperCase()].reduce((index, char) => index * 26 + char.charCodeAt(0) - 64, 0) - 1
+    name
+      .toUpperCase()
+      .split('')
+      .reduce((index, char) => index * 26 + char.charCodeAt(0) - 64, 0) - 1
   );
 }
 

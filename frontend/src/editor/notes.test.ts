@@ -13,7 +13,7 @@ import { contentsStore } from './contents';
 import { listStore } from './forms';
 import { GridClient } from './grids';
 import { historyIn } from './history';
-import { liveView, type Actions } from './Editor';
+import { liveView, type Actions } from './views';
 import { bodyOf } from './tab';
 import {
   countsOf,
@@ -39,9 +39,11 @@ function closedGrids(): GridClient {
 const { doc, paragraph, heading, footnote } = schema.nodes;
 
 // jsdom lays nothing out: it has nothing to scroll and no place to measure a focused selection.
-Element.prototype.scrollIntoView ??= () => {};
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+Object.assign(Element.prototype, { scrollIntoView: () => {} });
+Object.assign(Range.prototype, {
+  getClientRects: () => [],
+  getBoundingClientRect: () => new DOMRect(),
+});
 
 const views: EditorView[] = [];
 afterEach(() => views.splice(0).forEach((view) => view.destroy()));
@@ -223,7 +225,7 @@ describe('a note in the editor', () => {
 
     const [block] = bodyOf(ydoc).toArray() as Y.XmlElement[];
     const mark = block.toArray().find((child) => child instanceof Y.XmlElement) as Y.XmlElement;
-    expect([mark.nodeName, mark.getAttribute('kind'), mark.toString()]).toEqual([
+    expect([mark.nodeName, mark.getAttribute('kind'), mark.toJSON()]).toEqual([
       'footnote',
       'foot',
       '<footnote id="' + id + '" kind="foot">Bez PDV-a</footnote>',

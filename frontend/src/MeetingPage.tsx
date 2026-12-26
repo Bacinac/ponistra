@@ -71,7 +71,7 @@ function useMade(): () => Promise<Shown> {
       (made) => {
         const shown = { ...made, present: [], planned: false, tabs: [] };
         queryClient.setQueryData(['meeting', made.id], shown);
-        navigate(`/meet/${made.id}`, { replace: true, state: { made: key } });
+        void navigate(`/meet/${made.id}`, { replace: true, state: { made: key } });
         return shown;
       },
       (error: Error) => {

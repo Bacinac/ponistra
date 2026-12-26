@@ -1,67 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Status } from '../controls';
-import { formatSize, formatSpace } from '../explorer';
-import { isMessageKey, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
-import type { Guest } from './contract';
-
-/** The lowest top of a chart's axis in a fixed unit, whose marks would otherwise all read zero. */
-export const LEAST = { space: 1e8, rate: 1e5 };
-
-export function useFormats() {
-  const { formatNumber, formatAmount, formatTenths, formatDate, language } = useI18n();
-  const space = (value: number) => formatSpace(value, formatAmount);
-  const takenOf = (used: number, total: number) =>
-    `${formatTenths(used / 1e9)} / ${formatTenths(total / 1e9)}`;
-  const mbps = (value: number) => formatAmount(value / 1e6);
-  const share = (value: number) => formatTenths(value);
-  return {
-    space,
-    file: (value: number) => formatSize(value, formatAmount),
-    /** A size in GB without its unit, for a column that names the unit in its head. */
-    gb: (value: number) => formatSpace(value, formatAmount).replace(/ GB$/, ''),
-    /** What is taken of a whole, both in GB to one decimal. */
-    taken: (used: number, total: number) => `${takenOf(used, total)} GB`,
-    /** As `taken`, for a column that names GB in its head. */
-    takenOf,
-    rate: (value: number) => `${mbps(value)} MB/s`,
-    /** A rate in MB/s without its unit, for a column that names it in its head. */
-    mbps,
-    percent: (value: number) => `${share(value)} %`,
-    /** A percentage a device counts in whole steps, as SMART and ZFS give theirs. */
-    wholePercent: (value: number) => `${formatNumber(Math.round(value))} %`,
-    /** A percentage without its sign, for a column that names it in its head. */
-    share,
-    number: (value: number) => formatNumber(Math.round(value * 100) / 100),
-    celsius: (value: number) => `${formatNumber(Math.round(value))} °C`,
-    date: (iso: string | null | undefined) => (iso ? formatDate(iso) : '—'),
-    /** How long ago, in the largest whole unit: "now", "5 minutes ago", "yesterday". */
-    age: (iso: string | null | undefined) => {
-      if (!iso) return '—';
-      const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-      const ago = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
-      // Zero minutes would read "this minute"; zero seconds reads "now".
-      if (minutes === 0) return ago.format(0, 'second');
-      if (minutes < 60) return ago.format(-minutes, 'minute');
-      if (minutes < 1440) return ago.format(-Math.round(minutes / 60), 'hour');
-      return ago.format(-Math.round(minutes / 1440), 'day');
-    },
-  };
-}
-
-/** A guest's state and kind as its machine says them, in the page's language; a state Ponistra
- * does not know yet stands as the machine said it. */
-export function useGuestWords() {
-  const { t } = useI18n();
-  return {
-    status: (status: string) => {
-      const key = `machine.guest.status.${status}`;
-      return isMessageKey(key) ? t(key) : status;
-    },
-    kind: (kind: Guest['kind']) => t(`machine.guest.kind.${kind}`),
-  };
-}
+import { useFormats } from './words';
 
 /** What a request to the machine answered instead of its data, said where the data would be. */
 export function Failure({ error }: { error: Error | null }) {

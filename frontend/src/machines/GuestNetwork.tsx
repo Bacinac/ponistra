@@ -21,7 +21,8 @@ import type {
   GuestSettingsChange,
   GuestVlan,
 } from './contract';
-import { AddressFields, type AddressDraft } from './Network';
+import { AddressFields } from './Network';
+import type { AddressDraft } from './drafts';
 import { card, Fact, Facts, Failure } from './parts';
 
 export const LAN = 'lan';

@@ -10,8 +10,8 @@
     "backend/apps/locations/seats.py#based": "f6d0b4f9b523",
     "backend/apps/locations/seats.py#ejected": "b147be295dce",
     "backend/apps/locations/seats.py#reached": "b93bf7fba586",
-    "frontend/src/filesSeats.tsx#seatSource": "8ae8f2dfa90d",
+    "frontend/src/filesSeats.tsx#seatSource": "f13eae41ffa2",
     "frontend/src/filesSeats.tsx#useSeats": "ff1566d2e1c4",
-    "frontend/src/filesTree.tsx#FilesGroups": "d654fedb49aa"
+    "frontend/src/filesGroups.tsx#FilesGroups": "d654fedb49aa"
   }
 }

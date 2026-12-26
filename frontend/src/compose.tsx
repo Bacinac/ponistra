@@ -37,13 +37,23 @@ import { WhenDialog } from './when';
 import { lazily } from './lazily';
 import { dequeue, queue } from './kept';
 import { reachable, useReachable } from './live';
-import { type Account, accountColor, draftPath, type Person, person } from './mailData';
+import {
+  type Account,
+  accountColor,
+  draftPath,
+  type Person,
+  UNSENT,
+  Unsent,
+  fullPerson,
+  Added,
+  Shared,
+  Way,
+} from './mailData';
 import { hold, queueing } from './offline';
 import { sealFailure } from './mailKeys';
-import { sealedFor, SealingLocked, SealingToggles, useSealing } from './mailSeal';
+import { SealingLocked, SealingToggles } from './mailSeal';
+import { sealedFor, useSealing } from './mailSealing';
 import { Button, Check, IconButton, Input, LinkButton, Select, Status } from './controls';
-
-export type Way = 'reply' | 'all' | 'forward';
 
 /** What the user starts writing from: an account, with what another app shared (D26-4), or a
  * message to answer or forward. The account follows the first recipient to the one the user
@@ -62,40 +72,6 @@ export type Start =
   | { way: Way; original: Opened; written?: string; added?: Added[] }
   | { unsent: Unsent };
 
-/** A message the user began and has not sent, as they left the composer. */
-export interface Unsent {
-  id: number;
-  account: number | null;
-  updated_at: string;
-  send_at: string | null;
-  sending: boolean;
-  failed: string;
-  to: Person[];
-  cc: Person[];
-  bcc: Person[];
-  subject: string;
-  html: string;
-  files: Added[];
-  shared?: Shared[];
-  as?: Way;
-  original?: number;
-  carried?: string[];
-  heading?: string[];
-  awaited?: string;
-  /** The key a device that keeps it without the network names it by (D45). */
-  queued?: string;
-}
-
-export const UNSENT = ['mail', 'unsent'];
-
-export function useUnsent() {
-  return useQuery({
-    queryKey: UNSENT,
-    queryFn: () => getJson<{ unsent: Unsent[] }>('/api/mail/unsent'),
-    select: (data) => data.unsent,
-  });
-}
-
 interface Draft {
   account: number;
   to: Person[];
@@ -108,31 +84,12 @@ interface Draft {
   attachments: Attachment[];
 }
 
-interface Added {
-  sha256: string;
-  name: string;
-  size: number;
-}
-
-/** A node of the user's the message carries as a link instead of a file: a colleague is given it
-    inside, and anyone else opens it by a code to their address (D39). */
-interface Shared {
-  node: string;
-  title: string;
-  role: 'read' | 'edit';
-  download: boolean;
-}
-
 const SHARED_ROLES = ['read', 'edit'] as const;
 
 const ScanDialog = lazily(() => import('./scan'), 'ScanDialog');
 
 function signatureOf(accounts: Account[], id: number): string {
   return accounts.find((account) => account.id === id)?.signature ?? '';
-}
-
-export function fullPerson(given: Partial<Person>): string {
-  return given.name && given.address ? `${given.name} <${given.address}>` : person(given);
 }
 
 /** The message as the user writes it, in a dialog: from an account, to whom, with what. A reply
@@ -349,13 +306,16 @@ function ComposeForm({
     enabled: following && Boolean(first),
   });
   const wanted = following && first ? preferred.data?.account : undefined;
+  const adopted = accounts.find((each) => each.id === wanted);
+  const [signed, setSigned] = useState<Account | null>(null);
+  if (adopted && adopted.id !== from) {
+    setFrom(adopted.id);
+    setSigned(adopted);
+  }
   useEffect(() => {
-    const account = accounts.find((each) => each.id === wanted);
-    if (!account || account.id === from) return;
     const view = editor.current;
-    if (view) view.dispatch(resign(view.state, account.signature));
-    setFrom(account.id);
-  }, [accounts, wanted, from]);
+    if (signed && view) view.dispatch(resign(view.state, signed.signature));
+  }, [signed]);
   const unnamed = draft.unnamed.filter((each) =>
     [...to, ...cc].some((person) => person.address === each.address),
   );
@@ -399,9 +359,13 @@ function ComposeForm({
     answering && answering.way !== 'forward' ? answering.original : undefined,
   );
   const reply = translation.reply;
-  const unsentId = useRef(saved?.id);
+  const [stored, setStored] = useState(() => ({
+    as: prefilled && !saved ? '' : JSON.stringify(written),
+    id: saved?.id,
+  }));
+  const unsentId = useRef(stored.id);
   const keeping = useRef<Promise<unknown>>(Promise.resolve());
-  const keptAs = useRef(prefilled && !saved ? '' : JSON.stringify(written));
+  const keptAs = useRef(stored.as);
   const [kept, setKept] = useState<'kept' | Error | null>(null);
   const sending = useRef(false);
   const desktop = useDesktop();
@@ -418,6 +382,7 @@ function ComposeForm({
         if (queueing(reachable())) {
           await queue({ key, message: written, unsent: id, send: false, written: Date.now() });
           keptAs.current = now;
+          setStored((was) => ({ ...was, as: now }));
           setKept('kept');
           return;
         }
@@ -426,6 +391,7 @@ function ComposeForm({
           : await postJson<Unsent>('/api/mail/unsent', written);
         unsentId.current = answer.id;
         keptAs.current = now;
+        setStored({ as: now, id: answer.id });
         setKept('kept');
         await dequeue(key);
         void queryClient.invalidateQueries({ queryKey: UNSENT });
@@ -604,7 +570,7 @@ function ComposeForm({
   ];
   return (
     <Modal heading={t('mail.compose')} wide onClose={close}>
-      {desktop && <ProtectDraft unsaved={JSON.stringify(written) !== keptAs.current} />}
+      {desktop && <ProtectDraft unsaved={JSON.stringify(written) !== stored.as} />}
       <form onSubmit={submit} className="flex min-h-0 flex-col gap-3">
         <Labelled label={t('mail.sender')}>
           {(id) => (
@@ -826,7 +792,7 @@ function ComposeForm({
           </IconButton>
           <IconButton
             label={t('mail.discard')}
-            disabled={offline && unsentId.current !== undefined}
+            disabled={offline && stored.id !== undefined}
             onClick={() => (changed || unsentId.current ? setDiscarding(true) : onClose())}
           >
             <Trash2 size={18} aria-hidden />

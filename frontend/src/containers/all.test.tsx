@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { SESSION_KEY } from '../auth';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { newQueryClient } from '../root';
 import { serve } from '../testing';
 import { ContainersView } from './all';

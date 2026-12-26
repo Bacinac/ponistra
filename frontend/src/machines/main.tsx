@@ -2,7 +2,7 @@ import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { HelpKeyed } from '../helpKey';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { lazily } from '../lazily';
 import { installTheme } from '../theme';
 import { machineLanguage } from './language';

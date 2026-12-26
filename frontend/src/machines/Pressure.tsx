@@ -17,17 +17,9 @@ import {
 import type { History, PressureNow, Resource, Resources, Values } from './contract';
 import { Chart } from './Chart';
 import { Outdated } from './Resources';
-import {
-  amount,
-  Fact,
-  Facts,
-  Loaded,
-  Meter,
-  table,
-  useFormats,
-  useGuestWords,
-  LEAST,
-} from './parts';
+import { amount, Fact, Facts, Loaded, Meter, table } from './parts';
+import { LEAST } from './points';
+import { useFormats, useGuestWords } from './words';
 
 /** The machine's load in full, opened from the charts of Overview. */
 export function Pressure() {

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { FileBrowser, type FileEntry, type FileSource } from './files';
-import { I18nProvider } from './i18n';
+import { I18nProvider } from './i18n/provider';
 
 const HASH = 'a'.repeat(64);
 

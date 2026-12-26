@@ -9,8 +9,8 @@
     "ai.consent.body"
   ],
   "describes": {
-    "frontend/src/translation.tsx#ReadingLanguages": "40b9f7630327",
-    "frontend/src/translation.tsx#TranslationConsentDialog": "ee746ef06568",
+    "frontend/src/translationSettings.tsx#ReadingLanguages": "40b9f7630327",
+    "frontend/src/translationConsent.tsx#TranslationConsentDialog": "b37803e053c1",
     "frontend/src/translation.tsx#useConsented": "9a8b484a85fb",
     "frontend/src/translation.tsx#useForeign": "c7451b8485bc",
     "frontend/src/translation.tsx#useMessageTranslation": "c4ac7a64432d",

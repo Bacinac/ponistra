@@ -6,9 +6,10 @@ import { Loading } from './frame';
 import { useI18n } from './i18n';
 import { Headed } from './headed';
 import { codeText, errorMessage } from './tree';
-import { day } from './when';
+import { dayOf as day } from './calendarData';
 import { same } from './same';
 import { Button, Input, TextArea } from './controls';
+import { lastDay } from './awayData';
 
 export interface Away {
   starts_at: string;
@@ -19,11 +20,6 @@ export interface Away {
 }
 
 const AWAY = ['mail', 'away'];
-
-/** The last day of a time away, whose end is the moment after it. */
-export function lastDay(ends: string): Date {
-  return new Date(new Date(ends).getTime() - 1);
-}
 
 function dayStart(given: string, after = 0): Date {
   const [year, month, date] = given.split('-').map(Number);

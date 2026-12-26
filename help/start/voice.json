@@ -8,8 +8,8 @@
     "speech.noPerson"
   ],
   "describes": {
-    "frontend/src/voice.tsx#VoiceButton": "2e3f76e9b410",
-    "frontend/src/voice.tsx#VoiceDialog": "e0190a40b6eb",
+    "frontend/src/voice.tsx#VoiceButton": "47fa8ac49954",
+    "frontend/src/voice.tsx#VoiceDialog": "301fab7ed4f4",
     "frontend/src/voice.tsx#ConsentDialog": "a71e96485984",
     "frontend/src/voice.tsx#commandsFor": "18b24ffd1e33",
     "backend/apps/ai/spoken.py#understand": "54298b7ee62b",

@@ -275,7 +275,9 @@ async function manifest(language: 'hr' | 'en'): Promise<string> {
 /** What the browser installs the app by: the service worker at the root, where its scope is the
  * whole app, the icons, and the manifest, served from the sources in development and emitted at
  * the root in a build, a manifest in each language. The demo's worker stands in for the app's. */
-const rooted = (worker: string): [string, string, () => Buffer | string | Promise<string>][] => [
+const rooted = (
+  worker: string,
+): [string, string, () => Uint8Array | string | Promise<string>][] => [
   ['sw.js', 'text/javascript', () => readFileSync(worker)],
   ...[
     ...ICONS.map(([file]) => file),
@@ -305,7 +307,7 @@ function aboutShelf() {
   return existsSync(about) ? JSON.parse(readFileSync(about, 'utf8')) : null;
 }
 
-function shelved(): [string, string, () => Buffer | string][] {
+function shelved(): [string, string, () => Uint8Array | string][] {
   const about = aboutShelf();
   if (!about) return [];
   return [
@@ -422,16 +424,23 @@ function installable(worker: string): Plugin[] {
       },
       // A device marked to work without the network (D45) keeps the whole app, every page's
       // chunk included, by this list.
-      generateBundle(_, bundle) {
-        const assets = Object.keys(bundle)
-          // A meeting needs the network, so MediaPipe's 15 MB stay out.
-          .filter(
-            (file) =>
-              file.startsWith('assets/') && !file.endsWith('.map') && !file.startsWith(VISION_BASE),
-          )
-          .map((file) => `/${file}`)
-          .sort();
-        this.emitFile({ type: 'asset', fileName: 'assets.json', source: JSON.stringify(assets) });
+      generateBundle: {
+        // After Vite's own pass, which takes out of the bundle the chunks that held nothing but
+        // CSS: it never writes them, and a listed file that is not there stops the keeping.
+        order: 'post',
+        handler(_, bundle) {
+          const assets = Object.keys(bundle)
+            // A meeting needs the network, so MediaPipe's 15 MB stay out.
+            .filter(
+              (file) =>
+                file.startsWith('assets/') &&
+                !file.endsWith('.map') &&
+                !file.startsWith(VISION_BASE),
+            )
+            .map((file) => `/${file}`)
+            .sort();
+          this.emitFile({ type: 'asset', fileName: 'assets.json', source: JSON.stringify(assets) });
+        },
       },
     },
   ];
@@ -608,6 +617,13 @@ export default defineConfig(({ command, mode }) => ({
     // it loads.
     chunkSizeWarningLimit: CHUNK_LIMIT,
     rolldownOptions: {
+      // @xyflow/react ships React Compiler output, whose runtime marks itself "use no memo" for a
+      // compiler this build never runs, so bundling loses nothing with the directive.
+      onLog(level, log, handler) {
+        if (log.code === 'MODULE_LEVEL_DIRECTIVE' && log.message.includes('react-compiler-runtime'))
+          return;
+        handler(level, log);
+      },
       output: {
         codeSplitting: {
           groups: [

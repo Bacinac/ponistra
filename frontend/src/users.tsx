@@ -17,15 +17,14 @@ import { Navigate } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson } from './api';
 import { useSession } from './auth';
 import { DevicesDialog } from './devices';
+import { FileServerDialog, FileServerLine } from './fileServer';
 import {
   FILE_SERVER_LOOKS,
-  FileServerDialog,
-  FileServerLine,
   fileServerActions,
   useFileServerChange,
   type FileServer,
   type FileServerAction,
-} from './fileServer';
+} from './fileServerData';
 import { Cancel, ConfirmDialog, Modal, NameDialog } from './dialogs';
 import { Loaded, PrimaryAction } from './frame';
 import { saveJob } from './jobs';
@@ -875,8 +874,8 @@ function Directory({ accounts }: { accounts: Accounts }) {
               : postJson('/api/groups', { name })
           }
           onDone={() => {
-            queryClient.invalidateQueries({ queryKey: ['accounts'] });
-            queryClient.invalidateQueries({ queryKey: ['people'] });
+            void queryClient.invalidateQueries({ queryKey: ['accounts'] });
+            void queryClient.invalidateQueries({ queryKey: ['people'] });
             close();
           }}
           onClose={close}

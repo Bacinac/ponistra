@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
+import { postJson, getJson } from './api';
+import { isMessageKey } from './i18n';
+import type { MessageKey } from './i18n/hr';
 import { createContext, useContext } from 'react';
-import { getJson } from './api';
 import { ZONE } from './calendarData';
 
 export type Security = 'tls' | 'starttls' | 'none';
@@ -214,4 +216,94 @@ export function messagePath(id: number, { images = false, into = null as string 
 /** The reply, reply to all or forward of a message as the composer starts it. */
 export function draftPath(id: number, way: 'reply' | 'all' | 'forward'): string {
   return `/api/mail/messages/${id}/draft?as=${way}`;
+}
+
+/** The accounts the account's mail can move into: the others reached over IMAP. */
+export function movesInto(account: Account, accounts: Account[]): Account[] {
+  return accounts.filter((each) => each.id !== account.id && each.protocol === 'imap');
+}
+
+/** Runs the registry's action on the messages (D14), in the mailbox shown. */
+export function useMessageAction() {
+  const queryClient = useQueryClient();
+  const box = useBox();
+  return useMutation({
+    mutationFn: ({
+      action,
+      messages,
+      parameters = {},
+    }: {
+      action: string;
+      messages: number[];
+      parameters?: object;
+    }) =>
+      postJson<{ changed: number }>(inBox(`/api/mail/actions/${action}`, box), {
+        target: { messages },
+        parameters,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['mail'] }),
+  });
+}
+
+export function accountError(account: Account, t: (key: MessageKey) => string): string {
+  const away = account.synced_at && /^(imap|activesync)_unreachable$/.test(account.error);
+  const key = away
+    ? `error.${account.error.replace('unreachable', 'away')}`
+    : `error.${account.error}`;
+  return isMessageKey(key) ? t(key) : t('error.unexpected');
+}
+
+/** A message the user began and has not sent, as they left the composer. */
+export interface Unsent {
+  id: number;
+  account: number | null;
+  updated_at: string;
+  send_at: string | null;
+  sending: boolean;
+  failed: string;
+  to: Person[];
+  cc: Person[];
+  bcc: Person[];
+  subject: string;
+  html: string;
+  files: Added[];
+  shared?: Shared[];
+  as?: Way;
+  original?: number;
+  carried?: string[];
+  heading?: string[];
+  awaited?: string;
+  /** The key a device that keeps it without the network names it by (D45). */
+  queued?: string;
+}
+
+export const UNSENT = ['mail', 'unsent'];
+
+export function useUnsent() {
+  return useQuery({
+    queryKey: UNSENT,
+    queryFn: () => getJson<{ unsent: Unsent[] }>('/api/mail/unsent'),
+    select: (data) => data.unsent,
+  });
+}
+
+export function fullPerson(given: Partial<Person>): string {
+  return given.name && given.address ? `${given.name} <${given.address}>` : person(given);
+}
+
+export type Way = 'reply' | 'all' | 'forward';
+
+export interface Added {
+  sha256: string;
+  name: string;
+  size: number;
+}
+
+/** A node of the user's the message carries as a link instead of a file: a colleague is given it
+    inside, and anyone else opens it by a code to their address (D39). */
+export interface Shared {
+  node: string;
+  title: string;
+  role: 'read' | 'edit';
+  download: boolean;
 }

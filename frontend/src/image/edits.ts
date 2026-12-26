@@ -137,6 +137,10 @@ function turned({ width, height }: Size, turn: Turn): Size {
   return sideways(turn) ? { width: height, height: width } : { width, height };
 }
 
+export function shownSize(upright: Size, edits: Pick<Edits, 'turn'>): Size {
+  return sideways(edits.turn) ? { width: upright.height, height: upright.width } : upright;
+}
+
 /** The size the copy comes out at: cropped, turned and made smaller. */
 export function sizeOf(upright: Size, edits: Edits): Size {
   const crop = edits.crop ?? { x: 0, y: 0, w: upright.width, h: upright.height };

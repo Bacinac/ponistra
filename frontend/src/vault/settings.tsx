@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { deleteJson } from '../api';
 import { Close, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
-import { passkeyMessage, passkeysWork } from '../passkeys';
+import { passkeyMessage, passkeysWork } from '../webauthn';
 import { errorMessage } from '../tree';
 import { CodeShown, NewPassword } from './parts';
 import {

@@ -5,12 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 import { SESSION_KEY } from '../auth';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { newQueryClient } from '../root';
 import { rowMenuItem, serve } from '../testing';
-import { lasting } from './data';
+import { lasting, useServers } from './data';
 import { WatchList, WatchView } from './page';
-import { NewServer, ServerLine, ServerView, useServers } from './servers';
+import { NewServer, ServerLine, ServerView } from './servers';
 
 const SESSION = { user: { id: 1, is_admin: true, language: '' } };
 const HEARD = 'https://ponistra.example/api/heard/tajna';

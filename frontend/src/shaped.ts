@@ -79,7 +79,8 @@ export class Shaped extends BackgroundTransformer {
   }
 
   private loadFaces() {
-    this.facesLoading ??= FilesetResolver.forVisionTasks(vision)
+    if (this.facesLoading) return;
+    this.facesLoading = FilesetResolver.forVisionTasks(vision)
       .then((files) =>
         FaceDetector.createFromOptions(files, {
           baseOptions: { modelAssetPath: faceModel, delegate: 'CPU' },

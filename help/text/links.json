@@ -8,7 +8,7 @@
   "describes": {
     "frontend/src/editor/LinkDialog.tsx#LinkDialog": "4ba6230a8790",
     "frontend/src/editor/LinkDialog.tsx#LinkPopover": "f12d8a6a5a22",
-    "frontend/src/editor/Editor.tsx#useFollow": "191308b5c0f9",
+    "frontend/src/editor/Editor.tsx#useFollow": "01d369296680",
     "frontend/src/editor/commands.ts#blockLink": "2f2f5065d1d8"
   }
 }

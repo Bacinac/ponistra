@@ -6,8 +6,10 @@ import { Cancel, Close, ConfirmDialog, Labelled, Modal, NumberField, Picker } fr
 import { Loading } from './frame';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { codeText, errorMessage, Failure } from './tree';
+import { codeText, errorMessage } from './tree';
+import { Failure } from './treeParts';
 import { same } from './same';
+import { useClock } from './workspaceClock';
 import { Button, Check, IconButton, Input, Select, Status, Wide, type State } from './controls';
 
 type Seconds = Record<string, number>;
@@ -42,14 +44,6 @@ function useWorked(month: string | null) {
       getJson<Worked>(`/api/workspace/hours${month ? `?month=${encodeURIComponent(month)}` : ''}`),
     placeholderData: (previous) => previous,
   });
-}
-
-export function useClock() {
-  const { formatNumber } = useI18n();
-  return (seconds: number) => {
-    const minutes = Math.round(seconds / 60);
-    return `${formatNumber(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, '0')}`;
-  };
 }
 
 function local(day: string): Date {
@@ -250,7 +244,7 @@ function SheetForm({
   const [address, setAddress] = useState(sheet?.address ?? '');
   const [person, setPerson] = useState(sheet?.person ?? '');
   const [label, setLabel] = useState(sheet?.label ?? t('workspace.sheets.labelDefault'));
-  const [since, setSince] = useState(sheet?.since ?? new Date().toLocaleDateString('sv'));
+  const [since, setSince] = useState(() => sheet?.since ?? new Date().toLocaleDateString('sv'));
   const [nightly, setNightly] = useState(sheet?.nightly ?? false);
   const [mapped, setMapped] = useState<Record<string, string>>(sheet?.projects ?? {});
   const [excluded, setExcluded] = useState<string[]>(sheet?.excluded ?? []);

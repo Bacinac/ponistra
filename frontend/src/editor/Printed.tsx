@@ -5,9 +5,10 @@ import * as Y from 'yjs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { DocumentLocale, Tab } from '../tree';
+import { useLatest } from '../latest';
 import { chaptersOf, contentsStore } from './contents';
-import { savedView, useStylesheet } from './Editor';
-import { writtenDate } from './formats';
+import { savedView } from './views';
+import { useWrittenDate } from './formats';
 import { formatsOf, savedLists, type ListStore } from './forms';
 import type { GridSource } from './grids';
 import { offsetOf } from './notes';
@@ -38,7 +39,7 @@ import { settled } from './settled';
 import type { Fields } from './parts';
 import { showPaperPages } from './sheet';
 import { decimalOf } from './stops';
-import { stylingOf, type Styling } from './styling';
+import { stylingOf, useStylesheet, type Styling } from './styling';
 import { bodyOf } from './tab';
 import { linesOf } from './tables';
 
@@ -118,8 +119,7 @@ function PrintedTab({
   );
   const [counts, setCounts] = useState<readonly number[]>([]);
   const counted = useRef<readonly number[]>([]);
-  const sectionCount = useRef(sections.length);
-  sectionCount.current = sections.length;
+  const sectionCount = useLatest(sections.length);
   const laidSection = useCallback(
     (section: number, pages: number) => {
       const next = [...counted.current];
@@ -134,7 +134,7 @@ function PrintedTab({
         );
       }
     },
-    [tab, onLaid],
+    [tab, onLaid, sectionCount],
   );
   const owners = useMemo(
     () => sections.flatMap((_, index) => Array<number>(counts[index] ?? 0).fill(index)),
@@ -337,10 +337,8 @@ export default function PrintedDocument({
   onReady: (pages: Record<string, number>) => void;
 }) {
   const { t } = useI18n();
-  const label = useRef(t);
-  label.current = t;
-  const localeNow = useRef(locale);
-  localeNow.current = locale;
+  const label = useLatest(t);
+  const localeNow = useLatest(locale);
   const doc = useMemo(() => {
     const doc = new Y.Doc();
     Y.applyUpdate(doc, own);
@@ -367,7 +365,7 @@ export default function PrintedDocument({
     () => pageNumbers(doc, ids, (id) => counts[id] ?? 0),
     [doc, ids, counts],
   );
-  const date = useMemo(() => writtenDate(new Date(), locale), [locale]);
+  const date = useWrittenDate(locale);
   const decimal = decimalOf(locale);
   const fieldsOf = useMemo(() => {
     const fields = new Map<string, Fields>();
@@ -394,7 +392,7 @@ export default function PrintedDocument({
         start += Number(section.dataset.pages);
       }
       const images = [...document.images].map((image) => image.decode().catch(() => {}));
-      Promise.all([document.fonts.ready, ...images]).then(() => {
+      void Promise.all([document.fonts.ready, ...images]).then(() => {
         if (body.dataset.range === range) body.dataset.ranged = range;
       });
     });
@@ -413,7 +411,7 @@ export default function PrintedDocument({
   useEffect(() => {
     if (!laidAll) return;
     let gone = false;
-    settled(changes, () => gone).then((done) => done && onReady(counts));
+    void settled(changes, () => gone).then((done) => done && onReady(counts));
     return () => {
       gone = true;
     };

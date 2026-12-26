@@ -30,6 +30,6 @@
     "frontend/src/machines/NewGuest.tsx#InputField": "50c24482f381",
     "frontend/src/machines/Isos.tsx#Isos": "3eae442dc8e2",
     "frontend/src/machines/ProxmoxImport.tsx#ProxmoxImport": "35987b233724",
-    "frontend/src/machines/Transfer.tsx": "2029044c751c"
+    "frontend/src/machines/Transfer.tsx": "d6748b8d7279"
   }
 }

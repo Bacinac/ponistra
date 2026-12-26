@@ -24,7 +24,8 @@ import { useI18n } from '../i18n';
 import type { BluetoothAdapter, BluetoothDevice, BluetoothState } from '../machines/contract';
 import { EVERY, read } from './api';
 import { failure } from './failure';
-import { Page, Row, useAction } from './rows';
+import { Page, Row } from './rows';
+import { useAction } from './seatData';
 import { Problem } from '../machines/parts';
 import { Button, IconButton, Select, Status, Tip } from '../controls';
 
@@ -49,10 +50,10 @@ function iconOf(icon: string | undefined): LucideIcon {
   return ICONS.find(([name]) => icon?.startsWith(name))?.[1] ?? Bluetooth;
 }
 
-function strength(rssi: number) {
-  if (rssi >= -60) return SignalHigh;
-  if (rssi >= -75) return SignalMedium;
-  return SignalLow;
+function Strength({ rssi }: { rssi: number }) {
+  if (rssi >= -60) return <SignalHigh size={14} aria-hidden />;
+  if (rssi >= -75) return <SignalMedium size={14} aria-hidden />;
+  return <SignalLow size={14} aria-hidden />;
 }
 
 function Device({
@@ -70,7 +71,6 @@ function Device({
   const doing = action.variables?.path;
   const run = (path: string, own?: Parameters<typeof action.mutate>[0]['own']) =>
     action.mutate({ path: `bluetooth/${path}`, body: { device: device.id }, own });
-  const Signal = device.rssi ? strength(device.rssi) : null;
   const remove = (
     <IconButton disabled={busy} onClick={() => run('remove')} label={t('seat.bluetooth.remove')}>
       <Trash2 size={16} aria-hidden />
@@ -88,11 +88,11 @@ function Device({
             : undefined
       }
       marks={
-        Signal && (
+        device.rssi ? (
           <Tip text={t('seat.bluetooth.signal')} className="text-muted">
-            <Signal size={14} aria-hidden />
+            <Strength rssi={device.rssi} />
           </Tip>
-        )
+        ) : null
       }
       open={open || Boolean(device.passkey)}
       onToggle={onToggle}

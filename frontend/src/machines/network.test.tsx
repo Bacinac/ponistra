@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { MachinePage } from './MachinePage';
 import { MACHINE_ROUTES } from './routes';
 import { MachineSlots, type Slots } from './slots';
@@ -42,7 +42,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     const path = url.split('?')[0];
-    calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    calls.push({
+      method,
+      path,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
     const route = routes[`${method} ${path}`];
     const answer = route ? route(init) : { status: 404, body: { error: `no ${method} ${path}` } };
     return new Response(JSON.stringify(answer.body ?? {}), { status: answer.status ?? 200 });

@@ -49,7 +49,7 @@
     "frontend/src/computers/cards.tsx#Cards": "e5d250d318bf",
     "frontend/src/computers/cards.tsx#Measured": "4edb1b51b215",
     "backend/apps/computers/summary.py#summary": "5ad41d185e28",
-    "frontend/src/computers/cards.tsx#useComputerFaults": "3400ec990949",
+    "frontend/src/computers/said.ts#useComputerFaults": "72d61f4174e2",
     "frontend/src/computers/cards.tsx#ComputerLine": "0784bf4bcfd2",
     "frontend/src/containers/line.tsx#DockerLine": "eb0c5086360e",
     "backend/apps/computers/faults.py#grace": "ad24b8f53bc8",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import { sealedFor, Unsealable } from './mailSeal';
+import { sealedFor, Unsealable } from './mailSealing';
 import { open, serve } from './testing';
 import type { MailKey } from './vault/secret';
 
@@ -12,8 +12,8 @@ vi.mock('./mailKeys', async (actual) => ({
   useMailKeys: () => ({ ...vault, pending: false }),
 }));
 
-vi.mock('./mailSeal', async (actual) => ({
-  ...(await actual<typeof import('./mailSeal')>()),
+vi.mock('./mailSealing', async (actual) => ({
+  ...(await actual<typeof import('./mailSealing')>()),
   sealedFor: vi.fn(),
 }));
 

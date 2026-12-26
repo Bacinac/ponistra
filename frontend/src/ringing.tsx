@@ -1,5 +1,5 @@
 import { PhoneOff, Video } from 'lucide-react';
-import { useEffect, useId, useReducer, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useLocation } from 'react-router';
 import { postJson } from './api';
 import { useI18n } from './i18n';
@@ -52,8 +52,9 @@ export function Ringing() {
   const heading = useId();
   // Answered or declined here, a ring is not shown again while the answer reaches the server.
   const [handled, setHandled] = useState<ReadonlySet<number>>(new Set());
-  const [, redraw] = useReducer((count: number) => count + 1, 0);
-  const now = Date.now();
+  // A ring's moment is `at`, when the live state came; past it, the moment a timer woke.
+  const [ticked, setTicked] = useState(0);
+  const now = Math.max(at, ticked);
   const shown = ringing.find(
     (each) =>
       at + each.left * 1000 > now && !handled.has(each.id) && pathname !== `/meet/${each.meeting}`,
@@ -61,7 +62,7 @@ export function Ringing() {
   useRingTone(!!shown);
   useEffect(() => {
     if (!shown) return;
-    const timer = setTimeout(redraw, at + shown.left * 1000 - Date.now());
+    const timer = setTimeout(() => setTicked(Date.now()), at + shown.left * 1000 - Date.now());
     return () => clearTimeout(timer);
   }, [shown, at]);
   if (!shown) return null;

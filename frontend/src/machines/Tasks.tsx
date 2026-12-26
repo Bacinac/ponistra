@@ -3,7 +3,8 @@ import { Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import { useTasks } from './api';
 import type { Task } from './contract';
-import { Loaded, table, useFormats } from './parts';
+import { Loaded, table } from './parts';
+import { useFormats } from './words';
 import { Button, Status, Wide, type State } from '../controls';
 
 const STATES: Record<Task['status'], State> = { running: 'busy', ok: 'ok', error: 'critical' };

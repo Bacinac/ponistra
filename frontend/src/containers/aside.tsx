@@ -1,14 +1,11 @@
 import {
-  ArrowDownToLine,
   Container as Boxed,
-  Download,
   FileText,
   Play,
   RotateCw,
   Server,
   Square,
   SquareTerminal,
-  type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -29,23 +26,15 @@ import {
   useDockerChange,
   useDockerHosts,
   useReached,
+  useContainerSaid,
   useStack,
+  VERB_ICONS,
   VERBS,
   type Container,
   type Verb,
 } from './data';
 import { LogsDialog, OutputDialog, ShellDialog } from './panels';
 import { Button, Status } from '../controls';
-import type { Said } from '../machines/Line';
-
-export const VERB_ICONS: Record<Verb, LucideIcon> = {
-  up: Play,
-  pull: Download,
-  restart: RotateCw,
-  stop: Square,
-  down: ArrowDownToLine,
-  start: Play,
-};
 
 /** What a page opened over itself: a verb for the stack `at` an address, under the name it is
  * asked by, with the containers it removes; or a container's log or shell. */
@@ -60,23 +49,6 @@ const asks = (open: Open) =>
   (['stop', 'down'].includes(open.verb) || (open.verb === 'up' && Boolean(open.strays?.length)));
 
 /** The state of a container as a word and a colour, the same in every list of Docker. */
-/** A container's state with its words: failed, running, stopped on purpose, made or under way. */
-export function useContainerSaid() {
-  const { t } = useI18n();
-  return (container: Pick<Container, 'state' | 'failed'> & { status?: string }): Said => {
-    const { state, failed } = container;
-    // Docker says unhealthy only in its status, the container's state being running all the same.
-    const shown = failed && state === 'running' ? 'unhealthy' : state;
-    const label = [t(`docker.state.${shown}` as 'docker.state.running'), container.status]
-      .filter(Boolean)
-      .join(' · ');
-    if (failed || shown === 'dead') return { state: 'critical', label };
-    if (shown === 'running') return { state: 'running', label };
-    if (shown === 'exited' || shown === 'paused') return { state: 'stopped', label };
-    return { state: shown === 'created' ? 'off' : 'busy', label };
-  };
-}
-
 export function StateLabel({
   container,
 }: {

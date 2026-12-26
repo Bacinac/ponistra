@@ -20,29 +20,34 @@ import { idIn } from './address';
 import { AccessPanel } from './access';
 import { postJson } from './api';
 import { useSession, useVisitor } from './auth';
-import { BoardVersionsPanel, BoardView, boardPage, useBoardAgent } from './board';
-import { CommentsPanel, DeskContext, useDeskState, useThreads } from './comments';
+import { BoardVersionsPanel, BoardView } from './board';
+import { useBoardAgent } from './boardAgent';
+import { boardPage } from './boardData';
+import { CommentsPanel } from './comments';
+import { DeskContext, useDeskState, useThreads } from './commentsData';
 import { Close, Modal, NameDialog } from './dialogs';
 import { formatSize } from './explorer';
-import { TranslateDialog, useFollowedRun, type Gathering } from './gather';
+import { TranslateDialog } from './gather';
+import { useFollowedRun, type Gathering } from './followedRun';
 import { Addressed, Frame, Loading, Missing, SaveInto } from './frame';
 import { useI18n } from './i18n';
-import { heldKind, HeldView } from './kinds';
+import { HeldView } from './kinds';
+import { heldKind } from './heldKinds';
 import { FavouriteButton } from './favourites';
 import { MenuItem } from './menu';
 import type { Pen } from './pen';
 import type { Sealed } from './pdf/load';
-import { EditPanel, useUndoKeys } from './image/EditPanel';
+import { useBitmap } from './image/bitmap';
+import { EditPanel } from './image/EditPanel';
 import { EDITABLE, edited, type Edits, type Ratio, type Tool } from './image/edits';
-import { ImageView, useBitmap } from './image/ImageView';
-import { sentOf, useImageRoom, useKept } from './image/room';
-import { Headings, outlineStore } from './tabs';
+import { ImageView } from './image/ImageView';
+import { sentOf, useImageRoom, useKept, useUndoKeys } from './image/room';
+import { outlineStore } from './tabs';
+import { Headings } from './tabList';
 import { useForeign } from './translation';
 import {
   covers,
-  Elsewhere,
   errorMessage,
-  Failure,
   kindLabel,
   kindOf,
   LONGEST_TITLE,
@@ -53,6 +58,7 @@ import {
   type Placement,
   type TreeNode,
 } from './tree';
+import { Elsewhere, Failure } from './treeParts';
 import { savedName } from './upload';
 import { useAi } from './editor/runs';
 import { IconButton, IconLink } from './controls';

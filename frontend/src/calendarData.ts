@@ -367,3 +367,22 @@ export function untilText(language: string, start: string, now: Date): string {
   if (minutes < 60) return format.format(Math.max(minutes, 1), 'minute');
   return format.format(Math.round(minutes / 60), 'hour');
 }
+
+export const VIEWS = ['month', 'week', 'day', 'agenda'] as const;
+
+/** An event deleted from a list: of a recurring one the occurrence shown, or the whole series where
+    the row stands for it, as a search's hit does. */
+export interface Doomed {
+  event: number;
+  summary: string;
+  occurrence?: { master: number; recurrence_id: string | null };
+  series?: boolean;
+}
+
+export const doomed = (each: Occurrence): Doomed => ({
+  event: each.event,
+  summary: each.summary,
+  ...(each.recurring
+    ? { occurrence: { master: each.master, recurrence_id: each.recurrence_id } }
+    : {}),
+});

@@ -1,6 +1,8 @@
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type Command, type EditorState } from 'prosemirror-state';
 import type { NodeView } from 'prosemirror-view';
+import type { CSSProperties } from 'react';
+import type { PagePlace, Part } from './pages';
 import { schema, type FieldKind } from './schema';
 
 /** What the fields of a tab's headers and footers show, but for the page's own number. */
@@ -72,5 +74,23 @@ export function fieldView(value: (kind: string) => string) {
     dom.contentEditable = 'false';
     dom.textContent = value(node.attrs.kind);
     return { dom };
+  };
+}
+
+/** The part a page shows on that side: the own one of its section's first page where the section
+ * sets that apart. */
+export function partOn(side: Writing['side'], opening: boolean, firstApart: boolean): Part {
+  return firstApart && opening ? `${side}First` : side;
+}
+
+/** Where a page's header starts, or its footer ends, both as wide as the page's text. */
+export function partPlace(
+  { top, left, geometry }: PagePlace,
+  side: Writing['side'],
+): CSSProperties {
+  return {
+    top: side === 'header' ? top + geometry.header : top + geometry.height - geometry.footer,
+    left: left + geometry.left,
+    width: geometry.width - geometry.left - geometry.right,
   };
 }

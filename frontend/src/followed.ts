@@ -1,4 +1,4 @@
-import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useChanges } from './live';
 
@@ -67,35 +67,41 @@ function readsOf(area: string): ((key: QueryKey) => boolean)[] {
   return [reads];
 }
 
+/** Marks the queries of the areas waiting as changed, then waits a quiet while before the next. */
+function flush(
+  queryClient: QueryClient,
+  waiting: Set<string>,
+  timer: { current: ReturnType<typeof setTimeout> | null },
+) {
+  const reads = [...waiting].flatMap(readsOf);
+  waiting.clear();
+  if (!reads.length) {
+    timer.current = null;
+    return;
+  }
+  const followed = (key: QueryKey) => reads.some((each) => each(key));
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => followed(queryKey) && !opened(queryKey),
+  });
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => followed(queryKey) && opened(queryKey),
+    refetchType: 'none',
+  });
+  timer.current = setTimeout(() => flush(queryClient, waiting, timer), QUIET);
+}
+
 /** Reads again the queries on screen whose data changed on the server; the others are read when
     they are next shown. */
 export function useFollowed(): void {
   const queryClient = useQueryClient();
   const waiting = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flush = useCallback(() => {
-    const reads = [...waiting.current].flatMap(readsOf);
-    waiting.current.clear();
-    if (!reads.length) {
-      timer.current = null;
-      return;
-    }
-    const followed = (key: QueryKey) => reads.some((each) => each(key));
-    void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => followed(queryKey) && !opened(queryKey),
-    });
-    void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => followed(queryKey) && opened(queryKey),
-      refetchType: 'none',
-    });
-    timer.current = setTimeout(flush, QUIET);
-  }, [queryClient]);
   const told = useCallback(
     (areas: string[]) => {
       for (const area of areas) waiting.current.add(area);
-      if (!timer.current) flush();
+      if (!timer.current) flush(queryClient, waiting.current, timer);
     },
-    [flush],
+    [queryClient],
   );
   useEffect(
     () => () => {

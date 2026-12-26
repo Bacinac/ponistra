@@ -29,6 +29,6 @@
     "backend/apps/computers/cloud.py#returned": "35094ceea539",
     "frontend/src/machines/Backups.tsx#TestOutcome": "103fcd7a1199",
     "frontend/src/machines/Backups.tsx#LastCopy": "95bb7dbd64f5",
-    "frontend/src/machines/BackupRule.tsx#useTestEvery": "2b7a6b851bce"
+    "frontend/src/machines/words.ts#useTestEvery": "0243e6d3773a"
   }
 }

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { dayOf } from './calendarData';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { errorMessage } from './tree';
@@ -12,11 +13,6 @@ function morning(days: number, from: Date): Date {
 
 function nextMonday(from: Date): number {
   return ((8 - from.getDay()) % 7 || 7) as number;
-}
-
-export function day(moment: Date): string {
-  const pad = (given: number) => String(given).padStart(2, '0');
-  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 }
 
 /** Asks for a moment still to come: one of the mornings to come, or a day and time of the user's. */
@@ -38,7 +34,7 @@ export function WhenDialog({
   const { t, formatDate } = useI18n();
   const [now] = useState(() => new Date());
   const tomorrow = morning(1, now);
-  const [date, setDate] = useState(day(tomorrow));
+  const [date, setDate] = useState(dayOf(tomorrow));
   const [time, setTime] = useState('08:00');
   const chosen = new Date(`${date}T${time}`);
   const valid = !Number.isNaN(chosen.getTime()) && chosen > now;
@@ -74,7 +70,7 @@ export function WhenDialog({
             <Input
               type="date"
               value={date}
-              min={day(now)}
+              min={dayOf(now)}
               onChange={(event) => setDate(event.target.value)}
               required
             />

@@ -6,8 +6,8 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/settings.tsx#ACCOUNT": "449cb7655956",
-    "frontend/src/settings.tsx#INSTALLATION": "608415b51811",
+    "frontend/src/settingsPages.ts#ACCOUNT": "bffcde073657",
+    "frontend/src/settingsPages.ts#INSTALLATION": "419a8cc8c55d",
     "frontend/src/settings.tsx#Side": "741e16a4e455",
     "frontend/src/settings.tsx#SettingsPage": "ebc36b52d6e6"
   }

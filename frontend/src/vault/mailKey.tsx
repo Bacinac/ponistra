@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { keyFrom, madeKey, sealFailure } from '../mailKeys';
 import { useFilePicker } from '../upload';
 import { fromBase64 } from './crypto';
-import { saved } from './parts';
+import { saved } from './download';
 import type { MailKey } from './secret';
 import { Button, IconButton, Input, Status } from '../controls';
 
@@ -15,7 +15,8 @@ const KEY_FILES = '.p12,.pfx,.asc,.key,.gpg,.pgp';
 /** What a mail key is, as the vault shows it beside its name. */
 export function MailKeyShown({ mailkey }: { mailkey: MailKey }) {
   const { t, formatDate } = useI18n();
-  const expired = mailkey.expires !== null && new Date(mailkey.expires) < new Date();
+  const [now] = useState(Date.now);
+  const expired = mailkey.expires !== null && new Date(mailkey.expires).getTime() < now;
   const fetched = useMutation({
     mutationFn: async () => {
       const name = mailkey.addresses[0] ?? mailkey.fingerprint;

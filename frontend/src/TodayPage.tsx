@@ -14,10 +14,10 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { getJson } from './api';
 import lake from './assets/today/lake.svg';
-import { doomed, EventDialog, useEventsDeleted } from './calendar';
-import { ChoiceList, useChoice } from './choice';
-import { RowOpener, TextLink } from './controls';
+import { EventDialog, MiniMonth } from './calendar';
+import { useEventsDeleted } from './calendarDeleting';
 import {
+  doomed,
   BIRTHDAYS,
   colorOf,
   dayOf,
@@ -31,7 +31,9 @@ import {
   useWindow,
   type Occurrence,
 } from './calendarData';
-import { MiniMonth } from './calendar';
+import { ChoiceList } from './choice';
+import { useChoice } from './choosing';
+import { RowOpener, TextLink } from './controls';
 import { Frame, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { JoinLink } from './meeting';
@@ -41,15 +43,13 @@ import { TasksTile } from './tasks';
 import { useDark } from './theme';
 import {
   errorMessage,
-  Failure,
   type FoundNode,
   nodeHref,
-  NodeIcon,
   placeText,
-  PlaceLink,
   useFavourites,
   useRecent,
 } from './tree';
+import { Failure, NodeIcon, PlaceLink } from './treeParts';
 import { correspondents, type Person, useAccounts } from './mailData';
 
 type Dialog = { type: 'new' } | { type: 'event'; occurrence: Occurrence };

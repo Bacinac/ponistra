@@ -1,5 +1,6 @@
 import { ArrowDownUp, Cpu, HardDrive, MemoryStick, type LucideIcon } from 'lucide-react';
 import { Fragment, useId } from 'react';
+import { useNow } from './calendarData';
 import { formatSpace } from './explorer';
 import { Button, Status } from './controls';
 import { SectionLabel } from './headed';
@@ -44,7 +45,7 @@ const WINDOWS = 'grid-cols-[fit-content(4.5rem)_minmax(0,1fr)_auto_auto]';
 
 function useWhen() {
   const { formatTime, formatShortDay } = useI18n();
-  const today = formatShortDay(new Date());
+  const today = formatShortDay(useNow());
   return (iso: string) => {
     const at = new Date(iso);
     const day = formatShortDay(at);

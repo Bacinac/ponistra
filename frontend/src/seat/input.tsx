@@ -4,7 +4,8 @@ import { Check, Input, Slider } from '../controls';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { Problem } from '../machines/parts';
-import { Page, Unread, useAction, useSetting, useSlider } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting, useSlider } from './seatData';
 import type { InputSettings } from '../machines/contract';
 
 const INPUT = ['seat', 'input'] as const;

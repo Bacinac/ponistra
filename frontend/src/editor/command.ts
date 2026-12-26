@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { EditorView } from 'prosemirror-view';
 import type * as Y from 'yjs';
-import type { Desk } from '../comments';
+import type { Desk } from '../commentsData';
 import type { MessageKey } from '../i18n/hr';
 import type { ListStore } from './forms';
 import type { Undo } from './history';

@@ -11,7 +11,7 @@
   ],
   "describes": {
     "frontend/src/gather.tsx#GatherDialog": "b42d9d607436",
-    "frontend/src/gather.tsx#useFollowedRun": "cb080eb28971",
+    "frontend/src/followedRun.tsx#useFollowedRun": "ab3be0daf908",
     "backend/apps/actions/views.py#node_runs": "3dafcdee6ad1",
     "backend/apps/actions/gathering.py#extract": "2c7d276422a2",
     "backend/apps/actions/gathering.py#table": "86ed03828a28",

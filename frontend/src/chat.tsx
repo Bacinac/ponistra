@@ -18,36 +18,37 @@ import {
 } from 'lucide-react';
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { useNow } from './calendarData';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { deleteJson, getJson, patchJson, postJson, putJson } from './api';
 import { AwayNote } from './away';
+import { AttachButton, AttachedChips, CarriedFiles, FileView } from './chatFiles';
 import {
-  AttachButton,
-  AttachedChips,
-  CarriedFiles,
   dropTarget,
-  FileView,
+  peekHanded,
   takeHanded,
   useAttachments,
   type Attachments,
   type Carried,
-} from './chatFiles';
-import { ChoiceList, useChoice, type RowAction } from './choice';
+} from './chatAttachments';
+import { ChoiceList, type RowAction } from './choice';
+import { useChoice } from './choosing';
 import { Cancel, ConfirmDialog, Labelled, Modal, NameDialog } from './dialogs';
-import { Loading, PrimaryAction, useWide } from './frame';
+import { Loading, PrimaryAction } from './frame';
+import { useWide } from './split';
 import { useI18n } from './i18n';
-import type { MessageKey } from './i18n/hr';
 import { useLive, waitingIn, type Summary } from './live';
 import { MeetingLink, type Meeting } from './meeting';
 import { useMeetingWindow, type MeetingWindow } from './meetingWindow';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
-import { Badge } from './people';
+import { Badge } from './grantee';
 import { useMenuPress } from './press';
 import { EmojiDialog, ReactionItems, Reactions, type Reaction } from './reactions';
 import { Recipients } from './recipients';
@@ -67,6 +68,7 @@ import {
   TextArea,
   TextLink,
 } from './controls';
+import { nameOf, useMemberTalk, useShown, useSummary, LAST, Shown, Talk } from './chatData';
 
 interface Message {
   id: number;
@@ -98,17 +100,6 @@ interface Page {
   readers?: { name: string; read: number }[];
 }
 
-interface Shown {
-  id: string;
-  kind: Summary['kind'];
-  title: string;
-  private: boolean;
-  people: string[];
-  joined: boolean;
-  removable: boolean;
-  meeting: string | null;
-}
-
 interface Mentionable {
   people: { id: number; name: string }[];
   everyone: boolean;
@@ -127,22 +118,12 @@ const AT_END = 48;
 const TOGETHER = 5 * 60_000;
 // Where the colleagues a conversation is started with are found.
 const COLLEAGUES = '/api/conversations/people';
-const LAST = 'ponistra.conversation';
 // How many people the field offers at once after an @.
 const OFFERED = 8;
 // How a message names everyone in a channel, in any of the interface's languages.
 const EVERYONE = /@svi|@all/;
 // An address in a message, without the punctuation of the sentence it ends.
 const ADDRESS = /(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]}'])/;
-
-/** The conversation the user was last in on this browser, which a wide screen opens again. */
-export function lastConversation(): string | null {
-  try {
-    return localStorage.getItem(LAST);
-  } catch {
-    return null;
-  }
-}
 
 function keepLast(id: string | null) {
   try {
@@ -151,45 +132,6 @@ function keepLast(id: string | null) {
   } catch {
     // Blocked storage only costs opening the last conversation again.
   }
-}
-
-/** Where a conversation is read and written, and how far it has moved: as one of its members,
-    or as a guest in a call of its meeting (S2-2). */
-export interface Talk {
-  /** The messages are under `${at}/messages`, the reading under `${at}/read`. */
-  at: string;
-  changed: string | undefined;
-  unread: number;
-  /** Where those the user may name are found; a guest names nobody. */
-  people?: string;
-  /** An open channel read by someone not in it, which the live state does not carry. */
-  peek?: boolean;
-}
-
-export function useSummary(id: string): Summary | undefined {
-  return useLive().conversations.find((each) => each.id === id);
-}
-
-export function useMemberTalk(id: string): Talk {
-  const summary = useSummary(id);
-  return {
-    at: `/api/conversations/${id}`,
-    people: `/api/conversations/${id}/people`,
-    changed: summary?.changed,
-    unread: summary?.unread ?? 0,
-  };
-}
-
-export function useShown(id: string, enabled = true) {
-  return useQuery({
-    queryKey: ['conversations', id],
-    queryFn: () => getJson<Shown | null>(`/api/conversations/${id}`),
-    enabled,
-  });
-}
-
-export function nameOf(summary: Summary, t: (key: MessageKey) => string): string {
-  return summary.title || summary.people.join(', ') || t('meeting.untitled');
 }
 
 /** A conversation's messages, the latest page first and earlier ones on asking; whenever the
@@ -790,21 +732,24 @@ function Composer({
   onSent: () => void;
 }) {
   const { t } = useI18n();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (parent ? '' : (peekHanded(at)?.text ?? '')));
   const box = useRef<HTMLTextAreaElement>(null);
   const picked = useRef(new Map<number, string>());
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
+  const carry = useEffectEvent((files: File[]) => attachments.addFiles(files));
   useEffect(() => {
     const found = parent ? null : takeHanded(at);
-    if (!found) return;
-    setText(found.text);
-    attachments.addFiles(found.files);
-  }, [at]);
+    if (found) carry(found.files);
+  }, [at, parent]);
+  const [edited, setEdited] = useState(editing);
+  if (editing !== edited) {
+    setEdited(editing);
+    if (editing) setText(editing.text);
+  }
   useEffect(() => {
     if (editing) {
-      setText(editing.text);
       picked.current = new Map(editing.mentions.map((each) => [each.id, each.name]));
       box.current?.focus();
     }
@@ -1202,8 +1147,13 @@ export function ConversationPage({ id }: { id: string }) {
   const { t, formatNumber } = useI18n();
   const navigate = useNavigate();
   const queries = useQueryClient();
-  const [dialog, setDialog] = useState<Asked | null>(null);
   const asked = (useLocation().state as { ask?: Asked } | null)?.ask;
+  const [dialog, setDialog] = useState<Asked | null>(null);
+  const [answered, setAnswered] = useState<Asked | undefined>();
+  if (asked && asked !== answered) {
+    setAnswered(asked);
+    setDialog(asked);
+  }
   const [thread, setThread] = useState<number | null>(null);
   const wide = useWide();
   const talk = useMemberTalk(id);
@@ -1212,16 +1162,14 @@ export function ConversationPage({ id }: { id: string }) {
   useEffect(() => keepLast(id), [id]);
   useEffect(() => {
     if (!asked) return;
-    setDialog(asked);
     void navigate(`/chat/${id}`, { replace: true, state: null });
   }, [asked, id, navigate]);
   const meetingWindow = useMeetingWindow();
   const summary = useSummary(id);
   const online = summary?.online ?? [];
 
-  const calling = useMutation({
-    mutationFn: (_beside: MeetingWindow) =>
-      postJson<Meeting>('/api/meetings', { conversation: id }),
+  const calling = useMutation<Meeting, Error, MeetingWindow>({
+    mutationFn: () => postJson<Meeting>('/api/meetings', { conversation: id }),
     onSuccess: (made, beside) => beside.go(`/meet/${made.id}`),
     onError: (_error, beside) => beside.close(),
   });
@@ -1400,7 +1348,7 @@ export function Conversations({ current }: { current: string | null }) {
   const { t, formatNumber, formatTime, formatDay } = useI18n();
   const { conversations } = useLive();
   const navigate = useNavigate();
-  const today = formatDay(new Date());
+  const today = formatDay(useNow());
   const channels = conversations.filter((each) => each.kind === 'channel');
   const others = conversations.filter((each) => each.kind !== 'channel');
   const shown = [...channels, ...others];

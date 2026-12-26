@@ -8,18 +8,19 @@ import { Close, Labelled, Modal } from './dialogs';
 import { Panel } from './frame';
 import { useI18n } from './i18n';
 import type { Person } from './mailData';
-import { Badge, granteeName, reaches, usePeople } from './people';
+import { granteeName, reaches, usePeople } from './people';
+import { Badge } from './grantee';
 import { Recipients } from './recipients';
 import {
   errorMessage,
   nodeHref,
-  PlaceLink,
   TREE,
   type Grantee,
   type ListedNode,
   type Role,
   type TreeNode,
 } from './tree';
+import { PlaceLink } from './treeParts';
 import { Button, Check, IconButton, Input, Select } from './controls';
 
 const ROLES: Role[] = ['read', 'edit', 'own'];

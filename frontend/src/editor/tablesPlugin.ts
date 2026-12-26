@@ -28,6 +28,8 @@ import {
 import {
   ARROWS,
   atEdge,
+  atEnd,
+  atStart,
   awaited,
   BACK,
   cellOf,
@@ -121,7 +123,7 @@ export function refocusCell(view: EditorView): boolean {
   if (!cell) return false;
   if (cell.gone) cell.table.focusNear(cell.placed);
   else if (cell.inner === view) view.focus();
-  else cell.focus(Selection.atEnd);
+  else cell.focus(atEnd);
   return true;
 }
 
@@ -188,7 +190,7 @@ function onRange(view: EditorView, range: CellRange, event: KeyboardEvent): bool
     return true;
   }
   if (dir || event.key === 'Enter') {
-    found.focusCell(range.headKey, Selection.atEnd);
+    found.focusCell(range.headKey, atEnd);
     return true;
   }
   switch (event.key) {
@@ -241,7 +243,7 @@ function typed(view: EditorView, text: string): boolean {
   const cell = found.openCell(selection.anchorKey);
   if (cell && text.startsWith('=')) cell.edit(text);
   else if (cell) {
-    cell.focus(Selection.atStart);
+    cell.focus(atStart);
     cell.replaceText(text);
   }
   return true;
@@ -361,7 +363,7 @@ export function pastedTables(view: EditorView, slice: Slice, enter = false): boo
   tables.forEach(({ holder }, index) => {
     awaited.set(made[index], {
       holder: { id: holder, change },
-      ...(enter && index === 0 && { then: 'first' as const }),
+      ...(enter && index === 0 && { next: 'first' as const }),
     });
   });
   return true;

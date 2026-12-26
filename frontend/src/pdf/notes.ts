@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import type { PageAnchor, PageRect } from '../comments';
+import type { PageAnchor, PageRect } from '../commentsData';
 import type { Highlight, TextColor } from '../editor/colors';
 
 /** A highlight or a stroke on one page, in the page's own coordinates: what the file's room keeps

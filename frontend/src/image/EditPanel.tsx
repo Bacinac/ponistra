@@ -13,7 +13,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Loading, Panel } from '../frame';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
@@ -22,6 +22,7 @@ import {
   centred,
   mirroredDown,
   RATIOS,
+  shownSize,
   SIDES,
   sizeOf,
   TONES,
@@ -34,7 +35,6 @@ import {
   type Tone,
   type Tool,
 } from './edits';
-import { shownSize } from './ImageView';
 import type { ImageRoom, Kept } from './room';
 import { Button, IconButton, Select, Slider } from '../controls';
 
@@ -51,27 +51,6 @@ const TOOL_ICONS: Record<Tool, LucideIcon> = {
   text: Type,
   blur: EyeOff,
 };
-
-/** Takes the edits back and forth by Ctrl+Z and Ctrl+Y outside a field being typed in. */
-export function useUndoKeys(room: ImageRoom | null) {
-  const key = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    const typing =
-      'input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable="true"]';
-    if (!room || (event.target as Element).closest(typing)) return;
-    const letter = event.key.toLowerCase();
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || (letter !== 'z' && letter !== 'y')) {
-      return;
-    }
-    event.preventDefault();
-    if (letter === 'y' || event.shiftKey) room.redo();
-    else room.undo();
-  });
-  useEffect(() => {
-    const listener = (event: globalThis.KeyboardEvent) => key(event);
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
-  }, []);
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

@@ -1,10 +1,10 @@
-import { Check, Copy, Download, Eye, EyeOff, FileKey2, KeyRound, StickyNote } from 'lucide-react';
+import { Check, Copy, Download, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import { Button, IconButton, Input } from '../controls';
+import { saved } from './download';
 
 const CLEARED = 30_000;
-export const KIND_ICONS = { login: KeyRound, note: StickyNote, mailkey: FileKey2 };
 const SHORTEST = 12;
 
 let copies = 0;
@@ -17,15 +17,6 @@ async function copied(text: string): Promise<void> {
   setTimeout(() => {
     if (copy === copies) navigator.clipboard.writeText('').catch(() => undefined);
   }, CLEARED);
-}
-
-export function saved(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 export function CopyButton({
@@ -96,7 +87,8 @@ export function RevealButton({ shown, onToggle }: { shown: boolean; onToggle: ()
 /** A recovery code shown once, to be kept outside PONISTRA. */
 export function CodeShown({ code, note }: { code: string; note: string }) {
   const { t, formatDay } = useI18n();
-  const text = `Ponistra – ${t('vault.code')} – ${location.host} – ${formatDay(new Date())}\n${code}\n`;
+  const [shownAt] = useState(() => new Date());
+  const text = `Ponistra – ${t('vault.code')} – ${location.host} – ${formatDay(shownAt)}\n${code}\n`;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm">{note}</p>
@@ -148,7 +140,7 @@ export function NewPassword({
   const [again, setAgain] = useState('');
   const [shown, setShown] = useState(false);
   const id = useId();
-  const short = password.length > 0 && [...password].length < SHORTEST;
+  const short = password.length > 0 && Array.from(password).length < SHORTEST;
   const differs = again.length > 0 && again !== password;
 
   function submit(event: FormEvent) {

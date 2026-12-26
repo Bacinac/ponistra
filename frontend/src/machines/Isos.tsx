@@ -5,7 +5,8 @@ import { Close, ConfirmDialog, Modal } from '../dialogs';
 import { useI18n } from '../i18n';
 import { ISO_NAME, useIsos, useMachineApi, useMachineWrite } from './api';
 import { useFilePicker } from '../upload';
-import { amount, Failure, Loaded, Meter, table, useFormats } from './parts';
+import { amount, Failure, Loaded, Meter, table } from './parts';
+import { useFormats } from './words';
 import { Button, IconButton } from '../controls';
 
 /** The installation images guests are made from (a recipe's `iso` input), sent to the machine

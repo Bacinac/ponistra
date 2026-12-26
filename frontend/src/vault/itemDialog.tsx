@@ -8,7 +8,8 @@ import type { MessageKey } from '../i18n/hr';
 import { published } from '../mailKeys';
 import { errorMessage } from '../tree';
 import { MailKeyFields, MailKeyShown } from './mailKey';
-import { KIND_ICONS, RevealButton } from './parts';
+import { KIND_ICONS } from './icons';
+import { RevealButton } from './parts';
 import {
   blank,
   changed,

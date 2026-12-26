@@ -7,7 +7,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { guestPath, useMachineWrite } from './api';
 import type { Guest, GuestDisk, GuestSettingsChange } from './contract';
-import { amount, Failure, Space, SpaceHead, table, useFormats } from './parts';
+import { amount, Failure, Space, SpaceHead, table } from './parts';
+import { useFormats } from './words';
 
 const GB = 1e9;
 

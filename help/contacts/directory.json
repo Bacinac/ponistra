@@ -4,7 +4,7 @@
   "covers": [],
   "quiet": [],
   "describes": {
-    "frontend/src/contacts.tsx#ColleaguesDialog": "61668941016e",
+    "frontend/src/contacts.tsx#ColleaguesDialog": "3e3fa192cac8",
     "backend/apps/contacts/views.py#colleagues": "d19689e93c4b",
     "backend/apps/mail/activesync/directory.py#directories": "d2e4a5a3772c",
     "backend/apps/contacts/directory.py#met": "46e0d1dfd379",

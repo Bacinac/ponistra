@@ -71,7 +71,7 @@ services:
       interval: 2s
       start_period: 180s
   frontend:
-    # Only prettier, tsc and vitest run here; nothing loads the app from it.
+    # Only prettier, tsc, oxlint and vitest run here; nothing loads the app from it.
     container_name: !reset null
     # As the tree's owner, who on another host than dev is not the image's node (check-remote.sh).
     user: "${PONISTRA_APP_UID:-1000}:${PONISTRA_APP_GID:-1000}"

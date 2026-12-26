@@ -8,10 +8,10 @@
   "describes": {
     "frontend/src/help.tsx#HelpPage": "8c7f045627d4",
     "frontend/src/helpParts.tsx#HelpOverview": "d381175d7239",
-    "frontend/src/helpKey.tsx#useHelpKey": "2c9e743ec610",
-    "frontend/src/helpKey.tsx#helpFrom": "2c87fc77baa0",
+    "frontend/src/helpOpen.ts#useHelpKey": "ec1b5d375fd0",
+    "frontend/src/helpOpen.ts#helpFrom": "ba183051e90e",
     "backend/apps/help/library.py#found": "d69ba9e3f9c1",
     "frontend/src/helpKey.tsx#HelpButton": "7c68b835452a",
-    "frontend/src/helpParts.tsx#screenArticle": "3d1cdcd62d28"
+    "frontend/src/helpScreens.ts#screenArticle": "640b90f26b5e"
   }
 }

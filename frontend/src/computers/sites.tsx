@@ -24,7 +24,8 @@ import {
 } from 'react-router';
 import { ApiError, deleteJson, getFreshJson, postJson, putJson } from '../api';
 import type { Inventory, ObservedDevice } from './inventory';
-import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { SearchField } from '../searchField';
 import { Close, ChipsField, ConfirmDialog, Labelled, Modal, NumberField, Picker } from '../dialogs';
 import { Headed, inline } from '../headed';
@@ -32,7 +33,8 @@ import { PageHead } from '../pageHead';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import type { NetworkState } from '../machines/contract';
-import { table, useFormats } from '../machines/parts';
+import { table } from '../machines/parts';
+import { useFormats } from '../machines/words';
 import {
   Button,
   Check,
@@ -581,7 +583,8 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   const [base, setBase] = useState(site?.revision);
   const [follows, setFollows] = useState<string[]>([]);
   const [failed, setFailed] = useState<unknown>(null);
-  const pending = useRef(0);
+  const [pending, setPending] = useState(0);
+  const made = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const confirmed = useRef(stored);
   const [mapSegment, setMapSegment] = useState('');
@@ -589,16 +592,18 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
   const [opened, setOpened] = useState<{ device?: SiteDevice; seed?: SiteDevice } | null>(null);
   if (site?.revision !== base) {
     setBase(site?.revision);
-    if (pending.current === 0) setDraft(stored);
+    if (pending === 0) setDraft(stored);
   }
   useEffect(() => {
-    if (pending.current === 0) confirmed.current = stored;
+    if (pending === 0) confirmed.current = stored;
   });
   const taken = [...clashes(draft)];
   // Each change is saved as it is made, one after another, onto what the server last took, so
   // that one refused does not ride along with the next.
   const set = (change: Partial<SiteDoc>, followed: string[] = []) => {
-    pending.current += 1;
+    made.current += 1;
+    const at = made.current;
+    setPending((count) => count + 1);
     setDraft((given) => ({ ...given, ...change }));
     const run = queue.current
       .then(() => saved.mutateAsync({ ...confirmed.current, ...change }))
@@ -606,7 +611,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
         (answer) => {
           confirmed.current = documentOf(answer.site);
           // The last change in, the page shows the site as the server keeps it.
-          if (pending.current === 1) setDraft(confirmed.current);
+          if (made.current === at) setDraft(confirmed.current);
           setFollows(followed);
           setFailed(null);
           if (!site) void navigate(`/computers/sites/${answer.site.id}`, { replace: true });
@@ -616,9 +621,7 @@ function Editor({ site, computers }: { site: Site | undefined; computers: Sites[
           throw error;
         },
       )
-      .finally(() => {
-        pending.current -= 1;
-      });
+      .finally(() => setPending((count) => count - 1));
     queue.current = run.catch(() => undefined);
     return run;
   };
@@ -1737,7 +1740,9 @@ function Machines({
     columns: ['sites.machine', 'sites.priority'],
     row: (item) => [
       nameOf(item.computer),
-      <span className="tabular-nums">{formatNumber(Number(item.priority))}</span>,
+      <span key="priority" className="tabular-nums">
+        {formatNumber(Number(item.priority))}
+      </span>,
     ],
   };
   return (
@@ -1870,8 +1875,12 @@ function Ports({
     row: (item) => [
       nameOf(item.computer),
       t(`sites.role.${item.role}`),
-      <span className="font-mono text-xs">{item.mac}</span>,
-      <span className="font-mono text-xs">{item.address ?? ''}</span>,
+      <span key="mac" className="font-mono text-xs">
+        {item.mac}
+      </span>,
+      <span key="address" className="font-mono text-xs">
+        {item.address ?? ''}
+      </span>,
     ],
   };
   return (
@@ -2057,8 +2066,12 @@ function Segments({ draft, set, nameOf }: Part & { nameOf: (id: string) => strin
     columns: ['sites.name', 'sites.vlan', 'sites.subnet', 'sites.trust', 'sites.dhcp'],
     row: (item) => [
       item.name,
-      <span className="tabular-nums">{formatNumber(Number(item.vlan))}</span>,
-      <span className="font-mono text-xs">{item.subnet}</span>,
+      <span key="vlan" className="tabular-nums">
+        {formatNumber(Number(item.vlan))}
+      </span>,
+      <span key="subnet" className="font-mono text-xs">
+        {item.subnet}
+      </span>,
       t(`sites.trust.${item.trust}`),
       item.dhcp ? (
         <span className="font-mono text-xs">
@@ -2760,8 +2773,10 @@ function Services({ draft, set }: Part) {
     columns: ['sites.publicName', 'sites.target', 'sites.port', 'sites.reach'],
     row: (item) => [
       item.name,
-      <Target draft={draft} target={item.target} />,
-      <span className="tabular-nums">{item.port}</span>,
+      <Target key="target" draft={draft} target={item.target} />,
+      <span key="port" className="tabular-nums">
+        {item.port}
+      </span>,
       t(`sites.reach.${item.reach}`),
     ],
     search: {
@@ -2806,9 +2821,13 @@ function Forwards({ draft, set }: Part) {
     columns: ['sites.protocol', 'sites.publicPort', 'sites.target', 'sites.targetPort'],
     row: (item) => [
       item.protocol.toUpperCase(),
-      <span className="tabular-nums">{item.port}</span>,
-      <Target draft={draft} target={item.target} />,
-      <span className="tabular-nums">{item.target_port ?? ''}</span>,
+      <span key="port" className="tabular-nums">
+        {item.port}
+      </span>,
+      <Target key="target" draft={draft} target={item.target} />,
+      <span key="targetPort" className="tabular-nums">
+        {item.target_port ?? ''}
+      </span>,
     ],
     search: {
       label: 'sites.search.forwards',
@@ -2827,7 +2846,8 @@ const ENDS = {
 
 function Left({ expires, kind }: { expires: string; kind: keyof typeof ENDS }) {
   const { t, formatNumber } = useI18n();
-  const days = Math.floor((Date.parse(expires) - Date.now()) / DAY);
+  const [now] = useState(Date.now);
+  const days = Math.floor((Date.parse(expires) - now) / DAY);
   const color =
     days <= ENDS[kind].critical
       ? 'text-danger'
@@ -2999,7 +3019,7 @@ function Records({ draft, set }: Part) {
       address: text(values, 'address'),
     }),
     columns: ['sites.name', 'sites.address'],
-    row: (item) => [item.name, <Target draft={draft} target={item.address} />],
+    row: (item) => [item.name, <Target key="address" draft={draft} target={item.address} />],
     search: {
       label: 'sites.search.names',
       of: (item) => [item.name, ...aimed(draft, item.address)],

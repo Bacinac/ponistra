@@ -1,7 +1,8 @@
 import { ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Cancel, Close, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { ActionsMenu, MenuItem } from '../menu';
@@ -14,74 +15,18 @@ import {
   useBackup,
   useBackupDisks,
   useCopies,
-  useGuests,
   useMachine,
   useMachineApi,
   useMachineWrite,
 } from './api';
 import type { BackupStatus, Copy, Coverage, Guest, Keep } from './contract';
-import { RuleForm, useTestEvery } from './BackupRule';
+import { RuleForm } from './BackupRule';
 import { CoveredList, DatasetName, Exception } from './Covered';
-import { shown } from './names';
-import { amount, Fact, Facts, Failure, Loaded, table, useFormats } from './parts';
+import { amount, Fact, Facts, Failure, Loaded, table } from './parts';
+import { useEvery, useFormats, useGuestShown, useKeeps, useTestEvery, when } from './words';
 import { FileBrowser } from './SnapshotFiles';
 import { PublicKey } from '../vault/parts';
 import { Button, IconButton, Input, Status, TextLink, Tip, Wide } from '../controls';
-
-/** Go's zero time, which the agent sends for a moment that has not come yet. */
-export const when = (iso: string | undefined) =>
-  iso && !iso.startsWith('0001-') ? iso : undefined;
-
-/** A snapshot policy in words, `24 hourly · 14 daily`, one that takes none `never`, and none in
- * force empty; an agent before retention.Keep gives it as `hourly=24 daily=14`. */
-export function useKeeps() {
-  const { t } = useI18n();
-  const format = useFormats();
-  const words = (kind: (typeof KEEPS)[number], count: number) =>
-    `${format.number(count)} ${t(`machine.backup.keep.${kind}`)}`;
-  return (keep: Keep | string | null): string => {
-    if (keep === null) return '';
-    if (olderKeep(keep))
-      return keep
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((part) => {
-          const [kind, count] = part.split('=');
-          return (KEEPS as readonly string[]).includes(kind) && /^\d+$/.test(count ?? '')
-            ? words(kind as (typeof KEEPS)[number], Number(count))
-            : part;
-        })
-        .join(' · ');
-    const taken = KEEPS.filter((each) => keep[each] > 0);
-    return taken.length > 0
-      ? taken.map((each) => words(each, keep[each])).join(' · ')
-      : t('machine.backup.never');
-  };
-}
-
-/** What a guest goes by, from its own name: the name people gave it where this machine has the
- * guest, else its own with a capital. */
-export function useGuestShown() {
-  const guests = useGuests().data;
-  return (name: string) => shown(guests?.find((each) => each.name === name) ?? { name });
-}
-
-const EVERY = /^(\d+)([hd])$/;
-
-/** How often a guest or a dataset is copied, as its machine writes it: `never`, hours as `6h`,
- * days as `3d`, and empty or `1d` for the rule's nightly copy. */
-export function useEvery() {
-  const { t, tCount, formatNumber } = useI18n();
-  return (value: string) => {
-    if (value === 'never') return t('machine.backup.never');
-    if (value === '' || value === '1d') return t('machine.backup.nightly');
-    const [, count, unit] = EVERY.exec(value) ?? [];
-    if (!count) return value;
-    return unit === 'h'
-      ? t('machine.backup.hours').replace('{n}', formatNumber(Number(count)))
-      : tCount('machine.backup.days', Number(count));
-  };
-}
 
 /** A guest's last copy in a word: failed, when, or why it waits; nothing while the machine has
  * no rule to copy by. */

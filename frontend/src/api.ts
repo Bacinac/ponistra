@@ -102,7 +102,11 @@ async function kept<T>(path: string, init: RequestInit): Promise<{ body: T } | n
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, fallback = true): Promise<T> {
+async function request<T>(
+  path: string,
+  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
+  fallback = true,
+): Promise<T> {
   const sent = () =>
     answered(path, { ...init, headers: { Accept: 'application/json', ...init.headers } });
   let response: Response;

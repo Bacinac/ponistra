@@ -392,7 +392,11 @@ export const listKeys: Record<string, Command> = {
   'Shift-Tab': level(-1),
 };
 
-function listRule(pattern: RegExp, kind: ListKind, checked = (_: RegExpMatchArray) => false) {
+function listRule(
+  pattern: RegExp,
+  kind: ListKind,
+  checked: (match: RegExpMatchArray) => boolean = () => false,
+) {
   return new InputRule(pattern, (state, match, start, end) => {
     const $start = state.doc.resolve(start);
     if ($start.depth !== 1 || $start.parent.type !== paragraph || inList(state)) return null;
@@ -466,7 +470,7 @@ function markerForm(marker: string, font: string): ListLevel | null {
   const symbol = SYMBOLS[font]?.[marker];
   if (symbol) return bullet(symbol);
   if (SYMBOL_FONTS.has(font) || /[\uE000-\uF8FF]/u.test(marker)) return null;
-  if ([...marker].length === 1 && !/[\p{L}\p{N}]/u.test(marker)) return bullet(marker);
+  if (/^[^\p{L}\p{N}]$/u.test(marker)) return bullet(marker);
   const found = MARKER.exec(marker);
   const numbering = found && numberingOf(found[3]);
   if (!found || !numbering || found[1].length > AFFIX_MAX || found[4].length > AFFIX_MAX) {
@@ -537,14 +541,15 @@ function itemsOf(list: HTMLElement, level: number): Element[] {
     const aria = Number(entry.getAttribute('aria-level'));
     const depth = aria >= 1 ? aria - 1 : level;
     const nested: Element[] = [];
-    for (const inner of [...entry.querySelectorAll<HTMLElement>(':scope > ul, :scope > ol')]) {
+    for (const inner of entry.querySelectorAll<HTMLElement>(':scope > ul, :scope > ol')) {
       nested.push(...itemsOf(inner, depth + 1));
       inner.remove();
     }
     const check = checkOf(entry);
     const made = item(entry, check?.kind ?? kind, depth, check?.checked ?? false);
     withForm(made, listForm(list));
-    for (const child of [...entry.childNodes]) {
+    // A copy: appending a child to `made` takes it out of the live list.
+    for (const child of Array.from(entry.childNodes)) {
       if (child instanceof HTMLElement && BLOCKS.has(child.tagName)) {
         if (made.childNodes.length) made.append(' ');
         made.append(...child.childNodes);

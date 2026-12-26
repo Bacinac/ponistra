@@ -80,16 +80,15 @@ function Session() {
       });
   }, []);
 
-  const api = useMemo(
-    () =>
-      machineApi('/api', () => {
-        if (via.current === 'ponistra') return browser.assign(throughPonistra());
-        via.current = null;
-        client.clear();
-        check();
-      }),
-    [client, check],
-  );
+  const unauthorized = useCallback(() => {
+    if (via.current === 'ponistra') return browser.assign(throughPonistra());
+    via.current = null;
+    client.clear();
+    check();
+  }, [client, check]);
+
+  // oxlint-disable-next-line react/refs -- machineApi calls `unauthorized` only on a 401 answer, never while rendering
+  const api = useMemo(() => machineApi('/api', unauthorized), [unauthorized]);
 
   useEffect(check, [check]);
 
@@ -131,10 +130,15 @@ function Session() {
           account={signed}
           signOut={() => {
             via.current = null;
-            api.send('DELETE', '/session').finally(() => {
-              client.clear();
-              check();
-            });
+            api
+              .send('DELETE', '/session')
+              .finally(() => {
+                client.clear();
+                check();
+              })
+              .catch((error: Error) => {
+                if (!(error instanceof MachineError && error.status === 401)) setFailed(error);
+              });
           }}
         />
       </MachineAccount>

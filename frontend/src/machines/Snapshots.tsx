@@ -1,14 +1,16 @@
 import { Copy, History, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { ActionButtons, ChoiceList, useChoice, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { GUEST_NAME, snapshotPath, guestPath, useMachineWrite, useSnapshots } from './api';
 import type { Guest, Snapshot } from './contract';
 import { shown } from './names';
-import { amount, Failure, Loaded, table, useFormats } from './parts';
+import { amount, Failure, Loaded, table } from './parts';
+import { useFormats } from './words';
 import { Button, Input, TextLink, Wide } from '../controls';
 
 type Asked = { snapshot: Snapshot; what: 'restore' | 'copy' } | { snapshots: Snapshot[] };

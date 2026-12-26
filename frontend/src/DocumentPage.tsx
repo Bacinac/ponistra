@@ -31,34 +31,29 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useVisitor } from './auth';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { AccessPanel } from './access';
-import { useConsent } from './ai';
+import { useConsent } from './aiConsent';
 import { idIn } from './address';
 import { deleteJson, patchJson, postJson } from './api';
-import { CommentsPanel, DeskContext, useDeskState, useThreads } from './comments';
+import { CommentsPanel } from './comments';
+import { DeskContext, useDeskState, useThreads } from './commentsData';
 import { ConfirmDialog, CopyDialog, MoveDialog, NameDialog } from './dialogs';
 import { Addressed, Frame, Loading, Missing, SaveInto } from './frame';
 import { localeName, useI18n } from './i18n';
-import {
-  ImportButton,
-  ImportedDialog,
-  ImportPanel,
-  leftBehind,
-  sourceHref,
-  useImportInto,
-  useReimport,
-} from './imported';
+import { useLatest } from './latest';
+import { ImportButton, ImportedDialog, ImportPanel } from './imported';
+import { leftBehind, sourceHref, useImportInto, useReimport } from './importedData';
 import { FavouriteButton } from './favourites';
 import { MenuChoices, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { usePrint } from './PrintPage';
-import { PrintDialog, printerLabel, usePrinters, usePrintOn, type SitePrinter } from './printers';
+import { usePrint } from './printing';
+import { PrintDialog } from './printers';
+import { printerLabel, usePrinters, usePrintOn, type SitePrinter } from './sitePrinters';
 import { useSaveAs } from './saveAs';
 import {
   lastTab,
   outlineStore,
-  TabList,
   tabHref,
   tabLabel,
   tabMoves,
@@ -66,12 +61,11 @@ import {
   type Move,
   type Place,
 } from './tabs';
+import { TabList } from './tabList';
 import {
   covers,
   DOCUMENT_LOCALES,
-  Elsewhere,
   errorMessage,
-  Failure,
   nodeHref,
   ROOT_CRUMBS,
   useNode,
@@ -81,6 +75,7 @@ import {
   type ImportReport as Report,
   type Tab,
 } from './tree';
+import { Elsewhere, Failure } from './treeParts';
 import { IMPORT_ACCEPT, useFilePicker } from './upload';
 import { VersionsPanel } from './versions';
 import { AgentContext, type Agent, type Asker } from './editor/agent';
@@ -144,7 +139,7 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
           const { node, tabs } = placement.data!;
           const panel = params.get('panel');
           const kept = panel ? `?${new URLSearchParams({ panel })}` : '';
-          navigate(`${tabHref(nodeHref(node), tab, [...tabs, tab])}${kept}`);
+          void navigate(`${tabHref(nodeHref(node), tab, [...tabs, tab])}${kept}`);
           setDialog({ type: 'imported', report });
         },
       }),
@@ -158,20 +153,20 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
   const [outline] = useState(outlineStore);
   // The document's own address shows its first tab; a tab moved to the front from under
   // the reader must not swap the tab they are reading.
-  const shownFirst = useRef<string | null>(null);
+  const [reading, setReading] = useState<string | null>(null);
   const first = placement.data?.tabs[0]?.id ?? null;
-  useEffect(() => {
-    shownFirst.current = tabSegment ? null : first;
-  }, [tabSegment, first]);
   const close = () => setDialog(null);
   const threads = useThreads(nodeId);
   const desk = useDeskState(params.get('comment'), (thread, replace) =>
     setParams(thread ? { panel: 'comments', comment: thread } : { panel: 'comments' }, { replace }),
   );
-  const asker = useRef<Asker | null>(null);
-  const openAgent = useRef(() => {});
-  openAgent.current = () => setParams({ panel: 'agent' });
-  const agent = useMemo<Agent>(() => ({ open: () => openAgent.current(), asker }), []);
+  const [asker, setAsker] = useState<Asker | null>(null);
+  const asks = useCallback((given: Asker | null) => setAsker(() => given), []);
+  const openAgent = useLatest(() => setParams({ panel: 'agent' }));
+  const agent = useMemo<Agent>(
+    () => ({ open: () => openAgent.current(), asker, asks }),
+    [openAgent, asker, asks],
+  );
 
   if (placement.isPending) {
     return (
@@ -196,9 +191,9 @@ function OpenDocument({ nodeId }: { nodeId: string }) {
   const panel = params.get('panel');
   const kept = panel ? `?${new URLSearchParams({ panel })}` : '';
   const stillShown =
-    !tabSegment && shownFirst.current !== first
-      ? tabs.find((tab) => tab.id === shownFirst.current)
-      : undefined;
+    !tabSegment && reading !== first ? tabs.find((tab) => tab.id === reading) : undefined;
+  const nowReading = tabSegment ? null : stillShown ? reading : first;
+  if (nowReading !== reading) setReading(nowReading);
   if (stillShown) return <Navigate to={`${tabHref(home, stillShown, tabs)}${kept}`} replace />;
   const current = tabSegment ? tabs.find((tab) => tab.id === idIn(tabSegment)) : tabs[0];
   if (tabSegment && !current) return <Navigate to={home} replace />;

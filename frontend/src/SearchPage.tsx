@@ -1,6 +1,7 @@
 import { CalendarDays, ListFilterPlus, Paperclip, Search, Shapes, Trash2, X } from 'lucide-react';
-import { useEventsDeleted } from './calendar';
-import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
+import { useEventsDeleted } from './calendarDeleting';
+import { ChoiceList, type ChoiceRow, type RowAction } from './choice';
+import { useChoice } from './choosing';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Frame, Loading } from './frame';
@@ -8,32 +9,20 @@ import { useI18n } from './i18n';
 import { Menu, MenuItem, MenuSub } from './menu';
 import {
   eventHref,
-  EventSummary,
-  FilterChips,
-  FilterErrors,
   KINDS,
   LAST,
   mailHref,
-  MailSummary,
   useMailAccounts,
   conversationHref,
-  ConversationSummary,
   personHref,
-  PersonSummary,
   resultHref,
-  ResultSummary,
   SEARCH_ICONS,
   SHORTEST,
   taskHref,
-  TaskSummary,
   useSearch,
   useVaultHits,
   vaultHref,
-  VaultLocked,
-  VaultSummary,
-  HelpSummary,
   versionHref,
-  VersionSummary,
   asksVault,
   withFilter,
   useMailActions,
@@ -43,9 +32,24 @@ import {
   type EventResult,
   type SearchFilter,
 } from './search';
-import { useTaskActions } from './tasks';
+import {
+  EventSummary,
+  FilterChips,
+  FilterErrors,
+  MailSummary,
+  ConversationSummary,
+  PersonSummary,
+  ResultSummary,
+  TaskSummary,
+  VaultLocked,
+  VaultSummary,
+  HelpSummary,
+  VersionSummary,
+} from './searchParts';
+import { useTaskActions } from './tasksData';
 import { useTranslator } from './sentence';
-import { errorMessage, PlaceLink, useNode } from './tree';
+import { errorMessage, useNode } from './tree';
+import { PlaceLink } from './treeParts';
 import { Button, IconButton, Input, LinkButton, Status } from './controls';
 
 const MOST = 50;

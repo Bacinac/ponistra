@@ -7,9 +7,11 @@ import { BoardView } from './board';
 import { formatSize } from './explorer';
 import { Loading, Panel } from './frame';
 import { useI18n } from './i18n';
-import { sourceHref } from './imported';
-import { heldKind, HeldView } from './kinds';
-import { Failure, kindLabel, kindOf, nodeKey, NodeIcon, type ListedNode } from './tree';
+import { sourceHref } from './importedData';
+import { HeldView } from './kinds';
+import { heldKind } from './heldKinds';
+import { kindLabel, kindOf, nodeKey, type ListedNode } from './tree';
+import { Failure, NodeIcon } from './treeParts';
 import { savedName } from './upload';
 import { IconButton, IconLink, TextLink } from './controls';
 

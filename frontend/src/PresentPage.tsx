@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { idIn } from './address';
 import { Loading } from './frame';
 import { useSaved } from './saved';
-import { Failure } from './tree';
+import { Failure } from './treeParts';
 
 const Presenter = lazy(() => import('./editor/Presenter'));
 

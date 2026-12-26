@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import { ApiError, postJson, upload } from './api';
 import { IMPORTED } from './importable';
 import { runJob } from './jobs';
@@ -118,7 +118,8 @@ export function pathOf({ file, folders }: Picked): string {
 
 /** Places the picked files among the documents, a folder made for each one they lie in; a file
  * that fails is told and the others go on, and those placed are told at the end. */
-function useUpload() {
+/** The app's uploads, which go on and are told wherever the user goes meanwhile. */
+export function useUploading() {
   const [unimported, setUnimported] = useState<{ name: string; error: Error }[]>([]);
   const [failed, setFailed] = useState<{ name: string; error: Error }[]>([]);
   const [progress, setProgress] = useState<{
@@ -204,14 +205,9 @@ function useUpload() {
   return { start, unimported, failed, progress, pending: create.isPending, error: create.error };
 }
 
-type Uploads = ReturnType<typeof useUpload>;
+type Uploads = ReturnType<typeof useUploading>;
 
-const UploadContext = createContext<Uploads | null>(null);
-
-/** The app's uploads, which go on and are told wherever the user goes meanwhile. */
-export function UploadProvider({ children }: { children: ReactNode }) {
-  return <UploadContext value={useUpload()}>{children}</UploadContext>;
-}
+export const UploadContext = createContext<Uploads | null>(null);
 
 export function useUploads(): Uploads {
   return useContext(UploadContext)!;

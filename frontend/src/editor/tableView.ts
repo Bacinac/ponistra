@@ -101,6 +101,8 @@ import {
   widthsOf,
 } from './tables';
 import {
+  atEnd,
+  atStart,
   awaited,
   BACK,
   blockAt,
@@ -121,7 +123,7 @@ import {
   views,
   whole,
 } from './tableBase';
-import { blocksJSON, CellView, writing } from './cellView';
+import { blocksJSON, CellView } from './cellView';
 import { cellComments, type CellComment, type CellsCommented, quoted } from './comments';
 import type { CellAnchor } from '../anchors';
 
@@ -297,7 +299,7 @@ export class TableView implements NodeView {
     const holder = awaiting?.holder;
     if (!awaiting || !holder) return;
     awaiting.holder = undefined;
-    if (!awaiting.then) awaited.delete(this.id);
+    if (!awaiting.next) awaited.delete(this.id);
     queueMicrotask(() => {
       const { state } = this.outer;
       const pos = blockAt(state.doc, holder.id);
@@ -512,12 +514,12 @@ export class TableView implements NodeView {
     }
     if (grid && this.wanted) this.showWanted();
     const awaiting = awaited.get(this.id);
-    const then = awaiting?.then;
-    if (grid && awaiting && then) {
-      awaiting.then = undefined;
+    const next = awaiting?.next;
+    if (grid && awaiting && next) {
+      awaiting.next = undefined;
       if (!awaiting.holder) awaited.delete(this.id);
       queueMicrotask(() => {
-        if (then === 'first') this.enter('first');
+        if (next === 'first') this.enter('first');
         else this.selectWhole();
       });
     }
@@ -905,8 +907,8 @@ export class TableView implements NodeView {
     return (
       this.dom.classList.contains('ProseMirror-selectednode') ||
       this.range_ !== null ||
-      (writing !== null && writing.table !== this && !!this.lines?.name) ||
-      (writing?.table === this && writing.formula !== null)
+      (CellView.writing !== null && CellView.writing.table !== this && !!this.lines?.name) ||
+      (CellView.writing?.table === this && CellView.writing.formula !== null)
     );
   }
 
@@ -1492,6 +1494,7 @@ export class TableView implements NodeView {
       if (event.button === 0) this.fillFrom();
       return;
     }
+    const { writing } = CellView;
     const editing = writing?.formula ? writing : null;
     if (editing && event.target === editing.formula) return;
     const hit = this.hitAt(event);
@@ -1553,7 +1556,7 @@ export class TableView implements NodeView {
         cell.edit();
       } else if (cell?.formatted && cell.dom.hidden) {
         event.preventDefault();
-        cell.focus(Selection.atEnd);
+        cell.focus(atEnd);
       } else if (cell && !cell.inner?.hasFocus()) {
         event.preventDefault();
         cell.openAt(event.clientX, event.clientY);
@@ -1570,6 +1573,7 @@ export class TableView implements NodeView {
   /** Selects the lines pressed, and those dragged over after; while a formula takes a reference,
    * puts in their address instead. */
   private pressedLines(start: Rect, extend: boolean): void {
+    const { writing } = CellView;
     const editing = writing?.formula ? writing : null;
     const other = editing?.table !== this;
     const name = this.lines?.name ?? '';
@@ -1978,7 +1982,7 @@ export class TableView implements NodeView {
         : where === 'last'
           ? layout.last()
           : layout.at(layout.rows - 1, 0);
-    if (placed) this.focusCell(placed.key, where === 'first' ? Selection.atStart : Selection.atEnd);
+    if (placed) this.focusCell(placed.key, where === 'first' ? atStart : atEnd);
   }
 
   focusCell(key: string, selection: (doc: Node) => Selection): void {
@@ -2015,7 +2019,7 @@ export class TableView implements NodeView {
   move(cell: CellView, dir: Direction): void {
     const next = this.layout.neighbour(cell.placed, dir);
     if (next) {
-      this.focusCell(next.key, BACK[dir] ? Selection.atEnd : Selection.atStart);
+      this.focusCell(next.key, BACK[dir] ? atEnd : atStart);
       return;
     }
     const pos = this.getPos();
@@ -2069,7 +2073,7 @@ export class TableView implements NodeView {
       Math.min(placed.row, layout.rows - 1),
       Math.min(placed.col, layout.cols - 1),
     );
-    if (!this.gone && found) this.focusCell(found.key, Selection.atStart);
+    if (!this.gone && found) this.focusCell(found.key, atStart);
     else this.outer.focus();
   }
 
@@ -2384,7 +2388,7 @@ export class TableView implements NodeView {
   private showHandle(view: Box): void {
     const geometry = this.geometry!;
     const picked = this.pickedRect();
-    const fills = this.outer.editable && !!this.spec.write && !writing?.formula;
+    const fills = this.outer.editable && !!this.spec.write && !CellView.writing?.formula;
     if (!picked || !fills || !this.fillable(picked)) {
       this.handle.hidden = true;
       return;
@@ -2637,7 +2641,7 @@ export class TableView implements NodeView {
   duplicateAsValues(): void {
     const id = shortId();
     if (this.operate([{ op: 'copy', table: this.id, id, values: true }])) {
-      awaited.set(id, { then: 'select' });
+      awaited.set(id, { next: 'select' });
     }
   }
 }

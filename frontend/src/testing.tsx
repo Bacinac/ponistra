@@ -41,9 +41,14 @@ Object.defineProperty(navigator, 'locks', {
     },
   },
 });
-Element.prototype.scrollIntoView ??= () => {};
-Element.prototype.hasPointerCapture ??= () => false;
-Element.prototype.releasePointerCapture ??= () => {};
+const ELEMENT_STUBS = {
+  scrollIntoView: () => {},
+  hasPointerCapture: () => false,
+  releasePointerCapture: () => {},
+};
+for (const [name, stub] of Object.entries(ELEMENT_STUBS)) {
+  if (!(name in Element.prototype)) Object.assign(Element.prototype, { [name]: stub });
+}
 
 type Handler = (request: Request, params: Record<string, string>) => unknown;
 
@@ -133,7 +138,10 @@ export function serve(handlers: Record<string, Handler>): void {
   const unserved: string[] = [];
   const problems: unknown[][] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(new URL(String(input), location.href), init);
+    const request = new Request(
+      new URL(input instanceof Request ? input.url : input, location.href),
+      init,
+    );
     const parts = new URL(request.url).pathname.split('/');
     for (const route of routes) {
       if (route.method !== request.method || route.parts.length !== parts.length) continue;

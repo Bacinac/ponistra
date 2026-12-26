@@ -3,14 +3,9 @@ import { type FormEvent, useState } from 'react';
 import { Cancel, Labelled, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { runJob } from './jobs';
-import { type Account, accountName, useBox } from './mailData';
+import { type Account, accountName, useBox, movesInto } from './mailData';
 import { errorMessage } from './tree';
 import { Button, Select } from './controls';
-
-/** The accounts the account's mail can move into: the others reached over IMAP. */
-export function movesInto(account: Account, accounts: Account[]): Account[] {
-  return accounts.filter((each) => each.id !== account.id && each.protocol === 'imap');
-}
 
 /** Moves the mail the account brought into another account at its provider (S3-8), in the
     server's queue: it goes on with the dialog closed and after a restart. */

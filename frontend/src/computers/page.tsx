@@ -20,17 +20,12 @@ import {
   useRoutes,
   useSearchParams,
 } from 'react-router';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { ContainersView } from '../containers/all';
 import { ContainerView } from '../containers/container';
-import {
-  failing,
-  FailedContainers,
-  GuestContainers,
-  GuestCount,
-  useHostSaid,
-} from '../containers/guest';
-import { pageOf, useEverywhere } from '../containers/data';
+import { FailedContainers, GuestContainers, GuestCount } from '../containers/guest';
+import { pageOf, useEverywhere, failing, useHostSaid } from '../containers/data';
 import { DockerHostView } from '../containers/host';
 import { ConfirmDialog, Modal, Picker } from '../dialogs';
 import { formatSize } from '../explorer';
@@ -43,7 +38,8 @@ import { useMachine } from '../machines/api';
 import { card, Fact, Facts } from '../machines/parts';
 import { Rename } from '../machines/Rename';
 import { MACHINE_PAGES, MACHINE_ROUTES } from '../machines/routes';
-import { AddressFields, drafted, type AddressDraft } from '../machines/Network';
+import { AddressFields } from '../machines/Network';
+import { drafted, type AddressDraft } from '../machines/drafts';
 import { MachineSlots, type Slots } from '../machines/slots';
 import { ActionsMenu, ContextMenuArea, MenuItem, MenuSeparator } from '../menu';
 import { PageHead } from '../pageHead';
@@ -54,13 +50,18 @@ import { useFilePicker } from '../upload';
 import { inventory, useProbe, useInventory, useRemoteInstaller, type Inventory } from './inventory';
 import { sideRow } from '../styles';
 import { CopyButton } from '../vault/parts';
-import { useRemoved as useWatchesRemoved, watchError, type Server } from '../watches/data';
+import {
+  useRemoved as useWatchesRemoved,
+  watchError,
+  type Server,
+  useServers,
+} from '../watches/data';
 import { RenameDialog } from '../watches/form';
 import { WatchView } from '../watches/page';
 import { RemoveWatches } from '../watches/parts';
-import { NewServer, ServerSide, ServerView, useServers } from '../watches/servers';
+import { NewServer, ServerSide, ServerView } from '../watches/servers';
 import { AlarmsView } from './alarms';
-import { Cards, Congestion, Testing, useComputerFaults, useComputerState } from './cards';
+import { Cards, Congestion, Testing } from './cards';
 import {
   refusalText,
   useCarriers,
@@ -91,13 +92,14 @@ import {
   type Person,
   type Secret,
   type Sent,
+  workstation,
 } from './data';
-import { useComputerSaid } from './infrastructure';
+import { useComputerSaid, useComputerFaults, useComputerState } from './said';
 import { hostsOf, machinesOf, type Machine } from './order';
 import { RemoteHelp } from './RemoteHelp';
 import { MachineScope } from './scope';
 import { Drafts, ProposeRouter, SiteFirst, SiteSide, SiteView } from './sites';
-import { TaskbarApps, workstation } from './taskbar';
+import { TaskbarApps } from './taskbar';
 
 /** Infrastructure (C4): the computers the person manages, each with its machine's own pages run
  * through Ponistra and what Ponistra keeps of it. */

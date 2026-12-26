@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { forTheServer, ledTo, onlyPdfs } from './launch';
+import { forTheServer, ledTo, onlyPdfs } from './launchData';
 
 describe('ledTo', () => {
   it('raises a marked desktop window in place but follows an explicit folder', () => {

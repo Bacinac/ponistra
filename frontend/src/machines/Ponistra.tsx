@@ -17,7 +17,8 @@ import {
 import type { Guest, LinkState, PonistraLink } from './contract';
 import { NewGuest } from './NewGuest';
 import { GuestStatus } from './Guests';
-import { Fact, Facts, Failure, Loaded, useFormats } from './parts';
+import { Fact, Facts, Failure, Loaded } from './parts';
+import { useFormats } from './words';
 import { Button, Input, Status, TextLink, type State } from '../controls';
 
 const TONES: Record<LinkState, State> = {

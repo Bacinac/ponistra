@@ -5,8 +5,8 @@ import type { MessageKey } from '../i18n/hr';
 import type { App, TaskbarList } from '../machines/contract';
 import { Problem } from '../machines/parts';
 import { MAX_PINS, MoveShortcut } from '../shortcutOrder';
-import { usePerson } from './person';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting, usePerson } from './seatData';
 
 // The taskbar's own icons, which scripts/brand.mjs derives.
 const icons = import.meta.glob<string>('../assets/brand/desktop/*.svg', {

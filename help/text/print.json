@@ -7,9 +7,9 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/PrintPage.tsx#usePrint": "5979dda43363",
+    "frontend/src/printing.ts#usePrint": "5979dda43363",
     "frontend/src/PrintPage.tsx#PrintPage": "14ce6c4bf0ff",
-    "frontend/src/PrintPage.tsx#SlidesPrintPage": "0165486351a2",
-    "frontend/src/editor/Printed.tsx": "c371ea7401ae"
+    "frontend/src/PrintPage.tsx#SlidesPrintPage": "5d4557b16099",
+    "frontend/src/editor/Printed.tsx": "eabdf4ece8d2"
   }
 }

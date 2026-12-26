@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
 import { joinRoom, useRecheck } from '../room';
 import { EDITS, editsOf, MARKS, marksIn, NONE, type Change, type Edits, type Mark } from './edits';
@@ -110,6 +110,7 @@ export function useOwnImageRoom(): ImageRoom | null {
   useEffect(() => {
     const doc = new Y.Doc();
     const kept = held(doc);
+    // oxlint-disable-next-line react/set-state-in-effect -- the room is made and destroyed with this effect, so StrictMode's second run gets a live one; render cannot make it
     setOwn(kept.room);
     return () => {
       kept.destroy();
@@ -136,4 +137,25 @@ const unsubscribed = () => () => {};
 
 export function useKept(room: ImageRoom | null): Kept {
   return useSyncExternalStore(room?.subscribe ?? unsubscribed, room?.current ?? (() => AS_IT_CAME));
+}
+
+/** Takes the edits back and forth by Ctrl+Z and Ctrl+Y outside a field being typed in. */
+export function useUndoKeys(room: ImageRoom | null) {
+  const key = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    const typing =
+      'input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable="true"]';
+    if (!room || (event.target as Element).closest(typing)) return;
+    const letter = event.key.toLowerCase();
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || (letter !== 'z' && letter !== 'y')) {
+      return;
+    }
+    event.preventDefault();
+    if (letter === 'y' || event.shiftKey) room.redo();
+    else room.undo();
+  });
+  useEffect(() => {
+    const listener = (event: globalThis.KeyboardEvent) => key(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 }

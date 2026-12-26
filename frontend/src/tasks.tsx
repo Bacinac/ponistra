@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
   CalendarDays,
@@ -9,85 +8,21 @@ import {
   ListTodo,
   Plus,
   Trash2,
-  Undo2,
 } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { deleteJson, getJson, patchJson, postJson } from './api';
+import { deleteJson, patchJson, postJson } from './api';
 import { MiniMonth } from './calendar';
-import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
-import { dayOf, type Occurrence } from './calendarData';
+import { ChoiceList, type ChoiceRow } from './choice';
+import { useChoice } from './choosing';
+import { dayOf, useNow } from './calendarData';
 import { Cancel, Modal } from './dialogs';
 import { Frame, Loaded, Loading, PrimaryAction } from './frame';
 import { useI18n } from './i18n';
 import { errorMessage } from './tree';
 import { Button, Check, IconButton, Input, RowOpener, TextLink } from './controls';
 import { TOUCH } from './styles';
-
-export const TASKS = ['tasks'] as const;
-
-export interface TaskSource {
-  kind: 'mail' | 'event' | 'document' | 'message';
-  label: string;
-  link: string;
-}
-
-export interface Task {
-  id: number;
-  text: string;
-  due: string | null;
-  done: boolean;
-  done_at: string | null;
-  source: TaskSource | null;
-  changed_at: string;
-}
-
-/** What a task is made from: the line it starts as, its day where one is at hand, and where it
- * leads back to. */
-export interface Draft {
-  text: string;
-  due?: string;
-  source?: TaskSource;
-}
-
-export function useTasks() {
-  return useQuery({
-    queryKey: TASKS,
-    queryFn: () => getJson<{ tasks: Task[] }>('/api/tasks'),
-  });
-}
-
-function useTaskChange<V>(mutationFn: (variables: V) => Promise<unknown>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: TASKS }),
-  });
-}
-
-/** A task on its day among the events, drawn by the views like one and opened as itself. */
-export function taskShown(task: Task): Occurrence {
-  return {
-    event: -task.id,
-    master: -task.id,
-    calendar: -1,
-    recurrence_id: null,
-    summary: task.text,
-    location: '',
-    conference: '',
-    all_day: true,
-    start: task.due!,
-    end: task.due!,
-    status: task.done ? 'cancelled' : 'confirmed',
-    busy: false,
-    private: false,
-    recurring: false,
-    moved: false,
-    response: '',
-    attendees: 0,
-    task: task.id,
-  };
-}
+import { Draft, Task, useTaskActions, useTasks, useTaskChange } from './tasksData';
 
 export function TaskDialog({
   task,
@@ -188,10 +123,12 @@ export function TaskDialog({
 
 function TaskRow({
   task,
+  today,
   opener,
   onOpen,
 }: {
   task: Task;
+  today: string;
   opener: ChoiceRow['opener'];
   onOpen: (task: Task) => void;
 }) {
@@ -199,8 +136,12 @@ function TaskRow({
   const toggle = useTaskChange((done: boolean) => patchJson(`/api/tasks/${task.id}`, { done }));
   // Ticked at once, as a box is; the list regroups when the server has it.
   const [done, setDone] = useState(task.done);
-  useEffect(() => setDone(task.done), [task.done]);
-  const overdue = !task.done && task.due !== null && task.due < dayOf(new Date());
+  const [given, setGiven] = useState(task.done);
+  if (task.done !== given) {
+    setGiven(task.done);
+    setDone(task.done);
+  }
+  const overdue = !task.done && task.due !== null && task.due < today;
   return (
     <>
       <Check
@@ -235,44 +176,10 @@ function TaskRow({
   );
 }
 
-/** Ticking, unticking and deleting tasks, in any list that shows them. */
-export function useTaskActions() {
-  const { t } = useI18n();
-  const tick = useTaskChange(({ on, done }: { on: Chosen[]; done: boolean }) =>
-    Promise.all(on.map((task) => patchJson(`/api/tasks/${task.id}`, { done }))),
-  );
-  const removal = useTaskChange((on: Chosen[]) =>
-    Promise.all(on.map((task) => deleteJson(`/api/tasks/${task.id}`))),
-  );
-  const remove = (on: Chosen[], done: () => void) => removal.mutate(on, { onSuccess: done });
-  const actionsOf = (on: Chosen[], done: () => void): RowAction[] => [
-    {
-      icon: CheckCheck,
-      label: t('tasks.markDone'),
-      disabled: tick.isPending || on.every((task) => task.done),
-      onSelect: () => tick.mutate({ on, done: true }, { onSuccess: done }),
-    },
-    {
-      icon: Undo2,
-      label: t('tasks.markUndone'),
-      disabled: tick.isPending || !on.some((task) => task.done),
-      onSelect: () => tick.mutate({ on, done: false }, { onSuccess: done }),
-    },
-    {
-      icon: Trash2,
-      label: t('tasks.delete'),
-      disabled: removal.isPending,
-      onSelect: () => remove(on, done),
-    },
-  ];
-  return { actionsOf, remove, failure: tick.error ?? removal.error };
-}
-
-type Chosen = Pick<Task, 'id' | 'done'>;
-
 /** The tasks as a list chosen from, ticked, unticked or deleted together. */
 function TaskList({
   tasks,
+  today,
   label,
   groupOf,
   groupLabel,
@@ -280,6 +187,7 @@ function TaskList({
   onOpen,
 }: {
   tasks: Task[];
+  today: string;
   label: string;
   groupOf?: (task: Task) => string;
   groupLabel?: (group: string) => string;
@@ -307,7 +215,7 @@ function TaskList({
         actions={(on) => actionsOf(on, done)}
         onRemove={(chosen) => remove(chosen, done)}
       >
-        {(task, row) => <TaskRow task={task} opener={row.opener} onOpen={onOpen} />}
+        {(task, row) => <TaskRow task={task} today={today} opener={row.opener} onOpen={onOpen} />}
       </ChoiceList>
     </>
   );
@@ -337,15 +245,19 @@ function List({ tasks }: { tasks: Task[] }) {
   const [dialog, setDialog] = useState<{ task?: Task } | null>(null);
   const [query, setQuery] = useSearchParams();
   const wanted = Number(query.get('task'));
+  const [opened, setOpened] = useState(0);
+  if (wanted !== opened) {
+    setOpened(wanted);
+    const task = wanted ? tasks.find((each) => each.id === wanted) : undefined;
+    if (task) setDialog({ task });
+  }
   useEffect(() => {
     if (!wanted) return;
-    const task = tasks.find((each) => each.id === wanted);
-    if (task) setDialog({ task });
     const rest = new URLSearchParams(query);
     rest.delete('task');
     setQuery(rest, { replace: true });
-  }, [wanted, tasks, query, setQuery]);
-  const today = dayOf(new Date());
+  }, [wanted, query, setQuery]);
+  const today = dayOf(useNow());
   const grouped = new Map<Group, Task[]>(GROUPS.map((each) => [each, []]));
   for (const task of tasks) grouped.get(groupOf(task, today))!.push(task);
   return (
@@ -366,6 +278,7 @@ function List({ tasks }: { tasks: Task[] }) {
         )}
         {tasks.length > 0 && (
           <TaskList
+            today={today}
             tasks={GROUPS.flatMap((group) => grouped.get(group)!)}
             label={t('tasks.title')}
             groupOf={(task) => groupOf(task, today)}
@@ -412,7 +325,7 @@ export function TasksTile() {
   const tasks = useTasks();
   const heading = useId();
   const [dialog, setDialog] = useState<{ task?: Task } | null>(null);
-  const today = dayOf(new Date());
+  const today = dayOf(useNow());
   const due = (tasks.data?.tasks ?? []).filter(
     (each) => !each.done && each.due !== null && each.due <= today,
   );
@@ -446,7 +359,12 @@ export function TasksTile() {
           {t('tasks.due.none')}
         </p>
       ) : (
-        <TaskList tasks={due} label={t('tasks.due.title')} onOpen={(task) => setDialog({ task })} />
+        <TaskList
+          tasks={due}
+          today={today}
+          label={t('tasks.due.title')}
+          onOpen={(task) => setDialog({ task })}
+        />
       )}
       {dialog && (
         <TaskDialog

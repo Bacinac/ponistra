@@ -1,16 +1,14 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import type { RouteObject } from 'react-router';
-import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { lazily } from '../lazily';
-import { useMachine } from './api';
+import { BaseOnly, OnBase } from './BaseOnly';
 import { Guest } from './Guest';
 import { Guests } from './Guests';
 import { Journal } from './Journal';
 import { Backups, CopyFiles } from './Backups';
 import { Network } from './Network';
 import { Overview } from './Overview';
-import { Loaded } from './parts';
 import { Pressure } from './Pressure';
 import { SnapshotFiles } from './SnapshotFiles';
 import { Storage } from './Storage';
@@ -29,20 +27,6 @@ export const MACHINE_PAGES: { path: string; label: MessageKey; base?: boolean }[
   { path: 'system', label: 'machine.page.system' },
   { path: 'journal', label: 'machine.journal' },
 ];
-
-function OnBase({ children }: { children: (base: boolean) => ReactNode }) {
-  const machine = useMachine();
-  return <Loaded query={machine}>{(data) => children(data.os.variant === 'base')}</Loaded>;
-}
-
-function BaseOnly({ children }: { children: ReactNode }) {
-  return <OnBase>{(base) => (base ? children : <Missing />)}</OnBase>;
-}
-
-function Missing() {
-  const { t } = useI18n();
-  return <p className="text-sm text-muted">{t('machine.desktop.none')}</p>;
-}
 
 /** The routes under a machine's root: `/` on its own page, the machine's place in Computers. */
 export const MACHINE_ROUTES: RouteObject[] = [

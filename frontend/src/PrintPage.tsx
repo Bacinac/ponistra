@@ -1,42 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { useParams } from 'react-router';
-import { compact, idIn } from './address';
-import { ApiError } from './api';
+import { idIn } from './address';
 import type { MeasuredSlide } from './editor/deck';
+import { sent, unprinted, type Printed } from './printing';
 import { useSaved } from './saved';
-import { Failure, nodeHref } from './tree';
+import { nodeHref } from './tree';
+import { Failure } from './treeParts';
 
 const PrintedDocument = lazy(() => import('./editor/Printed'));
 const LaidSlides = lazy(() => import('./editor/Laid'));
 
-/** What the print page tells the page it is framed in: its pages are ready, or why they are not. */
-export interface Printed {
-  printed: string;
-  error?: { path: string; status: number; code?: string } | { message: string };
-}
-
-function sent(error: Error): NonNullable<Printed['error']> {
-  return error instanceof ApiError
-    ? { path: error.path, status: error.status, code: error.code }
-    : { message: error.message };
-}
-
-function received(error: NonNullable<Printed['error']>): Error {
-  return 'status' in error
-    ? new ApiError(error.path, error.status, error.code)
-    : new Error(error.message);
-}
-
-export function printHref(nodeId: string): string {
-  return `/print/${compact(nodeId)}`;
-}
-
 const READY = 'ready';
-
-/** Tells a headless browser waiting on the print page that its pages will not come. */
-export function unprinted(): void {
-  document.body.dataset.printed = 'failed';
-}
 
 /** The document's pages for the browser to print, without the app's frame: the page it is framed
  * in hears when they are laid out, and so does a headless browser saving or counting them, from the
@@ -120,46 +94,4 @@ export function SlidesPrintPage() {
       />
     </Suspense>
   );
-}
-
-/** Prints the document through the browser's own dialog, from its print page in a frame laid over
- * the page, unseen, until its pages are ready. */
-export function usePrint(nodeId: string): {
-  print: () => void;
-  pending: boolean;
-  error: Error | null;
-} {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
-  const print = useCallback(() => {
-    stop.current?.();
-    const frame = document.createElement('iframe');
-    frame.className = 'ponistra-printing';
-    frame.tabIndex = -1;
-    frame.setAttribute('aria-hidden', 'true');
-    frame.src = printHref(nodeId);
-    const heard = ({ source, data }: MessageEvent<Printed>) => {
-      if (source !== frame.contentWindow || data?.printed !== nodeId) return;
-      window.removeEventListener('message', heard);
-      setPending(false);
-      if (data.error) {
-        setError(received(data.error));
-        frame.remove();
-        return;
-      }
-      frame.contentWindow!.addEventListener('afterprint', () => frame.remove(), { once: true });
-      frame.contentWindow!.print();
-    };
-    stop.current = () => {
-      window.removeEventListener('message', heard);
-      frame.remove();
-    };
-    window.addEventListener('message', heard);
-    setError(null);
-    setPending(true);
-    document.body.append(frame);
-  }, [nodeId]);
-  return { print, pending, error };
 }

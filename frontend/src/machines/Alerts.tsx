@@ -3,8 +3,10 @@ import { useLocation } from 'react-router';
 import { Folded, Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { useAlerts } from './api';
-import { Fault, ignoredIn, Place, placeOf } from './Fault';
-import { Failure, useFormats } from './parts';
+import { Fault } from './Fault';
+import { ignoredIn, Place, placeOf } from './faults';
+import { Failure } from './parts';
+import { useFormats } from './words';
 import { useSlots } from './slots';
 
 /** What needs the machine's manager now, or of it what is settled on the page `at`; nothing while

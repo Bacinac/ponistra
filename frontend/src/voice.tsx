@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarPlus,
   CircleHelp,
@@ -9,47 +9,37 @@ import {
   Square,
   StickyNote,
 } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { getJson, postBytes, postJson, putJson } from './api';
-import { EventDialog } from './calendar';
 import { useCalendars, ZONE } from './calendarData';
 import type { Start } from './compose';
 import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/hr';
 import { lazily } from './lazily';
 import { useLinks } from './linksData';
-import { useNewNote } from './notes';
+import { useNewNote } from './notesData';
 import { usePalette, type Choice } from './palette';
 import { PLACES, usePlaces } from './places';
 import { searchHref, translatedQuery, type Translated } from './sentence';
-import { TaskDialog } from './tasks';
 import { useHeldRelease } from './release';
 import { errorMessage, nodeHref, useOpen } from './tree';
 import { fold, wordsOf } from './vault/search';
 import { type Person, useAccounts } from './mailData';
 import { Button, IconButton, OptionButton, TextArea } from './controls';
+import { SPEECH, useSpeech } from './speech';
 
 const Compose = lazily(() => import('./compose'), 'Compose');
+const EventDialog = lazily(() => import('./calendar'), 'EventDialog');
+const TaskDialog = lazily(() => import('./tasks'), 'TaskDialog');
 
-export const SPEECH = ['speech'];
 // A note is said in minutes; longer speech is stopped and written as it stands.
 const LONGEST = 10 * 60;
 const KINDS = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
 const RELATED_SHOWN = 5;
 // As the backend reads: longer speech is a dictated page, kept as a note without reading.
 const SAID = 2000;
-
-/** Whether the installation writes speech, and whether the user agreed to theirs going out. */
-export function useSpeech() {
-  return useQuery({
-    queryKey: SPEECH,
-    queryFn: () =>
-      getJson<{ enabled: boolean; understands: boolean; given_at: string | null }>(
-        '/api/speech/consent',
-      ),
-  });
-}
 
 function ConsentDialog({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
@@ -159,8 +149,8 @@ function useRecording(written: (text: string) => void): Recording {
   const [level, setLevel] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
   const finish = useRef<() => void>(() => {});
-  const heard = useRef(written);
-  heard.current = written;
+  const heard = useEffectEvent(written);
+  const said = useEffectEvent((key: MessageKey) => t(key));
   useHeldRelease(true);
 
   useEffect(() => {
@@ -176,10 +166,10 @@ function useRecording(written: (text: string) => void): Recording {
       try {
         const { text } = await postBytes<{ text: string }>('/api/speech', audio);
         if (gone) return;
-        if (text) heard.current(text);
-        else setStage({ name: 'failed', failure: t('speech.nothing') });
+        if (text) heard(text);
+        else setStage({ name: 'failed', failure: said('speech.nothing') });
       } catch (error) {
-        if (!gone) setStage({ name: 'failed', failure: errorMessage(error as Error, t) });
+        if (!gone) setStage({ name: 'failed', failure: errorMessage(error as Error, said) });
       }
     }
 
@@ -187,7 +177,7 @@ function useRecording(written: (text: string) => void): Recording {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch {
-        if (!gone) setStage({ name: 'failed', failure: t('speech.microphone') });
+        if (!gone) setStage({ name: 'failed', failure: said('speech.microphone') });
         return;
       }
       if (gone) {
@@ -312,8 +302,7 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
   const links = useLinks();
   const open = useOpen();
   const [stage, setStage] = useState<Stage | null>(null);
-  const heard = useRef<(text: string) => void>(() => {});
-  const recording = useRecording((text) => heard.current(text));
+  const recording = useRecording(hear);
 
   const toPage = (page: Page): Choice => ({
     id: `link:${page.id}`,
@@ -339,7 +328,7 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
     });
   };
 
-  heard.current = (text) => {
+  function hear(text: string) {
     const pages = (links.data?.links ?? []).map((link) => ({ ...link, href: nodeHref(link) }));
     const { exact, related } = commandsFor(text, [
       ...(palette?.('') ?? []),
@@ -445,7 +434,7 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
         setStage({ name: 'heard', text, related, reading });
       }
     }, unread);
-  };
+  }
 
   if (stage?.name === 'mail') {
     return (
@@ -458,26 +447,33 @@ function VoiceDialog({ understands, onClose }: { understands: boolean; onClose: 
   if (stage?.name === 'heard' && editing === 'event' && stage.reading?.intent === 'event') {
     const { reading } = stage;
     return (
-      <EventDialog
-        calendars={(calendars.data?.calendars ?? []).filter((each) => !each.read_only)}
-        start={{
-          day: reading.day,
-          time: reading.time,
-          allDay: reading.all_day ?? !reading.time,
-          endDay: reading.end_day,
-          endTime: reading.end_time,
-          summary: reading.summary,
-          location: reading.location,
-          description: stage.text,
-        }}
-        onClose={onClose}
-      />
+      <Suspense>
+        <EventDialog
+          calendars={(calendars.data?.calendars ?? []).filter((each) => !each.read_only)}
+          start={{
+            day: reading.day,
+            time: reading.time,
+            allDay: reading.all_day ?? !reading.time,
+            endDay: reading.end_day,
+            endTime: reading.end_time,
+            summary: reading.summary,
+            location: reading.location,
+            description: stage.text,
+          }}
+          onClose={onClose}
+        />
+      </Suspense>
     );
   }
 
   if (stage?.name === 'heard' && editing === 'task' && stage.reading?.intent === 'task') {
     return (
-      <TaskDialog draft={{ text: stage.reading.text, due: stage.reading.due }} onClose={onClose} />
+      <Suspense>
+        <TaskDialog
+          draft={{ text: stage.reading.text, due: stage.reading.due }}
+          onClose={onClose}
+        />
+      </Suspense>
     );
   }
 
@@ -640,8 +636,7 @@ export function VoiceButton() {
   const off = speech.isSuccess && !speech.data.enabled;
   const ready = speech.isSuccess && !off;
 
-  const setOpen = useRef<(open: boolean) => void>(() => {});
-  setOpen.current = (wanted) =>
+  const setOpen = (wanted: boolean) =>
     setParams(
       (now) => {
         const next = new URLSearchParams(now);
@@ -652,11 +647,12 @@ export function VoiceButton() {
       { replace: !wanted },
     );
 
+  const opened = useEffectEvent(() => setOpen(true));
   useEffect(() => {
     function listen(event: KeyboardEvent) {
       if (!wantsVoice(event) || !ready) return;
       event.preventDefault();
-      setOpen.current(true);
+      opened();
     }
     window.addEventListener('keydown', listen);
     return () => window.removeEventListener('keydown', listen);
@@ -668,7 +664,7 @@ export function VoiceButton() {
         label={t('speech.say')}
         title={off ? t('speech.off') : `${t('speech.say')} (Alt+M)`}
         disabled={!ready}
-        onClick={() => setOpen.current(true)}
+        onClick={() => setOpen(true)}
         className="flex shrink-0 items-center justify-center rounded-full bg-ai-soft hover:ring-1 hover:ring-ai disabled:hover:ring-0"
       >
         <Mic size={18} aria-hidden className="text-ai" />
@@ -676,12 +672,9 @@ export function VoiceButton() {
       {open &&
         ready &&
         (speech.data.given_at ? (
-          <VoiceDialog
-            understands={speech.data.understands}
-            onClose={() => setOpen.current(false)}
-          />
+          <VoiceDialog understands={speech.data.understands} onClose={() => setOpen(false)} />
         ) : (
-          <ConsentDialog onClose={() => setOpen.current(false)} />
+          <ConsentDialog onClose={() => setOpen(false)} />
         ))}
     </>
   );

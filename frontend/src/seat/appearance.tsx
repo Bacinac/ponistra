@@ -3,13 +3,8 @@ import { useEffect, useState } from 'react';
 import { Radio } from '../controls';
 import { useI18n } from '../i18n';
 import { Problem } from '../machines/parts';
-import { Page, Unread, useSetting, useAction } from './rows';
-
-const papers = ['bacina', 'coast'] as const;
-type Paper = (typeof papers)[number];
-type Appearance = Record<'sign_in' | 'desktop', Paper>;
-
-export const useAppearance = () => useSetting<Appearance>('appearance', false);
+import { Page, Unread } from './rows';
+import { papers, useAction, useAppearance, type Paper } from './seatData';
 
 export function Wallpaper({ paper }: { paper: Paper }) {
   const { t } = useI18n();

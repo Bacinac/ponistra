@@ -13,6 +13,6 @@
     "backend/apps/mail/automatic.py": "79fe9549c171",
     "backend/apps/mail/views.py#_acted_on": "d67d16d66e76",
     "frontend/src/mail.tsx#Reader": "78d025c4f4e0",
-    "frontend/src/compose.tsx#ComposeForm": "498de8f39af0"
+    "frontend/src/compose.tsx#ComposeForm": "04f190d132a0"
   }
 }

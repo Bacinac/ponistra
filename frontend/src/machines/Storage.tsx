@@ -3,7 +3,8 @@ import { useI18n } from '../i18n';
 import { useResources } from './api';
 import { Datasets } from './Datasets';
 import { Disks } from './Disks';
-import { amount, Loaded, Space, SpaceHead, table, useFormats } from './parts';
+import { amount, Loaded, Space, SpaceHead, table } from './parts';
+import { useFormats } from './words';
 import { Wide } from '../controls';
 
 /** The machine's disks and file systems and, on the hypervisor, its data and pools. */

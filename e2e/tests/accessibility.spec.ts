@@ -14,7 +14,9 @@ async function violations(
 ): Promise<string[]> {
   const found: string[] = [];
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
+    // Without motion a command's colours take the scheme at once; crossing to it over 120 ms they
+    // would be measured between the two.
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.waitForLoadState(live ? 'load' : 'networkidle');
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     for (const { id, impact, nodes } of violations) {

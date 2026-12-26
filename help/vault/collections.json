@@ -10,11 +10,11 @@
     "vault.pendingNote"
   ],
   "describes": {
-    "frontend/src/vault/members.tsx#MembersPanel": "1b8c3a020dea",
+    "frontend/src/vault/members.tsx#MembersPanel": "7957ea9635b8",
     "frontend/src/vault/members.tsx#LogDialog": "a666107e5e30",
     "frontend/src/vault/page.tsx#Pending": "6871fc13fdac",
     "frontend/src/vault/page.tsx#CollectionLink": "d6d8b50ddcbd",
-    "frontend/src/vault/page.tsx#VaultOpen": "d404acc4eca7",
+    "frontend/src/vault/page.tsx#VaultOpen": "0aec9970adbb",
     "frontend/src/access.tsx#AddGrant": "d2e3e910ceca",
     "backend/apps/vault/views.py#members": "432e5cfc91fa",
     "backend/apps/vault/views.py#member": "6d6a78b9f91f",

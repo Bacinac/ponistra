@@ -1,35 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { RoomEvent, type Room } from 'livekit-client';
-import { csrfToken, deleteJson, postJson } from './api';
+import { useCallback, useEffect, useRef } from 'react';
+import { postJson } from './api';
 import { useChanges } from './live';
-
-/** A board a member shows everyone in the meeting, as the server told the room. */
-export interface Staged {
-  id: string;
-  title: string;
-  by: string | null;
-  user: number | null;
-  page: string;
-  data: string;
-}
-
-export function useStaged(room: Room): Staged | null {
-  const read = useCallback((): Staged | null => {
-    try {
-      return (JSON.parse(room.metadata || '{}') as { board?: Staged | null }).board ?? null;
-    } catch {
-      return null;
-    }
-  }, [room]);
-  const [staged, setStaged] = useState(read);
-  useEffect(() => {
-    const changed = () => setStaged(read());
-    room.on(RoomEvent.RoomMetadataChanged, changed);
-    changed();
-    return () => void room.off(RoomEvent.RoomMetadataChanged, changed);
-  }, [room, read]);
-  return staged;
-}
+import { Staged } from './staging';
 
 /** The board on the stage, drawn in this browser from the board itself: a new page draws it
  * again, and what it keeps changing tells the page to read it again. */
@@ -58,39 +30,6 @@ export function StagedBoard({
       className="h-full w-full border-0 bg-surface"
     />
   );
-}
-
-export function showBoard(meeting: string, board: string): Promise<unknown> {
-  return postJson(`/api/meetings/${meeting}/board`, { board });
-}
-
-function takenDown(meeting: string, keepalive = false): Promise<Response> {
-  return fetch(`/api/meetings/${meeting}/board`, {
-    method: 'DELETE',
-    keepalive,
-    headers: { 'X-CSRFToken': csrfToken() },
-  });
-}
-
-export function hideBoard(meeting: string): Promise<void> {
-  return deleteJson(`/api/meetings/${meeting}/board`);
-}
-
-/** For the member who shows a board: everyone draws it again as it changes, and it leaves the
- * stage when they leave the call, closing the page included. */
-export function useShowing(meeting: string, mine: boolean) {
-  const held = useRef(mine);
-  held.current = mine;
-  useEffect(() => {
-    const leave = () => {
-      if (held.current) void takenDown(meeting, true);
-    };
-    window.addEventListener('pagehide', leave);
-    return () => {
-      window.removeEventListener('pagehide', leave);
-      leave();
-    };
-  }, [meeting]);
 }
 
 export function BoardChanges({ meeting }: { meeting: string }) {

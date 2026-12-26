@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mailto, written } from './recipients';
+import { mailto, written } from './address';
 
 describe('written', () => {
   it('reads the people written out by commas or semicolons, a name in quotes kept whole', () => {

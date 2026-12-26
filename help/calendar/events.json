@@ -13,7 +13,7 @@
     "calendar.reminder.1440"
   ],
   "describes": {
-    "frontend/src/calendar.tsx#EventDialog": "cbbaa13ea362",
+    "frontend/src/calendar.tsx#EventDialog": "d4674a33a5a9",
     "frontend/src/calendar.tsx#initialForm": "149e1f27e441",
     "frontend/src/calendar.tsx#EventForm": "f0adf941b4ff",
     "frontend/src/meeting.tsx#ConferenceField": "1cdd39cde6f1",

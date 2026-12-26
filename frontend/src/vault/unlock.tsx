@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
-import { passkeyMessage, passkeysWork } from '../passkeys';
+import { passkeyMessage, passkeysWork } from '../webauthn';
 import {
   NoPrf,
   withCode,

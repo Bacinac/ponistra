@@ -265,9 +265,7 @@ test('a new chat pressed Enter twice, by a page too busy to show the first, is s
   const touch = globalThis.matchMedia;
   onTestFinished(() => void (globalThis.matchMedia = touch));
   vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) =>
-    query === '(pointer: fine)'
-      ? ({ ...touch(query), matches: true } as MediaQueryList)
-      : touch(query),
+    query === '(pointer: fine)' ? Object.assign(touch(query), { matches: true }) : touch(query),
   );
   const asked: Asked[] = [];
   let answer = () => {};
@@ -1703,9 +1701,7 @@ test('the latest coordinator is read here, a message going to its panel by Enter
   const touch = globalThis.matchMedia;
   onTestFinished(() => void (globalThis.matchMedia = touch));
   vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) =>
-    query === '(pointer: fine)'
-      ? ({ ...touch(query), matches: true } as MediaQueryList)
-      : touch(query),
+    query === '(pointer: fine)' ? Object.assign(touch(query), { matches: true }) : touch(query),
   );
   const asked: Asked[] = [];
   served(commanded(asked));
@@ -2274,7 +2270,7 @@ test('proposals for the memory wait atop the list and are accepted on the Memory
           : [{ ...MEMORY_PROPOSAL, state: 'applied', decided_at: MEMORY_PROPOSAL.created_at }],
       ),
     'POST /api/memory/proposals/:id': async (request, { id }) => {
-      asked.push(`${id} ${((await request.json()) as Asked).text}`);
+      asked.push(`${id} ${((await request.json()) as { text: string }).text}`);
       pending = [];
       return { ...MEMORY_PROPOSAL, state: 'applied' };
     },
@@ -2380,7 +2376,7 @@ test('a phone keeps the overview and the conversation in the row and the other v
   onTestFinished(() => void (globalThis.matchMedia = wide));
   vi.spyOn(globalThis, 'matchMedia').mockImplementation((query) =>
     query.includes('min-width')
-      ? ({ ...wide(query), matches: Number(query.match(/(\d+)px/)?.[1]) <= 390 } as MediaQueryList)
+      ? Object.assign(wide(query), { matches: Number(query.match(/(\d+)px/)?.[1]) <= 390 })
       : wide(query),
   );
   served({
@@ -2418,7 +2414,7 @@ test('a review groups the proposals, and a group is accepted at once', async () 
       return { state: 'taken', error: null };
     },
     'POST /api/memory/advice/:id': async (request, { id }) => {
-      asked.push(`${id} ${((await request.json()) as Asked).text}`);
+      asked.push(`${id} ${((await request.json()) as { text: string }).text}`);
       pending = [MEMORY_PROPOSAL];
       return { applied: 1, rejected: 0, stale: 0 };
     },

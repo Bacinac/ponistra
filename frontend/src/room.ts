@@ -98,8 +98,8 @@ export function joinRoom(
 export function useRecheck(documentId: string): () => void {
   const queryClient = useQueryClient();
   return useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: SESSION_KEY });
-    queryClient.invalidateQueries({ queryKey: nodeKey(documentId) });
+    void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+    void queryClient.invalidateQueries({ queryKey: nodeKey(documentId) });
   }, [queryClient, documentId]);
 }
 

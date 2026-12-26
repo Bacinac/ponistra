@@ -13,8 +13,9 @@ const { get } = vi.hoisted(() => {
   return { get };
 });
 
-import { LoginForm, providerStart, SESSION_KEY, SignInChoice, type Session } from './auth';
-import { I18nProvider } from './i18n';
+import { providerStart, SESSION_KEY, type Session } from './auth';
+import { LoginForm, SignInChoice } from './authForms';
+import { I18nProvider } from './i18n/provider';
 
 function pending(request: CredentialRequestOptions) {
   return new Promise((_, reject) => {
@@ -107,8 +108,8 @@ test('a passkey refused at once, as the platform refuses while it lets go of the
   const sent: unknown[] = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith('/api/auth/passkey')) sent.push(JSON.parse(String(init?.body)));
+    vi.fn((input: string, init?: RequestInit) => {
+      if (input.endsWith('/api/auth/passkey')) sent.push(JSON.parse(init?.body as string));
       return Promise.resolve(Response.json({ challenge: 'c' }));
     }),
   );
@@ -130,8 +131,8 @@ test('a password the second factor holds asks for the code, and a wrong one says
   const sent: unknown[] = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn((_: RequestInfo | URL, init?: RequestInit) => {
-      sent.push(JSON.parse(String(init?.body)));
+    vi.fn((_: string, init?: RequestInit) => {
+      sent.push(JSON.parse(init?.body as string));
       return Promise.resolve(Response.json({ error: 'invalid_code' }, { status: 400 }));
     }),
   );

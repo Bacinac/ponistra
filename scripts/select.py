@@ -89,7 +89,7 @@ UNTESTED = re.compile(
     r"|scripts/(brand\.mjs|gen-revision\.sh|install-hooks\.sh|lock\.sh|release\.sh|git-hooks/.*)"
     r"|scripts/(check\.sh|check-remote\.sh|check-full\.sh|select\.py|help\.py|help\.sh)"
 )
-STATIC_ONLY = re.compile(r"frontend/\.prettierrc\.json")
+STATIC_ONLY = re.compile(r"frontend/\.(prettierrc|oxlintrc)\.json")
 MESSAGES = re.compile(r"frontend/src/i18n/(hr|en)\.ts")
 LITERAL = re.compile(r"""(['"`])([^'"`\s\\]+)\1""")
 TEMPLATE = re.compile(r"`([^`'\"\s$]+)\.\$\{")

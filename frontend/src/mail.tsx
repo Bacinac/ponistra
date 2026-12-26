@@ -78,55 +78,18 @@ import { deleteJson, getJson, patchJson, postJson } from './api';
 import { type User as Colleague } from './auth';
 import { ResponseButtons } from './calendar';
 import { CALENDAR, respond, type Invitation } from './calendarData';
+import { ChoiceList, type Chooser, type RowAction } from './choice';
+import { choiceKeys, rowOpener, useChoice } from './choosing';
+import { Compose, type Start } from './compose';
 import {
-  ChoiceList,
-  choiceKeys,
-  rowOpener,
-  useChoice,
-  type Chooser,
-  type RowAction,
-} from './choice';
-import {
-  Compose,
+  type Way,
   fullPerson,
-  type Start,
   UNSENT,
   type Unsent,
   useUnsent,
-  type Way,
-} from './compose';
-import { LaterLink, LaterList } from './mailLater';
-import { MailboxLinks, Mailboxes } from './mailShared';
-import { MoveMailDialog, movesInto } from './mailMove';
-import { useAi } from './editor/runs';
-import { useReachable } from './live';
-import { keptPart } from './kept';
-import { type Destination, TRIAGED, TriageDialog, useMessageAction } from './mailTriage';
-import { GatherDialog } from './collections';
-import { WhenDialog } from './when';
-import { between, formatSize } from './explorer';
-import { Cancel, Close, ConfirmDialog, Labelled, Modal, NameDialog } from './dialogs';
-import { Frame, Loading, PrimaryAction } from './frame';
-import { useI18n } from './i18n';
-import { Headed, Unfold } from './headed';
-import type { MessageKey } from './i18n/hr';
-import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
-import { steady, useLongPress, useMenuPress } from './press';
-import { mailto } from './recipients';
-import { Splitter, useWidth, type Column } from './split';
-import { sideRow, TOUCH } from './styles';
-import { TaskDialog } from './tasks';
-import { useMessageTranslation } from './translation';
-import { errorMessage, nodeHref, useTreeChange } from './tree';
-import { placed } from './upload';
-import { HtmlBody } from './mailBody';
-import { MailKeysSection } from './mailKeyList';
-import { RemoveButton } from './mailParts';
-import { AccountDialog, OAuthAccountDialog, SignatureDialog, accountError } from './mailAccounts';
-import { SealedBody, withUnsealed, type OpenedFile } from './mailSealed';
-import { PlainBody } from './plain';
-import { Reactions, useReacting, type Reaction } from './reactions';
-import {
+  movesInto,
+  useMessageAction,
+  accountError,
   type Account,
   ACCOUNT_COLORS,
   accountColor,
@@ -150,6 +113,40 @@ import {
   useAccounts,
   useBox,
 } from './mailData';
+import { LaterLink, LaterList } from './mailLater';
+import { MailboxLinks, Mailboxes } from './mailShared';
+import { MoveMailDialog } from './mailMove';
+import { useAi } from './editor/runs';
+import { useReachable } from './live';
+import { keptPart } from './kept';
+import { type Destination, TRIAGED, TriageDialog } from './mailTriage';
+import { GatherDialog } from './collections';
+import { WhenDialog } from './when';
+import { between, formatSize } from './explorer';
+import { Cancel, Close, ConfirmDialog, Labelled, Modal, NameDialog } from './dialogs';
+import { Frame, Loading, PrimaryAction } from './frame';
+import { useI18n } from './i18n';
+import { Headed, Unfold } from './headed';
+import type { MessageKey } from './i18n/hr';
+import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
+import { steady, useLongPress, useMenuPress } from './press';
+import { mailto } from './address';
+import { useWidth, type Column } from './split';
+import { Splitter } from './splitter';
+import { sideRow, TOUCH } from './styles';
+import { TaskDialog } from './tasks';
+import { useMessageTranslation } from './translation';
+import { errorMessage, nodeHref, useTreeChange } from './tree';
+import { placed } from './upload';
+import { HtmlBody } from './mailBody';
+import { MailKeysSection } from './mailKeyList';
+import { RemoveButton } from './mailParts';
+import { AccountDialog, OAuthAccountDialog, SignatureDialog } from './mailAccounts';
+import { SealedBody } from './mailSealed';
+import { withUnsealed, type OpenedFile } from './mailUnseal';
+import { PlainBody } from './plain';
+import { Reactions, type Reaction } from './reactions';
+import { useReacting } from './reacting';
 import {
   Button,
   IconButton,
@@ -2349,7 +2346,12 @@ function useKeptFile(path: string): string | null {
     enabled: !reachable,
   });
   const address = useMemo(() => kept.data && URL.createObjectURL(kept.data), [kept.data]);
-  useEffect(() => () => void (address && URL.revokeObjectURL(address)), [address]);
+  useEffect(
+    () => () => {
+      if (address) URL.revokeObjectURL(address);
+    },
+    [address],
+  );
   return reachable ? path : address || null;
 }
 
@@ -2496,27 +2498,32 @@ function MailShown() {
       { replace: true },
     );
   }, [search, setSearch]);
-  useEffect(() => {
-    if (!asksMessage(search) || !accounts.data) return;
-    const to = search.getAll('to');
-    const link = search.get('mailto');
+  const requested = asksMessage(search) && accounts.data ? search : null;
+  const [composed, setComposed] = useState<URLSearchParams | null>(null);
+  if (requested && accounts.data && requested !== composed) {
+    setComposed(requested);
+    const to = requested.getAll('to');
+    const link = requested.get('mailto');
     const { accounts: mine } = accounts.data;
     const sender = mine.find((account) => account.default) ?? mine[0];
     if (sender) {
-      const names = search.getAll('name');
-      const asked = mailto(link ?? '');
+      const names = requested.getAll('name');
+      const written = mailto(link ?? '');
       setDialog({
         type: 'compose',
         start: {
           account: sender.id,
-          to: [...to.map((address, at) => ({ name: names[at] ?? '', address })), ...asked.to],
-          cc: asked.cc,
-          bcc: asked.bcc,
-          subject: asked.subject,
-          text: asked.text,
+          to: [...to.map((address, at) => ({ name: names[at] ?? '', address })), ...written.to],
+          cc: written.cc,
+          bcc: written.bcc,
+          subject: written.subject,
+          text: written.text,
         },
       });
     }
+  }
+  useEffect(() => {
+    if (!asksMessage(search) || !accounts.data) return;
     setSearch(
       (now) => {
         now.delete('to');

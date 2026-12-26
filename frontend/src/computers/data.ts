@@ -72,6 +72,10 @@ export interface Computer {
   taskbar: App[] | null;
 }
 
+export function workstation(computer: Computer) {
+  return computer.facts.machine?.os?.variant === 'desktop';
+}
+
 export interface Code {
   id: number;
   hint: string;
@@ -829,6 +833,19 @@ export function refusalText(error: Error, t: (key: MessageKey) => string): strin
     }
   }
   return errorMessage(error, t);
+}
+
+export function equipmentRefusal(error: Error, t: (key: MessageKey) => string): string {
+  const key =
+    error instanceof ApiError && error.code?.startsWith('equipment_')
+      ? `sites.equipment.error.${error.code.slice('equipment_'.length)}`
+      : '';
+  return isMessageKey(key) ? t(key) : refusalText(error, t);
+}
+
+/** Whether the card is of a switch or access point a system manages. */
+export function managed(node: SiteMapNode): boolean {
+  return (node.kind === 'switch' || node.kind === 'ap') && !!node.connector && !!node.mac;
 }
 
 function machineError(error: unknown, t: (key: MessageKey) => string): never {

@@ -1,5 +1,5 @@
 import { CaseSensitive, ChevronDown, ChevronUp, Replace, Search, WholeWord, X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { getJson } from '../api';
 import { useI18n } from '../i18n';
 import type { Context } from './command';
@@ -25,8 +25,7 @@ export function FindBar({
   const { t, formatNumber } = useI18n();
   const view = outerOf(context.view);
   const { doc } = context;
-  const fail = useRef(context.fail);
-  fail.current = context.fail;
+  const fail = useEffectEvent((error: unknown) => context.fail(error));
   const { write, grids } = tablesOf(view.state);
   const tab = context.place.tab;
   const input = useRef<HTMLInputElement>(null);
@@ -40,15 +39,29 @@ export function FindBar({
   const [replace, setReplace] = useState(replacing && write !== null);
   const [cased, setCased] = useState(false);
   const [words, setWords] = useState(false);
-  const [found, setFound] = useState<Found & { sought: string }>({ ...NONE, sought: '' });
+  const [answer, setAnswer] = useState<Found & { sought: string }>({ ...NONE, sought: '' });
   const [current, setCurrent] = useState(0);
   const [changes, setChanges] = useState(0);
   const sought = `${text}\n${cased}\n${words}`;
+  const searching = Boolean(text && tab);
+  const [wasSearching, setWasSearching] = useState(searching);
+  if (searching !== wasSearching) {
+    setWasSearching(searching);
+    if (!searching) setAnswer({ ...NONE, sought });
+  }
+  const found = useMemo(
+    () => (searching ? answer : { ...NONE, sought }),
+    [searching, answer, sought],
+  );
   const total = found.hits.length;
   const at = Math.min(current, total - 1);
   const hit = at >= 0 ? found.hits[at] : undefined;
 
-  useEffect(() => setReplace(replacing && write !== null), [replacing, write]);
+  const [offered, setOffered] = useState({ replacing, write });
+  if (offered.replacing !== replacing || offered.write !== write) {
+    setOffered({ replacing, write });
+    setReplace(replacing && write !== null);
+  }
 
   useEffect(() => {
     input.current?.focus();
@@ -68,7 +81,6 @@ export function FindBar({
   useEffect(() => {
     if (!text || !tab) {
       shownFor.current = '';
-      setFound({ ...NONE, sought });
       return;
     }
     let live = true;
@@ -84,8 +96,8 @@ export function FindBar({
           setCurrent(first);
           if (next.hits[first]) goToHit(view, next.hits[first]);
         }
-        setFound({ ...next, sought });
-      }, fail.current);
+        setAnswer({ ...next, sought });
+      }, fail);
     }, WAIT_MS);
     return () => {
       live = false;

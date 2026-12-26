@@ -2,12 +2,12 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { keepAnswers } from './answers';
 import { ApiError } from './api';
-import { DesktopWindow } from './desktop';
+import { DesktopWindow } from './desktopWindow';
 import App from './App';
 import { SESSION_KEY } from './auth';
 import { Confirmation } from './confirmation';
 import { followQueries } from './crashes';
-import { I18nProvider } from './i18n';
+import { I18nProvider } from './i18n/provider';
 import { Preferences } from './preferences';
 
 function refused(error: Error): boolean {
@@ -18,7 +18,7 @@ function refused(error: Error): boolean {
 export function newQueryClient(): QueryClient {
   const checkSession = (error: Error) => {
     if (error instanceof ApiError && error.status === 401)
-      queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+      void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
   };
   const queryClient: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: checkSession }),

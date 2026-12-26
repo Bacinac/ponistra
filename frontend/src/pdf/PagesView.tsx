@@ -29,7 +29,6 @@ import { postJson, upload } from '../api';
 import { ConfirmDialog, FilePickDialog, NameDialog } from '../dialogs';
 import { Loading } from '../frame';
 import { useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { runJob } from '../jobs';
 import { Menu, MenuItem } from '../menu';
 import { watchNear } from '../near';
@@ -83,7 +82,8 @@ export default function PagesView({
 }) {
   const { t, formatNumber } = useI18n();
   const navigate = useNavigate();
-  const sources = useRef(new Map<string, Source>());
+  const [sources, setSources] = useState<ReadonlyMap<string, Source>>(() => new Map());
+  const loaded = useRef(new Set<PDFDocumentProxy>());
   const live = useRef(true);
   const made = useRef(0);
   const grid = useRef<HTMLDivElement>(null);
@@ -105,7 +105,8 @@ export default function PagesView({
   const key = () => `s${++made.current}`;
 
   const opened = useEffectEvent((pdf: PDFDocumentProxy) => {
-    sources.current.set(file.id, { pdf, title: file.title });
+    loaded.current.add(pdf);
+    setSources((now) => new Map(now).set(file.id, { pdf, title: file.title }));
     const sheets = sheetsOf(file.id, pdf.numPages, key);
     setStart(sheets);
     setHistory(begun(sheets));
@@ -119,7 +120,7 @@ export default function PagesView({
   );
 
   useEffect(() => {
-    const kept = sources.current;
+    const kept = loaded.current;
     let gone = false;
     live.current = true;
     take(shown).then(
@@ -134,7 +135,7 @@ export default function PagesView({
     return () => {
       gone = true;
       live.current = false;
-      for (const { pdf } of kept.values()) void pdf.loadingTask.destroy();
+      for (const pdf of kept) void pdf.loadingTask.destroy();
       kept.clear();
     };
   }, [shown]);
@@ -229,7 +230,7 @@ export default function PagesView({
 
   async function add(node: TreeNode) {
     const after = sheets.findLast((sheet) => picked.has(sheet.key))?.key ?? null;
-    let source = sources.current.get(node.id);
+    let source = sources.get(node.id);
     if (!source) {
       setAdding(true);
       let taken: PDFDocumentProxy | Sealed;
@@ -250,8 +251,10 @@ export default function PagesView({
         void taken.loadingTask.destroy();
         return;
       }
-      source = { pdf: taken, title: node.title };
-      sources.current.set(node.id, source);
+      const fetched = { pdf: taken, title: node.title };
+      source = fetched;
+      loaded.current.add(taken);
+      setSources((now) => new Map(now).set(node.id, fetched));
     }
     const added = sheetsOf(node.id, source.pdf.numPages, key);
     change((now) => {
@@ -353,10 +356,9 @@ export default function PagesView({
     runJob<TreeNode>('compose', { title, beside: file.id, pages: entries(list) }, title);
   const show = (node: TreeNode) => {
     leaving.current = true;
-    navigate(nodeHref(node));
+    void navigate(nodeHref(node));
   };
-  const titleOf = (id: string) =>
-    id === file.id ? file.title : (sources.current.get(id)?.title ?? '');
+  const titleOf = (id: string) => (id === file.id ? file.title : (sources.get(id)?.title ?? ''));
   const label = (sheet: Sheet) =>
     several ? `${titleOf(sheet.file)} · ${formatNumber(sheet.page)}` : formatNumber(sheet.page);
   const pickedSheets = sheets.filter((sheet) => picked.has(sheet.key));
@@ -379,11 +381,6 @@ export default function PagesView({
   }
   if (!history) return <Loading />;
 
-  const tool = (labelKey: MessageKey, Icon: LucideIcon, action: () => void, disabled: boolean) => (
-    <IconButton label={t(labelKey)} disabled={disabled} onClick={action}>
-      <Icon size={16} aria-hidden />
-    </IconButton>
-  );
   const divider = <span aria-hidden className="mx-1 h-5 w-px bg-line" />;
 
   return (
@@ -396,14 +393,44 @@ export default function PagesView({
               : `${t('explorer.selected')}: ${formatNumber(picked.size)} ${t('pdf.of')} ${formatNumber(sheets.length)}`}
           </span>
           {divider}
-          {tool('pages.turnLeft', RotateCcw, () => turn(-1), none)}
-          {tool('pages.turnRight', RotateCw, () => turn(1), none)}
-          {tool('pages.earlier', ChevronLeft, () => step(-1), none)}
-          {tool('pages.later', ChevronRight, () => step(1), none)}
-          {tool('pages.remove', Trash2, remove, none)}
+          <Tool
+            label={t('pages.turnLeft')}
+            icon={RotateCcw}
+            onClick={() => turn(-1)}
+            disabled={none}
+          />
+          <Tool
+            label={t('pages.turnRight')}
+            icon={RotateCw}
+            onClick={() => turn(1)}
+            disabled={none}
+          />
+          <Tool
+            label={t('pages.earlier')}
+            icon={ChevronLeft}
+            onClick={() => step(-1)}
+            disabled={none}
+          />
+          <Tool
+            label={t('pages.later')}
+            icon={ChevronRight}
+            onClick={() => step(1)}
+            disabled={none}
+          />
+          <Tool label={t('pages.remove')} icon={Trash2} onClick={remove} disabled={none} />
           {divider}
-          {tool('pages.undo', Undo2, back, history.past.length === 0)}
-          {tool('pages.redo', Redo2, again, history.future.length === 0)}
+          <Tool
+            label={t('pages.undo')}
+            icon={Undo2}
+            onClick={back}
+            disabled={history.past.length === 0}
+          />
+          <Tool
+            label={t('pages.redo')}
+            icon={Redo2}
+            onClick={again}
+            disabled={history.future.length === 0}
+          />
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 py-1">
             {busy && <Status state="busy" label={t('pages.adding')} />}
             <Menu
@@ -480,11 +507,7 @@ export default function PagesView({
                 onFocus={() => setFocus(sheet.key)}
                 className="relative flex cursor-default flex-col items-center gap-1.5 rounded-lg p-2 outline-none select-none hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus aria-selected:bg-selected"
               >
-                <Thumb
-                  pdf={sources.current.get(sheet.file)!.pdf}
-                  page={sheet.page}
-                  turn={sheet.turn}
-                />
+                <Thumb pdf={sources.get(sheet.file)!.pdf} page={sheet.page} turn={sheet.turn} />
                 <span className="max-w-full truncate text-xs text-muted tabular-nums">
                   {label(sheet)}
                   {sheet.turn > 0 && (
@@ -558,6 +581,24 @@ export default function PagesView({
 }
 
 /** A page drawn once it comes near the view, turned by the quarters asked on top of its own. */
+function Tool({
+  label,
+  icon: Icon,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <IconButton label={label} disabled={disabled} onClick={onClick}>
+      <Icon size={16} aria-hidden />
+    </IconButton>
+  );
+}
+
 function Thumb({ pdf, page, turn }: { pdf: PDFDocumentProxy; page: number; turn: number }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);

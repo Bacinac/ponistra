@@ -9,14 +9,12 @@ import { IMAGE_ACCEPT, useFilePicker } from './upload';
 import { useI18n } from './i18n';
 import { runJob } from './jobs';
 import { overlay } from './styles';
+import { useReturnFocus } from './returnFocus';
 import {
-  Breadcrumbs,
   COMPANY,
   covers,
   errorMessage,
   kindOf,
-  LinkIcon,
-  NodeIcon,
   SHARED,
   useCompany,
   useFolder,
@@ -28,29 +26,12 @@ import {
   type TreeNode,
   stepTitle,
 } from './tree';
+import { Breadcrumbs, LinkIcon, NodeIcon } from './treeParts';
 
 const place =
   'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-line bg-raised p-5 text-ink shadow-xl';
 const panel = `${place} w-[min(28rem,calc(100vw-2rem))]`;
 const widePanel = `${place} w-[min(52rem,calc(100vw-2rem))]`;
-
-let settled: Element | null = null;
-document.addEventListener('focusin', ({ target }) => {
-  if (target instanceof Element && !target.closest('[role="menu"], [role="dialog"]')) {
-    settled = target;
-  }
-});
-
-// Radix returns focus only to a Dialog.Trigger, and these dialogs open without one. A dialog
-// opened from a menu item goes back where focus was before the menu, as the item is gone.
-export function useReturnFocus(): (event: Event) => void {
-  const [openers] = useState(() => [document.activeElement, settled]);
-  return (event) => {
-    event.preventDefault();
-    const back = openers.find((each) => each instanceof HTMLElement && each.isConnected);
-    (back as HTMLElement | undefined)?.focus();
-  };
-}
 
 export function Modal({
   heading,

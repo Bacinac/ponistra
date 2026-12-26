@@ -11,7 +11,7 @@ import { blockIds, retype, shortId } from './blocks';
 import { contentsStore } from './contents';
 import { listStore } from './forms';
 import { columnName } from './formulas';
-import { editingPlugins, liveView, type Actions } from './Editor';
+import { editingPlugins, liveView, type Actions } from './views';
 import { GridClient } from './grids';
 import { bodyOf } from './tab';
 import { endMarksOf, marksFrom, writtenAtEnd } from './ends';

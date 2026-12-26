@@ -8,7 +8,9 @@ import { Cancel, Close, ConfirmDialog, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem } from './menu';
 import { Headed } from './headed';
-import { connectPage, onAndroid, Qr, Steps } from './phoneApp';
+import { Steps } from './phoneApp';
+import { Qr } from './qr';
+import { connectPage, onAndroid } from './phoneConnect';
 import { errorMessage } from './tree';
 import { CopyButton } from './vault/parts';
 import { Button, Input } from './controls';
@@ -162,14 +164,14 @@ export function AppPasswords() {
     mutationFn: (password: AppPassword) => deleteJson(`/api/app-passwords/${password.id}`),
     onSuccess: () => {
       setRemoving(null);
-      refresh();
+      void refresh();
     },
   });
   const pair = useMutation({
     mutationFn: () => postJson<Pairing>('/api/device/pairing'),
     onSuccess: (given) => {
       setPairing(given);
-      refresh();
+      void refresh();
     },
   });
   const failure = kept.error ?? remove.error ?? pair.error;

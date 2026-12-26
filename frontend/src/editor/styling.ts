@@ -1,5 +1,5 @@
 import type { Attrs, Node, NodeType } from 'prosemirror-model';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useId, useMemo, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
 import { FONT_NAMES, fontStack, type Theme } from '../fonts';
 import type { MessageKey } from '../i18n/hr';
@@ -136,7 +136,7 @@ export function useStyling(doc: Y.Doc): Styling {
   const store = useMemo(() => {
     let current = stylingOf(doc);
     return {
-      subscribe(changed: () => void) {
+      subscribe: (changed: () => void) => {
         const refresh = () => {
           current = stylingOf(doc);
           changed();
@@ -257,4 +257,13 @@ export function stylesheet(scope: string, { theme, styles }: Styling): string {
     ...values,
     `${text} > :first-child { margin-top: 0; }`,
   ].join('\n');
+}
+
+/** The rules of the document's styles, for the blocks inside the element given its scope. */
+export function useStylesheet(styling: Styling): { scope: string; sheet: string } {
+  const scope = useId();
+  return {
+    scope,
+    sheet: useMemo(() => stylesheet(scope, styling), [scope, styling]),
+  };
 }

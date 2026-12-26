@@ -6,7 +6,8 @@ import { useI18n } from '../i18n';
 import type { WifiDevice, WifiNetwork } from '../machines/contract';
 import { EVERY, read } from './api';
 import { failure } from './failure';
-import { Row, useAction } from './rows';
+import { Row } from './rows';
+import { useAction } from './seatData';
 import { Problem } from '../machines/parts';
 import { Button, IconButton, Input, Select, Status, Tip } from '../controls';
 

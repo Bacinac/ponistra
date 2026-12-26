@@ -27,6 +27,7 @@ import {
 import { useI18n } from '../i18n';
 import { shortcutLabel } from '../keys';
 import { Menu, MenuItem, MenuSeparator, MenuSub } from '../menu';
+import { useLatest } from '../latest';
 import type { Context, EditorCommand, Group, Where } from './command';
 import {
   available,
@@ -42,7 +43,8 @@ import {
 } from './commands';
 import type { Undo } from './history';
 import { inList } from './lists';
-import { NAME_BOX, NameBox } from './NameBox';
+import { NameBox } from './NameBox';
+import { NAME_BOX } from './nameBoxData';
 import { hasProposals } from './proposals';
 import { Button, IconButton, Select } from '../controls';
 
@@ -286,8 +288,7 @@ const sum = (widths: number[]) => widths.reduce((total, width) => total + width,
  * the others go under ⋯ by `leaves`, those kept last, and any that fits again comes back. */
 function useFit(row: RefObject<HTMLDivElement | null>, segments: Segment[]): Fit {
   const layout = segments.map((segment) => `${segment.key}${segment.kept ? '!' : ''}`).join();
-  const latest = useRef(segments);
-  latest.current = segments;
+  const latest = useLatest(segments);
   const [fit, setFit] = useState('');
   useLayoutEffect(() => {
     const element = row.current!;
@@ -322,7 +323,7 @@ function useFit(row: RefObject<HTMLDivElement | null>, segments: Segment[]): Fit
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [row, layout]);
+  }, [row, layout, latest]);
   return useMemo(() => {
     const [narrow, shown] = fit.split(' ');
     return {

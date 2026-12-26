@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { CircleAlert, TriangleAlert } from 'lucide-react';
 import { IconLink, Status, type State } from '../controls';
 import { useI18n } from '../i18n';
-import { Meter, useFormats } from './parts';
+import { Meter } from './parts';
+import { useFormats } from './words';
 
 /** A thing's state with the words its tooltip says. */
 export interface Said {

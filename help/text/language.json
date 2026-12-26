@@ -5,8 +5,8 @@
   "quiet": [],
   "describes": {
     "frontend/src/DocumentPage.tsx#DocumentPage": "42f91ebf76cb",
-    "frontend/src/tree.tsx#DOCUMENT_LOCALES": "13b53b234f6b",
-    "frontend/src/editor/formats.ts#writtenDate": "d68d76cb4c9f",
+    "frontend/src/tree.ts#DOCUMENT_LOCALES": "13b53b234f6b",
+    "frontend/src/editor/formats.ts#writtenDate": "b51e7358c0f3",
     "backend/apps/documents/views.py#node": "d850259dc0b3",
     "backend/apps/exports/office.py#language_of": "c2af66f3c980"
   }

@@ -13,7 +13,7 @@ import { contentsStore } from './contents';
 import { listStore } from './forms';
 import { GridClient } from './grids';
 import { historyIn } from './history';
-import { liveView, type Actions } from './Editor';
+import { liveView, type Actions } from './views';
 import { numbered, renumber, startOf, tallies, writeTally, type Counters } from './numbering';
 import { numeral } from './numerals';
 import { schema } from './schema';

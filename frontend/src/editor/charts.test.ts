@@ -27,8 +27,23 @@ function lines(rows: string[], cols: string[] = ['a', 'b', 'c']): Lines {
   return partLines(schema.nodes.table.create({ grid: { rows, cols } }))!;
 }
 
+interface Axis {
+  type: string;
+  data?: string[];
+}
+
+/** What the tests read of a chart's option. */
+interface Option {
+  xAxis: Axis;
+  yAxis: Axis;
+  title: object;
+  color: string[];
+  series: { type: string; name: string; stack?: string; radius?: string[]; data: unknown[] }[];
+  tooltip: { formatter: (params: object[]) => HTMLElement };
+}
+
 function option(attrs: Record<string, unknown>, drawn: Drawn = DRAWN) {
-  return chartOption(chartOf(attrs), drawn, LOOK, (key) => key, 'hr') as Record<string, any>;
+  return chartOption(chartOf(attrs), drawn, LOOK, (key) => key, 'hr') as unknown as Option;
 }
 
 describe('chartOf', () => {
@@ -81,7 +96,7 @@ describe('chartOption', () => {
     const drawn = option({ kind: 'column', stacked: true, title: 'Prihodi' });
     expect(drawn.xAxis.data).toEqual(['Sij', 'Velj', 'Ožu']);
     expect(drawn.yAxis.type).toBe('value');
-    expect(drawn.series.map((each: any) => [each.type, each.name, each.stack])).toEqual([
+    expect(drawn.series.map((each) => [each.type, each.name, each.stack])).toEqual([
       ['bar', 'Prihod', 'total'],
       ['bar', 'chart.series 2', 'total'],
     ]);
@@ -105,7 +120,7 @@ describe('chartOption', () => {
       { name: 'Ožu', value: 3, index: 2 },
     ]);
     const doughnut = option({ kind: 'doughnut' });
-    expect(doughnut.series.map((each: any) => each.radius)).toEqual([
+    expect(doughnut.series.map((each) => each.radius)).toEqual([
       ['35%', '52.5%'],
       ['52.5%', '70%'],
     ]);
@@ -119,7 +134,7 @@ describe('chartOption', () => {
       [20, 5, 1],
     ]);
     const numbered = option({ kind: 'scatter' }, { ...DRAWN, labels: null });
-    expect(numbered.series[1].data.map((point: number[]) => point[0])).toEqual([1, 2, 3]);
+    expect((numbered.series[1].data as number[][]).map((point) => point[0])).toEqual([1, 2, 3]);
   });
 
   it('shows the values in a tooltip as their cells show them', () => {

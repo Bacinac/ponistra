@@ -21,7 +21,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import { EditorState, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import 'prosemirror-view/style/prosemirror.css';
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { upload } from './api';
 import { reachable, useReachable } from './live';
 import { queueing } from './offline';
@@ -72,9 +72,10 @@ function marked(state: EditorState, type: MarkType): boolean {
   return state.doc.rangeHasMark(from, to, type);
 }
 
-function valueAt(state: EditorState, type: MarkType, attribute: string): unknown {
+function valueAt(state: EditorState, type: MarkType, attribute: string): string | number | null {
   const { $from } = state.selection;
-  return type.isInSet(state.storedMarks ?? $from.marks())?.attrs[attribute] ?? null;
+  const value: unknown = type.isInSet(state.storedMarks ?? $from.marks())?.attrs[attribute];
+  return typeof value === 'string' || typeof value === 'number' ? value : null;
 }
 
 const ruled: Command = (state, dispatch) => {
@@ -270,12 +271,11 @@ export function MailEditor({
   const { t, formatNumber } = useI18n();
   const mount = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const [state, setState] = useState<EditorState | null>(null);
-  const [linking, setLinking] = useState(false);
-  const [failure, setFailure] = useState<Error | 'unsupported' | null>(null);
-  const changed = useRef(onChange);
-  changed.current = onChange;
   const [start] = useState(initial);
+  const [state, setState] = useState(() => EditorState.create({ doc: start }));
+  const [linking, setLinking] = useState<EditorView | null>(null);
+  const [failure, setFailure] = useState<Error | 'unsupported' | null>(null);
+  const changed = useEffectEvent(onChange);
   const offline = queueing(useReachable());
 
   async function insertImages(files: File[]) {
@@ -297,14 +297,13 @@ export function MailEditor({
     }
     editor.focus();
   }
-  const adding = useRef(insertImages);
-  adding.current = insertImages;
+  const adding = useEffectEvent(insertImages);
   const picker = useFilePicker((files) => void insertImages(files), {
     accept: MAIL_IMAGES.join(','),
   });
 
   useEffect(() => {
-    const opened = () => setLinking(true);
+    const opened = () => setLinking(editor);
     const editor = new EditorView(mount.current, {
       state: EditorState.create({
         doc: start,
@@ -347,25 +346,24 @@ export function MailEditor({
       handlePaste: (_, event) => {
         const files = [...(event.clipboardData?.files ?? [])];
         if (!files.length) return false;
-        void adding.current(files);
+        void adding(files);
         return true;
       },
       handleDrop: (_, event) => {
         const files = [...((event as DragEvent).dataTransfer?.files ?? [])];
         if (!files.length) return false;
-        void adding.current(files);
+        void adding(files);
         return true;
       },
       dispatchTransaction(tr) {
         const next = editor.state.apply(tr);
         editor.updateState(next);
         setState(next);
-        if (tr.docChanged) changed.current(mailHtml(next.doc));
+        if (tr.docChanged) changed(mailHtml(next.doc));
       },
     });
     view.current = editor;
     if (viewRef) viewRef.current = editor;
-    setState(editor.state);
     if (autoFocus) editor.focus();
     return () => {
       editor.destroy();
@@ -381,9 +379,9 @@ export function MailEditor({
     editor.focus();
   }
 
-  const painted = state ? valueAt(state, color, 'name') : null;
-  const face = (state && valueAt(state, font, 'name')) ?? MAIL_FONT;
-  const points = (state && valueAt(state, size, 'points')) ?? MAIL_SIZE;
+  const painted = valueAt(state, color, 'name');
+  const face = valueAt(state, font, 'name') ?? MAIL_FONT;
+  const points = valueAt(state, size, 'points') ?? MAIL_SIZE;
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-line focus-within:border-focus">
       <div
@@ -429,25 +427,25 @@ export function MailEditor({
           icon={Bold}
           name={t('command.bold')}
           onRun={() => run(toggleMark(strong))}
-          active={!!state && marked(state, strong)}
+          active={marked(state, strong)}
         />
         <Tool
           icon={Italic}
           name={t('command.italic')}
           onRun={() => run(toggleMark(em))}
-          active={!!state && marked(state, em)}
+          active={marked(state, em)}
         />
         <Tool
           icon={Underline}
           name={t('command.underline')}
           onRun={() => run(toggleMark(underline))}
-          active={!!state && marked(state, underline)}
+          active={marked(state, underline)}
         />
         <Tool
           icon={Strikethrough}
           name={t('command.strike')}
           onRun={() => run(toggleMark(strike))}
-          active={!!state && marked(state, strike)}
+          active={marked(state, strike)}
         />
         <Menu
           align="start"
@@ -479,7 +477,7 @@ export function MailEditor({
           density="bar"
           aria-label={t('mail.spacing')}
           title={t('mail.spacing')}
-          value={state ? String(spacingAt(state)) : String(MAIL_SPACING)}
+          value={String(spacingAt(state))}
           onChange={(event) => run(spaced(Number(event.target.value)))}
           className="w-16"
         >
@@ -494,20 +492,20 @@ export function MailEditor({
           icon={List}
           name={t('command.bulletList')}
           onRun={() => run(listed(bullet_list))}
-          active={!!state && inList(state, bullet_list)}
+          active={inList(state, bullet_list)}
         />
         <Tool
           icon={ListOrdered}
           name={t('command.numberList')}
           onRun={() => run(listed(ordered_list))}
-          active={!!state && inList(state, ordered_list)}
+          active={inList(state, ordered_list)}
         />
         <span aria-hidden className="mx-1 h-5 w-px bg-line" />
         <Tool
           icon={Link}
           name={t('command.link')}
-          onRun={() => setLinking(true)}
-          active={!!state && linkAt(state) !== null}
+          onRun={() => setLinking(view.current)}
+          active={linkAt(state) !== null}
         />
         {picker.element}
         <Tool icon={ImagePlus} name={t('command.image')} disabled={offline} onRun={picker.open} />
@@ -528,12 +526,12 @@ export function MailEditor({
           {failure === 'unsupported' ? t('mail.imageUnsupported') : errorMessage(failure, t)}
         </p>
       )}
-      {linking && view.current && (
+      {linking && (
         <LinkDialog
-          view={view.current}
+          view={linking}
           onClose={() => {
-            setLinking(false);
-            view.current?.focus();
+            setLinking(null);
+            linking.focus();
           }}
         />
       )}

@@ -1,89 +1,21 @@
-import {
-  AppWindow,
-  Bluetooth,
-  FolderOpen,
-  Keyboard,
-  LogIn,
-  Monitor,
-  Mouse,
-  Network,
-  Palette,
-  PanelBottom,
-  Power,
-  Printer,
-  RefreshCw,
-  UserRound,
-  Volume2,
-  type LucideIcon,
-} from 'lucide-react';
-import { useEffect, type ComponentType } from 'react';
-import { Navigate, NavLink, Outlet, useLocation, type RouteObject } from 'react-router';
+import { LogIn, UserRound } from 'lucide-react';
+import { useEffect } from 'react';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { Brand, BrandIcon } from '../Brand';
 import { HelpButton } from '../helpKey';
 import { LANGUAGES, useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { sideRow } from '../styles';
 import type { Locale } from '../machines/contract';
-import { AppearancePage } from './appearance';
-import { BluetoothPage } from './bluetooth';
-import { DisplayPage } from './display';
 import { unauthorised } from './failure';
-import { FilesPage } from './files';
-import { LanguagePage } from './language';
-import { NetworkPage, useStatus } from './network';
-import { PersonPage, SignIn, usePerson } from './person';
-import { MousePage } from './input';
-import { PowerPage } from './power';
-import { PrintersPage } from './printers';
-import { Unread, useSetting } from './rows';
-import { TaskbarPage } from './taskbar';
-import { SoundPage } from './sound';
-import { UpdatesPage } from './updates';
-import { WindowsPage } from './windows';
-
-/** The machine's settings in the order the side lists them, each at `/settings/<path>`: the
- * taskbar and the machine's notifications open a page by its address. */
-const SEAT_PAGES: {
-  path: string;
-  label: MessageKey;
-  icon: LucideIcon;
-  page: ComponentType;
-}[] = [
-  { path: 'network', label: 'seat.page.network', icon: Network, page: NetworkPage },
-  { path: 'bluetooth', label: 'seat.page.bluetooth', icon: Bluetooth, page: BluetoothPage },
-  { path: 'display', label: 'seat.page.display', icon: Monitor, page: DisplayPage },
-  { path: 'appearance', label: 'seat.page.appearance', icon: Palette, page: AppearancePage },
-  { path: 'taskbar', label: 'seat.page.taskbar', icon: PanelBottom, page: TaskbarPage },
-  { path: 'windows', label: 'seat.page.windows', icon: AppWindow, page: WindowsPage },
-  { path: 'sound', label: 'seat.page.sound', icon: Volume2, page: SoundPage },
-  { path: 'power', label: 'seat.page.power', icon: Power, page: PowerPage },
-  { path: 'keyboard', label: 'seat.page.keyboard', icon: Keyboard, page: LanguagePage },
-  { path: 'mouse', label: 'seat.page.mouse', icon: Mouse, page: MousePage },
-  { path: 'printers', label: 'seat.page.printers', icon: Printer, page: PrintersPage },
-  { path: 'files', label: 'seat.page.files', icon: FolderOpen, page: FilesPage },
-  { path: 'updates', label: 'seat.page.updates', icon: RefreshCw, page: UpdatesPage },
-];
-
-export const SEAT_ROUTES: RouteObject[] = [
-  {
-    path: '/',
-    element: <Seat />,
-    children: [
-      { index: true, element: <Navigate to="/settings/network" replace /> },
-      ...SEAT_PAGES.map(({ path, page: Page }) => ({
-        path: `settings/${path}`,
-        element: <Page />,
-      })),
-      { path: 'settings/person', element: <PersonPage /> },
-      { path: '*', element: <Navigate to="/settings/network" replace /> },
-    ],
-  },
-];
+import { SEAT_PAGES } from './pages';
+import { SignIn } from './person';
+import { Unread } from './rows';
+import { usePerson, useSetting, useStatus } from './seatData';
 
 /** The desktop's settings, and its screen while Ponistra does not answer or nobody sits at a
  * machine joined to one: the session opens it at `/` and leaves it for Ponistra once the network
  * says `ok` and someone signed in. */
-function Seat() {
+export function Seat() {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const status = useStatus();

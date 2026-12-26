@@ -9,7 +9,7 @@
   "describes": {
     "frontend/src/chat.tsx#Conversation": "a2c8e1ee9ff6",
     "frontend/src/chat.tsx#Messages": "9798fa03d493",
-    "frontend/src/chat.tsx#Composer": "c2dcc05c5389",
+    "frontend/src/chat.tsx#Composer": "6e29739f7818",
     "frontend/src/chat.tsx#useMessages": "cc1687eb9a29",
     "frontend/src/chat.tsx#useRead": "edad1ac93516",
     "backend/apps/chat/conversations.py#announced": "791baa918605",

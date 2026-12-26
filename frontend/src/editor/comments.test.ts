@@ -4,7 +4,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
-import type { Desk } from '../comments';
+import type { Desk } from '../commentsData';
 import { hr } from '../i18n/hr';
 import type { Context } from './command';
 import { COMMANDS, perform } from './commands';
@@ -13,7 +13,7 @@ import { contentsStore } from './contents';
 import { listStore } from './forms';
 import { GridClient } from './grids';
 import { historyIn } from './history';
-import { liveView, type Actions } from './Editor';
+import { liveView, type Actions } from './views';
 import { schema } from './schema';
 
 /** Grids no server answers: these tests write no table's cells. */
@@ -26,9 +26,11 @@ function closedGrids(): GridClient {
 const { paragraph, footnote } = schema.nodes;
 
 // jsdom lays nothing out: it has nothing to scroll and no place to measure a focused selection.
-Element.prototype.scrollIntoView ??= () => {};
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+Object.assign(Element.prototype, { scrollIntoView: () => {} });
+Object.assign(Range.prototype, {
+  getClientRects: () => [],
+  getBoundingClientRect: () => new DOMRect(),
+});
 
 const desk: { current: Desk | null } = { current: null };
 const views: EditorView[] = [];

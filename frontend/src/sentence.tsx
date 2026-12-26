@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, deleteJson, getJson, postJson, putJson } from './api';
-import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import type { SearchKind } from './search';
 import { useAi } from './editor/runs';
-import { Button } from './controls';
+import { SearchConsentDialog } from './searchConsent';
 
 const WORDS = 3;
 const TYPED_FILTER = /(?:^|\s)\p{L}+:/u;
@@ -25,7 +24,7 @@ export interface Translated {
   attachment?: boolean;
 }
 
-type Answer = 'once' | 'always' | 'words';
+export type Answer = 'once' | 'always' | 'words';
 
 /** Whether Enter hands the text to the model: words enough for a sentence, none of them a
  * filter. */
@@ -77,30 +76,6 @@ export function useSearchConsentChange() {
       translate === null ? deleteJson('/api/search/ai') : putJson('/api/search/ai', { translate }),
     onSuccess: (_, translate) => queryClient.setQueryData(CONSENT, translate),
   });
-}
-
-function SearchConsentDialog({
-  onChoose,
-  onClose,
-}: {
-  onChoose: (answer: Answer) => void;
-  onClose: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <Modal heading={t('ai.consent.heading')} onClose={onClose}>
-      <p className="text-sm">{t('search.consent.body')}</p>
-      <p className="text-sm text-muted">{t('search.consent.note')}</p>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Cancel />
-        <Button onClick={() => onChoose('words')}>{t('search.consent.words')}</Button>
-        <Button onClick={() => onChoose('always')}>{t('search.consent.always')}</Button>
-        <Button tone="primary" onClick={() => onChoose('once')}>
-          {t('ai.consent.once')}
-        </Button>
-      </div>
-    </Modal>
-  );
 }
 
 /** Hands a sentence to the model and goes to the search with what it read, asking first where

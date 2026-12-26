@@ -24,28 +24,6 @@ interface Sorted {
   sender: { name?: string; address?: string };
 }
 
-/** Runs the registry's action on the messages (D14), in the mailbox shown. */
-export function useMessageAction() {
-  const queryClient = useQueryClient();
-  const box = useBox();
-  return useMutation({
-    mutationFn: ({
-      action,
-      messages,
-      parameters = {},
-    }: {
-      action: string;
-      messages: number[];
-      parameters?: object;
-    }) =>
-      postJson<{ changed: number }>(inBox(`/api/mail/actions/${action}`, box), {
-        target: { messages },
-        parameters,
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['mail'] }),
-  });
-}
-
 /** Lets the chosen messages out to Claude once, which proposes a folder for each; the user moves
     those of its proposals they keep. */
 export function TriageDialog({

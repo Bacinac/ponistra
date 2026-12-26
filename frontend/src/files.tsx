@@ -24,7 +24,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  createContext,
   Fragment,
   useContext,
   useEffect,
@@ -35,7 +34,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { ChoiceBar, useChoice } from './choice';
+import { ChoiceBar } from './choice';
+import { useChoice } from './choosing';
 import { CodeEditor, type Opened, type Written } from './codeEditor';
 import { Cancel, ConfirmDialog, Modal, NameDialog } from './dialogs';
 import { useDropTarget } from './drag';
@@ -50,15 +50,19 @@ import {
   type SortKey,
 } from './explorer';
 import { AddressBar, Properties } from './filesParts';
-import { Loading, Panel, useWide } from './frame';
+import { DeskContext, hiddenName, listKey, shownName } from './filesData';
+import { Loading, Panel } from './frame';
+import { useWide } from './split';
 import { useI18n } from './i18n';
-import { HeldView, type HeldKind } from './kinds';
+import { HeldView } from './kinds';
+import { type HeldKind } from './heldKinds';
 import { useReachable } from './live';
 import { filesHref } from './locationsData';
 import type { MessageKey } from './i18n/hr';
 import { ActionsMenu, ContextMenuArea, Menu, MenuItem, MenuSeparator } from './menu';
 import { button } from './styles';
-import { errorMessage, KindIcon, kindLabel, useOpen, type ShownKind } from './tree';
+import { errorMessage, kindLabel, useOpen, type ShownKind } from './tree';
+import { KindIcon } from './treeParts';
 import { inFolder, loose, useFilePicker, type Picked } from './upload';
 import { useSettled } from './settled';
 import { Button, Check, IconButton, OptionButton, RowOpener, SortHeader } from './controls';
@@ -228,13 +232,6 @@ export interface Framed {
 const within = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
 const above = (path: string) => path.replace(/\/?[^/]*$/, '');
 const nameOf = (path: string) => path.split('/').pop() ?? path;
-/** A path as one segment of an address, base64url without padding. */
-export const segment = (path: string) =>
-  btoa(String.fromCharCode(...new TextEncoder().encode(path)))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
-export const listKey = (source: FileSource, path: string) => ['files', source.key, 'list', path];
 const fileKey = (source: FileSource, path: string) => ['files', source.key, 'file', path];
 
 const PICTURES = [
@@ -301,11 +298,6 @@ const heldOf = (source: FileSource, name: string): HeldKind | null =>
 
 const iconExtension = (entry: FileEntry) =>
   entry.extension !== undefined ? (entry.extension ?? '') : extensionOf(shownName(entry));
-
-/** The name an entry is shown by. */
-const shownName = (entry: FileEntry) => entry.label ?? entry.name;
-
-export const hiddenName = (entry: FileEntry) => entry.hidden || shownName(entry).startsWith('.');
 
 function kindOf(entry: FileEntry): ShownKind {
   if (entry.shown) return entry.shown;
@@ -625,8 +617,6 @@ export interface Desk {
   bookmark: (source: FileSource, path: string) => void;
   bookmarkable: (source: FileSource, path: string) => boolean;
 }
-
-export const DeskContext = createContext<Desk | null>(null);
 
 const ENTRIES = 'application/x-ponistra-files';
 /** The source of the entries being dragged, which a drop target cannot read before the drop. */

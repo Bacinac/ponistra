@@ -4,7 +4,7 @@ import { ApiError, getJson } from './api';
 import { ContainersAside } from './containers/aside';
 import { guestHost } from './containers/data';
 import type { FileSource } from './files';
-import { servedSource } from './locations';
+import { servedSource } from './fileSources';
 
 export interface Guest {
   name: string;

@@ -35,7 +35,7 @@ import { useNavigate } from 'react-router';
 import { getJson } from '../api';
 import { useSession } from '../auth';
 import { ZoomChoices } from '../choices';
-import type { PageRect } from '../comments';
+import type { PageRect } from '../commentsData';
 import { Cancel, Modal, NameDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import { runJob } from '../jobs';
@@ -52,7 +52,8 @@ import {
   type Sealed,
   type Unchangeable,
 } from './load';
-import { FileNotes, useFileRoom, type Tool } from './Notes';
+import { useFileRoom } from './fileRoom';
+import { FileNotes, type Tool } from './Notes';
 import { Words } from './words';
 import { Button, IconButton, Input } from '../controls';
 
@@ -128,6 +129,11 @@ function fit(viewer: PDFViewer, zoom: Zoom) {
   viewer.currentScale = Math.min(room / natural, zoom === 'page' ? 1 : Infinity);
 }
 
+/** The viewer turned to the page, or to its last where the file has fewer. */
+function turnTo(viewer: PDFViewer, number: number) {
+  viewer.currentPageNumber = Math.min(number, viewer.pagesCount);
+}
+
 export default function PdfView({
   file,
   page,
@@ -175,6 +181,12 @@ export default function PdfView({
   const [at, setAt] = useState(1);
   const [typed, setTyped] = useState<string | null>(null);
   const [query, setQuery] = useState<string | null>(null);
+  const arrival = find ? `${visit}\n${find}` : null;
+  const [arrived, setArrived] = useState<string | null>(null);
+  if (arrival !== arrived) {
+    setArrived(arrival);
+    if (find) setQuery(find);
+  }
   const [matches, setMatches] = useState<Matches | null>(null);
   const [tool, setTool] = useState<Tool>('read');
   const [notice, setNotice] = useState<string | null>(null);
@@ -190,7 +202,7 @@ export default function PdfView({
   const fitAsChosen = useEffectEvent((viewer: PDFViewer) => fit(viewer, zoom));
   const sealed = useEffectEvent(onSealed);
   const resume = useEffectEvent((open: Opened, number: number) => {
-    open.viewer.currentPageNumber = Math.min(number, open.viewer.pagesCount);
+    turnTo(open.viewer, number);
     if (query) search(open, query, '');
   });
 
@@ -228,7 +240,9 @@ export default function PdfView({
     const viewer = new PDFViewer(options);
     links.setViewer(viewer);
     scripting.setViewer(viewer);
-    words.translate(pages.current!);
+    words.translate(pages.current!).catch((error: Error) => {
+      if (!controller.signal.aborted) setFailed(failure(error, file, t));
+    });
 
     const task = load(file);
     task.onPassword = (answer: (password: string) => void, reason: number) => {
@@ -350,11 +364,8 @@ export default function PdfView({
     if (left) return resume(opened, left);
     const target = heading && opened.marked.find((each) => each.heading.id === heading);
     if (target) void opened.links.goToDestination(target.destination);
-    else if (page) opened.viewer.currentPageNumber = Math.min(page, opened.viewer.pagesCount);
-    if (find) {
-      setQuery(find);
-      search(opened, find, '');
-    }
+    else if (page) turnTo(opened.viewer, page);
+    if (find) search(opened, find, '');
   }, [opened, visit, page, heading, find]);
 
   useEffect(() => {
@@ -427,7 +438,7 @@ export default function PdfView({
     event.preventDefault();
     const wanted = Number(typed?.replace(/\D/g, ''));
     if (opened && wanted >= 1 && wanted <= opened.viewer.pagesCount) {
-      opened.viewer.currentPageNumber = wanted;
+      turnTo(opened.viewer, wanted);
     }
     setTyped(null);
   }

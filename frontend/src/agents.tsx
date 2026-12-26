@@ -131,7 +131,7 @@ export function Agents() {
     mutationFn: (agent: Agent) => deleteJson(`/api/agents/clients/${agent.id}`),
     onSuccess: () => {
       setRemoving(null);
-      queryClient.invalidateQueries({ queryKey: AGENTS });
+      void queryClient.invalidateQueries({ queryKey: AGENTS });
     },
   });
   const make = useMutation({
@@ -141,7 +141,7 @@ export function Agents() {
       setName('');
       setOpen(false);
       setMade(secret);
-      queryClient.invalidateQueries({ queryKey: AGENTS });
+      void queryClient.invalidateQueries({ queryKey: AGENTS });
     },
   });
   const failure = kept.error ?? remove.error ?? make.error;

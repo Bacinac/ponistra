@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 import { Line, Lines, SpaceTile, Tile } from '../machines/Line';
-import { useFormats } from '../machines/parts';
-import { pageOf, type HostLine } from './data';
+import { useFormats } from '../machines/words';
+import { pageOf, type HostLine, useHostSaid } from './data';
 import { Status } from '../controls';
-import { useHostSaid } from './guest';
 
 /** The containers of the hosts together; a host that gave none leaves the sum unknown. */
 export function ContainersTile({ to, hosts }: { to: string; hosts: HostLine[] }) {

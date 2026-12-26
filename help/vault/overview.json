@@ -16,9 +16,9 @@
     "frontend/src/vault/unlock.tsx#UnlockForm": "971387df91bf",
     "frontend/src/vault/page.tsx#Side": "e879dff14324",
     "frontend/src/vault/page.tsx#Items": "0ed1eb05a2ed",
-    "frontend/src/vault/parts.tsx#NewPassword": "62753aa391f6",
-    "frontend/src/vault/parts.tsx#CodeShown": "603b2d52b383",
-    "frontend/src/vault/state.tsx#VaultProvider": "01eedc7cba98",
+    "frontend/src/vault/parts.tsx#NewPassword": "b0b89aaef599",
+    "frontend/src/vault/parts.tsx#CodeShown": "7dd4960cdcdd",
+    "frontend/src/vault/provider.tsx#VaultProvider": "980c9453d447",
     "frontend/src/vault/crypto.ts": "0d02781646ad",
     "frontend/src/vault/settings.tsx#SettingsDialog": "8d2b1293fc16",
     "backend/apps/vault/views.py#vault": "f57dbf410199"

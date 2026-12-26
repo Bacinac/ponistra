@@ -9,7 +9,7 @@
   ],
   "describes": {
     "frontend/src/workspaceEngines.tsx#EngineAccounts": "37e7db1aed90",
-    "frontend/src/workspaceEngines.tsx#shownLimits": "469070d9cf1d",
+    "frontend/src/workspaceEnginesData.ts#shownLimits": "469070d9cf1d",
     "backend/apps/workspace/views.py#engines": "cf2b194aa890",
     "workspace/chats.mjs": "5f64011fd3de",
     "frontend/src/workspaceEngines.tsx#ClaudeAccounts": "06ebb2fbf8ac",

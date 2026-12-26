@@ -1,27 +1,8 @@
 import { Star, StarOff } from 'lucide-react';
-import { useMemo } from 'react';
-import { postJson } from './api';
 import { IconButton } from './controls';
 import { useI18n } from './i18n';
 import { MenuItem } from './menu';
-import { errorMessage, useFavourites, useTreeChange } from './tree';
-
-function useChange() {
-  return useTreeChange(({ nodes, favourite }: { nodes: string[]; favourite: boolean }) =>
-    postJson('/api/nodes/favourites', { nodes, favourite }),
-  );
-}
-
-function useFavouriteIds(): Set<string> {
-  const { data } = useFavourites();
-  return useMemo(() => new Set(data?.children.map((node) => node.id)), [data]);
-}
-
-/** Marking from a menu: the page holds it, as a menu closes before the answer and could not say
-    that it failed. */
-export function useFavouriteMarks() {
-  return { ids: useFavouriteIds(), change: useChange() };
-}
+import { errorMessage, useFavouriteChange, useFavouriteIds, useFavouriteMarks } from './tree';
 
 /** Adds the nodes to the user's favourites; removes them once all of them are. */
 export function FavouriteItem({
@@ -46,7 +27,7 @@ export function FavouriteItem({
 export function FavouriteButton({ id }: { id: string }) {
   const { t } = useI18n();
   const on = useFavouriteIds().has(id);
-  const change = useChange();
+  const change = useFavouriteChange();
   const label = t(on ? 'favourites.remove' : 'favourites.add');
   return (
     <IconButton

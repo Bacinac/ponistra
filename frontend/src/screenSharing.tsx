@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LocalTrack, ScreenShareCaptureOptions } from 'livekit-client';
+import type { LocalTrack } from 'livekit-client';
 import {
   AppWindow,
   Check,
@@ -15,15 +15,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getJson, patchJson } from './api';
 import { useI18n } from './i18n';
@@ -33,18 +25,7 @@ import { Menu, MenuItem, MenuSeparator, MenuSub } from './menu';
 import { errorMessage, nodeHref, useBoards, useFavourites, useRecent } from './tree';
 import { useLinks } from './linksData';
 import { Button, IconButton, Input, OptionButton } from './controls';
-import { SCREEN } from './videoQuality';
-
-export type Surface = 'browser' | 'window' | 'monitor';
-
-/** The kind chosen first in the browser's picker, which still offers the others; a tab shared is
-    swapped for another from that tab's own bar, and the meeting's own tab is never offered. */
-export const sharedAs = (surface: Surface): ScreenShareCaptureOptions => ({
-  ...SCREEN,
-  video: { displaySurface: surface },
-  selfBrowserSurface: 'exclude',
-  surfaceSwitching: 'include',
-});
+import { useFloating, type Surface } from './screenShare';
 
 const CHOSEN: { surface: Surface; label: MessageKey; icon: typeof Globe }[] = [
   { surface: 'browser', label: 'meeting.shareTab', icon: Globe },
@@ -61,44 +42,6 @@ const SURFACES: Record<Surface, MessageKey> = {
 function surfaceOf(track: LocalTrack): Surface {
   const surface = track.mediaStreamTrack.getSettings().displaySurface;
   return surface === 'browser' || surface === 'window' ? surface : 'monitor';
-}
-
-interface Pictured {
-  requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
-  window: Window | null;
-}
-
-function pictured(): Pictured | undefined {
-  return (window as Window & { documentPictureInPicture?: Pictured }).documentPictureInPicture;
-}
-
-/** A window above every other, opened while the screen is shared, which closes with the sharing. */
-export function useFloating(sharing: boolean) {
-  const [floating, setFloating] = useState<Window | null>(null);
-  const open = useCallback(async () => {
-    const picture = pictured();
-    if (!picture) return;
-    let opened: Window;
-    try {
-      opened = await picture.requestWindow({ width: 340, height: 230 });
-    } catch (error) {
-      // Opened only on a press of the user's: the sharing's own press may have run out.
-      if ((error as Error).name === 'NotAllowedError') return;
-      throw error;
-    }
-    for (const style of document.querySelectorAll('link[rel="stylesheet"], style'))
-      opened.document.head.append(style.cloneNode(true));
-    for (const { name, value } of document.documentElement.attributes)
-      opened.document.documentElement.setAttribute(name, value);
-    opened.document.body.className = 'm-0 bg-surface text-ink';
-    opened.addEventListener('pagehide', () => setFloating(null), { once: true });
-    setFloating(opened);
-  }, []);
-  useEffect(() => {
-    if (!sharing) floating?.close();
-  }, [sharing, floating]);
-  useEffect(() => () => pictured()?.window?.close(), []);
-  return { floating, open, can: !!pictured() && !floating };
 }
 
 function Preview({ track, className }: { track: LocalTrack; className: string }) {

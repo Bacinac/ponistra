@@ -18,7 +18,7 @@ import {
 import { listStore } from './forms';
 import { GridClient } from './grids';
 import { historyIn } from './history';
-import { liveView, type Actions } from './Editor';
+import { liveView, type Actions } from './views';
 import { headingNumbers, numbered, writeTally } from './numbering';
 import { schema } from './schema';
 import type { Style, Styling } from './styling';

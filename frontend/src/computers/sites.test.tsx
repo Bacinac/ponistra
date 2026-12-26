@@ -639,7 +639,7 @@ test('the map lays the site out from the internet to its devices, a stranger bec
       m22 = 1;
     },
   );
-  const { laidOut } = await import('./siteMap');
+  const { laidOut } = await import('./siteLayout');
   // Holders are closed until opened, which places what stands on them inside their frames.
   expect(laidOut(MAP as never).nodes.some((each) => each.parentId)).toBe(false);
   const laid = laidOut(MAP as never, new Set(['segment:lan', 'unifi:cc:00:00:00:00:01'])).nodes;
@@ -876,7 +876,7 @@ test('a connected system is saved only once its address, key or site changes', a
 });
 
 test('the main line runs straight from the gateway through the active router along the switches', async () => {
-  const { laidOut } = await import('./siteMap');
+  const { laidOut } = await import('./siteLayout');
   const router = (id: string, role: string) =>
     ({ id, kind: 'machine', name: id, state: 'ok', router: true, role }) as const;
   const gear = (id: string, kind: 'switch' | 'ap') =>
@@ -921,7 +921,7 @@ test('the main line runs straight from the gateway through the active router alo
 });
 
 test('a tree is laid out with its deepest line level and the other children around it', async () => {
-  const { tree } = await import('./siteMap');
+  const { tree } = await import('./siteLayout');
   const card = (id: string, height = 40) => ({ id, width: 200, height });
   const boxes = tree(
     [

@@ -7,7 +7,8 @@ import { AddGrant } from '../access';
 import { Close, Modal } from '../dialogs';
 import { Panel } from '../frame';
 import { useI18n } from '../i18n';
-import { Badge, granteeName, usePeople } from '../people';
+import { granteeName, usePeople } from '../people';
+import { Badge } from '../grantee';
 import { errorMessage, type Grantee, type Role } from '../tree';
 import { fromBase64, sealTo, toBase64 } from './crypto';
 import {
@@ -79,7 +80,7 @@ export function MembersPanel({
     mutationFn: (request: () => Promise<Members | void>) => request(),
     onSuccess: (now) => {
       if (now) queryClient.setQueryData(queryKey, now);
-      else navigate('/vault');
+      else void navigate('/vault');
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: COLLECTIONS });

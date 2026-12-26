@@ -3,10 +3,10 @@ import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { HelpKeyed } from '../helpKey';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { lazily } from '../lazily';
 import { machineLanguage } from '../machines/language';
-import { SEAT_ROUTES } from './Seat';
+import { SEAT_ROUTES } from './routes';
 import './seat.css';
 
 const BuiltInHelp = lazily(() => import('../helpBuiltIn'), 'BuiltInHelp');

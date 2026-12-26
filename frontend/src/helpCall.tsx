@@ -1,8 +1,8 @@
 import { Room, RoomEvent, Track, type Participant, type RemoteTrack } from 'livekit-client';
 import { Mic, MicOff, MonitorUp, PhoneOff, Volume2 } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { postJson } from './api';
-import { keptDevice } from './callChoices';
+import { keptDevice } from './callLook';
 import type { Joining } from './guest';
 import { useI18n } from './i18n';
 import type { Shown } from './MeetingPage';
@@ -177,21 +177,21 @@ export default function HelpCall({ meeting, help }: { meeting: Shown; help: stri
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>('joining');
   const [, redraw] = useReducer((count: number) => count + 1, 0);
-  const helping = useRef<Helping | null>(null);
+  const [helping, setHelping] = useState<Helping | null>(null);
   useEffect(() => {
     // Begun a moment later, so that a mount the page takes back at once (React's strict mode)
     // never opens the bridge: its closing would end the help.
     let made: Helping | null = null;
     const begun = setTimeout(() => {
       made = new Helping(meeting.id, help, setPhase, redraw);
-      helping.current = made;
+      setHelping(made);
     });
     return () => {
       clearTimeout(begun);
       made?.end();
     };
   }, [meeting.id, help]);
-  const room = helping.current?.room;
+  const room = helping?.room;
   const local = room?.localParticipant;
   const status: Record<Phase, string> = {
     joining: t('meeting.help.joining'),
@@ -207,7 +207,7 @@ export default function HelpCall({ meeting, help }: { meeting: Shown; help: stri
       {phase !== 'ended' && (
         <div className="flex flex-wrap justify-center gap-2">
           {phase === 'refused' && (
-            <Button onClick={() => void helping.current?.share()} tone="primary">
+            <Button onClick={() => void helping?.share()} tone="primary">
               <MonitorUp size={16} aria-hidden />
               {t('meeting.help.share')}
             </Button>
@@ -232,7 +232,7 @@ export default function HelpCall({ meeting, help }: { meeting: Shown; help: stri
               {t(local.isMicrophoneEnabled ? 'meeting.micOff' : 'meeting.micOn')}
             </Button>
           )}
-          <Button onClick={() => helping.current?.stopped()} tone="danger">
+          <Button onClick={() => helping?.stopped()} tone="danger">
             <PhoneOff size={16} aria-hidden />
             {t('meeting.help.stop')}
           </Button>

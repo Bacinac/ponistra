@@ -24,9 +24,9 @@ import { useLogout, useSession } from './auth';
 import { MODULES } from './modules';
 import { LANGUAGE_NAMES, LANGUAGES, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { useNewNote } from './notes';
+import { useNewNote } from './notesData';
 import type { Choice, Palette } from './palette';
-import { ACCOUNT, INSTALLATION, useOwnedPages } from './settings';
+import { ACCOUNT, INSTALLATION, useOwnedPages } from './settingsPages';
 import {
   choosePageTheme,
   chooseTheme,

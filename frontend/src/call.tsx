@@ -26,24 +26,18 @@ import {
   VideoOff,
   Volume2,
 } from 'lucide-react';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { postJson } from './api';
-import { Conversation, useMemberTalk, type Talk } from './chat';
-import { useWide } from './frame';
+import { Conversation } from './chat';
+import { type Talk, useMemberTalk } from './chatData';
+import { useWide } from './split';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { AtDoor, type Guesting, type Joining } from './guest';
 import { resound, Shaping, type ShapingState, soundOf, type CallChoices } from './camera';
-import {
-  keepDevice,
-  keptDevice,
-  type Kind,
-  type Look,
-  LookItems,
-  ShapingNotice,
-  useLook,
-} from './callChoices';
+import { LookItems, ShapingNotice } from './callChoices';
+import { keepDevice, keptDevice, type Kind, type Look, useLook } from './callLook';
 import { AddPeople, Rings } from './invite';
 import { CopyLink } from './meeting';
 import { hasScreens, isBeside, toNextScreen } from './meetingWindow';
@@ -51,16 +45,12 @@ import type { Shown } from './MeetingPage';
 import { Menu, MenuChoices, MenuSub } from './menu';
 import { useReachable } from './live';
 import { initials } from './people';
-import { Recordings, useRecording } from './recording';
-import { BoardChanges, hideBoard, showBoard, StagedBoard, useShowing, useStaged } from './stage';
-import {
-  OwnShare,
-  sharedAs,
-  ShareMenu,
-  SharedTabs,
-  type Surface,
-  useFloating,
-} from './screenSharing';
+import { Recordings } from './recording';
+import { useRecording } from './recordingCall';
+import { BoardChanges, StagedBoard } from './stage';
+import { hideBoard, showBoard, useShowing, useStaged } from './staging';
+import { OwnShare, ShareMenu, SharedTabs } from './screenSharing';
+import { sharedAs, type Surface, useFloating } from './screenShare';
 import { useHeldRelease } from './release';
 import { errorMessage } from './tree';
 import { CAMERA, ROOM_VIDEO } from './videoQuality';
@@ -150,18 +140,14 @@ export default function Call({
   const [own, setOwn] = useState<Own | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
   const [stage, setStage] = useState<Stage>('before');
-  const ownRef = useRef(own);
-  ownRef.current = own;
   const look = useLook(!!guest);
   const [notice, setNotice] = useState<ShapingState>({ dropped: null, error: null });
-  const shapingRef = useRef<Shaping | null>(null);
-  shapingRef.current ??= new Shaping(look.choices, look.own, setNotice);
-  const shaping = shapingRef.current;
+  const [shaping] = useState(() => new Shaping(look.choices, look.own, setNotice));
   const chosen = JSON.stringify(look.choices);
   useEffect(() => shaping.choose(JSON.parse(chosen), look.own), [shaping, chosen, look.own]);
 
   // The browser processes the sound of a microphone as it is taken, so a changed choice takes it
-  // anew; one turned on later in the call follows the room's defaults.
+  // anew; one turned on later in the call is taken with the choice as it is then.
   const sound = soundOf(look.choices);
   const heard = JSON.stringify(sound);
   const lastHeard = useRef(heard);
@@ -169,19 +155,22 @@ export default function Call({
     if (lastHeard.current === heard) return;
     lastHeard.current = heard;
     const given: CallChoices = { ...JSON.parse(chosen) };
-    if (room)
-      room.options.audioCaptureDefaults = { ...room.options.audioCaptureDefaults, ...sound };
     const microphone = room
       ? (room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
           LocalAudioTrack | undefined)
-      : ownRef.current?.audio;
+      : own?.audio;
     if (microphone)
       void resound(microphone, given).catch((error: Error) => setNotice({ dropped: null, error }));
   });
 
+  const takeFirst = useEffectEvent(() => taken(look.choices));
+  const release = useEffectEvent(() => {
+    own?.audio?.stop();
+    own?.video?.stop();
+  });
   useEffect(() => {
     let live = true;
-    void taken(look.choices).then((found) => {
+    void takeFirst().then((found) => {
       if (live) setOwn(found);
       else {
         found.audio?.stop();
@@ -190,8 +179,7 @@ export default function Call({
     });
     return () => {
       live = false;
-      ownRef.current?.audio?.stop();
-      ownRef.current?.video?.stop();
+      release();
     };
   }, []);
 
@@ -243,7 +231,7 @@ export default function Call({
   useEffect(() => {
     if (!search.has('answered') || !own || picked.current) return;
     picked.current = true;
-    navigate(location.pathname, { replace: true });
+    void navigate(location.pathname, { replace: true });
     join.mutate();
   }, [location, search, own, join, navigate]);
 
@@ -721,7 +709,9 @@ function Inside({
       <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-line p-3">
         <Switch
           on={local.isMicrophoneEnabled}
-          onClick={() => switched(local.setMicrophoneEnabled(!local.isMicrophoneEnabled))}
+          onClick={() =>
+            switched(local.setMicrophoneEnabled(!local.isMicrophoneEnabled, soundOf(look.choices)))
+          }
           onIcon={Mic}
           offIcon={MicOff}
           onLabel="meeting.micOff"

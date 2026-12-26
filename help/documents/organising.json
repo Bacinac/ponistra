@@ -10,11 +10,11 @@
   ],
   "describes": {
     "frontend/src/files.tsx#FileBrowser": "39184ad0b176",
-    "frontend/src/ponistraFiles.tsx#More": "73ba290b1155",
+    "frontend/src/ponistraFiles.tsx#More": "ed16882f2fc1",
     "frontend/src/dialogs.tsx#MoveDialog": "da237831ed85",
     "frontend/src/dialogs.tsx#CopyDialog": "d185b4dc6396",
     "frontend/src/frame.tsx#FolderTree": "8dd4b41f8f58",
-    "frontend/src/choice.tsx": "0761fc88b7f0",
+    "frontend/src/choice.tsx": "45716eaff892",
     "backend/apps/imports/jobs.py#_copy_done": "3e7011a3b736",
     "backend/apps/documents/views.py#trash": "1aba1d76777f",
     "backend/apps/exports/views.py#nodes_zip": "5a18b304e928"

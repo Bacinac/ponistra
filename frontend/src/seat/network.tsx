@@ -1,24 +1,12 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { Cable, CircleCheck, ExternalLink, Globe, TriangleAlert, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { primaryButton } from '../styles';
-import type { Cause, SeatInterface, SeatNetwork } from '../machines/contract';
-import { EVERY, read } from './api';
+import type { SeatInterface, SeatNetwork } from '../machines/contract';
 import { failure } from './failure';
 import { Page } from './rows';
+import { CAUSES, networkHeading, useStatus } from './seatData';
 import { WifiSection } from './wifi';
-
-const NETWORK = ['seat', 'network'] as const;
-
-export function useStatus() {
-  return useQuery({
-    queryKey: NETWORK,
-    queryFn: () => read<SeatNetwork>('network'),
-    refetchInterval: EVERY,
-    retry: false,
-  });
-}
 
 export function NetworkPage() {
   const { t } = useI18n();
@@ -29,20 +17,6 @@ export function NetworkPage() {
       <WifiSection />
     </Page>
   );
-}
-
-const CAUSES: Record<Cause, [MessageKey, MessageKey?]> = {
-  ok: ['seat.cause.ok'],
-  'not-configured': ['seat.cause.notConfigured', 'seat.cause.notConfigured.text'],
-  'no-link': ['seat.cause.noLink', 'seat.cause.noLink.text'],
-  'no-address': ['seat.cause.noAddress', 'seat.cause.noAddress.text'],
-  'no-dns': ['seat.cause.noDns', 'seat.cause.noDns.text'],
-  portal: ['seat.cause.portal', 'seat.cause.portal.text'],
-  unreachable: ['seat.cause.unreachable', 'seat.cause.unreachable.text'],
-};
-
-export function networkHeading(cause: Cause): MessageKey {
-  return CAUSES[cause]?.[0] ?? 'seat.cause.unknown';
 }
 
 function host(address: string | undefined): string {

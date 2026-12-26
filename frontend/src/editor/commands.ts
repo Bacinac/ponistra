@@ -122,7 +122,7 @@ import type {} from './grids';
 import type { Choice } from '../palette';
 import {} from '../api';
 import { focusSearch } from '../search';
-import { focusNameBox, selectedQuery } from './NameBox';
+import { focusNameBox, selectedQuery } from './nameBoxData';
 import { endsIn, indent, insertBreak, reshape, retype, shortId, textblocks } from './blocks';
 import { clipboardReady, copySelection, cutSelection, pasteInto } from './clipboard';
 import { insertContents } from './contents';

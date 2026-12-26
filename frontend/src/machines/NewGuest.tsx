@@ -13,8 +13,10 @@ import {
   useRecipes,
 } from './api';
 import type { GuestClass, Recipe, RecipeInput } from './contract';
-import { Fact, Facts, Failure, Loaded, useFormats } from './parts';
-import { changeOf, draftOf, ResourceFields } from './Resources';
+import { Fact, Facts, Failure, Loaded } from './parts';
+import { useFormats } from './words';
+import { ResourceFields } from './Resources';
+import { changeOf, draftOf } from './drafts';
 import { Button, Input, Select, Tile } from '../controls';
 import { LAN, VlanField } from './GuestNetwork';
 

@@ -6,7 +6,8 @@ import { Unfold } from './headed';
 import { Records } from './memoryRecords';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { codeText, errorMessage, Failure } from './tree';
+import { codeText, errorMessage } from './tree';
+import { Failure } from './treeParts';
 import { Button, Check } from './controls';
 
 type FindingKind =
@@ -75,7 +76,6 @@ interface Asked {
 }
 
 const MEMORY = ['memory', 'overview'];
-const WAITING = ['memory', 'waiting'];
 
 const KINDS: Record<ProposalKind, MessageKey> = {
   state: 'memory.kind.state',
@@ -129,16 +129,6 @@ function useStoreName(overview: Overview, names: Names) {
 function useRefresh() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ['memory'] });
-}
-
-/** How many proposals wait, beside the Memory tab of the page of code. */
-export function useMemoryWaiting(): number {
-  const query = useQuery({
-    queryKey: WAITING,
-    queryFn: () => getJson<{ count: number }>('/api/memory/waiting'),
-    retry: false,
-  });
-  return query.data?.count ?? 0;
 }
 
 function Diff({ lines }: { lines: Changed[] }) {

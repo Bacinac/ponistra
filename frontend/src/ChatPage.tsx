@@ -1,16 +1,9 @@
 import { BookUser, Video } from 'lucide-react';
 import { Navigate, NavLink, useParams } from 'react-router';
-import {
-  Channels,
-  ConversationPage,
-  Conversations,
-  NewConversation,
-  lastConversation,
-  nameOf,
-  useShown,
-  useSummary,
-} from './chat';
-import { Frame, useWide } from './frame';
+import { Channels, ConversationPage, Conversations, NewConversation } from './chat';
+import { lastConversation, nameOf, useShown, useSummary } from './chatData';
+import { Frame } from './frame';
+import { useWide } from './split';
 import { useI18n } from './i18n';
 import { useLive } from './live';
 import { useMeetingWindow } from './meetingWindow';

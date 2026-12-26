@@ -6,11 +6,11 @@
     "chat.files"
   ],
   "describes": {
-    "frontend/src/chatFiles.tsx#useAttachments": "683258115992",
-    "frontend/src/chatFiles.tsx#dropTarget": "3b039211dd65",
+    "frontend/src/chatAttachments.ts#useAttachments": "683258115992",
+    "frontend/src/chatAttachments.ts#dropTarget": "f092c5192c62",
     "frontend/src/chatFiles.tsx#AttachButton": "ca01d403765d",
     "frontend/src/chatFiles.tsx#Card": "3a3e65b77994",
-    "frontend/src/chatFiles.tsx#FileView": "9c006d5aeaf4",
+    "frontend/src/chatFiles.tsx#FileView": "6de3c7599bf9",
     "frontend/src/dialogs.tsx#FilePickDialog": "4afa432d5aac",
     "backend/apps/chat/attaching.py": "70d292881d43",
     "backend/apps/chat/files.py": "c88e4a42f9b0",

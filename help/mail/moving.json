@@ -11,6 +11,6 @@
     "backend/apps/mail/moving.py": "7fbf527a82e5",
     "backend/apps/mail/jobs.py": "ea54930b6928",
     "frontend/src/mailMove.tsx#MoveMailDialog": "03d00e7e92ed",
-    "frontend/src/mailMove.tsx#movesInto": "9707c0f4db3e"
+    "frontend/src/mailData.ts#movesInto": "d189e0d99d0e"
   }
 }

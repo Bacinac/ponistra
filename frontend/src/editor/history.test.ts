@@ -27,12 +27,12 @@ describe("an editor's history", () => {
     expect([history.canUndo(), history.canRedo()]).toEqual([true, false]);
 
     history.undo();
-    expect([undo.mock.calls, text.toString()]).toEqual([[['t1', expect.any(Y.Doc)]], 'a']);
+    expect([undo.mock.calls, text.toJSON()]).toEqual([[['t1', expect.any(Y.Doc)]], 'a']);
     history.undo();
-    expect([text.toString(), history.canUndo(), history.canRedo()]).toEqual(['', false, true]);
+    expect([text.toJSON(), history.canUndo(), history.canRedo()]).toEqual(['', false, true]);
 
     history.redo();
-    expect(text.toString()).toBe('a');
+    expect(text.toJSON()).toBe('a');
     history.redo();
     expect(undo.mock.calls.at(-1)![0]).toBe('-t1');
     expect([history.canUndo(), history.canRedo()]).toEqual([true, false]);
@@ -46,7 +46,7 @@ describe("an editor's history", () => {
       history.wrote('t2');
     });
     history.undo();
-    expect(text.toString()).toBe('');
+    expect(text.toJSON()).toBe('');
     expect(undo.mock.calls.map(([token]) => token)).toEqual(['t2', 't1']);
     expect(history.canUndo()).toBe(false);
   });
@@ -58,11 +58,11 @@ describe("an editor's history", () => {
     text.insert(1, 'b');
     history.into(entry, () => text.insert(2, 'c'));
     history.undo();
-    expect(text.toString()).toBe('ab');
+    expect(text.toJSON()).toBe('ab');
     history.undo();
-    expect(text.toString()).toBe('a');
+    expect(text.toJSON()).toBe('a');
     history.undo();
-    expect([text.toString(), history.canUndo()]).toEqual(['', false]);
+    expect([text.toJSON(), history.canUndo()]).toEqual(['', false]);
   });
 
   it('forgets what was taken back once something else changes, and tells who listens', () => {

@@ -1,7 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { unavailable } from './api';
-import { Due, LoginForm, SetupForm, useSession } from './auth';
+import { useSession } from './auth';
+import { Due, LoginForm, SetupForm } from './authForms';
 import { forgetDoor, rememberedDoor } from './door';
 import { Loading, Lobby, Shell } from './frame';
 import { START } from './linksWindow';
@@ -11,22 +12,14 @@ import { useFollowed } from './followed';
 import { useI18n } from './i18n';
 import { useThemeAt } from './theme';
 import { lazily } from './lazily';
-import { usePushBridge } from './notifications';
-import { JobBar } from './jobs';
-import {
-  Claim,
-  isAlone,
-  LaunchesElsewhere,
-  OpenedPage,
-  opener,
-  OpenerLaunches,
-  ToMain,
-  useSignedOutLaunch,
-} from './launch';
+import { usePushBridge } from './push';
+import { JobBar } from './JobBar';
+import { Claim, LaunchesElsewhere, OpenedPage, OpenerLaunches, ToMain } from './launch';
+import { isAlone, opener, useSignedOutLaunch } from './launchData';
 import { recoverFromCrash, takeNewRelease } from './release';
 import { Ringing } from './ringing';
 import { errorMessage, nodeHref } from './tree';
-import { VaultProvider } from './vault/state';
+import { VaultProvider } from './vault/provider';
 import { Button, Status } from './controls';
 
 const AiPage = lazily(() => import('./ai'), 'AiPage');
@@ -187,7 +180,7 @@ export default function App() {
   useEffect(takeNewRelease, [pathname]);
 
   useEffect(() => {
-    if (unprintable) void import('./PrintPage').then(({ unprinted }) => unprinted());
+    if (unprintable) void import('./printing').then(({ unprinted }) => unprinted());
   }, [unprintable]);
 
   if (pathname === '/connect') return <ConnectPage />;

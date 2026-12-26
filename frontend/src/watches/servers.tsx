@@ -6,17 +6,18 @@ import { Folded, Headed } from '../headed';
 import { isMessageKey, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { Status, TabLinks, Wide } from '../controls';
-import { stateWord } from '../machines/Disks';
-import { FaultCount, Line, SpaceTile, Tile, type Said } from '../machines/Line';
+import { FaultCount, Line, SpaceTile, Tile } from '../machines/Line';
 import { Load } from '../machines/Load';
-import { amount, Fact, Facts, Space, SpaceHead, table, useFormats } from '../machines/parts';
+import { amount, Fact, Facts, Space, SpaceHead, table } from '../machines/parts';
+import { useFormats, stateWord } from '../machines/words';
 import { FilesystemTable } from '../machines/Storage';
 import { sideRow } from '../styles';
 import {
   lasting,
   useMade,
+  hrefOf,
   useSaid,
-  useWatchSaid,
+  useServerSaid,
   useWatch,
   watchError,
   type Docker,
@@ -28,37 +29,6 @@ import { Listening, ServerActions } from './commands';
 import { ServerFaults } from './faults';
 import { NameField, RenameDialog, Submit } from './form';
 import { Copied, Outages, WatchHead } from './parts';
-
-export { useServers } from './data';
-
-export const hrefOf = (server: Server) => `/computers/servers/${server.id}`;
-
-/** A server's state with its words: a watch's, critical while one of its faults is, with its
- * system and when it was last heard from. */
-export function useServerSaid() {
-  const { t, formatDate } = useI18n();
-  const watchSaid = useWatchSaid();
-  const said = useSaid();
-  return (server: Server): Said => {
-    const now = watchSaid(server);
-    const critical =
-      !server.paused &&
-      server.state === 'up' &&
-      server.faults.filter((each) => each.severity === 'critical');
-    const words = [
-      critical && critical.length
-        ? critical.map((each) => said(each.kind, each.detail, each.name)).join(' · ')
-        : now.label,
-      server.state === 'up'
-        ? server.report?.system
-        : server.heard_at && `${t('computers.seen')} ${formatDate(server.heard_at)}`,
-    ];
-    return {
-      state: critical && critical.length ? 'critical' : now.state,
-      label: words.filter(Boolean).join(' · '),
-    };
-  };
-}
 
 /** What is wrong with a server without Ponistra OS that is watched and up: its faults, each in its
  * words; one down says so by its state. */

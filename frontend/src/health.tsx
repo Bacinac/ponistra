@@ -194,9 +194,10 @@ function kitText(kit: Kit, heading: string, keep: string): string {
 
 function KitDialog({ kit, onClose }: { kit: Kit; onClose: () => void }) {
   const { t, formatDay } = useI18n();
+  const [today] = useState(() => new Date());
   const text = kitText(
     kit,
-    `Ponistra – ${t('health.kit.title')} – ${location.host} – ${formatDay(new Date())}`,
+    `Ponistra – ${t('health.kit.title')} – ${location.host} – ${formatDay(today)}`,
     t('health.kit.keep'),
   );
   const save = () => {
@@ -587,6 +588,7 @@ function Report({ health }: { health: Health }) {
             rows={SERVICES.filter((service) => service in health.services).map((service) => [
               t(`health.service.${service}`),
               <Verdict
+                key={service}
                 ok={health.services[service] === true}
                 good="health.answers"
                 bad="health.silent"

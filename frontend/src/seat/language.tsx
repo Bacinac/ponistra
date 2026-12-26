@@ -1,10 +1,10 @@
 import { isMessageKey, languageName, useI18n } from '../i18n';
 import type { Locale } from '../machines/contract';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting, usePerson } from './seatData';
 import { Problem } from '../machines/parts';
 import { Headed } from '../headed';
 import { RepeatSettings } from './input';
-import { usePerson } from './person';
 import { Picker } from '../dialogs';
 
 const LOCALE = ['seat', 'locale'] as const;

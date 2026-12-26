@@ -1,6 +1,7 @@
 import { getJson, postJson, upload } from './api';
 import type { Opened, Written } from './codeEditor';
-import { segment, type FileEntry, type FileSource, type FileStat } from './files';
+import { type FileEntry, type FileSource, type FileStat } from './files';
+import { segment } from './filesData';
 import { runJob } from './jobs';
 
 const asked = (folder: string, path: string, more: Record<string, string> = {}) =>

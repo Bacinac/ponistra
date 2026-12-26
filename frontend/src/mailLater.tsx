@@ -3,14 +3,14 @@ import { CalendarClock, Clock, Pencil, RotateCw, Send, Trash2 } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { deleteJson, getJson, patchJson } from './api';
-import { UNSENT, type Unsent } from './compose';
+import { UNSENT, type Unsent, inBox, type Person, person, useBox } from './mailData';
 import { RowOpener, Status } from './controls';
 import { ConfirmDialog } from './dialogs';
 import { useI18n } from './i18n';
 import { dequeue, queue, queued, type Queued, subscribeKeeping, subscribeQueue } from './kept';
 import { useReachable } from './live';
-import { inBox, type Person, person, useBox } from './mailData';
-import { ChoiceList, useChoice, type ChoiceRow, type RowAction } from './choice';
+import { ChoiceList, type ChoiceRow, type RowAction } from './choice';
+import { useChoice } from './choosing';
 import { sideRow } from './styles';
 import { codeText, errorMessage } from './tree';
 import { WhenDialog } from './when';

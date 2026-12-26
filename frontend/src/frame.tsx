@@ -39,7 +39,6 @@ import {
   useMemo,
   useState,
   Suspense,
-  useSyncExternalStore,
   type ComponentType,
   type CSSProperties,
   type Dispatch,
@@ -51,7 +50,8 @@ import {
 import { createPortal } from 'react-dom';
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router';
 import { AboutDialog, VersionButton } from './about';
-import { HelpButton, useHelpKey } from './helpKey';
+import { HelpButton } from './helpKey';
+import { useHelpKey } from './helpOpen';
 import { ApiError, patchJson } from './api';
 import { dayOf, linkOf, nextOf, untilText, useNow, useWindow } from './calendarData';
 import { useLogout, useSession, useVisitor } from './auth';
@@ -59,28 +59,30 @@ import { Brand, BrandIcon } from './Brand';
 import { endDrag, refuseStrayFiles, startDrag, useDropTarget } from './drag';
 import { LANGUAGE_NAMES, LANGUAGES, useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { closeOpened, Launches, LaunchesElsewhere, signInToSave } from './launch';
+import { Launches, LaunchesElsewhere } from './launch';
+import { closeOpened, signInToSave } from './launchData';
 import { useFollowed } from './followed';
 import { useLive, waitingIn } from './live';
 import { JoinLink } from './meeting';
 import { MoveDialog, NameDialog } from './dialogs';
 import { ActionsMenu, ContextMenuArea, MenuChoices, MenuItem, MenuSub } from './menu';
 import { plainClick, useMenuPress } from './press';
-import { useNoteShortcut } from './notes';
+import { useNoteShortcut } from './notesData';
 import { initials } from './people';
-import { PaletteProvider } from './palette';
+import { CurrentPalette, ProvidePalette, type Palette } from './palette';
 import { useKeeper } from './offline';
-import { SearchBox, type PageFilter } from './search';
+import { SearchBox, type PageFilter } from './searchParts';
 import { VoiceButton } from './voice';
 import { useGoToProjects } from './workspace';
 import { useHasComputers } from './computers/data';
-import { desktopPaths, useDesktop, useDesktopPins } from './desktop';
+import { desktopPaths, useDesktop, useDesktopPins, WindowTabs } from './desktop';
 import type { Tabs } from './filesPage';
 import { MODULES, type Module } from './modules';
 import { openLinks } from './linksWindow';
 import { lazily } from './lazily';
 import { PLACES } from './places';
-import { Splitter, useWidth, type Column } from './split';
+import { FOLDERS, useWide, useWidth, WIDE, type Column } from './split';
+import { Splitter } from './splitter';
 import {
   choosePageTheme,
   chooseTheme,
@@ -93,10 +95,8 @@ import {
 import { Button, IconButton, Segmented } from './controls';
 import { button, menu, menuItem, overlay, primaryButton, sideRow, TOUCH_SQUARE } from './styles';
 import {
-  Breadcrumbs,
   covers,
   errorMessage,
-  Failure,
   groupHref,
   nodeHref,
   useCompany,
@@ -112,29 +112,17 @@ import {
   type TreeNode,
   useBoards,
 } from './tree';
+import { Breadcrumbs, Failure } from './treeParts';
 import { useTitle } from './title';
-import { UploadProvider, useUploads, type Picked } from './upload';
+import { UploadContext, useUploading, useUploads, type Picked } from './upload';
 import { useAccounts } from './mailData';
 
 type Expansion = [Record<string, boolean>, Dispatch<SetStateAction<Record<string, boolean>>>];
 
-const WIDE = '(min-width: 768px)';
-export const FOLDERS: Column = { name: 'folders', initial: 256, min: 192, max: 448 };
 /** The separator beside the side column, wherever that column stands. */
 export const SIDE_SEPARATOR =
   'w-2 [&>span]:bg-line hover:[&>span]:bg-control active:[&>span]:bg-accent';
 const PANEL: Column = { name: 'panel', initial: 320, min: 256, max: 640 };
-
-function onWide(change: () => void) {
-  const query = matchMedia(WIDE);
-  query.addEventListener('change', change);
-  return () => query.removeEventListener('change', change);
-}
-
-/** Whether the shell has its side column, Tailwind's `md`: below it the column is the drawer. */
-export function useWide(): boolean {
-  return useSyncExternalStore(onWide, () => matchMedia(WIDE).matches);
-}
 
 const ExpansionContext = createContext<Expansion | null>(null);
 
@@ -297,6 +285,7 @@ export function TreeRow<T>({
         {...source.drop?.(row)}
         className="flex-1"
       >
+        {/* oxlint-disable-next-line react/static-components -- every source's icon() returns a module-level lucide icon, none is made during render */}
         <Icon size={16} aria-hidden className="shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate">{source.label(row)}</span>
         {count > 0 && <span className="text-xs tabular-nums">{formatNumber(count)}</span>}
@@ -572,7 +561,7 @@ const COLLECTIONS: { to: string; end: boolean; icon: LucideIcon; label: MessageK
   { to: '/vault', end: false, icon: Vault, label: 'vault.title' },
 ];
 
-const FilesGroups = lazily(() => import('./filesTree'), 'FilesGroups');
+const FilesGroups = lazily(() => import('./filesGroups'), 'FilesGroups');
 
 const FAVOURITES = { to: '/favourites', icon: Star, label: 'favourites.title' } as const;
 const COMPANY = { to: '/company', icon: Building2, label: 'tree.company' } as const;
@@ -1034,7 +1023,7 @@ function same(a: Chrome, b: Chrome): boolean {
 }
 
 /** The settings of the installation keep their addresses; the settings column lists them. */
-export const INSTALLATION_PATHS = [
+const INSTALLATION_PATHS = [
   '/admin',
   '/users',
   '/resources',
@@ -1250,7 +1239,19 @@ function Member() {
   return null;
 }
 
-export const WindowTabs = createContext<[Tabs, Dispatch<SetStateAction<Tabs>>] | null>(null);
+function PaletteProvider({ children }: { children: ReactNode }) {
+  const [palette, setPalette] = useState<Palette | null>(null);
+  const provide = useCallback((next: Palette | null) => setPalette(() => next), []);
+  return (
+    <ProvidePalette value={provide}>
+      <CurrentPalette value={palette}>{children}</CurrentPalette>
+    </ProvidePalette>
+  );
+}
+
+function UploadProvider({ children }: { children: ReactNode }) {
+  return <UploadContext value={useUploading()}>{children}</UploadContext>;
+}
 
 function DesktopTabs({ children }: { children: ReactNode }) {
   const tabs = useState<Tabs>({ tabs: [], current: 0 });

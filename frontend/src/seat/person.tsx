@@ -3,19 +3,16 @@ import { Lock, LogOut, Settings, UserRound, UsersRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import inverse from '../assets/brand/logo-inverse.svg';
-import { Clock, Wallpaper, useAppearance } from './appearance';
+import { Clock, Wallpaper } from './appearance';
 import { useI18n } from '../i18n';
-import type { PersonState } from '../machines/contract';
 import { act, SeatError } from './api';
 import { failure } from './failure';
-import { networkHeading, useStatus } from './network';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread } from './rows';
+import { networkHeading, useAction, useAppearance, usePerson, useStatus } from './seatData';
 import { Problem } from '../machines/parts';
 import { Button, IconButton, Input } from '../controls';
 
 const PERSON = ['seat', 'person'] as const;
-
-export const usePerson = () => useSetting<PersonState>('person');
 
 export function SignIn({ guest }: { guest?: boolean }) {
   const { t } = useI18n();

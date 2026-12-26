@@ -1,6 +1,7 @@
 import { Link2, Pencil, Play, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, type ChoiceRow, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Cancel, ConfirmDialog, Labelled, Modal } from '../dialogs';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
@@ -22,7 +23,8 @@ import {
   type Offered,
 } from './api';
 import type { Standby, StandbyCopy, StandbyMode, Target } from './contract';
-import { Fact, Facts, Failure, Loaded, Problem, table, useFormats } from './parts';
+import { Fact, Facts, Failure, Loaded, Problem, table } from './parts';
+import { useFormats } from './words';
 import { Button, IconButton, Input, Select, Status, TextLink, Wide } from '../controls';
 import { shown } from './names';
 

@@ -6,10 +6,10 @@ import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
 import { datasetPath, useBackup, useDatasets, useRenamed } from './api';
 import type { BackupStatus } from './contract';
-import { when } from './Backups';
 import { paired, titled, type Named, type Paired } from './names';
 import { Rename } from './Rename';
-import { amount, Loaded, Space, SpaceHead, table, useFormats } from './parts';
+import { amount, Loaded, Space, SpaceHead, table } from './parts';
+import { useFormats, when } from './words';
 import { Status, Wide } from '../controls';
 
 /** A dataset's last copy: when it succeeded, or why the last try did not. */

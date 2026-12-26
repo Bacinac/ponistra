@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HardDriveDownload, LogOut, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { deleteJson, getJson } from './api';
+import { deviceName } from './deviceNames';
 import { Close, Modal } from './dialogs';
 import { useI18n } from './i18n';
 import { useKeepDevice, useKeeping, usePass } from './offline';
@@ -18,31 +19,6 @@ interface Device {
   current: boolean;
   /** It keeps documents to work without the network (D45). */
   offline: boolean;
-}
-
-const BROWSERS: [RegExp, string][] = [
-  [/Edg(A|iOS)?\//, 'Edge'],
-  [/OPR\//, 'Opera'],
-  [/Firefox\/|FxiOS\//, 'Firefox'],
-  [/Chrome\/|CriOS\//, 'Chrome'],
-  [/Safari\//, 'Safari'],
-];
-
-// Android's agent names Linux too, and an iPad's may name a Mac.
-const SYSTEMS: [RegExp, string][] = [
-  [/Android/, 'Android'],
-  [/iPhone|iPad|iOS/, 'iOS'],
-  [/Windows/, 'Windows'],
-  [/CrOS/, 'ChromeOS'],
-  [/Mac OS X|Macintosh/, 'macOS'],
-  [/Linux/, 'Linux'],
-];
-
-/** The browser and the system a user agent names, as people know them. */
-export function deviceName(agent: string): string | null {
-  const browser = BROWSERS.find(([pattern]) => pattern.test(agent))?.[1];
-  const system = SYSTEMS.find(([pattern]) => pattern.test(agent))?.[1];
-  return [browser, system].filter(Boolean).join(' · ') || null;
 }
 
 const cell = 'px-2 py-2';

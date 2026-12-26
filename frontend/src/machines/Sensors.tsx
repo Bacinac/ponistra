@@ -4,7 +4,8 @@ import { useI18n } from '../i18n';
 import { useHardware, useHistory } from './api';
 import type { HardwareState } from './contract';
 import { Plot, Swatch } from './Chart';
-import { Meter, table, useFormats } from './parts';
+import { Meter, table } from './parts';
+import { useFormats } from './words';
 import { Ups } from './Ups';
 
 type Temperature = HardwareState['temperatures'][number];

@@ -1,6 +1,6 @@
 import { Eraser } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate } from 'react-router';
 import { useSession } from '../auth';
 import { ConfirmDialog } from '../dialogs';
 import { formatSpace } from '../explorer';
@@ -12,7 +12,6 @@ import { PageHead } from '../pageHead';
 import { BackLink, Button, Tabs } from '../controls';
 import {
   dockerError,
-  guestHost,
   isGuestHost,
   KINDS,
   pageOf,
@@ -20,6 +19,7 @@ import {
   removeHeld,
   useDockerChange,
   useHeld,
+  useHostParam,
   usePrunable,
   useReached,
   type Held,
@@ -130,12 +130,6 @@ function Prunes({
       ))}
     </div>
   );
-}
-
-/** The host a page's address names. */
-export function useHostParam() {
-  const { location, computer, guest } = useParams();
-  return computer && guest ? guestHost(computer, guest) : (location ?? '');
 }
 
 /** A Docker host as a whole (D55): its load, its containers by stack, and its images, volumes and

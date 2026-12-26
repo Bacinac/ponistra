@@ -1,7 +1,7 @@
 import type { HostLine } from '../containers/data';
 import type { Server } from '../watches/data';
 import type { Computer, Listed } from './data';
-import { workstation } from './taskbar';
+import { workstation } from './data';
 
 /** The rows as the person put them, those not yet placed after them by name. */
 function inOrder<T>(

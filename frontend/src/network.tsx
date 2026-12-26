@@ -99,7 +99,12 @@ function NetworkView({ network }: { network: Network }) {
             [t('network.address'), network.address ?? t('network.unknown')],
             [
               `UDP ${udp}, TCP ${tcp}`,
-              <Verdict ok={network.reached} good="network.reached" bad="network.unreached" />,
+              <Verdict
+                key="reached"
+                ok={network.reached}
+                good="network.reached"
+                bad="network.unreached"
+              />,
             ],
             [t('network.relay'), network.relay || t('network.noRelay')],
           ]}

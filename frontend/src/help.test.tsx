@@ -28,7 +28,7 @@ function help() {
 
 test('the help lists its sections and opens an article', async () => {
   help();
-  const { user, settled } = await open('/help');
+  const { user, settled } = open('/help');
   await settled();
   expect(await screen.findByText('Popis i poruka.')).toBeTruthy();
   await user.click(screen.getAllByRole('link', { name: 'Čitanje pošte' })[0]!);
@@ -41,27 +41,27 @@ test('the help lists its sections and opens an article', async () => {
 
 test('a link in an article stays in the application', async () => {
   help();
-  const { user, router } = await open('/help/mail/reading');
+  const { user, router } = open('/help/mail/reading');
   await user.click(await screen.findByRole('link', { name: 'Pošti' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/mail'));
 });
 
 test('from a screen the help opens on the article about it', async () => {
   help();
-  const { router } = await open('/help?from=%2Fmail%2Finbox');
+  const { router } = open('/help?from=%2Fmail%2Finbox');
   await waitFor(() => expect(router.state.location.pathname).toBe('/help/mail/reading'));
 });
 
 test('from a screen without an article the help opens on its contents', async () => {
   help();
-  const { router } = await open('/help?from=%2Ftrash');
+  const { router } = open('/help?from=%2Ftrash');
   await waitFor(() => expect(router.state.location.search).toBe(''));
   expect(router.state.location.pathname).toBe('/help');
 });
 
 test('F1 opens the help from any page', async () => {
   help();
-  const { user, router } = await open('/help/mail/reading');
+  const { user, router } = open('/help/mail/reading');
   await screen.findByRole('link', { name: 'Pošti' });
   await user.keyboard('{F1}');
   await waitFor(() => expect(router.state.location.pathname).toBe('/help'));
@@ -69,7 +69,7 @@ test('F1 opens the help from any page', async () => {
 
 test('the header opens the help from any page', async () => {
   help();
-  const { user, router } = await open('/help/mail/reading');
+  const { user, router } = open('/help/mail/reading');
   await screen.findByRole('link', { name: 'Pošti' });
   await user.click(screen.getByRole('button', { name: 'Pomoć' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/help'));

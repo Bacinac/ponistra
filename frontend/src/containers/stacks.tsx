@@ -14,12 +14,12 @@ import { Unfold } from '../headed';
 import { useI18n } from '../i18n';
 import { Line, Lines, Tile } from '../machines/Line';
 import { shown } from '../machines/names';
-import { useFormats } from '../machines/parts';
+import { useFormats } from '../machines/words';
 import { Rename } from '../machines/Rename';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
 import { IconButton } from '../controls';
-import { Opened, useContainerSaid, VERB_ICONS, type Open } from './aside';
+import { Opened, type Open } from './aside';
 import { Doors } from './doors';
 import {
   act,
@@ -34,6 +34,8 @@ import {
   type Container,
   type Project,
   type Usage,
+  useContainerSaid,
+  VERB_ICONS,
 } from './data';
 
 function Action({

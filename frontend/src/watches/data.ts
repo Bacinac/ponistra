@@ -296,3 +296,32 @@ export function lasting(seconds: number): string {
     .map(([count, unit]) => `${count} ${unit}`)
     .join(' ');
 }
+
+export const hrefOf = (server: Server) => `/computers/servers/${server.id}`;
+
+/** A server's state with its words: a watch's, critical while one of its faults is, with its
+ * system and when it was last heard from. */
+export function useServerSaid() {
+  const { t, formatDate } = useI18n();
+  const watchSaid = useWatchSaid();
+  const said = useSaid();
+  return (server: Server): Said => {
+    const now = watchSaid(server);
+    const critical =
+      !server.paused &&
+      server.state === 'up' &&
+      server.faults.filter((each) => each.severity === 'critical');
+    const words = [
+      critical && critical.length
+        ? critical.map((each) => said(each.kind, each.detail, each.name)).join(' · ')
+        : now.label,
+      server.state === 'up'
+        ? server.report?.system
+        : server.heard_at && `${t('computers.seen')} ${formatDate(server.heard_at)}`,
+    ];
+    return {
+      state: critical && critical.length ? 'critical' : now.state,
+      label: words.filter(Boolean).join(' · '),
+    };
+  };
+}

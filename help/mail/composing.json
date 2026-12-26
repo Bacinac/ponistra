@@ -10,11 +10,11 @@
     "mail.wrote"
   ],
   "describes": {
-    "frontend/src/compose.tsx#ComposeForm": "498de8f39af0",
+    "frontend/src/compose.tsx#ComposeForm": "04f190d132a0",
     "frontend/src/compose.tsx#Answer": "bf398d4aff07",
     "frontend/src/compose.tsx#Resume": "b943bc45d1e8",
     "frontend/src/recipients.tsx#Recipients": "15f689a26ff5",
-    "frontend/src/MailEditor.tsx#MailEditor": "34704f7b6cb2",
+    "frontend/src/MailEditor.tsx#MailEditor": "916652cb585e",
     "frontend/src/mail.tsx#UnsentList": "e5c0adcb4480",
     "backend/apps/mail/views.py#sent": "6d993cdce365",
     "backend/apps/mail/views.py#sender": "95e60310f38c",

@@ -5,9 +5,10 @@ import { ConfirmDialog } from '../dialogs';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/hr';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
-import { PageHead, runActions, RunButtons } from '../pageHead';
+import { PageHead, RunButtons } from '../pageHead';
+import { runActions } from '../runActions';
 import { button } from '../styles';
-import { GuestBackup, useKeeps } from './Backups';
+import { GuestBackup } from './Backups';
 import {
   foreign,
   guestClass,
@@ -31,11 +32,13 @@ import { GuestNetwork } from './GuestNetwork';
 import { GuestSettings, UpdatesState } from './GuestSettings';
 import { GuestStorage } from './GuestStorage';
 import { GuestRename, GuestStatus } from './Guests';
-import { Load, guestPoints } from './Load';
+import { Load } from './Load';
+import { guestPoints } from './points';
 import { shown } from './names';
-import { Fact, Facts, Failure, Loaded, Problem, useFormats, useGuestWords } from './parts';
+import { Fact, Facts, Failure, Loaded, Problem } from './parts';
+import { useFormats, useGuestWords, useKeeps, useProcessors } from './words';
 import { PressureHistory, Sampled } from './Pressure';
-import { MemoryUsed, Outdated, useProcessors } from './Resources';
+import { MemoryUsed, Outdated } from './Resources';
 import { useSlots } from './slots';
 import { Snapshots } from './Snapshots';
 import { GuestStandby } from './Standby';

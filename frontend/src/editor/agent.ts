@@ -1,4 +1,4 @@
-import { createContext, useContext, type RefObject } from 'react';
+import { createContext, useContext } from 'react';
 import { getJson } from '../api';
 import type { Run } from './runs';
 
@@ -18,10 +18,12 @@ export interface Conversation {
 export type Asker = (request: string, thread: string, started: () => void) => void;
 
 /** The agent beside the document: the page opens its panel, and the editor of the tab shown
- * sends the panel's requests, once it can. */
+ * sends the panel's requests, once it can: it hands what sends them to `asks`, and takes it back
+ * with null. */
 export interface Agent {
   open: () => void;
-  asker: RefObject<Asker | null>;
+  asker: Asker | null;
+  asks: (asker: Asker | null) => void;
 }
 
 export const AgentContext = createContext<Agent | null>(null);

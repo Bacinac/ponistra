@@ -1,9 +1,10 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+// oxlint-disable-next-line import/default -- a Vite `?url` import gives the asset's address as its default; the rule resolves the bare .mjs, which has none
 import sandboxSource from 'pdfjs-dist/build/pdf.sandbox.min.mjs?url';
 import type { EventBus } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import type * as Y from 'yjs';
 import type { MessageKey } from '../i18n/hr';
-import type { FileRoom } from './Notes';
+import type { FileRoom } from './fileRoom';
 import { OWN } from './notes';
 
 /** A field's value as the file's room keeps it and the backend writes it into the file's copies
@@ -45,6 +46,12 @@ export interface FieldObject {
   multipleSelection?: boolean;
 }
 
+/** A field's value from pdf.js, which holds only text, numbers and states, as text. */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+}
+
 export function fieldsOf(objects: Map<string, FieldObject[]> | null): Map<string, Field> {
   const fields = new Map<string, Field>();
   for (const [name, all] of objects ?? []) {
@@ -61,8 +68,8 @@ export function fieldsOf(objects: Map<string, FieldObject[]> | null): Map<string
         : many
           ? value == null
             ? []
-            : [String(value)]
-          : String(value ?? '');
+            : [textOf(value)]
+          : textOf(value);
     const widgets = own.map(({ id, exportValues }) => ({
       id,
       on: typeof exportValues === 'string' ? exportValues : null,
@@ -98,7 +105,7 @@ export function filledFrom(
 ): Filled {
   if (field.kind === 'text') {
     const typed = 'value' in touched;
-    const value = typed ? String(touched.value ?? '') : (before.value as string);
+    const value = typed ? textOf(touched.value) : (before.value as string);
     const shown =
       'shown' in touched ? (touched.shown ?? undefined) : typed ? undefined : before.shown;
     return shown === undefined ? { value } : { value, shown };
@@ -111,10 +118,10 @@ export function filledFrom(
   }
   const value = 'value' in touched ? touched.value : kept(touched.id);
   const chosen = Array.isArray(value)
-    ? value.map(String)
+    ? value.map(textOf)
     : value == null || value === ''
       ? []
-      : [String(value)];
+      : [textOf(value)];
   return { value: field.many ? chosen : (chosen[0] ?? '') };
 }
 
@@ -205,6 +212,8 @@ const SETTLED = 'settled fields';
 const WIDGET = 20;
 /** A widget whose action leads somewhere pdf.js goes. */
 const LEADS = ['url', 'dest', 'action', 'resetForm', 'setOCGState', 'attachment', 'actions'];
+/** What a script sends back of the widget being typed into, which is already on the screen. */
+const TYPING = new Set(['value', 'formattedValue', 'selRange', 'focus']);
 
 /** The file's form filled in its room: pdf.js draws its fields over the pages and keeps what is
  * typed in its annotation storage, which this keeps in step with the room both ways, and runs the
@@ -390,7 +399,7 @@ export class FormFill {
 
   private sent(detail: Record<string, unknown>): void {
     if (this.origin === null && detail.id !== undefined) {
-      const { value, formattedValue, selRange, focus, ...rest } = detail;
+      const rest = Object.fromEntries(Object.entries(detail).filter(([key]) => !TYPING.has(key)));
       if (Object.keys(rest).every((key) => key === 'id' || key === 'siblings')) return;
       detail = rest;
     }

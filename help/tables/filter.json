@@ -12,6 +12,6 @@
     "backend/apps/content/filtering.py": "95f96ab101f4",
     "backend/apps/collab/books.py#Book": "c374ca06726d",
     "frontend/src/editor/FilterDialog.tsx#FilterDialog": "88dbbe3908bd",
-    "frontend/src/editor/tableView.ts#TableView": "349eae10a706"
+    "frontend/src/editor/tableView.ts#TableView": "87f786edee6c"
   }
 }

@@ -1,5 +1,6 @@
 FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS node
-RUN npm install -g npm@12.2.3 --no-audit --no-fund
+# oxlint-tsgolint ships one glibc binary for linux-x64; on musl it fails as spawnSync ENOENT.
+RUN apk add --no-cache gcompat && npm install -g npm@12.2.3 --no-audit --no-fund
 
 FROM node AS deps
 WORKDIR /app

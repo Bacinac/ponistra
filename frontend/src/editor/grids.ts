@@ -375,7 +375,7 @@ export class Grid {
         this.lineLooks[axis].delete(id);
         if (axis === 'cols') this.hidden.cols.delete(id);
       }
-      for (const key of [...this.merges.keys()]) {
+      for (const key of this.merges.keys()) {
         const [row, col] = key.split(':');
         if (gone.has(axis === 'rows' ? row : col)) this.merges.delete(key);
       }
@@ -780,7 +780,7 @@ export class KeptGrids extends WholeGrids {
     if (this.asked.get(grid.table) !== given) return;
     for (const [key, look] of Object.entries(found.looks)) this.looks.set(key, look);
     const rows = new Set<string>();
-    for (const row of [...grid.held.keys()]) {
+    for (const row of grid.held.keys()) {
       if (row in found.at) continue;
       grid.held.delete(row);
       rows.add(row);
@@ -1239,7 +1239,7 @@ export class GridClient implements GridSource {
         if (!grid) return;
         const at = message.at as Record<string, number>;
         const rows = new Set<string>();
-        for (const row of [...grid.held.keys()]) {
+        for (const row of grid.held.keys()) {
           if (row in at) continue;
           grid.held.delete(row);
           rows.add(row);
@@ -1319,7 +1319,7 @@ export class GridClient implements GridSource {
 
   private outlines(tab: string | null, outlines: readonly Outline[]): void {
     const given = new Set(outlines.map((outline) => outline.table));
-    for (const [table, grid] of [...this.grids]) {
+    for (const [table, grid] of this.grids) {
       if (grid.tab !== tab || given.has(table)) continue;
       this.grids.delete(table);
       this.listeners.tell({ table, outline: true, rows: null, gone: true });

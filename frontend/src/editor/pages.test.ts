@@ -424,7 +424,7 @@ describe('page setup dialog', () => {
     expect(ownsPages(own, 'b')).toBe(true);
     expect(setupOf(own, 'b')).toEqual({ ...STANDARD, width: 29.7, height: 21, start: 1 });
     expect(setupOf(own, 'a')).toEqual(STANDARD);
-    expect(partsOf(own, 'b').header?.toString()).toBe('<paragraph></paragraph>');
+    expect(partsOf(own, 'b').header?.toJSON()).toBe('<paragraph></paragraph>');
     expect(partsOf(own, 'b').header).not.toBe(own.getXmlFragment('header'));
 
     savePages(own, 'b', { ...STANDARD, top: 3 }, false);

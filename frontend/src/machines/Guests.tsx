@@ -12,11 +12,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ActionButtons, ChoiceList, useChoice, type ChoiceRow, type RowAction } from '../choice';
+import { ActionButtons, ChoiceList, type ChoiceRow, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Headed } from '../headed';
 import { ActionsMenu, MenuItem } from '../menu';
 import { useI18n } from '../i18n';
-import { runActions } from '../pageHead';
+import { runActions } from '../runActions';
 import {
   GROUPS,
   guestGroup,
@@ -37,7 +38,8 @@ import { LastCopy } from './Backups';
 import { Isos } from './Isos';
 import { shown as shownAs } from './names';
 import { NewGuest } from './NewGuest';
-import { amount, Failure, Loaded, table, useFormats, useGuestWords } from './parts';
+import { amount, Failure, Loaded, table } from './parts';
+import { useFormats, useGuestWords } from './words';
 import { ProxmoxImport } from './ProxmoxImport';
 import { Rename } from './Rename';
 import { Outdated } from './Resources';

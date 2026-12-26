@@ -5,7 +5,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import { Problem } from '../machines/parts';
 import type { WindowSettings } from '../machines/contract';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting } from './seatData';
 
 const WINDOWS = ['seat', 'windows'] as const;
 

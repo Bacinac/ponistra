@@ -5,13 +5,13 @@
   "quiet": [],
   "describes": {
     "frontend/src/camera.ts#Shaping": "e68a8962c5da",
-    "frontend/src/shaped.ts#Shaped": "784e30ff903f",
+    "frontend/src/shaped.ts#Shaped": "d8686dca7cc8",
     "frontend/src/camera.ts#soundOf": "5cc63948f5b2",
     "frontend/src/camera.ts#resound": "806fe9f9d56a",
-    "frontend/src/callChoices.tsx#useLook": "7e73b04c999c",
+    "frontend/src/callLook.ts#useLook": "a7ce670c4890",
     "frontend/src/callChoices.tsx#LookItems": "0779d2de5436",
     "frontend/src/callChoices.tsx#ShapingNotice": "03f31585fa07",
-    "frontend/src/callChoices.tsx#keptDevice": "71f93586a517",
+    "frontend/src/callLook.ts#keptDevice": "71f93586a517",
     "backend/apps/users/views.py#backdrop": "6d5c834f976b",
     "backend/apps/users/views.py#_call": "ddd8647cb495"
   }

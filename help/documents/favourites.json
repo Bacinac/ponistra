@@ -6,9 +6,9 @@
   ],
   "quiet": [],
   "describes": {
-    "frontend/src/ponistraFiles.tsx#ponistraSource": "6dd186335e1d",
+    "frontend/src/ponistraSource.tsx#ponistraSource": "6dd186335e1d",
     "frontend/src/files.tsx#grouped": "9ce852993b06",
-    "frontend/src/favourites.tsx#FavouriteButton": "d32b56257542",
+    "frontend/src/favourites.tsx#FavouriteButton": "062063d26a02",
     "backend/apps/documents/views.py#favourites": "1f274f462329"
   }
 }

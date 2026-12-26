@@ -15,7 +15,7 @@ import { RotateCcw, Save } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { useI18n } from './i18n';
-import { look, PHRASES, style } from './TextView';
+import { look, PHRASES, style } from './textLook';
 import { errorMessage } from './tree';
 import { Button, Status } from './controls';
 
@@ -110,12 +110,15 @@ export function CodeEditor({
     },
   });
 
+  const openedNow = useEffectEvent(() => opened);
+
   useEffect(() => {
+    const first = openedNow();
     const language = new Compartment();
     const editor = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: opened.text ?? '',
+        doc: first.text ?? '',
         extensions: [
           lineNumbers(),
           highlightSpecialChars(),
@@ -149,7 +152,7 @@ export function CodeEditor({
         ],
       }),
     });
-    saved.current = { doc: editor.state.doc, hash: opened.hash! };
+    saved.current = { doc: editor.state.doc, hash: first.hash! };
     view.current = editor;
     let gone = false;
     void LanguageDescription.matchFilename(languages, path.split('/').pop() ?? path)

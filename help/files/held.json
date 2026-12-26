@@ -8,13 +8,13 @@
     "shown.more"
   ],
   "describes": {
-    "frontend/src/kinds.tsx#heldKind": "2b7eb6b6823a",
+    "frontend/src/heldKinds.ts#heldKind": "d13d0d8918a1",
     "frontend/src/kinds.tsx#HeldView": "c47cfdb59daf",
     "frontend/src/kinds.tsx#Locked": "5de3035a0b47",
     "frontend/src/kinds.tsx#Archive": "81c040871e81",
     "frontend/src/kinds.tsx#Message": "986f240d622e",
     "frontend/src/kinds.tsx#Cards": "dc93f3040b0c",
-    "frontend/src/kinds.tsx#Events": "4a8b537e60cf",
+    "frontend/src/kinds.tsx#Events": "4a75ade78244",
     "backend/apps/reader/views.py#node_shown": "45a95558e2cf",
     "backend/apps/reader/views.py#node_shown_part": "ccc84a5d9457",
     "backend/apps/reader/shown.py#kind_of": "9fc86c5d74d8",

@@ -32,9 +32,7 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
   const busy = turns.some((turn) => UNDER_WAY.has(turn.state));
   const last = turns.at(-1);
 
-  useEffect(() => {
-    if (thread === null && found.data?.thread) setThread(found.data.thread);
-  }, [thread, found.data?.thread]);
+  if (thread === null && found.data?.thread) setThread(found.data.thread);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
@@ -51,7 +49,7 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
 
   function send(text: string) {
     const asked = text.trim();
-    const ask = agent?.asker.current;
+    const ask = agent?.asker;
     if (!asked || !ask || busy) return;
     const into = thread ?? crypto.randomUUID();
     setThread(into);
@@ -116,7 +114,7 @@ export function AgentPanel({ tab, onClose }: { tab: string | null; onClose: () =
         <IconButton
           label={t('agent.send')}
           type="submit"
-          disabled={!request.trim() || busy || !agent?.asker.current}
+          disabled={!request.trim() || busy || !agent?.asker}
         >
           <SendHorizontal size={18} />
         </IconButton>

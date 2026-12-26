@@ -17,11 +17,11 @@
     "slash.none"
   ],
   "describes": {
-    "frontend/src/DocumentPage.tsx#OpenDocument": "17162ef85f65",
-    "frontend/src/editor/Editor.tsx#LiveEditor": "2bac4f7eb458",
+    "frontend/src/DocumentPage.tsx#OpenDocument": "9e12c2fdab31",
+    "frontend/src/editor/Editor.tsx#LiveEditor": "a1c9e516361c",
     "frontend/src/editor/Editor.tsx#EditorMenu": "058536564d67",
     "frontend/src/editor/Toolbar.tsx#Toolbar": "a1b625c0a3dc",
-    "frontend/src/editor/slash.tsx#slashMenu": "a088be571d1b",
+    "frontend/src/editor/slash.ts#slashMenu": "e89e29b3bcc7",
     "frontend/src/editor/presence.ts#presence": "fd1d30109b98",
     "frontend/src/views.ts#viewFor": "55fa52004a1d",
     "frontend/src/choices.tsx#ZoomChoices": "6ee1e6048171"

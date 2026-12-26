@@ -1,115 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type MouseEvent,
-} from 'react';
-import { deleteJson, getJson, patchJson, postJson } from './api';
-import { useSession, type User } from './auth';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { deleteJson, patchJson, postJson } from './api';
+import { useSession } from './auth';
 import { ConfirmDialog } from './dialogs';
 import { Loading, Panel } from './frame';
 import { useI18n } from './i18n';
 import { ActionsMenu, MenuItem, MenuSeparator } from './menu';
 import { covers, errorMessage, type Role, type TreeNode } from './tree';
-import { inCell, type Anchor, type CellAnchor, type InText } from './anchors';
+import { inCell, type InText } from './anchors';
 import { Button, Check, IconButton, Quote, Status, TextArea } from './controls';
-
-/** Left, bottom, right and top in the page's own coordinates, as the file draws it. */
-export type PageRect = [number, number, number, number];
-
-/** The text chosen on a file's page, or a point there. */
-export type PageAnchor =
-  { page: number; rects: PageRect[] } | { page: number; at: [number, number] };
-
-interface ThreadComment {
-  id: string;
-  author: User | null;
-  outside_author: string;
-  body: string;
-  created_at: string;
-  edited_at: string | null;
-}
-
-export interface Thread {
-  id: string;
-  tab: string | null;
-  anchor: Anchor | CellAnchor | PageAnchor;
-  quote: string;
-  created_at: string;
-  resolved_at: string | null;
-  resolved_by: User | null;
-  comments: ThreadComment[];
-}
-
-/** A thread being written, on the text selected when it was started. */
-export interface Draft {
-  tab: string | null;
-  anchor: Anchor | CellAnchor | PageAnchor;
-  quote: string;
-}
-
-export function threadsKey(document: string) {
-  return ['threads', document] as const;
-}
-
-export function useThreads(document: string) {
-  return useQuery({
-    queryKey: threadsKey(document),
-    queryFn: () => getJson<{ threads: Thread[] }>(`/api/nodes/${document}/threads`),
-    select: (data) => data.threads,
-  });
-}
-
-/** What a document's page and its editor share about comments. */
-export interface Desk {
-  /** The thread the text and the panel point at, from the address. */
-  active: string | null;
-  /** Counts each time a thread is asked to be shown, so asking again shows it again. */
-  shown: number;
-  draft: Draft | null;
-  /** Known once the tab's text is in. */
-  inText: InText | null;
-  start: (draft: Draft) => void;
-  show: (thread: string | null) => void;
-  drop: () => void;
-  place: (inText: InText | null) => void;
-}
-
-export const DeskContext = createContext<Desk | null>(null);
-
-export function useDesk(): Desk | null {
-  return useContext(DeskContext);
-}
-
-export function useDeskState(
-  active: string | null,
-  open: (thread: string | null, replace: boolean) => void,
-): Desk {
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [inText, setInText] = useState<InText | null>(null);
-  const [shown, setShown] = useState(0);
-  return {
-    active,
-    shown,
-    draft,
-    inText,
-    start: (next) => {
-      setDraft(next);
-      open(null, false);
-    },
-    show: (thread) => {
-      setShown((count) => count + 1);
-      open(thread, true);
-    },
-    drop: () => setDraft(null),
-    place: setInText,
-  };
-}
+import { Draft, Thread, threadsKey, useDesk, useThreads, ThreadComment } from './commentsData';
 
 /** What a thread is about as its card names it: the text it quotes, the page of its point or,
  * empty, its cell. */
@@ -384,9 +285,11 @@ export function CommentsPanel({
   const failure = change.error ?? create.error;
   const activeResolved = resolved.some((thread) => thread.id === desk.active);
 
-  useEffect(() => {
+  const [wasActiveResolved, setWasActiveResolved] = useState(activeResolved);
+  if (activeResolved !== wasActiveResolved) {
+    setWasActiveResolved(activeResolved);
     if (activeResolved) setResolvedShown(true);
-  }, [activeResolved]);
+  }
 
   const card = (thread: Thread) => (
     <ThreadCard

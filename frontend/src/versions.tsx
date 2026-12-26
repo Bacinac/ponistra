@@ -9,12 +9,12 @@ import { Addressed, Frame, Loading, Missing, Panel } from './frame';
 import { useI18n } from './i18n';
 import { ContextMenuArea, MenuItem, MenuSeparator } from './menu';
 import { useMenuPress } from './press';
-import { outlineStore, TabList, tabHref, useFound } from './tabs';
+import { outlineStore, tabHref, useFound } from './tabs';
+import { TabList } from './tabList';
 import type { User } from './auth';
 import {
   covers,
   errorMessage,
-  Failure,
   nodeHref,
   TREE,
   useTreeChange,
@@ -23,6 +23,7 @@ import {
   type Tab,
   type TreeNode,
 } from './tree';
+import { Failure } from './treeParts';
 import { Button } from './controls';
 
 const SavedEditor = lazy(() =>

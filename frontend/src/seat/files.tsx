@@ -3,8 +3,8 @@ import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Places } from '../machines/contract';
 import { EVERY } from './api';
-import { usePerson } from './person';
-import { Page, Unread, useAction, useSetting } from './rows';
+import { Page, Unread } from './rows';
+import { useAction, useSetting, usePerson } from './seatData';
 import { Check } from '../controls';
 import { Problem } from '../machines/parts';
 

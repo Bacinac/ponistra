@@ -12,7 +12,7 @@
     "frontend/src/ai.tsx#ProviderForm": "8bc60a813436",
     "frontend/src/ai.tsx#SpeechForm": "eab9061e2e52",
     "frontend/src/ai.tsx#Settings": "97ab8c7a6685",
-    "frontend/src/ai.tsx#AiPage": "2a0fa69163e0",
+    "frontend/src/ai.tsx#AiPage": "c652cc53dd82",
     "backend/apps/ai/views.py#setting": "114e1a150cda",
     "backend/apps/ai/views.py#speech_setting": "baf6d2b171d2",
     "backend/apps/ai/installation.py#change": "3f9c4b4df5af",

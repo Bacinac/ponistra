@@ -9,7 +9,7 @@
     "tree.sharedByMeEmpty"
   ],
   "describes": {
-    "frontend/src/ponistraFiles.tsx#SharedToggle": "109e18c38cc7",
+    "frontend/src/ponistraFiles.tsx#SharedToggle": "b7cab92be48f",
     "backend/apps/access/rights.py#shared_with": "b70de1cc4883",
     "backend/apps/access/rights.py#shared_by": "929a820ec0c8"
   }

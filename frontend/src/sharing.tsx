@@ -1,18 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { FolderInput, Mail, MessagesSquare, StickyNote, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { postJson } from './api';
 import { Compose } from './compose';
-import { nameOf } from './chat';
-import { handOver } from './chatFiles';
+import { nameOf } from './chatData';
+import { handOver } from './chatAttachments';
 import { FolderPickDialog, Modal } from './dialogs';
 import { formatSize } from './explorer';
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
 import { useLive } from './live';
-import { useNewNote } from './notes';
-import { errorMessage, Failure, KindIcon, kindOf, useTreeChange, type TreeNode } from './tree';
+import { useNewNote } from './notesData';
+import { errorMessage, kindOf, useTreeChange, type TreeNode } from './tree';
+import { Failure, KindIcon } from './treeParts';
 import { loose, named, useUploads } from './upload';
 import { useAccounts } from './mailData';
 import { Button, SideButton } from './controls';
@@ -43,15 +44,15 @@ function pageOf({ url, text }: Shared): string {
 }
 
 function Thumbnail({ file }: { file: File }) {
-  const [address, setAddress] = useState<string | null>(null);
-  useEffect(() => {
-    const made = URL.createObjectURL(file);
-    setAddress(made);
-    return () => URL.revokeObjectURL(made);
-  }, [file]);
-  return address ? (
-    <img src={address} alt="" className="size-10 shrink-0 rounded object-cover" />
-  ) : null;
+  const shown = useCallback(
+    (image: HTMLImageElement) => {
+      const made = URL.createObjectURL(file);
+      image.src = made;
+      return () => URL.revokeObjectURL(made);
+    },
+    [file],
+  );
+  return <img ref={shown} alt="" className="size-10 shrink-0 rounded object-cover" />;
 }
 
 function ConversationPick({

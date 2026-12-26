@@ -6,15 +6,15 @@ import {
   guestPath,
   MachineError,
   unsupported,
-  useGuestUpdates,
   useMachineWrite,
-  useTasks,
+  useUpdatesSwitch,
   type RecipeGroup,
 } from './api';
-import type { Guest, GuestSettingsChange, GuestUpdates } from './contract';
+import type { Guest, GuestSettingsChange } from './contract';
 import { shown } from './names';
 import { Failure } from './parts';
-import { changeOf, draftOf, MemoryUsed, ResourceFields } from './Resources';
+import { MemoryUsed, ResourceFields } from './Resources';
+import { changeOf, draftOf } from './drafts';
 import { Button, Check, TextArea } from '../controls';
 
 const LONGEST = 2000;
@@ -99,26 +99,6 @@ export function GuestSettings({ guest, onClose }: { guest: Guest; onClose: () =>
       </form>
     </Modal>
   );
-}
-
-const WORK = 'guest.updates';
-
-/** A guest's own security updates and their switch. Installing them can outlast the time Ponistra
- * waits for an answer, so the machine's task tells how that went. */
-export function useUpdatesSwitch(guest: string) {
-  const last = useTasks(guest).data?.find((task) => task.action === WORK);
-  const working = last?.status === 'running';
-  const updates = useGuestUpdates(guest, !working);
-  const change = useMachineWrite((api, unattended: boolean) =>
-    api.send<GuestUpdates>('PUT', `${guestPath(guest)}/updates`, { unattended }),
-  );
-  const outlasted = change.error instanceof MachineError && change.error.status === 504;
-  return {
-    updates,
-    busy: working || change.isPending,
-    set: change.mutate,
-    error: !outlasted ? change.error : last?.error ? new Error(last.error) : null,
-  };
 }
 
 /** Among a guest's details; one that cannot be asked, as while it is stopped, says why. */

@@ -14,7 +14,7 @@
     "agents.keyOnce"
   ],
   "describes": {
-    "frontend/src/agents.tsx#Agents": "b9831c0186a5",
+    "frontend/src/agents.tsx#Agents": "0f64ad32af2e",
     "frontend/src/agents.tsx#ConsentPage": "71bbca629a0c",
     "backend/apps/agents/views.py#consent": "2cb09c2511f4",
     "backend/apps/agents/views.py#clients": "a9daca8ef331",

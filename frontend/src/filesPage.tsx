@@ -9,13 +9,15 @@ import {
   type LucideIcon,
   Plus,
 } from 'lucide-react';
-import { Fragment, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useEffectEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { postJson } from './api';
 import { Cancel, Modal } from './dialogs';
-import { DeskContext, FileBrowser, type Clip, type Desk, type FileSource } from './files';
-import { Addressed, Frame, Loading, Missing, WindowTabs } from './frame';
+import { FileBrowser, type Clip, type Desk, type FileSource } from './files';
+import { DeskContext } from './filesData';
+import { Addressed, Frame, Loading, Missing } from './frame';
+import { WindowTabs } from './desktop';
 import {
   BOOKMARKS,
   offerHref,
@@ -32,8 +34,9 @@ import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { AddLocation, LocationMenu, type Preset } from './locations';
 import { filesHref, LOCATION_ICONS, sourceKey, type Kind, type Location } from './locationsData';
-import { rootKey, ROOTS, type Root } from './ponistraFiles';
-import { conflictsOf, startTransfer, Transfers, type Conflict } from './transfers';
+import { rootKey, ROOTS, type Root } from './ponistraFilesData';
+import { Transfers } from './transfers';
+import { conflictsOf, startTransfer, type Conflict } from './transfersData';
 import {
   errorMessage,
   groupHref,
@@ -321,17 +324,17 @@ function useHere(): {
   const queryClient = useQueryClient();
   const id = folder !== undefined ? idIn(folder) : group !== undefined ? idIn(group) : null;
   const placement = useNode(id);
-  const before = useRef<Pane | null>(null);
+  const [kept, setKept] = useState<Pane | null>(null);
   const read = id !== null ? placement.data : undefined;
   const boarded = read?.path[0]?.boards ?? false;
   const steps = read ? (boarded ? read.path.slice(1) : read.path) : [];
   const chain = steps.map((step) => step.id).join('/');
   const titles = steps.map((step) => step.title);
   const readSource = read ? rootKey(boarded ? 'boards' : read.root) : null;
-  useEffect(() => {
+  const labelled = useEffectEvent(() => {
     if (readSource) queryClient.setQueryData(['files', readSource, 'labels', chain], titles);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the titles follow the chain read
-  }, [queryClient, readSource, chain]);
+  });
+  useEffect(() => labelled(), [readSource, chain]);
   const found = ((): { here: Pane | null; href: string | null } => {
     if (at) return { here: { source: at, path: params.get('path') ?? '' }, href: null };
     const place = PLACES[pathname];
@@ -351,7 +354,9 @@ function useHere(): {
       href: boarded ? groupHref(read.node) : nodeHref(read.node),
     };
   })();
-  if (found.here) before.current = found.here;
+  const same =
+    found.here !== null && found.here.source === kept?.source && found.here.path === kept.path;
+  if (found.here && !same) setKept(found.here);
   const pending = id !== null && placement.isPending;
   const place = PLACES[pathname];
   const trail =
@@ -366,7 +371,7 @@ function useHere(): {
             : null;
   return {
     trail,
-    here: found.here ?? (pending ? before.current : null),
+    here: found.here ? (same ? kept : found.here) : pending ? kept : null,
     pending,
     missing: id === null ? folder !== undefined || group !== undefined : placement.isError,
     href: found.href,
@@ -436,7 +441,7 @@ export function FilesPage() {
         tabs: now.tabs.map((each, index) => (index === now.current ? { ...open, panes } : each)),
       };
     });
-  }, [here?.source, here?.path]);
+  }, [here, setTabs]);
   useEffect(() => {
     if (!windowTabs) store(TABS, tabs);
   }, [windowTabs, tabs]);

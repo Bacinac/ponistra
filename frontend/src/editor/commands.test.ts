@@ -26,7 +26,7 @@ import { formatsOf, listStore, standard } from './forms';
 import { GridClient } from './grids';
 import { historyIn } from './history';
 import { formatList, levelsAt } from './lists';
-import { liveView, type Actions } from './Editor';
+import { liveView, type Actions } from './views';
 import { linkAt, removeLink, setLink } from './links';
 import type { Consent, Run } from './runs';
 import { slashKey } from './slash';

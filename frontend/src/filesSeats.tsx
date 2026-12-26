@@ -1,14 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Download, HardDrive, House, Usb, type LucideIcon } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { ApiError, getJson, postJson } from './api';
+import { ApiError, getJson } from './api';
+import { Eject } from './filesEject';
 import type { FileSource } from './files';
-import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
-import { filesHref } from './locationsData';
-import { servedSource } from './locations';
-import { errorMessage } from './tree';
-import { Button } from './controls';
+import { servedSource } from './fileSources';
 
 type Translate = (key: MessageKey) => string;
 
@@ -29,7 +25,7 @@ export interface SeatOf {
   error?: string;
 }
 
-const SEATS = ['seats'];
+export const SEATS = ['seats'];
 
 export const useSeats = ({ enabled = true } = {}) =>
   useQuery({
@@ -75,26 +71,4 @@ export function seatSource(computer: SeatOf, place: SeatPlace, t: Translate): Fi
       ? { aside: () => <Eject computer={computer.id} place={place.place} /> }
       : {}),
   };
-}
-
-function Eject({ computer, place }: { computer: string; place: string }) {
-  const { t } = useI18n();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const eject = useMutation({
-    mutationFn: () => postJson(`/api/seats/${computer}/${place}/eject`, {}),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: SEATS });
-      void navigate(filesHref(seatKey(computer, 'home')));
-    },
-  });
-  return (
-    <div className="flex flex-wrap items-center gap-2 pb-2">
-      <Button disabled={eject.isPending} onClick={() => eject.mutate()}>
-        <Usb size={16} aria-hidden />
-        {t('files.eject')}
-      </Button>
-      {eject.error && <p className="text-sm text-danger">{errorMessage(eject.error, t)}</p>}
-    </div>
-  );
 }

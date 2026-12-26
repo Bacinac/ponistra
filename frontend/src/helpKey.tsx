@@ -1,28 +1,8 @@
 import { CircleHelp } from 'lucide-react';
-import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { helpFrom, useHelpKey } from './helpOpen';
 import { useI18n } from './i18n';
 import { IconButton } from './controls';
-
-/** The address of the help as seen from a page: the article about that screen, where there is one. */
-function helpFrom(pathname: string): string {
-  return `/help?from=${encodeURIComponent(pathname)}`;
-}
-
-/** F1 opens the help on the article about the screen in front of the user. */
-export function useHelpKey() {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  useEffect(() => {
-    function open(event: KeyboardEvent) {
-      if (event.key !== 'F1') return;
-      event.preventDefault();
-      navigate(helpFrom(pathname));
-    }
-    window.addEventListener('keydown', open);
-    return () => window.removeEventListener('keydown', open);
-  }, [navigate, pathname]);
-}
 
 /** The help about the page the user is on, as F1 opens it. */
 export function HelpButton() {

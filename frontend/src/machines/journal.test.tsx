@@ -5,7 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { machineApi, MachineContext, newMachineQueryClient } from './api';
 import type { Guest } from './contract';
 import { GuestBackup } from './Backups';
@@ -22,7 +22,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (given: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     const url = new URL(given, 'http://machine');
-    calls.push({ method, url, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    calls.push({
+      method,
+      url,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
     const route = routes[`${method} ${url.pathname}`];
     const answer = route ? route(url) : { status: 404, body: { error: 'not found' } };
     return new Response(JSON.stringify(answer.body ?? {}), { status: answer.status ?? 200 });

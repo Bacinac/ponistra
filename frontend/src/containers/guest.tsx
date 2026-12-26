@@ -2,12 +2,12 @@ import { Layers } from 'lucide-react';
 import { Link } from 'react-router';
 import { Status } from '../controls';
 import { useI18n } from '../i18n';
-import type { Said } from '../machines/Line';
 import { shown } from '../machines/names';
 import { button } from '../styles';
 import {
   containerHref,
   dockerError,
+  failing,
   guestHost,
   hostError,
   hostHref,
@@ -86,24 +86,6 @@ function Failing({ host }: { host: HostLine }) {
       </span>
     </span>
   );
-}
-
-export const failing = (host: HostLine) =>
-  !host.stopped && (!host.counts || host.counts.failed > 0);
-
-/** A Docker host's state with its words: stopped, out of reach, failing containers or running. */
-export function useHostSaid() {
-  const { t, formatNumber } = useI18n();
-  return (host: HostLine): Said => {
-    if (host.stopped) return { state: 'stopped', label: t('docker.hostStopped') };
-    if (!host.counts) return { state: 'unreachable', label: hostError(host, t) };
-    if (host.counts.failed > 0)
-      return {
-        state: 'critical',
-        label: `${t('docker.failed')}: ${formatNumber(host.counts.failed)}`,
-      };
-    return { state: 'running', label: t('machine.guest.status.Running') };
-  };
 }
 
 /** What of Docker in the machine's guests does not work; nothing while all of it works. */

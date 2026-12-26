@@ -3,11 +3,11 @@ import { Cancel, Labelled, Modal, NumberField, Picker } from './dialogs';
 import { useI18n } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { errorMessage } from './tree';
-import { day } from './when';
+import { dayOf as day } from './calendarData';
 import { Button, Check, Input, Select } from './controls';
 
 export type Condition = 'time' | 'reset' | 'below' | 'round' | 'red';
-type Every = 'day' | 'week';
+export type Every = 'day' | 'week';
 
 /** What a round or a chat waits on to start (PJ4), and the weekly percent at which what it started
     stops working. */
@@ -39,38 +39,8 @@ const EVERY: Record<'once' | Every, MessageKey> = {
   week: 'workspace.when.weekly',
 };
 
-const REPEATED: Record<Every, MessageKey> = {
-  day: 'workspace.waits.daily',
-  week: 'workspace.waits.weekly',
-};
-
 const BELOW = 30;
 const PAUSE = 90;
-
-/** What a waiting round or chat waits on, in words. */
-export function useWhenText() {
-  const { t, formatDate, formatNumber } = useI18n();
-  return (when: When, rounds: OtherRound[] = []) => {
-    const percent = (value: number) => formatNumber(value);
-    const said =
-      when.on === 'time'
-        ? t(when.every ? REPEATED[when.every] : 'workspace.waits.time').replace(
-            '{at}',
-            formatDate(when.at!),
-          )
-        : when.on === 'below'
-          ? t('workspace.waits.below').replace('{percent}', percent(when.percent!))
-          : when.on === 'round'
-            ? t('workspace.waits.round').replace(
-                '{round}',
-                rounds.find((each) => each.id === when.round)?.title ?? when.round!,
-              )
-            : t(when.on === 'reset' ? 'workspace.waits.reset' : 'workspace.waits.red');
-    return when.pause
-      ? `${said} · ${t('workspace.waits.pause').replace('{percent}', percent(when.pause))}`
-      : said;
-  };
-}
 
 /** Asks what a round or a new chat waits on to start; only a chat starts again and again. */
 export function StartWhen({

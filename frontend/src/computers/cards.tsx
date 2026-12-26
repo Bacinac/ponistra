@@ -1,14 +1,13 @@
 import { FlaskConical, Gauge } from 'lucide-react';
 import { Link } from 'react-router';
-import { hostError, useEverywhere, type HostLine } from '../containers/data';
+import { useEverywhere, type HostLine } from '../containers/data';
 import { ContainersTile, DockerLine, ServerLines } from '../containers/line';
 import { useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
 import { FaultCount, Line, SpaceTile, Tile } from '../machines/Line';
-import { useFormats } from '../machines/parts';
+import { useFormats } from '../machines/words';
 import { Status, Tip } from '../controls';
-import type { Said } from '../machines/Line';
-import { ServerLine, useServers } from '../watches/servers';
+import { ServerLine } from '../watches/servers';
+import { useServers } from '../watches/data';
 import {
   refusalText,
   useSummary,
@@ -16,48 +15,11 @@ import {
   type Computer,
   type Listed,
   type Summary,
+  workstation,
 } from './data';
-import { Infrastructure, replacedBy, useComputerSaid } from './infrastructure';
+import { Infrastructure } from './infrastructure';
+import { CHANNELS, useComputerFaults, useComputerState } from './said';
 import { hostsOf, machinesOf } from './order';
-import { workstation } from './taskbar';
-
-const CHANNELS: Record<string, MessageKey> = {
-  stable: 'computers.channel.stable',
-  test: 'computers.channel.test',
-};
-const SEVERITIES = ['critical', 'warning', 'info'] as const;
-
-/** The alerts that last and are not ignored, the gravest first. */
-function raised(computer: Computer) {
-  return computer.alerts
-    .filter((alert) => !alert.cleared_at && computer.ignored[alert.id] !== alert.text)
-    .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
-}
-
-/** The system a computer runs, as a server with another Linux names its own: the version and the
- * channel it follows, or the record that replaced it. */
-function described(computer: Computer, t: (key: MessageKey) => string) {
-  if (computer.replaced_by) return replacedBy(computer.replaced_by, t);
-  const image = computer.facts.image;
-  const channel = image?.channel;
-  return [
-    ['Ponistra OS', image?.booted?.version].filter(Boolean).join(' '),
-    channel && CHANNELS[channel] ? t(CHANNELS[channel]) : channel,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-/** A computer's state with the system it runs in the tooltip. */
-export function useComputerState() {
-  const { t } = useI18n();
-  const said = useComputerSaid();
-  return (computer: Computer): Said => {
-    const now = said(computer);
-    const system = computer.replaced_by ? '' : described(computer, t);
-    return { ...now, label: [now.label, system].filter(Boolean).join(' · ') };
-  };
-}
 
 /** A computer that follows the test channel, beside its name. */
 export function Testing({ computer }: { computer: Computer }) {
@@ -84,43 +46,6 @@ export function Congestion({ causes }: { causes: Cause[] | null | undefined }) {
       ].join(' · ')}
     />
   );
-}
-
-/** What is wrong with a computer, the gravest first: the alerts it raised that last and are not
- * ignored, what they do not tell (Ponistra that would go down with it, guests another machine
- * leads, that run here as another's copy or are held stopped) and its guests' Docker hosts that
- * cannot be read; their failed containers stand on the Containers tile. */
-export function useComputerFaults() {
-  const { t, language } = useI18n();
-  return (computer: Computer, summary: Summary | undefined, hosts: HostLine[]) => {
-    if (computer.replaced_by || computer.left_at) return [];
-    const { away = [], leads = [], held = [] } = summary?.copies ?? {};
-    const told = (label: MessageKey, names: string[]) =>
-      names.length ? [{ critical: false, said: `${t(label)} ${names.join(', ')}` }] : [];
-    return [
-      ...raised(computer)
-        .filter((alert) => alert.severity !== 'info')
-        .map((alert) => ({
-          critical: alert.severity === 'critical',
-          said: alert.said?.[language] ?? alert.text,
-        })),
-      ...(summary?.alone
-        ? [{ critical: true, said: t(`health.standby.problem.${summary.alone}`) }]
-        : []),
-      ...hosts
-        .filter((host) => !host.stopped && !host.counts)
-        .map((host) => ({ critical: true, said: `${host.name} · ${hostError(host, t)}` })),
-      ...told(
-        'computers.copies.ledAway',
-        away.map((each) => `${each.guest} → ${each.target}`),
-      ),
-      ...told('computers.copies.leads', leads),
-      ...told(
-        'machine.standby.held',
-        held.map((each) => `${each.guest} (${each.why})`),
-      ),
-    ].sort((a, b) => Number(b.critical) - Number(a.critical));
-  };
 }
 
 /** Every computer the person manages and every Docker host and server without Ponistra OS, a line

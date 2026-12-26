@@ -4,9 +4,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, test } from 'vitest';
-import { I18nProvider } from '../i18n';
+import { I18nProvider } from '../i18n/provider';
 import { serve } from '../testing';
-import { SEAT_ROUTES } from './Seat';
+import { SEAT_ROUTES } from './routes';
 
 const LAYOUTS = [
   {

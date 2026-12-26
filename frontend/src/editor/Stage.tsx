@@ -1,10 +1,8 @@
-import { DOMSerializer, Fragment, type Node } from 'prosemirror-model';
+import { DOMSerializer, Fragment } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
-import * as Y from 'yjs';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
 import { useI18n } from '../i18n';
-import type { DocumentLocale, Tab } from '../tree';
+import { useLatest } from '../latest';
 import { contentsStore } from './contents';
 import { Frames } from './Deck';
 import {
@@ -15,71 +13,13 @@ import {
   type Deck,
   type MeasuredSlide,
 } from './deck';
-import { savedView, useStylesheet } from './Editor';
-import type { GridSource } from './grids';
-import { writtenDate } from './formats';
-import { formatsOf, savedLists, type ListStore } from './forms';
+import { savedView } from './views';
+import type { Shows } from './stageData';
 import { offsetOf } from './notes';
 import { startOf } from './numbering';
 import { PX_PER_CM } from './pages';
 import { schema } from './schema';
-import { firstsOf, runOf, type Shown } from './show';
-import { slidesOf, templateOf, type Template } from './slides';
-import { stylingOf, type Styling } from './styling';
-import { bodyOf } from './tab';
-
-/** The document as a show reads it: saved, every tab's slides in reading order. */
-export interface Shows {
-  own: Y.Doc;
-  grids: GridSource;
-  ids: string[];
-  tabs: { id: string; saved: Y.Doc; doc: Node }[];
-  run: Shown[];
-  firsts: Record<string, number>;
-  styling: Styling;
-  lists: ListStore;
-  template: Template;
-  locale: DocumentLocale;
-  date: string;
-  scope: string;
-  sheet: string;
-}
-
-export function useShows(
-  own: Uint8Array,
-  tabs: readonly Pick<Tab, 'id'>[],
-  states: readonly Uint8Array[],
-  grids: GridSource,
-  locale: DocumentLocale,
-): Shows {
-  const read = useMemo(() => {
-    const doc = new Y.Doc();
-    Y.applyUpdate(doc, own);
-    const shown = tabs.map(({ id }, at) => {
-      const saved = new Y.Doc();
-      Y.applyUpdate(saved, states[at]);
-      return { id, saved, doc: yXmlFragmentToProseMirrorRootNode(bodyOf(saved), schema) };
-    });
-    const run = runOf(shown);
-    return {
-      own: doc,
-      grids,
-      ids: tabs.map(({ id }) => id),
-      tabs: shown,
-      run,
-      firsts: firstsOf(run),
-      styling: stylingOf(doc),
-      lists: savedLists(formatsOf(doc)),
-      template: templateOf(doc),
-    };
-  }, [own, tabs, states, grids]);
-  const { scope, sheet } = useStylesheet(read.styling);
-  const date = useMemo(() => writtenDate(new Date(), locale), [locale]);
-  return useMemo(
-    () => ({ ...read, locale, date, scope, sheet }),
-    [read, locale, date, scope, sheet],
-  );
-}
+import { slidesOf } from './slides';
 
 /** How large an element is, as it changes. */
 function useBox(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
@@ -119,15 +59,14 @@ export function TabDeck({
   onLaid?: (tab: string, measured: () => MeasuredSlide[]) => void;
 }) {
   const { t } = useI18n();
-  const label = useRef(t);
-  label.current = t;
-  const locale = useRef(shows.locale);
-  locale.current = shows.locale;
+  const label = useLatest(t);
+  const locale = useLatest(shows.locale);
   const host = useRef<HTMLDivElement>(null);
   const notesHost = useRef<HTMLDivElement>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
-  const laid = useRef(onLaid);
-  laid.current = onLaid;
+  const laid = useEffectEvent((tab: string, measured: () => MeasuredSlide[]) =>
+    onLaid?.(tab, measured),
+  );
   const saved = shows.tabs.find((each) => each.id === tab)!.saved;
   const { own, grids, ids, styling, lists, template } = shows;
 
@@ -148,12 +87,12 @@ export function TabDeck({
       onState: (state) => {
         const dealt = dealingOf(state)?.deck ?? null;
         setDeck(dealt);
-        if (dealt) laid.current?.(tab, () => measuredSlides(view, dealt, template));
+        if (dealt) laid(tab, () => measuredSlides(view, dealt, template));
       },
     });
     showDeck(view, template);
     return () => view.destroy();
-  }, [saved, own, grids, ids, tab, styling, lists, template]);
+  }, [saved, own, grids, ids, tab, styling, lists, template, label, locale]);
 
   const across = template.size.width * PX_PER_CM;
   const down = template.size.height * PX_PER_CM;

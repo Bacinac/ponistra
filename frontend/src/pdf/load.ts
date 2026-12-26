@@ -8,6 +8,7 @@ import {
   version,
   type PDFDocumentProxy,
 } from 'pdfjs-dist';
+// oxlint-disable-next-line import/default -- a Vite `?url` import gives the asset's address as its default; the rule resolves the bare .mjs, which has none
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ApiError } from '../api';
 import { errorMessage } from '../tree';

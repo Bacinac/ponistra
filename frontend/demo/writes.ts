@@ -44,7 +44,7 @@ function tasks(server: Server): Task[] {
 
 function filledTask(task: Task, given: Fields): Given | null {
   if ('text' in given) {
-    task.text = String(given.text ?? '')
+    task.text = (typeof given.text === 'string' ? given.text : '')
       .split(/\s+/)
       .filter(Boolean)
       .join(' ')
@@ -483,8 +483,8 @@ function documentTemplate(): Promise<Uint8Array | null> {
   return template;
 }
 
-function listingKey(parent: unknown): string {
-  return parent ? `GET /api/nodes?parent=${String(parent)}` : 'GET /api/nodes';
+function listingKey(parent: string | null | undefined): string {
+  return parent ? `GET /api/nodes?parent=${parent}` : 'GET /api/nodes';
 }
 
 /** Folders first, then by title, as the backend lists a folder. */
@@ -506,7 +506,7 @@ function nodeWrites(): Write[] {
       path: /^\/api\/nodes$/,
       run: async (server, { key, body }) => {
         const given = body as { kind: string; title?: string; parent?: string | null };
-        const listing = server.read<Listing>(listingKey(given.parent));
+        const listing = server.read<Listing>(listingKey(given.parent as string | null));
         if (!listing || (given.kind !== 'document' && given.kind !== 'folder')) {
           return declined(key);
         }

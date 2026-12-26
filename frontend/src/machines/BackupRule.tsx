@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Cancel, Labelled, Modal, Picker } from '../dialogs';
-import { isMessageKey, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
 import { PublicKey } from '../vault/parts';
 import { KEEPS, useBackupDisks, useMachineWrite } from './api';
 import type { BackupStatus, Keep } from './contract';
@@ -17,7 +17,8 @@ import {
   type FieldName,
   type Fields,
 } from './destinations';
-import { Failure, useFormats } from './parts';
+import { Failure } from './parts';
+import { useFormats, useTestEvery } from './words';
 import { useSlots } from './slots';
 import { Button, Input, TextArea } from '../controls';
 
@@ -35,17 +36,6 @@ interface Draft {
   at: string;
   keep: Keep;
   test?: string;
-}
-
-/** How often copies are restore-tested, `7d` or `never` as the agent keeps it, in words. */
-export function useTestEvery() {
-  const { t, tCount } = useI18n();
-  return (value: string) => {
-    const named = `machine.backup.test.${value}`;
-    if (isMessageKey(named)) return t(named);
-    const days = /^(\d+)d$/.exec(value);
-    return days ? tCount('machine.backup.test.days', Number(days[1])) : value;
-  };
 }
 
 /** What the form held as its person left to sign in to a drive. */

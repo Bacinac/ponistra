@@ -2,8 +2,7 @@ import { Pencil, Replace } from 'lucide-react';
 import { useState, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
 import { Cancel, Labelled, Modal } from '../dialogs';
 import { Headed, Unfold } from '../headed';
-import { isMessageKey, useI18n } from '../i18n';
-import type { MessageKey } from '../i18n/hr';
+import { useI18n } from '../i18n';
 import { ContextMenuArea, MenuItem } from '../menu';
 import { useMenuPress } from '../press';
 import {
@@ -31,8 +30,8 @@ import {
   Space,
   SpaceHead,
   table,
-  useFormats,
 } from './parts';
+import { stateWord, useFormats } from './words';
 import { Button, Check, Select, Status, Wide } from '../controls';
 
 type Disk = HardwareState['disks'][number];
@@ -42,13 +41,6 @@ const SYSTEM_POOL = 'ponistra';
 // Within this many days of being full a pool says so on its row, as its alert does.
 const SOON = 30;
 const DAY = 86_400_000;
-
-/** A pool's or a device's ZFS state in the page's language; a state Ponistra does not know yet
- * stands as ZFS said it. */
-export const stateWord = (state: string, t: (key: MessageKey) => string) => {
-  const key = `machine.pool.state.${state}`;
-  return isMessageKey(key) ? t(key) : state;
-};
 
 /** The machine's disks with their SMART state; on the hypervisor under the pool each carries,
  * those in no pool after them. */
@@ -178,7 +170,8 @@ function PoolRows({
   const errors = state
     ? state.read_errors + state.write_errors + state.checksum_errors + (state.scrub?.errors ?? 0)
     : 0;
-  const soon = !!pool.full_at && Date.parse(pool.full_at) - Date.now() < SOON * DAY;
+  const [now] = useState(Date.now);
+  const soon = !!pool.full_at && Date.parse(pool.full_at) - now < SOON * DAY;
   return (
     <>
       <ContextMenuArea

@@ -1,5 +1,5 @@
 import { DOMSerializer } from 'prosemirror-model';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import { yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
 import type * as Y from 'yjs';
 import type { GridSource } from './grids';
@@ -7,21 +7,22 @@ import {
   opensSection,
   PARTS,
   PX_PER_CM,
-  type PagePlace,
   type Part,
   type PartHeights,
   type Section,
   type Stack,
 } from './pages';
-import { valueOf, type Fields, type Writing } from './parts';
+import { partOn, partPlace, valueOf, type Fields, type Writing } from './parts';
 import { schema } from './schema';
 import { PaperTable } from './sheet';
 import { layTabs } from './stops';
 
+type GridReader = Pick<GridSource, 'grid'>;
+
 /** Each header's and footer's blocks drawn as paper shows them, by its fragment. */
 type Templates = Map<Y.XmlFragment, Node>;
 
-function templatesOf(sections: readonly Section[], grids: GridSource): Templates {
+function templatesOf(sections: readonly Section[], grids: GridReader): Templates {
   const serializer = DOMSerializer.fromSchema(schema);
   const templates: Templates = new Map();
   for (const fragment of sections.flatMap(({ parts }) => Object.values(parts))) {
@@ -40,51 +41,41 @@ function templatesOf(sections: readonly Section[], grids: GridSource): Templates
 }
 
 function useTemplates(sections: readonly Section[], grids: GridSource): Templates {
-  const changed = useOwnGrids(grids);
-  return useMemo(() => templatesOf(sections, grids), [sections, grids, changed]);
+  const own = useOwnGrids(grids);
+  return useMemo(() => templatesOf(sections, own), [sections, own]);
 }
 
-/** The grids of the headers and footers, every row of them held; changes each time one does. */
-function useOwnGrids(grids: GridSource): number {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const owner = {};
-    const hold = () => {
-      for (const grid of grids.tables()) {
-        if (grid.tab === null) grids.show(owner, grid.table, [[0, grid.rowCount - 1]]);
-      }
-    };
-    hold();
-    const off = grids.subscribe(null, (change) => {
-      const grid = grids.grid(change.table);
-      if (grid && grid.tab !== null) return;
-      if (change.outline) hold();
-      setVersion((each) => each + 1);
-    });
-    return () => {
-      off();
-      grids.forget(owner);
+/** The grids of the headers and footers, every row of them held; a new reader each time one
+ * changes. */
+function useOwnGrids(grids: GridSource): GridReader {
+  const store = useMemo(() => {
+    const reader = (): GridReader => ({ grid: (table) => grids.grid(table) });
+    let current = reader();
+    return {
+      subscribe: (changed: () => void) => {
+        const owner = {};
+        const hold = () => {
+          for (const grid of grids.tables()) {
+            if (grid.tab === null) grids.show(owner, grid.table, [[0, grid.rowCount - 1]]);
+          }
+        };
+        hold();
+        const off = grids.subscribe(null, (change) => {
+          const grid = grids.grid(change.table);
+          if (grid && grid.tab !== null) return;
+          if (change.outline) hold();
+          current = reader();
+          changed();
+        });
+        return () => {
+          off();
+          grids.forget(owner);
+        };
+      },
+      snapshot: () => current,
     };
   }, [grids]);
-  return version;
-}
-
-/** The part a page shows on that side: the own one of its section's first page where the section
- * sets that apart. */
-export function partOn(side: Writing['side'], opening: boolean, firstApart: boolean): Part {
-  return firstApart && opening ? `${side}First` : side;
-}
-
-/** Where a page's header starts, or its footer ends, both as wide as the page's text. */
-export function partPlace(
-  { top, left, geometry }: PagePlace,
-  side: Writing['side'],
-): CSSProperties {
-  return {
-    top: side === 'header' ? top + geometry.header : top + geometry.height - geometry.footer,
-    left: left + geometry.left,
-    width: geometry.width - geometry.left - geometry.right,
-  };
+  return useSyncExternalStore(store.subscribe, store.snapshot);
 }
 
 function PagePart({

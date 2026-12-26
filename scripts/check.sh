@@ -268,7 +268,7 @@ full)
   stage help timed help docker compose run --rm --no-deps -T --entrypoint python -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/tree:ro" backend /tree/scripts/help.py check
   stage ruff timed ruff docker compose exec -T backend sh -c 'ruff check . && ruff format --check .'
   stage pytest timed pytest docker compose exec -T backend pytest -q -n "${PONISTRA_CHECK_PYTEST:-3}" --dist loadgroup --durations=25
-  stage frontend timed frontend docker compose exec -T frontend sh -c 'npx prettier --check src && npm run typecheck'
+  stage frontend timed frontend docker compose exec -T frontend sh -c 'npx prettier --check src && npm run typecheck && npm run lint'
   stage vitest timed vitest docker compose exec -T frontend npm test
   stage workspace timed workspace workspace_tests
   [ -n "$failed" ] || echo "$tree tested $(now)" >>"$store/full"
@@ -311,7 +311,7 @@ push)
     mkdir -p frontend/node_modules
     # shellcheck disable=SC2046,SC2016
     timed frontend docker compose run --rm --no-deps -T --entrypoint sh frontend -c \
-      'sh packages.sh && npx prettier --check src && npm run typecheck && if [ "$1" = all ]; then npm test; else shift; [ "$#" = 0 ] || npx vitest related --run --passWithNoTests "$@"; fi' \
+      'sh packages.sh && npx prettier --check src && npm run typecheck && npm run lint && if [ "$1" = all ]; then npm test; else shift; [ "$#" = 0 ] || npx vitest related --run --passWithNoTests "$@"; fi' \
       sh "$VITEST" $(cat "$run/vitest.txt")
   fi
   if [ "$WORKSPACE" = 1 ]; then

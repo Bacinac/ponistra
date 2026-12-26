@@ -1,7 +1,8 @@
 import { Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ChoiceList, useChoice, type RowAction } from '../choice';
+import { ChoiceList, type RowAction } from '../choice';
+import { useChoice } from '../choosing';
 import { Loading } from '../frame';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';

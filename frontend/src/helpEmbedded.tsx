@@ -1,10 +1,11 @@
 import { X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import remarkGfm from 'remark-gfm';
 import { Brand } from './Brand';
-import { HelpContents, HelpOverview, screenArticle, type HelpScreen } from './helpParts';
+import { HelpContents, HelpOverview } from './helpParts';
+import { screenArticle, type HelpScreen } from './helpScreens';
 import { useI18n, type Language } from './i18n';
 import type { MessageKey } from './i18n/hr';
 import { shortcutLabel } from './keys';
@@ -71,16 +72,15 @@ function parts(text: string): [title: string, summary: string, body: string] {
   return [title.replace(/^# /, ''), summary.split(/\s+/).join(' '), rest.join('\n\n')];
 }
 
-/** Where the help was opened from, for its close to go back to; the page's root after a reload. */
-let back = '/';
-
 export function EmbeddedHelp({ place, files }: { place: HelpPlace; files: HelpFiles }) {
   const { t, language } = useI18n();
   const { section, article } = useParams();
   const [params] = useSearchParams();
   const from = params.get('from');
+  // Where the help was opened from, for its close to go back to; the page's root after a reload.
+  const [back, setBack] = useState(from ?? '/');
+  if (from !== null && from !== back) setBack(from);
   const articles = useMemo(() => articlesOf(place, files), [place, files]);
-  if (from !== null) back = from;
   const plain = (text: string) => text.replace(LABEL, (_, key) => t(key as MessageKey));
   if (!article && from !== null) {
     const screens: HelpScreen[] = articles.flatMap((each) =>

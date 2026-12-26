@@ -11,8 +11,8 @@
   ],
   "describes": {
     "frontend/src/image/EditPanel.tsx#EditPanel": "03becc5e286f",
-    "frontend/src/image/EditPanel.tsx#useUndoKeys": "f74f8970289b",
-    "frontend/src/image/ImageView.tsx#ImageView": "d33f2e63737a",
+    "frontend/src/image/room.ts#useUndoKeys": "9868415dc519",
+    "frontend/src/image/ImageView.tsx#ImageView": "ae0d57b5b62c",
     "frontend/src/image/edits.ts#EDITABLE": "6125b00acf07",
     "frontend/src/FilePage.tsx#Kept": "61d9023307da",
     "backend/apps/documents/views.py#node_edited": "a7bfcbb9c9b3"

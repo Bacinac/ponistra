@@ -159,7 +159,7 @@ export async function forgetAnswersBefore(since: number, mail: boolean): Promise
     cursor.onsuccess = () => {
       const at = cursor.result;
       if (!at) return resolve();
-      const ours = String(at.key).startsWith(MAIL) === mail;
+      const ours = (typeof at.key === 'string' && at.key.startsWith(MAIL)) === mail;
       if (ours && (at.value as Answer).at < since) at.delete();
       at.continue();
     };
@@ -280,7 +280,7 @@ export async function empty(): Promise<void> {
   (await closing?.catch(() => null))?.close();
   await Promise.all([
     deleted(DATABASE),
-    ...(await keptRooms()).map((room) => deleted(`${ROOM}${room}`)),
+    keptRooms().then((rooms) => Promise.all(rooms.map((room) => deleted(`${ROOM}${room}`)))),
     caches.delete(SHELL),
     caches.delete(PARTS),
   ]);

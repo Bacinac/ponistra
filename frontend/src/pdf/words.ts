@@ -20,7 +20,7 @@ function messages({ t, formatDate, formatNumber }: Say): Record<string, (args: A
   return {
     'pdfjs-page-landmark': ({ page }) => ({
       attributes: {
-        'aria-label': `${t('pdf.page')} ${typeof page === 'number' ? formatNumber(page) : page}`,
+        'aria-label': `${t('pdf.page')} ${typeof page === 'number' ? formatNumber(page) : String(page)}`,
       },
     }),
     'pdfjs-text-annotation-type': () => ({ attributes: { alt: t('pdf.annotation') } }),

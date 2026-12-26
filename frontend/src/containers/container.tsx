@@ -10,8 +10,10 @@ import { Load } from '../machines/Load';
 import { shown } from '../machines/names';
 import { Rename } from '../machines/Rename';
 import { ActionsMenu, MenuItem, MenuSeparator } from '../menu';
-import { PageHead, runActions, RunButtons } from '../pageHead';
-import { Fact, Facts, table, useFormats } from '../machines/parts';
+import { PageHead, RunButtons } from '../pageHead';
+import { runActions } from '../runActions';
+import { Fact, Facts, table } from '../machines/parts';
+import { useFormats } from '../machines/words';
 import { BackLink, Button, Tabs, Wide } from '../controls';
 import { Opened, StateLabel, type Open } from './aside';
 import {
@@ -25,9 +27,9 @@ import {
   useContainer,
   useDockerChange,
   type Detail,
+  useHostParam,
 } from './data';
 import { Doors } from './doors';
-import { useHostParam } from './host';
 import { Logs } from './panels';
 
 type Asking = 'kill' | 'remove' | null;

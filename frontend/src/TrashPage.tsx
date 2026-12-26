@@ -1,12 +1,14 @@
 import { Lock, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { postJson } from './api';
-import { ActionButtons, ChoiceList, useChoice, type RowAction } from './choice';
+import { ActionButtons, ChoiceList, type RowAction } from './choice';
+import { useChoice } from './choosing';
 import { RowOpener } from './controls';
 import { ConfirmDialog } from './dialogs';
 import { Frame, Loading } from './frame';
 import { useI18n } from './i18n';
-import { errorMessage, Failure, NodeIcon, useTrash, useTreeChange, type TreeNode } from './tree';
+import { errorMessage, useTrash, useTreeChange, type TreeNode } from './tree';
+import { Failure, NodeIcon } from './treeParts';
 
 type Trashed = TreeNode & { role: string; kept: 'held' | 'retained' | null };
 

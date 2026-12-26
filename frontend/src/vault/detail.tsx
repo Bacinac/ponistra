@@ -10,7 +10,9 @@ import { covers, errorMessage } from '../tree';
 import { useFilePicker } from '../upload';
 import { open, seal, type Bytes } from './crypto';
 import { MailKeyShown } from './mailKey';
-import { CopyButton, KIND_ICONS, RevealButton, saved } from './parts';
+import { saved } from './download';
+import { KIND_ICONS } from './icons';
+import { CopyButton, RevealButton } from './parts';
 import { sealJson, type Opened } from './secret';
 import { COLLECTIONS, OPENED, type Collection } from './state';
 import { parseTotp, totpCode, totpLeft } from './totp';
@@ -112,7 +114,7 @@ export function Detail({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: OPENED });
       void queryClient.invalidateQueries({ queryKey: COLLECTIONS });
-      navigate(`/vault/${collection.id}${search}`);
+      void navigate(`/vault/${collection.id}${search}`);
     },
   });
   const failure = seen.error ?? toTrash.error;

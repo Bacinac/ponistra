@@ -5,7 +5,7 @@ import { ApiError, getJson, onConfirm, postJson } from './api';
 import { providerStart, refusalText, type Provider } from './auth';
 import { Cancel, Modal } from './dialogs';
 import { useI18n } from './i18n';
-import { passkeyConfirm, passkeyMessage, passkeysWork } from './passkeys';
+import { passkeyConfirm, passkeyMessage, passkeysWork } from './webauthn';
 import { errorMessage } from './tree';
 import { Button, Input } from './controls';
 

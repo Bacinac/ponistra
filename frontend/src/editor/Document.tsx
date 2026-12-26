@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import * as Y from 'yjs';
-import { threadsKey } from '../comments';
+import { threadsKey } from '../commentsData';
 import { Loading } from '../frame';
 import { useI18n } from '../i18n';
 import type { Found, OutlineStore } from '../tabs';
@@ -45,17 +45,23 @@ function useOwnRoom(room: string, documentId: string): { doc: Y.Doc | null; lost
 
 /** The document's grids over one socket while it is open, whichever of its tabs shows. */
 function useGrids(documentId: string): GridClient | null {
-  const [grids, setGrids] = useState<GridClient | null>(null);
-  useEffect(() => {
-    const client = new GridClient(documentId);
-    client.watch(null);
-    setGrids(client);
-    return () => {
-      setGrids(null);
-      client.close();
+  const store = useMemo(() => {
+    let client: GridClient | null = null;
+    return {
+      subscribe: (changed: () => void) => {
+        const own = new GridClient(documentId);
+        own.watch(null);
+        client = own;
+        changed();
+        return () => {
+          client = null;
+          own.close();
+        };
+      },
+      snapshot: () => client,
     };
   }, [documentId]);
-  return grids;
+  return useSyncExternalStore(store.subscribe, store.snapshot);
 }
 
 export default function DocumentEditor({

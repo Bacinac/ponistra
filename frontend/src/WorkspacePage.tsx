@@ -65,29 +65,32 @@ import Markdown, { type Components } from 'react-markdown';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import remarkGfm from 'remark-gfm';
 import { getJson, postJson, upload } from './api';
+import { useNow } from './calendarData';
 import { clipboardHeld, typedInto } from './clipboard';
 import { Cancel, Close, ConfirmDialog, Modal, NameDialog } from './dialogs';
-import { Frame, FOLDERS, Loaded, Loading, SIDE_SEPARATOR, useWide } from './frame';
+import { Frame, Loaded, Loading, SIDE_SEPARATOR } from './frame';
 import { Unfold } from './headed';
-import { Splitter, useWidth } from './split';
+import { FOLDERS, useWide, useWidth } from './split';
+import { Splitter } from './splitter';
 import { useI18n } from './i18n';
-import { Memory, useMemoryWaiting } from './memory';
+import { Memory } from './memory';
+import { useMemoryWaiting } from './memoryWaiting';
 import { type Account, AccountLimits, type Host, Limits, Machine } from './workspaceLimits';
 import {
   type Defaults,
   type Engine,
   type RoleChoice,
   type RoundFavorite,
-  roleLabel,
-  refusedText,
-  shownLimits,
   STANDARD,
 } from './workspaceEngines';
+import { refusedText, roleLabel, shownLimits } from './workspaceEnginesData';
 import type { MessageKey } from './i18n/hr';
 import { ContextMenuArea, Menu, MenuChoices, MenuItem, MenuSub } from './menu';
 import { useMenuPress } from './press';
-import { ChoiceList, type ChoiceRow, type RowAction, useChoice } from './choice';
-import { codeText, errorMessage, Failure } from './tree';
+import { ChoiceList, type ChoiceRow, type RowAction } from './choice';
+import { useChoice } from './choosing';
+import { codeText, errorMessage } from './tree';
+import { Failure } from './treeParts';
 import { filesHref } from './locationsData';
 import { useHeldRelease } from './release';
 import { useFilePicker } from './upload';
@@ -96,7 +99,8 @@ import { FOLDER, PROMPT, setAside } from './workspace';
 import { Hours } from './workspaceHours';
 import { Spend } from './workspaceSpend';
 import { type Compaction, Compacting } from './workspaceCompacting';
-import { type OtherRound, StartWhen, useWhenText, type When } from './workspaceWhen';
+import { useWhenText } from './workspaceWaits';
+import { type OtherRound, StartWhen, type When } from './workspaceWhen';
 import { hasScreens, toNextScreen } from './meetingWindow';
 import { useFollowed } from './followed';
 import { useTitle } from './title';
@@ -766,7 +770,7 @@ function Pictures({ pictures }: { pictures: Pictured }) {
 
 function useWhen() {
   const { formatDay, formatShortDay, formatTime } = useI18n();
-  const today = formatDay(new Date());
+  const today = formatDay(useNow());
   return (when: string) => {
     const at = new Date(when);
     return formatDay(at) === today ? formatTime(at) : formatShortDay(at);
@@ -1872,20 +1876,26 @@ function ProjectSection({
   const offered = useContext(Offered);
   const client = useQueryClient();
   // Each handoff under way (SA10), by its command, till the new chat it began opens.
-  const [handing, setHanding] = useState<readonly { id: number; from: string }[]>([]);
+  const [handed, setHanded] = useState<readonly { id: number; from: string }[]>([]);
+  const finished = useMemo(
+    () =>
+      (commands.data?.commands ?? []).filter(
+        (command) =>
+          (command.state === 'done' || command.state === 'failed') &&
+          handed.some((each) => each.id === command.id),
+      ),
+    [commands.data, handed],
+  );
+  const handing = handed.filter((each) => !finished.some((command) => command.id === each.id));
+  const opened = useRef(new Set<number>());
   useEffect(() => {
-    const listed = commands.data?.commands ?? [];
-    const over = handing.flatMap((each) => {
-      const found = listed.find((command) => command.id === each.id);
-      return found && (found.state === 'done' || found.state === 'failed') ? [found] : [];
-    });
-    if (!over.length) return;
-    setHanding((now) => now.filter((each) => !over.some((command) => command.id === each.id)));
-    const begun = over.find((command) => command.state === 'done' && command.session);
+    const fresh = finished.filter((command) => !opened.current.has(command.id));
+    for (const command of fresh) opened.current.add(command.id);
+    const begun = fresh.find((command) => command.state === 'done' && command.session);
     if (!begun?.session) return;
     void client.invalidateQueries({ queryKey: ['workspace', 'projects'] });
     onChoose(begun.session);
-  }, [client, commands.data, handing, onChoose]);
+  }, [client, finished, onChoose]);
   const timed = (commands.data?.commands ?? []).filter(
     (each) =>
       each.kind === 'chat' &&
@@ -1947,10 +1957,11 @@ function ProjectSection({
   useEffect(() => {
     if (choosingHere) setChoosingIn(project.path);
   }, [choosingHere, project.path, setChoosingIn]);
-  const { choose } = choice;
-  useEffect(() => {
-    if (choosingIn !== project.path) choose([]);
-  }, [choosingIn, project.path]);
+  const [choosingSeen, setChoosingSeen] = useState<readonly [string | null, string] | null>(null);
+  if (choosingSeen?.[0] !== choosingIn || choosingSeen[1] !== project.path) {
+    setChoosingSeen([choosingIn, project.path]);
+    if (choosingIn !== project.path) choice.choose([]);
+  }
   const byRound = new Map(project.rounds.map((round) => [round.id, round]));
   const failures = [
     ...new Set(
@@ -1975,7 +1986,7 @@ function ProjectSection({
     told.mutateAsync({ kind: 'chat', from, engine: model.engine, model: model.value }).then(
       (command) => {
         setSent((ids) => [...ids, command.id]);
-        if (command.state === 'sent') setHanding((now) => [...now, { id: command.id, from }]);
+        if (command.state === 'sent') setHanded((now) => [...now, { id: command.id, from }]);
       },
       () => {},
     );
@@ -2491,7 +2502,7 @@ function CopyButton({ text, className = '' }: { text: () => string; className?: 
   );
 }
 
-function CodeBlock({ node: _, ...props }: ComponentProps<'pre'> & { node?: unknown }) {
+function CodeBlock({ node, ...props }: ComponentProps<'pre'> & { node?: unknown }) {
   const shown = useRef<HTMLPreElement>(null);
   return (
     <div className="relative my-1">
@@ -2511,36 +2522,36 @@ function CodeBlock({ node: _, ...props }: ComponentProps<'pre'> & { node?: unkno
 }
 
 const MARKDOWN: Components = {
-  a: ({ node: _, ...props }) => (
+  a: ({ node, ...props }) => (
     <a {...props} target="_blank" rel="noreferrer" className="text-link underline" />
   ),
-  p: ({ node: _, ...props }) => <p {...props} className="my-1 first:mt-0 last:mb-0" />,
-  ul: ({ node: _, ...props }) => <ul {...props} className="my-1 list-disc pl-5" />,
-  ol: ({ node: _, ...props }) => <ol {...props} className="my-1 list-decimal pl-5" />,
-  h1: ({ node: _, ...props }) => <p {...props} className="my-1 font-semibold" />,
-  h2: ({ node: _, ...props }) => <p {...props} className="my-1 font-semibold" />,
-  h3: ({ node: _, ...props }) => <p {...props} className="my-1 font-semibold" />,
-  h4: ({ node: _, ...props }) => <p {...props} className="my-1 font-semibold" />,
-  blockquote: ({ node: _, ...props }) => (
+  p: ({ node, ...props }) => <p {...props} className="my-1 first:mt-0 last:mb-0" />,
+  ul: ({ node, ...props }) => <ul {...props} className="my-1 list-disc pl-5" />,
+  ol: ({ node, ...props }) => <ol {...props} className="my-1 list-decimal pl-5" />,
+  h1: ({ node, ...props }) => <p {...props} className="my-1 font-semibold" />,
+  h2: ({ node, ...props }) => <p {...props} className="my-1 font-semibold" />,
+  h3: ({ node, ...props }) => <p {...props} className="my-1 font-semibold" />,
+  h4: ({ node, ...props }) => <p {...props} className="my-1 font-semibold" />,
+  blockquote: ({ node, ...props }) => (
     <blockquote {...props} className="my-1 border-l-2 border-line pl-2 text-muted" />
   ),
-  code: ({ node: _, ...props }) => (
+  code: ({ node, ...props }) => (
     <code {...props} className="rounded bg-surface px-1 font-mono text-[0.85em]" />
   ),
   pre: CodeBlock,
-  table: ({ node: _, ...props }) => (
+  table: ({ node, ...props }) => (
     <Wide className="my-1">
       <table {...props} className="border-collapse text-xs" />
     </Wide>
   ),
-  th: ({ node: _, ...props }) => (
+  th: ({ node, ...props }) => (
     <th {...props} className="border border-line px-2 py-1 text-left font-semibold" />
   ),
-  td: ({ node: _, ...props }) => <td {...props} className="border border-line px-2 py-1" />,
+  td: ({ node, ...props }) => <td {...props} className="border border-line px-2 py-1" />,
   hr: () => <hr className="my-2 border-line" />,
 };
 
-const INLINE: Components = { a: MARKDOWN.a, p: ({ node: _, ...props }) => <span {...props} /> };
+const INLINE: Components = { a: MARKDOWN.a, p: ({ node, ...props }) => <span {...props} /> };
 
 function Bubble({ said, pinned = false }: { said: Said; pinned?: boolean }) {
   const { t, formatNumber, formatTime } = useI18n();
@@ -3574,33 +3585,41 @@ function Pult({
   const askedView = LINKED.find((each) => each === asked.get('view')) ?? null;
   const [kept] = useState(keptPage);
   const [view, setView] = useState<View>(askedView ?? kept.view);
-  useEffect(() => {
+  const [viewSeen, setViewSeen] = useState(askedView);
+  if (viewSeen !== askedView) {
+    setViewSeen(askedView);
     if (askedView) setView(askedView);
-  }, [askedView]);
+  }
   const [picked, setPicked] = useState<string | null>(kept.picked);
-  useEffect(() => {
-    const askedChat = asked.get('chat');
-    if (!askedChat) return;
-    setPicked(askedChat);
-    setView('chat');
-  }, [asked]);
   const [terminal, setTerminal] = useState<Opened | null>(kept.terminal);
   useEffect(() => keepPage({ view, picked, terminal }), [view, picked, terminal]);
   const [starting, setStarting] = useState<Starting | null>(null);
   // The board's agent asks for a new chat with its task written in (useStartChat); the ask is
   // taken off the address, or every reload would ask again.
-  useEffect(() => {
+  const startAsked = Boolean(asked.get(FOLDER)) && asked.get(PROMPT) !== null;
+  const [askedSeen, setAskedSeen] = useState<URLSearchParams | null>(null);
+  if (askedSeen !== asked) {
+    setAskedSeen(asked);
+    const askedChat = asked.get('chat');
+    if (askedChat) {
+      setPicked(askedChat);
+      setView('chat');
+    }
     const folder = asked.get(FOLDER);
     const prompt = asked.get(PROMPT);
-    if (!folder || prompt === null) return;
-    const project = projects.find((each) => each.path === folder);
-    setStarting({
-      folder,
-      name: project ? named(project.name ?? '') : (folder.split('/').findLast(Boolean) ?? folder),
-      round: false,
-      prompt,
-    });
-    setView('start');
+    if (folder && prompt !== null) {
+      const project = projects.find((each) => each.path === folder);
+      setStarting({
+        folder,
+        name: project ? named(project.name ?? '') : (folder.split('/').findLast(Boolean) ?? folder),
+        round: false,
+        prompt,
+      });
+      setView('start');
+    }
+  }
+  useEffect(() => {
+    if (!startAsked) return;
     setAsked(
       (now) => {
         now.delete(FOLDER);
@@ -3609,7 +3628,7 @@ function Pult({
       },
       { replace: true },
     );
-  }, [asked, named, projects, setAsked]);
+  }, [startAsked, setAsked]);
   // Wide, the list stands beside the page, which shows the chat in its place.
   const shown = wide && view === 'overview' ? 'chat' : view;
   useHeldRelease(shown === 'terminal');
@@ -3623,12 +3642,12 @@ function Pult({
   const chatProject = chosen ? (known.get(chosen.id)?.project ?? null) : null;
   const chatFolder = chatProject?.path ?? null;
   const chatProjectName = chatProject ? named(chatProject.name ?? '') : '';
-  useEffect(() => {
-    if (chatFolder === null) return;
-    setTerminal((now) =>
-      now && now.folder !== chatFolder ? { folder: chatFolder, name: chatProjectName } : now,
-    );
-  }, [chatFolder, chatProjectName]);
+  const [chatSeen, setChatSeen] = useState<readonly [string | null, string] | null>(null);
+  if (chatSeen?.[0] !== chatFolder || chatSeen[1] !== chatProjectName) {
+    setChatSeen([chatFolder, chatProjectName]);
+    if (chatFolder !== null && terminal && terminal.folder !== chatFolder)
+      setTerminal({ folder: chatFolder, name: chatProjectName });
+  }
   const waiting = [...known.values()].filter((chat) => chat.state === 'waiting').length;
   const listed = commands.data?.commands ?? [];
   const proposals = useMemoryWaiting();

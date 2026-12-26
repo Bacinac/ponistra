@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { Headed } from '../headed';
 import { useI18n } from '../i18n';
 import type { Deployment } from '../machines/contract';
-import { Fact, Facts, Problem, useFormats } from '../machines/parts';
+import { Fact, Facts, Problem } from '../machines/parts';
+import { useFormats } from '../machines/words';
 import type { Firmware, FirmwareDevice, Updates } from '../machines/contract';
-import { Page, Row, Unread, useAction, useSetting } from './rows';
+import { Page, Row, Unread } from './rows';
+import { useAction, useSetting } from './seatData';
 import { Button, IconButton, Status, Tip } from '../controls';
 
 const UPDATES = ['seat', 'updates'] as const;

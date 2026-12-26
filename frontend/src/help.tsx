@@ -3,14 +3,10 @@ import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { getJson } from './api';
-import { Frame, Loading, useWide } from './frame';
-import {
-  HelpContents,
-  HelpOverview,
-  screenArticle,
-  type HelpScreen,
-  type HelpSection,
-} from './helpParts';
+import { Frame, Loading } from './frame';
+import { useWide } from './split';
+import { HelpContents, HelpOverview, type HelpSection } from './helpParts';
+import { screenArticle, type HelpScreen } from './helpScreens';
 import { useI18n } from './i18n';
 import { shortcutLabel } from './keys';
 import { useDark } from './theme';
@@ -62,7 +58,7 @@ function Body({ html }: { html: string }) {
         const to = link?.getAttribute('href');
         if (!to?.startsWith('/')) return;
         event.preventDefault();
-        navigate(to);
+        void navigate(to);
       }}
       dangerouslySetInnerHTML={{ __html: html }}
     />

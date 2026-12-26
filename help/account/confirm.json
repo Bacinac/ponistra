@@ -7,7 +7,7 @@
   ],
   "describes": {
     "frontend/src/confirmation.tsx#Asking": "5e82755758ec",
-    "frontend/src/api.ts#request": "0d8a9206fe3b",
+    "frontend/src/api.ts#request": "4111699c9e8f",
     "backend/apps/users/confirmation.py#confirm": "ef29b2a5a49a",
     "backend/apps/users/confirmation.py#by_password": "cc59a1aaa1b0",
     "backend/apps/users/sessions.py#fresh": "8659074704c4",

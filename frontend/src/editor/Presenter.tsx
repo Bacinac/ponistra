@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { DocumentLocale, Tab } from '../tree';
 import {
@@ -14,7 +14,8 @@ import {
   type Timer,
 } from './show';
 import type { GridSource } from './grids';
-import { SpeakerNotes, Stage, useShows } from './Stage';
+import { SpeakerNotes, Stage } from './Stage';
+import { useShows } from './stageData';
 import { useTitle } from '../title';
 import { IconButton } from '../controls';
 
@@ -71,8 +72,7 @@ export default function Presenter({
 
   const say = (said: Said) => channel.current?.postMessage(said);
   const go = (move: Move | 'end') => say(move === 'end' ? { type: 'end' } : { type: 'move', move });
-  const goNow = useRef(go);
-  goNow.current = go;
+  const goNow = useEffectEvent(go);
 
   useEffect(() => {
     const pressed = (event: KeyboardEvent) => {
@@ -84,7 +84,7 @@ export default function Presenter({
       typed.current = next;
       if (!move) return;
       event.preventDefault();
-      goNow.current(move);
+      goNow(move);
     };
     window.addEventListener('keydown', pressed);
     return () => window.removeEventListener('keydown', pressed);

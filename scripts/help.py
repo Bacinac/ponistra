@@ -66,7 +66,7 @@ selection = loaded("gate_select", TREE / "scripts/select.py")
 def inventory() -> dict[str, str]:
     """All that must have a place in the help, each with what to show of it."""
     code = (TREE / "frontend/src/App.tsx").read_text()
-    settings = (TREE / "frontend/src/settings.tsx").read_text()
+    settings = (TREE / "frontend/src/settingsPages.ts").read_text()
     actions = (TREE / "backend/apps/actions/registry.py").read_text()
     tools = (TREE / "backend/apps/agents/tools.py").read_text()
     found = {f"route:{path}": "" for path in ROUTE.findall(code)}
@@ -92,10 +92,11 @@ def computers_routes() -> list[str]:
 
 
 def seat_routes() -> list[str]:
-    code = (TREE / "frontend/src/seat/Seat.tsx").read_text()
+    pages = (TREE / "frontend/src/seat/pages.ts").read_text()
+    routes = (TREE / "frontend/src/seat/routes.tsx").read_text()
     return [
-        *(f"/settings/{path}" for path in SEAT_PAGE.findall(code)),
-        *(f"/{path}" for path in SEAT_ROUTE.findall(code)),
+        *(f"/settings/{path}" for path in SEAT_PAGE.findall(pages)),
+        *(f"/{path}" for path in SEAT_ROUTE.findall(routes)),
     ]
 
 
