@@ -32,14 +32,15 @@ services:
       interval: 2s
       # On a loaded host (a fresh database's migrations, a release building beside the run) a
       # service outlasts the installation's start period; each is healthy at its first answer all
-      # the same, so every service here has the long one.
-      start_period: 180s
+      # the same, so every service here has the long one. Beside a sweep that filled sx50 the
+      # backend first answered 193 s after its start, against 95 s on the host alone.
+      start_period: 600s
   converter:
     container_name: !reset null
     restart: "no"
     healthcheck:
       interval: 2s
-      start_period: 180s
+      start_period: 600s
   mox:
     container_name: !reset null
     restart: "no"
@@ -54,13 +55,13 @@ services:
     restart: "no"
     healthcheck:
       interval: 2s
-      start_period: 180s
+      start_period: 600s
   reader:
     container_name: !reset null
     restart: "no"
     healthcheck:
       interval: 2s
-      start_period: 180s
+      start_period: 600s
   printer:
     container_name: !reset null
     restart: "no"
@@ -69,7 +70,7 @@ services:
         condition: service_healthy
     healthcheck:
       interval: 2s
-      start_period: 180s
+      start_period: 600s
   frontend:
     # Only prettier, tsc, oxlint and vitest run here; nothing loads the app from it.
     container_name: !reset null
@@ -90,7 +91,7 @@ services:
       test: ["CMD", "test", "-e", "/tmp/installed"]
       interval: 2s
       # The packages are installed again when the lock or a patch changed (packages.sh).
-      start_period: 300s
+      start_period: 600s
   site:
     # The release's own build and Caddyfile, built afresh by each run (BuildKit keeps what did not
     # change), on localhost:5173 for the browser (e2e shares its network) and as frontend:5173 for
@@ -127,7 +128,7 @@ services:
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
       interval: 2s
-      start_period: 180s
+      start_period: 600s
     security_opt:
       - no-new-privileges=true
     cap_drop:
@@ -148,7 +149,7 @@ services:
       - /recordings:mode=1777
     healthcheck:
       interval: 2s
-      start_period: 180s
+      start_period: 600s
   livekit:
     # On the check's own network, beside the installation's on the host: it offers the browser
     # its address there.
@@ -168,7 +169,7 @@ services:
             - http://backend:8030/api/meetings/livekit
     healthcheck:
       interval: 2s
-      start_period: 180s
+      start_period: 600s
   postgres:
     container_name: !reset null
     restart: "no"
@@ -178,7 +179,7 @@ services:
       - /var/lib/postgresql
     healthcheck:
       interval: 1s
-      start_period: 180s
+      start_period: 600s
   e2e:
     network_mode: service:site
     # As the tree's owner: what Playwright leaves in the results and shots folders must be

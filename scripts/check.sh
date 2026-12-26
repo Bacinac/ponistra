@@ -187,8 +187,10 @@ stack() {
   # Made here, not by Docker, which would make the bind mount's folder root's.
   mkdir -p frontend/node_modules
   if ! docker compose up -d --wait --quiet-pull "$@"; then
-    for down in $(docker compose ps -a --status exited --format '{{.Service}}'); do
-      docker compose logs --no-color --tail=80 "$down" >&2
+    # An unhealthy service still runs, and what it wrote goes with the stack as the check ends.
+    for down in $(docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' |
+      awk '$2 == "exited" || $3 == "unhealthy" { print $1 }'); do
+      docker compose logs --no-color --timestamps --tail=80 "$down" >&2
     done
     exit 1
   fi
