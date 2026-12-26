@@ -307,8 +307,10 @@ export const confirmsDecision = async (binary, session, text, record, observed =
       child.once('close', (code) => code === 0 ? resolve(output.trim()) : reject(refused('memory_reviewer_unavailable')));
       child.stdin.end(JSON.stringify({ text, record }));
     });
-    if (result !== 'MATCH' && result !== 'REVIEW') throw refused('invalid_memory_review');
-    return result === 'MATCH';
+    // The reviewer may explain itself after its verdict, which is the answer's first word.
+    const verdict = /^(MATCH|REVIEW)\b/.exec(result)?.[1];
+    if (!verdict) throw refused('invalid_memory_review');
+    return verdict === 'MATCH';
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

@@ -159,8 +159,12 @@ test('memory evidence is reviewed with the subscription and no tools', async () 
   writeFileSync(binary, `#!/usr/bin/env node
     if (!process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY || !process.argv.includes('--strict-mcp-config') || process.argv[process.argv.indexOf('--tools') + 1] !== '') process.exit(1);
     let input = '';
-    process.stdin.on('data', part => input += part).on('end', () => console.log(JSON.parse(input).text === 'directive' ? 'MATCH' : 'REVIEW'));
+    const said = { directive: 'MATCH', explained: 'MATCH\\n\\nEvery claim follows.', question: 'REVIEW', doubted: 'REVIEW\\n\\nTwo claims go beyond it.' };
+    process.stdin.on('data', part => input += part).on('end', () => console.log(said[JSON.parse(input).text] ?? 'MATCHES, I think'));
   `, { mode: 0o700 });
   assert.equal(await confirmsDecision(binary, 'chat', 'directive', {}), true);
+  assert.equal(await confirmsDecision(binary, 'chat', 'explained', {}), true);
   assert.equal(await confirmsDecision(binary, 'chat', 'question', {}), false);
+  assert.equal(await confirmsDecision(binary, 'chat', 'doubted', {}), false);
+  await assert.rejects(confirmsDecision(binary, 'chat', 'unclear', {}), /invalid_memory_review/);
 });

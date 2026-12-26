@@ -77,6 +77,7 @@ import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { claude, culled, registered } from './chats.mjs';
 import { confirmsDecision } from './accounts.mjs';
+import { reasonOf } from './acp.mjs';
 import { handoffState, MEMORY_PREFIX, remember, stateOf, validState } from './continuity.mjs';
 import {
   accountAdded,
@@ -2089,7 +2090,10 @@ const agentsAnswered = async (request, path) => {
       }
       if (!citation) throw new Refusal(409, 'unverified_source');
     } else if (!last?.at || last.text?.trim() !== text) throw new Refusal(409, 'unverified_source');
-    const confirmed = await confirmsDecision(claude.agent(), session, text, given.record, observed);
+    const confirmed = await confirmsDecision(claude.agent(), session, text, given.record, observed).catch((error) => {
+      // A reviewer that cannot be asked or read is named to the chat, not told as a workspace gone.
+      throw reasonOf(error) ? new Refusal(409, reasonOf(error)) : error;
+    });
     return { session, at, confirmed, citation };
   }
   if (asked === 'message') return messaged(given);

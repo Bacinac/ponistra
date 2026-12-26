@@ -198,6 +198,12 @@ test('a chat opens a round it coordinates, its chats report to it, and messages 
   const server = JSON.parse(args.find((each) => each.startsWith('--mcp-config=')).slice('--mcp-config='.length)).mcpServers.ponistra;
   assert.equal(server.headers['X-Ponistra-Chat'], lead);
   assert.equal((await asked('POST', 'agents/evidence', { caller: lead, text: 'wrong', record: {} })).body.error, 'unverified_source');
+  // The owner's own words reach the reviewer, which has no account to ask here and is named so.
+  const spoken = join(HOME, '.claude', 'projects', FOLDER.replace(/[^a-zA-Z0-9]/g, '-'), `${coordinator}.jsonl`);
+  mkdirSync(dirname(spoken), { recursive: true });
+  writeFileSync(spoken, `${JSON.stringify({ type: 'user', timestamp: '2026-12-26T10:00:00.000Z', message: { content: 'divide the work' } })}\n`);
+  assert.deepEqual(await asked('POST', 'agents/evidence', { caller: lead, text: 'divide the work', record: {} }), { status: 409, body: { error: 'memory_reviewer_unavailable' } });
+  rmSync(spoken);
 
   assert.deepEqual(await asked('POST', 'agents/chats', {}), { status: 403, body: { error: 'not_a_chat' } });
   const alone = await asked('POST', 'agents/chats', { caller: lead });
