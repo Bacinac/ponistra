@@ -49,6 +49,8 @@ A chat that [Projects](help:agents/projects) runs in your code workspace can als
 - open a round of chats, choose the engine and model for the round or for each task where you left the choice open, start the round, close it and report completion. The round records each role's engine, requested model and confirmation from the engine.
 - tell its round's coordinator whether its task is done, still under way or waiting on your decision.
 
+A workspace that runs an older release than Ponistra lacks a tool brought in after it: the chat then hears that the workspace is older, and gets the tool once the workspace is restarted on the installation's release: with {t:workspace.restart} on the {t:rail.projects} page or, where it runs elsewhere, there.
+
 ## Limits
 
 - An agent deletes nothing, except data a board keeps and a site's publications, DNS names and devices.

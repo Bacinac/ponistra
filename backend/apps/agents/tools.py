@@ -1400,6 +1400,8 @@ SLOW = (
     "report_to_round called again as they were are done once, a message sent again may arrive "
     "twice"
 )
+# The workspace answers `not_found` only for a route it does not have: it runs an older release.
+BEHIND = "the code workspace runs an older release than the installation and lacks this tool"
 
 
 async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[str, Any]:
@@ -1424,6 +1426,8 @@ async def _in_workspace(ctx: Context, path: str, given: dict[str, Any]) -> dict[
     except remote.Slow as slow:
         raise ToolError(f"{slow.error}: {SLOW}") from None
     except Refused as refused:
+        if refused.error == "not_found":
+            raise ToolError(f"workspace_behind: {BEHIND}") from None
         raise ToolError(refused.error) from None
 
 

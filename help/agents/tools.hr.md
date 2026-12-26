@@ -49,6 +49,8 @@ Chat koji [Projekti](help:agents/projects) vode u vašem radnom prostoru za kod 
 - otvoriti krug razgovora, odabrati pogon i model za krug ili pojedini zadatak kad ste mu prepustili izbor, pokrenuti krug, zatvoriti ga i javiti da je gotov. Krug bilježi pogon, zatraženi model i potvrdu pogona za svaku ulogu.
 - javiti koordinatoru svog kruga je li mu zadatak gotov, još u radu ili čeka vašu odluku.
 
+Radni prostor koji radi na starijem izdanju od Ponistre nema alat uveden nakon njega: chat tada čuje da je radni prostor stariji, a alat dobiva kad se radni prostor ponovno pokrene na izdanju instalacije: gumbom {t:workspace.restart} na stranici {t:rail.projects} ili, ako radi drugdje, ondje gdje radi.
+
 ## Ograničenja
 
 - Agent ništa ne briše, osim podataka koje čuva ploča te objava, DNS imena i uređaja lokacije.
