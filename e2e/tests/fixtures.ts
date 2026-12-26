@@ -172,7 +172,8 @@ function chunk(url: string): Promise<Chunk | null> {
           const path = posix.join('frontend/dist/assets', source);
           return path.startsWith('frontend/src/') ? path : null;
         }),
-        texts: (map.sourcesContent as (string | null)[]).map((content) =>
+        // A chunk that holds a JSON file alone has a map of no sources, and so without their texts.
+        texts: ((map.sourcesContent ?? []) as (string | null)[]).map((content) =>
           (content ?? '').split('\n'),
         ),
       };
