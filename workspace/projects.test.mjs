@@ -747,6 +747,11 @@ test('the open chat shows a steered answer before the job ends, once even after 
   await asked('POST', 'commands', { id: 8803, kind: 'stop', session });
   await until(async () => (await latest()).state === 'idle');
   assert.equal((await latest()).said.filter(({ text }) => text === 'still running').length, 1);
+  // The mark of the stopped turn is a line of the conversation, not the owner's words.
+  const { role, kind } = (await latest()).said.at(-1);
+  assert.deepEqual({ role, kind }, { role: 'harness', kind: 'stopped' });
+  const listed = (await asked('GET', 'projects')).body.projects.flatMap((project) => project.chats).find(({ id }) => id === session);
+  assert.equal(listed.stopped, true);
 });
 
 test('round assignments respect the owner per session, mixed workers, engine ids and refusal', async () => {
@@ -1002,6 +1007,8 @@ test('owner messages precede queued reports and consolidation, and only the owne
   await say(9304, 'staaaaani odmah!');
   await until(() => saidTo(session).length >= 2);
   assert.deepEqual(saidTo(session), ['work long on this', 'staaaaani odmah!']);
+  const coordinator = async () => (await asked('GET', 'projects')).body.projects.flatMap((project) => project.rounds).find(({ id }) => id === round).coordinator;
+  assert.equal((await coordinator()).stopped, true);
   await new Promise((resolve) => {
     service.once('exit', resolve);
     service.kill();
@@ -1028,4 +1035,5 @@ test('owner messages precede queued reports and consolidation, and only the owne
   assert.equal(messages.filter((text) => text === 'objedini sam od sebe').length, 1);
   assert.equal(messages.filter((text) => text === 'late handoff').length, 1);
   assert.deepEqual(messages.filter((text) => text.startsWith('<cross-session-message')).map((text) => text.split('\n')[1]), ['nastavi', 'second report']);
+  assert.equal((await coordinator()).stopped, false);
 });

@@ -2784,3 +2784,37 @@ test("the answer to the owner's latest words stays the chat's anchor when anothe
   const other = within(chat).getByText('Odgovor drugom chatu.');
   expect(other.closest('li')?.hasAttribute('data-anchor')).toBe(false);
 });
+
+test('a chat its owner stopped says it waits for the word to go on, and its stop is a line of the conversation', async () => {
+  const [general, alpha] = PROJECTS.projects;
+  served({
+    'GET /api/workspace/projects': () => ({
+      ...PROJECTS,
+      projects: [
+        general,
+        {
+          ...alpha,
+          rounds: [],
+          chats: [alpha.chats[0], { ...alpha.chats[1], stopped: true }],
+        },
+      ],
+    }),
+    'GET /api/workspace/chats/:session': (_request, { session }) => ({
+      id: session,
+      title: null,
+      state: 'idle',
+      waitingFor: null,
+      said: [
+        { role: 'user', text: 'radi', at: AT },
+        { role: 'harness', kind: 'stopped', text: '', at: AT },
+      ],
+    }),
+  });
+  const { user } = open('/workspace', OWNER);
+  const busy = await screen.findByRole('button', { name: /Nova tablica/ });
+  within(busy).getByRole('img', { name: 'Zaustavljen, čeka „nastavi”' });
+  await user.click(busy);
+  const chat = screen.getByRole('region', { name: 'Razgovor' });
+  const stop = await within(chat).findByText('Zaustavljeno');
+  expect(stop.closest('li')?.className).toContain('self-center');
+});

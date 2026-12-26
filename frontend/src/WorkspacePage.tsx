@@ -20,6 +20,7 @@ import {
   ImagePlus,
   MailCheck,
   MessageCircleQuestion,
+  OctagonPause,
   Pencil,
   FileDiff,
   FolderKanban,
@@ -136,8 +137,9 @@ interface Changes {
 type State = 'new' | 'working' | 'background' | 'waiting' | 'idle' | 'closed' | 'lost';
 
 /** A state as shown: a chat at rest whose last turn was cut short before it answered is no longer
- * done, and a chat of a round at rest is as it reported, or has not reported. */
-type Look = State | 'cut' | 'done' | 'unreported';
+ * done, one its owner stopped waits for the word to go on, and a chat of a round at rest is as it
+ * reported, or has not reported. */
+type Look = State | 'cut' | 'done' | 'unreported' | 'stopped';
 
 /** Where a chat of a round said its task stands, which stands while it rests. */
 interface Report {
@@ -163,6 +165,8 @@ interface Chat {
   hosted: boolean;
   state: State;
   cut?: boolean;
+  /** Its owner stopped it: nothing starts it or its round's chats until the owner says to go on. */
+  stopped?: boolean;
   compacting?: Compaction | null;
   waitingFor: string | null;
   questions?: Question[] | null;
@@ -217,6 +221,8 @@ interface Member {
   task: string | null;
   state: State;
   cut?: boolean;
+  /** Its owner stopped it: nothing starts it or its round's chats until the owner says to go on. */
+  stopped?: boolean;
   compacting?: Compaction | null;
   hosted: boolean;
   waitingFor: string | null;
@@ -421,12 +427,13 @@ type Said = (
 
 /** What the harness told the agent in the owner's place: a background task's notice, another
     session's message, the conversation compacted. */
-type Harness = 'task' | 'peer' | 'compacted';
+type Harness = 'task' | 'peer' | 'compacted' | 'stopped';
 
 const HARNESS: Record<Harness, MessageKey> = {
   task: 'workspace.harness.task',
   peer: 'workspace.harness.peer',
   compacted: 'workspace.harness.compacted',
+  stopped: 'workspace.harness.stopped',
 };
 
 interface Transcript {
@@ -500,6 +507,7 @@ const STATES: Record<Look, { label: MessageKey; status: Standing; icon?: LucideI
   cut: { label: 'workspace.state.cut', status: 'critical' },
   done: { label: 'workspace.state.done', status: 'ok' },
   unreported: { label: 'workspace.state.unreported', status: 'warning' },
+  stopped: { label: 'workspace.state.stopped', status: 'warning', icon: OctagonPause },
 };
 
 const COMMANDS = ['workspace', 'commands'];
@@ -879,7 +887,15 @@ const AT_WORK = new Set<State>(['working', 'waiting']);
 /** The states a chat may be handed over in: at rest, its process idle or ended. */
 const HANDED_AT = new Set<State>(['idle', 'closed']);
 
-const shownOf = ({ state, cut }: { state: State; cut?: boolean }): Look => (cut ? 'cut' : state);
+const shownOf = ({
+  state,
+  cut,
+  stopped,
+}: {
+  state: State;
+  cut?: boolean;
+  stopped?: boolean;
+}): Look => (stopped && (state === 'idle' || state === 'closed') ? 'stopped' : cut ? 'cut' : state);
 
 /** A tree the gate found green that no push has carried yet. */
 function pushable({ gate }: Project): boolean {
@@ -2360,7 +2376,7 @@ function Questions({ session, questions }: { session: string; questions: Questio
   };
   return (
     <form
-      className="flex flex-col gap-4 rounded border border-danger p-3"
+      className="flex flex-col gap-4 rounded border border-danger p-3 md:min-h-0 md:overflow-y-auto"
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
@@ -2950,7 +2966,7 @@ function Conversation({
           follow.current =
             shown.scrollTop + shown.clientHeight >= shown.scrollHeight - 8 ? 'bottom' : 'off';
         }}
-        className="flex max-h-[60dvh] min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-2 md:max-h-none"
+        className="flex max-h-[60dvh] min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-2 md:max-h-none md:min-h-[35%]"
       >
         {earlier !== null && (
           <li className="self-center">

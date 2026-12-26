@@ -324,10 +324,12 @@ const toolOf = ({ name, input }) => {
 const tagged = (text, tag) => text.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1].trim() ?? '';
 
 // What the harness puts in the owner's place: a background task's notice and another session's
-// message become a line of the conversation's own; a summary of what was compacted, the
-// harness's other notices and what a skill hands the agent are no part of it.
+// message become a line of the conversation's own, as does the mark of a turn its owner stopped;
+// a summary of what was compacted, the harness's other notices and what a skill hands the agent
+// are no part of it.
 const harnessed = (entry, text) => {
   if (entry.isCompactSummary) return { kind: 'compacted' };
+  if (text.startsWith('[Request interrupted by user')) return { kind: 'stopped' };
   if (entry.origin?.kind === 'task-notification' || text.startsWith('<task-notification>'))
     return { kind: 'task', text: tagged(text, 'summary') };
   const peer = text.match(/<cross-session-message\b[^>]*?\bfrom-name="([^"]*)"/);
@@ -761,6 +763,7 @@ const chatOf = (path, id, live, led, kept = new Set()) => {
     coordinator: led.get(id) ?? null,
     done: session ? (doneBy().get(id) ?? null) : null,
     kept: kept.has(id),
+    stopped: stoppedOf(id),
   };
 };
 
@@ -845,7 +848,7 @@ const memberOf = (given, live, id, prompt) => {
   const first = firstLine(prompt);
   const told = (/^\*\*(.+?)\.?\*\*/.exec(first)?.[1] ?? first.replace(/[*`]/g, '')).slice(0, 120);
   if (typeof id !== 'string' || !SESSION.test(id))
-    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, effort: null, changes: null, heard: null };
+    return { id: null, name: null, title: told, task, engine: STANDARD, state: 'new', cut: false, compacting: null, hosted: false, waitingFor: null, questions: null, at: null, context: null, model: null, effort: null, changes: null, heard: null, stopped: false };
   const folder = keptAt(given, id);
   const transcript = transcriptOf(folder, id);
   const stat = existsSync(transcript) ? statSync(transcript) : null;
@@ -860,6 +863,7 @@ const memberOf = (given, live, id, prompt) => {
     effort: effortOf(id),
     changes: changesOf(folder, transcript),
     heard: heardOf(id, lines),
+    stopped: stoppedOf(id),
   };
   const session = live.get(id);
   if (session) {
@@ -907,7 +911,7 @@ const wordOf = (round, pending) =>
 const reportedOn = (member, given) => {
   const stands = AT_REST.has(member.state) && !member.cut && REPORTS.has(given?.state) && typeof given.at === 'string';
   const report = stands ? { state: given.state, text: typeof given.text === 'string' ? given.text : '', at: given.at } : null;
-  const shown = member.cut ? 'cut' : !AT_REST.has(member.state) ? member.state : report ? (report.state === 'done' ? 'done' : report.state) : 'unreported';
+  const shown = member.stopped && AT_REST.has(member.state) ? 'stopped' : member.cut ? 'cut' : !AT_REST.has(member.state) ? member.state : report ? (report.state === 'done' ? 'done' : report.state) : 'unreported';
   return { ...member, report, shown };
 };
 
@@ -1311,6 +1315,8 @@ const noted = (command) => {
   directives[session] = { id, stopped };
   writeJson(DIRECTIVES, directives);
 };
+// A chat its owner stopped, which nothing but the owner's word to go on starts again.
+const stoppedOf = (session) => Boolean(directives[session]?.stopped);
 const available = (session) => !directives[session]?.stopped && !pendingOwner.values().some((id) => id === session);
 const ready = (chat) => chat && !chat.answering && !chat.asked && available(chat.session) && !handingOver.has(chat.session);
 
